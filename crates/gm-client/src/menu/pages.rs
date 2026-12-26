@@ -10,6 +10,7 @@ enum Does {
     Keys,
     Fullscreen,
     Leave,
+    Title,
     Quit,
 }
 
@@ -65,6 +66,16 @@ fn entries(offers: Offers) -> Vec<Entry> {
             Does::Open(action),
         )));
     }
+    // (A keyboard opens the line with a key, which the corner of the frame names.)
+    if offers.people && offers.platform == keys::Platform::Touch {
+        let action = A::Chat;
+        group.push(Some((
+            id!("menu.chat"),
+            W::UiMenuChat,
+            None,
+            Does::Open(action),
+        )));
+    }
     if offers.travel {
         group.push(Some((
             id!("menu.travel"),
@@ -92,6 +103,10 @@ fn entries(offers: Offers) -> Vec<Entry> {
             Does::Leave,
         )));
     }
+    if offers.title {
+        let words = W::UiMenuToTitle;
+        last.push(Some((id!("menu.title"), words, None, Does::Title)));
+    }
     if offers.quit {
         last.push(Some((id!("menu.quit"), W::UiMenuQuit, None, Does::Quit)));
     }
@@ -102,7 +117,12 @@ fn entries(offers: Offers) -> Vec<Entry> {
             None,
             Does::Settings,
         )),
-        Some((id!("menu.keys"), W::UiMenuKeys, None, Does::Keys)),
+        Some((
+            id!("menu.keys"),
+            W::UiMenuKeys,
+            Some(A::Controls),
+            Does::Keys,
+        )),
     ];
     if let Some(on) = offers.page_fullscreen {
         let words = if on {
@@ -160,10 +180,15 @@ fn menu_body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, offers: Offers) -> Optio
             let halves = ui::Row::new(area, gap).split(2);
             [halves[0], halves[1]].map(|r| Column::new(r, 6.0 * s))
         };
+        // (Six at the right are a frame's height: a game master's row goes to the left.)
+        let mut room = 6;
         for (id, words, cap, what) in entries(offers).into_iter().flatten() {
-            let col = match what {
-                Does::Open(_) | Does::Travel => &mut right,
-                _ => &mut left,
+            let window = matches!(what, Does::Open(_) | Does::Travel);
+            let col = if window && room > 0 {
+                room -= 1;
+                &mut right
+            } else {
+                &mut left
             };
             if menu_row(ui, col.take(FINGER_ROW * s), (id, words, cap), offers) {
                 does = Some(what);
@@ -280,6 +305,7 @@ impl GameMenu {
             }
             Some(Does::Fullscreen) => MenuAction::PageFullscreen,
             Some(Does::Leave) => MenuAction::Leave,
+            Some(Does::Title) => MenuAction::PageTitle,
             Some(Does::Quit) => MenuAction::Quit,
             None => MenuAction::None,
         }
@@ -411,9 +437,26 @@ fn settings_body<C: Canvas>(
         settings.sensitivity = sensitivity_of(speed + step);
         changed = true;
     }
+    // The Classic style has a box of its own; under fingers, where the page is as high as it
+    // may be, two that stand under each other elsewhere share a row for it.
+    let classic = offers.style == keys::Style::Rpg;
+    let half = |r: Rect, k: f32| {
+        Rect::new(
+            r.x + (r.w + 8.0 * s) * 0.5 * k,
+            r.y,
+            (r.w - 8.0 * s) * 0.5,
+            r.h,
+        )
+    };
+    let row = col.take(h);
+    let (invert, jolt) = if classic && ui.touch {
+        (half(row, 0.0), half(row, 1.0))
+    } else {
+        (row, col.take(h))
+    };
     changed |= ui.checkbox(
         id!("settings.invert_mouse"),
-        col.take(h),
+        invert,
         w(if ui.touch {
             W::UiSettingsInvertLook
         } else {
@@ -424,10 +467,19 @@ fn settings_body<C: Canvas>(
     // The camera's jolt for heavy blows (FEEL.md 3.6): on unless turned off here.
     changed |= ui.checkbox(
         id!("settings.jolt"),
-        col.take(h),
+        jolt,
         w(W::UiSettingsJolt),
         &mut settings.jolt,
     );
+    // The Classic style's own (MODES.md 5.7), for who plays it: off unless turned on here.
+    if classic {
+        changed |= ui.checkbox(
+            id!("settings.keep_striking"),
+            col.take(h),
+            w(W::UiSettingsKeepStriking),
+            &mut settings.keep_striking,
+        );
+    }
     rule(ui, col.take(5.0 * s));
     // The size of everything drawn here: what the window gives, or one of three (a file
     // that says 4 is the largest of them).
@@ -452,6 +504,7 @@ fn settings_body<C: Canvas>(
     }
     // How fine the world's surfaces are drawn (CONTENT.md 15.2): the device's, or the
     // player's word, from the next place entered.
+    col.take(3.0 * s);
     let label = col.take(ui.line_of(Style::Text));
     ui.text(
         Style::Text,
@@ -510,11 +563,13 @@ mod tests {
                         gm: false,
                         travel: true,
                         leave: true,
+                        title: false,
                         fullscreen: true,
                         page_fullscreen: None,
                         quit: true,
                         style: keys::Style::Action,
                         platform: keys::Platform::Native,
+                        dash: false,
                     };
                     menu.settings(&mut ui, offers, &mut settings);
                     ui.end();

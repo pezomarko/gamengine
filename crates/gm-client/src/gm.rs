@@ -213,7 +213,7 @@ impl GmPage {
         match self.tab {
             Tab::Timing => self.timing(ui, &mut col, v),
             Tab::Build => self.build(ui, &mut col, v),
-            Tab::Body => self.body(ui, &mut col),
+            Tab::Body => self.body(ui, &mut col, v.pack),
         }
     }
 
@@ -429,7 +429,12 @@ impl GmPage {
         GmAction::None
     }
 
-    fn body<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, col: &mut Column) -> GmAction {
+    fn body<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        col: &mut Column,
+        pack: &ContentPack,
+    ) -> GmAction {
         let h = ui.button_height();
         ui.paragraph(col.take(ui.line() * 2.0), ui::FAINT, w(W::UiGmHealed));
         if ui.button(id!("gm.heal_me"), col.take(h), w(W::UiGmHealMe)) {
@@ -446,6 +451,21 @@ impl GmPage {
                 return GmAction::Send(GmOp::Heal { everyone: true });
             }
             self.sure = true;
+        }
+        // A scene of the pack, played before the own body with whoever its cast's rule
+        // takes (docs/SCENES.md 8.1: how a row is looked at over a real connection).
+        if !pack.scenes.is_empty() {
+            col.take(ui.line());
+            ui.paragraph(col.take(ui.line() * 2.0), ui::FAINT, w(W::UiGmScenes));
+            let keys: Vec<&str> = pack.scenes.iter().map(|s| s.key.as_str()).collect();
+            let row = ui.buttons(col.take(h), &keys);
+            for (at, key) in row.iter().zip(&keys) {
+                if ui.button(Id::of("gm.scene", key), *at, key) {
+                    return GmAction::Send(GmOp::Scene {
+                        key: (*key).to_string(),
+                    });
+                }
+            }
         }
         GmAction::None
     }

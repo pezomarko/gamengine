@@ -1480,20 +1480,25 @@ async fn the_smith_sells_and_the_forge_charges() {
         "/../../assets/content"
     )))
     .expect("items");
+    // The smith's prices are the content's (ECONOMY.md 12.2, the price ladder): iron,
+    // the standard, 15 silver; oak, the starter's mount, 1.
+    let asks = |part: &str| items.wares().find(|(m, _)| *m == part).expect("sold").1;
+    let (iron_costs, oak_costs) = (asks("core/iron"), asks("frame/oak"));
+    assert_eq!((iron_costs, oak_costs), (15, 1));
     let p = player(&econ, 1000).await;
-    let iron = econ.smith_buy(p, "core/iron", 15).await.unwrap();
-    let oak = econ.smith_buy(p, "frame/oak", 5).await.unwrap();
-    assert_eq!(coin(&econ, p).await, 980);
+    let iron = econ.smith_buy(p, "core/iron", iron_costs).await.unwrap();
+    let oak = econ.smith_buy(p, "frame/oak", oak_costs).await.unwrap();
+    assert_eq!(coin(&econ, p).await, 1000 - iron_costs - oak_costs);
     assert!(has(&econ, p, iron).await && has(&econ, p, oak).await);
     assert!(matches!(
         econ.smith_buy(p, "nothing", 5).await,
         Err(EconError::Malformed(_))
     ));
-    // Without the coin nothing is made. (One silver: under the cheapest part and under
-    // the forge's fee, which is two at the owner's scale of 2026-12-24, ECONOMY.md 12.)
+    // Without the coin nothing is made. (One silver: under the standard's core and under
+    // its forging, which is two, ECONOMY.md 12.)
     let poor = player(&econ, 1).await;
     assert_eq!(
-        econ.smith_buy(poor, "core/iron", 15).await,
+        econ.smith_buy(poor, "core/iron", iron_costs).await,
         Err(EconError::Insufficient)
     );
     assert!(econ.inventory(poor).await.unwrap().1.is_empty());
@@ -1530,7 +1535,7 @@ async fn the_smith_sells_and_the_forge_charges() {
         .unwrap();
     assert!(has(&econ, p, sword).await);
     assert!(!has(&econ, p, iron).await);
-    assert_eq!(coin(&econ, p).await, 978);
+    assert_eq!(coin(&econ, p).await, 1000 - iron_costs - oak_costs - fee);
     // Without the coin for the fee the parts stay parts.
     let c = component(&econ, poor, "core/iron").await;
     let f = component(&econ, poor, "frame/oak").await;
@@ -1575,7 +1580,6 @@ async fn essence(econ: &Economy, character: i64) -> Option<(String, bool)> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
-    use gm_hub::protocol::ESSENCE_FEE;
     let Some(econ) = setup().await else { return };
     let me = player(&econ, 100).await;
     let parts = ["core/iron".to_string(), "frame/oak".to_string()];
@@ -1586,6 +1590,10 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
     // It binds a build: this character is given a Soldier's, and a zone to stand in (the
     // build's first write makes its number 1).
     let (_, pack) = tables();
+    // The fee is the content's (journey.toml, `[essence] fee`; ECONOMY.md 12.2): what a
+    // plain sword's forging costs, a run of the dungeon's coin.
+    let fee = i64::from(pack.essence_fee);
+    assert_eq!(fee, 2, "the Essence's move, as shipped");
     let (soldier, body) = pack
         .bodies
         .iter()
@@ -1632,21 +1640,21 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
         Some(("break_armor".into(), false))
     );
     assert!(matches!(
-        econ.infuse(me, ESSENCE_FEE + 1, form_of).await,
+        econ.infuse(me, fee + 1, fee, form_of).await,
         Err(EconError::Invalid(_))
     ));
-    econ.infuse(me, ESSENCE_FEE, form_of).await.unwrap();
+    econ.infuse(me, fee, fee, form_of).await.unwrap();
     assert_eq!(essence(&econ, me).await, Some(("break_armor".into(), true)));
-    assert_eq!(coin(&econ, me).await, 100 - ESSENCE_FEE);
+    assert_eq!(coin(&econ, me).await, 100 - fee);
     assert!(matches!(
-        econ.infuse(me, ESSENCE_FEE, form_of).await,
+        econ.infuse(me, fee, fee, form_of).await,
         Err(EconError::State(_))
     ));
     // A weapon of another form does not take it.
     let hammer = econ.grant_item(me, "hammer", &parts, None).await.unwrap();
     hold(&econ, me, hammer).await;
     assert!(matches!(
-        econ.infuse(me, ESSENCE_FEE, form_of).await,
+        econ.infuse(me, fee, fee, form_of).await,
         Err(EconError::State(_))
     ));
     sound(&econ).await;

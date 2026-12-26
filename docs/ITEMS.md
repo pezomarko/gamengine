@@ -617,8 +617,9 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   the table's (`ui.smith`, `ui.forge`, `itemfact`), and every button that is off says
   why. A layer is called by its name for a player: Core, Mount, Element Stone, Gem.
 - **The shop**: a shelf a layer, every priced material of `items.toml` as a cell
-  (`smithy.shelf.<layer>.<material>`) with its price under it (`price`, in silver: GEAR.md 8's
-  ladder by edge, the bosses' two at 5 gold so the test shop has them); beside the shelves the
+  (`smithy.shelf.<layer>.<material>`) with its price under it (`price`, in silver: the price
+  ladder of ECONOMY.md 12.2 since 2026-12-25, 1 to 150 by what a part adds, each shelf the
+  cheapest first; until then GEAR.md 8's, the bosses' two at 5 gold); beside the shelves the
   picked one in words (its name, its line, what it adds and its layer's job, the price); the
   purse above; **Buy** and **Move Essence** (SKILLS.md 4). A buy is said to the zone (`FromClient::SmithBuy`, the price
   shown), which vouches that the body stands by the smith and asks the hub
@@ -649,14 +650,21 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   silver; the rows stand lowest first, cost a silver at least and no less than the row
   before, and the last reaches the cap on a craft (250), or the content is refused.
 
-  | Whole edge | What is made | Fee | Before |
-  |---|---|---|---|
-  | to 20 | the starter's make: tin on oak | 1 | 10 |
-  | to 40 | the standard: bronze or iron on oak | 2 | 15, 20 |
-  | to 60 | the standard on a better mount (yew 48, ash 55), or with a plain gem | 5 | 21 to 30 |
-  | to 90 | with an element stone; the Warden's own three parts make 85 | 10 | 31 to 45 |
-  | to 140 | steel and ironwood; what a party of people takes from a boss (135) | 50 | 46 to 70 |
-  | to 250 | the best there is (195) | 100 | 71 to 98 |
+  | Whole edge | What is made | Fee | 2026-12-24 | Before |
+  |---|---|---|---|---|
+  | to 20 | the starter's make: tin on oak | 1 | 1 | 10 |
+  | to 40 | the standard: bronze or iron on oak | 2 | 2 | 15, 20 |
+  | to 60 | the standard on a better mount (yew 48, ash 55), or with a plain gem | 3 | 5 | 21 to 30 |
+  | to 90 | with an element stone; the Warden's own three parts make 85 | 5 | 10 | 31 to 45 |
+  | to 140 | steel and ironwood; what a party of people takes from a boss (135) | 15 | 50 | 46 to 70 |
+  | to 250 | the best there is (195) | 40 | 100 | 71 to 98 |
+
+  *Set again on 2026-12-25 with the parts' prices* (ECONOMY.md 12.2, the price ladder):
+  the rows are still about a tenth of what the made thing's parts cost, and the parts
+  came down. The row a newcomer meets is the fourth: a first journey leaves 5 silver and
+  the Warden's three parts, and a blind player stood at the forge with 7 silver before a
+  fee of 10 ("I wanted to go down again at once": the playtest of that morning, B-38).
+  The fee is those 5 now.
 
   *Before, and why it changed.* The fee was a rule in the code: one silver per two per mille
   of the craft's whole edge, five at least, so a plain iron sword on oak (40) cost 20 silver
@@ -671,9 +679,13 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   share of the parts' prices (it would tie the fee to prices that are not tuned, and a share
   of a few silver rounds to nothing). Known wart of tiers by edge: a ring of an element stone
   and two opals is 90 too, and is forged for the Warden's row's 10 (45 before).
-- **The smith's prices are not at that scale yet** (the owner, the same day: "current NPCs
-  selling stuff is just proof of concept"). ECONOMY.md 12.1 lists each beside what the scale
-  would make it; the cheap parts (tin, bronze, iron, oak: 5 to 15) are in it as they stand.
+- **The smith's prices are at that scale since 2026-12-25** (ECONOMY.md 12.2). The owner
+  had called them a proof of concept on 2026-12-24 ("current NPCs selling stuff is just
+  proof of concept") and gave the word for the pass the next morning. A made thing is
+  worth its parts here and its forging (`ItemContent::worth`), and the stack's sellers
+  ask exactly that, so the stalls and the smithy are one ladder.
+- **The Essence's move** costs the content's fee (`journey.toml`, `[essence] fee`: 2
+  silver), which the screen is given from the pack; it was a constant of the protocol.
 - The wire: protocol v27 (`SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`), hub v20
   (`Smithy`, `CraftView`, `Ware`, `CraftTemplate`, the two zone ops), player v14, content
   v21 (`role`, `price`). Gates: `smithy::` tests (the shop buys the picked ware, the

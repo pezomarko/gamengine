@@ -100,19 +100,19 @@ fn every_action_has_a_name_and_every_bound_control_a_cap() {
 }
 
 #[test]
-fn a_cap_is_the_first_key_of_the_action_there() {
+fn a_cap_is_the_first_key_of_the_action_there_and_a_finger_has_none() {
     use Platform::{Browser, Native, Touch};
     for (action, style, platform, want) in [
         (Action::Attack, Style::Action, Native, "LMB"),
         (Action::Attack, Style::Rpg, Native, "1"),
-        (Action::Attack, Style::Fps, Touch, "tap"),
+        (Action::Attack, Style::Fps, Touch, ""),
         (Action::Second, Style::Action, Browser, "RMB"),
         (Action::Second, Style::Rpg, Native, "2"),
         (Action::Second, Style::Fps, Native, ""),
         (Action::Guard, Style::Action, Native, "X"),
         (Action::Guard, Style::Rpg, Native, "Shift"),
         (Action::Guard, Style::Rpg, Browser, "Ctrl"),
-        (Action::Guard, Style::Rpg, Touch, "bar"),
+        (Action::Guard, Style::Rpg, Touch, ""),
         (Action::Crouch, Style::Rpg, Native, "Ctrl"),
         (Action::Crouch, Style::Rpg, Browser, "Shift"),
         (Action::Crouch, Style::Rpg, Touch, ""),
@@ -121,11 +121,11 @@ fn a_cap_is_the_first_key_of_the_action_there() {
         (Action::Skill(1), Style::Fps, Native, "4"),
         (Action::Item(1), Style::Fps, Browser, "F"),
         (Action::Sit, Style::Action, Native, "Z"),
-        (Action::Sit, Style::Action, Touch, "sit"),
+        (Action::Sit, Style::Action, Touch, ""),
         (Action::Use, Style::Rpg, Native, "E"),
         (Action::OpenJourney, Style::Rpg, Native, "J"),
         (Action::Menu, Style::Fps, Native, "Esc"),
-        (Action::Menu, Style::Fps, Touch, "menu"),
+        (Action::Menu, Style::Fps, Touch, ""),
     ] {
         assert_eq!(
             cap(action, style, platform),
@@ -171,7 +171,10 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     assert_eq!(line(&action, "guard, while held"), Some("X"));
     assert_eq!(line(&action, "your skills"), Some("1 2 3 4"));
     assert_eq!(line(&action, "your first skill, too"), Some("Shift"));
-    assert_eq!(line(&action, "dodge, with the dash ready"), Some("Space"));
+    assert_eq!(
+        line(&action, "jump, or dodge with the dash ready"),
+        Some("Space")
+    );
     assert_eq!(line(&action, "crouch, and the crouch-jump"), Some("Ctrl"));
     assert_eq!(
         line(&action, "sit to rest; again to stand"),
@@ -256,7 +259,10 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     let touch = page(Style::Action, Touch, false);
     assert_eq!(line(&touch, "walk"), Some("stick"));
     assert_eq!(line(&touch, "attack"), Some("tap or bar"));
-    assert_eq!(line(&touch, "jump"), Some("jump"));
+    assert_eq!(
+        line(&touch, "jump, or dodge with the dash ready"),
+        Some("jump")
+    );
 }
 
 /// Whatever a style binds on a platform is on its page, but a developer's keys, a window
@@ -336,4 +342,41 @@ fn the_modes_doc_prints_the_table() {
         doc[from..to] == want,
         "docs/MODES.md 13 is not the action map's table; it should read:\n{want}"
     );
+}
+
+/// A key's name on its cap is the same from a hand, from a script and in the action map:
+/// what is drawn is what is pressed (CLIENT.md 3, "A key's picture is a promise").
+#[test]
+fn a_key_is_pressed_by_the_name_on_its_cap() {
+    for (action, _) in ACTIONS {
+        let Some(key) = screen_key(*action) else {
+            continue;
+        };
+        // (Tab moves about on a screen: nothing there has it drawn on it.)
+        if *action == Action::NextTarget {
+            continue;
+        }
+        for style in Style::ALL {
+            let drawn = cap(*action, style, Platform::Native);
+            assert_eq!(key.cap(), drawn, "{action:?} in {style:?}");
+            let Some(Input::Key(code)) = first(*action, style, Platform::Native) else {
+                panic!("{action:?} has no key");
+            };
+            assert_eq!(pressed_cap(Some(code), None).as_deref(), Some(drawn));
+        }
+    }
+    // The letter it types, where it types one: a German keyboard's Z is on this one's Y.
+    let pressed = |code, typed| pressed_cap(Some(code), typed);
+    assert_eq!(pressed(KeyCode::KeyY, Some("z")).as_deref(), Some("Z"));
+    assert_eq!(pressed(KeyCode::KeyJ, Some("j")).as_deref(), Some("J"));
+    assert_eq!(
+        pressed(KeyCode::KeyJ, Some("\u{458}")).as_deref(),
+        Some("J")
+    );
+    assert_eq!(pressed(KeyCode::Digit4, Some("4")).as_deref(), Some("4"));
+    assert_eq!(pressed(KeyCode::Space, Some(" ")).as_deref(), Some("Space"));
+    // Held for another key, and a key no cap names.
+    assert_eq!(pressed(KeyCode::ShiftLeft, None), None);
+    assert_eq!(pressed(KeyCode::ControlRight, None), None);
+    assert_eq!(pressed(KeyCode::F12, None), None);
 }

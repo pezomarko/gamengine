@@ -377,11 +377,13 @@ impl App {
         self.backdrop = Backdrop::of(&bsp);
         self.forges = bsp.forge_posts();
         self.shrines = bsp.points("gm_shrine");
+        self.waters = super::shrine::Shrines::of(&bsp);
         self.campfires = bsp.points("gm_campfire");
+        self.racks = rack_view::racks_of(&bsp);
         self.altars = bsp.points("gm_altar");
         self.hud_kept.marks = HudMarks::of(&bsp);
         self.bsp = bsp;
-        self.keep_order();
+        self.keep_fixtures();
         log::info!(
             "switched map ({} faces, {} leaves)",
             self.bsp.faces.len(),

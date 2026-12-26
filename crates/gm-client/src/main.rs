@@ -17,6 +17,7 @@ mod character;
 mod characters;
 mod content;
 mod describe;
+mod fixtures;
 mod font;
 mod front;
 mod fx;
@@ -38,8 +39,10 @@ mod notice;
 mod people;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;
+mod rack;
 mod render;
 mod rpg;
+mod scene;
 mod scenery;
 mod script;
 mod settings;
@@ -231,6 +234,10 @@ pub struct Options {
     /// `--sound-trace FILE`: a line for every voice the mixer starts (CLIENT.md 9.1).
     #[cfg(not(target_arch = "wasm32"))]
     pub sound_trace: Option<PathBuf>,
+    /// `--scene KEY --scene-pack FILE --film DIR ...`: headless and offline, a row of the
+    /// scene table filmed with stand-ins for its cast (docs/SCENES.md 8.1, `scene::bench`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub scene: Option<scene::bench::Ask>,
 }
 
 const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
@@ -239,6 +246,8 @@ const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--la
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav] [--sound-trace FILE.tsv]\n\
+       gm-client --offline --headless --map PATH --scene KEY --scene-pack FILE [--scene-at X,Y,Z,YAW|altar|area:KEY[:YAW]] [--scene-cast N] [--scene-squads K] \
+[--scene-set NAME] [--scene-style fp] [--scene-hands touch] [--scene-leave SECS] [--scene-points NAME=X,Y,Z;..] [--scene-words A|B] [--scene-thing MODEL] [--scene-given R,G,B] [--scene-ink N] --film DIR [--film-step SECS] [--film-fps N]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
 [--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
@@ -329,6 +338,8 @@ impl Default for Options {
             sound_dump: None,
             #[cfg(not(target_arch = "wasm32"))]
             sound_trace: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            scene: None,
         }
     }
 }
@@ -609,6 +620,13 @@ fn parse_args() -> Result<Options, String> {
             // A finger's screen on a desk (WEB.md 3.5): the HUD and the scale of a touch
             // device from the first frame, to look at and to capture.
             "--touch" => o.touch = true,
+            // The scenes' bench (docs/SCENES.md 8.1): `--scene KEY` and what goes with it.
+            flag if flag.starts_with("--scene") || flag.starts_with("--film") => {
+                let v = value(flag)?;
+                o.scene
+                    .get_or_insert_with(Default::default)
+                    .flag(flag, &v)?;
+            }
             "-h" | "--help" => {
                 println!("{USAGE}");
                 std::process::exit(0);

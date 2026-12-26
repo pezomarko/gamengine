@@ -7,6 +7,7 @@
 //! | a stage passed alone whose pass opens a cell | the unlock banner (`unlock.rs`) |
 //! | the own death | the death card (`death.rs`); in the arena one line, a toast |
 //! | the altar | the rite's card (`rite.rs`), then a banner |
+//! | the first coming in with a lent squad | the squad's card (`squad.rs`) |
 //!
 //! A card is facts, made once from the zone's message (`app/moments.rs`), and a function
 //! that draws them; it decides nothing and computes no number the zone did not send. While
@@ -23,6 +24,7 @@ pub(crate) mod later;
 pub(crate) mod pay;
 pub(crate) mod result;
 pub(crate) mod rite;
+pub(crate) mod squad;
 #[cfg(test)]
 mod tests;
 pub(crate) mod unlock;
@@ -56,10 +58,12 @@ pub(crate) enum CardAction {
 }
 
 /// A card's facts.
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum Body {
     Result(Box<result::Facts>),
     Death(Box<death::Facts>),
     Rite(Box<rite::Facts>),
+    Squad(squad::Facts),
 }
 
 impl Body {
@@ -69,6 +73,7 @@ impl Body {
             Body::Result(_) => "result",
             Body::Death(_) => "death",
             Body::Rite(_) => "rite",
+            Body::Squad(_) => "squad",
         }
     }
 }
@@ -127,7 +132,7 @@ impl Cards {
         let held = self.held.iter().find(|h| h.card == card)?;
         match &held.body {
             Body::Result(facts) => facts.unlock.as_ref().map(|u| u.cell),
-            Body::Death(_) | Body::Rite(_) => None,
+            Body::Death(_) | Body::Rite(_) | Body::Squad(_) => None,
         }
     }
 
@@ -193,6 +198,7 @@ impl Cards {
             Body::Result(facts) => result::draw(facts, ui, slot, f, armed),
             Body::Death(facts) => death::draw(facts, ui, slot, f, armed),
             Body::Rite(facts) => rite::draw(facts, ui, slot, f, armed),
+            Body::Squad(facts) => squad::draw(facts, ui, slot, f, armed),
         }
     }
 }
@@ -311,7 +317,8 @@ fn sentence<C: Canvas>(ui: &mut Ui<'_, C>, ink: Ink, r: Rect, text: &str, f: &Fr
                 if x + wide > r.x + r.w {
                     (x, y) = (r.x, y + row);
                 }
-                x += ui.keycap(x, y + ((row - 16.0 * s) * 0.5).round(), &cap) + gap;
+                let cy = y + ((row - 16.0 * s) * 0.5).round();
+                x += ui.keycap_told(x, cy, &cap) + gap;
             }
         }
     }
@@ -329,7 +336,7 @@ fn lead<C: Canvas>(
     off: Option<&str>,
 ) -> bool {
     let s = ui.scale;
-    let cap = (!ui.touch).then_some(ENTER);
+    let cap = (!ui.touch).then_some(keys::ENTER);
     let mut wide = ui.measure(Style::Head, words) + 28.0 * s;
     if let Some(cap) = cap {
         wide += crate::notice::cap_width(ui, cap) + 5.0 * s;
@@ -343,8 +350,8 @@ fn lead<C: Canvas>(
     }
 }
 
-/// A plain button at the right of what is left of the foot, or at its left; with a cap
-/// where a key does the same.
+/// A plain button at the right of what is left of the foot, or at its left; with the cap of
+/// a key that presses it too (the kit's button hears what is drawn on it).
 fn plain<C: Canvas>(
     ui: &mut Ui<'_, C>,
     id: &ui::Id,
@@ -379,10 +386,6 @@ fn plain<C: Canvas>(
         ui.button_or(id.clone(), at, words, off)
     }
 }
-
-/// The caps of the two keys every card answers to: the screens' own, not the game's.
-const ENTER: &str = keys::cap_of(keys::Input::Key(winit::keyboard::KeyCode::Enter));
-const ESCAPE: &str = keys::cap_of(keys::Input::Key(winit::keyboard::KeyCode::Escape));
 
 /// Why a button is off before the card is armed: nothing is said, it is over in a blink.
 const fn unarmed(armed: bool) -> Option<&'static str> {

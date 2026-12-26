@@ -36,6 +36,9 @@ pub use stage::Looks;
 /// asked for again this often, this many times.
 const RETRY_EVERY: Duration = Duration::from_millis(if cfg!(test) { 5 } else { 1000 });
 const RETRIES: u32 = 20;
+/// The same for a character this client has not just left: a window closed a moment ago
+/// lets go of it within these. Whoever still has it then is playing it (CLIENT.md 4.2).
+const RETRIES_ELSEWHERE: u32 = 2;
 
 /// A name is asked about this long after its last letter was typed (leads/ui.md 3.3).
 const NAME_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 400 });
@@ -110,6 +113,8 @@ enum Step {
     Content,
     Create,
     Enter,
+    /// Play it here: whoever plays it in another window is sent away first.
+    PlayHere,
 }
 
 /// What the app must do after a frame of the screens.
@@ -143,6 +148,9 @@ struct NameCheck {
     asking: Option<(String, Pending<Answer>)>,
     /// A name the hub would not be asked about again (it was busy, or did not answer).
     unasked: String,
+    /// The name Enter was pressed on while the hub was still asked about it: Begin, once it
+    /// has answered.
+    entered: Option<String>,
 }
 
 pub struct Front {
@@ -169,6 +177,13 @@ pub struct Front {
     picked: usize,
     /// The character to pick once the list is here: the one played last.
     prefer: String,
+    /// This client itself has just left a zone, which may still be saving.
+    left: bool,
+    /// The other window was asked to let go: what is waited for is that.
+    taking_over: bool,
+    /// The character no zone let go of when Play was pressed: another window or device is
+    /// playing it (CLIENT.md 4.2), and the button plays it here instead.
+    elsewhere: Option<CharacterId>,
     content: Option<ContentPack>,
     /// When the content was last asked for: it is asked again while it is missing.
     content_asked: Option<Instant>,
@@ -176,6 +191,9 @@ pub struct Front {
     // picked (`None`: the body's own suggestion), its name.
     body: usize,
     style: Option<Mode>,
+    /// What of the body's start was asked about, on a card with no room to say what each
+    /// thing does (a phone's): `create.about.<weapon|off|skill>`.
+    about: Option<&'static str>,
     name: String,
     check: NameCheck,
     /// The body on the stage (CLIENT.md 4.3): the picked body's suggested build in the
@@ -214,10 +232,14 @@ impl Front {
             characters: Vec::new(),
             picked: 0,
             prefer,
+            left: false,
+            taking_over: false,
+            elsewhere: None,
             content: None,
             content_asked: None,
             body: 0,
             style: None,
+            about: None,
             name: String::new(),
             check: NameCheck::default(),
             draft: None,

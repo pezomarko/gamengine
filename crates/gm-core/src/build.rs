@@ -74,6 +74,10 @@ pub struct Loot {
     pub top: Vec<String>,
     /// Silver, split among the recipients.
     pub coin: u32,
+    /// What each recipient is given beside its share, one of each (ECONOMY.md 12.2: a
+    /// run pays its coin and a healing kit): stacks of `items.toml`, by template. The
+    /// hub puts one onto the stack carried, up to its cap, and makes nothing beyond it.
+    pub each: Vec<String>,
 }
 
 /// A creature (COMPANIONS.md 8.1): a build without a budget, with its health set by content.
@@ -113,6 +117,9 @@ pub struct CreatureDef {
     /// What its blows and spells are multiplied by beyond its attributes (1 = a player's
     /// numbers): a creature's health is set apart from the bands, and so is its damage.
     pub might: f32,
+    /// The share of a body's whole health its blows always leave (0..=1; 0: they kill): a
+    /// teacher's (`TrialDef::rounds`, START.md 5).
+    pub spares: f32,
 }
 
 /// A character build (MATRIX.md 9). Ability references are indices into the content pack.
@@ -487,6 +494,19 @@ pub struct ContentPack {
     pub stages: Vec<StageDef>,
     pub after: Vec<AfterDef>,
     pub start: StartDef,
+    /// What the smith takes to move an Essence into another weapon of its form, in silver,
+    /// burned (SKILLS.md 4; `journey.toml`, `[essence] fee`). The client shows it and the
+    /// hub asks for it: both read this row.
+    pub essence_fee: u32,
+    /// The scenes (docs/SCENES.md 3): the rows the zone's runner plays and its clients
+    /// draw. Empty for a pack without a `scenes.toml`.
+    pub scenes: Vec<crate::scene::SceneDef>,
+    /// The kinds of fixtures a map may place (START.md 5, "Doors"; `fixtures.toml`): what a
+    /// door or a chest is, how it looks in each state and what of it is solid. The zone and
+    /// the client read one table.
+    pub fixtures: Vec<crate::fixture::FixtureKind>,
+    /// A raid's numbers, a row a map (`raid.toml`).
+    pub raids: Vec<crate::fixture::RaidDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1124,9 +1144,13 @@ impl ContentPack {
             if c.health == 0 || c.health > MAX_CREATURE_HEALTH {
                 return Err(err(format!("health must be 1..={MAX_CREATURE_HEALTH}")));
             }
-            // One that stands still has no sight and no leash to speak of.
-            if !c.still && !(c.sight > 0.0 && c.leash > 0.0) {
-                return Err(err("sight and leash must be positive".into()));
+            // One that stands still has no sight and no leash to speak of; one with a mind and
+            // no sight (0) strikes nobody first.
+            if !c.still && !(c.sight >= 0.0 && c.leash > 0.0) {
+                return Err(err("sight is 0 or more, and leash is positive".into()));
+            }
+            if !(0.0..=1.0).contains(&c.spares) {
+                return Err(err("what its blows spare is a share (0..=1)".into()));
             }
             if c.scale != 1.0 && !c.boss {
                 return Err(err("only a boss is larger than its frame (scale)".into()));
@@ -1156,6 +1180,16 @@ impl ContentPack {
             }
             if t.own > 1000 {
                 return Err(err("the own share is per mille (0..=1000)"));
+            }
+            if t.rounds.contains(&crate::trial::Round::Strike) && t.blows == 0 {
+                return Err(err("a round of striking asks for a number of blows"));
+            }
+            // (A teacher's fight is whoever he is: the rule reads his posts by his kind.)
+            if !t.rounds.is_empty() && t.creature.is_empty() {
+                return Err(err("a trial of rounds names its creature"));
+            }
+            if !t.creature.is_empty() && !self.creatures.iter().any(|c| c.key == t.creature) {
+                return Err(err("a trial's creature is one of the pack's"));
             }
             let l = &t.lens;
             if [l.damage, l.tank, l.healing, l.command]
@@ -1390,6 +1424,15 @@ impl Kit {
         {
             kit.knife = Some(kit.push(def.ability.clone(), def.aspect.is_some()));
         }
+        // What the sight shows is what is hit (MODES.md 3.3): whoever reads the kit, the
+        // zone, the client's prediction, a mind, a bot, reads the bolt as it is tested.
+        if build.mode == Mode::Fps {
+            for step in kit.abilities.iter_mut().flat_map(|a| &mut a.steps) {
+                if let crate::vocab::Verb::Projectile(bolt) = &mut step.verb {
+                    bolt.along_the_sight();
+                }
+            }
+        }
         kit
     }
 
@@ -1517,6 +1560,15 @@ impl Sheet {
         sheet.derived.physical_mult *= def.might;
         sheet.derived.elemental_mult *= def.might;
         sheet.derived.scale = def.scale;
+        if def.still {
+            // What stands and does nothing takes a blow as the post it is, a colossus's way,
+            // however narrow its hull (the dummy's is its picture's: MODES.md 15.1).
+            let post = Derived::compute(def.build.attributes, ArchetypeFrame::Colossus);
+            sheet.derived.armour = post.armour;
+            sheet.derived.ward = post.ward;
+            sheet.derived.evasion = post.evasion;
+            sheet.derived.knockback_taken = post.knockback_taken;
+        }
         sheet
     }
 }
@@ -1552,6 +1604,36 @@ mod journey_tests {
 mod tests {
     use super::*;
     use crate::sim::test_content;
+
+    /// MODES.md 15.1: an FPS kit's bolts are let go from the eyes; what a bolt is otherwise,
+    /// its speed, its drop and its thickness, is the pack's, and in the other two styles all of
+    /// it.
+    #[test]
+    fn an_fps_kit_s_bolts_go_along_the_sight() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let bow = pack.find("bow").expect("bow");
+        let bolt = |a: &Ability| match &a.steps[0].verb {
+            Verb::Projectile(p) => p.clone(),
+            other => panic!("a bow shoots: {other:?}"),
+        };
+        let row = bolt(&pack.abilities[bow as usize].ability);
+        assert!(matches!(row.spawn, crate::vocab::Origin::Weapon { .. }));
+        for mode in Mode::ALL {
+            let mut build = pack.build("musketeer").expect("musketeer").clone();
+            (build.mode, build.primary) = (mode, bow);
+            let kit = Kit::from_build(&build, &Worn::NONE, &pack);
+            let shot = bolt(&kit.abilities[kit.primary.unwrap() as usize]);
+            if mode == Mode::Fps {
+                let along = crate::vocab::Projectile {
+                    spawn: crate::vocab::Origin::SelfEyes,
+                    ..row.clone()
+                };
+                assert_eq!(shot, along);
+            } else {
+                assert_eq!(shot, row, "{mode:?}");
+            }
+        }
+    }
 
     /// GEAR.md 5.1: an FPS build's hands take what shoots, a firearm or a bow, and the
     /// body's own melee; an action or RPG build's take anything but a firearm.

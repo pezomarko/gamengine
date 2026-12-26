@@ -1,5 +1,6 @@
 use super::*;
 use gm_core::build::{locked, opens};
+use gm_words::{W, say, w};
 
 /// One cell of the hotbar (LOOK.md 3.2), as the HUD draws it and `--report` and the gate
 /// read it.
@@ -43,6 +44,22 @@ pub(crate) struct HotbarCell {
 impl HotbarCell {
     pub(crate) fn locked(&self) -> bool {
         self.state == "locked"
+    }
+
+    /// Of a locked cell, a sentence: whose it is and where it is earned.
+    pub(crate) fn why_locked(&self) -> String {
+        let at = self.earned_at.as_deref().map(stage_place);
+        let at = at.unwrap_or_default();
+        if at.is_empty() {
+            return w(W::CellstateLockedNow).to_string();
+        }
+        let stage = ("stage", at.as_str().into());
+        // (The Essence's form is not known before the rite: its cell has no ability's name.)
+        if self.opened_by == opens::SIGNATURE {
+            return say(W::CellstateLockedSignature, &[stage]);
+        }
+        let ability = ("ability", self.name.as_str().into());
+        say(W::CellstateLockedPress, &[ability, stage])
     }
 
     /// Whether the bar shows it: an item's cell only when something is set on it.

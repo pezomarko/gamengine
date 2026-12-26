@@ -46,13 +46,35 @@ pub struct ZoneWorld {
     pub areas: Vec<Area>,
     /// The `gm_goal`s (START.md 3.3): what the journey's rooms are cut by.
     pub goals: Vec<Goal>,
-    /// The `gm_rack`s: where a practising body takes a weapon.
+    /// The `gm_fixture`s (START.md 5, "Doors"): the doors and chests the map places, in
+    /// its order; a fixture's place here is its number on the wire.
+    pub fixtures: Vec<gm_bsp::FixturePost>,
+    /// Where a practising body takes a weapon: the `gm_rack`s, and every weapon rack one
+    /// sees (`control::is_rack`).
     pub racks: Vec<Rack>,
     /// The `gm_altar`s (START.md 3.2): where the rite is performed.
     pub altars: Vec<Vec3>,
+    /// The altars of stone (the map's `altar*` props): what the rite's scene is played
+    /// before (`gm_core::scene::stone_at`).
+    pub stones: Vec<Vec3>,
     /// The `gm_spawn`s keyed `first` (START.md 4): where a character that has never
     /// landed a blow arrives when it has no place of its own here.
     pub first_spawns: Vec<Spawn>,
+}
+
+/// The racks among a world's places, in their order: a `gm_rack` with the family it names, and
+/// the scenery that is a weapon rack to whoever sees it, which lends everything.
+fn racks_of(places: &[Entity]) -> Vec<Rack> {
+    places
+        .iter()
+        .filter(|e| gm_net::control::is_rack(e.classname(), e.get("model")))
+        .filter_map(|e| {
+            Some(Rack {
+                origin: e.origin()?,
+                family: e.get("family").unwrap_or_default().to_string(),
+            })
+        })
+        .collect()
 }
 
 impl ZoneWorld {
@@ -127,8 +149,14 @@ impl ZoneWorld {
         ZoneWorld {
             areas: gm_bsp::areas::areas_in(places),
             goals: gm_bsp::areas::goals_in(places),
-            racks: gm_bsp::areas::racks_in(places),
+            fixtures: gm_bsp::fixture_posts_in(places),
+            racks: racks_of(places),
             altars: gm_bsp::points_in(places, "gm_altar"),
+            stones: gm_bsp::scenery::props_in(places)
+                .into_iter()
+                .filter(|p| p.model.starts_with("altar"))
+                .map(|p| p.origin)
+                .collect(),
             first_spawns,
             stall_grids: gm_bsp::stall_grids_in(places),
             creature_posts: gm_bsp::creature_posts_in(places),
@@ -208,6 +236,26 @@ impl ZoneWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A weapon rack one sees lends, whether or not a `gm_rack` marks it; a smith's tools do
+    /// not.
+    #[test]
+    fn a_rack_is_found_by_what_it_is() {
+        let places = gm_bsp::entity::parse_entities(
+            r#"{ "classname" "gm_prop" "model" "weapon_stand" "origin" "160 -1304 0" }
+            { "classname" "gm_prop" "model" "tool_rack" "origin" "900 0 56" }
+            { "classname" "gm_rack" "origin" "288 -1328 0" "family" "bow" }
+            { "classname" "gm_prop" "model" "rack_long" "origin" "284 -1300 0" }
+            { "classname" "gm_prop" "model" "barrel" "origin" "0 0 0" }"#,
+        )
+        .expect("the entities");
+        let racks: Vec<(f32, String)> = racks_of(&places)
+            .into_iter()
+            .map(|r| (r.origin.x, r.family))
+            .collect();
+        let of = |x: f32, family: &str| (x, family.to_string());
+        assert_eq!(racks, [of(160.0, ""), of(288.0, "bow"), of(284.0, "")]);
+    }
 
     /// The vocabulary's proving ground (docs/BUILDING.md, "Maps"), as its generator writes
     /// it and the zone reads it: the two sides of one table.

@@ -87,10 +87,14 @@ impl MyCharacter {
         let cut = |r: Rect| v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
         if keys::screen_key(Action::OpenJourney).is_some() {
             let words = w(W::UiMeMap);
-            let cap = keys::cap(Action::OpenJourney, style, platform);
+            // (Under a finger the map is behind the objective's paper: that is no key's name.)
+            let cap = match platform {
+                keys::Platform::Touch => "",
+                _ => keys::cap(Action::OpenJourney, style, platform),
+            };
             let cap_w = match cap.is_empty() {
                 true => 0.0,
-                false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 6.0 * s,
+                false => ui.cap_width(cap) + 6.0 * s,
             };
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
             let r = r.centre_in(r.w, ui.button_height());
@@ -107,11 +111,10 @@ impl MyCharacter {
                 action = SheetAction::ShowWay(stage.key.clone());
             }
         }
-        // What makes it one's own, in words: what the trial asks is no number of the
-        // player's (START.md 5).
+        // What makes it one's own (START.md 5).
         let said = match walk.now() {
-            None => w(W::JourneyNothingLeft),
-            Some(_) => walk.part_rule(stage).unwrap_or(""),
+            None => w(W::JourneyNothingLeft).to_string(),
+            Some(_) => walk.part_rule(stage).unwrap_or_default(),
         };
         // What the picked stage asks, with the place when it is elsewhere, and under it
         // how it is won.
@@ -130,7 +133,7 @@ impl MyCharacter {
             Ink::Dim,
             rest.x,
             y + ui.line_of(Style::Small),
-            said,
+            &said,
         );
         action
     }
@@ -202,13 +205,15 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, stage: &StageDef, state: State, 
     let task = find("stage", &stage.key, "do").unwrap_or(&stage.task);
     ui.text(Style::Small, ink, x, top + head, task);
     let gives = v.walk().gives(stage);
-    ui.text(
-        Style::Small,
-        ink,
-        at.x + (at.w * 0.52).round(),
-        mid(small),
-        &gives,
-    );
+    let gives_x = at.x + (at.w * 0.52).round();
+    // (Under fingers the longest task reaches under this column: it is beside the name then.)
+    let clear = x + ui.measure(Style::Small, task) + 6.0 * s <= gives_x;
+    let gives_y = if clear {
+        mid(small)
+    } else {
+        top + ((head - small) * 0.5).round()
+    };
+    ui.text(Style::Small, ink, gives_x, gives_y, &gives);
     let said = match state {
         State::Done => (w(W::JourneyStateDone).to_string(), Ink::Good),
         State::Later => (w(W::JourneyStateLocked).to_string(), Ink::Off),
