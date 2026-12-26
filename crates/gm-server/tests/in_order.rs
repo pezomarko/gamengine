@@ -380,13 +380,16 @@ async fn a_newcomer_in_a_raid_under_way_is_told_so_and_nothing_stands_up_for_him
     let whole = ["arrival", "yard", "gate", "hall", "antechamber", "warden"];
     stand.made("Before", &whole).await;
     stand.made("After", &["arrival", "yard"]).await;
-    // (He who was first stays for as long as the second looks: the dungeon is not empty.)
-    let first = stand.play("Before", Behaviour::First, 75);
+    let before = stand.play("Before", Behaviour::First, 75).await;
+    // (His session ends with his fight. He comes back into the raid that is kept for him, and
+    // stays for as long as the second looks: in an empty dungeon the second would find a new
+    // one, `tests/raid.rs`.)
+    let stays = stand.play("Before", Behaviour::Hold, 35);
     let second = async {
-        tokio::time::sleep(Duration::from_secs(45)).await;
+        tokio::time::sleep(Duration::from_secs(5)).await;
         stand.play("After", Behaviour::First, 25).await
     };
-    let (before, after) = tokio::join!(first, second);
+    let (_, after) = tokio::join!(stays, second);
     let cleared = &before.reports[0].cleared;
     assert!(
         cleared.iter().any(|(name, _)| name == "gate"),

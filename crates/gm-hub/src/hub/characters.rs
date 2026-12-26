@@ -163,6 +163,12 @@ pub(super) async fn enter(
         .await?
         .filter(|r| r.account_id == account)
         .ok_or(HubError::NotFound)?;
+    // Somebody's zone still has him: nothing is decided from a row that its save is about to
+    // change. (Until 2026-12-26 one who lost his line and was quick to log in could be sent to
+    // the start zone: where he had been was written between this read and his entry.)
+    if row.location_kind == "zone" {
+        return Err(HubError::Busy);
+    }
     // A build the content no longer takes is repaired here (MATRIX.md 9.1) and
     // stored, so that a character outlives a change of the rules; one nothing can
     // be made of is refused in words, and not at a zone's door after the claim.
@@ -180,6 +186,11 @@ pub(super) async fn enter(
         HubError::Invalid(w(W::SaidBuildOldText).into())
     })?;
     let web = conn.is_web();
+    // A dungeon whose raid is over takes nobody but who was in it (START.md 5, "Doors").
+    let of_it = |zone: &ZoneId| match row.pos_zone.as_ref() == Some(zone) {
+        true => Ok(()),
+        false => hub.not_closing(zone),
+    };
     let zone = if zone.is_empty() {
         // Where it was, else the start zone, else whatever will have it: the
         // first of them whose gate the character passes. With none, the refusal
@@ -195,6 +206,7 @@ pub(super) async fn enter(
                 Ok(()) => hub.gate(&candidate, character).await,
                 Err(e) => Err(e),
             };
+            let open = open.and_then(|()| of_it(&candidate));
             match open {
                 Ok(()) => {
                     found = Some(candidate);
@@ -208,6 +220,7 @@ pub(super) async fn enter(
     } else {
         hub.zone_open(&zone, web, character).await?;
         hub.gate(&zone, character).await?;
+        of_it(&zone)?;
         zone
     };
     hub.db.begin_enter(account, character, &zone).await?;

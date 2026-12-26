@@ -206,6 +206,7 @@ pub(super) async fn zone_hello(
                 last_heartbeat: Instant::now(),
                 conn: conn.clone(),
                 requires,
+                closing: None,
             },
         );
         previous
@@ -239,6 +240,7 @@ pub(super) async fn heartbeat(
     auth: &ConnAuth,
     players: u32,
     tick_mean_us: f32,
+    closing: Option<u32>,
 ) -> Result<HubResponse, HubError> {
     let zone = hub.zone_of_conn(auth)?;
     let mut st = hub.state.lock().unwrap();
@@ -246,6 +248,7 @@ pub(super) async fn heartbeat(
         z.players = players;
         z.tick_mean_us = tick_mean_us;
         z.last_heartbeat = Instant::now();
+        z.closing = closing.map(|ms| Instant::now() + Duration::from_millis(ms.into()));
     }
     Ok(HubResponse::Ok)
 }
@@ -391,6 +394,7 @@ pub(super) async fn handoff(
     // (The zone says whether its traveller is a browser.)
     hub.zone_open(&to_zone, web, character).await?;
     hub.gate(&to_zone, character).await?;
+    hub.not_closing(&to_zone)?;
     hub.db
         .begin_handoff(character, &zone, &to_zone, &state)
         .await?;

@@ -95,16 +95,26 @@ impl Run {
         }
     }
 
+    /// The same while a raid's clock runs (`raid.rs`): nothing is asked of the hub when
+    /// everybody is being taken home, and no bind so near it that its answer might not come
+    /// before.
+    fn may_ask_yet(&self, id: EntityId, bind: bool) -> Result<(Arc<HubLink>, CharacterId), String> {
+        match self.raid_at_the_altar(bind) {
+            Some(why) => Err(why),
+            None => self.may_ask(id).map_err(str::to_string),
+        }
+    }
+
     /// The press itself, where the body stands now.
     pub(super) fn show_card(&mut self, id: EntityId) {
-        let asked = self.may_ask(id);
+        let asked = self.may_ask_yet(id, false);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
         let (link, character) = match asked {
             Ok(ok) => ok,
             Err(why) => {
-                session.send_control(FromZone::Rite(Err(why.into())));
+                session.send_control(FromZone::Rite(Err(why)));
                 return;
             }
         };
@@ -172,7 +182,7 @@ impl Run {
     /// `ClientEvent::Bind`: the rite is asked of the hub, for the build of the card this
     /// body was last shown.
     pub(super) fn on_bind(&mut self, id: EntityId, item: Option<i64>) {
-        let asked = self.may_ask(id);
+        let asked = self.may_ask_yet(id, true);
         let shown = self.hub_slots.get(&id).and_then(|slot| slot.rite_card);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
@@ -182,7 +192,7 @@ impl Run {
         };
         let (link, character) = match asked {
             Ok(ok) => ok,
-            Err(why) => return refuse(session, why),
+            Err(why) => return refuse(session, &why),
         };
         let Some(seq) = shown else {
             return refuse(session, w(W::SaidRiteNoCardText));

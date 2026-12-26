@@ -7,6 +7,7 @@ use super::*;
 impl Run {
     /// One event of the network, the hub or an earlier task of this zone.
     pub(super) fn handle_event(&mut self, ev: ClientEvent) {
+        self.raid_heard(&ev);
         match ev {
             ClientEvent::Join {
                 name,
@@ -202,6 +203,7 @@ impl Run {
             s.had_input = true;
             s.on_ack(datagram.ack_tick);
             for (t, frame) in datagram.frames() {
+                s.plays(&frame);
                 self.zone
                     .queue_input(id, t, frame.to_sim(), datagram.view_tick);
             }

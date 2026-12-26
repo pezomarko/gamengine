@@ -42,6 +42,12 @@ pub fn travel(zone: &str, why: &HubError) -> String {
             let args = [("place", (&place).into()), ("stage", (&stage).into())];
             said(W::SaidTravelLockedStageText, &args)
         }
+        HubError::Closing { secs } => {
+            let time = gm_words::num::secs(secs.saturating_mul(1000));
+            let place = gm_words::in_sentence(&place);
+            let args = [("place", (&place).into()), ("time", (&time).into())];
+            said(W::SaidTravelClosingText, &args)
+        }
         HubError::Busy => w(W::SaidTryAgainText).to_string(),
         // The hub has the character on its way already.
         HubError::Unauthorized => w(W::SaidBetweenPlacesText).to_string(),
@@ -97,6 +103,10 @@ mod tests {
         assert_eq!(
             told("arena", HubError::NotFound),
             "The Arena is not open right now. Try again in a moment."
+        );
+        assert_eq!(
+            told("dungeon", HubError::Closing { secs: 125 }),
+            "A raid has just ended in the Dungeon. It opens new in 2 min 5 s, or sooner."
         );
         assert_eq!(told("arena", HubError::Invalid("So.".into())), "So.");
     }
@@ -158,6 +168,7 @@ mod tests {
             "arrivals",
             "order",
             "travel",
+            "raid",
             "practice",
             "rite",
             "minds",

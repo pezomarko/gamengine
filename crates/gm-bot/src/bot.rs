@@ -166,6 +166,8 @@ pub struct BotReport {
     /// Bodies the zone announced as creatures, and the most seen with their health.
     pub creatures_announced: usize,
     pub creature_health_seen: usize,
+    /// The state of every door and chest of the map as it left (START.md 5, "Doors").
+    pub fixtures: Vec<u8>,
     /// A newcomer's stages in this zone (`Behaviour::Journey`).
     pub journey: Option<crate::journey::JourneyReport>,
     /// A walk along a way of a land (`Behaviour::Walk`).
@@ -427,6 +429,7 @@ impl BotRun {
                         | Behaviour::Raid
                         | Behaviour::Yard
                         | Behaviour::Journey
+                        | Behaviour::Home
                         | Behaviour::Test
                         | Behaviour::Dash
                         | Behaviour::First
@@ -461,7 +464,7 @@ impl BotRun {
         let rate = TickRate::new(hz as u32);
         let new = matches!(
             cfg.behaviour,
-            Behaviour::Journey | Behaviour::Test | Behaviour::Yard
+            Behaviour::Journey | Behaviour::Home | Behaviour::Test | Behaviour::Yard
         );
         let newcomer = new.then_some(map).flatten().map(|map| {
             let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
@@ -469,6 +472,7 @@ impl BotRun {
             if cfg.behaviour == Behaviour::Yard {
                 n.pass_the_rack();
             }
+            n.stays = cfg.behaviour == Behaviour::Home;
             // (One with nothing left to do here is gone before its first snapshot.)
             n.report.came_as = crate::tester::word_of(&own);
             n.report.left_as.clone_from(&n.report.came_as);
@@ -648,7 +652,7 @@ impl BotRun {
         if self.cfg.behaviour == Behaviour::Dash && self.held >= 5 * self.rate.hz() {
             return Flow::Stop;
         }
-        if self.newcomer.as_ref().is_some_and(|n| n.done()) {
+        if self.newcomer.as_ref().is_some_and(Newcomer::leaves) {
             return self.move_on().await;
         }
         let arrived = self.ticks >= 3 * self.rate.hz();
@@ -1480,6 +1484,8 @@ impl BotRun {
         self.report.snapshots_arrived = stats.frame_rx.datagram;
         self.report.rtt_ms = self.conn.rtt().as_secs_f64() * 1000.0;
         self.report.final_health = self.client.own_health;
+        let fixtures = self.client.fixtures().now().iter();
+        self.report.fixtures = fixtures.map(|f| f.state).collect();
         self.report.final_build = self.current_build;
         self.report.stalls_seen = self.stalls_seen.len();
         self.report.own_model = self.own_model;

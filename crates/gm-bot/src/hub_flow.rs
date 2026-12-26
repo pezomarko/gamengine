@@ -452,13 +452,14 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
     let name = cfg.character.clone();
     let mut remaining = cfg.play;
     let first_run = cfg.travel_after.unwrap_or(cfg.play).min(cfg.play);
+    let new = matches!(cfg.bot.behaviour, Behaviour::Journey | Behaviour::Home);
     let mut bot_cfg = cfg.clone();
     bot_cfg.bot.social.trades = Some(trades_tx);
     bot_cfg.bot.travel_to = cfg.travel_to.clone();
     bot_cfg.bot.travel_after_ticks = cfg
         .travel_after
         // (A newcomer travels when it is done: for it this is the most it may take.)
-        .filter(|_| cfg.bot.behaviour != Behaviour::Journey)
+        .filter(|_| !new)
         .map(|d| (d.as_secs_f64() * TickRate::COMBAT.hz() as f64) as u32)
         .unwrap_or(0);
     let (report, exit, map) =
@@ -467,23 +468,29 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
     out.enter_ms = out.enter_ms.max(0.0);
     out.zones.push(format!("{}:{}", ticket.zone, map));
     out.reports.push(report);
-    remaining = remaining.saturating_sub(match cfg.bot.behaviour {
-        // (A newcomer leaves when it is done; the time it was allowed here is not added to
-        // what it has in the next zone.)
-        Behaviour::Journey if cfg.travel_after.is_none() => t1.elapsed(),
-        Behaviour::Journey => t1.elapsed().max(first_run),
-        _ => first_run,
+    // (A newcomer leaves when it is done; the time it was allowed here is not added to what
+    // it has in the next zone.)
+    remaining = remaining.saturating_sub(if !new {
+        first_run
+    } else if cfg.travel_after.is_none() {
+        t1.elapsed()
+    } else {
+        t1.elapsed().max(first_run)
     });
-    if let BotExit::Travel(next) = exit {
+    // (Once by its own asking; and once more when a zone takes it home, START.md 5.)
+    let mut exit = exit;
+    while let BotExit::Travel(next) = exit {
         let t2 = Instant::now();
         let mut no_travel = bot_cfg.clone();
         no_travel.bot.travel_to = None;
         no_travel.bot.travel_after_ticks = 0;
-        let (report, _exit, map) = play_ticket(&next, &no_travel, &name, remaining).await?;
+        let (report, then, map) = play_ticket(&next, &no_travel, &name, remaining).await?;
         out.travel_ms = t2.elapsed().as_secs_f64() * 1000.0 - remaining.as_secs_f64() * 1000.0;
         out.travel_ms = out.travel_ms.max(0.0);
         out.zones.push(format!("{}:{}", next.zone, map));
         out.reports.push(report);
+        remaining = remaining.saturating_sub(t2.elapsed());
+        exit = then;
     }
     drop(_keeper);
     drop(_trader);

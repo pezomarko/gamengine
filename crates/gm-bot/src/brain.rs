@@ -43,6 +43,9 @@ pub enum Behaviour {
     /// brain): the first blow, the rack and a master in the town, the posts and the altar
     /// in a dungeon.
     Journey,
+    /// The same newcomer, who does not leave when he is bound: he stands by the altar until
+    /// the zone takes him home (START.md 5, "Doors": three minutes after the Warden).
+    Home,
     /// Somebody in a hurry (START.md 5, "In order"): the raid brain on the last fight of the
     /// map's journey alone. It runs past every creature on the way and fights the last one
     /// if it gets there; the journey's order is what must stop it, and it leaves once it
@@ -90,6 +93,7 @@ impl Behaviour {
             "yard" => Behaviour::Yard,
             "spar" => Behaviour::Spar,
             "journey" => Behaviour::Journey,
+            "home" => Behaviour::Home,
             "dash" => Behaviour::Dash,
             "first" => Behaviour::First,
             "walk" => Behaviour::Walk,
@@ -401,6 +405,7 @@ impl Brain {
             Behaviour::Raid
             | Behaviour::Yard
             | Behaviour::Journey
+            | Behaviour::Home
             | Behaviour::Dash
             | Behaviour::First
             | Behaviour::Walk

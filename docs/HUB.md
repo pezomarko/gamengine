@@ -124,7 +124,8 @@ enum HubRequest {
     ZoneHello { secret: String, zone: ZoneId, map: String, map_hash: u64, addr: SocketAddr, cert_der: Vec<u8>,
                 requires: Vec<String>,           // trials that open the zone; empty = open to all (3.5)
                 max_players: u32 },              // how many clients it takes (3.8)
-    Heartbeat { players: u32, tick_mean_us: f32 },
+    Heartbeat { players: u32, tick_mean_us: f32,
+                closing: Option<u32> },          // a raid is over there: shut for so many ms (3.3; v37)
     Claim { token: SessionToken },
     Save { character: CharacterId, state: CharacterState, leaving: bool },
     Release { character: CharacterId },          // claimed, and no body for it here (3.8)
@@ -322,6 +323,17 @@ A character in transit cannot `Enter` any zone except with the ticket it was iss
 transit is older than **15 s**: then the hub treats it as abandoned (the origin zone died or the
 client never arrived) and `Enter` moves the character directly to the requested zone, at its
 spawn. Nothing can wedge a character forever.
+
+**A zone may ask for a handoff nobody pressed for** (START.md 5, "Doors", 2026-12-26): three minutes
+after a dungeon's last fight it sends everybody to the Town as if each had asked, and a client
+follows a ticket whoever asked for it. **And it may shut its door meanwhile**: `Heartbeat.closing`
+says for how many milliseconds nobody is to be sent there (`HUB_VERSION` 37, `PLAYER_VERSION` 20; sent
+at once when it changes, and with every heartbeat after, so a zone that dies takes it along), and
+`Handoff` and `Enter` are answered `HubError::Closing { secs }`. One is let in all the same: a
+character whose saved place (`pos_zone`) is that zone, at `Enter`. He was in the raid and lost his
+line. `Enter` answers `Busy` while a zone still has the character, before it looks at anything else
+of its row: a row read a moment before the leaving save named the place before last, and a
+character quick to log in again was sent to the Town out of his own raid.
 
 ### 3.4 Hub notices
 

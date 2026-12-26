@@ -29,7 +29,7 @@ impl Run {
             control,
             reply,
         } = a;
-        let placed = match self.make_room(hub.as_ref()) {
+        let placed = match self.make_room(hub.as_ref(), &name) {
             Ok(()) => self.place_arrival(build.as_ref(), team, hub.as_ref()),
             Err(why) => Err(why),
         };
@@ -67,13 +67,14 @@ impl Run {
         self.admit(session, team, model, hub_gm);
         self.raise_squad(id, hired);
         self.welcome(id);
+        self.raid_joined(id);
         self.report.joins += 1;
     }
 
     /// Room for a character's new body: its old body here goes (a reconnect the hub
-    /// allowed), unless a fight holds it or the fight it left is not over; and the zone
-    /// is not full.
-    fn make_room(&mut self, hub: Option<&HubJoin>) -> Result<(), String> {
+    /// allowed), unless a fight holds it or the fight it left is not over; the zone is not
+    /// full; and a dungeon is the one he belongs in (`raid.rs`).
+    fn make_room(&mut self, hub: Option<&HubJoin>, name: &str) -> Result<(), String> {
         // The same character again: drop the old body first, so that it does not count
         // against the room it frees. Not while that body is in a fight (PARTY.md 2): a
         // new body would be alive where it is dead and held, so the fight goes on with
@@ -99,7 +100,7 @@ impl Run {
         if self.sessions.len() >= self.cfg.max_players {
             return Err(w(W::SaidPlaceFullText).into());
         }
-        Ok(())
+        self.raid_door(hub, name)
     }
 
     /// The old body of a character that joins again: what it wore is kept for the new
@@ -127,8 +128,10 @@ impl Run {
             self.keep_build(character, slot.build_seq, build);
         }
         // (Its party's reading is kept the same way, by `parties`.)
+        let leaver = self.raid_leaver(old);
         self.parties.left(character, Instant::now());
         self.human_gone(old, None);
+        self.raid_lost(leaver);
         self.zone.remove_player(old);
         if let Some(s) = self.sessions.remove(&old) {
             s.kick(w(W::SaidKickedTakenText), 4);
@@ -580,6 +583,7 @@ impl Run {
         }
         // What a chest still holds for him goes to the hub before his leaving does.
         self.settle_for(id);
+        let leaver = self.raid_leaver(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
             && let Some(state) = character_state(&self.zone, link, id, &slot)
@@ -603,6 +607,7 @@ impl Run {
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
         self.fell.remove(&id);
         self.human_gone(id, leaving_character);
+        self.raid_lost(leaver);
         let body = self.zone.remove_player(id);
         if body.is_some() {
             depart(

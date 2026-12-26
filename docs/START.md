@@ -854,8 +854,51 @@ arriving (somebody was struck in his first).
     written early that counts later; the books' order relaxed inside a raid; a door before the Gate
     (no guard, so no chest and no key to teach with); the Gate's portcullis as a door (it stands
     inside one room).
-  - Not built with this: the dungeon made new when it is empty, and the three minutes after the
-    Warden (the next package; `raid.toml` has their numbers); the scenes at a chest and a door.
+  - **The dungeon is made new when it is empty** (built 2026-12-26, `gm-server/src/zone/raid.rs`;
+    its numbers are the dungeon's row of `assets/content/raid.toml`): every creature whole on its
+    post, every chest and door as at the start, nothing in the air or on the ground, nobody's fight
+    or wash remembered. At once when the last one travelled out (when the other zone has him; a
+    stranger who arrives meanwhile does not wait for that). The process, its port and its hub link
+    stay.
+  - **A lost raider's place is kept**: whose session ended without a travel (a dropped line, a
+    closed window, a kick) finds his raid as it was for `empty_s` (120 s, the party's own time,
+    PARTY.md 2) from the last loss, he or anybody of his party; so a mate who travels out does not
+    end the raid under him. Never past the clock, and never against a stranger: his arrival makes
+    it new, clock and all. (Rejected: keeping it against the stranger, who would stand in the
+    half-won dungeon of somebody who may never come back.) What he owed of the wash is his again
+    with the venom; and who was lost in a fight that was then won without him is told on his return
+    that nothing after that room counts for him this time ("The Gate was won without you. Nothing
+    after it counts for you until the Dungeon is new.").
+  - **Three minutes after the Warden** (`close_s`; the owner, 2026-12-25: "3 min -> auto teleport to
+    town -> everything respawns for the next raiders"). The clock starts as the raid's last
+    encounter (`ends`) is cleared. Everybody inside, and whoever arrives after, is told the time
+    (`FromZone::Closing`: the tracker counts) and what it means; a line at 60 and at 10 s
+    (`tell_s`). At its end the zone itself hands everybody to the Town, the dead as well (they
+    stand there whole), nobody having asked:
+    - a scene that plays is ended and gives what it gives (docs/SCENES.md: its state and its gift,
+      once each); what a chest still holds is reported to the hub first; **a bind that is out is waited for,
+      never cut**, and none is asked so near the end that its answer might not come (the zone's
+      patience with the hub, 10 s); both waits are `wait_s` (15 s) at most;
+    - it is a state and not a moment: until the dungeon is new, whoever is inside is asked for
+      every 5 s (a handoff that timed out hands its body back), and the zone lets nobody in
+      ("A raid has just ended in the Dungeon. It opens new in a moment.");
+    - who cannot be taken home after `wait_s` of asking (the Town is down or full, a client that
+      does not follow its ticket, a zone without a hub at once) stands at the entry of a new
+      dungeon, whole, his squad beside him: nobody is trapped and nobody can hold it shut.
+      (Rejected: a dungeon that is not new until the last one is out. One full Town, or one client
+      that ignores its ticket, would shut the start phase for everybody.)
+  - **The Town's door is shut from the Warden's fall until the dungeon is new**, while somebody is
+    inside (HUB.md 3.3): "A raid has just ended in the Dungeon. It opens new in 2 min 5 s, or
+    sooner." A login of somebody who was in the raid is no arrival by that door: he is let back in,
+    with what is left of the clock.
+  - **Nobody holds a dungeon by standing in it.** Who has pressed no key, turned no way and asked
+    for nothing for `idle_s` (300 s) is taken to the Town alone, and a raid as old as `longest_s`
+    (an hour) begins to close as if its Warden had fallen; each is said `warn_s` (60 s) before. (A
+    client sends a frame every tick whoever sits before it: the measure is that the frame is the
+    same as the last, `Session::plays`. The dead are not counted: they can do nothing.)
+  - Not built with this: what a second party meets at the Town's
+    door while a raid is inside (the owner's): strangers inside are one raid, and one party's clock
+    takes the other home with it.
 - **In order** (decided 2026-12-24 on the owner's word; it replaces "the passes are free of
   order", decided that morning). The owner, after playing main 7222bbe: "The dungeon can be dashed
   through to the warden, especially when some other NPCs are dead upon entering, it unlocks
