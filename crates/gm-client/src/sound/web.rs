@@ -12,7 +12,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{
     AnalyserNode, AudioBuffer, AudioBufferSourceNode, AudioContext, AudioContextState, AudioParam,
-    AudioScheduledSourceNode, GainNode, StereoPannerNode,
+    AudioScheduledSourceNode, GainNode, StereoPannerNode, WaveShaperNode,
 };
 
 use super::mixer::{Command, VOICES};
@@ -61,6 +61,9 @@ struct Graph {
     context: AudioContext,
     buffers: Vec<AudioBuffer>,
     master: GainNode,
+    /// The soft clip after the master (SOUND.md 7's ceiling): the gain that brings the sum
+    /// into the shaper's span, and the shaper. Kept with the graph they are part of.
+    _ceiling: (GainNode, WaveShaperNode),
     analyser: AnalyserNode,
     chains: Vec<Chain>,
 }
@@ -215,9 +218,18 @@ impl Audio {
         }
         let master = context.create_gain().ok()?;
         master.gain().set_value(self.master);
+        // The ceiling (SOUND.md 7), as natively: the sum through the mixer's soft clip. A
+        // shaper reads its input over -1 to 1, so the sum is brought into that first and the
+        // curve's points are the clip of the sums they stand for (`mixer::soft_curve`).
+        let into = context.create_gain().ok()?;
+        into.gain().set_value(1.0 / super::mixer::SOFT_SPAN);
+        let clip = context.create_wave_shaper().ok()?;
+        clip.set_curve_opt_f32_slice(Some(&mut super::mixer::soft_curve()));
         let analyser = context.create_analyser().ok()?;
         analyser.set_fft_size(1024);
-        master.connect_with_audio_node(&analyser).ok()?;
+        master.connect_with_audio_node(&into).ok()?;
+        into.connect_with_audio_node(&clip).ok()?;
+        clip.connect_with_audio_node(&analyser).ok()?;
         analyser
             .connect_with_audio_node(&context.destination())
             .ok()?;
@@ -245,6 +257,7 @@ impl Audio {
             context,
             buffers,
             master,
+            _ceiling: (into, clip),
             analyser,
             chains,
         })
@@ -253,6 +266,11 @@ impl Audio {
     /// Apply a command; `false` when the browser does not play yet (the cue is lost; the
     /// air and the master are kept for when it does).
     pub fn apply(&mut self, c: Command) -> bool {
+        // (A number that is none is dropped, as natively: a rate or a gain set to one
+        // throws in a browser, through the frame. Review RV3's F6.)
+        if !c.finite() {
+            return true;
+        }
         match c {
             Command::Master(m) => {
                 self.master = m;
@@ -269,13 +287,20 @@ impl Audio {
                     .told(t, g.map(|g| (&g.context, &g.master, &g.buffers[..])));
                 true
             }
+            // Everything out over the mixer's `STOP_SECS`, as natively (review RV3's F9:
+            // cut at once it was a step): each chain as a `Stop` takes it out, its `ended`
+            // freeing it. (A chain a `Stop` is already taking out has no `loud` left.)
             Command::Quiet => {
-                self.air.quiet();
+                self.air.quiet(self.graph.as_ref().map(|g| &g.context));
                 if let Some(g) = &mut self.graph {
+                    let now = g.context.current_time();
+                    let secs = super::mixer::STOP_SECS as f64;
                     for chain in g.chains.iter_mut() {
-                        if let Some(s) = chain.source.take() {
-                            let _ = AudioScheduledSourceNode::stop(&s);
+                        if let (Some(s), true) = (&chain.source, chain.loud > 0.0) {
+                            ramp_from(&chain.gain.gain(), now, chain.loud, 0.0, secs);
+                            let _ = AudioScheduledSourceNode::stop_with_when(s, now + secs);
                         }
+                        chain.voice = 0;
                         chain.loud = 0.0;
                     }
                 }
@@ -298,6 +323,9 @@ impl Audio {
                         if let Some(s) = &chain.source {
                             ramp_from(&chain.gain.gain(), now, chain.loud, 0.0, secs);
                             let _ = AudioScheduledSourceNode::stop_with_when(s, now + secs);
+                            // (On its way out: the first to be taken, and a `Quiet` does
+                            // not ramp it again from its start's gain.)
+                            chain.loud = 0.0;
                         }
                         chain.voice = 0;
                     }
@@ -349,9 +377,9 @@ impl Audio {
         source.set_buffer(Some(buffer));
         source.playback_rate().set_value(pitch * buffer_rate(cue).1);
         let chain = &mut g.chains[i];
-        // The pair of ears as the mixer would have them, as one gain and one pan.
-        let loud = left.max(right).max(1e-6);
-        let pan = ((right - left) / (right + left).max(1e-6)).clamp(-1.0, 1.0);
+        // The pair of ears as the mixer plays them, as one gain and one pan.
+        let (loud, pan) = super::mixer::gain_pan(left.max(0.0), right.max(0.0));
+        let loud = loud.max(1e-6);
         let now = g.context.current_time();
         move_param(&chain.gain.gain(), now, loud, 0.0);
         move_param(&chain.panner.pan(), now, pan, 0.0);

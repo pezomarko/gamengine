@@ -117,9 +117,13 @@ impl Voices {
         }
     }
 
-    /// A zone left: every air voice empty at once.
-    pub fn quiet(&mut self) {
-        self.slots = [EMPTY; SLOTS];
+    /// A zone left: every air voice out over `ramp` samples (the mixer's `STOP_SECS`), then
+    /// empty.
+    pub fn quiet(&mut self, ramp: u32) {
+        for v in self.slots.iter_mut().filter(|v| v.patch.is_some()) {
+            let pitch = v.now[0];
+            v.aim([pitch, 0.0, 0.0], ramp.max(1));
+        }
     }
 
     /// Add the air into interleaved stereo `out`, a voice at a time.
@@ -376,14 +380,15 @@ impl Air {
         self.place(&fires, &forges, rooms);
     }
 
-    /// A zone left: the place is forgotten; the mixer's `Quiet` empties the voices at once.
+    /// A zone left: the place is forgotten; the mixer's `Quiet` takes the voices out over
+    /// its `STOP_SECS`, and a voice is taken again only once it is quiet.
     pub fn quiet(&mut self) {
         self.kinds.clear();
         self.rooms.clear();
         self.things.clear();
         self.holds = [None; SLOTS];
         self.told = [None; SLOTS];
-        self.free_at = [0.0; SLOTS];
+        self.free_at = [self.clock + f64::from(super::mixer::STOP_SECS) + 0.05; SLOTS];
     }
 
     /// The kinds of air where `at` is, with their weights (AIR.md 5): the map's, each whole;
@@ -459,6 +464,20 @@ impl Air {
                 l.yaw, l.pos.x, l.pos.y, l.pos.z
             ));
         }
+    }
+
+    /// A frame with no body in the zone (a join's, a travel's): nobody listens, so nothing is
+    /// wanted. What was held goes out over its line, no thing is heard and no one-shot
+    /// starts; the things' waits do not run, so a forge does not strike the instant the body
+    /// comes in.
+    pub fn frame_out(&mut self, dt: f32) {
+        self.clock += f64::from(dt.max(0.0));
+        self.out.clear();
+        if self.off {
+            return;
+        }
+        self.wants.clear();
+        self.assign();
     }
 
     /// The bed (AIR.md 9.2): for each bed loop over the kinds that use it, its power, and the
@@ -717,14 +736,17 @@ pub fn room(kind: &str, band: Option<f32>, min: Vec3, max: Vec3) -> Option<Room>
     })
 }
 
-/// The frame of the air in the sound (`Sound::end_frame`): told the listener and the free
-/// voices, its commands sent, its lines traced.
-pub(super) fn run(sound: &mut super::Sound, frame_dt: f32, listener: Listener) {
+/// The frame of the air in the sound (`Sound::end_frame`): told the listener (none while no
+/// body is in the zone) and the free voices, its commands sent, its lines traced.
+pub(super) fn run(sound: &mut super::Sound, frame_dt: f32, ear: Option<Listener>) {
     #[cfg(not(target_arch = "wasm32"))]
     let free = FREE.load(Ordering::Relaxed) as usize;
     #[cfg(target_arch = "wasm32")]
     let free = sound.web.free_chains();
-    sound.air.frame(frame_dt, listener, free);
+    match ear {
+        Some(listener) => sound.air.frame(frame_dt, listener, free),
+        None => sound.air.frame_out(frame_dt),
+    }
     for i in 0..sound.air.out.len() {
         let c = sound.air.out[i];
         sound.send(c);

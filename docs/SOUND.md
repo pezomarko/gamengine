@@ -546,7 +546,12 @@ up to a band's interval apart from its strike.
   one-shots are cues that yield. Until 2026-12-25 it was a loop or two per map in two loop
   slots, faded over a second at a change.
 - **A zone left** (`Sound::quiet`): every voice stops, the air stops, nothing is read
-  across it; the next zone's first samples read no transition.
+  across it; the next zone's first samples read no transition. The voices and the air go
+  out over a stop's 8 ms, natively and in a browser (since 2026-12-26, review RV3's F9:
+  cut at once, the sum stepped from where it stood to nothing, 1,556 of 32,767 on a kept
+  run, a click at every travel; rejected: the air's own 0.1 s line for the air, since a
+  stop's time is already the cues' and one time serves all that a zone left cuts); the
+  music fades over its second (MUSIC.md 7.7).
 
 ### 3.1 Where it is heard from
 
@@ -593,6 +598,14 @@ flames and forges.
   (`Sound::air_named`): the valley's `vale` is that kind, `wind` and `murmur,wind` the kinds
   of those names, as on a map. Only the kinds change at a zone's edge (over the voices' 0.1 s
   line); the land places no things and no boxes yet.
+- **No air until the body is in** (2026-12-26, review RV3's F4): a frame with no body in
+  the zone (a join's, a travel's, the front screens') hands the air no listener
+  (`Sound::end_frame_out`), and the air then wants nothing: no bed, no thing, no one-shot,
+  and what was held goes out over its line. Until then such a frame handed it a listener
+  at the map's origin, and the town's forge, 803 units from there, rang through the
+  join's screens. Rejected: the bed alone behind the screens (the map's kinds without the
+  boxes that hold the body: the air of a hall would begin as wind and step when the body
+  came in). The music and the screens' own cues go on in such a frame.
 - **The bed**, once a frame, from the kinds and weights where the listener stands: for each
   bed loop over the kinds `k` that use it with weight `w` and row `[g, p, s]`, its power
   `P = sum w g^2`, its gain `sqrt(P)`, its pitch `exp(sum w g^2 ln p / P)` and its swing
@@ -626,8 +639,8 @@ flames and forges.
   takes a voice. A fight of sixteen bodies wants 21 voices at its 99th percentile (the
   Sorceress kit's count), so the air's cues stop exactly when a fight is loud.
 - **A change of place** comes over the air voices' own line (0.1 s): at a welcome the map's
-  kinds come in, a zone left empties every air voice at once (`Quiet`), a voice let go is taken
-  again only once it has gone quiet.
+  kinds come in, a zone left takes every air voice out over 8 ms (`Quiet`, 3), a voice let go
+  or left is taken again only once it has gone quiet.
 - **Muting the game mutes the air** (it is under the master); it has no setting of its own.
 
 **What a place names** (`gm-bsp/src/air.rs`; BUILDING.md's vocabulary):
@@ -676,6 +689,11 @@ scales what it measured to 512 frames. It renders from:
 - **32 voices**, a fixed array: a patch, a cursor (fractional samples), a step (the
   patch's rate over the device's, times the pitch, clamped to 0.25–4), a gain for each
   ear. Linear interpolation between samples. A voice ends when its patch does.
+- **A number that is none never enters** (2026-12-26, review RV3's F6): a command whose
+  pitch or gain is not finite (a cue's, an air voice's, the master's) is dropped where
+  the mixer takes it, and where a browser's graph does (`Command::finite`). `clamp` let
+  one through: such a cue never ended and every sample was no number from then on. No
+  source of one is known (the content check refuses a line that is not finite).
 - **Stealing**: a cue that finds no free voice takes the quietest, whose output at that
   instant the new voice carries on and lets die with a 0.5 ms time constant (every patch
   begins at nothing: the step would be a click).
@@ -725,6 +743,13 @@ scales what it measured to 512 frames. It renders from:
   cues are counted all the same, and `--sound-dump FILE` (7) renders it from the frame
   clock at 22,050 Hz into a WAV instead (at full gain, without the air: what the gate
   measures; with `GM_DUMP_AIR=1` in its environment the air is in it too, for the ear).
+  The music is in a dump wherever a place names a piece, unless the settings say
+  `no_music = true`, as the gate's do (said here since 2026-12-26, review RV3's F5: the
+  sentence was "the cues alone"). A trace with `music`, `air` or `air-at` lines is not
+  the cues' alone, and the two checks by hand say so in words where they panicked in an
+  `unwrap`: `the_trace_renders_its_dump_again` refuses it with the line's rule and what
+  to run instead, `the_fight_s_ceiling_by_hand` leaves those lines out and says with its
+  result how many, and that the ceiling it gives is the cues' and not the run's.
 
 The callback measures itself (`Meter`: microseconds per block, the largest, the frames)
 and the report of 7 gives microseconds per 512 frames; the budget is in 8.
@@ -736,7 +761,7 @@ turns every patch into an `AudioBuffer` once (the patches are then let go; a buf
 at its patch's rate, and one of 5,512.5 Hz at 11,025 Hz and played at half speed, since a
 browser makes no buffer under 8,000 Hz: 2.2), and makes a
 **pool of 32 chains** once, each a `GainNode` into a `StereoPannerNode` into the master
-`GainNode`, which feeds an `AnalyserNode` and the destination. A cue is an
+`GainNode`, which feeds the soft clip (below), an `AnalyserNode` and the destination. A cue is an
 `AudioBufferSourceNode` (the one node the API will not let a page reuse) with its
 `playbackRate` for the pitch, connected into a free chain whose gain and pan are set for
 it, and started. A chain is free when its latest source has **ended** (the source's own
@@ -769,6 +794,22 @@ nothing of the mixer of 4 is compiled into the browser build. The music (since 2
 MUSIC.md 15) has nodes of its own into the same master: a gain a bus (a piece's layer, the
 sting), and a source, a gain and a panner a voice (`music_web.rs`), apart from the 32 chains.
 
+- **Both builds sound the same and both hold the ceiling** (2026-12-26, review RV3's F2).
+  A cue's pair of ears is one gain and one pan as an air voice's is (`mixer::gain_pan`:
+  `hypot(left, right)` and `(4 / pi) atan2(right, left) - 1`), which the browser's panner
+  turns back into exactly the two gains the native mixer plays. Until then the gain was
+  the louder ear's and the pan `(right - left) / (right + left)`, the equal-power law said
+  twice: a cue at the listener or straight ahead was 3.01 dB quieter in a browser, one
+  half right 0.69 dB. And the master is followed by the mixer's soft clip (4): a
+  `GainNode` of 1/8 into a `WaveShaperNode` whose curve is `soft` at 8,193 points over
+  sums of -8 to 8 (`mixer::soft_curve`; the node reads -1 to 1, not oversampled, a
+  straight line between points: within 0.00001 of the mixer's clip; a sum past 8 is held
+  at 8's point, 0.857). Until then a browser cut a sum at full scale and stayed under it
+  only by the 3 dB its ears took off. A test holds each against the mixer's own
+  arithmetic; a browser's run is the gate's `--browser`. Rejected: a `DynamicsCompressorNode`
+  (another curve than the mixer's, and it looks ahead); the clip in a worklet (the
+  mixer's code in the page: 5's "nothing of the mixer of 4 is compiled into the browser
+  build" was chosen for size).
 - **Autoplay.** A browser lets a page make sound only after a gesture of the person's.
   The first `pointerdown` or `keydown` on the page is remembered (the click that takes
   the pointer, WEB.md 3.4, usually) and the graph is made at the next frame; a context

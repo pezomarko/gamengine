@@ -284,6 +284,17 @@ pub fn zone_ambience<'a>(zones: &'a [gm_land::regions::Zone], key: &str) -> Opti
     Some(named.1.as_str())
 }
 
+/// The music of the zone `key` (MUSIC.md 11), as the zone's air names it: the `gm_music`
+/// and `gm_danger` a map's worldspawn has, read by the map's own reader. A zone that names
+/// none, or is none of these, has none.
+pub fn zone_music(zones: &[gm_land::regions::Zone], key: &str) -> gm_bsp::MapMusic {
+    zones
+        .iter()
+        .find(|z| z.key == key)
+        .map(|z| gm_bsp::music::music_in(&[z.worldspawn()]))
+        .unwrap_or_default()
+}
+
 /// How long a body takes to dissolve in when the zone first sends it, and out when the
 /// zone lets it go, seconds.
 const DISSOLVE_SECS: f32 = 0.25;

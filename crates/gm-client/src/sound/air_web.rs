@@ -3,8 +3,6 @@
 //! moved over the native voice's 0.1 s line by the same ramps as everything here. What the
 //! frame tells it is the native mixer's (`air.rs`).
 
-use std::f32::consts::PI;
-
 use web_sys::{
     AudioBuffer, AudioBufferSourceNode, AudioContext, AudioScheduledSourceNode, GainNode,
     StereoPannerNode,
@@ -13,6 +11,7 @@ use web_sys::{
 use gm_model::sound::air::{RAMP_SECS, SLOTS};
 
 use super::air::{HAIR, Told, moved};
+use super::mixer::gain_pan;
 use super::synth::Cue;
 use super::web::{buffer_rate, move_param, on_ended};
 
@@ -32,12 +31,14 @@ struct Nodes {
 impl Nodes {
     /// Out over the line, then stopped, and its nodes let go of each other.
     fn go(self, context: &AudioContext) {
+        self.out(context, f64::from(RAMP_SECS));
+    }
+
+    /// Out over `secs`, then stopped, and its nodes let go of each other.
+    fn out(self, context: &AudioContext, secs: f64) {
         let now = context.current_time();
-        move_param(&self.gain.gain(), now, 0.0, f64::from(RAMP_SECS));
-        let _ = AudioScheduledSourceNode::stop_with_when(
-            &self.source,
-            now + f64::from(RAMP_SECS) + 0.05,
-        );
+        move_param(&self.gain.gain(), now, 0.0, secs);
+        let _ = AudioScheduledSourceNode::stop_with_when(&self.source, now + secs + 0.05);
         self.let_go_when_ended();
     }
 
@@ -58,17 +59,6 @@ impl Nodes {
 pub struct Voices {
     told: [Option<Told>; SLOTS],
     nodes: [Option<Nodes>; SLOTS],
-}
-
-/// A pair of ears as one gain and one pan (AIR.md 9.8): exact for one voice.
-fn gain_pan(left: f32, right: f32) -> (f32, f32) {
-    let gain = left.hypot(right);
-    let pan = if gain > 0.0 {
-        (4.0 / PI) * right.atan2(left) - 1.0
-    } else {
-        0.0
-    };
-    (gain, pan.clamp(-1.0, 1.0))
 }
 
 impl Voices {
@@ -93,12 +83,18 @@ impl Voices {
         }
     }
 
-    /// A zone left: every voice stops at once.
-    pub fn quiet(&mut self) {
+    /// A zone left: every voice out over the mixer's `STOP_SECS` (at once without a
+    /// context to time it by), as natively.
+    pub fn quiet(&mut self, context: Option<&AudioContext>) {
         self.told = [None; SLOTS];
         for n in self.nodes.iter_mut().filter_map(Option::take) {
-            let _ = AudioScheduledSourceNode::stop(&n.source);
-            n.let_go_when_ended();
+            match context {
+                Some(c) => n.out(c, f64::from(super::mixer::STOP_SECS)),
+                None => {
+                    let _ = AudioScheduledSourceNode::stop(&n.source);
+                    n.let_go_when_ended();
+                }
+            }
         }
     }
 

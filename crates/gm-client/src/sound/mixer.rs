@@ -69,10 +69,37 @@ pub enum Command {
     },
     /// The master gain.
     Master(f32),
-    /// Stop every voice and air voice at once (a zone left).
+    /// Every voice and air voice out over `STOP_SECS` (a zone left): none of them sounds
+    /// after it.
     Quiet,
     /// The music's own (MUSIC.md 7 to 11: `music.rs`).
     Music(super::music::Order),
+}
+
+impl Command {
+    /// Whether every number of the command is one (SOUND.md 4). A pitch or a gain that is
+    /// no number is dropped where it enters, natively (`Mixer::apply`) and in a browser
+    /// (`web::Audio::apply`): `clamp` lets one through, a voice whose step is none never
+    /// ends, and every sample of the sum is none from then on (review RV3's F6). (The
+    /// music's own gain is held by its `max`.)
+    pub fn finite(&self) -> bool {
+        match *self {
+            Command::Cue {
+                left, right, pitch, ..
+            }
+            | Command::AirCue {
+                left, right, pitch, ..
+            } => left.is_finite() && right.is_finite() && pitch.is_finite(),
+            Command::Air(t) => {
+                t.pitch.is_finite()
+                    && t.left.is_finite()
+                    && t.right.is_finite()
+                    && t.phase.is_finite()
+            }
+            Command::Master(g) => g.is_finite(),
+            Command::Stop { .. } | Command::Quiet | Command::Music(_) => true,
+        }
+    }
 }
 
 /// The most commands the queue holds, and how many the renderer takes at a time.
@@ -222,6 +249,9 @@ impl Mixer {
     }
 
     pub fn apply(&mut self, c: Command) {
+        if !c.finite() {
+            return;
+        }
         match c {
             Command::Cue {
                 cue,
@@ -256,8 +286,15 @@ impl Mixer {
                 }
             }
             Command::Quiet => {
-                self.voices = [SILENT; VOICES];
-                self.air.quiet();
+                // (Over a `Stop`'s few milliseconds: everything cut at once was a step of
+                // the whole sum, a click at every zone left. Review RV3's F9.)
+                let fall = 1.0 / (STOP_SECS * self.out_rate).max(1.0);
+                for v in self.voices.iter_mut() {
+                    if v.cue.is_some() && v.fall == 0.0 {
+                        v.fall = fall;
+                    }
+                }
+                self.air.quiet((STOP_SECS * self.out_rate) as u32);
                 self.music.apply(super::music::Order::Quiet);
             }
             Command::Music(o) => self.music.apply(o),
@@ -399,6 +436,41 @@ fn soft(x: f32) -> f32 {
     let over = (a - KNEE) / (CLIP - KNEE);
     let y = KNEE + (CLIP - KNEE) * over / (1.0 + over);
     y.copysign(x)
+}
+
+/// A pair of ears as a browser's one gain and one pan (SOUND.md 5; AIR.md 9.8). Its panner
+/// spreads a source of one channel by equal power, `(g cos x, g sin x)` with `x = (pan + 1)
+/// pi / 4`, so `g = hypot(left, right)` and `pan = (4 / pi) atan2(right, left) - 1` give
+/// back the two gains the native mixer plays, exactly. (Until 2026-12-26 a cue's gain was
+/// its louder ear's and its pan `(right - left) / (right + left)`, the law said twice: a
+/// cue in the middle was 3.01 dB quieter in a browser than natively. Review RV3's F2.)
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn gain_pan(left: f32, right: f32) -> (f32, f32) {
+    let gain = left.hypot(right);
+    let pan = if gain > 0.0 {
+        (4.0 / std::f32::consts::PI) * right.atan2(left) - 1.0
+    } else {
+        0.0
+    };
+    (gain, pan.clamp(-1.0, 1.0))
+}
+
+/// The soft clip as a browser's `WaveShaperNode` takes it (SOUND.md 5): the node reads its
+/// input over -1 to 1, so the sum is brought into that by `1 / SOFT_SPAN` (a gain before
+/// it) and the curve's points are `soft` of the sums they stand for, `SOFT_POINTS` of them
+/// from `-SOFT_SPAN` to `SOFT_SPAN`. A sum past the span (32 voices at full gain could
+/// reach it; no fight does) is held at the span's point, under `CLIP` like the rest.
+#[cfg(any(target_arch = "wasm32", test))]
+pub const SOFT_SPAN: f32 = 8.0;
+#[cfg(any(target_arch = "wasm32", test))]
+pub const SOFT_POINTS: usize = 8193;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn soft_curve() -> Vec<f32> {
+    let last = (SOFT_POINTS - 1) as f32;
+    (0..SOFT_POINTS)
+        .map(|i| soft(SOFT_SPAN * (2.0 * i as f32 / last - 1.0)))
+        .collect()
 }
 
 /// Write interleaved stereo `f32` samples as a 16-bit WAV.
@@ -680,10 +752,184 @@ mod tests {
         assert_eq!(soft(-0.7), -0.7);
         assert!(soft(1.0) > 0.75 && soft(1.0) < CLIP);
         assert!(soft(10.0) < CLIP && soft(10.0) > soft(1.0));
+        // (A zone left: out over `STOP_SECS`, and nothing after.)
         q.send(Command::Quiet);
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0);
+        m.render(&q, &mut out);
         assert_eq!(rms(&out), 0.0);
+    }
+
+    /// SOUND.md 5 against 3.1 and 4: a browser hears a cue's ears as the mixer plays them.
+    /// `web.rs` is not compiled natively; its arithmetic is `gain_pan`, which is, and here
+    /// the browser's panner (the Web Audio API's equal-power law for a source of one
+    /// channel) is said beside it. With the louder ear for a gain and the ears' difference
+    /// over their sum for a pan, a cue at the listener (the own hurt, the own blows, every
+    /// screen's sound) and one straight ahead were 3.01 dB quieter in a browser, one half
+    /// right 0.69 dB (review RV3's F2).
+    #[test]
+    fn a_browser_hears_a_cue_s_ears_as_the_mixer_plays_them() {
+        let panned = |gain: f32, pan: f32| {
+            let x = (pan + 1.0) / 2.0 * std::f32::consts::FRAC_PI_2;
+            (gain * x.cos(), gain * x.sin())
+        };
+        for (name, (l, r)) in [
+            ("at the listener", (1.0_f32, 1.0_f32)),
+            ("ahead, 256 units", (0.353_553, 0.353_553)),
+            ("hard right", (0.0, 0.5)),
+            ("hard left", (0.5, 0.0)),
+            ("half right", (0.191_342, 0.461_940)),
+            ("out of hearing", (0.0, 0.0)),
+        ] {
+            let (gain, pan) = gain_pan(l, r);
+            let (bl, br) = panned(gain, pan);
+            assert!(
+                (bl - l).abs() < 1e-6 && (br - r).abs() < 1e-6,
+                "{name}: the mixer plays ({l}, {r}), a browser ({bl}, {br})"
+            );
+        }
+    }
+
+    /// SOUND.md 7's ceiling in a browser: its sum goes through the mixer's soft clip, as a
+    /// `WaveShaperNode` reads the curve (its input over -1 to 1, a straight line between two
+    /// points, an input past an end held at the end's point). Without it a browser cut a
+    /// sum at full scale, and stayed under it only by the 3 dB its ears took off (review
+    /// RV3's F2). Up to the span the browser's sample is the mixer's; past it, held under
+    /// the clip's ceiling.
+    #[test]
+    fn a_browser_s_sum_goes_through_the_mixer_s_soft_clip() {
+        let curve = soft_curve();
+        let shaped = |sum: f32| {
+            let x = (sum / SOFT_SPAN).clamp(-1.0, 1.0);
+            let at = (x + 1.0) / 2.0 * (curve.len() - 1) as f32;
+            let i = (at.floor() as usize).min(curve.len() - 2);
+            let part = at - i as f32;
+            curve[i] * (1.0 - part) + curve[i + 1] * part
+        };
+        assert_eq!(curve.len(), SOFT_POINTS);
+        assert_eq!((shaped(0.0), shaped(0.5), shaped(-0.5)), (0.0, 0.5, -0.5));
+        let mut worst = 0.0_f32;
+        for k in -2_000..=2_000 {
+            let sum = k as f32 / 100.0;
+            let (browser, native) = (shaped(sum), soft(sum));
+            assert!(browser.abs() < CLIP, "{sum}: {browser}");
+            if sum.abs() <= SOFT_SPAN {
+                worst = worst.max((browser - native).abs());
+            } else {
+                assert!(
+                    (browser - native).abs() < 0.004,
+                    "{sum}: {browser} {native}"
+                );
+            }
+        }
+        assert!(worst < 1e-5, "a browser's clip is {worst} off the mixer's");
+    }
+
+    /// SOUND.md 4: a zone left takes the air and the voices out over `STOP_SECS`, not at
+    /// once. Cut at once, the sum stepped from where it stood to nothing: 1,556 of 32,767
+    /// on a kept run's second zone change, a click at every travel (review RV3's F9).
+    /// Here the drone (a tone, loud) and a long cue sound, and the zone is left at twenty
+    /// different instants: across each, no step is larger than the sound's own before it
+    /// and the fade's slope, and after the fade there is nothing.
+    #[test]
+    fn a_zone_left_fades_the_air_and_the_voices_over_a_few_milliseconds() {
+        let rate = 44_100;
+        let fade = (STOP_SECS * rate as f32).ceil() as usize;
+        let step = |out: &[f32]| {
+            out.chunks_exact(2)
+                .zip(out.chunks_exact(2).skip(1))
+                .map(|(a, b)| (b[0] - a[0]).abs().max((b[1] - a[1]).abs()))
+                .fold(0.0_f32, f32::max)
+        };
+        let mut worst = 0.0_f32;
+        for k in 0..20 {
+            let (mut m, q) = mixer(rate);
+            q.send(air(0, Some(Cue::Drone), 0.9));
+            q.send(Command::Cue {
+                cue: Cue::Burst,
+                left: 0.6,
+                right: 0.6,
+                pitch: 0.5,
+                id: 7,
+            });
+            // The air's line (0.1 s) is over and the cue still sounds.
+            let mut before = vec![0.0_f32; 2 * (6_000 + 137 * k)];
+            m.render(&q, &mut before);
+            assert_eq!((m.playing(), m.air.sounding()), (1, 1));
+            q.send(Command::Quiet);
+            let mut after = vec![0.0_f32; 2 * (fade + 2)];
+            m.render(&q, &mut after);
+            let last = &before[before.len() - 2 * 2_205..];
+            let peak = last.iter().fold(0.0_f32, |p, v| p.max(v.abs()));
+            assert!(peak > 0.05, "something sounds before the zone is left");
+            let joint = [&last[last.len() - 2..], &after[..]].concat();
+            let across = step(&joint);
+            worst = worst.max(across);
+            assert!(
+                across <= step(last) + 2.0 * peak / fade as f32,
+                "left at {k}: a step of {across} across the quiet, {} before it, the sum at {peak}",
+                step(last)
+            );
+            let mut then = vec![0.0_f32; 2 * 512];
+            m.render(&q, &mut then);
+            assert_eq!((m.playing(), m.air.sounding(), rms(&then)), (0, 0, 0.0));
+        }
+        println!("the largest step across a zone left: {worst}");
+    }
+
+    /// SOUND.md 4: nothing that is not a number reaches the sum. Nothing in the client makes
+    /// one today (the content check refuses a line that is not finite), but `clamp` lets a
+    /// NaN through: a cue of such a pitch never ended (its cursor no number, so never past
+    /// its patch), and every sample of everything was no number from then on. Review RV3's
+    /// F6: a command with a number that is none is dropped where it enters.
+    #[test]
+    fn a_pitch_or_a_gain_that_is_no_number_is_dropped_where_it_enters() {
+        let (mut m, q) = mixer(44_100);
+        let cue = |left: f32, pitch: f32| Command::Cue {
+            cue: Cue::Blip,
+            left,
+            right: 0.5,
+            pitch,
+            id: 0,
+        };
+        q.send(cue(0.5, f32::NAN));
+        q.send(cue(f32::NAN, 1.0));
+        q.send(cue(0.5, f32::INFINITY));
+        q.send(Command::AirCue {
+            cue: Cue::Anvil,
+            left: 0.5,
+            right: f32::NAN,
+            pitch: 1.0,
+        });
+        let mut told = air(0, Some(Cue::Wind), 0.5);
+        if let Command::Air(t) = &mut told {
+            t.pitch = f32::NAN;
+        }
+        q.send(told);
+        q.send(Command::Master(f32::NAN));
+        let mut out = vec![0.0_f32; 2 * 4_410];
+        // Ten seconds on (a blip is 50 ms): another cue, and the air.
+        for _ in 0..100 {
+            m.render(&q, &mut out);
+        }
+        assert_eq!((m.playing(), m.air.sounding()), (0, 0));
+        q.send(Command::Cue {
+            cue: Cue::Chime,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.0,
+            id: 0,
+        });
+        q.send(air(0, Some(Cue::Wind), 0.5));
+        m.render(&q, &mut out);
+        let bad = out.iter().filter(|s| !s.is_finite()).count();
+        assert_eq!(
+            (bad, m.playing(), m.air.sounding()),
+            (0, 1, 1),
+            "after commands of numbers that are none: {bad} of {} samples are no number",
+            out.len()
+        );
+        assert!(rms(&out) > 0.0, "the master is still a number");
     }
 
     /// Review T5 (from the code: a device's mute or volume change was a step, so a click on
