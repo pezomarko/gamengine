@@ -491,7 +491,7 @@ impl Reel<'_> {
             self.playing.light(&mut renderer.fx, t, camera);
             for thing in &picture.things {
                 let at = Vec3::from(thing.at.translation);
-                let light = crate::avatars::light_at(bsp, at);
+                let light = super::own_light(crate::avatars::light_at(bsp, at));
                 if (renderer.scenery).thing(gpu, &thing.model, thing.at, light) {
                     continue;
                 }

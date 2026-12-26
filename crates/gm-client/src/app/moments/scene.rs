@@ -4,7 +4,7 @@
 //! the scene gives, whoever watches.
 
 use super::*;
-use crate::scene::{Picture, Playing, draw};
+use crate::scene::{Picture, Playing, draw, own_light};
 use gm_core::scene::{Ending, Start};
 use gm_net::control::{BodyKind, FromClient};
 
@@ -350,7 +350,7 @@ impl App {
             // (While a model is on its way a point of light stands in its place.)
             let at = Vec3::from(thing.at.translation);
             if let Some(a) = &mut self.active {
-                let light = crate::avatars::light_at(&self.bsp, at);
+                let light = own_light(crate::avatars::light_at(&self.bsp, at));
                 let scenery = &mut a.renderer.scenery;
                 if scenery.thing(&a.gpu, &thing.model, thing.at, light) {
                     continue;

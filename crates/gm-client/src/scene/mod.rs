@@ -63,6 +63,12 @@ pub(crate) struct ThingNow {
     pub size: f32,
 }
 
+/// The light a thing in the air is seen in: the room's, and its own where that is darker (a
+/// key that rises out of a chest in a dungeon was a black shape before its glow).
+pub(crate) fn own_light(room: [f32; 3]) -> [f32; 3] {
+    room.map(|c| c.max(1.2))
+}
+
 /// What a watcher is shown at a moment, beside the world.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Picture {

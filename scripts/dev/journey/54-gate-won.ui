@@ -38,14 +38,18 @@ sleep 1.5
 # (At him again before each pair, to where the hand reaches: he walks, and turns to whoever
 # hurts him most. Until 2026-12-26 the script stood still for sixteen blows and fifteen
 # seconds, and fell.)
-@action repeat 5
+@action repeat 6
 @fps repeat 5
-@action go to "Shield-bearer" 76
-@fps go to "Shield-bearer" 76
+@action go to "Shield-bearer" 72
+@action look at "Shield-bearer"
+@fps go to "Shield-bearer" 72
+@fps look at "Shield-bearer"
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
 @action sleep 0.35
 @fps sleep 0.35
+@action look at "Shield-bearer"
+@fps look at "Shield-bearer"
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
 @action sleep 0.35
@@ -60,10 +64,21 @@ sleep 1.5
 @rpg end
 @rpg key Escape
 @rpg wait frames 2
-# (His part is done: out of the way, and the squad ends it. A wait of a script's own gives up
-# after thirty seconds.)
-hold S 2.4
-sleep 16
+# (His part is done, and the squad ends it: he bandaged and on his guard, those who have
+# none out of the way.
+# A wait of a script's own gives up after thirty seconds.)
+key F
+sleep 1
+@action hold X 6
+@fps hold S 2.4
+@fps sleep 4
+@rpg hold S 2.4
+@rpg sleep 4
+key F
+sleep 1
+@action hold X 9
+@fps sleep 9
+@rpg sleep 9
 
 step the card
 wait screen result
@@ -95,6 +110,11 @@ wait frames 8
 shot 57-chest-prompt
 # (Two seconds after the last blow at the soonest: the card stood longer.)
 key E
+# (The chest's scene, docs/SCENES.md: the key on its way to his hands.)
+wait screen scene
+sleep 2
+shot 57-chest-scene
+wait screen game
 expect #hud.tracker.key.1 says "The Hall's key"
 expect #notice.prompt.why says "It is empty"
 wait frames 3
@@ -108,10 +128,11 @@ expect #notice.prompt says "Open the door to the Hall"
 wait frames 8
 shot 59-door-prompt
 key E
-wait gone "Open the door to the Hall"
-sleep 0.4
+wait screen scene
+sleep 2.2
 shot 59-door-opening
+wait screen game
 wait gone "The Hall's key"
-sleep 1.5
+wait frames 3
 shot 59-door-open
 quit
