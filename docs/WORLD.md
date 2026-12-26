@@ -3479,3 +3479,15 @@ instances 65,536 a zone by rule (W4; the valley's 61,919 the most), the country'
 list (55 areas of `MAX_AREAS` 64, 78 signs of 256, 29 goals of 64, 197 props of 1,024 posts),
 no line for solids; `budgets.toml`'s `max_zone_scenery_instances` 400 is read by no gate and
 passed by the valley, not by the six zones (none yet). `land build` prints the counts by zone.
+
+**Rest places in every zone** (2026-12-26, the same package). A body gets up at the rest place
+nearest in a straight line (W6 5.1; `gm-server` `rest_places_in`): once one spawn of a land
+names a rest place (the valley's), a spawn that names none is no rest place, so in the first
+build the pair's spawns were none and a body that fell in the City got up in the valley. In
+every build with the valley each zone none of whose spawns names a rest place has its spawns
+(not a newcomer's, not a door's arrivals) made rest places, a group of those within 48 m of one
+another each, keyed by the zone and its number: Quarry Hills 4 (the fork's and W5's others),
+the City 2, each outer zone 1 (its arrival point's four spawns). The pins: the first build
+0x64e0f0964d193979, `lake` 0xa225ff78ec465e09, `country` 0x453cbdfb7ce755b4; `land check` green
+on the first build and the country. Rejected: rest places of a design of their own in the six
+zones (a campfire, a shrine: the dressing's, which this package does not do).

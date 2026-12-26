@@ -899,6 +899,18 @@ fn assemble(
             ));
         }
     }
+    // Rest places in every zone (W6 5.1; docs/WORLD.md 17): once the valley's spawns name rest
+    // places, a spawn that names none is no rest place, so each zone with none of its own has
+    // its spawns' groups made rest places.
+    let zones_now = zones(&inputs, valley.as_ref(), six.as_ref())?;
+    if valley.is_some() {
+        let made = rest_places(&mut places, &zones_now);
+        if !made.is_empty() {
+            b.out
+                .notes
+                .push(format!("rest places made: {}", made.join(", ")));
+        }
+    }
     let mut things = b.out;
     if !unknown.is_empty() {
         things.notes.push(format!(
@@ -1245,3 +1257,65 @@ fn waters(inp: &Inputs, g: &Ground) -> Result<Vec<Water>> {
 
 #[cfg(test)]
 mod tests;
+
+/// How near a spawn lies to another of its group (units): the spawns about one place.
+const REST_GROUP_U: f32 = 48.0 * 32.0;
+
+/// Each zone none of whose spawns names a rest place: its spawns (not a newcomer's, not a
+/// door's arrivals) in groups of those within 48 m of one another, each group a rest place
+/// keyed by the zone and its number. The keys made, said.
+fn rest_places(places: &mut [Entity], zones: &[Zone]) -> Vec<String> {
+    let zone_of = |e: &Entity| {
+        e.origin()
+            .and_then(|o| zones.iter().position(|z| z.holds(o.x, o.y)))
+    };
+    let spawn = |e: &Entity| {
+        e.classname() == "gm_spawn"
+            && e.f32("first").unwrap_or(0.0) == 0.0
+            && !e.get("rest").unwrap_or("").starts_with("from:")
+    };
+    let mut made = Vec::new();
+    for (zi, z) in zones.iter().enumerate() {
+        let has = places.iter().any(|e| {
+            spawn(e) && zone_of(e) == Some(zi) && !e.get("rest").unwrap_or("").trim().is_empty()
+        });
+        if has {
+            continue;
+        }
+        let ids: Vec<usize> = (0..places.len())
+            .filter(|&k| spawn(&places[k]) && zone_of(&places[k]) == Some(zi))
+            .collect();
+        let mut group: Vec<Option<usize>> = vec![None; ids.len()];
+        let mut n = 0;
+        for a in 0..ids.len() {
+            if group[a].is_some() {
+                continue;
+            }
+            group[a] = Some(n);
+            let mut stack = vec![a];
+            while let Some(c) = stack.pop() {
+                let oc = places[ids[c]].origin().expect("a spawn has an origin");
+                for b in 0..ids.len() {
+                    if group[b].is_none() {
+                        let ob = places[ids[b]].origin().expect("a spawn has an origin");
+                        if (oc.x - ob.x).hypot(oc.y - ob.y) <= REST_GROUP_U {
+                            group[b] = Some(n);
+                            stack.push(b);
+                        }
+                    }
+                }
+            }
+            n += 1;
+        }
+        for (a, &k) in ids.iter().enumerate() {
+            let key = format!("{}.{}", z.key, group[a].unwrap_or(0) + 1);
+            let e = &mut places[k];
+            e.props.retain(|kv| kv.0 != "rest");
+            e.props.push(("rest".to_string(), key.clone()));
+            if !made.contains(&key) {
+                made.push(key);
+            }
+        }
+    }
+    made
+}
