@@ -143,6 +143,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
         ContentCmd::Check { dir, built } => {
             let bundle = build(&dir)?;
             print_summary(&bundle);
+            crate::scenes::check_table(&dir)?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(

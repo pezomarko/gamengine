@@ -354,19 +354,27 @@ impl Run {
         seated.into_iter().filter_map(seat).collect()
     }
 
-    /// The set of a row's marks for an anchor that names none: the row's own, or the
-    /// first of its named sets, in the order they are written, whose first marks (the
-    /// players') can all be stood on here. None of them: the row's own.
+    /// The set of a row's marks for an anchor that names none. A set seats a party here
+    /// when its opener's mark and at least five of its marks can be stood on (a mark that
+    /// cannot is passed over when the cast is seated). The row's own, if it does; else, of
+    /// its named sets that do, the one with the most marks to stand on (the first by name
+    /// on a tie); none of them: the row's own.
     fn set_for(&self, def: &SceneDef, frame: &Frame, cast: &[EntityId]) -> u8 {
-        let seats_players = |set: &gm_core::scene::MarkSet| {
-            let players = set.marks.len().min(gm_core::scene::MAX_PLAYERS) as u8;
-            (0..players).all(|mark| {
+        let standing = |set: &gm_core::scene::MarkSet| -> Option<usize> {
+            let stands = |mark: u8| {
                 let at = def.seat(set, frame, mark, 0);
                 at.is_some_and(|(at, _)| self.standable(frame, at, cast).is_some())
-            })
+            };
+            let all = (0..set.marks.len() as u8).filter(|m| stands(*m)).count();
+            let enough = all >= set.marks.len().min(gm_core::scene::MAX_PLAYERS);
+            (stands(0) && enough).then_some(all)
         };
-        let fits = def.sets.iter().position(seats_players);
-        fits.unwrap_or(0) as u8
+        if def.sets.first().is_some_and(|own| standing(own).is_some()) {
+            return 0;
+        }
+        let named = def.sets.iter().enumerate().skip(1);
+        let seating = named.filter_map(|(n, set)| Some((standing(set)?, std::cmp::Reverse(n))));
+        seating.max().map_or(0, |(_, n)| n.0 as u8)
     }
 
     /// The row to play: the one asked for, or its `again` when every player of the cast
@@ -461,13 +469,9 @@ impl Run {
             ink: element.map_or(u8::MAX, |e| e as u8),
             given: ask.ink,
         };
-        // From here on it plays. The cast is held where it stands; whatever a body was in
-        // the middle of ends, and a press of its own that waited for its steps is dropped.
+        // From here on it plays.
         if stages {
-            for id in &cast {
-                self.zone.stage(self.world.collision(), *id, anim::IDLE);
-            }
-            self.early_presses.retain(|(id, _), _| !cast.contains(id));
+            self.hold(&cast);
         }
         for id in &humans {
             self.tell(*id, FromZone::Scene(start.clone()));
@@ -493,6 +497,15 @@ impl Run {
             given,
         });
         Ok(id)
+    }
+
+    /// The cast is held where it stands: whatever a body was in the middle of ends, and a
+    /// press of its own that waited for its steps is dropped.
+    fn hold(&mut self, cast: &[EntityId]) {
+        for id in cast {
+            self.zone.stage(self.world.collision(), *id, anim::IDLE);
+        }
+        self.early_presses.retain(|(id, _), _| !cast.contains(id));
     }
 
     /// A player leaves the watching: his eye is his own again; his body keeps its mark
@@ -547,7 +560,10 @@ impl Run {
         let now = self.zone.tick;
         let pack = self.pack.clone();
         let playing = &mut self.scenes.playing[n];
-        let def = pack.scenes.get(playing.start.row as usize)?;
+        // (A row that is no longer in the pack: nobody is left held for it.)
+        let Some(def) = pack.scenes.get(playing.start.row as usize) else {
+            return Some(Ending::Cut);
+        };
         // Who is gone is out of it: a body that left, fell, or is on its way elsewhere.
         let zone = &self.zone;
         let here = |id: EntityId| zone.player(id).is_some_and(|p| p.alive && !p.ghost);
@@ -980,7 +996,7 @@ mod tests {
                 assert!((run.zone.player(*mate).unwrap().mover.yaw - YAW).abs() < 0.01);
             }
             let moved = (3, "open".to_string(), ticks(0.4, run.rate), Ease::Back);
-            assert_eq!(run.scenes.states, [moved.clone()]);
+            assert_eq!(run.scenes.states.as_slice(), std::slice::from_ref(&moved));
             assert_eq!(given.load(Ordering::SeqCst), 0);
             steps(&mut run, 0.4);
             assert_eq!(given.load(Ordering::SeqCst), 1);
@@ -1256,6 +1272,63 @@ mod tests {
         steps(&mut run, 0.5);
         assert!(held(&run, minds[2]) && at(&run, minds[2]) == before);
         assert!(!run.zone.player(minds[2]).unwrap().placed);
+    }
+
+    /// An anchor that names no set gets the row's own where a party can stand on it, and
+    /// else the named set with the most marks to stand on; a set it names is taken as it is.
+    #[tokio::test]
+    async fn an_anchor_that_names_no_set_gets_the_one_that_seats_a_party() {
+        let (mut run, humans, _) = party(TickRate::COMBAT, 1, 0);
+        // The row's own marks lie beyond the room's wall, but for the opener's; `few`
+        // seats three; `rank` and `ranks` seat five, and `ranks` has the more to stand on.
+        for row in &mut Arc::make_mut(&mut run.pack).scenes {
+            let rank = row.sets[0].clone();
+            let beyond = |set: &MarkSet, name: &str, from: usize| {
+                let mut set = set.clone();
+                set.name = name.into();
+                set.marks
+                    .iter_mut()
+                    .skip(from)
+                    .for_each(|m| m.at[0] = -400.0);
+                set
+            };
+            let mut ranks = beyond(&rank, "ranks", 5);
+            ranks.marks.push(Mark {
+                at: [86.0, 0.0],
+                face: Face::Degrees(180.0),
+            });
+            let rank = beyond(&rank, "rank", 5);
+            row.sets = vec![beyond(&rank, "", 1), beyond(&rank, "few", 3), rank, ranks];
+        }
+        let given = Shared::new(AtomicUsize::new(0));
+        let set = |run: &mut Run, name: Option<&str>| {
+            run.scenes.said.clear();
+            let mut ask = ask(humans[0], &given);
+            ask.set = name.map(str::to_string);
+            run.scene_begin(ask).unwrap();
+            let FromZone::Scene(start) = run.scenes.said[0].1.clone() else {
+                panic!();
+            };
+            run.scenes_end_all();
+            start.set
+        };
+        assert_eq!(
+            set(&mut run, None),
+            3,
+            "the named set with the most marks to stand on"
+        );
+        assert_eq!(
+            set(&mut run, Some("few")),
+            1,
+            "the one the anchor names, as it is"
+        );
+        assert_eq!(set(&mut run, Some("no such set")), 0);
+        // Where the row's own seats a party it is the row's own.
+        for row in &mut Arc::make_mut(&mut run.pack).scenes {
+            row.sets[0] = row.sets[2].clone();
+            row.sets[0].name = String::new();
+        }
+        assert_eq!(set(&mut run, None), 0);
     }
 
     /// The first time a player meets a row at an anchor it is played whole; when every
