@@ -2422,6 +2422,14 @@ crown's trunk is one straight pole where an oak's twists and forks
 change to watch for. A switch scattered by a tenth from tree to tree (a hash of the instance)
 keeps a wood from changing along a line.
 
+**The pines' crowns are cones** (2026-12-25, W14; CONTENT.md 14.6e): `pine_a`, `pine_b` and
+`pine_c` give way to three stacked cones fitted to their needles, not to lumps (four lumps of
+a pine read as stacked blobs, bulkier than the tree and round from 300 m); at seven heights a
+pine's crown covers its pixels within 1.2 % and gives its light within 2.5 % on the mean of a
+front and a back light (`W14-switch-pines-7h-cones.png`). What still shows side by side is a
+crisp outline of three tiers for a ragged one, and one flat green a tier: a flat crown's light
+moves in BC1's steps of about a tenth, so it is set to the nearest step.
+
 What a view draws (a closed wood of one tree per 120 m², the 107.5° of 16:9, the trees' mean
 2,200 triangles a model and 72 a crown, the edge band's bushes not counted, the middle band at
 600 m): on a GPU 78 models and 2,720 crowns, about **370,000 triangles**; on a phone 12 models
