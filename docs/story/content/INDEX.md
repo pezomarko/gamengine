@@ -22,8 +22,8 @@ Section 13 is what the third round made: a build sheet for every land.
 |---|---|---|---|---|
 | BESTIARY.md | creatures, by host | 166 | 26,900 | 331 |
 | BOSSES.md | bosses and events, by land | 55 | 18,600 | 134 |
-| PEOPLE.md | people to talk to, by place | 128 | 11,600 | 286 |
-| QUESTS.md | quests, in chains, by land | 225 | 34,000 | 676 |
+| PEOPLE.md | people to talk to, by place | 128 | 11,800 | 289 |
+| QUESTS.md | quests, in chains, by land | 225 | 34,100 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
 | SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |
 | SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 78 rows | 15,400 | 362, by key |
@@ -34,7 +34,7 @@ Section 13 is what the third round made: a build sheet for every land.
 | SLICE-PONOR.md | The Ponor, whole, as rows to type | 68 rows | 14,800 | 330, by key |
 | SLICE-FIVE-CHURCHES.md | The Five Churches, whole, as rows to type | 48 rows | 10,900 | 250, by key |
 | SLICE-POMER.md | Pomer, whole, as rows to type | 73 rows | 13,100 | 383, by key |
-| SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,800 | 86, by key |
+| SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,900 | 86, by key |
 | SLICE-THE-YEAR.md | The year, whole, as rows to type | 8 rows | 4,400 | 54, by key |
 | SLICE-QUEENS-VALE-REST.md | The rest of Queen's Vale, whole, as rows to type | 29 rows | 9,300 | 170, by key |
 | INDEX.md | this | | | none |
@@ -575,7 +575,7 @@ chiselled off, and the cast of it has run.
    is his, and unrung since 1089. Everyone in PEOPLE.md says the people killed him, and
    says so without shame. His daughter, his cupbearer, his chamberlain and his widows are
    people, and so is the foreign king's envoy.
-2. **The king is Petar Svacic,** 1093 to 1097. The other spelling appears once, as a
+2. **The last king is Petar Svacic,** 1093 to 1097. The other spelling appears once, as a
    spelling the books have (PEOPLE.md).
 3. **God the Creator made everything.** No creature's lore says that it made itself or is
    older than the Making. Where the elder peoples speak of their age they speak of coming

@@ -1044,8 +1044,8 @@ prompt = "Talk to Galdot"
 [person.gilem]
 name = "Gilem"
 a = "Gilem"
-line = "A Templar lost in the fog, with a starving horse. He was at the sack of Pomer."
-hello = "They said you were heretics. I have seen your churches. They lied, and we did it."
+line = "A Templar lost in the fog since last winter, with a starving horse."
+hello = "They said you were heretics. I have seen your churches. They lied to us."
 prompt = "Talk to Gilem"
 
 [person.hrvatin]
@@ -1359,7 +1359,7 @@ said_done = "You counted. Most follow the nearer one. We bury what we find of th
 [quest.fc_w3]
 name = "Bread for the Templars"
 do = "Decide what the lost column is told"
-said = "They said you were heretics. I have seen your churches. They lied, and we did it."
+said = "They said you were heretics. I have seen your churches. They lied to us."
 said_done = "Which way is Jerusalem? No. Which way is anywhere?"
 
 [quest.fc_d1]

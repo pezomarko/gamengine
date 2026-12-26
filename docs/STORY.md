@@ -76,6 +76,10 @@ belongs and is canon.
 - **The character is nobody** (`docs/story/REALM.md` 8). The world is here with or without
   the player. It is unforgiving: choices are permanent, and a bad deed costs three times
   the reputation that a good deed earns. It is law 9 of section 3.
+- **The current king** (`docs/story/REALM.md` 3). Marko Kovačević, a blacksmith's son,
+  chosen by the people by plebiscite because all Croats have royal blood. He was born ten
+  years after the last Templar pillaging. So the present is his reign and not the last
+  king's: sections 2, 5 and 6 were rewritten to it.
 
 ## 2. The story in one page
 
@@ -114,23 +118,30 @@ magic come from them. Four times the pope sent the Templars to the Holy Land, an
 times Pomer lay on their road. They came with mighty dragons under their control and a
 multitude of orcs as slaves. They pillaged the city and the land, killed, raped the women
 and stole children. That is the big reason the kingdom is losing to foreign powers.
-The fourth sack was this winter, and Pomer is still recovering. The people's own church
+The fourth sack was in 1052, and Pomer is still recovering. The people's own church
 prays in their tongue, from books in their own letters, the Glagolitic. It is the good
 one.
 
-The game begins in the reign of Petar Svačić, king since 1093 and the last king of the
-people's blood, who holds Pomer and little else. (Some books write his name Snačić, and
-`research/01-chronicle.md` 3.23 has the argument. The story writes Svačić, as Josip set it
-and as the people know him.) A new character walks in through the gate, learns to fight in
+Petar Svačić, king from 1093, was the last king of the old kind: one of the kindreds,
+chosen by the kindreds. (Some books write his name Snačić, and `research/01-chronicle.md`
+3.23 has the argument. The story writes Svačić, as Josip set it and as the people know
+him.) In the spring of 1097 he rode to Gvozd against the foreign king's host and died
+there. Before he rode he told the people whom to choose.
+
+The game begins in the first winter of the king they chose: Marko Kovačević, a
+blacksmith's son (Josip, 2026-12-25; `docs/story/REALM.md` 3). All Croats have royal
+blood, so a smith's son could be king, and the people made him one by plebiscite. He holds
+Pomer and little else. A new character walks in through the gate, learns to fight in
 the Yard, goes down under the city to the first stone and the thing that guards it, and
 swears. That is the Rite: one person, tied back into the oath of the whole people, against
 the traitor and his curse. The story of the game is that work done over and over, land by
-land and stone by stone, while the king's time runs out.
+land and stone by stone, before the foreign king comes again in the spring.
 
-History is not changed. The king rides to Gvozd in 1097 and dies there, and the crown goes
-to the foreign king. What the players decide is what the chronicles did not write down:
-that the traitor's bargain and his curse were spent on the crown and not on the people, who
-kept their tongue, their law and their land.
+History is not changed as far as Gvozd. The last king rode there in 1097 and died, and the
+foreign king has the north. What comes after is the story's own: the people did not take
+the foreign king. They chose one of themselves, and what the players decide is whether the
+traitor's bargain and his curse are spent on a crown and not on the people, who kept their
+tongue, their law and their land.
 
 (Law 1 wants this sorted, and it is sorted once, here. Attested: Zvonimir was crowned at
 Solin in 1075 or 1076 by the pope's legate and swore fealty to the pope for the kingdom;
@@ -153,7 +164,8 @@ men. The pope, the Templars and the four sacks are sorted the same way in
 ## 3. The laws of the story
 
 1. **History is the spine.** Rulers, dates, places, offices and events of Croatia from about
-   600 to 1102 are used as the sources give them, and what is legend is called legend. The
+   600 to Gvozd in 1097 are used as the sources give them, and what is legend is called
+   legend. After Gvozd the story is its own (Josip, 2026-12-25: the current king). The
    fantasy is put where the sources are silent, not over what they say. A reading that is
    the story's own, as its reading of Zvonimir is, is called that too (section 2). The
    research dossier (`docs/story/research/`) marks every claim as attested, traditional or
@@ -236,24 +248,26 @@ the Mudflood (`docs/story/FLOOD.md`).
 | The Dukes | c. 800–910 | Between the Franks and the Greeks: Borna and Ljudevit, Mislav, Trpimir, Domagoj, Branimir. | The first churches, the first charters, the first name of the people cut in stone. |
 | The Crown | 910–1058 | Tomislav and the kingdom; the wars with the Magyars and the Bulgars; the quarrel over the liturgy; brothers at war. | The royal towns, the fleet, the councils' wounds. |
 | The Summit | 1058–1089 | Petar Krešimir IV and "our Dalmatian sea"; then Zvonimir, crowned at Solin by the pope's legate, and his bargain. | The best years anyone remembers; then the bell, the crown and the bargain. |
-| The Curse | 1089–1102 | The traitor killed by the people; his curse; the last of the old line dead within two years; Slavonia lost; Petar Svačić chosen in 1093; the fourth sack of Pomer in the winter of 1096; Gvozd; the pact. | The present. |
+| The Curse | 1089–1097 | The traitor killed by the people; his curse; the last of the old line dead within two years; Slavonia lost; Petar Svačić chosen in 1093; more Templars through the land in the winter of 1096; Gvozd in the spring of 1097, where he dies. | The year before the present. |
+| The people's king | 1097– | Marko Kovačević, a smith's son, chosen by the people on the dead king's word. The foreign king holds the north and waits for spring. | The present. |
 
 The dossier has every ruler and war with its sources (`research/01-chronicle.md`). What a
 player can still find of each age is in the lands (`docs/story/LAND.md`) and in the quests.
 
 Across the ages run the four sacks of Pomer by the pope's Templars (Josip, 2026-12-26;
-`docs/story/ENEMY.md`). The fourth is the one in the table. The first three are not dated
-yet.
+`docs/story/ENEMY.md`). The fourth was in 1052, in the Crown's last years: ten years before
+the king was born (`docs/story/REALM.md` 3). The first three are not dated yet.
 
-## 6. The present: the reign of the last king
+## 6. The present: the first winter of the people's king
 
-The present is the king's last year. It opens in the winter of 1096, in the weeks after the
-pope's Templars, bound for the Holy Sepulchre, came through the land for the fourth time
-and sacked Pomer (`docs/story/ENEMY.md`). It ends at Gvozd in the spring of 1097. Petar
-holds court in Pomer, which is still recovering. History seats him
-at Knin; the game seats him in the city of its map, which stands for all the royal towns at
-once (Nin, Knin, Biograd, Solin). The kingdom beyond the five closed ways is half lost: the
-north has a foreign king already, of the house Zvonimir married into.
+The present is the first winter of King Marko (Josip, 2026-12-25; `docs/story/REALM.md`
+3): the winter of 1097, half a year after Gvozd. The last king is in his grave on the
+mountain. The foreign king's host is still beyond the river, and comes again in the
+spring. Marko holds court in Pomer, which the pope's Templars sacked four times and which
+is still recovering from the last, in 1052 (`docs/story/ENEMY.md`). History seated the
+kings at Knin; the game seats them in the city of its map, which stands for all the royal
+towns at once (Nin, Knin, Biograd, Solin). The kingdom beyond the five closed ways is half
+lost: the north has a foreign king, of the house Zvonimir married into.
 
 The story of the first book runs in four acts.
 
@@ -262,11 +276,12 @@ The story of the first book runs in four acts.
 | I | The Yard and the Stone | Pomer, the Yard, the Undercroft | **Built**: it is the start phase, START.md, with new meaning and no new rule. |
 | II | The Seven Stones | The eight lands round Pomer | Each land has a stone gone silent, a people in trouble and an enemy at home there. |
 | III | The Faithless | The Five Churches, and under them | What the traitor sold, who swore it with him, and what stands at the field at night. |
-| IV | Gvozd | The King's Road, when it opens | The last ride. It ends as it ended. |
+| IV | Gvozd | The King's Grave on the mountain; the Pit's Mouth | The last king's ride, walked as a dream: it ends as it ended. And the traitor's crown, brought up and sent back. |
 
-Rejected: a present after the king's death (the players would arrive when the story is
-over); a present in the good years (nothing is at stake); playing the five centuries as
-chapters in order (one country cannot be walked in five different centuries).
+Rejected: a present in Petar's last year, with Gvozd ahead (it was this section until
+2026-12-26; Josip's current king comes after him); a present in the good years (nothing is
+at stake); playing the five centuries as chapters in order (one country cannot be walked
+in five different centuries).
 
 ## 7. The land: Pomer and the eight lands
 
@@ -276,7 +291,7 @@ real map decides where each land lies, and a name is one row to change.
 
 | Where | Land | What it is | Who is at home there | Stone |
 |---|---|---|---|---|
-| Middle | **Pomer** | The walled royal city: a colony of the old empire inside its sacred furrow, the *pomerium*, found empty by the people and kept. The Bell Tower is Zvonimir's, and nobody rings its bell. The Templars sacked it four times, the last time this winter, and it is still recovering. | The king, the twelve kindreds, the Glagolites, traders of every people; the pope's bishop, in the one church the Templars passed by; under it, the Faithless. | Hrvat's, the first |
+| Middle | **Pomer** | The walled royal city: a colony of the old empire inside its sacred furrow, the *pomerium*, found empty by the people and kept. The Bell Tower is Zvonimir's, and nobody rings its bell. The Templars sacked it four times, the last time in 1052, and it is still recovering. | The king, the twelve kindreds, the Glagolites, traders of every people; the pope's bishop, in the one church the Templars passed by; under it, the Faithless. | Hrvat's, the first |
 | North | **Quarry Hills** | White stone, terraces, pines. Every stone of Pomer and of the Arena was cut here. | Dwarves and their small kin under the hills; stonecutters above. | Klukas's |
 | North-west | **Perun's Brow** | An oak forest climbing to a bare summit where the lightning lands. | The Green Court: vilas, elves, centaurs, the old faith's last priests; griffins on the cliffs. | Kosenc's |
 | North-east | **Five Churches** | A grey field under the mountain wall, five ruined churches, fog. The King's Road crosses it. | The Traitor King and his dead retinue, who do not rest; the Black School. | Tuga's |
@@ -371,6 +386,9 @@ Nothing waits for these.
 - **Where each land lies on the real map.** Only Pomer and Quarry Hills are fixed; section 7
   assumes the starting valley is south, because the Yard's gateway faces south.
 - **Whether the king is met in person**, and where his hall stands in Pomer.
+- **The king's campaign abroad** (`docs/story/REALM.md` 3): what it was, since the first
+  covenant forbids carrying war into a foreign land. And how the spring to come ends: the
+  Chronicle no longer says.
 - **The Giants.** Whether one still lives under the mud, and whether the game ever shows
   one whole (`docs/story/FLOOD.md` 6).
 - **The enemy.** When the first three sacks were, where the stolen children are, whether

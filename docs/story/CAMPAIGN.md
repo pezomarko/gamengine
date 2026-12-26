@@ -13,19 +13,22 @@ dated line or a Rejected entry.
 (COSMOLOGY.md 4). Sections 5 and 6 say what is paid back, and what is kept, in those words.
 His seventh, the same day (`ENEMY.md`): the hands above the traitor in section 2, and the
 Templars in place of the cross-bearers in section 6. His note of 2026-12-25 on the
-player's character is the fourth rule of section 1.
+player's character is the fourth rule of section 1. His note of that day on the current
+king (REALM.md 3) moved the present: Marko Kovačević is king, Petar is the king before
+him, and Gvozd is behind the book (sections 1, 2 and 6).
 
 ## 1. What a book is
 
 A book is one stretch of the Chronicle played in the present, in acts, as the strategy
-games cut a campaign into chapters. Book one is the last king's reign. It ends on a date
-history fixed, and nothing a player does moves that date. The later books lie beyond the
-five closed ways (section 8).
+games cut a campaign into chapters. Book one is the first year of the people's king,
+Marko Kovačević (REALM.md 3). The Chronicle ends half a year before it opens, at Gvozd, on
+a date history fixed. The later books lie beyond the five closed ways (section 8).
 
 Four rules hold for every act.
 
 1. **The Chronicle is not rewritten.** Who ruled, who won and who died stay as the sources
-   have them. The story lives in why, and in what it cost.
+   have them, as far as Gvozd. The story lives in why, and in what it cost. After Gvozd it
+   is the story's own (STORY.md 3, law 1).
 2. **A player's proof is his own.** What opens a land or a door is what the character did
    (LAND.md 1), and it is on the books as the journey's stages are (START.md 5).
 3. **The world's state is everybody's.** A stone that speaks, speaks for all. How much of
@@ -40,16 +43,17 @@ Friends show their faces (START.md 9).
 
 | Who | What | Where |
 |---|---|---|
-| **Petar Svačić** | The king. Chosen by the kindreds, not born to it; a soldier; he knows how it ends and goes on. | Pomer |
+| **Marko Kovačević** | The king: a blacksmith's son, chosen by the people (REALM.md 3). A fighter, a better strategist, and a man whose words go straight to the heart. | Pomer |
+| **Petar Svačić** | The last king of the old kind: chosen by the kindreds, a soldier. He knew how it would end and rode to Gvozd. Before he rode he named Marko. He is met in the dream at his grave. | The King's Grave |
 | **The *satnik* of the Yard** | Captain of the Yard: the game's Sparring Master. He taught the king. His name is the content's to give (`content/PEOPLE.md`). | The Yard |
 | **Držiha**, the Writer | A Glagolite who cuts the people's letters. The name is the one on the kingdom's most famous stone. | The Bell Tower |
-| **Dobrovit**, the Builder | Abbot of the Vale's monastery, a house of the people's rite; he rebuilds what burns, and the Templars burnt it this winter. The same stone names him. | Queen's Vale |
+| **Dobrovit**, the Builder | Abbot of the Vale's monastery, a house of the people's rite; he rebuilds what burns, and Templars who are still in the land burnt it this winter. The same stone names him. | Queen's Vale |
 | **Tvrdan**\* | King of the Stonefolk. He holds Klukas's stone as a pledge. | Quarry Hills |
 | **The Vila of the Brow** | The Green Court's lady. She keeps Kosenc's stone and tests whoever asks for it. | Perun's Brow |
 | **The Wolf Shepherd** | A lame old man who feeds the wolves and tells them whom to eat. | Any forest |
 | **The Hermit** | A monk in a cave above the gorge. He has seen the Lame One and will not say what he was offered. | The Ponor |
 | **The emperor's envoy** | A courteous Greek who says Mirine is his master's and pays well for what is dug out of it. | Mirine |
-| **The foreign king's envoy** | A Latin bishop from the north, waiting in Pomer for the king to die. He is polite about it. | Pomer |
+| **The foreign king's envoy** | A Latin bishop from the north. He waited in Pomer for one king to die, and is waiting again. He is polite about it. | Pomer |
 | **The corsair prince** | Lord of Vala. He owes nobody an oath, and reminds the sworn of it. | The Unsworn Shore |
 
 And against them:
@@ -63,7 +67,7 @@ And against them:
 | **The Thirteenth** | Master of the Black School: the pupil who did not come out, twelve times over. | The School |
 | **The Khagan** | Asleep under the Ring since the Seven beat him. The Horde is trying to wake him. | Perun's Brow |
 | **The Lame One** | Arch-devil of the Pit, and the one of the Fallen who shows himself. He bargains, and he has the crown. | The Pit's Mouth |
-| **The Templars** | The pope's knights, and sworn enemies. They sacked Pomer four times on their way to the Holy Land, the last time this winter. | A column lost in the fog at the Five Churches; the house the traitor gave the pope |
+| **The Templars** | The pope's knights, and sworn enemies. They sacked Pomer four times on their way to the Holy Land, the last time in 1052. Some never left, and more came through in 1096. | A column lost in the fog at the Five Churches; the house the traitor gave the pope |
 | **The bishop of Pomer** | The pope's man inside the walls. His church is the one house the Templars passed by. He is not fought in this book. | Pomer |
 | **The pope** | The enemy of the Croats: he crowned the traitor, and he sends the Templars. Not met in this book. | Rome, beyond the sea-lane west |
 | **The First Fallen** | The dark lord, the pope's puppet master. Unknown: nobody has seen him, and nobody in this book does. | Nowhere a road goes |
@@ -127,7 +131,7 @@ the Vila's test is passed on a server, both send something to Gvozd.
 
 The Five Churches open when the five Hands are dead and five stones speak.
 
-- **The field by day**: King Petar's watch, the fog, the churches shut. Each proof opens its
+- **The field by day**: the king's watch, the fog, the churches shut. Each proof opens its
   door, and behind each door is what that Hand did for the bargain, still happening.
 - **The field by night**: the Dead Host musters. It is the Traitor King's retinue, dead as
   he is and still under arms.
@@ -145,31 +149,45 @@ by thread, by people who keep their word.
 
 ## 6. Act IV: Gvozd
 
-The King's Road opens on the calendar, not on a kill. The foreign king's host crosses the
-river in the north, and Petar rides to meet it at the wooded mountain, as he did.
+(Rewritten on 2026-12-26 to Josip's note on the current king: REALM.md 3.) Gvozd is half a
+year behind the book. In the spring of 1097 the foreign king's host crossed the river in
+the north, and Petar rode to meet it at the wooded mountain, as he did. The battle was
+lost, and he died on the mountain that has his name now. The act has what is left of that
+day, and what the new king does about the traitor's crown.
 
-- **The Templars.** The winter before Gvozd is the winter of the fourth sack (`ENEMY.md`).
-  The pope's Templars, bound for the Holy Sepulchre, came through the land and sacked
-  Pomer: the very war Zvonimir called the people to, come in the flesh, seven years late.
-  The host has gone on. One column of it lost the road and is starving in the fog at the
-  Five Churches. They are sworn enemies, and what the people do with that column is
-  remembered. The foreign king waited for the Templars to pass before he crossed the
-  river.
-- **The crown.** The Lame One has it. The Pit's Mouth is the book's hardest descent, and
-  what is brought up is Zvonimir's crown, the one he took from a foreign hand. The king
-  wears it to Gvozd.
-- **The ride.** Everyone sworn may ride. What the server did in acts II and III rides too:
-  the stones that speak, the dwarves' guns, the Vila's archers, or none of them.
-- **The battle is lost.** The king dies on the mountain that is named for him afterwards.
-- **What is kept.** The line of the people's kings ends there. If enough are sworn, the
-  Knot holds: God and family held through the curse, and the sworn hold the homeland's
-  strand themselves (COSMOLOGY.md 4). The crown goes north to the foreign king, who is
-  crowned with it: a crown that came from a foreign hand goes back to one, and the bargain
-  and the curse are spent on it. The people keep their tongue, their law and their land,
-  and the next stone cut in the people's letters says so.
+- **The Templars.** In the winter before Gvozd more of the pope's Templars came through
+  the land, bound for the Holy Sepulchre (`ENEMY.md`): the very war Zvonimir called the
+  people to, come in the flesh, seven years late. They did not reach Pomer. One column
+  lost the road, and is in the fog at the Five Churches still, a year on. They are sworn
+  enemies, and what the people do with that column is remembered.
+- **The day, as a dream.** Whoever sleeps at the King's Grave walks the day: the muster,
+  the last mile in the fog with the Lame One at the king's stirrup, three charges up the
+  slope, the king's fall, and one thing carried off the mountain. One thing that can be
+  carried is the king's word: the name of the man the people should choose. Nothing in the
+  dream changes how the day ended.
+- **The crown.** The Lame One has it still: Petar rode without a crown. The Pit's Mouth is
+  the book's hardest descent, and what is brought up is Zvonimir's crown, the one he took
+  from the pope's hand. King Marko does not wear it. He sends it north to the foreign king,
+  who wants it: a crown that came from a foreign hand goes back to one, and the bargain and
+  the curse are spent on it.
+- **What was kept.** The line of the old kings ended on the mountain. The Knot held: God
+  and family held through the curse, and the sworn hold the homeland's strand themselves
+  (COSMOLOGY.md 4). All Croats have royal blood, so the people chose a king out of
+  themselves. They keep their tongue, their law and their land, and the next stone cut in
+  the people's letters says so.
+- **The spring to come.** The foreign king's host is still beyond the river, and comes
+  again when the roads dry. The Chronicle does not say how that ends. It is the next
+  book's, and open with Josip (STORY.md 11).
 
-After Gvozd, Pomer has no king. A council of the twelve kindreds holds the city, the bishop
-from the north has stopped waiting, and the hosts of act II are all still there.
+After Gvozd the heads of the twelve kindreds held Pomer until the people had chosen. The
+bishop from the north, who had waited for one king to die, is waiting again, and the hosts
+of act II are all still there.
+
+The content wrote this act before 2026-12-26, as the present: King Petar gives the ride,
+the muster shows what the server did, and the crown is worn to the mountain
+(`content/QUESTS.md` 10, `content/BOSSES.md` 10, `content/SLICE-GVOZD.md`). Its first
+lines say what it is now. Re-cutting its order, and what a muster shows in a dream, is
+owed (`ENEMY.md` 8).
 
 ## 7. The year
 
@@ -186,7 +204,7 @@ turn of the year is the game's first night: `content/QUESTS.md` 11.)
 
 | Way | Book | What is there |
 |---|---|---|
-| The King's Road | **The Pact** | Gvozd and the north after the king: the foreign crown, the twelve kindreds' terms with it, 1097 to 1102. |
+| The King's Road | **The North** | The King's Road beyond Gvozd: the foreign king, his host and the crown he wants, and what the people's king does about them. Not written: the Chronicle does not say. |
 | The sea-lane west | **The Islands** | The Glagolites' islands, the griffin cliffs, the lagoon city and its winged lions, and the road to the pope's Rome. |
 | The Imperial Road | **The Palace** | The towns of the eastern emperor and the palace of the old one, whose cellars nobody has reached the end of. |
 | The south sea | **The Pirate Coast** | The unbaptised river, the Saracen sea, the city that buys everybody off. |
@@ -194,7 +212,10 @@ turn of the year is the game's first night: `content/QUESTS.md` 11.)
 
 ## 9. Rejected
 
-- **Saving the king.** It would be another people's story.
+- **Saving the king.** It would be another people's story. Petar died at Gvozd.
+- **The last king's last year as the present.** Sections 1, 2 and 6 had it so until
+  2026-12-26: Petar on the wall, and Gvozd ahead. Josip's current king comes after him
+  (REALM.md 3 and 10).
 - **Zvonimir the good king, murdered, and his shade not an enemy.** The director's first
   reading, and the legend's. In it the curse's speaker could only be answered, never
   fought: a good king turned into a monster to be beaten would have been the cheapest

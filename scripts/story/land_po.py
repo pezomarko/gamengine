@@ -271,7 +271,7 @@ PEOPLE = [
  ('vida', 'Vida', 'Vida', 'The well-woman. She gives red thread against the ill look.', 'well'),
  ('budislav', 'Budislav', 'Budislav', "Head of the Lapcani. His kindred carries the traitor's blood by marriage.", 'lapcani_hall'),
  ('gaudencije', 'Gaudencije', 'Gaudencije', 'The archdeacon. He watches anybody who can do what the Sorceress can.', 'bishops_church'),
- ('king', 'Petar Svacic', 'the king', 'The king. He wants every stone speaking before spring, and no pity.', 'kings_hall', dict(name='King Petar')),
+ ('king', 'Marko Kovacevic', 'the king', "The king, a smith's son the people chose. He wants every stone speaking before spring.", 'kings_hall', dict(name='King Marko')),
 ]
 
 PEOPLE_NOTE = '''

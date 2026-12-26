@@ -11,7 +11,9 @@ Quarry Hills (STORY.md 11). A place named here is a place to build later, not a 
 when. Brought in step with the content
 (`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
 2026-12-26, Josip's seventh instruction (`ENEMY.md`): Pomer after the fourth sack (section
-2), the Vale's burnt monastery (section 3), and the column in the fog (section 10).
+2), the Vale's burnt monastery (section 3), and the column in the fog (section 10). His
+note on the current king (REALM.md 3) dates the fourth sack to 1052 and puts Gvozd behind
+the present.
 
 ## 1. How the land is read
 
@@ -42,9 +44,9 @@ when. Brought in step with the content
 empire's straight streets, the people's wooden halls built into them.
 
 **The four sacks** (Josip, 2026-12-26; `ENEMY.md`). The pope's Templars have sacked Pomer
-four times on their way to the Holy Land, and the fourth was this winter. The city is still
-recovering: black beams under new thatch, houses nobody has come back to, a wall mended in
-three kinds of stone, one for each time before. They pillaged it, killed, raped the women
+four times on their way to the Holy Land, and the fourth was in 1052. The city is still
+recovering: quarters that were never built again, houses nobody came back to, a wall
+mended in four kinds of stone, one for each time. They pillaged it, killed, raped the women
 and stole children, and every hall has an empty place for somebody. The wall did not help:
 they came with dragons over it, and with orcs in chains to dig under it. One house was not
 touched: the bishop's church.
@@ -85,7 +87,7 @@ Pomer's gate. The gentlest land, and the one that shows what is being lost.
 
 **Landmark.** The bell-gable of the monastery on the river island, beside the church of the
 old queen who is remembered as mother of orphans and keeper of widows. The monastery is a
-house of the people's rite. The Templars burnt its roof this winter on their way to Pomer,
+house of the people's rite. Templars who are still in the land burnt its roof this winter,
 and the abbot is roofing it again (`ENEMY.md`).
 
 **Who.** Farmers, monks, millers; wolves, boars, robbers; the first Faithless patrols; a
@@ -230,8 +232,8 @@ tower. Fog that does not lift. The King's Road runs straight across it.
 
 **Who.** The Traitor King; the Dead Host, which is his retinue; the masters of the Black
 School; King Petar's watch at the field's edge, who are relieved every week because of what
-they hear; and, since this winter, a column of the pope's Templars that lost the road after
-the fourth sack and is somewhere in the fog (`ENEMY.md`).
+they hear; and, since last winter, a column of the pope's Templars that lost the road on
+its way to the Holy Sepulchre and is somewhere in the fog (`ENEMY.md`).
 
 **Stone.** Tuga's. *Defiled*: the traitor died against it, cursing, and his shade has not
 left it.
@@ -242,7 +244,8 @@ Assembly Mound; the School, which has no door by day.
 **Deep place.** The field itself, when all five doors are open.
 
 **Closed way.** The King's Road north, up into the Gvozd. The word means a wooded mountain:
-the wall that closes the north of the map is the Gvozd itself, and the last king dies on it.
+the wall that closes the north of the map is the Gvozd itself, and the last king died on it
+in the spring of 1097. His grave is there.
 
 ## What the Mudflood left
 
