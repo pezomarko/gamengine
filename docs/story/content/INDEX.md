@@ -20,10 +20,10 @@ Section 13 is what the third round made: a build sheet for every land.
 
 | File | What | Entries | Words | Game strings |
 |---|---|---|---|---|
-| BESTIARY.md | creatures, by host | 166 | 26,700 | 331 |
+| BESTIARY.md | creatures, by host | 166 | 26,800 | 331 |
 | BOSSES.md | bosses and events, by land | 55 | 18,500 | 134 |
-| PEOPLE.md | people to talk to, by place | 128 | 11,300 | 277 |
-| QUESTS.md | quests, in chains, by land | 225 | 33,900 | 676 |
+| PEOPLE.md | people to talk to, by place | 128 | 11,600 | 284 |
+| QUESTS.md | quests, in chains, by land | 225 | 34,000 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
 | SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |
 | SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 78 rows | 15,400 | 362, by key |
@@ -340,8 +340,8 @@ Departures. Each is a decision, and each can be reversed by renaming.
    second. In HOSTS.md since 2026-12-25.
 2. **Local words changed.** Wyvern is *šarkanj*, and *pozoj* is kept for Kamenjar. Hydra
    is *troglav* and *sedmoglava*, because *aždaja* came with the Ottomans. Firebird is
-   *ognjena ptica*; *žar-ptica* is East Slavic and is not used. Centaur is
-   *kitovras*, the Slavic books' own centaur. Kobold is *malić* and gnome *macić*. In
+   *ognjena ptica*; *žar-ptica* is the Rus' word and is not used. Centaur is
+   *kitovras*, the old church books' own centaur. Kobold is *malić* and gnome *macić*. In
    HOSTS.md since 2026-12-25.
 3. **Borrowed creatures given a local body.** Gremlin is a Homunculus; efreet an Ifrit;
    the evil eye is an eye on a pole carried by a blind elder of the cave-folk; the
@@ -462,7 +462,7 @@ section, and each chapter's status says so.
 6. Are the four words for standing (stranger, guest, sworn, kin) the ones for the words
    table?
 7. How much may a server remember? The content counts stones, standards, holes filled,
-   what was done about the cross-bearers and what was carried off Gvozd.
+   what was done about the lost Templars and what was carried off Gvozd.
 8. Gvozd happens once on a server, on the calendar. Is the dream at the King's Grave enough
    for those who come after?
 9. The Thunderer. The old priest and the bishop agree that an oath is heard and differ on
@@ -622,7 +622,7 @@ world's own. None has the original's spelling, words, look or place.
 | Gelun | Gelu | captain of the Vila's archers, a cutter's lost son | PEOPLE |
 
 Names that may look like echoes and are not. Silvan is the old woodland god of this coast.
-Kitovras is the centaur of the Slavic books. Amik is the Norman count who took a king of
+Kitovras is the centaur of the old church books. Amik is the Norman count who took a king of
 the people prisoner in 1075. Ljutica is the lexicon's, and the people's word for a viper.
 Jaga is the lexicon's pet form of Agatha, and keeps a tavern. Nemir, Tvrdan and the six
 dragons are the chapters' own.

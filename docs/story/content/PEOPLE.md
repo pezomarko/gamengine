@@ -10,6 +10,9 @@ Status (2026-12-24): v0, the content lead's. Nothing is built but the townspeopl
 which have trades and no names yet. Written to the director's rulings of that day. Second
 round (2026-12-25): four companions for hire are named, and nine people have a line more
 for the quests added since; INDEX.md 11 has the list.
+2026-12-26, Josip's seventh instruction (`../ENEMY.md`): two more things everyone says, the
+four sacks and the pope; the bishop is the pope's man; the abbess's and the abbot's houses
+are of the people's rite; the cross-bearer in the fog is a Templar.
 
 ## How to read an entry
 
@@ -30,7 +33,7 @@ for the quests added since; INDEX.md 11 has the list.
 
 ## What everyone says
 
-Three things are common knowledge, and any person in any land says them the same way.
+Five things are common knowledge, and any person in any land says them the same way.
 
 **The first age.** Those Giants and those men were bad, vile, disgusting, evil, wicked,
 sinful, immoral. They turned their back to God. Nobody knows what exactly they did, nobody
@@ -48,6 +51,23 @@ without shame.
 
 - "He sold us to a foreign king. We killed him. Ask anyone."
 - "With our hands, at the Five Churches. I am not ashamed of it."
+
+**The four sacks.** Four times the pope sent his Templars to the Holy Land, and four times
+they sacked Pomer on the way. The fourth was this winter, and the city is still recovering.
+Nobody softens what was done (`../ENEMY.md`).
+
+- "Four times the pope sent his Templars to the Holy Land. Pomer was on the road."
+- "They were not coming here. We were on their way. That was enough."
+- "They killed. They raped the women. They took the children. Then they rode on."
+- "The fourth time was this winter. Look at the roofs. Count who is missing."
+
+**The pope.** He crowned the traitor. His church and his Templars are the enemy, and the
+people's priests pray in the people's tongue. That somebody holds the pope is said in a
+lower voice.
+
+- "The pope crowned the traitor. That is what the pope is to us."
+- "Our priests pray in our tongue, from our letters. The bishop prays in the pope's."
+- "Somebody holds the pope. The first that fell, they say. Nobody has seen him."
 
 **The king.** Petar Svacic, chosen by the kindreds in 1093. (Some books spell it Snacic.)
 Nobody in the world calls him the last of anything.
@@ -214,8 +234,8 @@ their heads do not all know it.
 ## 3. Pomer: the two clergies
 
 ### Majo · the bishop, of the Latin rite
-- **Where.** The bishop's church. He wants one Church in one kingdom, and knows which will go first.
-- **Gives.** The Latin liturgy's line; a long, fair answer about the pope's banner.
+- **Where.** The bishop's church, the one house the Templars passed by. He is the pope's man in Pomer. He wants one Church in one kingdom, and knows which will go first.
+- **Gives.** The pope's line; a long answer about the pope's banner, and a short one about the Templars.
 - **Says.** "The legate gave the traitor a banner. I serve the same pope. Sit. It is a long answer." · "I do not forbid their letters. I only cannot read them, and I am the bishop."
 
 ### Gaudencije · the archdeacon
@@ -224,7 +244,7 @@ their heads do not all know it.
 - **Says.** "The law of the king in the north says there are no witches. I would like him to visit." · "I am not your enemy. I am the man who will be asked about you afterwards."
 
 ### Marusa (*Maruša*) · the abbess
-- **Where.** The nuns' house, in the old orchard the city may be named for. She wants a lamp that does not go out.
+- **Where.** The nuns' house, of the people's rite, in the old orchard the city may be named for. She wants a lamp that does not go out.
 - **Gives.** The book of the realm's women: every marriage, widowhood and vow. A reader borrows it for the field.
 - **Says.** "Men write down who ruled. We write down who was left." · "Bring me a light that lasts and I will tell you whose prayer it answers."
 
@@ -381,7 +401,7 @@ The other four of the seven are hired at the Tavern, for a day at a time (REALM.
 ## 6. Queen's Vale
 
 ### Dobrovit · the Builder, abbot of the Vale
-- **Where.** The monastery on the river island. He wants the church roofed before Lent, and his ninth brother found.
+- **Where.** The monastery on the river island, a house of the people's rite. The Templars burnt its roof this winter. He wants the church roofed before Lent, and his ninth brother found.
 - **Gives.** The Vale's first tasks, a bed, and a mason's opinion of any wall.
 - **Says.** "I build. When it burns, I build it again. That is the whole of my rule." · "I had nine brethren. I have eight. Find me the ninth."
 
@@ -752,12 +772,12 @@ The other four of the seven are hired at the Tavern, for a day at a time (REALM.
 - **Secret.** He wants to be ended. His name is in the margin of a prayer book, written by somebody who loved him.
 - **Says.** "I do not want to stand again. Find my name. It is in a book of prayers, in a margin." · "Twelve go in. They told us one would be kept. Each of us was sure it was another."
 
-### Gilem · a cross-bearer lost in the fog
-- **Where.** The King's Road, with a starving horse. A knight of a foreign count's army, bound for the Holy Sepulchre.
-- **Gives.** News of his army, and shame. He will pay for bread, which few of his fellows do.
-- **Says.** "We were told this was a Christian country. We have behaved as if it were not." · "Which way is Jerusalem? No. Which way is anywhere?"
+### Gilem · a Templar lost in the fog
+- **Where.** The King's Road, with a starving horse. A brother-knight of the pope's host, which sacked Pomer this winter on its way to the Holy Sepulchre. His column lost the road.
+- **Gives.** News of his column, and shame. He will pay for bread, which none of his fellows do.
+- **Says.** "They said you were heretics. I have seen your churches. They lied, and we did it." · "Which way is Jerusalem? No. Which way is anywhere?"
 
 ### Hrvatin · a man with one hand
 - **Where.** The roadside by the Watch. A farmer of the north road.
-- **Gives.** What the foreign army did on the road, said plainly and without heat.
+- **Gives.** What the Templars did on the road, said plainly and without heat.
 - **Says.** "They took the sheep and then my hand. They were hungry. I am told that explains it." · "I do not want them killed. I want them gone, and my hand."

@@ -13,6 +13,8 @@ are his men; a true Giant is ground to fight on, never a body to fight. Second r
 (2026-12-25): brought in step with the quests added since; INDEX.md 11 has the list.
 2026-12-26: the Knot's strands are God, family and homeland, by Josip's word of that day
 (`../COSMOLOGY.md` 4). Nemir unsays those three, and Gvozd's proof names the homeland's.
+His seventh, the same day (`../ENEMY.md`): the crown the Lame One holds came from the
+pope's hand. No fight changed.
 
 ## How to read an entry
 
@@ -597,7 +599,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 
 ### The Lame One
 `lame_one` · rank VII · the foot of the Pit's Mouth · **For** twelve · act IV: the crown
-- **Where and why.** The lord of the Pit has the crown the traitor took from a foreign hand: the Witness gave it to him. It was not the Witness's to give. The Pit's Mouth is the book's hardest descent, and what is brought up is that crown, for the king to wear to Gvozd.
+- **Where and why.** The lord of the Pit has the crown the traitor took from the pope's hand: the Witness gave it to him. It was not the Witness's to give. The Pit's Mouth is the book's hardest descent, and what is brought up is that crown, for the king to wear to Gvozd.
 - **The fight.** He is courteous, and everything he says is true. He says each blow before he makes it, in words, and the words are the sign: listen. He can take nothing that was not offered, so he offers. *First*: gifts on the ground, as his prince gave. *Second*: when one of you falls, he offers to stand that one up. Accept, and the fallen stands, and is his. *Third*: the crown itself, now, for one small thing later. Accept, and the fight is over, and the crown goes up with a debt on it. Refuse all three, and he fights in earnest: fire, wind and a stick, at a limp. **The Stick** (he says who → that one guards). **Fire** (he says where → leave it). **The Fall** (he says that he will show you how far it was → the ground goes; stand on the stair).
 - **Roles.** Holder: he strikes whom he names. Menders: let the fallen lie until it is over. Strikers: when he has finished speaking. The twelve agree before the stair to take nothing.
 - **Proves.** The crown is brought up, for everyone: the king wears it to Gvozd. What Zeron's ledger came to is remembered here.

@@ -8,16 +8,20 @@ Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
 instruction (STORY.md 1). Brought in step with the content
 (`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
 2026-12-26: section 2 names the homeland's strand, since the Knot's strands are God, family
-and homeland by Josip's sixth instruction (COSMOLOGY.md 4).
+and homeland by Josip's sixth instruction (COSMOLOGY.md 4). His seventh, the same day
+(`ENEMY.md`): the two churches in section 5, standing in section 8, the sack in section 1,
+and Croats where a line said Slavic.
 
 ## 1. The kingdom in the king's last years
 
 A kingdom of counties, each under a *župan*, with a *ban* over the marches and a king whom
-the kindreds chose. The Slavic word for a king, *kralj*, is Charlemagne's own name: to this
+the kindreds chose. The Croats' word for a king, *kralj*, is Charlemagne's own name: to this
 people a king is something they saw others have and then made for themselves. They have had
 kings for a hundred and seventy years. The north already obeys a foreign one, whose house
 came in through Zvonimir's marriage and his bargain (COSMOLOGY.md 6). What Petar Svačić
-holds is Pomer, the lands round it, and the word of those who swore to him.
+holds is Pomer, the lands round it, and the word of those who swore to him. Pomer was
+sacked this winter by the pope's Templars, for the fourth time (`ENEMY.md`): the host that
+will ride to Gvozd is what four sacks left.
 
 There is no royal mint and never was. People pay in the eastern emperor's gold and in
 whatever silver the traders bring. That is the game's coin
@@ -94,14 +98,18 @@ of the Kukari, the Pen; Pribigoj of the Kačići, the Purse; Vitomisl of the Lap
 Witness. When a Hand's proof is brought to the chamberlain, somebody chooses whether that
 kindred's head is told before the hall is (`content/QUESTS.md`, PM-C5).
 
-## 5. Two liturgies
+## 5. Two churches
 
-The bishops and the Benedictines pray in Latin. The Glagolites pray in the people's tongue,
-from books in the people's letters, and a synod of bishops forbade it within living memory
-and called its teacher a heretic. Both stand in Pomer. It is the quarrel the curse speaks
-to, a lord "of their own tongue", and the story takes it seriously on both sides: the Latin
-Church is what ties this kingdom to every other, and the people's letters are what make it
-this one.
+The Glagolites pray in the people's tongue, from books in the people's letters: priests in
+the villages, monks in the Vale and on the islands, nuns in Pomer. Theirs is the people's
+church, and the good one (Josip, 2026-12-26; `ENEMY.md`). The bishops and their clergy pray
+in Latin and answer to the pope, who is the enemy of the Croats. A synod of those bishops
+forbade the people's liturgy within living memory, called its teacher a heretic, shut its
+churches and branded one of its priests. Both stand in Pomer. The bishop has the stone
+church, which the Templars did not touch, and the people's priest has a side chapel of it,
+by leave. It is the quarrel the curse speaks to, a lord "of their own tongue". The Latin
+church is what ties this kingdom to every other, and every one of those ties ends in Rome.
+The people's letters are what make the kingdom this one.
 
 Beside them, on the Brow and in the villages, the old faith: no priests with a name any
 more, but women who know herbs, men born with a caul who fight in their sleep, and feasts
@@ -124,10 +132,10 @@ All human, all of the kingdom (BODIES.md). The names stay as the words table has
 
 ## 7. The band
 
-A leader with three who follow is a *družina*, the oldest thing a Slavic lord has. The
+A leader with three who follow is a *družina*, the oldest thing a Croat lord has. The
 Tavern hires out sworn fighters for a day; the Undercroft lends them (COMPANIONS.md 3).
 The seven companions are its trades: Ironclad, Blade and Shade from the host and the
-harbour, Mender and Shaman from the two liturgies and the old faith, Frostweaver from
+harbour, Mender and Shaman from the people's church and the old faith, Frostweaver from
 whoever taught the Sorceress, Musketeer with a weapon bought from the Stonefolk.
 (2026-12-25: the content names them. Godeslav, Mila and Janja are the lent three. Višeslav
 the Blade, Jakov the Shade, Miroslav the Musketeer and Dobra the Shaman are for hire.
@@ -138,9 +146,11 @@ the Blade, Jakov the Shade, Miroslav the Musketeer and Dobra the Shaman are for 
 A character stands well or badly with groups, by what it did. Standing opens talk, trade
 and tasks, never power (STORY.md 3, law 5).
 
-The host and the king; the kindreds; the Latin Church; the Glagolites; the old faith; the
-Stonefolk; the Green Court; the corsairs of Vala; the Greeks' camp at Mirine. Some exclude
-each other: what the bishop's men praise, the Brow remembers.
+The host and the king; the kindreds; the Glagolites; the old faith; the Stonefolk; the
+Green Court; the corsairs of Vala; the Greeks' camp at Mirine. Some exclude each other:
+what the woodcutters of Drvar praise, the Brow remembers. The pope's church is not among
+them (2026-12-26; `ENEMY.md`): nothing a sworn character does for the bishop is standing,
+and what is done for him is remembered by the others.
 
 ## 9. Frank about it
 
@@ -163,3 +173,6 @@ who bore the same name a hundred years before her.
   shame is on the men who swore with him (COSMOLOGY.md 6).
 - **A tax paid in marten skins.** Section 1 had it. By the dossier it is of the
   thirteenth century, long after this king. Taken out on 2026-12-25; no quest used it.
+- **A quarrel of two liturgies with right on both sides,** and standing with the Latin
+  Church. Sections 5 and 8 had them until 2026-12-26. Josip set it otherwise (`ENEMY.md`):
+  the Latin church is the pope's and the enemy's, and the Glagolites' is the good one.

@@ -10,6 +10,8 @@ instruction (STORY.md 1). The compass points are proposals but for Pomer and
 Quarry Hills (STORY.md 11). A place named here is a place to build later, not a promise of
 when. Brought in step with the content
 (`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
+2026-12-26, Josip's seventh instruction (`ENEMY.md`): Pomer after the fourth sack (section
+2), the Vale's burnt monastery (section 3), and the column in the fog (section 10).
 
 ## 1. How the land is read
 
@@ -39,6 +41,13 @@ when. Brought in step with the content
 **Look.** White stone and red tile inside a wall on the old empire's sacred furrow. The
 empire's straight streets, the people's wooden halls built into them.
 
+**The four sacks** (Josip, 2026-12-26; `ENEMY.md`). The pope's Templars have sacked Pomer
+four times on their way to the Holy Land, and the fourth was this winter. The city is still
+recovering: black beams under new thatch, houses nobody has come back to, a wall mended in
+three kinds of stone, one for each time before. They pillaged it, killed, raped the women
+and stole children, and every hall has an empty place for somebody. One house was not
+touched: the bishop's church.
+
 **Name.** Three stories, each somebody's. The learned say *pomerium*: the furrow ploughed
 round a new city by a bull and a cow, the plough lifted where the gates would be. The
 sailors say *po more*, by the sea. The gardeners say it is only the old word for an apple
@@ -60,7 +69,8 @@ bell is his. The people have refused to ring it since 1089.
 | The Dungeon Road, the gatehouse | The way down to the Undercroft, held shut from outside. |
 | The Arena Gate | The east gate, to the ring of stone at the edge of Mirine. |
 
-**Still to build:** the king's hall; the bishop's church; the halls of the twelve kindreds
+**Still to build:** the king's hall; the bishop's church, which is the pope's and the one
+house the Templars passed by; the halls of the twelve kindreds
 (PLAN.md 5.7: a guild's hall is one of these, or stands beside them); the harbour stair; the
 four gates' quarters, each with the look of the land it faces.
 
@@ -73,7 +83,9 @@ empire's cisterns, and under those the Deep, which nobody in Pomer speaks of.
 Pomer's gate. The gentlest land, and the one that shows what is being lost.
 
 **Landmark.** The bell-gable of the monastery on the river island, beside the church of the
-old queen who is remembered as mother of orphans and keeper of widows.
+old queen who is remembered as mother of orphans and keeper of widows. The monastery is a
+house of the people's rite. The Templars burnt its roof this winter on their way to Pomer,
+and the abbot is roofing it again (`ENEMY.md`).
 
 **Who.** Farmers, monks, millers; wolves, boars, robbers; the first Faithless patrols; a
 kobold-ridden mine; a vila at the river's spring who asks strangers one question.
@@ -126,7 +138,8 @@ Dog-king's Mound; the Dukes' Islet at low water.
 **Deep place.** The Sunken Court: a hall that shows at the lowest tides, and one of the Five
 Hands who has found a way not to drown. In the lagoon, at night, the Bukavac.
 
-**Closed way.** The sea-lane west, to the islands and Venice.
+**Closed way.** The sea-lane west, to the islands and Venice, and beyond them the pope's
+Rome.
 
 ## 6. Mirine (east; the dead city)
 
@@ -216,7 +229,8 @@ tower. Fog that does not lift. The King's Road runs straight across it.
 
 **Who.** The Traitor King; the Dead Host, which is his retinue; the masters of the Black
 School; King Petar's watch at the field's edge, who are relieved every week because of what
-they hear.
+they hear; and, since this winter, a column of the pope's Templars that lost the road after
+the fourth sack and is somewhere in the fog (`ENEMY.md`).
 
 **Stone.** Tuga's. *Defiled*: the traitor died against it, cursing, and his shade has not
 left it.

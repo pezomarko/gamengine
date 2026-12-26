@@ -13,11 +13,15 @@ Croatian words are given with their marks; the words table gets the plain-letter
 are used as the land's own fantasy, not as what anyone in 1097 is recorded to have believed
 (`research/03-myth-and-folk.md` gives each one's date). Brought in step with the content
 (`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
+2026-12-26, Josip's seventh instruction (`ENEMY.md`): the Pit is the army of the fallen
+angels (section 6), the pope's host is new (after section 16), the people's healers are
+Glagolites (section 2), and nobody is called a Slav.
 
 **Read `FLOOD.md` first.** God, the Creator, made everything that is (Josip, 2026-12-24):
 every host of this chapter, from the Horde to the dragons, the elder peoples and the Pit.
 No host made itself, and none is older than he is. The Mudflood took most of each, and
-those alive now come from the few left.
+those alive now come from the few left. `ENEMY.md` has the one host that fell, and the
+host of men its lord holds.
 
 ## 1. The rules of a host
 
@@ -59,7 +63,7 @@ The kingdom. Chapter 5 (the realm) has its offices, kindreds and clergy.
 | I | levy spearman | *kopljanik*: a free man with his own spear |
 | II | archer | *strijelac* |
 | III | swordsman | a man of a lord's *družina*, with a Frankish blade |
-| IV | monk, priest | a Latin monk or a Glagolite priest: the healers |
+| IV | monk, priest | a Glagolite priest or monk, of the people's rite: the healers |
 | V | horseman | *konjanik*: the kingdom's pride |
 | VI | griffin rider | the cliff griffins of the north, flown by a few |
 | VII | the king's banner | the king, his standard and the men sworn to die round it |
@@ -87,10 +91,11 @@ in every land.
 
 ## 4. The Khagan's Horde
 
-*Obri.* The Avars held this land before the Coming. The northern Slavs remember them as
-giants: their word for a giant is the Avars' name. Here they are that: a steppe horde of orcs and goblins under ogre lords, beaten by
-the Seven, broken by the Franks, never ended. **Want:** the land back. **Where:** the high
-ground of the north and a ruined ring-fort; raiding parties everywhere.
+*Obri.* The Avars held this land before the Coming. The Croats of the old homeland remember
+them as giants: their word for a giant is the Avars' name. Here they are that: a steppe
+horde of orcs and goblins under ogre lords, beaten by the Seven, broken by the Franks,
+never ended. **Want:** the land back. **Where:** the high ground of the north and a ruined
+ring-fort; raiding parties everywhere.
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -106,9 +111,10 @@ ground of the north and a ruined ring-fort; raiding parties everywhere.
 
 The land's own dead since Nav was shut, and those who learned to command them. The Black
 School was a rumour before 1089: twelve go in, eleven come out. Now it has a field full of
-soldiers who cannot lie down: the Traitor King's own retinue. **Want:** the Knot undone
-altogether: a land with no oath has no dead and no living, only what its masters hold.
-**Where:** the Five Churches; every graveyard; the dead city.
+soldiers who cannot lie down: the Traitor King's own retinue. Its art is dark magic, and it
+has it from the Fallen (`ENEMY.md` 3). **Want:** the Knot undone altogether: a land with no
+oath has no dead and no living, only what its masters hold. **Where:** the Five Churches;
+every graveyard; the dead city.
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -122,8 +128,10 @@ altogether: a land with no oath has no dead and no living, only what its masters
 
 ## 6. The Pit
 
-*Bjesovi.* What the Black School called through the abyss to do what the dead could not.
-The school thinks it holds them. **Want:** out, all of them. **Where:** the Ponor's depths;
+*Bjesovi.* The army of the fallen angels (Josip, 2026-12-26; `ENEMY.md`): the source of
+dark magic and of blood magic. The Black School called them through the abyss to do what
+the dead could not, and thinks it holds them. Their lord, the First Fallen, is not in this
+table: nobody has seen him. **Want:** out, all of them. **Where:** the Ponor's depths;
 wherever a master of the school has worked.
 
 | Rank | Archetype | Here |
@@ -134,7 +142,7 @@ wherever a master of the school has worked.
 | IV | fire fiend | an *ognjeni*, a smith of the Pit |
 | V | demon knight | a tormentor in iron |
 | VI | pit lord | a prince of the abyss |
-| VII | arch-devil | **the Lame One**\* (*Hromi*): he limps since the fall, and he bargains |
+| VII | arch-devil | **the Lame One**\* (*Hromi*): he limps since the fall, and he bargains. He is the one of them who shows himself; his lord does not |
 
 ## 7. Dragonkind
 
@@ -284,7 +292,8 @@ a lair or a hunt, never as a field of them.
 | The Faithless | the Crown's people | Nav's masters, uneasily |
 | The Horde | everyone in the land | none; it hires marsh-kin |
 | Nav | the living | the Pit, which it thinks it owns |
-| The Pit | everything | nobody |
+| The Pit | everything | nobody that knows it: its lord holds the pope |
+| The pope's host | the Crown's people, the Glagolites, the old faith | the Faithless, whose king the pope crowned; the foreign king's bishops |
 | Dragonkind | oathbreakers first; Nav; the Pit | nobody; a dragon can be bargained with |
 | The Green Court | the Horde, Nav, the Pit, careless men | men who keep their word |
 | The Stonefolk | the Deep; whoever cheats them | whoever pays |
@@ -294,6 +303,30 @@ a lair or a hunt, never as a field of them.
 
 A player is therefore seldom the only one fighting a host. Where two meet, there is a third
 thing to do: watch, pick a side for an hour, or take what both are fighting over.
+
+## The pope's host: the Latin church and the Templars
+
+*Križari*, the cross-bearers: the people's word for the pope's knights. Men, as the
+Faithless are men (Josip, 2026-12-26; `ENEMY.md`): the pope's clergy in the land, and his
+Templars, who cross it on the way to the Holy Land and have sacked Pomer four times. They
+are the Croats' sworn enemies. The First Fallen holds the pope, and few of these know it.
+**Want:** one church under the pope, the people's letters scraped out, and the road
+through Pomer open. **Where:** the bishop's church in Pomer, where nobody is fought; the
+road the Templars came by; a column lost in the fog at the Five Churches; the house the
+traitor gave the pope.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | camp follower | the rabble that walks behind the host and strips what it leaves |
+| II | serjeant | a Templar serjeant: brown mantle, spear and shield |
+| III | crossbowman | a hired bolt that goes through a shield: get close, or get cover |
+| IV | knight | a brother-knight: white mantle, red cross, a charge down a marked lane |
+| V | preceptor | the master of one house of the order, or the captain of a column |
+| VI | legate | the pope's hand in a land: he says what is to burn, and the knights burn it |
+| VII | the Master of the Temple | he led the fourth passage, and rode on with the host to the Holy Land |
+
+The ranks are the director's. The content has no creature for any of them yet
+(`ENEMY.md` 8).
 
 ## The Buried: the Giants
 
@@ -334,10 +367,15 @@ years old. **Where:** wherever the red earth is opened deep.
 - **The fairies' own plural.** It is spelled as the world's worst word is (FLOOD.md 2). The
   chapters write vilas.
 - **The neighbours as monster races.** Franks, Venetians, Greeks, Magyars and Saracens are
-  people, and their kings and envoys are met as people. Only the Avars became a host,
-  because other Slavic tongues themselves remember them as giants. Zvonimir's treason does
-  not change this: the foreign king he swore to and Jelena, the queen he married, are
-  people and never monsters. The guilt is his and his men's.
+  people, and their kings and envoys are met as people. Only the Avars became a host of
+  monsters, because the Croats of the old homeland themselves remember them as giants.
+  Zvonimir's treason does not change this: the foreign king he swore to and Jelena, the
+  queen he married, are people and never monsters. The guilt is his and his men's. The
+  pope's host of 2026-12-26 does not change it either: Latin clergy and Templars are men,
+  and are enemies for what they serve and for what they did to Pomer.
+- **No host behind another.** Section 16 had every host for itself until 2026-12-26. Josip
+  set one lord over two of them: the First Fallen holds the Pit, and, through the pope, the
+  pope's host (`ENEMY.md`). The rest are still nobody's.
 - **Levels on creatures.** Ranks say what a fight asks for, and a rank I pack kills a
   careless veteran.
 - **The vukodlak as vampire and werewolf at once.** It is what the word meant, and section
@@ -347,7 +385,7 @@ years old. **Where:** wherever the red earth is opened deep.
 - **Pozoj, aždaja, žar-ptica, kentaur and malik** as the land's words for the wyvern, the
   hydra, the firebird, the centaur and the gnome. Changed on 2026-12-25 to the content's:
   *šarkanj*; *troglav* and *sedmoglava*; *ognjena ptica*; *kitovras*; *macić*, with *malić*
-  for the kobold. *Aždaja* came with the Ottomans and *žar-ptica* is East Slavic. *Pozoj*
+  for the kobold. *Aždaja* came with the Ottomans and *žar-ptica* is the Rus' word. *Pozoj*
   is kept for one dragon, Kamenjar.
 - **Five borrowed bodies as these tables first had them:** the lich as a master of the
   School, the bone dragon as a dragon's bones, the gremlin as a tower's vermin, the efreet
