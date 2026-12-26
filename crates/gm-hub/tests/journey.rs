@@ -552,6 +552,142 @@ async fn a_first_journey_leaves_five_silver_and_none_of_it_before_a_fight() {
     assert_eq!((supply.created, supply.burned), (5, 0));
 }
 
+/// ECONOMY.md 12.2, the price ladder (the owner, 2026-12-25: "2-5s for a run + health kit
+/// sounds ok"): what a run of the dungeon gives beside its coin, and what a first
+/// journey's five silver are for. Over the hub's protocol, from the shipped content, the
+/// kill reported as a dungeon reports it: his three parts, a bandage for everybody he
+/// pays, his coin. The five silver are the forging of those three parts; the bandage is
+/// one a kill, onto the stack carried, never past its cap and never onto the ground; and
+/// a kill reported twice gives nothing twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_run_pays_a_bandage_and_the_first_five_silver_forge_what_the_warden_left() {
+    use gm_hub::protocol::{EconReply, ItemSummary};
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let town = zone(&stand, "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    let (client, session, c) = newcomer(&stand, "Vesna", "soldier").await;
+    let bag = || async {
+        let asked = HubRequest::Econ {
+            session,
+            character: c.id,
+            op: EconOp::Inventory,
+        };
+        match client.request(&asked).await {
+            Ok(HubResponse::Econ(EconReply::Holder { coin, items })) => (coin, items),
+            other => panic!("the inventory: {other:?}"),
+        }
+    };
+    let kits = |bag: &[ItemSummary]| bag.iter().find(|i| i.template == "kit").map(|i| i.quantity);
+    let loose = |bag: &[ItemSummary]| -> Vec<(i64, String)> {
+        let parts = bag.iter().filter(|i| i.template == "component");
+        parts.map(|i| (i.id, i.components[0].1.clone())).collect()
+    };
+    let (state, _) = enter(&client, session, c.id, &town, "town").await;
+    pass(&town, c.id, ARRIVAL).await.unwrap();
+    pass(&town, c.id, "yard").await.unwrap();
+    leave(&town, c.id, &state).await;
+    enter(&client, session, c.id, &dungeon, "dungeon").await;
+    for step in ["gate", "hall", "antechamber", WARDEN] {
+        pass(&dungeon, c.id, step).await.unwrap();
+    }
+    let start = u32::from(stand.content.start.kits);
+    let (coin, carried) = bag().await;
+    assert_eq!((coin, kits(&carried)), (3, Some(start)), "before the drop");
+
+    // The kill, as the dungeon reports it for one who felled him with the lent squad.
+    let loot = stand.content.creature("warden").expect("the Warden").1;
+    let loot = loot.loot.as_ref().expect("his loot");
+    assert_eq!(loot.each, ["kit"], "a run pays a bandage: creatures.toml");
+    let kill = |reference: i64| {
+        let dropped = loot.standard.iter().chain(&loot.each);
+        HubRequest::ZoneEcon(ZoneEconOp::GrantKill {
+            reference,
+            components: dropped.map(|m| (c.id, m.clone())).collect(),
+            coin: vec![(c.id, i64::from(loot.coin))],
+        })
+    };
+    match dungeon.request(&kill(1)).await {
+        Ok(HubResponse::Econ(EconReply::Ids(ids))) => assert_eq!(ids.len(), 3, "the parts"),
+        other => panic!("the kill: {other:?}"),
+    }
+    let (coin, carried) = bag().await;
+    assert_eq!(coin, 5, "a first journey's purse");
+    assert_eq!(kits(&carried), Some(start + 1), "one bandage a kill");
+    let parts = loose(&carried);
+    let named: Vec<&str> = parts.iter().map(|(_, m)| m.as_str()).collect();
+    assert_eq!(named, ["core/iron", "frame/ash", "catalyst/basalt"]);
+    // Reported again (the answer was lost): paid once.
+    let again = dungeon.request(&kill(1)).await;
+    assert!(
+        matches!(again, Ok(HubResponse::Econ(EconReply::Done))),
+        "{again:?}"
+    );
+    let (coin, carried) = bag().await;
+    assert_eq!((coin, kits(&carried)), (5, Some(start + 1)));
+
+    // What the five silver are for: the forging of what he left, 85 of 250.
+    let fee = items
+        .craft_fee("sword", named.iter().copied())
+        .expect("a craft");
+    assert_eq!(
+        fee, coin,
+        "the forging of the Warden's parts is a first journey's purse"
+    );
+    let forge = HubRequest::ZoneEcon(ZoneEconOp::Forge {
+        character: c.id,
+        template: "sword".into(),
+        components: parts.iter().map(|(id, _)| *id).collect(),
+        fee,
+    });
+    let forged = dungeon.request(&forge).await;
+    assert!(
+        matches!(forged, Ok(HubResponse::Econ(EconReply::Id(_)))),
+        "{forged:?}"
+    );
+    let (coin, carried) = bag().await;
+    assert_eq!(coin, 0);
+    let made = carried.iter().filter(|i| i.template == "sword");
+    let best = made.map(|i| i.edge.iter().sum::<u16>()).max();
+    assert!(
+        best.is_some_and(|edge| edge > 60),
+        "the new sword: {best:?}"
+    );
+
+    // Every later run: two silver and a bandage, up to the five one carries and no
+    // further; none of it lies on the ground.
+    let cap = items.stack("kit").expect("a stack").0;
+    for run in 2..=4 {
+        let paid = dungeon.request(&kill(run)).await;
+        assert!(
+            matches!(paid, Ok(HubResponse::Econ(EconReply::Ids(_)))),
+            "{paid:?}"
+        );
+        let (coin, carried) = bag().await;
+        assert_eq!(coin, 2 * (run - 1), "run {run}");
+        let want = (start + run as u32).min(cap);
+        assert_eq!(kits(&carried), Some(want), "run {run}");
+    }
+    let on_the_ground: i64 = sqlx::query_scalar(
+        "select count(*) from items i join holders h on h.id = i.holder_id \
+         where h.kind = 'ground' and i.template = 'kit'",
+    )
+    .fetch_one(stand.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(on_the_ground, 0);
+    let econ = gm_hub::economy::Economy::new(stand.db.pool().clone());
+    assert_eq!(econ.audit().await.unwrap(), 0);
+    let supply = econ.supply().await.unwrap();
+    assert_eq!(
+        (supply.created, supply.burned, supply.circulating),
+        (11, 5, 6)
+    );
+}
+
 /// Migration 0023 (HUB.md 3.9): a `rite` the interim rule of 2026-12-23 wrote beside a
 /// zone's `warden` goes, and its character is unbound; the rite of before 0022 (whose
 /// `warden` is the migration's own row), the stack's bots' and an operator's stay. The

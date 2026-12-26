@@ -8,9 +8,10 @@
 use std::path::Path;
 use std::time::Instant;
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use gm_bsp::{Area, Bsp, CreaturePost, Entity, ForgePost, Goal, Rack, StallGrid};
-use gm_core::sim::Spawn;
+use gm_core::collide::Aabb;
+use gm_core::sim::{Spawn, Zone};
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::{LandDir, LandWorld};
 use gm_net::transport::fnv1a64;
@@ -46,16 +47,220 @@ pub struct ZoneWorld {
     pub areas: Vec<Area>,
     /// The `gm_goal`s (START.md 3.3): what the journey's rooms are cut by.
     pub goals: Vec<Goal>,
-    /// The `gm_rack`s: where a practising body takes a weapon.
+    /// The `gm_fixture`s (START.md 5, "Doors"): the doors and chests the map places, in
+    /// its order; a fixture's place here is its number on the wire.
+    pub fixtures: Vec<gm_bsp::FixturePost>,
+    /// Where a practising body takes a weapon: the `gm_rack`s, and every weapon rack one
+    /// sees (`control::is_rack`).
     pub racks: Vec<Rack>,
     /// The `gm_altar`s (START.md 3.2): where the rite is performed.
     pub altars: Vec<Vec3>,
+    /// The altars of stone (the map's `altar*` props): what the rite's scene is played
+    /// before (`gm_core::scene::stone_at`).
+    pub stones: Vec<Vec3>,
     /// The `gm_spawn`s keyed `first` (START.md 4): where a character that has never
     /// landed a blow arrives when it has no place of its own here.
     pub first_spawns: Vec<Spawn>,
     /// On land, the ground's kinds (its palette's indices) that are a road's
     /// (`gm_nav::tiles::ROAD_KINDS`): its minds' ways pay less along them (docs/WORLD.md 7).
     pub road_kinds: Vec<u8>,
+    /// On land: where a body gets up (docs/WORLD.md 5, [`rest_places_in`]); none on a map,
+    /// whose bodies get up at a free spawn of their team.
+    pub rest_places: Vec<RestPlace>,
+}
+
+/// A rest place of a land (docs/WORLD.md 5): where a body that fell nearby gets up, and a
+/// character whose place of its own is no place to stand any more arrives.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RestPlace {
+    /// Its `rest` key (the valley's `r1` to `r11`); empty on a land that names none, where
+    /// every spawn is a rest place of its own.
+    pub key: String,
+    /// Its spawns, in the places' order.
+    pub spawns: Vec<Spawn>,
+    /// The mean of its spawns on the ground's plane: what a distance is measured to.
+    pub middle: Vec2,
+}
+
+/// A land's rest places (docs/WORLD.md 5): its spawns grouped by their `rest` key, in the
+/// order each key first comes. A key that begins `from:` names the arrivals at a door (W6's
+/// `from:dungeon`), not a rest place, and a spawn keyed `first` is a newcomer's alone. A land
+/// none of whose spawns names a rest place (the test pair) has every other spawn as a rest
+/// place of its own.
+pub fn rest_places_in(places: &[Entity]) -> Vec<RestPlace> {
+    let spawns: Vec<(&str, Spawn)> = places
+        .iter()
+        .filter(|e| matches!(e.classname(), "info_player_start" | "gm_spawn"))
+        .filter(|e| e.f32("first").unwrap_or(0.0) == 0.0)
+        .filter_map(|e| Some((e.get("rest").unwrap_or("").trim(), spawn_of(e)?)))
+        .collect();
+    let mut out: Vec<RestPlace> = Vec::new();
+    for (key, s) in spawns
+        .iter()
+        .filter(|(key, _)| !key.is_empty() && !key.starts_with("from:"))
+    {
+        match out.iter_mut().find(|r| r.key == *key) {
+            Some(r) => r.spawns.push(*s),
+            None => out.push(RestPlace {
+                key: key.to_string(),
+                spawns: vec![*s],
+                middle: Vec2::ZERO,
+            }),
+        }
+    }
+    if out.is_empty() {
+        out = spawns
+            .iter()
+            .filter(|(key, _)| key.is_empty())
+            .map(|(_, s)| RestPlace {
+                key: String::new(),
+                spawns: vec![*s],
+                middle: Vec2::ZERO,
+            })
+            .collect();
+    }
+    for r in &mut out {
+        let sum: Vec2 = r.spawns.iter().map(|s| s.origin.truncate()).sum();
+        r.middle = sum / r.spawns.len() as f32;
+    }
+    out
+}
+
+/// A spawn entity as the zone stands bodies at it: its origin, its `angle`, its `team`.
+fn spawn_of(e: &Entity) -> Option<Spawn> {
+    Some(Spawn {
+        origin: e.origin()?,
+        yaw: e.f32("angle").unwrap_or(0.0),
+        team: e.f32("team").unwrap_or(0.0) as u8,
+    })
+}
+
+/// How far under a spot the ground may be for a body to stand there (gm-core's `spot_near`
+/// asks the same).
+pub const GROUND_BELOW: f32 = 96.0;
+
+/// The rings a free spot is looked for on, round a spawn: gm-core's `spot_near`'s first (the
+/// point, then 48 to 160 units out, eight a ring), round every spawn in turn; then farther,
+/// every 48 units to 640, sixteen a ring, round every spawn in turn.
+const NEAR_RINGS: [f32; 5] = [0.0, 48.0, 80.0, 112.0, 160.0];
+const FAR_RINGS: usize = 10;
+
+/// A spot among `spawns`, from the `start`th on, where a body can stand, and the way it faces
+/// there (as the spawn it was found at faces): the first free spot near each spawn in turn,
+/// then farther out round each (docs/WORLD.md 5; review RW2, F3: an arrival looked round one
+/// spawn only and, its 33 spots taken, was put inside whoever stood there). Free: open space,
+/// reached from the spawn in a straight line, ground within 96 units under it, no living body
+/// in it. `None` when every spot to 640 units round every spawn is taken.
+pub fn free_spot(
+    zone: &Zone,
+    world: &dyn CollisionWorld,
+    spawns: &[Spawn],
+    start: usize,
+) -> Option<(Vec3, f32)> {
+    let n = spawns.len();
+    if n == 0 {
+        return None;
+    }
+    let hull = Hull::Player;
+    // The bodies that can be in the way: those near the spawns (a land holds hundreds).
+    let reach = NEAR_RINGS[4] + 48.0 * FAR_RINGS as f32 + 64.0;
+    let near: Vec<Aabb> = zone
+        .players()
+        .filter(|p| p.alive)
+        .filter(|p| {
+            let at = p.mover.mv.origin.truncate();
+            spawns
+                .iter()
+                .any(|s| s.origin.truncate().distance(at) <= reach)
+        })
+        .map(|p| p.aabb())
+        .collect();
+    let free = |from: Vec3, p: Vec3| -> Option<Vec3> {
+        if world.point_contents(hull, p) != Contents::Empty
+            || world.trace(Hull::Point, from, p).fraction < 1.0
+        {
+            return None;
+        }
+        let down = world.trace(hull, p, p - Vec3::Z * GROUND_BELOW);
+        if down.start_solid || down.fraction >= 1.0 {
+            return None;
+        }
+        let bb = Aabb::around(down.end, hull);
+        (!near.iter().any(|b| b.overlaps(&bb))).then_some(down.end)
+    };
+    let ring = |r: f32, k: usize| {
+        let k = if r == 0.0 { 1 } else { k };
+        (0..k).map(move |i| {
+            let a = i as f32 * std::f32::consts::TAU / k as f32;
+            Vec3::new(a.cos(), a.sin(), 0.0) * r
+        })
+    };
+    let turn = || (0..n).map(|i| spawns[(start + i) % n]);
+    for s in turn() {
+        for r in NEAR_RINGS {
+            if let Some(at) = ring(r, 8).find_map(|off| free(s.origin, s.origin + off)) {
+                return Some((at, s.yaw));
+            }
+        }
+    }
+    for k in 1..=FAR_RINGS {
+        let r = NEAR_RINGS[4] + 48.0 * k as f32;
+        for s in turn() {
+            if let Some(at) = ring(r, 16).find_map(|off| free(s.origin, s.origin + off)) {
+                return Some((at, s.yaw));
+            }
+        }
+    }
+    None
+}
+
+impl ZoneWorld {
+    /// Where the `n`th arrival on a land is put when nothing else says (WORLD.md 5): a free
+    /// spot of the places named, in turn (arrival `n` at the place `n` modulo their number,
+    /// from its spawn after the last one's), else of the spawns round the first spawn (within
+    /// 1,024 units of it: on the pair, the West Pass's three); see [`free_spot`]. When the
+    /// place is full, its spawn (as before: the body stands inside another). `None` on a map.
+    /// `walls` is the land with the zone's fixtures standing in it (`zone::fixtures::walled`).
+    pub fn land_arrival_spot(
+        &self,
+        zone: &Zone,
+        walls: &dyn CollisionWorld,
+        places: &[String],
+        n: usize,
+    ) -> Option<(Vec3, f32)> {
+        self.land()?;
+        let (spawns, start) = if places.is_empty() {
+            let first = self.spawns.first()?;
+            let round: Vec<Spawn> = self
+                .spawns
+                .iter()
+                .filter(|s| s.origin.truncate().distance(first.origin.truncate()) <= 1024.0)
+                .copied()
+                .collect();
+            (round, 0)
+        } else {
+            let spawns = self.spawns_of(&places[n % places.len()]);
+            let start = (n / places.len()) % spawns.len().max(1);
+            (spawns, start)
+        };
+        let s = *spawns.get(start)?;
+        Some(free_spot(zone, walls, &spawns, start).unwrap_or((s.origin, s.yaw)))
+    }
+}
+
+/// The racks among a world's places, in their order: a `gm_rack` with the family it names, and
+/// the scenery that is a weapon rack to whoever sees it, which lends everything.
+fn racks_of(places: &[Entity]) -> Vec<Rack> {
+    places
+        .iter()
+        .filter(|e| gm_net::control::is_rack(e.classname(), e.get("model")))
+        .filter_map(|e| {
+            Some(Rack {
+                origin: e.origin()?,
+                family: e.get("family").unwrap_or_default().to_string(),
+            })
+        })
+        .collect()
 }
 
 impl ZoneWorld {
@@ -116,28 +321,33 @@ impl ZoneWorld {
 
     /// The world's places, read by gm-bsp's readers from its entities (a map's entity lump).
     fn of_places(geometry: Geometry, places: &[Entity], name: &str, hash: u64) -> ZoneWorld {
-        let spawn = |e: &Entity| {
-            Some(Spawn {
-                origin: e.origin()?,
-                yaw: e.f32("angle").unwrap_or(0.0),
-                team: e.f32("team").unwrap_or(0.0) as u8,
-            })
-        };
         let spawns = places
             .iter()
             .filter(|e| matches!(e.classname(), "info_player_start" | "gm_spawn"))
-            .filter_map(spawn)
+            .filter_map(spawn_of)
             .collect();
         let first_spawns = places
             .iter()
             .filter(|e| e.classname() == "gm_spawn" && e.f32("first").unwrap_or(0.0) != 0.0)
-            .filter_map(spawn)
+            .filter_map(spawn_of)
             .collect();
+        // (A map's bodies get up at a free spawn of their team, as they always did.)
+        let rest_places = match geometry {
+            Geometry::Land(_) => rest_places_in(places),
+            Geometry::Map(_) => Vec::new(),
+        };
         ZoneWorld {
+            rest_places,
             areas: gm_bsp::areas::areas_in(places),
             goals: gm_bsp::areas::goals_in(places),
-            racks: gm_bsp::areas::racks_in(places),
+            fixtures: gm_bsp::fixture_posts_in(places),
+            racks: racks_of(places),
             altars: gm_bsp::points_in(places, "gm_altar"),
+            stones: gm_bsp::scenery::props_in(places)
+                .into_iter()
+                .filter(|p| p.model.starts_with("altar"))
+                .map(|p| p.origin)
+                .collect(),
             first_spawns,
             stall_grids: gm_bsp::stall_grids_in(places),
             creature_posts: gm_bsp::creature_posts_in(places),
@@ -268,6 +478,26 @@ impl ZoneWorld {
 mod tests {
     use super::*;
 
+    /// A weapon rack one sees lends, whether or not a `gm_rack` marks it; a smith's tools do
+    /// not.
+    #[test]
+    fn a_rack_is_found_by_what_it_is() {
+        let places = gm_bsp::entity::parse_entities(
+            r#"{ "classname" "gm_prop" "model" "weapon_stand" "origin" "160 -1304 0" }
+            { "classname" "gm_prop" "model" "tool_rack" "origin" "900 0 56" }
+            { "classname" "gm_rack" "origin" "288 -1328 0" "family" "bow" }
+            { "classname" "gm_prop" "model" "rack_long" "origin" "284 -1300 0" }
+            { "classname" "gm_prop" "model" "barrel" "origin" "0 0 0" }"#,
+        )
+        .expect("the entities");
+        let racks: Vec<(f32, String)> = racks_of(&places)
+            .into_iter()
+            .map(|r| (r.origin.x, r.family))
+            .collect();
+        let of = |x: f32, family: &str| (x, family.to_string());
+        assert_eq!(racks, [of(160.0, ""), of(288.0, "bow"), of(284.0, "")]);
+    }
+
     /// The vocabulary's proving ground (docs/BUILDING.md, "Maps"), as its generator writes
     /// it and the zone reads it: the two sides of one table.
     #[test]
@@ -297,5 +527,63 @@ mod tests {
         assert_eq!(world.first_spawns.len(), 1);
         assert_eq!(world.first_spawns[0].origin, Vec3::new(0.0, -560.0, 40.0));
         assert_eq!(world.spawns.len(), 3);
+        // A map has no rest place: its bodies get up at a free spawn of their team.
+        assert!(world.rest_places.is_empty());
+    }
+
+    fn spawns(text: &str) -> Vec<RestPlace> {
+        rest_places_in(&gm_bsp::entity::parse_entities(text).unwrap())
+    }
+
+    #[test]
+    fn a_land_s_rest_places_are_its_spawns_by_their_rest_key() {
+        let places = spawns(
+            r#"
+{ "classname" "gm_spawn" "first" "1" "rest" "r1" "origin" "0 0 40" }
+{ "classname" "gm_spawn" "rest" "r1" "origin" "100 0 40" "angle" "90" }
+{ "classname" "gm_spawn" "rest" "r2" "origin" "5000 0 40" }
+{ "classname" "gm_spawn" "rest" " r1 " "origin" "300 0 40" }
+{ "classname" "gm_spawn" "rest" "from:dungeon" "origin" "9000 0 40" }
+{ "classname" "gm_spawn" "origin" "7000 0 40" }
+{ "classname" "info_player_start" "origin" "8000 0 40" }
+"#,
+        );
+        // In the order each key first comes; a newcomer's spawn, a door's, and a spawn of
+        // no rest place are none.
+        let keys: Vec<(&str, usize, Vec2)> = places
+            .iter()
+            .map(|r| (r.key.as_str(), r.spawns.len(), r.middle))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                ("r1", 2, Vec2::new(200.0, 0.0)),
+                ("r2", 1, Vec2::new(5000.0, 0.0))
+            ]
+        );
+        assert_eq!(places[0].spawns[0].yaw, 90.0);
+    }
+
+    #[test]
+    fn a_land_that_names_no_rest_place_has_every_spawn_as_one_but_a_newcomer_s() {
+        let places = spawns(
+            r#"
+{ "classname" "info_player_start" "origin" "8000 0 40" "angle" "180" }
+{ "classname" "gm_spawn" "first" "1" "origin" "0 0 40" }
+{ "classname" "gm_spawn" "origin" "7000 0 40" }
+{ "classname" "gm_spawn" "rest" "from:dungeon" "origin" "9000 0 40" }
+"#,
+        );
+        let at: Vec<(&str, Vec2, f32)> = places
+            .iter()
+            .map(|r| (r.key.as_str(), r.middle, r.spawns[0].yaw))
+            .collect();
+        assert_eq!(
+            at,
+            [
+                ("", Vec2::new(8000.0, 0.0), 180.0),
+                ("", Vec2::new(7000.0, 0.0), 0.0)
+            ]
+        );
     }
 }

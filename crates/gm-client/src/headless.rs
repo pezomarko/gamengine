@@ -175,6 +175,20 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    // `--scene KEY`: a row of the scene table as a film (docs/SCENES.md 8.1).
+    if opts.scene.is_some() {
+        let set = crate::scene::bench::Set {
+            gpu: &gpu,
+            bsp: &bsp,
+            renderer: &mut renderer,
+            avatars: &mut avatars,
+            content: &mut content,
+            target: &target,
+            view: &view,
+            size: (w, h),
+        };
+        return crate::scene::bench::film(opts, set);
+    }
 
     // Let the player settle on the floor, then sweep the camera like the windowed bench does.
     let mut sim = Sim::at(&bsp, opts.start);

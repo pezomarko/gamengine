@@ -22,8 +22,9 @@ impl Run {
             self.handle_event(ev);
         }
         self.settle_parties();
-        self.kick_idle();
+        self.quiet_clients();
         self.hub_bookkeeping();
+        self.step_raid();
         self.practice_bounds();
         self.expire_hires();
         self.refresh_lag();
@@ -38,6 +39,7 @@ impl Run {
         self.practice_marks(&events);
         self.note_fights(&events);
         self.direct(&events);
+        self.scenes_step(&events);
         self.outcomes(events);
         self.snapshots();
         self.record(recorded);
@@ -119,8 +121,10 @@ impl Run {
         }
     }
 
-    /// Once a second: a client that sent no input leaves (`INPUT_IDLE_SECS`, `FIRST_INPUT_SECS`).
-    pub(super) fn kick_idle(&mut self) {
+    /// Once a second: the body of a client that has gone quiet lets go of what it was doing
+    /// (`QUIET_SECS`), and a client that sent no input leaves (`INPUT_IDLE_SECS`,
+    /// `FIRST_INPUT_SECS`).
+    pub(super) fn quiet_clients(&mut self) {
         if self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
             let hz = self.rate.hz() as u64;
             for (id, s) in &self.sessions {
@@ -134,6 +138,11 @@ impl Run {
                     .get(id)
                     .is_some_and(|h| h.ghost_since.is_some());
                 let idle = self.scheduler.tick().saturating_sub(s.last_input_at);
+                let quiet = crate::session::QUIET_SECS;
+                if !ghost && s.had_input && (quiet * hz..(quiet + 1) * hz).contains(&idle) {
+                    self.zone
+                        .quiet(*id, &fixtures::walled(&self.world, &self.fixed));
+                }
                 if !ghost && (secs * hz..(secs + 1) * hz).contains(&idle) {
                     info!(entity = *id, name = %s.name, "kicked: no input");
                     s.kick(w(W::SaidKickedIdleText), 5);
@@ -221,7 +230,8 @@ impl Run {
                         let _ = tx.send(ClientEvent::LeftSaved { character }).await;
                     });
                 }
-                self.director.human_left(&mut self.zone, id);
+                // (What he owed of a wash was kept when he became a ghost: `Run::human_gone`.)
+                let _ = self.director.human_left(&mut self.zone, id);
                 self.zone.remove_player(id);
                 for s in self.sessions.values() {
                     s.send_control(FromZone::PlayerLeft(id));
@@ -231,6 +241,7 @@ impl Run {
         }
         // A build the hub took while a body was on its way and came back (MATRIX.md 25).
         for id in back {
+            self.raid_stays(id);
             self.wear_waiting(id);
         }
     }
@@ -269,10 +280,11 @@ impl Run {
     pub(super) fn simulate(&mut self) {
         let t_minds = Instant::now();
         self.director
-            .pre_step(&mut self.zone, self.world.collision());
+            .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
         self.phases.minds += t_minds.elapsed();
         let t_sim = Instant::now();
-        self.zone.step(self.world.collision());
+        self.zone.step(&fixtures::walled(&self.world, &self.fixed));
+        self.step_fixtures();
         self.phases.sim += t_sim.elapsed();
         // The weapon switched to in the gun mode (MODES.md 3.7) is what the hand shows
         // (LOOK.md 6.2): everyone is told when it changes.
@@ -363,7 +375,7 @@ impl Run {
             let t_sight = Instant::now();
             self.sight.tick(
                 &self.zone,
-                self.world.collision(),
+                &fixtures::walled(&self.world, &self.fixed),
                 !self.cfg.wild,
                 &|id| self.sessions.contains_key(&id),
                 &mut recorded,
@@ -512,6 +524,8 @@ impl Run {
             others_new_s = format_args!("{:.1}", self.report.others_new_per_s),
             sky_cut = format_args!("{:.1}", self.report.sky_cut_mean),
             cap_drops_s = format_args!("{:.1}", self.report.cap_drops_per_s),
+            full_band = format_args!("{:.1}", self.report.full_band_mean),
+            full_halved = format_args!("{:.1}", self.report.full_halved_mean),
             sky_hidden = format_args!("{:.3}", self.report.sky_hidden_share),
             sky_probed = self.report.sky_probed,
             "zone report"

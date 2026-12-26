@@ -505,6 +505,19 @@ impl Content {
         })
     }
 
+    /// Whether the look a body wears (`Manifest::avatar_of`) is still to come: drawn before
+    /// it is here, the body would wear what stands in for its frame, which is somebody else.
+    pub fn look_to_come(&self, body: Option<&str>, frame: u8) -> bool {
+        let look = self
+            .manifest
+            .as_ref()
+            .and_then(|m| m.avatar_of(body, frame));
+        look.is_some_and(|a| {
+            let state = self.avatars.get(&a.key);
+            matches!(state, None | Some(PropState::Loading))
+        })
+    }
+
     /// An official avatar by its model key (`AvatarEntry.key`), the same way.
     pub fn avatar_by_key(
         &mut self,
@@ -965,5 +978,28 @@ impl Content {
                 PropState::Missing
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// PLAY-C C-35: a huntress in the list of characters was the Soldier with her bow
+    /// until her model had come.
+    #[test]
+    fn a_look_is_to_come_until_it_is_here_or_known_to_be_missing() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let mut c = Content::load(&assets);
+        let to_come = |c: &Content| c.look_to_come(Some("huntress"), 1);
+        assert!(to_come(&c), "nobody has asked for it yet");
+        c.avatars.insert("huntress".into(), PropState::Loading);
+        assert!(to_come(&c), "it is on its way");
+        c.avatars.insert("huntress".into(), PropState::Loaded(3));
+        assert!(!to_come(&c));
+        // A file that is not there never comes: what stands in for it is better than nobody.
+        c.avatars.insert("huntress".into(), PropState::Missing);
+        assert!(!to_come(&c));
+        assert!(!Content::none("no bundle").look_to_come(Some("huntress"), 1));
     }
 }

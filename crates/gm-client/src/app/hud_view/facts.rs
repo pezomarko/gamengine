@@ -21,9 +21,15 @@ pub(crate) struct HudFacts {
     pub target: Option<TargetFacts>,
     pub tracker: Option<TrackerFacts>,
     pub goal: Option<GoalFacts>,
+    /// What the Yard's teacher says, over his head.
+    pub speech: Option<SpeechFacts>,
     pub gun: Option<GunFacts>,
+    /// The sight of a style that aims with the middle of the frame.
+    pub sight: Option<SightFacts>,
     /// The squad is being commanded: the line that says how.
     pub commanding: bool,
+    /// A cast waits for its click.
+    pub waits: Option<WaitFacts>,
 }
 
 impl Default for HudFacts {
@@ -41,8 +47,11 @@ impl Default for HudFacts {
             target: None,
             tracker: None,
             goal: None,
+            speech: None,
             gun: None,
+            sight: None,
             commanding: false,
+            waits: None,
         }
     }
 }
@@ -55,6 +64,8 @@ pub(crate) struct OwnFacts {
     pub body: String,
     /// Whether the rite has bound the build; `None` where nothing says (a preset).
     pub bound: Option<bool>,
+    /// Something of the practice ground's rack is in hand: said where the binding is.
+    pub practice: bool,
     pub portrait: Option<String>,
     /// Health, stamina and mana: what there is and the whole.
     pub pools: [(f32, f32); 3],
@@ -124,6 +135,8 @@ pub(crate) struct TrackerFacts {
     pub task: String,
     /// What stands in the way of it here and now, a line each (`OrderState::notes`).
     pub notes: Vec<String>,
+    /// The keys the raid holds and has not used (START.md 5, "Doors").
+    pub keys: Vec<KeyFacts>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
@@ -132,30 +145,47 @@ pub(crate) struct TrackerFacts {
     pub place: Option<(String, Option<f32>)>,
 }
 
+/// A key the raid holds: a chip in the tracker, lit as it lands and faint as it goes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct KeyFacts {
+    /// Its picture in the atlas, and its name.
+    pub icon: String,
+    pub name: String,
+    /// How new it is, 1 to 0 over half a second; and how much of it is there still.
+    pub fresh: f32,
+    pub there: f32,
+}
+
 /// The own part in a stage's fight, as the tracker says it: a sentence of what counts for
-/// this body until something does, then that it counts, with the share. What the trial asks
-/// is never a number (START.md 5).
+/// this body until something does; then the part, and how much of it makes the fight its own;
+/// then that it is enough so far, and that it is enough whatever comes (START.md 5).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ShareFacts {
     pub line: String,
-    /// Its part of its side's work, per mille, once it counts.
-    pub part: Option<u16>,
+    /// How far it is once it has done anything: the words, how full the bar is, and the mark on
+    /// it that makes the fight its own.
+    pub bar: Option<(String, f32, Option<f32>)>,
 }
 
 impl ShareFacts {
     pub(crate) fn of(part: &gm_net::control::TakingPart) -> ShareFacts {
         use gm_net::control::Wash;
-        use gm_words::part::{it_counts, what_counts};
         let mix = part.mix;
-        let counts = part.part >= part.need;
+        let own = crate::words::own(part.part, part.need, &part.acts);
+        let nothing = own.nothing();
         ShareFacts {
-            line: match (counts, part.wash) {
-                (false, _) => what_counts(part.role),
-                (true, Wash::Owed) => w(W::StagecardWash),
-                _ => it_counts([mix.fought, mix.guarded, mix.mended, mix.helped]),
-            }
-            .to_string(),
-            part: counts.then_some(part.part),
+            line: match (own.enough(), part.wash) {
+                (false, _) if nothing => gm_words::part::what_counts(part.role).to_string(),
+                (false, _) => own.asks(),
+                (true, Wash::Owed) => w(W::StagecardWash).to_string(),
+                (true, _) if !own.for_good() => w(W::StagecardSoFar).to_string(),
+                _ => own.counts([mix.fought, mix.guarded, mix.mended, mix.helped]),
+            },
+            bar: (!nothing).then(|| {
+                let (words, full) = own.bar();
+                let mark = own.by().is_none().then_some(f32::from(own.need) / 1000.0);
+                (words, full, mark)
+            }),
         }
     }
 }
@@ -172,9 +202,8 @@ pub(crate) struct GoalFacts {
 /// The firearm in hand (MODES.md 3.8).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct GunFacts {
-    /// The cone's angle in degrees, and the degrees the frame is high.
+    /// The cone's angle in degrees.
     pub cone: f32,
-    pub fov: f32,
     pub magazine: u8,
     pub reserve: u16,
     pub low: bool,
@@ -187,6 +216,11 @@ pub(crate) struct HudMarks {
     pub goals: Vec<gm_bsp::Goal>,
     pub signs: Vec<gm_bsp::Sign>,
     pub shrines: Vec<Vec3>,
+    /// Where the practice ground's weapon racks stand, those side by side as one.
+    pub racks: Vec<Vec3>,
+    pub forges: Vec<Vec3>,
+    /// The map's places by their keys (`yard`, `square`), as boxes.
+    pub areas: Vec<gm_bsp::Area>,
 }
 
 impl HudMarks {
@@ -195,8 +229,52 @@ impl HudMarks {
             goals: bsp.goals(),
             signs: bsp.signs(),
             shrines: bsp.points("gm_shrine"),
+            racks: rack_signs(bsp),
+            forges: bsp.points("gm_forge"),
+            areas: bsp.areas(),
         }
     }
+
+    /// The place of the journey's `at` lies in: the key of a stage of this zone that is a
+    /// place of the map too. (A map's other places are not on the journey, and a sign with
+    /// one more name helps nobody who has just come.)
+    pub(crate) fn place_of(
+        &self,
+        at: Vec3,
+        zone: &str,
+        stages: &[gm_core::build::StageDef],
+    ) -> Option<&str> {
+        let on_the_way = |key: &str| stages.iter().any(|s| s.key == key && s.zone == zone);
+        self.areas
+            .iter()
+            .find(|area| area.contains(at) && on_the_way(&area.key))
+            .map(|area| area.key.as_str())
+    }
+}
+
+/// Racks nearer than this to one another are one thing to the eye, and have one name.
+const RACKS_APART: f32 = 256.0;
+
+/// The weapon racks of the map's practice grounds (START.md 3.3), as one names them from
+/// across the ground: the middle of each row of them. (A rack elsewhere lends nothing.)
+fn rack_signs(bsp: &Bsp) -> Vec<Vec3> {
+    let areas = bsp.areas();
+    let lends = |at: &Vec3| {
+        let body = *at - Vec3::Z * Hull::Player.mins().z;
+        areas.iter().any(|a| a.practice && a.contains(body))
+    };
+    let racks = bsp.entities.iter();
+    let racks = racks.filter(|e| gm_net::control::is_rack(e.classname(), e.get("model")));
+    let mut rows: Vec<Vec<Vec3>> = Vec::new();
+    for at in racks.filter_map(|e| e.origin()).filter(lends) {
+        let near = |row: &&mut Vec<Vec3>| row.iter().any(|r| (*r - at).length() < RACKS_APART);
+        match rows.iter_mut().find(near) {
+            Some(row) => row.push(at),
+            None => rows.push(vec![at]),
+        }
+    }
+    let middle = |row: Vec<Vec3>| row.iter().sum::<Vec3>() / row.len() as f32;
+    rows.into_iter().map(middle).collect()
 }
 
 /// What the HUD keeps beside the zone's own state: the toolkit's memory of its frame,
@@ -236,9 +314,14 @@ pub(crate) struct FrameSeen<'a> {
     pub target: Option<TargetSeen>,
     pub own_name: &'a str,
     pub scoped: bool,
+    /// The body under the sight is out of the weapon's reach.
+    pub falls_short: bool,
     pub fingers: bool,
     /// The cell under a free pointer, as the last frame laid the bar out.
     pub hovered: Option<usize>,
+    /// The Classic style's cast that waits for a click, and the pointer.
+    pub waits: Option<crate::rpg::Act>,
+    pub pointer: (f32, f32),
 }
 
 /// A companion as the scene found it this frame.
@@ -295,7 +378,7 @@ fn companion_name(said: &str) -> String {
         .to_string()
 }
 
-fn role_word(role: u8) -> &'static str {
+pub(crate) fn role_word(role: u8) -> &'static str {
     w(match role {
         0 => W::RoleHeal,
         1 => W::RoleTank,
@@ -330,6 +413,9 @@ pub(super) fn does(
         Doing::Heal(id) if id == seen.id => w(W::OrderHealsSelf).to_string(),
         Doing::Heal(id) => who(W::OrderHeals, id),
         Doing::Wait(_) => w(W::OrderWaits).to_string(),
+        Doing::Holds(_) => w(W::OrderHolds).to_string(),
+        Doing::Spent => w(W::OrderSpent).to_string(),
+        Doing::Rests => w(W::OrderRests).to_string(),
         Doing::Hold => w(W::OrderHold).to_string(),
         Doing::Move => w(W::OrderMove).to_string(),
         Doing::Follow if seen.beside => w(W::OrderFollow).to_string(),
@@ -353,7 +439,7 @@ impl HudFacts {
             for cell in &mut cells {
                 cell.icon = match cell.count {
                     Some(_) => m.template(&cell.ability).and_then(|t| t.icon.clone()),
-                    None => m.ability(&cell.ability).and_then(|a| a.icon.clone()),
+                    None => crate::goods::ability_picture(m, &cell.ability).map(str::to_string),
                 };
             }
         }
@@ -361,24 +447,87 @@ impl HudFacts {
             .hovered
             .and_then(|i| cells.get(i).map(|cell| (i, cell_tip(o, c, pack, cell))));
         let stage = stage_now(o, pack);
-        let goal = stage.and_then(|(_, s)| goal_of(o, c, s, seen.marks));
+        let platform = if seen.fingers {
+            Platform::Touch
+        } else {
+            Platform::HERE
+        };
+        // The journey is walked: the way goes on by the steps after it.
+        let on = match stage {
+            Some(_) => None,
+            None => after::now(o, pack),
+        };
+        // His stage's room is down in this raid and the stage is not his: it is fought once a
+        // raid, so he is told that and sent to the way out, not to a room with nobody in it.
+        let gone = stage.and_then(|(_, s)| Some((o.stage_gone(pack, s)?, s)));
+        let goal = match (stage, on) {
+            (Some(_), _) if gone.is_some() => doors::way_out(seen.marks, c.mover.mv.origin),
+            (Some((_, s)), _) => goal_of(o, c, s, seen.marks),
+            (None, Some(after::On::To(row))) => {
+                after::goal(row, &o.zone_name, c.mover.mv.origin, seen.marks)
+            }
+            _ => None,
+        };
+        // A door between here and the stage comes first, but for the venom of a fight won.
+        let washes =
+            |s: &gm_core::build::StageDef| o.hud.part_of(&s.trial).is_some_and(|part| part.over);
+        let doors = c.fixtures();
+        let step = (gone.is_none() && !stage.is_some_and(|(_, s)| washes(s)))
+            .then(|| {
+                let here = |s: &gm_core::build::StageDef| s.zone == o.zone_name;
+                let fought = |room: &str| pack.stages.iter().position(|s| s.key == room && here(s));
+                doors::Step::of(doors, c.zone_tick(), stage.map(|(i, _)| i), fought)
+            })
+            .flatten();
+        let goal = match step {
+            Some(step) => Some(step.goal(doors, c.mover.mv.origin)),
+            None => goal,
+        };
+        let gun = gun_facts(c, seen.scoped);
         HudFacts {
             style: c.sheet.kit.mode,
-            platform: if seen.fingers {
-                Platform::Touch
-            } else {
-                Platform::HERE
-            },
+            platform,
+            speech: o.speech(platform),
             own: Some(own_facts(o, c, pack, seen)),
             squad: mates(o, seen),
             statuses: statuses(c, seen.manifest),
             fresh: o.hud.fresh_cells(),
             tip,
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
-            tracker: tracker_facts(o, pack, stage, goal.as_ref()),
+            tracker: match on {
+                Some(on) => after::tracker(o, pack, on, goal.as_ref()),
+                None => tracker_facts(o, pack, stage, goal.as_ref(), platform),
+            }
+            .map(|mut t| {
+                if let (Some(step), Some(goal)) = (step, &goal) {
+                    t.task = step.task(doors);
+                    t.share = None;
+                    let far = (goal.dist > HERE_UNITS).then_some(goal.dist);
+                    t.place = Some((goal.name.clone(), far));
+                }
+                // What is true of a stage this raid cannot give, and what to do about it.
+                if let Some((gone, s)) = gone {
+                    t.task = gm_words::order::stage_gone(&s.key, gone);
+                    t.share = None;
+                    t.notes.push(gm_words::order::new_when().to_string());
+                }
+                t.keys = o.hud.keys.facts(doors, pack);
+                t.notes.extend(o.hud.closes.map(doors::closes_in));
+                // (An ability's picture is asked for by its key, as a cell's is.)
+                if let Some((icon, _, _)) = &mut t.earns {
+                    let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();
+                    *icon = icon.take().and_then(own);
+                }
+                t
+            }),
             goal,
-            gun: gun_facts(c, seen.scoped),
+            sight: Some(SightFacts::of(c, gun.as_ref(), seen.falls_short)),
+            gun,
             commanding: c.mover.commanding(c.tick),
+            waits: seen.waits.and_then(|act| {
+                let pointer = (!seen.fingers).then_some(seen.pointer);
+                WaitFacts::of(c, &cells, act, pointer)
+            }),
             cells,
         }
     }
@@ -401,6 +550,7 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
             find("body", &b.key, "name").unwrap_or(&b.name).to_string()
         }),
         bound: body.and(o.hud.journey.as_ref()).map(|j| j.bound),
+        practice: o.practice.lent(),
         portrait: face_of(o, seen.manifest, c.my_id),
         pools: [
             (c.own_health.max(0) as f32, d.health.max(1) as f32),
@@ -414,6 +564,17 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
 fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     let mut out = Vec::new();
     let me = o.client.as_ref().map(|c| c.my_id);
+    // The healer says what she cannot take off him (START.md 5), unless she is at somebody.
+    let venom = |c: &ClientState| c.mover.statuses.has(gm_core::vocab::Status::Venom);
+    let venom = o.client.as_ref().is_some_and(venom);
+    let shrine_s = |m: &gm_net::control::SquadEntry, me: Option<u32>| {
+        let free = match m.doing {
+            Doing::Heal(id) => Some(id) == me,
+            Doing::Follow | Doing::Holds(_) | Doing::Hold => true,
+            _ => false,
+        };
+        venom && m.role == 0 && free
+    };
     for (i, m) in o.squad.iter().enumerate() {
         let stands = seen.squad.get(i).copied().unwrap_or_default();
         out.push(MateFacts {
@@ -421,6 +582,7 @@ fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
             name: companion_name(&m.name),
             role: role_word(m.role).to_string(),
             state: match stands.alive {
+                Some(true) if shrine_s(m, me) => MateState::Here(w(W::OrderShrine).to_string()),
                 Some(true) => MateState::Here(does(m.doing, me, &stands, |id| whom(o, id))),
                 Some(false) => MateState::Down,
                 None => MateState::Here(String::new()),
@@ -446,22 +608,36 @@ fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     out
 }
 
+/// The own body's effects, a chip for each: several of one (the venomers' five, B-51) are one
+/// chip with their number, and the time of the one that stays longest.
 fn statuses(c: &ClientState, manifest: Option<&gm_model::manifest::Manifest>) -> Vec<StatusFacts> {
-    c.mover
-        .statuses
-        .active()
-        .filter_map(|slot| {
-            let status = slot.status?;
+    let left = |until| gm_core::sim::tick_delta(until, c.tick).max(0) as u32;
+    let mut on: Vec<(gm_core::vocab::Status, u32, u8)> = Vec::new();
+    for slot in c.mover.statuses.active() {
+        let Some(status) = slot.status else { continue };
+        match on.iter_mut().find(|(s, ..)| *s == status) {
+            Some((_, ticks, n)) => {
+                *ticks = left(slot.until).max(*ticks);
+                *n = n.saturating_add(slot.stacks);
+            }
+            None => on.push((status, left(slot.until), slot.stacks)),
+        }
+    }
+    on.into_iter()
+        .map(|(status, ticks, stacks)| {
             let key = status.name();
-            let ticks = gm_core::sim::tick_delta(slot.until, c.tick).max(0) as u32;
-            Some(StatusFacts {
+            StatusFacts {
                 key,
                 name: find("status", key, "name").unwrap_or(key).to_string(),
                 icon: manifest.and_then(|m| m.status_icon(key).map(str::to_string)),
                 harm: !status.is_boon(),
-                left: num::secs((c.rate.ticks_to_ms(ticks) / 1000).max(1) * 1000),
-                stacks: slot.stacks.min(99),
-            })
+                // (Venom has no time of its own: it goes at the shrine.)
+                left: match status.lingers() {
+                    true => w(W::UiHudToTheShrine).to_string(),
+                    false => num::secs((c.rate.ticks_to_ms(ticks) / 1000).max(1) * 1000),
+                },
+                stacks: stacks.min(99),
+            }
         })
         .collect()
 }
@@ -584,6 +760,14 @@ pub(crate) fn goal_of(
             dist: far(&at),
         });
     }
+    // A stage that is one creature's fight, wherever it stands: over its head.
+    if let Some((id, at)) = o.stage_s_own(o.pack.as_ref()?, &stage.trial) {
+        return Some(GoalFacts {
+            at,
+            name: name_of(o, id),
+            dist: far(&at),
+        });
+    }
     let way = format!("to:{}", stage.zone);
     let own = marks.goals.iter().find(|g| g.key == stage.key);
     let (goal, place) = match own {
@@ -594,7 +778,11 @@ pub(crate) fn goal_of(
         ),
         None => return None,
     };
-    let name = find("place", place, "name")
+    // The marker says what it stands on (the Sparring Master, the altar) where the table has
+    // a word for it, else the place's one name.
+    let name = own
+        .and_then(|_| find("stage", &stage.key, "mark"))
+        .or_else(|| find("place", place, "name"))
         .or_else(|| find("stage", &stage.key, "name"))
         .unwrap_or(&stage.name);
     Some(GoalFacts {
@@ -622,6 +810,7 @@ fn tracker_facts(
     pack: &ContentPack,
     stage: Option<(usize, &gm_core::build::StageDef)>,
     goal: Option<&GoalFacts>,
+    platform: Platform,
 ) -> Option<TrackerFacts> {
     if pack.stages.is_empty() {
         return None;
@@ -640,17 +829,25 @@ fn tracker_facts(
     let washing = part
         .filter(|part| part.over)
         .and_then(|_| find("stage", &stage.key, "do_2"));
+    // A teacher's round says what it wants, and which it is (his fight is one's own alone:
+    // there is no part of it to tell).
+    let round = part.and_then(|part| o.round_task(part, platform));
+    let (asked, which) = round.unzip();
     Some(TrackerFacts {
         title: find("stage", &stage.key, "name")
             .unwrap_or(&stage.name)
             .to_string(),
         count: Some((index + 1, pack.stages.len())),
-        task: washing
-            .map(str::to_string)
+        task: asked
+            .or_else(|| washing.map(str::to_string))
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
-        notes: (o.client.as_ref()).map_or_else(Vec::new, |c| o.hud.order.notes(c)),
-        share: part.filter(|part| !part.over).map(ShareFacts::of),
+        notes: o.hud.order.notes(),
+        keys: Vec::new(),
+        share: match which {
+            Some(line) => Some(ShareFacts { line, bar: None }),
+            None => part.filter(|part| !part.over).map(ShareFacts::of),
+        },
         earns: earns(o, pack, stage),
         place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
     })
@@ -674,13 +871,17 @@ fn earns(
     } else if stage.opens & opens::SIGNATURE != 0 {
         ("signature", o.worn.essence)
     } else {
-        return Some((None, "item", gives.to_string()));
+        // (Coin, or the way on: no thing with a picture. It had the flask that stands in
+        // for one, under "The way to the Warden".)
+        return Some((None, "", gives.to_string()));
     };
     let cell = cell_name(kind);
     let Some(def) = index.and_then(|i| pack.abilities.get(i as usize)) else {
-        // Nothing to name yet (the Essence's form is chosen at the rite; this weapon
-        // brings no spell): the cell alone.
-        return Some((None, kind, cell.to_string()));
+        // Nothing to name: what the pass gives all the same, where this weapon brings nothing
+        // to the cell (a bow or a gun in First Person has no Weapon skill); or the cell alone
+        // (the Essence's form is chosen at the rite).
+        let none = find("stage", &stage.key, "gives_none");
+        return Some((None, kind, none.unwrap_or(cell).to_string()));
     };
     let name = crate::words::ability_name(&def.key, &def.ability.name);
     Some((
@@ -707,7 +908,6 @@ fn gun_facts(c: &ClientState, scoped: bool) -> Option<GunFacts> {
     );
     Some(GunFacts {
         cone,
-        fov: crate::render::fov_y_deg(),
         magazine: g.magazine,
         reserve: g.reserve,
         low: (g.magazine as u32) * 2 < f.magazine as u32 || g.magazine == 0,

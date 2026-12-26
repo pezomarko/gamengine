@@ -87,8 +87,8 @@ the reviews and what running it found.
   its session end without a code: the reason a player reads is the `Reject` or `Kick` text.
 - **A client that sends nothing leaves.** A QUIC connection stays alive on keep-alives alone,
   and a browser's network stack answers them whether or not the page runs. So the zone kicks
-  a session that has sent no input datagram for 10 s (`INPUT_IDLE_SECS`; a ghost waiting for
-  another zone's claim is exempt). A session that has not sent its *first* input yet has 60 s
+  a session that has sent no input datagram for two minutes (`INPUT_IDLE_SECS`; a ghost waiting for
+  another zone's claim is exempt; ten seconds until 2026-12-25, 3.3). A session that has not sent its *first* input yet has as long
   (`FIRST_INPUT_SECS`): a browser fetches the zone's map after `Welcome` and predicts nothing
   until it has it. This is the rule for a hidden tab (3.3) and equally for a frozen native
   client (a window dragged by its title bar for ten seconds on some systems, a debugger).
@@ -225,9 +225,24 @@ and are decoded on the CPU elsewhere, as on native.
 
 The simulation runs in fixed ticks from an accumulator as on native, so a 60 Hz display runs
 64 Hz ticks correctly. **A hidden tab stops** (`requestAnimationFrame` is not called): the
-client sends no input, the zone holds the body still and after 10 s kicks the session (2.1).
+client sends no input, the zone holds the body still and after two minutes kicks the session (2.1).
 On becoming visible again within that time the client drops its accumulator and
 resynchronises from the next snapshot; after it, it shows the kick.
+
+**Two minutes, and what the body does meanwhile** (2026-12-25). It was ten seconds, and the
+playtester who looked something up in another tab for a quarter of a minute (12.5 s: still in;
+14.6 s: out) was back at the list of characters with a red line. The other tab is where a player of
+a browser's game looks things up and answers a message. So the zone gives a silent client whose line
+is alive two minutes; whose line is gone is still dropped after ten seconds (the transport's idle
+timeout), and the reason stays the zone's own sentence. The body is in the world all the while and
+**can be hurt, and killed, like any other**. It could not always: a body lives by its client's
+frames, so without them a dash's untouchable moment, a raised guard or a leap lasted as long as
+the silence did. After two seconds of silence the zone ends them (`Zone::quiet`, `QUIET_SECS`): the
+body lets go of what it was doing, comes down to its ground and stands. What was done to it, a
+venom, a chill, stays and waits for its frames. Rejected: a line kept alive by the page from a
+worker (it would send frames of a player who is not there, and the body of one who closed his
+laptop would stand for good), and a body nobody can hurt while its page is hidden (a way out of
+every fight).
 
 ### 3.4 Keys the browser keeps for itself
 
@@ -355,6 +370,10 @@ up covered the fields, so he typed blind. Two things, both in the page:
   box's (a character the field did not take: a space in a name, a letter in an amount) the
   box takes the field's, unless a composition is under way. `no-field` empties the box and
   lets the keyboard go. A mouse never focuses the box: the canvas keeps its keyboard.
+  A finger on anything beside the field (2026-12-25, the chat's Send) takes the focus from
+  the box by its press; until it is off, and for two frames after, the page moves neither the
+  view nor the focus. (Either lost its release: the button sank from under the finger, or the
+  canvas lost the focus, at which the client lets go of every finger.)
 - **The view.** The stage holds a `#view`, and everything is placed in that. When the
   visual viewport is shorter than the window (a keyboard up) the page sizes the view to it
   (`visualViewport` resize and scroll, `fitView`), and the form, centred in the view with
@@ -448,6 +467,48 @@ What it found, beside the bar (3.7) and the keyboard (3.6), and what stands now:
 
 Not seen by an emulation, and tried on no real phone: the camera's hole, a real keyboard's
 height, an iPhone.
+
+### 3.9 The page as somebody new played it (2026-12-25)
+
+Somebody who had never seen the game played this page, at a desk and then on a phone's frame with
+fingers alone (the campaign's `PLAY-C.md`). What of it was the page's or the phone's frame, and
+what stands now:
+
+- **Two boxes over each other on the way in.** The client told the page "Loading the game..."
+  while the zone's map came, and the page's line lay over the canvas's own "Entering the Town..."
+  and its Cancel. The page says it only when no screen of the client's does (a travel between
+  zones, a link straight into one).
+- **The form was empty on a second visit**, though the browser's `gamengine.settings` held the
+  account's name. The client says it once, with the first asking for the form
+  (`gmStatus("account", NAME)`), and the page fills it in with the cursor in the password, as the
+  native login does. *New account* empties a name that was filled in and *Log in* brings it back.
+- **A second window** is told what is so, and can take the character over: CLIENT.md 4.2.
+- **A refusal lay under the button.** In the low form the line had a row of its own between the
+  fields and the button, which moved from the right column to the left to make room, and with a
+  keyboard over the page the row had no height (`min-height: 0` in a grid that may not grow), so
+  the red words were half behind it. The line takes the last line's place under the button, which
+  stays where the finger pressed it; every row is as high as what is in it; and the words are
+  scrolled into what the keyboard leaves.
+- **"Walk around offline" was a trap**: one of three buttons on the first page, the one that asked
+  for nothing, and it led into a bare test room with no way back. It is on the page only where the
+  page cannot play the game (no game server set up, a browser without WebTransport), and the menu
+  of the offline walk has **Back to the title**. A link with `?offline=1` works as ever.
+- **Upright, the page did not say what game it is**: the wordmark and the pitch were left out of
+  every narrow frame. They stand over the window where the frame is 600 pixels high or more,
+  which is how a link sent to a phone is opened.
+- **The browser's "Save password?"** opens over the picture's top right corner a second or two after
+  the login, which is the stage's card in the game, and stays there through every click and key
+  until it is answered (Chromium 150, a real window; the page can neither close it nor know of it).
+  At the characters the pointer is free to answer it; who pressed Play first had the pointer taken by
+  the game and could not. So the form says whether the browser is about to ask (Chromium, a
+  password typed and not filled in by itself: `gmLogin.asks`), and the game then leaves the pointer
+  free on that one entry: the first click on the picture takes it, as after an Escape, and the lesson
+  for a free pointer ("Click once, then move the mouse to look around.") says so to a newcomer.
+- **On a small tablet** (1024 by 768 at 2) the screens before the game were drawn at the ratio's 2, their
+  small print 9 CSS pixels high over a frame half empty. They are drawn one larger where every panel
+  of theirs fits at it (`ui::front_scale`: 640 by 360 dots), which is a tablet's frame and no phone's.
+- On the phone's frame: MODES.md 5.6 (Menu and Sit), LOOK.md 3.7 (a few names), CLIENT.md 4.3
+  (what a thing does, when it is pressed).
 
 ## 4. The model cache without a filesystem
 
@@ -586,7 +647,10 @@ in `scripts/build-web.sh`:
   page names and the absence of any other sentence.
 - **Its ids** are the native login's (CLIENT.md 4.1): `login.tab.log_in`,
   `login.tab.new_account`, `login.account`, `login.password`, `login.password_again`,
-  `login.show_password`, `login.submit`, and `login.offline` for the walk without a server.
+  `login.show_password`, `login.submit`, and `login.offline` for the walk without a server
+  (2026-12-25: hidden wherever the page can play the game; the walk's menu leads back to the
+  form, `gmStatus("title")`, and the walk, before the title scene's gate as natively, says what
+  it is: CLIENT.md 2).
   `scripts/web-run.mjs --login` fills the form by them.
 
 **What went wrong is said in the table's words**, on a paper card, and is of two kinds
@@ -605,7 +669,7 @@ name, a short password, two passwords that differ): the browser's own bubbles ar
 worded it.
 
 **The fullscreen control keeps off the game's corner hint** (2026-12-24: it stood on it,
-bottom right). With a mouse it is a button beside "Walk around offline", in the corner of
+bottom right). With a mouse it is a button in the corner of
 the title, and goes with the form: in the game the Esc menu has Fullscreen (3.7), and every
 edge of the frame is the HUD's. Under a finger it is the strip beside the picture until
 fullscreen is on (3.7). A refusal of the browser's ("This browser refused fullscreen.")
@@ -615,7 +679,8 @@ goes by itself after five seconds.
 remember what goes into it. The client starts at once, behind the form, and says when it
 wants it: `login` shows the form with the text as its notice (the hub's last refusal, in
 words); `login-wait` switches it off while the hub is asked; `screen` hides it, because the
-canvas has a screen of its own (the characters, a new character, the game). On submit the
+canvas has a screen of its own (the characters, a new character, the game); `account` says, once,
+whose name to fill in (3.9); and `title` is the offline walk's way back to the form. On submit the
 page leaves `{ user, password, register }` in `globalThis.gmLogin` and empties its password
 field; the client takes the object on its next frame and deletes it. A client that died
 takes no login: the form goes with the error. Everything after the login is drawn on the
@@ -629,7 +694,8 @@ site whose `config.json` says `"dev": true`** a link may also carry the rest of 
 flags: `connect=https://host:port&cert=<hex>` (a zone directly, without a hub), a login
 (`user`, `password`, `character`, `register`, `zone`), `name`, `build`, `team`, `seconds`, `report`
 (a line of statistics a second), `script=fight` (a scripted player: it walks at the nearest
-enemy and attacks, side-stepping a wall it stands against), `travel-to` / `travel-after`, `cache-mb`, `vram-mb`, and `ui-script` (the
+enemy and attacks, side-stepping a wall it stands against, twice as long each time a step led
+back to it: until 2026-12-26 it went to and fro behind its own base's wall, 1 night in 60), `travel-to` / `travel-after`, `cache-mb`, `vram-mb`, and `ui-script` (the
 text of a script that clicks through the screens, CLIENT.md 9). On a real site a
 link with `connect` would walk a visitor's client into a stranger's zone, one with `script`
 or `travel-to` would play their character for them once they log in, one with `cache-mb`
@@ -700,7 +766,8 @@ scene changes with the art, and a `.lit` of another build stopped the page).
    running the page with `script=fight` for 40 s, once per build. Passes when the build drew
    through the API it is for, the zone saw a WebTransport session, the client counted at
    least 55 snapshots a second, had no more unexplained corrections than the netcode budget
-   allows, dealt and took damage (the zone's "session at leave" line), stayed inside `[net]`
+   allows, dealt and took damage (the zone's "session at leave" line; with neither, the gate says
+   MET NOBODY and where the fighter stood), stayed inside `[net]`
    in both directions as the zone's QUIC statistics count UDP bytes, inside the memory and
    first-frame budgets, and held the frame rate. `--software` runs Chromium on SwiftShader
    (what CI has) and reports the frame rate without gating it. (Chrome 159 gives WebGL2 on

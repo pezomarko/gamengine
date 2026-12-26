@@ -4,9 +4,11 @@
 //! compiled pack over the wire.
 #![forbid(unsafe_code)]
 
+pub mod fixtures;
 pub mod item_words;
 pub mod items;
 pub mod looks;
+pub mod scenes;
 pub mod sounds;
 pub mod tuning;
 pub mod words;
@@ -174,6 +176,16 @@ struct JourneyFile {
     stage: Vec<StageToml>,
     #[serde(default)]
     after: Vec<AfterToml>,
+    #[serde(default)]
+    essence: EssenceToml,
+}
+
+/// `[essence]`: what the smith takes to move an Essence, in silver (SKILLS.md 4).
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EssenceToml {
+    #[serde(default)]
+    fee: u32,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -771,6 +783,9 @@ pub(crate) struct CreatureToml {
     wears: WearsToml,
     #[serde(default = "one")]
     might: f32,
+    /// The share of a body's health its blows always leave (a teacher's); 0: they kill.
+    #[serde(default)]
+    spares: f32,
 }
 
 /// What an npc wears for its look (ITEMS.md 6.6), a template a body place.
@@ -793,6 +808,24 @@ struct LootToml {
     top: Vec<String>,
     #[serde(default)]
     coin: u32,
+    /// One of each to everybody the kill pays: stacks of items.toml.
+    #[serde(default)]
+    each: Vec<String>,
+}
+
+/// All of it, per mille.
+fn whole() -> u16 {
+    1000
+}
+
+/// `acts` of a `[[trial]]`: blows landed, blows taken while it held the fight, heals that were
+/// needed.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct ActsToml {
+    struck: u16,
+    guarded: u16,
+    mended: u16,
 }
 
 #[derive(Debug, Deserialize)]
@@ -807,13 +840,39 @@ struct TrialToml {
     /// The candidate's own share of the damage, per mille, or the last blow (START.md 5).
     #[serde(default)]
     own: u16,
-    /// The pass asks for the wash as well (START.md 5, the Antechamber).
+    /// The pass waits while venom is on the candidate (START.md 5, the Antechamber).
     #[serde(default)]
     wash: bool,
+    /// Or so many of its own acts that told in it, of any one kind; 0: no number will do.
+    #[serde(default)]
+    acts: ActsToml,
+    /// The same beside one of the party who has the stage already; none: not asked.
+    #[serde(default)]
+    beside: ActsToml,
+    /// For how many seconds a lent squad holds back for a commander who has not taken part
+    /// (START.md 5); 0: it does not.
+    #[serde(default)]
+    hold_s: u16,
+    /// What its harm to the stage's creatures is while its commander has not passed the
+    /// stage, per mille.
+    #[serde(default = "whole")]
+    squad_harm: u16,
     /// Beaten, its creatures stay down this many seconds and do not strike first at who
     /// beat them (START.md 5, the Yard); 0: the creature's own `respawn_s`.
     #[serde(default)]
     rest_s: u16,
+    /// Every post of this creature on the map is this trial's, whatever its encounter is
+    /// called (START.md 5, the Yard).
+    #[serde(default)]
+    creature: String,
+    /// The creature is a teacher: his rounds (`strike`, `turn`, `skill`), how many blows the
+    /// first asks for, and how long he stays on his knee between two.
+    #[serde(default)]
+    rounds: Vec<String>,
+    #[serde(default)]
+    blows: u8,
+    #[serde(default)]
+    knee_s: u16,
     #[serde(default)]
     time_limit_s: u32,
     max_party_deaths: Option<u8>,
@@ -1493,17 +1552,27 @@ fn compile_creature(c: &CreatureToml, pack: &ContentPack) -> Result<CreatureDef,
             c.wears.legs.clone(),
         ],
         might: c.might,
+        spares: c.spares,
         loot: c.loot.as_ref().map(|l| Loot {
             components: l.components,
             standard: l.standard.clone(),
             top: l.top.clone(),
             coin: l.coin,
+            each: l.each.clone(),
         }),
     })
 }
 
-fn compile_trial(t: &TrialToml) -> TrialDef {
-    TrialDef {
+fn compile_trial(t: &TrialToml) -> Result<TrialDef, ContentError> {
+    let round = |name: &String| {
+        gm_core::trial::Round::from_name(name).ok_or_else(|| {
+            ContentError::Invalid(format!(
+                "trial {}: no round {name:?} (strike, turn, skill)",
+                t.key
+            ))
+        })
+    };
+    Ok(TrialDef {
         key: t.key.clone(),
         name: t.name.clone(),
         map: t.map.clone(),
@@ -1518,9 +1587,25 @@ fn compile_trial(t: &TrialToml) -> TrialDef {
             command: t.role.command,
         },
         own: t.own,
+        acts: gm_core::trial::Acts {
+            struck: t.acts.struck,
+            guarded: t.acts.guarded,
+            mended: t.acts.mended,
+        },
+        beside: gm_core::trial::Acts {
+            struck: t.beside.struck,
+            guarded: t.beside.guarded,
+            mended: t.beside.mended,
+        },
         wash: t.wash,
         rest_s: t.rest_s,
-    }
+        hold_s: t.hold_s,
+        squad_harm: t.squad_harm,
+        creature: t.creature.clone(),
+        rounds: t.rounds.iter().map(round).collect::<Result<_, _>>()?,
+        blows: t.blows,
+        knee_s: t.knee_s,
+    })
 }
 
 /// A line a player reads (START.md 2: no screen needs a wiki, and every glyph is one the
@@ -1627,7 +1712,11 @@ pub fn load_all(
         let def = compile_creature(c, &pack)?;
         pack.creatures.push(def);
     }
-    pack.trials = tf.trial.iter().map(compile_trial).collect();
+    pack.trials = tf
+        .trial
+        .iter()
+        .map(compile_trial)
+        .collect::<Result<_, _>>()?;
     for s in &jf.stage {
         pack.stages.push(compile_stage(s)?);
     }
@@ -1642,6 +1731,7 @@ pub fn load_all(
         fps_ammo: jf.start.fps.ammo.clone(),
         fps_rounds: jf.start.fps.rounds,
     };
+    pack.essence_fee = jf.essence.fee;
     pack.validate(rate)?;
     Ok(pack)
 }
@@ -1720,7 +1810,7 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
             }),
         }
     };
-    let pack = load_all(
+    let mut pack = load_all(
         &read("abilities.toml", false)?,
         &read("builds.toml", false)?,
         &read("creatures.toml", true)?,
@@ -1729,6 +1819,10 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
         &read("journey.toml", true)?,
         rate,
     )?;
+    pack.fixtures = fixtures::load_fixtures(&read("fixtures.toml", true)?)?;
+    pack.raids = fixtures::load_raids(&read("raid.toml", true)?)?;
+    // The scenes (docs/SCENES.md 3): a table of their own, read beside the six.
+    pack.scenes = scenes::load(&read("scenes.toml", true)?)?;
     if dir.join("items.toml").exists() {
         let items = items::load_items(dir)?;
         check_start(&pack, &items)?;
@@ -1749,6 +1843,15 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
                 if !items.materials.iter().any(|known| &known.id == m) {
                     return Err(ContentError::Invalid(format!(
                         "creature {}: drops {m:?}, which items.toml does not define",
+                        c.key
+                    )));
+                }
+            }
+            // What everybody a kill pays is given beside its share is a stack (a kit).
+            for t in c.loot.iter().flat_map(|l| &l.each) {
+                if items.stack(t).is_none() {
+                    return Err(ContentError::Invalid(format!(
+                        "creature {}: gives each {t:?}, which is no stack of items.toml",
                         c.key
                     )));
                 }

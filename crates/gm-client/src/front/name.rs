@@ -62,7 +62,7 @@ impl Front {
         let (m, gap) = (stage::MARGIN * s, stage::GAP * s);
         let (fw, fh) = ui.size();
         let top = Rect::new(m, 6.0 * s, fw - 2.0 * m, 24.0 * s);
-        stage::steps(ui, top, 2);
+        let step = stage::steps(ui, top, 2);
         let wide = (WINDOW * s).min(fw - 2.0 * m);
         let pad = 12.0 * s;
         let room = Rect::new(0.0, 0.0, wide - 2.0 * pad, 0.0);
@@ -90,13 +90,44 @@ impl Front {
         ui.panel(window, "");
         let inner = Rect::new(window.x + pad, window.y + pad, room.w, need);
         let (begin, back) = self.name_form(ui, inner, looks, detail);
+        let entered = self.entered(ui);
         if back || ui.key(Key::Escape) {
             self.screen = Screen::Create(CreateStep::Style);
             self.notice.clear();
-        } else if begin {
+            self.check.entered = None;
+        } else if let Some(step) = step {
+            // (The name typed stays, as it does on the way through Back.)
+            self.screen = Screen::Create(step);
+            self.notice.clear();
+            self.check.entered = None;
+        } else if begin || entered {
             self.begin();
         }
         Action::None
+    }
+
+    /// Enter on a name the hub is still asked about is kept until it has answered: free, and
+    /// the character is made; not free, and the line under the field has said why. A letter
+    /// more, and it is forgotten: it was for the name as it stood. Whether to begin now.
+    fn entered<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> bool {
+        let verdict = self.verdict();
+        if verdict == Verdict::Checking {
+            if ui.key(Key::Enter) {
+                self.check.entered = Some(self.name.clone());
+            }
+            return false;
+        }
+        if self.check.entered.as_ref() != Some(&self.name) {
+            self.check.entered = None;
+            return false;
+        }
+        let sound = matches!(verdict, Verdict::Free | Verdict::Unknown);
+        if sound && (self.draft.is_none() || self.busy_reason().is_some()) {
+            // (Something else is under way: it waits for that as well.)
+            return false;
+        }
+        self.check.entered = None;
+        sound
     }
 
     /// The window's form, from the top of `r` down: the field and what is known of the
@@ -175,8 +206,9 @@ impl Front {
         let mut go = ui.button_lead(&id!("create.begin"), lead_at, begin, off);
         go |= off.is_none() && ui.key(Key::Enter);
         y += lh + 5.0 * s;
-        let good = w(W::BodycardPermanent);
-        stage::para(ui, Style::Small, Ink::Dim, Rect { y, ..r }, good);
+        // What "Unbound" will be, before it first stands beside this name.
+        let unbound = w(W::UiCreateNameUnbound);
+        stage::para(ui, Style::Small, Ink::Dim, Rect { y, ..r }, unbound);
         (go, leave)
     }
 

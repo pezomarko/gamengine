@@ -116,6 +116,12 @@ impl Statuses {
         self.drop_where(|st| !st.is_boon())
     }
 
+    /// A companion's cleanse: what lingers it cannot take off (START.md 5: the lesson of
+    /// the shrine is its commander's).
+    pub fn cleanse_by_companion(&mut self) -> bool {
+        self.drop_where(|st| !st.is_boon() && !st.lingers())
+    }
+
     pub fn remove(&mut self, status: Status) {
         for s in &mut self.slots {
             if s.status == Some(status) {

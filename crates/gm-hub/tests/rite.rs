@@ -400,6 +400,26 @@ async fn the_rite_needs_the_six_stages() {
     assert_eq!((form.item, form.template.as_str()), (sword, "sword"));
     assert!(form.in_hand);
     assert_eq!(form.form, "break_armor");
+    // And what the weapons it does not carry would wake (B-33): the other nine forms, each once,
+    // with a weapon of the content it wakes in.
+    let mut others: Vec<(&str, &str)> = (shown.others.iter())
+        .map(|o| (o.template.as_str(), o.form.as_str()))
+        .collect();
+    others.sort();
+    assert_eq!(
+        others,
+        [
+            ("axe", "primal_rage"),
+            ("bow", "arrow_rain"),
+            ("crossbow", "venom_bolt"),
+            ("dagger", "shadow_slash"),
+            ("greatsword", "will_of_steel"),
+            ("hammer", "earthshaker"),
+            ("spear", "tail_wind"),
+            ("staff", "seal_of_silence"),
+            ("wand", "sanctuary"),
+        ]
+    );
     assert_eq!(
         said(bind(&town, p.id, None, seq).await),
         "The Rite is the end of the journey. Finish Arrival first."
@@ -531,6 +551,7 @@ async fn the_rite_binds_wakes_the_chosen_form_and_opens_the_arena() {
     // The card of the bound: nothing left to choose.
     let (shown, _) = card(&town, p.id).await.unwrap();
     assert!(shown.bound && shown.ready && shown.forms.is_empty());
+    assert!(shown.others.is_empty(), "{:?}", shown.others);
     assert_eq!(shown.essence.as_deref(), Some("break_armor"));
     // And the arena lets it in.
     leave(&town, p.id, &state).await;
@@ -772,6 +793,10 @@ async fn a_firearm_binds_without_an_essence_and_wakes_once_later() {
     let (shown, seq) = card(&town, p.id).await.unwrap();
     assert!(shown.ready && shown.in_hand_takes_none);
     assert!(shown.forms.is_empty(), "{:?}", shown.forms);
+    // Of the others only what those hands take: what shoots, and is no firearm.
+    let others: Vec<&str> = shown.others.iter().map(|o| o.form.as_str()).collect();
+    assert!(others.contains(&"arrow_rain") && others.contains(&"venom_bolt"));
+    assert!(!others.contains(&"break_armor") && !others.contains(&"shadow_slash"));
     assert_eq!(said(bind(&town, p.id, Some(musket), seq).await), NO_FORM);
     assert_eq!(said(bind(&town, p.id, Some(sword), seq).await), NOT_HELD);
     assert_eq!(books(&stand, p.id).await, (None, None, None, seq as i64));

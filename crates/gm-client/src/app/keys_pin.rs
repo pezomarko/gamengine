@@ -119,7 +119,8 @@ pub(crate) const PAIRS: &[(&str, &str, In, &str)] = &[
     ("ARF", "NB", K(KeyB), "StallOpen"),
     ("ARF", "NB", K(KeyN), "StallClose"),
     ("ARF", "NB", K(KeyT), "Travel"),
-    ("ARF", "NB", K(F1), "Preset(1)"),
+    // (F1 until 2026-12-25, when that became the controls'.)
+    ("ARF", "NB", K(F5), "Preset(1)"),
     ("ARF", "NB", K(F2), "Preset(2)"),
     ("ARF", "NB", K(F3), "Preset(3)"),
     ("ARF", "NB", K(F4), "Preset(4)"),
@@ -163,6 +164,7 @@ pub(crate) const PAIRS: &[(&str, &str, In, &str)] = &[
 pub(crate) const NEW: &[(&str, &str, In, &str)] = &[
     ("ARF", "NB", K(KeyJ), "OpenJourney"),
     ("ARF", "T", T("button journey"), "OpenJourney"),
+    ("ARF", "NB", K(F1), "Controls"),
 ];
 
 /// How many (style, platform, input, action) pairs the rows of `PAIRS` are.
@@ -470,6 +472,7 @@ fn probe(mode: Mode, browser: bool, input: In) -> BTreeSet<String> {
                 Key::Gm => "OpenGm",
                 Key::Use => "Use",
                 Key::Tab => "NextTarget",
+                Key::Controls => "Controls",
                 other => panic!("{code:?} is {other:?} to the screens"),
             });
         }
@@ -524,8 +527,8 @@ fn every_key_does_what_it_did() {
     }
     // 82 inputs (79 keys, three mouse buttons) in three styles on two keyboards, and the
     // pairs the code itself answered: 223 of the 291 a keyboard and a mouse have (the
-    // other 68, and the fingers' 64, are `by_reading`), and `J` in each of the six.
-    assert_eq!((asked, found), (492, 223 + 6));
+    // other 68, and the fingers' 64, are `by_reading`), and `J` and `F1` in each of the six.
+    assert_eq!((asked, found), (492, 223 + 12));
 }
 
 /// (Before the action map this read the labels of `cell_keys` and the key `cell_press`

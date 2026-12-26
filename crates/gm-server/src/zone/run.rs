@@ -54,8 +54,16 @@ pub(super) struct Run {
     /// Who pressed `E` a few steps before the body was there for the zone, and until which
     /// tick the press waits for them (`press.rs`).
     pub(super) early_presses: BTreeMap<(EntityId, press::Press), gm_core::tick::Tick>,
+    /// The scenes that are being played, and who has seen which (docs/SCENES.md 4).
+    pub(super) scenes: scenes::Scenes,
+    /// The hub's characters who fell and are not up again.
+    pub(super) fell: std::collections::BTreeSet<EntityId>,
     /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
     pub(super) order: order::Order,
+    /// The map's doors and chests, and what its chests hold (START.md 5, "Doors").
+    pub(super) fixed: fixtures::Fixed,
+    /// The raid this dungeon is in: its clock, and whose places are kept.
+    pub(super) raid: raid::Raid,
     /// The content as loaded, and as a game master tuned it (GM.md 3).
     pub(super) tuning: Tuning,
     pub(super) pack: Arc<ContentPack>,
@@ -70,6 +78,9 @@ pub(super) struct Run {
     /// On land: whom each body struck or was struck by, and the tick of the last blow
     /// between the two; the open sky sends them first while the fight lock holds (WORLD.md 6).
     pub(super) fights: HashMap<EntityId, Vec<(EntityId, u64)>>,
+    /// On land: where each dead body fell, until it gets up (WORLD.md 5: at the rest place
+    /// nearest to it).
+    pub(super) fell_at: HashMap<EntityId, Vec3>,
     /// The sky's probe: the bodies looked at, and those no line of sight reached.
     pub(super) probed: (u64, u64),
     pub(super) pvs: PvsCache,
@@ -128,8 +139,10 @@ impl Run {
         load_stalls(&cfg, &world, &event_tx);
         let (tuning, pack) = tuned_content(&cfg, rate);
         let mut zone = Zone::new(rate, cfg.seed, world.spawns.clone(), (*pack).clone());
-        let mut director = minds(&cfg, &world, &mut zone);
+        let fixed = fixtures::Fixed::of(&world, &pack, zone.tick);
+        let mut director = minds(&cfg, &world, &fixed, &mut zone);
         let order = order::Order::of(&cfg, &world, &pack, &mut zone, &mut director);
+        let raid = raid::Raid::of(&pack, &world.name, cfg.raid_empty);
         let recorder = recorder_of(&cfg, &world, rate);
         let (written_tx, written_rx) = mpsc::unbounded_channel::<Written>();
         upload_leftovers(&cfg);
@@ -161,7 +174,11 @@ impl Run {
             left_fights: HashMap::new(),
             practised: Default::default(),
             early_presses: BTreeMap::new(),
+            scenes: Default::default(),
+            fell: Default::default(),
             order,
+            fixed,
+            raid,
             tuning,
             pack,
             zone,
@@ -172,6 +189,7 @@ impl Run {
             started_unix: now_secs(),
             sessions: BTreeMap::new(),
             fights: HashMap::new(),
+            fell_at: HashMap::new(),
             probed: (0, 0),
             pvs: PvsCache::default(),
             table: TickTable::default(),
@@ -206,6 +224,7 @@ impl Run {
         );
         self.phases.fill(&mut self.report);
         self.report.minds = self.director.minds();
+        self.settle_at_the_end().await;
         self.save_everyone().await;
         self.last_replays().await;
         self.tell_everyone().await;
@@ -376,7 +395,12 @@ fn tuned_content(cfg: &ZoneConfig, rate: TickRate) -> (Tuning, Arc<ContentPack>)
 
 /// Minds (COMPANIONS.md): the nav grid, the creatures on their posts, the squads. On land
 /// the grid is the land's tiles, each post's held from the start (docs/WORLD.md 7).
-fn minds(cfg: &ZoneConfig, world: &Arc<ZoneWorld>, zone: &mut Zone) -> Director {
+fn minds(
+    cfg: &ZoneConfig,
+    world: &Arc<ZoneWorld>,
+    fixed: &fixtures::Fixed,
+    zone: &mut Zone,
+) -> Director {
     let seeds: Vec<glam::Vec3> = world.spawns.iter().map(|s| s.origin).collect();
     let posts: Vec<CreatureSpawn> = if cfg.wild {
         world
@@ -394,6 +418,14 @@ fn minds(cfg: &ZoneConfig, world: &Arc<ZoneWorld>, zone: &mut Zone) -> Director 
     };
     let minded = cfg.squads || !posts.is_empty();
     let nav_started = std::time::Instant::now();
+    // The minds' ways are planned with every door open (a way through a shut door ends at
+    // its wall; none is planned round it) and with what is solid of a fixture whatever its
+    // state: a chest, the posts of a wide door.
+    let open = fixed.all.solids_ways();
+    let ways = gm_core::fixture::FixtureWorld {
+        base: world.collision(),
+        solids: &open,
+    };
     if let Some(land) = world.land() {
         let w = Arc::clone(world);
         let ground =
@@ -409,8 +441,7 @@ fn minds(cfg: &ZoneConfig, world: &Arc<ZoneWorld>, zone: &mut Zone) -> Director 
                     .is_some_and(|k| kinds.contains(&k))
             }));
         }
-        let mut director =
-            Director::on_land(zone, world.collision(), &world.name, grid, &posts, cfg.seed);
+        let mut director = Director::on_land(zone, &ways, &world.name, grid, &posts, cfg.seed);
         if minded {
             let grid = director.land().expect("on land");
             let (held, bytes) = grid.held();
@@ -427,7 +458,7 @@ fn minds(cfg: &ZoneConfig, world: &Arc<ZoneWorld>, zone: &mut Zone) -> Director 
     }
     let mut director = Director::new(
         zone,
-        world.collision(),
+        &ways,
         &world.name,
         if minded { &seeds } else { &[] },
         &posts,

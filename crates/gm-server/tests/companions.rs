@@ -137,6 +137,7 @@ fn flow(
         sell_at: None,
         trade_for: None,
         hire: 0,
+        land: None,
     }
 }
 
@@ -342,7 +343,8 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
         .expect("the Warden fell")
         .1;
     assert!((45..=300).contains(&warden), "the Warden took {warden} s");
-    assert_eq!(b.loot, ["core/iron", "frame/ash", "catalyst/basalt"]);
+    // (His three parts, and the bandage he gives everybody he pays: ECONOMY.md 12.2.)
+    assert_eq!(b.loot, ["core/iron", "frame/ash", "catalyst/basalt", "kit"]);
     assert_eq!(b.coin, 2);
     assert!(b.trials.iter().any(|t| t.0 == "warden" && t.1));
 

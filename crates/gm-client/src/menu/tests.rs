@@ -92,11 +92,13 @@ const ALL: Offers = Offers {
     gm: false,
     travel: true,
     leave: true,
+    title: false,
     fullscreen: true,
     page_fullscreen: None,
     quit: true,
     style: keys::Style::Action,
     platform: Platform::Native,
+    dash: false,
 };
 
 /// A menu on a frame of its own, and what its last frame put on the record.
@@ -258,6 +260,62 @@ fn the_menu_goes_back_opens_leaves_and_quits() {
     assert!(!b.st.seen.iter().any(|s| s.text == "C" || s.text == "Esc"));
 }
 
+/// A-20: the letters drawn beside the menu's rows work in the menu, each as a click on its
+/// row; so does every key any page of it has drawn on a thing.
+#[test]
+fn every_key_drawn_in_the_menu_does_what_its_row_does() {
+    let hub = hub(&[]);
+    let mut b = Bench::new();
+    b.offers.gm = true;
+    b.idle(Some(&hub));
+    let rows: Vec<(String, String)> =
+        b.st.caps
+            .iter()
+            .map(|cap| {
+                let on = |s: &&crate::ui::Seen| {
+                    s.id.is_some() && s.kind == SeenKind::Button && s.rect.meet(cap.rect).is_some()
+                };
+                let row = b.st.seen.iter().find(on).expect("a row under the cap");
+                (
+                    row.id.as_ref().unwrap().as_str().to_string(),
+                    cap.cap.clone(),
+                )
+            })
+            .collect();
+    let caps: Vec<&str> = rows.iter().map(|(_, cap)| cap.as_str()).collect();
+    assert_eq!(caps, ["Esc", "C", "I", "J", "P", "G", "F1"]);
+    for (id, cap) in &rows {
+        let (mut by_hand, mut by_key) = (Bench::new(), Bench::new());
+        by_hand.offers.gm = true;
+        by_key.offers.gm = true;
+        let clicked = by_hand.click(id, Some(&hub));
+        by_key.idle(Some(&hub));
+        let pressed = by_key.frame(&crate::ui::tests::cap(cap), Some(&hub));
+        assert_eq!(pressed, clicked, "{id} by {cap}");
+        assert_eq!(by_key.menu.page, by_hand.menu.page, "{id} by {cap}");
+        assert!(
+            clicked != MenuAction::None || by_hand.menu.page != Page::Main,
+            "{id} does something"
+        );
+    }
+}
+
+/// A-19: F1 opens the page of the keys from the game, and closing it is the game again; from
+/// the menu it is a page of the menu's.
+#[test]
+fn the_controls_opened_from_the_game_lead_back_to_it() {
+    let mut b = Bench::new();
+    b.menu = GameMenu::at_controls();
+    b.idle(None);
+    assert!(b.st.shows("Control style: Action"));
+    assert_eq!(b.key(Key::Escape, None), MenuAction::Resume);
+    b.menu = GameMenu::default();
+    b.click("menu.keys", None);
+    assert_eq!(b.menu.page, Page::Keys);
+    assert_eq!(b.key(Key::Escape, None), MenuAction::None);
+    assert_eq!(b.menu.page, Page::Main);
+}
+
 /// CLIENT.md 3, "Under fingers": on a phone (780 by 360 dots) every page of the menu is whole
 /// at the phone's own scale, no words run into others, and what one presses is a finger's:
 /// the menu's rows 40 dots high in two columns, everything else 24 at least, which with the
@@ -339,6 +397,12 @@ fn a_client_that_joined_a_zone_directly_is_offered_less() {
     assert!(!b.has("menu.quit"));
     assert_eq!(b.click("menu.fullscreen", None), MenuAction::PageFullscreen);
     b.offers.page_fullscreen = None;
+    // A person's offline walk leads back to where it was begun (PLAY-C C-31).
+    assert!(!b.has("menu.title"));
+    b.offers.title = true;
+    b.idle(None);
+    assert_eq!(b.click("menu.title", None), MenuAction::PageTitle);
+    b.offers.title = false;
     // Travel with a hub offered and none to ask is not offered either.
     b.offers.travel = true;
     b.idle(None);
@@ -408,6 +472,37 @@ fn the_settings_say_their_numbers_in_words_and_change_at_once() {
     assert_eq!(b.menu.page, Page::Main);
 }
 
+/// MODES.md 5.7: who plays the Classic style, and nobody else, finds its switch among the
+/// settings, off, in its words, the page whole at every size, under a mouse and under
+/// fingers; a click turns it on, another off.
+#[test]
+fn the_classic_style_s_switch_is_the_classic_style_s() {
+    const ID: &str = "settings.keep_striking";
+    for size in SIZES {
+        for touch in [false, true] {
+            for style in keys::Style::ALL {
+                let mut b = Bench::new();
+                (b.size, b.touch) = (size, touch);
+                b.menu.page = Page::Settings;
+                b.offers.style = style;
+                b.idle(None);
+                b.tidy(&format!("{style:?} at {size:?}, touch {touch}"));
+                let classic = style == keys::Style::Rpg;
+                assert_eq!(b.has(ID), classic, "{style:?} at {size:?}, touch {touch}");
+                if !classic {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsKeepStriking)));
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(b.set.keep_striking);
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(!b.set.keep_striking);
+            }
+        }
+    }
+}
+
 /// The controls page is the action map's (`keys::page`) for the style played on what the
 /// hands are on, in the table's words, whole at every size: nothing cut short, nothing
 /// outside its window, no line running into the next column.
@@ -431,7 +526,7 @@ fn the_controls_are_the_styles_on_the_platform() {
                     let at = format!("{style:?} {platform:?} gm {gm} at {size:?}");
                     b.tidy(&at);
                     // The same rows as the action map's own page, key for key.
-                    let lines = controls::lines(style, platform, gm);
+                    let lines = controls::lines(style, platform, gm, false);
                     let map = keys::page(style, platform, gm);
                     assert_eq!(lines.len(), map.len(), "{at}");
                     for (line, of_map) in lines.iter().zip(&map) {
@@ -441,7 +536,12 @@ fn the_controls_are_the_styles_on_the_platform() {
                         } else {
                             " "
                         };
-                        assert_eq!(line.caps.join(between), of_map.keys, "{at}");
+                        // (Under fingers a line is a sentence and has no cap.)
+                        let of_map = match platform {
+                            Platform::Touch => "",
+                            _ => of_map.keys.as_str(),
+                        };
+                        assert_eq!(line.caps.join(between), of_map, "{at}");
                         assert!(b.st.shows(line.words), "{at}: {}", line.words);
                         for cap in &line.caps {
                             assert!(b.st.seen.iter().any(|s| s.text == *cap), "{at}: {cap}");
@@ -452,7 +552,11 @@ fn the_controls_are_the_styles_on_the_platform() {
                     assert!(b.st.shows(&style_words), "{at}: {}", b.st.dump());
                     let native = platform == Platform::Native;
                     assert_eq!(b.st.shows("Game master"), gm && native, "{at}");
-                    assert!(b.st.shows("Journey map"), "{at}");
+                    let map = match platform {
+                        Platform::Touch => "Tap Journey, top right, for the map.",
+                        _ => "Journey map",
+                    };
+                    assert!(b.st.shows(map), "{at}");
                     let keyboard = platform != Platform::Touch;
                     assert_eq!(b.st.seen.iter().any(|s| s.text == "W"), keyboard, "{at}");
                     assert_eq!(
@@ -491,13 +595,44 @@ fn the_controls_follow_the_style_while_they_are_up() {
     b.click("menu.keys", None);
     assert_eq!(b.menu.page, Page::Keys);
     b.idle(None);
-    assert!(b.st.shows("Control style: Action") && b.st.shows("Dodge (while Dash is ready)"));
+    assert!(b.st.shows("Control style: Action") && b.st.shows("Look around"));
+    // One line for Space, and it says what this body's Space does (PLAY-A, A-11).
+    let space = |b: &Bench| b.st.seen.iter().filter(|s| s.text == "Space").count();
+    let dash = "Dash, or jump while Dash is not ready";
+    assert!(b.st.shows("Jump") && !b.st.shows(dash) && space(&b) == 1);
+    b.offers.dash = true;
+    b.idle(None);
+    assert!(b.st.shows(dash) && space(&b) == 1);
     b.offers.style = keys::Style::Rpg;
     b.idle(None);
-    assert!(b.st.shows("Control style: Classic") && b.st.shows("Next enemy in sight"));
-    assert!(!b.st.shows("Dodge (while Dash is ready)"));
+    assert!(b.st.shows("Control style: Classic") && b.st.shows("Pick the next enemy in sight"));
+    assert!(!b.st.shows(dash) && b.st.shows("Jump"));
     b.click("keys.close", None);
     assert_eq!(b.menu.page, Page::Main);
+}
+
+/// The journey runs through the Dungeon until it is done; then the list says what is there
+/// for whoever has walked it (PLAY-B, B-37).
+#[test]
+fn a_journey_that_is_done_runs_through_no_place() {
+    let all = [
+        "arrival",
+        "yard",
+        "gate",
+        "hall",
+        "antechamber",
+        "warden",
+        "rite",
+    ];
+    for (passed, bound) in [(&all[..5], false), (&all[..], true)] {
+        let hub = hub(passed);
+        let mut b = Bench::new();
+        b.click("menu.travel", Some(&hub));
+        b.idle(Some(&hub));
+        assert_eq!(b.st.shows("Your journey runs through it"), !bound);
+        assert_eq!(b.st.shows("The Warden stands again"), bound);
+        b.tidy("travel, bound or not");
+    }
 }
 
 #[test]
@@ -658,6 +793,7 @@ fn every_page_is_whole_at_every_size() {
         for platform in [Platform::Native, Platform::Touch] {
             let mut b = Bench::new();
             b.size = size;
+            b.touch = platform == Platform::Touch;
             b.offers = Offers {
                 gm: true,
                 platform,
@@ -708,6 +844,60 @@ fn every_page_is_whole_at_every_size() {
             assert!(st.clipped.is_empty(), "{:?}", st.clipped);
         }
     }
+}
+
+/// The log has what the windows leave of its room: the rows under a foot, a column beside
+/// one, or nothing (2026-12-25: at 1280 by 720 it was read through every window but one).
+#[test]
+fn the_log_keeps_out_of_the_windows() {
+    use crate::notice::HudLayout;
+    for size in SIZES {
+        for (w, h) in [(620.0, 352.0), (460.0, 300.0), (300.0, 240.0)] {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let mut st = UiState::default();
+            let input = UiInput::default();
+            let mut ui = Ui::begin(&mut canvas, &mut st, &input, "window", 340.0);
+            let s = ui.scale;
+            let room = HudLayout::of(size, s, false).chat;
+            let least = (150.0 * s, 20.0 * s);
+            assert_eq!(ui.free_of_windows(room, least), Some(room));
+            let at = Rect::centred(size, w * s, h * s);
+            ui.window(&id!("t"), at, (Style::Title, "Menu"), &[], &mut 0);
+            if let Some(left) = ui.free_of_windows(room, least) {
+                assert!(at.meet(left).is_none(), "{size:?}: {left:?} on {at:?}");
+                assert!(left.w >= least.0 && left.h >= least.1, "{left:?}");
+                assert_eq!(room.meet(left), Some(left), "in its own room");
+            }
+            ui.dim();
+            assert_eq!(ui.free_of_windows(room, least), None);
+            ui.end();
+        }
+    }
+}
+
+/// With its line open the log is as long as the room under the squad's plate (B-28 of the
+/// playtest: it lay over the healer's state).
+#[test]
+fn the_open_log_stops_where_the_squad_begins() {
+    let mut chat = Chat::default();
+    for _ in 0..30 {
+        chat.heard(Some("Brena".into()), "anyone for the warden?".into(), &[]);
+    }
+    chat.open = true;
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut st = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut st, &input, "chat", 240.0);
+    let at = crate::notice::HudLayout::of(ui.size(), ui.scale, false);
+    let squad_foot = 420.0;
+    chat.frame_in(&mut ui, &mut Vec::new(), at.chat, squad_foot);
+    ui.end();
+    let plate = chat.plate.expect("a log");
+    assert!(plate.y >= squad_foot, "{plate:?}");
+    assert!(
+        plate.y < squad_foot + 40.0,
+        "as long as it may be: {plate:?}"
+    );
 }
 
 #[test]

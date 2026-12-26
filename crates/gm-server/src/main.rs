@@ -63,16 +63,19 @@ struct Args {
     keeper_looks: Vec<(String, String)>,
     /// Where the game masters' tuning is kept between runs (GM.md 3).
     tuning: Option<PathBuf>,
+    /// How long a lost raider's place is kept (START.md 5, "Doors"), in place of the row's:
+    /// for a gate whose bots end their sessions and come again for a new dungeon.
+    raid_empty: Option<u16>,
 }
 
-const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
+const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
 [--wild] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
 [--requires TRIAL,TRIAL,...]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
 [--web-info-out PATH]] [--replay-dir DIR [--replay-mb-per-hour N]] [--min-trust N] \
-[--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE]   (env: GM_ZONE_SECRET)";
+[--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE] [--raid-empty-secs N]   (env: GM_ZONE_SECRET)";
 
 /// A comma-separated list of names.
 fn names(list: &str) -> Vec<String> {
@@ -123,6 +126,7 @@ fn parse_args() -> Result<Args, String> {
         gm: Vec::new(),
         keeper_looks: Vec::new(),
         tuning: None,
+        raid_empty: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -139,6 +143,11 @@ fn parse_args() -> Result<Args, String> {
                 args.sky.k = value("--sky-k")?
                     .parse()
                     .map_err(|e| format!("--sky-k: {e}"))?
+            }
+            "--sky-full" => {
+                args.sky.full = value("--sky-full")?
+                    .parse()
+                    .map_err(|e| format!("--sky-full: {e}"))?
             }
             "--sky-far" => {
                 args.sky.far = value("--sky-far")?
@@ -200,6 +209,13 @@ fn parse_args() -> Result<Args, String> {
                     .rsplit_once('=')
                     .ok_or(format!("--keeper-look {v}: wants NAME=LOOK"))?;
                 args.keeper_looks.push((name.to_string(), look.to_string()));
+            }
+            "--raid-empty-secs" => {
+                args.raid_empty = Some(
+                    value("--raid-empty-secs")?
+                        .parse()
+                        .map_err(|e| format!("--raid-empty-secs: {e}"))?,
+                )
             }
             "--tuning" => args.tuning = Some(PathBuf::from(value("--tuning")?)),
             "--web-listen" => {
@@ -466,6 +482,7 @@ async fn main() -> anyhow::Result<()> {
         gm_names: args.gm,
         keeper_looks: args.keeper_looks,
         tuning_file: args.tuning,
+        raid_empty: args.raid_empty,
         build_patience: gm_server::HUB_PATIENCE,
     };
     let shutdown = async {

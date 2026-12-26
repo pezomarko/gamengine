@@ -69,7 +69,7 @@ pub fn damage_kind(def: &AbilityDef) -> Option<DamageType> {
     })
 }
 
-/// What a blow deals: `6 Slash damage`, and `Stagger 20` beside it (against Poise).
+/// What a blow deals: `6 Slash damage`, and `20 toward a stagger` beside it (against Poise).
 fn damage(chips: &mut Vec<String>, d: &DamagePacket) {
     if d.amount > 0 {
         chips.push(damage_of(d.amount as u32, d.dtype));
@@ -86,6 +86,13 @@ fn effect(rate: TickRate, st: &ApplyStatus) -> String {
     let secs = seconds(rate, st.duration);
     let args = [("effect", Arg::Text(name)), ("secs", Arg::Text(&secs))];
     match st.status {
+        Status::Venom => {
+            let args = [
+                ("effect", name.into()),
+                ("n", Arg::Int(st.magnitude.round() as i64)),
+            ];
+            say(W::RulesEffectRateWhile, &args)
+        }
         Status::Cleanse | Status::Dispel => say(W::RulesEffectNow, &args),
         // A tick or two: it interrupts and is gone.
         _ if rate.ticks_to_ms(st.duration) < 100 => say(W::RulesEffectNow, &args),
@@ -576,7 +583,7 @@ mod tests {
     #[test]
     fn every_ability_s_rules_line_is_fit_to_draw() {
         let pack = test_content::pack(RATE);
-        assert_eq!(pack.abilities.len(), 97);
+        assert_eq!(pack.abilities.len(), 99);
         for def in &pack.abilities {
             let line = rules_line(def, RATE);
             assert!(!line.is_empty(), "{} has nothing to say", def.key);
@@ -596,7 +603,7 @@ mod tests {
         for (key, line) in [
             (
                 "fists",
-                "2 Blunt damage \u{b7} Stagger 8 \u{b7} arm's length \u{b7} Cooldown 0.5 s",
+                "2 Blunt damage \u{b7} 8 toward a stagger \u{b7} arm's length \u{b7} Cooldown 0.5 s",
             ),
             (
                 "charge",
@@ -608,7 +615,7 @@ mod tests {
             ),
             (
                 "fireball",
-                "2 Fire damage \u{b7} Stagger 10 \u{b7} then 3 m around where it lands \u{b7} 3 Fire damage \u{b7} Stagger 15 \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
+                "2 Fire damage \u{b7} 10 toward a stagger \u{b7} then 3 m around where it lands \u{b7} 3 Fire damage \u{b7} 15 toward a stagger \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
             ),
             (
                 "sanctuary",
@@ -616,7 +623,7 @@ mod tests {
             ),
             (
                 "musket",
-                "11 Pierce damage \u{b7} Stagger 15 \u{b7} Slowed 50% for 1.5 s \u{b7} range 47 m \u{b7} 1 shot \u{b7} Reload 2.8 s \u{b7} Head \u{d7}4 \u{b7} Cooldown 1.2 s",
+                "11 Pierce damage \u{b7} 15 toward a stagger \u{b7} Slowed 50% for 1.5 s \u{b7} range 47 m \u{b7} 1 shot \u{b7} Reload 2.8 s \u{b7} Head \u{d7}4 \u{b7} Cooldown 1.2 s",
             ),
         ] {
             assert_eq!(line_of(key), line, "{key}");

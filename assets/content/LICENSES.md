@@ -1,7 +1,7 @@
 # Licences of the content's files
 
 Every file under `assets/content/` that is not written by this project, every scenery
-model under `assets/scenery/src/` and the music's bank under `assets/music/` are listed here
+model under `assets/scenery/src/`, every fixture model under `assets/fixtures/src/` and the music's bank under `assets/music/` are listed here
 with where they came from and under what terms (CONTENT.md 2 and 11: CC0, CC BY with its
 attribution, and ours, since 2026-12-24). The
 official content as a whole is CC-BY-SA 4.0 (LICENSE.md at the root).
@@ -215,6 +215,23 @@ one who asked) from the words and seeds of `scripts/art/gen3d/pieces.toml`, kept
 and Tripo AI; code and weights under the MIT licence); and that mesh cleaned, decimated,
 repainted and written by `scripts/art/blender-gen3d.py`. No third party's model, texture
 or picture is in them. All are this project's, CC-BY-SA 4.0 with the content.
+
+## Fixtures (`assets/fixtures/src/`)
+
+Doors, chests and keys (CONTENT.md 14.8): each a `.glb` made by `scripts/art/fixtures.py`, whose
+faces are the script's own and whose paint is taken from the pictures of
+`scripts/art/fixtures/pictures/`. The pictures were painted for this project on 2026-12-24 and
+25 from the words and seeds in `scripts/art/fixtures/pictures.toml` by FLUX.2 [klein] 4B (Black
+Forest Labs, weights and code Apache-2.0: "Open weights available for commercial use under the
+Apache 2.0 license"), its text encoder Qwen3-4B (Alibaba, Apache-2.0), run by
+stable-diffusion.cpp (MIT). The shape of `key_skull` was generated from its picture by TripoSG
+(VAST-AI-Research, code and weights MIT). No third party's model, texture or picture is in them.
+The posts wear two of the world's tiles (below).
+
+| Files | From | Licence |
+|---|---|---|
+| `chest_plain.glb`, `chest_plain_lid.glb`, `chest_warden.glb`, `chest_warden_lid.glb`, `door_dungeon_leaf.glb`, `door_warden_leaf.glb`, `key_brass.glb`, `key_skull.glb` | ours, generated and made (above): each from its picture of `scripts/art/fixtures/pictures.toml` | CC-BY-SA 4.0 |
+| `door_dungeon_posts.glb` | the tiles `altar_stone` and `dng_trim` (*Medieval Village MegaKit (Standard)*, `quaternius-medieval-village`) | CC0 1.0 |
 
 ## The world's tiles (`assets/textures/src/`)
 

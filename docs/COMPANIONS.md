@@ -50,6 +50,13 @@ to the target than a human attacker's rewound swing (PROTOCOL.md 7.4); what late
 costs the target is seeing the windup late, and content answers that with windups: a
 creature's own melee and telegraphs take at least 400 ms to land.
 
+*Found 2026-12-25 (YARD-2), and not so in the code:* a mind's swing carries the tick it **began**
+as its view tick, and is tested against the bodies there, or at the oldest of the 32 ticks of
+history when its wind-up is longer than those (`Zone::resolve_swings`). A body that leaves a
+creature's shape in the last half second before the blow lands is hit all the same. The Yard's
+teacher is tested at the present since then, as this section says; for every other mind it
+waits for the acting director's word, because it changes the dungeon's balance.
+
 ### 2.2 What a mind perceives
 
 - **Bodies**: every living body within its sight radius (companions 1,400 u; creatures per
@@ -74,7 +81,7 @@ creature's own melee and telegraphs take at least 400 ms to land.
 | Reaction | 200 ms between perceiving a windup or a telegraph and answering it | human reaction; a 150 ms parry window is hard for a mind too |
 | Turn rate | 720°/s | no instant snap-aim |
 | Aim error | 1.5° standard deviation on every projectile, on top of the weapon's spread | leading a target is the hard part (PLAN.md 4.2) |
-| Decision rate | targets re-chosen every 8 ticks; line of sight to one body looked at every 4; a path planned again when its goal has moved 64 u or the body is stuck; steering every tick | the budget of section 14 |
+| Decision rate | targets re-chosen every 8 ticks, a follower's place too (six companions of a zone a tick, section 14); line of sight to one body looked at every 4; a path planned again when its goal has moved 64 u or the body is stuck; steering every tick | the budget of section 14 |
 | Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc | friendly fire is always on; a companion that shoots its tank is worse than none |
 
 The limits are the same for companions and creatures. Content tunes creatures by their stat
@@ -207,6 +214,9 @@ picture. So:
   moves. The dungeon's other openings are 160 and 192 wide and are as they were. Rejected:
   walking through other people's companions, as one does through one's own: a squad is a body in
   the world to everybody else.
+  (Whether a place shuts a way is the dearest thing a follower asks of the map, up to 224 sweeps
+  beside a wall. Each keeps the answer a place while the place is on the same spot and the same
+  doors and chests stand; section 14.)
 - **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
 
@@ -223,7 +233,40 @@ times a minute, for three reasons, all answered in `Companion::follow` and `Figh
   both their ways, and goes as far aside as it must by then;
 - it set out for its place at 40 u and stopped at 40 u, and so stopped and started behind a
   commander slower than it. Beside a commander on the march (over 40 u/s) it goes as he goes
-  and mends what it is off its place on the way; it falls out at 128 u.
+  and mends what it is off its place on the way.
+
+**At his corners, and about a room** (2026-12-25). In the followers' test a commander who turned a
+corner every two seconds had each follower turn 10 to 130 degrees and back at it, for these
+reasons more:
+
+- the places swung round him at once with his view. They turn after him, over 0.8 s and by 90° a
+  second at most while he moves, over 0.25 s while he stands (his camera is to be free);
+- a follower a step ahead of its place slowed to nothing and turned to whichever side the place
+  lay on. Beside him it goes his way, at four tenths of his speed at least, and across to its
+  place at a slant: a third of its way on, a half at most (`abreast`);
+- it fell out at 128 u, ran straight at its place, and fell in again at 64, some 60° from the one to
+  the other. With nothing between them it goes beside him up to 256 u off; the straight run and
+  the navigator are for what is farther, or behind something;
+- its place went to the next in the list whenever somebody of the squad crossed it, up to three
+  times in a quarter of a second. Its own place stays its own then;
+- **and he was taken to be on the march whenever he moved.** A player who looks about a room goes
+  half a second this way and half a second that, and everybody chased a place that swung round
+  him. He is on the march while his way *over the last half second* goes somewhere (60 u/s);
+  until then whoever is within 220 u and can see him stands where it is. Who is in his way steps
+  out of it, and who stands turns to look where he does, once he has stood for half a second.
+
+**Round him, and out of his picture** (2026-12-25; `gm-ai/src/courtesy.rs`; the blind playtest's
+B-30: at three fights of four somebody ran through the player's body, or came to rest between him
+and his eye). Commander and companion pass through each other (PROTOCOL.md 7.5) so that a
+companion can never shut him in. It is no leave to do it, and whatever a companion is doing, a
+fight too:
+
+- the way it takes is bent round him, as far aside as it must to leave 48 u between the two
+  middles, if it would meet him within 0.6 s by both their ways. One he has run into goes out by
+  the side it is on;
+- in a fight, one that stands or only steps from side to side leaves the space between him and his
+  cameras (`in_the_way`) after half a second there. The line to the foe he strikes is another
+  rule's.
 
 The way changes over 0.12 s and the body looks along it to four degrees. At its place it looks
 where he does and turns after him when he has turned 40°, at 240°/s: not at every glance. A
@@ -366,12 +409,14 @@ primary, secondary, guard, actives       # abilities, slot-typed like a build's;
 sight, leash                             # units (a `still` one needs none)
 boss = true|false
 still = true|false                       # stands and does nothing: no mind (the training dummy)
+                                         # (a blow does to it what it does to a colossus, whatever its frame)
 npc = true|false                         # nothing hurts it; `E` speaks to it (the trainer, MATRIX.md 9.1)
 role = "trainer" | "smith" | ""          # what an npc is for (ITEMS.md 6.6): the trainer, the smith
 wears = { chest, head, legs }            # an npc's look alone (ITEMS.md 6.6): a template a body place
 respawn_s                                # 0 = never while the zone runs
 [creature.loot]                          # bosses only
 components, standard = [materials], top = [materials], coin
+each = [stacks]                          # one of each to everybody the kill pays (ECONOMY.md 12.2: a bandage)
 ```
 
 A creature's sheet is a build without a budget: attributes may leave the floors and the points, nothing is
@@ -451,41 +496,99 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   first tries). Tried and left out, for no gain in 800 runs each: a revived squad that waits by its
   commander until it stands together, or is healed as well; the tank sent, or walking, ahead of the
   commander at the sight of a foe.
-- **A stage's fight is its commander's to open** (9.2, 2026-12-24, package J17). The owner's
-  review build: the lent squad killed the venomers in 12 to 22 seconds while the player was
-  still turning towards them, and he read "not this time". So, in the fight of a stage of the
-  journey that its commander has **not passed** (the zone tells the director what each human
-  has passed, `Director::set_passed`), a squad waits for him, and the stage's creatures do
-  not notice its companions by sight (`Creature::overlooks`, the boss's rule of 9.1): they
-  turn on him first. The wait is over, for the whole squad and until that fight is cleared
-  or reset, when any of these has happened there:
-  - he, or one of his companions, struck a creature of it, put something on one, was struck
-    by one (a blocked and a parried blow too) or had something put on him by one;
-  - he ordered one of them at a creature of it (an order is an act of his);
-  - a creature has been after him for **4 s** (`HEAD_START_MS`), whatever he did: a healer or
-    an archer who gives ground may neither strike nor be struck, and without this a new
-    Elder who only heals stood before the Gate with her squad looking on, for ever.
+- **A stage's fight is its commander's to open** (9.2; 2026-12-24, package J17; as it stands
+  since 2026-12-25, package J18). In the fight of a stage of the journey that its commander has
+  **not passed** (the zone tells the director what each human has passed,
+  `Director::set_passed`), a lent squad **holds the line**: the tank goes up to the foe with its
+  guard up, a shoulder beside the way between the two (`Fighter::hold_the_line`), the healer
+  heals, the others stay by him, and nobody of it strikes. The stage's creatures do not notice
+  the companions by sight (`Creature::overlooks`), but for a tank that holds the line. The hold
+  is over, for the whole squad and until that fight is cleared or reset, when he has taken part
+  himself:
+  - a blow of his landed on a creature of it, or something of his was put on one;
+  - a blow of theirs was turned on his guard, or parried (one that merely fell on him, or on one
+    of his squad, opens nothing);
+  - he healed or cleansed another body in it;
+  - he ordered one of his squad at a creature of it (an order is an act of his);
+  - or `hold_s` of the stage's trial has passed since the creatures were on him or his (30 s); or
+    he is down; or he has been out of the leash for 5 s (`OUT_MS`).
 
-  While it waits, a companion that has one of them in sight within 20 m says so in its row of
-  the HUD: "waits for your first blow" (`Squad::held`, `Doing::Wait`, LOOK.md 3.1).
+  Its row of the HUD says so: "waits for your first blow" while it stands before them
+  (`Squad::held`, `Doing::Wait`), "holds the line for you" once they are on him or on it
+  (`Squad::on_him`, `Doing::Holds`; LOOK.md 3.1). Until 2026-12-25 any blow, the creature's
+  first one too, opened the fight, and so did four seconds of being chased: a Shield-bearer who
+  struck first gave the fight away, and the blind players found that "they wait for your first
+  blow" was not so (B-2).
 
-  Then it fights as before. In a room he has passed, in a fight that is no stage's, for a
-  human whose journey nobody told the director (a zone without a hub) nothing waits. **Each
-  commander opens for his own squad**: another person of the party, or his squad, is nobody's
-  lent help and waits for nobody.
-- **A sparring partner** (a trial with `rest_s`: the Yard's master) rests that long after a
-  pass, 30 s, in place of his creature's `respawn_s` (5 s), and does not strike first at who
-  beat him, or at that one's companions, while they stay in the zone; struck, he fights as
-  ever. Who beat him and is still by is told when he is up (`DirectorEvent::Rested`). A fight
+  In a room he has passed, in a fight that is no stage's, for a human whose journey nobody told
+  the director (a zone without a hub) nothing holds. **Each commander opens for his own squad**:
+  another person of the party is nobody's lent help and waits for nobody.
+
+  **Every lent squad of the party holds for one who still learns** (2026-12-26, with the doors:
+  START.md 5, "Doors", who is behind his party). While somebody of a commander's party whose
+  journey lacks the fight's stage stands in its room and has not taken part, that commander's
+  squad holds the line as well (`Director::learns`, `held_back`), by the same rules and until
+  the same moments: a veteran's three do not win the room before a newcomer has struck. A mate
+  who stands elsewhere (at the campfire) holds nobody. Until then only his own squad held, and
+  beside a strong partner a newcomer was in time for fewer fights than alone (the measure is
+  START.md's).
+- **What its blows do in a lesson** (9.3, 2026-12-25): `squad_harm` of the stage's trial, per mille
+  of what they would do, on `Player::harm` of each lent companion for as long as the stage is its
+  commander's to win and he is there (`Director::measure_harm`). The three rooms before the
+  Warden have less than 1000, he all of it.
+- **Whom a lesson's creature fights** (2026-12-25): in the rooms of the stairs, the Warden's apart
+  (`Creature::teaches`), a person in its face weighs three times what a companion there does
+  (`LESSON`), a blow he takes while he holds the fight holds its eye as one on a guard does, and
+  what it throws or marks on the ground goes to people first. (A Veteran who guarded and taunted
+  and never struck had 6 of the Shield-bearer's 26 blows and 6% of the fight.)
+- **The healer without MP** (2026-12-25, B-12: "Mender heals Ironclad" for minutes, and his bar did
+  not move, in four fights of six). Three causes, all in the mind, each found in the real rooms:
+  her line said that she heals as long as somebody was wounded, with no MP left to do it with (it
+  comes back only seated, SKILLS.md 2, and nobody sits while he reads his card); with a pillar
+  between her and him she stopped 200 units short of him, out of sight of him, for as long as he
+  stood there (the Hall: 140 s of 150); and with a body in her line she stepped to one side only,
+  against a wall. Now she says "out of MP, cannot heal" in a fight, sits for it when none is on
+  and her commander stays within 400 units ("sits to get MP back"), gets up with half of it, walks
+  until she sees him, and looks for the clear line on both sides (`Fighter::walk_clear`). `gm-ai/tests/mender.rs` holds both, in the real rooms.
+- **A line of fire** is as wide as an aim is off, 12 units and 4.5% of the way, and counts what
+  stands up to 100 units behind the target (2026-12-25; until then 20, 7% and 180). With a tank and
+  a commander at one foe the caster found no line at all: her share of the harm fell from 59% to
+  33% when the commander fought, which is most of why a squad did no better with him than
+  without (B-24).
+- **Nobody rests on the commander's line** (2026-12-25, B-48): friendly fire is always on
+  (VOCABULARY.md 8), so a companion that fights stands a shoulder off the way between its
+  commander and the foe he faces (`Engage::lane`, 34 units).
+- **A teacher** (a trial with `rounds`: the Yard's master; START.md 5, 2026-12-25) is an
+  encounter of another kind: he has one pupil, whose blows alone he takes and whom alone his
+  touch; no blow fells him, and the last round's end clears the encounter
+  (`director/teacher.rs`, `gm_core::sim::Sparring`). He is not put back on his post: he gets up
+  where he knelt, and walks there.
+- **He rests** (a trial with `rest_s`) that long after a
+  pass, 30 s, in place of his creature's `respawn_s` (5 s), on his knee. Who beat him and is still by is told when he is up (`DirectorEvent::Rested`). A fight
   somebody practised in (`Director::spoil`) is no pass: he is back after the 5 s.
-- **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s,
-  or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
+- **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s
+  while nobody of the fight stands in its room (9.4), or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
   Every creature is put back on its post at once and restored (alive, health, statuses,
   cooldowns, threat); the ledger is discarded; the dead are released.
+- **In a raid nothing returns** (2026-12-26; START.md 5, "Doors"). The dungeon's creatures have
+  `respawn_s = 0`: a room that is won stays won, with its chest and its door as they are, until
+  the dungeon is empty and made new (`Director::renew`: every encounter back on its posts and
+  whole whatever its phase, no ledger, no wash owed, nobody a sparring partner remembers). A
+  room that WON is whole again by the resets below, as it always was. A boss's drop is worked
+  out at his fall, as section 10 says, among those of the ledger **whose turn his stage is**
+  (the books would refuse the others his pass: a friend who is behind can walk to him through
+  doors somebody opened, and is paid nothing), and the chest he guarded holds it until it is
+  opened (`gm-server/src/zone/fixtures.rs`).
 - **Cleared**: loot (section 10), trial verdicts (section 11), the dead are released.
   Creatures with `respawn_s` return to their posts that much later (not onto a body: a post
   that is stood on waits) and the encounter is idle again. Sooner, for somebody who needs
   them:
+- **Since 2026-12-26 the dungeon has doors** (START.md 5, "Doors"): no room is shut to one body
+  there, nothing is called back and nothing is lent, and no other map has two fights in a row.
+  What 9.3 and the first four points of 9.4 say is therefore asked of no map of the game: the
+  code stands (the zone tells the director that nothing is shut and nothing is needed where a
+  map has fixtures) and goes with the package that takes it out. "A room keeps its own" and "a
+  fight is not thrown away over somebody who stands in it" stand as they are.
 - **Walked in order** (9.3, 2026-12-24; START.md 5 has the rule and why;
   `gm-ai/src/director/order.rs`). `Director::set_rooms` is told which encounter is fought in which
   room of the journey, `set_order` which rooms are shut to a human and which one it needs.
@@ -509,6 +612,40 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
     and nobody fights them, they are the ordinary ones.
   - Bots do as a player has to: the raider turns back to the stage that opens the room before it,
     and stays in a room that is coming back for one of its party (`gm-bot/src/raid.rs`).
+
+- **A line holds everybody in the fight** (9.4, 2026-12-25; the director's decision 8 of that
+  morning; `order.rs`). Who found it: a new player (B-18) stood at the altar room's edge, which is
+  shut until the Warden is beaten, while the Warden and all three of his squad had gone past him
+  into that room, fought on there, and struck him through the haze. A room that is shut to a player
+  is now shut to whoever is in his fight, by the map's own boxes:
+  - *His squad* carries his walls (`Zone::set_wards`): it does not follow a fight into a room he may
+    not enter, and one that is beyond the line all the same (thrown, or there before it was one)
+    drops what it is at and walks back to him.
+  - *The creatures he fights* have as walls every room that is shut to somebody present who is on
+    their table or on their fight's ledger (his squad's names count as his), but for their own.
+    One that stands beyond such a line walks out of it and is then held.
+  - *Nothing lands across it*, in either direction: two bodies with a shut line of either of them
+    between them are nothing to each other (`Player::apart`): no blow, no shape on the ground, no
+    ring, nothing thrown, no sight, no healing. A blow that lands for nothing says which room is
+    shut (`ZoneEvent::Shut`), as in 9.3.
+  - *Two players at different stages*: the line stands for the creature as long as the one it is shut
+    to is in the fight. The other may walk through it, and is then out of the fight, both ways,
+    until he comes back. Rejected: a line that opens for the creature when the one ahead crosses it
+    (he would drag the fight away from the one behind, which is the fault itself).
+  - *A creature pulled to the line by one who then steps back* follows him on its own side.
+- **A room keeps its own** (9.4). A creature of a stage's room fights in it: it stops at the room's
+  mouth, 24 units inside, and turns to whoever is in there with it; somebody outside, whom it hates
+  the most, counts for nothing while another of the fight is inside; pushed out, it walks back.
+  Creatures of no room (a camp, a land's) are leashed as before. It keeps the player in his fight:
+  the other way, a Warden who runs out after a healer and is whole again when he is back, is how a
+  new player's third try was thrown away without a word (B-19: 15 s without a blow while the Warden
+  chased her up the stairs; he began again, whole, 0.12 s later).
+- **A fight is not thrown away over somebody who stands in it** (9.4). The quiet of 15 s counts from
+  when nobody of the fight was left alive in its room. And when a stage's fight does begin again,
+  whoever was in it is told at that moment: in the chat and a toast ("The Warden is back in the
+  chamber and whole again. Your squad is on its feet."; the words are the stage's `again`; "Your side
+  is out of the fight..." to a party that went out of a fight others carry on), and for 15 s under the
+  tracker's task ("The fight begins again from nothing.").
 
 Clients are told `Encounter { name, state }` (engaged, reset, cleared with the time) so the
 HUD can say so; only participants and bodies in sight of a creature of the encounter are told.
@@ -553,6 +690,11 @@ On `cleared`, for an encounter with a boss:
    share is split among those who stayed.
 6. Each recipient is told `Loot { encounter, items, coin }`. A zone without a hub says the
    same and persists nothing.
+7. **Everybody the kill pays is given one of each thing the creature's `each` names**
+   (2026-12-25, ECONOMY.md 9 item 8 and 12.2: the Warden's is a bandage, `each = ["kit"]`;
+   the owner: "2-5s for a run + health kit sounds ok"). It is not split: one a recipient,
+   after its components in `items`, by the stack's template. The hub adds it to the stack
+   carried up to the cap and makes nothing beyond it, on the ground or anywhere.
 
 Creatures that are not bosses drop nothing (PLAN.md 0: no junk loot).
 
@@ -615,11 +757,18 @@ or a parried blow in full), what it **mended** (healing that was needed) and wha
 **helped** (support that mattered),
 against the same of its whole party, or the blow that felled the encounter's last creature
 ("Taking part, the measure", below, has the rules and their numbers). The squad's work is not its commander's; each of a party's people
-is asked the same number. **`own` is 10 at the Yard, the Gate and the Warden, and 1 at the Hall
-and the Antechamber: any work at all** (decided 2026-12-24; the two rooms asked nothing
-until the reviews of that day: S-06, E-07). The rule is there so that the journey is not
-cleared for somebody who does nothing; what follows is the measure that decided where it is
-asked and what counts.
+is asked his share of the number (two: half, since each brings a squad: `TrialDef::asks`,
+2026-12-25). **`own` is 100 at the four steps before the Warden and 50 at his**
+(decided 2026-12-25; START.md 5, "The stairs teach what the Warden asks", has why and the
+table; until then 10 and, at the Hall and the Antechamber, 1, "any work at all": the tables
+below are of those numbers). **Or `acts`**: so many of the candidate's own acts that told, of
+one kind (`Entry::acts`): *blows that landed* (one a moment, however many it met; an area on
+the ground is one for three seconds; a poison's pulse is none), *blows taken while it held the
+fight* (the count of what is guarded), *heals that were needed* (a heal put on another body
+that then mended what the fight did to it). Each kind has its own number, a stage's row; any
+one of them makes the stage its own, whatever it is worth beside the squad's work. The rule is
+there so that the journey is not cleared for somebody who does nothing; what follows is the
+measure that decided where it is asked and what counts.
 
 ### Taking part, the measure (2026-12-24)
 
@@ -662,9 +811,12 @@ member share both read it (`Entry::part` of that morning is gone):
   least, 6 per mille. The Elder's Purify that takes the venom off two companions in the
   Antechamber is two applications; the Veteran's bellow that turns the shield-bearer is
   one, and the blows he then takes while the taunt stands are guarded.
-- **The wash** (2026-12-24, package J17): in the one fight whose trial asks for it (the
-  Antechamber: `TrialDef::wash`) a body that a creature poisoned and that washed or was
-  cleansed of it has taken part, whatever its work; START.md 5 has the rule.
+- **The wash** (the Antechamber: `TrialDef::wash`): whoever has venom on him when the fight is
+  won waits for his verdict until it is off (2026-12-25; for a day, washing was a part by
+  itself, and a player who had not struck a blow passed by pressing `E` at the shrine: B-8).
+- **Wounds among one's own** (2026-12-25, B-48): what a body's blows took off its own party is
+  kept beside its work (`Entry::wounded`) and told on the result; it is never work, and takes
+  nothing off it.
 - **Against whom.** The part is the body's work per mille of its party's work (itself, its
   party's people, their companions). A candidate who is a party of one (no squad, no
   people) is measured against everybody who fought the encounter: a carrier outside the
@@ -949,8 +1101,9 @@ or the last blow), before and after
 | Elder | 4.0% (96) → 11.4% (100) | 6.0% (96) → 13.6% (99) | 5.0% (91) → 9.1% (92) | 8.1% (93 of 93) → 12.5% (98 of 98) |
 
 The four that close in play as they did and passed the Gate in 100 of 100. `cargo test --release
--p gm-ai --test dungeon -- --ignored every_starter` holds the Gate and the Warden at seven of
-eight for every body. In the Antechamber a ranged body still does nothing at all in 4 to 14 runs
+-p gm-ai --test dungeon -- --ignored every_starter` holds every stage at seven of
+eight of the fights won, for every body, an Elder who only heals and two who only guard
+(2026-12-25; until then the Gate and the Warden, for the eight who fight). In the Antechamber a ranged body still does nothing at all in 4 to 14 runs
 of 100, because the squad is done in ten seconds: a reason to go on asking nothing there. (The
 Sorceress's Attack is the staff's Firebolt, a shot: she was not swinging the staff, as the
 paragraph above has it, but standing behind her squad.)
@@ -1086,6 +1239,44 @@ Hub v1.3 (HUB.md 3):
 | The Warden, engaged to dead, reference squad | 45–300 s | offline 94–126 s over 8 seeds; over the protocol 82–130 s over 24 runs; through the hub 97–215 s over 5 runs (the slow ones are fights in which the damage dealer fell early: a tank and a healer grind the Warden down, and one offline run perturbed by a code change took 488 s that way; the trial's 300 s then say no) |
 | Unexplained corrections of the human | under 1 per 10 s (PROTOCOL.md 9) | 0 in every run but one (1 in 60 s for one of 16 leaders) |
 | Client in the tactical viewport | `[client]` budgets | 5,400–7,300 fps headless at 1280×720 on the reference iGPU, 120 MB peak RSS, 2 draw calls without bodies |
+
+**What the minds ask of the map** (2026-12-26). Two places asked too often, and both are cured
+without a companion doing anything else than before:
+
+- *Whether a place by him shuts a narrow way* (4.1) was asked of every place, by each of the squad,
+  eight times a second, for as long as he stood: up to 224 sweeps a place beside a wall. Since the
+  dungeon has doors every raid stands at one, and a mind's worst five seconds went from 13–19 µs
+  to 30–37. The answer hangs on the spot and the walls alone, so each keeps it a place, for as long
+  as the place is on the same spot to the bit and the boxes of the doors and chests are the same
+  (`Ways` in `companion.rs`, `CollisionWorld::fixture_boxes`). In a test's room, beside a wall, a squad of
+  three round one who stands asks 784 sweeps a second for 6,256.
+- *Companions that came in one tick looked for their places in one tick*, and so for ever after:
+  48 of sixteen leaders, and that tick took 10 to 22 ms of the zone's own time, of 15.6. Six look in
+  one tick now and the others in the next (`director::LOOKS`; an eighth of them where there are
+  more than 48), so in a crowd one stands up to an eighth of a second before it looks.
+
+455 seeded raids (`gm-ai/tests/dungeon.rs`, `skirmish.rs`, `party.rs`, one leader and two) are the
+same before and after, every body's place, speed, view and health at every tick.
+Rejected: the first look at `tick + id % 8`. It cures the crowd as well, but it moves the first look
+of every companion, of a lone squad too: 434 of the 455 raids took another course. Two squads are
+never held up by turns.
+
+| Sixteen leaders, five runs a side in turn (i5-6300HQ) | before | after |
+|---|---|---|
+| own work of the worst tick, ms: mean (worst) | 15.0 (21.6) | 5.8 (7.5) |
+| ticks whose own work was over a tick, in five runs | 3 | 0 |
+| p99 of the worst window, µs | 6,340 | 5,611 |
+| a tick's mean, µs | 2,768 | 2,726 |
+
+| A raid through the hub, ten raids a side, side by side (i5-9500T) | before | after |
+|---|---|---|
+| a mind's worst five seconds, µs: mean (worst) | 29.7 (34.0) | 16.6 (19.8) |
+| raids over the 25 µs asked | 8 of 10 | 0 of 10 |
+| a mind over the whole raid, µs | 10.4 | 9.4 |
+
+The minds' line of the gate is a time on the wall, the machine's as much as the game's: it is a
+verdict on the processor `budgets.toml` names (`mind_machine`) and in CI, and only said elsewhere;
+and `--online` reads it of both its raids (it looked at the first alone).
 
 **Acceptance**: one player and three hired avatars clear the tutorial dungeon. Four steps,
 all green:

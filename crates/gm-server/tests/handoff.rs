@@ -259,6 +259,7 @@ async fn login_zone_handoff_logout_round_trip() {
         sell_at: None,
         trade_for: None,
         hire: 0,
+        land: None,
     }));
 
     // Poll the database for the expected locations (event-driven on the hub's side; the test
@@ -552,10 +553,37 @@ async fn login_zone_handoff_logout_round_trip() {
     }
 
     claimed_elsewhere_is_read(hub_addr, &hub_cert).await;
+    played_here_instead(hub_addr, &hub_cert).await;
 
     hub_task.abort();
     zone_a.abort();
     zone_b.abort();
+}
+
+/// In the zone at `addr` by a ticket's token: the connection, and what the zone says.
+async fn stand(
+    addr: std::net::SocketAddr,
+    cert_der: Vec<u8>,
+    token: Vec<u8>,
+) -> (quinn::Endpoint, quinn::SendStream, gm_net::control::Reader) {
+    use gm_net::control::{self, FromClient, FromZone};
+    use gm_net::transport::{SERVER_NAME, client_config};
+    let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+    endpoint.set_default_client_config(client_config(&[cert_der.into()]).unwrap());
+    let conn = endpoint.connect(addr, SERVER_NAME).unwrap().await.unwrap();
+    let (mut send, recv) = conn.open_bi().await.unwrap();
+    let hello = FromClient::Hello {
+        version: gm_net::PROTOCOL_VERSION as u16,
+        name: String::new(),
+        token,
+        build: None,
+        team: 0,
+    };
+    control::send(&mut send, &hello).await.unwrap();
+    let mut recv = control::Reader::new(recv);
+    let first: Option<FromZone> = recv.recv().await.unwrap();
+    assert!(matches!(first, Some(FromZone::Welcome { .. })), "{first:?}");
+    (endpoint, send, recv)
 }
 
 /// A character that another zone claims is gone from where it stood, and a client that is
@@ -564,31 +592,6 @@ async fn login_zone_handoff_logout_round_trip() {
 async fn claimed_elsewhere_is_read(hub_addr: std::net::SocketAddr, hub_cert: &[u8]) {
     use gm_hub::protocol::{BuildChoice, HubRequest, HubResponse};
     use gm_net::control::{self, FromClient, FromZone};
-    use gm_net::transport::{SERVER_NAME, client_config};
-
-    // In the zone at `addr` by a ticket's token: the connection, and what the zone says.
-    async fn stand(
-        addr: std::net::SocketAddr,
-        cert_der: Vec<u8>,
-        token: Vec<u8>,
-    ) -> (quinn::Endpoint, quinn::SendStream, control::Reader) {
-        let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
-        endpoint.set_default_client_config(client_config(&[cert_der.into()]).unwrap());
-        let conn = endpoint.connect(addr, SERVER_NAME).unwrap().await.unwrap();
-        let (mut send, recv) = conn.open_bi().await.unwrap();
-        let hello = FromClient::Hello {
-            version: gm_net::PROTOCOL_VERSION as u16,
-            name: String::new(),
-            token,
-            build: None,
-            team: 0,
-        };
-        control::send(&mut send, &hello).await.unwrap();
-        let mut recv = control::Reader::new(recv);
-        let first: Option<FromZone> = recv.recv().await.unwrap();
-        assert!(matches!(first, Some(FromZone::Welcome { .. })), "{first:?}");
-        (endpoint, send, recv)
-    }
 
     let hub = gm_hub::HubClient::connect_with_cert(hub_addr, hub_cert.to_vec())
         .await
@@ -649,4 +652,111 @@ async fn claimed_elsewhere_is_read(hub_addr: std::net::SocketAddr, hub_cert: &[u
     );
     hub.ok(&HubRequest::Logout { session }).await.unwrap();
     hub.close();
+}
+
+/// The same character in two windows (HUB.md 3, `PlayHere`): the second is refused while the
+/// first plays, asks for it to be played there instead, and is let in as soon as the zone has
+/// saved it; the first has read why before its connection is closed. Another account's
+/// character is nobody's to take.
+async fn played_here_instead(hub_addr: std::net::SocketAddr, hub_cert: &[u8]) {
+    use gm_hub::protocol::{BuildChoice, HubError, HubRequest, HubResponse};
+    use gm_net::control::FromZone;
+
+    let connect = || gm_hub::HubClient::connect_with_cert(hub_addr, hub_cert.to_vec());
+    let (first, second) = (connect().await.unwrap(), connect().await.unwrap());
+    let session = async |hub: &gm_hub::HubClient, name: &str, new: bool| {
+        let (email, password) = (format!("{name}@example.com"), "a long password".to_string());
+        let request = if new {
+            HubRequest::Register { email, password }
+        } else {
+            HubRequest::Login { email, password }
+        };
+        match hub.request(&request).await {
+            Ok(HubResponse::Session { session, .. }) => session,
+            other => panic!("{other:?}"),
+        }
+    };
+    let here = session(&first, "windows", true).await;
+    bots::mark("windows@example.com", "a long password").await;
+    let create = HubRequest::CreateCharacter {
+        session: here,
+        name: "Windowed".into(),
+        build: BuildChoice::Preset("blade".into()),
+    };
+    let Ok(HubResponse::Character(c)) = first.request(&create).await else {
+        panic!("no character");
+    };
+    let enter = |session| HubRequest::Enter {
+        session,
+        character: c.id,
+        zone: "arena-a".into(),
+    };
+    let play_here = |session| HubRequest::PlayHere {
+        session,
+        character: c.id,
+    };
+    // With nobody playing it there is nobody to send away, and that is no fault.
+    first.ok(&play_here(here)).await.unwrap();
+    let Ok(HubResponse::Ticket(ticket)) = first.request(&enter(here)).await else {
+        panic!("no ticket");
+    };
+    let token = bitcode::encode(&ticket.token);
+    let (_old, _send, mut recv) = stand(ticket.addr, ticket.cert_der.clone(), token).await;
+
+    let there = session(&second, "windows", false).await;
+    let refused = second.request(&enter(there)).await;
+    assert!(
+        matches!(
+            refused,
+            Err(gm_hub::HubClientError::Refused(HubError::Busy))
+        ),
+        "{refused:?}"
+    );
+    let stranger = session(&second, "stranger", true).await;
+    bots::mark("stranger@example.com", "a long password").await;
+    let theirs = second.request(&play_here(stranger)).await;
+    assert!(
+        matches!(
+            theirs,
+            Err(gm_hub::HubClientError::Refused(HubError::NotFound))
+        ),
+        "{theirs:?}"
+    );
+    second.ok(&play_here(there)).await.unwrap();
+    let why = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            match recv.recv().await {
+                Ok(Some(FromZone::Kick(why))) => return Ok(why),
+                Ok(Some(_)) => {}
+                Ok(None) => return Err("the stream ended".to_string()),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    })
+    .await
+    .expect("the zone lets go of the first window's");
+    assert_eq!(
+        why.as_deref(),
+        Ok(gm_words::w(gm_words::W::SaidKickedTakenText))
+    );
+    // As a client asks: again a moment later, until the zone has saved it.
+    let since = std::time::Instant::now();
+    let ticket = loop {
+        match second.request(&enter(there)).await {
+            Ok(HubResponse::Ticket(t)) => break t,
+            Err(gm_hub::HubClientError::Refused(HubError::Busy))
+                if since.elapsed() < Duration::from_secs(20) =>
+            {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            other => panic!("{other:?}"),
+        }
+    };
+    let token = bitcode::encode(&ticket.token);
+    let _new = stand(ticket.addr, ticket.cert_der.clone(), token).await;
+    for (hub, session) in [(&second, there), (&second, stranger), (&first, here)] {
+        hub.ok(&HubRequest::Logout { session }).await.unwrap();
+    }
+    first.close();
+    second.close();
 }

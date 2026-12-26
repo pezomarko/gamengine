@@ -839,10 +839,71 @@ saved position (the hub's, where it is a place to stand), else at a `first` spaw
 spawn of the places named by `--arrive-at PLACE,...` in turn (a place is a zone of the land,
 whose outline holds the spawn, or a `gm_area`, whose box does), else at the first spawn: never
 at a random spawn of the country, as a map's arrival is. The arrival is put at the first free
-spot within 160 units of the spawn, as a journey's first arrival is. Not yet: the hub's record
-of a place on land, where a body gets up after dying (a random spawn of the land, as on a map),
-creatures and their minds (`--squads` is refused on land: WORLD.md 7). A bot cannot ask for its
-place: `Hello` has no field for one (section 13).
+spot within 160 units of the spawn, as a journey's first arrival is (spread over the place since
+package WS2: below). Not yet: the hub's record of a place on land, where a body gets up after
+dying (a random spawn of the land, as on a map), creatures and their minds (`--squads` is
+refused on land: WORLD.md 7). A bot cannot ask for its place: `Hello` has no field for one
+(section 13). (The first two and the spreading came with package WS2, below.)
+
+**Where a body gets up on land (2026-12-25, package WS2; study W6 5.1 and its E3).** On a map
+nothing changes: a body gets up 3 s after it fell (`RESPAWN_MS`; in an encounter when its party
+is out, COMPANIONS.md 9) at a free spawn of its team, at random. On land it gets up after the
+same wait at **the rest place nearest to where it fell**, by the distance on the ground's plane
+(x and y: a hill's height counts for nothing), facing as that rest place's spawn faces:
+
+- **A rest place** is the spawns that carry one `rest` key (the valley's `r1` to `r11`: W10's
+  answer 13); the mean of their places is its middle, which the distance is measured to. A key
+  that begins `from:` names the arrivals at a door (W6's E4, `from:dungeon`), and a spawn keyed
+  `first` is a newcomer's alone: neither is a rest place. **A land none of whose spawns names a
+  rest place** (the test pair: 32 spawns, no `rest` key, no campfire, no shrine) has each of its
+  other spawns as a rest place of its own.
+- **Never inside a fight's reach if another is as near.** A rest place is in a fight's reach
+  when a living body that dealt or took damage within the fight lock (the ten seconds of
+  `gear_after_fight`) stands within 1,536 units (48 m) of its middle: a little beyond the
+  longest reach of the content's abilities (1,500, the farthest bolt) and a companion's sight
+  (1,400). When the nearest is in one, the nearest of the rest places no more than 1,536 units
+  farther that none reaches is taken instead; when every one of those is in one too, the
+  nearest. "As near" is a distance and not a share: a share would forbid the step aside where it
+  matters most, a body killed beside a rest place by somebody standing on it; the distance
+  bounds the longer walk back at five seconds.
+- **Where in it**: the first of its spawns where a body can stand (open space, ground within 96
+  units under it, nobody there: what gm-core's `spot_near` asks); when every one is taken, a
+  free spot round them, as an arrival's (below, "Arrivals spread").
+- **The rest of the respawn is gm-core's**: the pools, a pending build, the cooldowns, what is
+  in the guns and on the bar. The zone stands the body at its rest place in the tick it gets up,
+  before any snapshot shows it and before any rewind can find it (gm-core's history holds the
+  living only and is written before the respawns). Creatures and companions get up where their
+  minds put them, as before.
+
+**A return to land (2026-12-25, package WS2; docs/HUB.md 3.11).** A character that left the game
+on the land arrives where it stood, facing as it faced (the hub's record: `pos_zone` names the
+zone on land, `position` and `yaw` are in the land's one frame), when a body can stand there now
+(open space, ground within 96 units under it, nobody there); else at the rest place nearest to
+that place, by the rule above. A newcomer's first arrival is at the land's `first` spawns (the
+pair has none: there the places of `--arrive-at`, else the first spawn). On a map nothing
+changes: a saved position is resumed when it is open space, whoever stands there.
+
+**Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
+of its own is put at the first free spot near each spawn of its place in turn (gm-core's
+`spot_near`'s 33 spots, the point and rings to 160 units), from the spawn after the last
+arrival's there, then on rings farther out round each, every 48 units to 640: a free spot is
+open space, reached from the spawn in a straight line, with ground within 96 units under it and
+nobody in it. With no place named it is the spawns within 1,024 units of the land's first spawn
+(on the pair, the West Pass's three), from the first of them every time: the stack's newcomers
+stand round the first spawn, 48 units apart. Only when all of that is taken is it put on the
+spawn itself, inside whoever stands there, as before. A newcomer's `first` spawns and a rest
+place (above) are spread the same way. Until then an arrival looked round one spawn only, and
+once its 33 spots were taken it was put on the spawn's own point: of 600 arriving at once in the
+Great Square, 136 stood inside an earlier one (the review's test; at the review's commit 150 had
+not come 64 units from it ten seconds later, held by the body they stood in, which gm-core lets
+go since main's 70fc45bd).
+
+Rejected: the rest place last sat at (W6 5.1: state to keep, and a "set your home" chore); the
+nearest by path (a cost for nothing on open land); a share of the distance for "as near"
+(above); holding a land's dead in gm-core and raising them with `Zone::revive` (it makes a new
+body, whose guns would come back loaded and whose bar would come back empty: MODES.md 11.2 says
+a respawn refills nothing); a place on land saved by the zone and not by the hub, and an arrival
+point the client chooses (the architect's, 2026-12-25).
 
 Rejected: one geometry trait object for the zone's world (`Box<dyn ...>`): the PVS and the
 leaves are a map's alone, and an enum says which one the zone has where it matters; a random
@@ -895,6 +956,25 @@ what a wall would save: section 11.
 Rejected: keeping a body sent for a while after it drops out of the `K` (W2 3's hysteresis):
 not without a number for what the churn costs, which section 11 now gives; the rule as decided
 first.
+
+**The full band by rank (2026-12-25, package WS2; a measurement's switch, off).** With
+`gm-server --sky-full N` (`OpenSky::full`; `SKY_FULL=N` in `scripts/check-land-swarm.sh`), of
+the bodies a client is sent within the full-rate band (512 units) only the nearest N are listed
+every tick, the others in the band at the half band's interval, as if they stood 1,536 units
+away; beyond the band, and on a map, nothing changes. A zone's report says how many bodies a
+snapshot had within the band (`full_band`) and how many of them the rank listed at the half
+band's interval (`full_halved`). It stays off (N = 0: by distance alone, as on a map), for two
+reasons. The client reckons a body's band by its distance (gm-net's client: the distance and
+`BAND_DOUBT`'s 128 units): a record that a snapshot carries forward unchanged is to it the
+body's state now when that band lists the body in that tick, so a body within 384 units that
+the rank put at the half band's interval would stand still for the client every second tick.
+Shipping it needs the client to reckon the rank as the server does, or the band in the record:
+gm-net's and the client's, not the zone's. And where it was meant to cut, it cuts nothing
+(section 11): at 600 in the Great Square a client has some 20 bodies within 512 units, so the
+nearest 32 are all of them, and most of a tick's records are of the 76 others it is sent, at the
+farther bands' intervals. Tests: `cargo test -p gm-server --lib sky` (the rank's threshold) and
+`--test sky_cap` (60 walking bodies within the band: the nearest 32 listed every tick and the 28
+others every second tick, 481 bytes a snapshot down to 332).
 
 ## 7. Navigation and minds
 
@@ -1603,6 +1683,21 @@ a minute; on the town at 600 everyone was sent "everyone" and 4.8 to 5.6 KB a se
 and memory stood as the zone's own cost; their bytes, their corrections and "what gives first is
 the bytes" are withdrawn.
 
+**The full band by rank (2026-12-25, package WS2; section 6).** 600 in the Great Square as in
+the table's row (the bots in processes of a hundred), the zone with the switch and its counts,
+the rules alternating run by run (the package's log, `34-` to `36-full-band.txt`; load 13 to
+40): a client's snapshot has 19.8 to 20.3 other bodies within the full-rate band, of the 96.5 to
+97.1 it carries. The nearest 32 are all of them (`full_halved` 0.0): 28,665 to 28,890 bytes a
+second a player in four runs, against 28,483 to 29,714 by distance in six. The nearest 16 put
+4.5 to 4.9 a snapshot at the half band's interval: 27,684 to 28,952 in three runs (and 25,639 in
+one at a load of 40, whose zone made 94% of its snapshots), some 3% less. The tick, the memory
+and the corrections moved with the load and not with the rule (the snapshot pass 1.9 to 3.3 ms
+under either rule at a moderate load, 7 to 9 ms in the runs where other work on the machine
+rose). The densest place's bytes are not the full band's: of the records a snapshot writes some
+20 are its (20 bodies every tick) and up to 38 the farther bodies' (76 of them, every second
+tick or every sixth). A cut, if one is ever wanted, is `K` (at 48, 21.0 KB/s in WS1's run above,
+its bots in one process) or the half band's interval, not a rank within the full band.
+
 **The acceptance walk.** Four bots over real UDP on a zone on the pair (`--arrive-at west_pass`,
 the bots `--behaviour walk --ways walk.txt --walk-gap 2`; the way written from the plan as the
 script writes it), at b0d8f0f2, load 21.6 to 25.0: all four at the walk's end after 444.1 to
@@ -1938,6 +2033,30 @@ that every zone's inputs share.
   the honest number); the map's condition of who is sent, written anew, hides a body whose
   distance or stealth radius is NaN, which the old one sent (N3: no finite simulation makes
   one).
+- 2026-12-25, package WS2, the stack on land (team World, coder seat). Built as 5 says (where a
+  body gets up on land, a return to land, arrivals spread: review RW2's F3) and HUB.md 3.11 (the
+  hub's part, which needed no change of the hub's); the stack is `scripts/dev/land-stack.sh` and
+  its check `scripts/check-land-stack.sh` (BUILDING.md). Checked: a bot through the hub walked
+  200 m on the pair, left, came back and stood 0.12 units from where it had stood, facing as it
+  had faced (the hub's record, before and after, in the check's output); killed at three named
+  places of the pair it got up at the nearest rest place, 27 m, 846 m and 36 m away (42 m, 867 m
+  and 84 m with a fighter standing at that one); killed in the Town it got up at gm-core's
+  spawn, as before. The full band by rank cuts nothing (6, 11). Open, for the architect:
+  1. **The pair has no rest places**: no `rest` key, no campfire, no shrine, so every spawn is
+     one, and a death on a road is walked back up to some 1.5 km (the worst on the City's south,
+     east and west streets 1,460 to 1,476 m, on Quarry Hills' road 1,064 m). A land's designer
+     names them, as the valley's `r1` to `r11` do.
+  2. **The fight's reach and "as near"**: 1,536 units each (the farthest bolt 1,500, a
+     companion's sight 1,400), to confirm.
+  3. **An arrival at the door one came through** (W6's E4, the `from:` keys, read and kept out
+     of the rest places): the hub hands a position on a claim only when the character's record
+     names the claiming zone, and blanks the zone otherwise (HUB.md 3.2), so a zone cannot tell
+     where a traveller came from. The hub's claim must keep it: a change of HUB.md 3.2's
+     meaning.
+  4. **Peace between players** on land needs a rule of gm-core's: its `set_unhurt` stops every
+     blow, a creature's too.
+  5. **The zone's id** on the stack is `country`, which names no place: a client names where a
+     body is by the land's zones (5), not by the zone's id.
 
 - 2026-12-25, package WN2, minds on land (team World, coder seat of navigation and minds;
   the brief's decisions, measured, section 7 and 11): a zone on land runs minds as a zone on a

@@ -14,27 +14,40 @@ mod layout;
 pub(crate) use layout::*;
 mod state;
 pub(crate) use state::*;
+mod doors;
+pub(crate) use doors::Keys;
 mod order;
 pub(crate) use order::OrderState;
+mod after;
 mod facts;
 pub(crate) use facts::*;
 mod side;
 pub(crate) use side::*;
 mod clear;
+mod smith;
 use clear::*;
 mod world;
 pub(crate) use world::mark_tags;
 use world::*;
 mod own;
 use own::*;
+pub(crate) use own::{MateRow, mate_row_at};
 mod bar;
 use bar::*;
 mod foe;
 use foe::*;
 mod tracker;
 use tracker::*;
+mod teacher;
+pub(crate) use teacher::*;
 mod fingers;
 use fingers::*;
+mod sight;
+pub(crate) use sight::SightFacts;
+use sight::{hud_sight, sight_on};
+mod waits;
+pub(crate) use waits::WaitFacts;
+use waits::hud_waits;
 
 /// What the HUD asks of its canvas beside what the toolkit's has: a disc or a part of
 /// one (a finger's stick and its round buttons), and one layer for everything. A canvas
@@ -76,6 +89,10 @@ impl HudCanvas for Hud {
 pub(crate) struct HudView<'a> {
     /// The names over the bodies in sight (LOOK.md 13), and the world's signs.
     pub tags: &'a [Tag],
+    /// The body whose plate stands at the top (`TargetSeen::id`).
+    pub picked: Option<u32>,
+    /// Where the own body stands (the eye where there is none).
+    pub stand: Vec3,
     /// The numbers floating over the bodies (LOOK.md 13.8).
     pub pops: &'a [crate::fx::Pop],
     /// The frame is seen from the own eyes: the own numbers have no head to float over
@@ -87,7 +104,7 @@ pub(crate) struct HudView<'a> {
     pub chosen: u8,
     /// The combo counter (MODES.md 4.6): hits in the chain, and seconds since the last.
     pub combo: (u32, f32),
-    /// The scope's zoom this frame (1 without).
+    /// The frame's zoom: a scope's, or a closer look's (1 without).
     pub zoom: f32,
     /// A finger's controls (MODES.md 5.6): the buttons and which are held, and the
     /// stick's centre and knob while one holds it.
@@ -97,6 +114,8 @@ pub(crate) struct HudView<'a> {
     /// What the screens drew over the HUD in the frame before and may still be there: the
     /// plates of what the game says, the chat's.
     pub over: &'a [Rect],
+    /// The windows that were up in the frame before.
+    pub windows: &'a [Rect],
 }
 
 #[derive(Default)]
@@ -122,6 +141,8 @@ pub(crate) enum TagSide {
 /// one, and its health as a part of the whole when the frame knows both.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Tag {
+    /// The body's entity; `None` for a thing of the map.
+    pub of: Option<u32>,
     pub at: Vec3,
     pub name: String,
     pub side: TagSide,
@@ -192,7 +213,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         .goal
         .as_ref()
         .and_then(|goal| way_of(ui, vp, goal, &still.all));
-    let marks = match &way {
+    let mut marks = match &way {
         Some(Way::There { mark, words, .. }) => vec![*mark, *words],
         Some(Way::Edge { plate, .. }) => {
             still.all.push(*plate);
@@ -200,12 +221,28 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         }
         None => Vec::new(),
     };
-    hud_tags(ui, vp, view.tags, &marks, &still.all);
+    // What the Yard's teacher says stands over his head, and the names keep off it.
+    let speech = facts.speech.as_ref();
+    let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &marks, &still.all));
+    marks.extend(said);
+    hud_tags(
+        ui,
+        vp,
+        (view.tags, view.picked, view.stand),
+        &marks,
+        &still.all,
+    );
+    // The Classic style aims with the pointer: no sight, and no way's mark that fades under it.
+    let aims = facts.style != gm_core::vocab::Mode::Rpg;
+    let sight = facts.sight.as_ref().filter(|_| aims);
     if let (Some(goal), Some(way)) = (&facts.goal, way) {
-        hud_goal(ui, goal, way);
+        hud_goal(ui, goal, way, sight.is_some());
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
+    if let Some(sight) = sight {
+        hud_sight(ui, sight, view.zoom);
+    }
     hud_touch(ui, &view.touch, facts);
     if let Some(gun) = &facts.gun {
         hud_gun(ui, gun, view.zoom, &layout);
@@ -215,15 +252,28 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     };
     hud_own(ui, own, &layout);
     hud_squad(ui, &facts.squad, &layout);
+    if let Some(plate) = squad_plate(&facts.squad, &layout) {
+        layout.squad = plate;
+    }
     if let Some(target) = &facts.target {
         hud_target(ui, target, &layout, still.target);
     }
     if let Some(tracker) = &facts.tracker {
-        let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), still.tracker);
+        // Under a window's edge it would show half of a line: it steps back while one lies
+        // over it, and keeps its place (what stands under it does not jump).
+        let paper = still.tracker;
+        let bottom = if view.windows.iter().any(|w| w.meet(paper).is_some()) {
+            paper.y + paper.h
+        } else {
+            hud_tracker(ui, tracker, (facts.style, facts.platform), paper)
+        };
         layout.under_tracker(bottom);
     }
     if facts.commanding {
         hud_command(ui, &mut layout);
+    }
+    if let Some(waits) = &facts.waits {
+        hud_waits(ui, waits, &mut layout);
     }
     hud_statuses(ui, &facts.statuses, &layout);
     hud_hotbar(ui, facts, &layout);
