@@ -1865,7 +1865,12 @@ repository: "What the valley wears", G2); the drawing follows them where it says
   the middle of its footprint at its base, where the model that stands for it near has its
   foot. Such a solid's faces come after its tile's other solids and its water, a run of
   indices each, so a frame draws a tile's solids in one draw or a few; a collider only is
-  never drawn. The switch is hard, no fade. Measured on the first build with the valley's
+  never drawn. The switch is hard, no fade. A solid is hidden only as far as the model
+  that stands for it is drawn this frame (2026-12-26, the review: between an adapter's
+  crown band and the solid's distance neither was drawn): the model of the instance with
+  a reach whose foot is within 2 m of the solid's point, tied when the land is meshed,
+  drawn to the crown band's end; with no trees drawn, a model the pack lacks or no model
+  at its foot the box is drawn at every distance, and a CPU adapter switches at 96 m. Measured on the first build with the valley's
   strewn things (61,895 instances in the zone, ground cover to 60 m, rocks, haystacks and
   vines to 400 m), V06 on the integrated GPU as above, load 5 to 7: 16.3 and 16.5 ms a frame
   without the reach, 12.1 and 12.2 ms with it (3.10 to 2.50 million triangles).

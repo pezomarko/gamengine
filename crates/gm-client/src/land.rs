@@ -416,19 +416,35 @@ struct FarSolid {
     at: [f32; 3],
     /// From how far off it is drawn, units.
     beyond: f32,
+    /// The model that stands for it near: that of the instance with a reach whose foot is
+    /// at its point (within `SAME_FOOT`); none where no instance is.
+    model: Option<u8>,
 }
+
+/// How near a model's foot must stand to a solid drawn only far for the model to be
+/// what stands for the solid near, units: 2 m.
+const SAME_FOOT: f32 = 64.0;
 
 /// The runs of a tile's solid indices a frame draws for an eye at `eye` (relative to the
 /// tile's corner): those drawn at every distance, then each solid drawn only far whose
-/// point the eye is farther from than its distance, runs that meet made one.
-fn shown_runs(always: u32, far: &[FarSolid], eye: DVec3) -> Vec<(u32, u32)> {
+/// point the eye is farther from than its distance, runs that meet made one. `reach`
+/// says how far a solid's model is drawn this frame (no further than the adapter's
+/// crown band; none where the model is not drawn: no trees, a model the pack lacks, no
+/// model at its foot): a solid is hidden only where its model stands for it (review RV4,
+/// finding 1: between the two neither was drawn).
+fn shown_runs(
+    always: u32,
+    far: &[FarSolid],
+    eye: DVec3,
+    reach: impl Fn(Option<u8>) -> f32,
+) -> Vec<(u32, u32)> {
     let mut runs: Vec<(u32, u32)> = Vec::new();
     if always > 0 {
         runs.push((0, always));
     }
     for f in far {
         let at = DVec3::new(f.at[0] as f64, f.at[1] as f64, f.at[2] as f64);
-        if at.distance(eye) <= f.beyond as f64 {
+        if at.distance(eye) <= f.beyond.min(reach(f.model)) as f64 {
             continue;
         }
         match runs.last_mut() {
@@ -988,6 +1004,54 @@ impl Heights<'_> {
     }
 }
 
+/// The feet of the instances with a reach of their own, by blocks of 64 m: where a solid
+/// drawn only far finds the model that stands for it near.
+struct Feet {
+    blocks: HashMap<[i64; 2], Vec<([f64; 2], u8)>>,
+}
+
+impl Feet {
+    const BLOCK: f64 = 2048.0;
+
+    fn of(tiles: &[(Tile, TileData)]) -> Feet {
+        let mut blocks: HashMap<[i64; 2], Vec<([f64; 2], u8)>> = HashMap::new();
+        for (_, data) in tiles {
+            for (k, i) in data.instances.iter().enumerate() {
+                if data.within(k) == 0 {
+                    continue;
+                }
+                let at = [i.at[0] as f64 / 4.0, i.at[1] as f64 / 4.0];
+                let key = at.map(|v| (v / Feet::BLOCK).floor() as i64);
+                blocks.entry(key).or_default().push((at, i.model));
+            }
+        }
+        Feet { blocks }
+    }
+
+    /// The model of the instance with a reach whose foot is nearest `at` and within
+    /// `SAME_FOOT` of it, the land's frame.
+    fn model_at(&self, at: [f64; 2]) -> Option<u8> {
+        let key = at.map(|v| (v / Feet::BLOCK).floor() as i64);
+        let mut best: Option<(f64, u8)> = None;
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                for (foot, model) in self
+                    .blocks
+                    .get(&[key[0] + dx, key[1] + dy])
+                    .into_iter()
+                    .flatten()
+                {
+                    let d = (foot[0] - at[0]).hypot(foot[1] - at[1]);
+                    if d <= SAME_FOOT as f64 && best.is_none_or(|(b, _)| d < b) {
+                        best = Some((d, *model));
+                    }
+                }
+            }
+        }
+        best.map(|(_, m)| m)
+    }
+}
+
 /// The kinds of the tiles held, by a cell's place among all the land's cells.
 struct Kinds<'a> {
     cells: i64,
@@ -1113,6 +1177,7 @@ impl Mesh {
             cells: (side / spacing) as i64,
             tiles: tiles.iter().map(|(t, _)| (t.at(), t)).collect(),
         };
+        let feet = Feet::of(tiles);
         let kinds = Kinds {
             cells: (side / spacing) as i64,
             tiles: tiles
@@ -1139,13 +1204,13 @@ impl Mesh {
             let jobs: Vec<_> = tiles
                 .chunks(share)
                 .map(|chunk| {
-                    let (heights, kinds, held, wet, wears) =
-                        (&heights, &kinds, &held, &wet, &wears);
+                    let (heights, kinds, held, wet, wears, feet) =
+                        (&heights, &kinds, &held, &wet, &wears, &feet);
                     scope.spawn(move || {
                         chunk
                             .iter()
                             .map(|(tile, data)| {
-                                let around = (heights, kinds, held.as_slice());
+                                let around = (heights, kinds, held.as_slice(), feet);
                                 TileMesh::build(tile, data, around, wears, unseen, wet)
                             })
                             .collect::<Vec<_>>()
@@ -1188,7 +1253,7 @@ impl TileMesh {
     fn build(
         tile: &Tile,
         data: &TileData,
-        (heights, kinds, held): (&Heights<'_>, &Kinds<'_>, &[[i32; 2]]),
+        (heights, kinds, held, feet): (&Heights<'_>, &Kinds<'_>, &[[i32; 2]], &Feet),
         wears: &wear::Wears,
         unseen: Option<usize>,
         wet: &water::Wet,
@@ -1464,15 +1529,17 @@ impl TileMesh {
                 // Measured to the middle of its footprint at its base, where the model
                 // that stands for it near has its foot.
                 let (lo, hi) = solid.bounds_quarters();
+                let middle = [(lo[0] + hi[0]) as f64 / 8.0, (lo[1] + hi[1]) as f64 / 8.0];
                 far.push(FarSolid {
                     first: first_index,
                     count: indices.len() as u32 - first_index,
                     at: [
-                        ((lo[0] + hi[0]) as f64 / 8.0 - cx as f64) as f32,
-                        ((lo[1] + hi[1]) as f64 / 8.0 - cy as f64) as f32,
+                        (middle[0] - cx as f64) as f32,
+                        (middle[1] - cy as f64) as f32,
                         lo[2] as f32 / 4.0,
                     ],
                     beyond: f32::from(beyond) * gm_content::wear::UNITS_PER_METRE,
+                    model: feet.model_at(middle),
                 });
             }
         }
@@ -2458,6 +2525,17 @@ impl Drawn {
             trees.begin();
         }
         let shared = self.steps.each_ref().map(|s| s.1);
+        // How far each model that stands for a solid drawn only far is drawn this frame:
+        // the crown band's end where the pack has it, else nothing (the box at every
+        // distance).
+        let (crown, drawable) = match &self.trees {
+            Some(t) => (t.bands.crown, t.drawable()),
+            None => (0.0, Vec::new()),
+        };
+        let reach = |model: Option<u8>| match model {
+            Some(m) if drawable.get(m as usize).copied().unwrap_or(false) => crown,
+            _ => 0.0,
+        };
         for (k, tile) in self.tiles.iter().enumerate() {
             let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
             let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
@@ -2484,7 +2562,9 @@ impl Drawn {
                 let high = corner + Vec3::from(solids.high).as_dvec3();
                 if gap(eye, low, high) <= far && in_view(&planes, low, high) {
                     seen.solid_meshes += 1;
-                    for (first, count) in shown_runs(solids.always, &solids.far, eye - corner) {
+                    for (first, count) in
+                        shown_runs(solids.always, &solids.far, eye - corner, reach)
+                    {
                         self.solid_draws.push((k as u32, first, count));
                         seen.triangles += count / 3;
                     }
@@ -3743,14 +3823,26 @@ mod tests {
         let house = make::block([4096.0, 4096.0], [96.0, 64.0], 0.0, 0.0, 200.0).unwrap();
         let shed = make::block([4600.0, 4096.0], [32.0, 32.0], 0.0, 0.0, 100.0).unwrap();
         let gate = make::block([3600.0, 4096.0], [32.0, 32.0], 0.0, 0.0, 100.0).unwrap();
+        // A barn's box drawn only far too, with no model at its foot.
+        let barn = make::block([6000.0, 6000.0], [64.0, 64.0], 0.0, 0.0, 150.0).unwrap();
+        // The house's model at its foot (a unit off), drawn within 100 m.
+        let model = gm_land::file::Instance {
+            model: 0,
+            at: [4097 * 4, 4096 * 4, 0],
+            yaw: 0,
+            scale: 1000,
+        };
         let dir = std::env::temp_dir().join(format!("gm-client-land-away-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         gm_land::Source {
             side: 8192,
             spacing: 128,
             tiles,
-            solids: vec![house, shed, gate],
-            beyond_m: vec![100, 0, gm_land::file::NEVER],
+            solids: vec![house, shed, gate, barn],
+            beyond_m: vec![100, 0, gm_land::file::NEVER, 100],
+            instances: vec![model],
+            within_m: vec![100],
+            models: vec!["bo_pine".into()],
             places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"4096 2000 200\"\n}\n"
                 .into(),
             ..Default::default()
@@ -3760,25 +3852,31 @@ mod tests {
         let land = Land::open(&dir, None, FAR).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let tile = &land.mesh.as_ref().unwrap().tiles[0];
-        // The collider is not drawn; the house is the one solid drawn only far, after the
-        // shed's indices.
-        assert_eq!((tile.solids_made, tile.far.len()), (2, 1));
-        let house = tile.far[0];
+        // The collider is not drawn; the house and the barn are drawn only far, after the
+        // shed's indices; the house's model stands at its foot, the barn has none.
+        assert_eq!((tile.solids_made, tile.far.len()), (3, 2));
+        let (house, barn) = (tile.far[0], tile.far[1]);
         assert_eq!(
             (house.first, house.at),
             (tile.always, [4096.0, 4096.0, 0.0])
         );
-        assert_eq!(house.first + house.count, tile.solid_indices.len() as u32);
+        assert_eq!((house.model, barn.model), (Some(0), None));
+        assert_eq!(barn.first + barn.count, tile.solid_indices.len() as u32);
         let eye_at = |metres: f64| DVec3::new(4096.0, 4096.0 - metres * 32.0, 56.0);
-        // 50 m off only the shed; 150 m off the shed and the house, one run.
+        // A model drawn to 2.4 km where it stands: 50 m off the house's box is hidden;
+        // 150 m off it is drawn, one run with the shed's.
+        let drawn = |m: Option<u8>| if m.is_some() { 76_800.0 } else { 0.0 };
         assert_eq!(
-            shown_runs(tile.always, &tile.far, eye_at(50.0)),
+            shown_runs(tile.always, &tile.far[..1], eye_at(50.0), drawn),
             [(0, tile.always)]
         );
         assert_eq!(
-            shown_runs(tile.always, &tile.far, eye_at(150.0)),
-            [(0, tile.solid_indices.len() as u32)]
+            shown_runs(tile.always, &tile.far[..1], eye_at(150.0), drawn),
+            [(0, barn.first)]
         );
+        // The barn, with no model at its foot, is drawn at every distance.
+        let barn_at = DVec3::new(6000.0, 6000.0 - 32.0, 56.0);
+        assert!(shown_runs(0, &tile.far, barn_at, drawn).contains(&(barn.first, barn.count)));
     }
     /// The solids wear their colours' tiles in the world's own metres (WORLD.md 8): a
     /// wall's picture runs along it a repeat every so many metres and up it, a roof's along

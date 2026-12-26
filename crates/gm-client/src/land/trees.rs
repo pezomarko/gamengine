@@ -393,6 +393,11 @@ fn pick(
 }
 
 impl Trees {
+    /// Whether each model of the land's list is drawn (the pack has it).
+    pub fn drawable(&self) -> Vec<bool> {
+        self.shapes.iter().map(Option::is_some).collect()
+    }
+
     /// The models `keys` (the manifest's list) read from the pack's scenery in `pack`
     /// and put on the GPU, each with its crown where the pack has one.
     pub fn new(
@@ -981,5 +986,52 @@ mod tests {
         // as its crown (past seven of its heights).
         assert_eq!(feet(0), [50.0 * 32.0]);
         assert_eq!(feet(1), [150.0 * 32.0]);
+    }
+
+    /// Review RV4, finding 1: a house as WORLD.md 14 has it, its model an instance with a
+    /// reach of 256 m and its box a solid drawn only past 256 m at the same foot, is drawn
+    /// at every distance as one of the two, on a GPU and on an adapter that is a CPU
+    /// (whose model is cut to its crown band's 96 m: the box shows from there).
+    #[test]
+    fn a_house_is_drawn_at_every_distance_whatever_the_adapter() {
+        use super::super::{FarSolid, shown_runs};
+        let metres = 32.0;
+        for (bands, adapter) in [(Bands::GPU, "a GPU"), (Bands::CPU, "a CPU")] {
+            for m in [50.0f32, 90.0, 100.0, 150.0, 250.0, 260.0, 400.0] {
+                let x = m * metres;
+                let placed = [Placed {
+                    model: 0,
+                    at: [(x as i32) * 4, 500 * 4, 100 * 4],
+                    yaw: 0,
+                    scale: 1000,
+                }];
+                let grove = Grove::of([0, 0], 32_768, &placed, &[256]);
+                let (eye, planes) = view(glam::Vec3::X);
+                let mut taken = [[Vec::new(), Vec::new()]];
+                pick(
+                    &grove,
+                    &[Some(pine(false))],
+                    &bands,
+                    ([0.0, 0.0], eye, &planes),
+                    &mut taken,
+                );
+                let model = taken[0][0].len() + taken[0][1].len();
+                let far = [FarSolid {
+                    first: 0,
+                    count: 36,
+                    at: [x, 500.0, 100.0],
+                    beyond: 256.0 * metres,
+                    model: Some(0),
+                }];
+                let boxes = shown_runs(0, &far, eye, |_| bands.crown).len();
+                assert_eq!(
+                    model + boxes,
+                    1,
+                    "on {adapter}, {m} m off: the model {model} times, the box {boxes} times"
+                );
+                // With no model drawn (no trees, a model the pack lacks), the box always.
+                assert_eq!(shown_runs(0, &far, eye, |_| 0.0).len(), 1);
+            }
+        }
     }
 }
