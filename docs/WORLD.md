@@ -1367,7 +1367,10 @@ the browser builds, a zone server on land.
   coarse cell covers and the normals of the coarse surface, so that a road far off fades
   and does not break into dashes. A cell's paint is its south-west corner's, taken by the
   whole triangle. One index buffer a step is shared by every tile; a tile with holes has
-  its own, without the cells a piece stands in. A step is taken where its cells cover 8
+  its own, without the cells a piece stands in, and at a step where every cell is a hole
+  nothing of its ground is drawn (2026-12-26, the review: an empty list was bound and
+  ended the client). A tile of more than 253 cells a side is refused with a sentence: a
+  step's corners and its skirts' are named by a u16. A step is taken where its cells cover 8
   pixels (`--land-cell`): at 1080 lines every node to 352 m, every second to 704 m, every
   fourth to 1,408 m. Round every step hangs a skirt as deep as the tile's edges ever stand
   off the straight lines a coarser step draws there, so two tiles at different steps show
@@ -1494,7 +1497,8 @@ nothing of gm-land changed).** What the first walk met and did not see.
   as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
   No leaf's sight is used: a piece is drawn whole when its bounds are in view.
 - **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
-  (the lake has 843 corners); a tile draws the part of each triangle within its square
+  (the lake has 843 corners; its areas in i128 since 2026-12-26, the review: an outline at
+  the ends of i32 panicked a debug client and was cut inside out by a release one); a tile draws the part of each triangle within its square
   where its ground dips under the body's level, as part of its solid mesh: flat at the
   level, facing up, in the palette's `bo_<key>` (the key up to its first dot: `bo_sea`) or
   else `bo_water`, lit as level ground is, drawn after the ground and tested against the
@@ -1629,7 +1633,10 @@ plays on a map: the game, not a viewer, is on the land.
   by what stands between, what muffles a sound, the own bolts' flight, the Classic
   style's picks and sight. The Classic style's walk to a click goes straight at its goal
   on land: its grid is a flood from where the body stands, which on a land is the whole
-  land (section 7's tiles are not used by that walk yet). A click's ray begins at the end
+  land (section 7's tiles are not used by that walk yet); it is given up once the body has
+  stood a second short of its goal, as a map's walk is where no way leads on, and the
+  player is told so of an action (2026-12-26, the review: it pressed on a wall until the
+  next click). A click's ray begins at the end
   of the depth's range nearer the eye (2026-12-26, the review: on land, whose range runs
   the other way, it began on the far plane and looked back, so a click picked nothing and
   walked nowhere); a map's ray is the same to the bit.
