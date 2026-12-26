@@ -1780,3 +1780,18 @@ mins = [-45, -45, 0]
 maxs = [45, 47, 214]
 blocks = false
 boxes = []
+
+[dungeon_front]
+source = ["mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Dungeon's door at the Old Quarry (W10 5.6) over its front's boxes (two piers of 160 by 128 units either side of an opening of 128, and the block over it): the origin the front's middle at its foot, its face on +Y (placed at yaw 180, to the quarry's floor); at scale 2 the sill is 32 units over the origin and the front's top 288 over the sill, its crown 50 more; the opening is left open onto the land's dark mouth, which stays drawn; stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 298
+texture = 512
+bytes = 122656
+etc_bytes = 112262
+cutout = false
+mins = [-117, -32, 0]
+maxs = [117, 38, 185]
+blocks = false
+boxes = []

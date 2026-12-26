@@ -1754,6 +1754,81 @@ def watch_tower():
     return p
 
 
+# The Dungeon's own stone (the `dng_block` tile is the village kit's brick sheet cooled: 98 94
+# 91 at its mean), its pale ashlar and its dark trim.
+DNG = (DRESSED, dict(tint=(0.42, 0.47, 0.575)))
+DNG_PALE = (DRESSED, dict(hsv=(0.5, 0.3, 1.25), tint=(0.95, 0.96, 1.0)))
+DNG_TRIM = dict(tint=(0.42, 0.43, 0.5))
+
+
+def dungeon_front():
+    """The Dungeon's door at the Old Quarry (W10 5.6): a front of the Dungeon's dark stone 14 m
+    wide, 4 m deep and 9 m high from its sill, two piers either side of an opening 4 by 5 m
+    under a round arch whose voussoirs are dark and pale by turns with a keystone standing
+    out, pilasters, a deep cornice and a raised crown over the arch. The opening is left open
+    onto the land's dark mouth half a metre behind the face. The origin is the front's
+    middle at its foot; its face is on +Y."""
+    P, top, yf, ym = 1.0, 10.0, 2.0, 1.5
+    sheet, kw = DNG
+    R, zc = 2.0, P + 3.0
+    n = 11
+    ang = [math.pi - math.pi * i / n for i in range(n + 1)]
+    intr = [(R * math.cos(a), zc + R * math.sin(a)) for a in ang]
+    p = [faces([[(-7.0, yf, 0.0), (-2.0, yf, 0.0), (-2.0, yf, top), (-7.0, yf, top)],
+                [(2.0, yf, 0.0), (7.0, yf, 0.0), (7.0, yf, top), (2.0, yf, top)],
+                [(-2.0, yf, P + 5.0), (2.0, yf, P + 5.0), (2.0, yf, top), (-2.0, yf, top)]] +
+               [[(intr[i][0], yf, intr[i][1]), (intr[i + 1][0], yf, intr[i + 1][1]), (intr[i + 1][0], yf, P + 5.001),
+                 (intr[i][0], yf, P + 5.001)] for i in range(n)], sheet, away=(0, 0, 4), **kw),
+         faces([[(e * 7.0, -2.0, 0.0), (e * 7.0, yf, 0.0), (e * 7.0, yf, top), (e * 7.0, -2.0, top)] for e in (1, -1)] +
+               [[(-7.0, -2.0, 0.0), (7.0, -2.0, 0.0), (7.0, -2.0, top), (-7.0, -2.0, top)]], sheet, away=(0, 0, 4), **kw),
+         faces([[(-7.0, -2.0, top), (7.0, -2.0, top), (7.0, yf, top), (-7.0, yf, top)]], STONE, away=(0, 0, 0), **DNG_TRIM)]
+    # The opening's jambs and the arch's underside, back to the dark mouth: each face turned
+    # from a point inside the stone beside it.
+    for e in (1, -1):
+        p.append(faces([[(e * 2.0, ym, 0.0), (e * 2.0, yf, 0.0), (e * 2.0, yf, zc), (e * 2.0, ym, zc)]], sheet,
+                       away=(e * 4.0, 1.75, zc), **kw))
+    for i in range(n):
+        am = (ang[i] + ang[i + 1]) / 2
+        p.append(faces([[(intr[i][0], ym, intr[i][1]), (intr[i + 1][0], ym, intr[i + 1][1]), (intr[i + 1][0], yf, intr[i + 1][1]),
+                         (intr[i][0], yf, intr[i][1])]], sheet, away=(2 * R * math.cos(am), 1.75, zc + 2 * R * math.sin(am)), **kw))
+    # The plinth either side of the opening, and along the sides.
+    for x0, x1 in ((-7.15, -2.0), (2.0, 7.15)):
+        p.append(blk((x0, yf, 0.0), (x1, yf + 0.15, P + 0.5), STONE, skip=('-y', '-z'), **DNG_TRIM))
+    for e in (1, -1):
+        side = '+x' if e > 0 else '-x'
+        p.append(wblk(side, 7.0, -2.0, yf, 0.0, 0.15, 0.0, P + 0.5, STONE, **DNG_TRIM) if e > 0 else
+                 wblk(side, 7.0, -yf, 2.0, 0.0, 0.15, 0.0, P + 0.5, STONE, **DNG_TRIM))
+    # Pilasters, the cornice, the crown over the arch.
+    for x0, x1 in ((-7.0, -6.2), (-3.0, -2.0), (2.0, 3.0), (6.2, 7.0)):
+        p.append(blk((x0, yf, P + 0.5), (x1, yf + 0.15, P + 8.4), STONE, skip=('-y', '-z', '+z'), **DNG_TRIM))
+    p.append(blk((-7.3, yf, P + 8.4), (7.3, yf + 0.35, P + 8.8), STONE, skip=('-y',), **DNG_TRIM))
+    p.append(blk((-7.2, yf, P + 8.8), (7.2, yf + 0.2, top), STONE, skip=('-y', '+z'), **DNG_TRIM))
+    for e in (1, -1):
+        p.append(blk((min(e * 7.0, e * 7.3), -2.0, P + 8.4), (max(e * 7.0, e * 7.3), yf, P + 8.8), STONE,
+                     skip=('-x' if e > 0 else '+x', '+y'), **DNG_TRIM))
+    p.append(blk((-3.2, 1.0, top), (3.2, yf, top + 1.3), sheet, skip=('-z',), **kw))
+    p.append(blk((-3.4, 0.9, top + 1.3), (3.4, yf + 0.15, top + 1.55), STONE, skip=(), **DNG_TRIM))
+    p.append(blk((-2.6, yf, top + 0.3), (2.6, yf + 0.06, top + 1.0), DNG_PALE[0], skip=('-y',), **DNG_PALE[1]))
+    # The voussoirs, dark and pale by turns, standing a hand proud; the keystone further.
+    for i in range(n):
+        a0, a1 = ang[i], ang[i + 1]
+        key = i == n // 2
+        r1 = R + (1.25 if key else 0.8)
+        pr = 0.3 if key else 0.18
+        q = [(R * math.cos(a0), zc + R * math.sin(a0)), (R * math.cos(a1), zc + R * math.sin(a1)),
+             (r1 * math.cos(a1), zc + r1 * math.sin(a1)), (r1 * math.cos(a0), zc + r1 * math.sin(a0))]
+        stone = DNG_PALE if i % 2 == 0 else DNG
+        y1 = yf + pr
+        p.append(faces([[(q[0][0], y1, q[0][1]), (q[1][0], y1, q[1][1]), (q[2][0], y1, q[2][1]), (q[3][0], y1, q[3][1])],
+                        [(q[0][0], yf, q[0][1]), (q[1][0], yf, q[1][1]), (q[1][0], y1, q[1][1]), (q[0][0], y1, q[0][1])],
+                        [(q[3][0], yf, q[3][1]), (q[2][0], yf, q[2][1]), (q[2][0], y1, q[2][1]), (q[3][0], y1, q[3][1])],
+                        [(q[0][0], yf, q[0][1]), (q[3][0], yf, q[3][1]), (q[3][0], y1, q[3][1]), (q[0][0], y1, q[0][1])],
+                        [(q[1][0], yf, q[1][1]), (q[2][0], yf, q[2][1]), (q[2][0], y1, q[2][1]), (q[1][0], y1, q[1][1])]],
+                       stone[0], away=((R + r1) / 2 * math.cos((a0 + a1) / 2), yf - 1.0, zc + (R + r1) / 2 * math.sin((a0 + a1) / 2)),
+                       **stone[1]))
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -1767,6 +1842,7 @@ def valley_houses(model):
     model('mill_house', mill_house(), **house_kw)
     model('gatehouse', gatehouse(), **house_kw)
     model('watch_tower', watch_tower(), **house_kw)
+    model('dungeon_front', dungeon_front(), **house_kw)
 
 
 def sources_of(m):
