@@ -215,6 +215,10 @@ fn to_units(p: &[P]) -> Vec<[f64; 2]> {
 
 /// The builder: the inputs, the ground and the paints.
 pub struct Builder<'a> {
+    /// Whether the City's East, South and West Gates stand as their pieces (the six zones'
+    /// builds, W8 13): their shut boxes go and the wall runs into their towers as the North
+    /// Gate's.
+    pub gates_pieced: bool,
     pub inp: &'a Inputs,
     pub g: &'a Ground,
     pub surf: Surface<'a>,
@@ -303,7 +307,7 @@ impl Builder<'_> {
             )?[0];
             // 2 m inside the tower: the North Gate's (the piece's) reaches 16 m from the
             // middle, a shut gate's 18 m (12 m out, 12 m long).
-            let into = if g["name"] == "North Gate" {
+            let into = if g["name"] == "North Gate" || self.gates_pieced {
                 16.0 - 2.0
             } else {
                 12.0 + 6.0 - 2.0
@@ -429,6 +433,7 @@ impl Builder<'_> {
             let kind = match r.get("kind")? {
                 "wall" | "parapet" => continue,
                 "tower" | "corner tower" => "tower",
+                "gate tower" | "gate block" | "gate panel" if self.gates_pieced => continue,
                 "gate tower" | "gate block" | "gate panel" => "shut gate",
                 "water gate tower" | "water gate arch" => "water gate",
                 other => bail!("wall.csv: a box of kind {other}"),
@@ -1089,21 +1094,8 @@ impl Builder<'_> {
     /// solid from the model's box.
     pub fn trees(&mut self, table: &scenery::Table) -> Result<()> {
         let inp = self.inp;
-        let trunk = |key: &str| -> Result<scenery::Brush> {
-            let row = table.model.iter().find(|r| r.key == key).ok_or_else(|| {
-                anyhow!(
-                    "the scenery table has no model {key} (pull request 201's rows): the \
-                         trees' trunks are its boxes"
-                )
-            })?;
-            row.boxes
-                .iter()
-                .find(|b| b.solid.blocks())
-                .cloned()
-                .ok_or_else(|| anyhow!("{key} has no box that stops a body"))
-        };
-        let pine = trunk("bo_pine")?;
-        let broad = trunk("bo_tree")?;
+        let pine = Self::trunk_of(table, "bo_pine")?;
+        let broad = Self::trunk_of(table, "bo_tree")?;
         self.out.models = vec!["bo_pine".into(), "bo_tree".into()];
         let roads = self.road_index();
         let rims = self.rims()?;
@@ -1213,7 +1205,38 @@ impl Builder<'_> {
         }
         for (model, at, scale, yaw) in trees {
             let b = if model == 0 { &pine } else { &broad };
-            // Placed at twice the rule's scale: the models are stored at half size.
+            self.stand_tree(b, model, at, scale, yaw)?;
+        }
+        Ok(())
+    }
+
+    /// A placeholder tree's box in the scenery table (its trunk).
+    pub fn trunk_of(table: &scenery::Table, key: &str) -> Result<scenery::Brush> {
+        let row = table.model.iter().find(|r| r.key == key).ok_or_else(|| {
+            anyhow!(
+                "the scenery table has no model {key} (pull request 201's rows): the trees' \
+                 trunks are its boxes"
+            )
+        })?;
+        row.boxes
+            .iter()
+            .find(|b| b.solid.blocks())
+            .cloned()
+            .ok_or_else(|| anyhow!("{key} has no box that stops a body"))
+    }
+
+    /// A tree of a rule as the land stands it: an instance of `model` at twice the rule's
+    /// scale (the models are stored at half size), its origin at the lowest ground under its
+    /// trunk, and its trunk's box a solid, unseen.
+    pub fn stand_tree(
+        &mut self,
+        b: &scenery::Brush,
+        model: u8,
+        at: P,
+        scale: f64,
+        yaw: f64,
+    ) -> Result<()> {
+        {
             let k = 2.0 * scale;
             let (sx, sy) = (
                 f64::from(b.maxs[0] - b.mins[0]) * k / 32.0,

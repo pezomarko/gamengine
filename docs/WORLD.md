@@ -925,6 +925,9 @@ same wait at **the rest place nearest to where it fell**, by the distance on the
   before any snapshot shows it and before any rewind can find it (gm-core's history holds the
   living only and is written before the respawns). Creatures and companions get up where their
   minds put them, as before.
+- **Only a body that fell is moved** (2026-12-26, review RV2, F1): gm-core tells a living
+  body's change of build and a game master's respec as a respawn too, and those stand where
+  they are. Until then such a body was stood at the rest place nearest to it.
 
 **A return to land (2026-12-25, package WS2; docs/HUB.md 3.11).** A character that left the game
 on the land arrives where it stood, facing as it faced (the hub's record: `pos_zone` names the
@@ -1190,12 +1193,32 @@ bit.
   creature knows that is farther off is not held for it: where its tiles are not held a search
   towards it finds no floor at its end and ends at once, and the creature, leashed, goes no
   farther than its tether whichever way.
+  Since 2026-12-26 (review RV2, F3) a tile counts as held while a hold keeps an earlier build
+  of it (`Tiles::drop_idle`): a post's tile built again for a late entry was dropped from the
+  store, and the post's creatures had no floor to plan on.
+  Since 2026-12-26 (review RV2, F4) a tile nothing holds is kept for 60 renewals, a minute
+  (`KEEP_RENEWALS`), while the tiles held come to 64 MiB or less (`KEEP_BYTES`, the line
+  proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
+  again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
+  pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
   table, so a search for a body it cannot reach expands its whole cap. A chase within a leash
   and a companion's way to its commander expand a few thousand. The searches and those that
   gave up are counted (the zone's report: `searches`, `gave_up`).
+- **All the minds' searches of a tick share 4,096 nodes** (2026-12-26, review RV2, F2;
+  `MIND_EXPANSIONS`): a search gets what is left and gives up at once when nothing is. A search
+  that gave up with half of it or more is remembered for 3 s, and until then no mind within
+  1,024 units of where it was made searches for a goal within 64 units of its goal
+  (`LandStats::held_back`). The cap of 20,000 bounded one search, not the tick: a camp of five
+  whose foe stood on a ledge no way leads to searched 5 x 20,000 nodes in one tick, again every
+  0.75 s, 71.7 ms in one tick (`cargo test --release -p gm-ai --test land_minds_cost --
+  --ignored`, load 2). Now 4 searches in 10 s, 76 held back, and the minds' worst tick is 3.0
+  ms, under a quarter of the tick (load 4.5, Ryzen 9 9950X). On the ground beside the ledge
+  there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
+  found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
+  tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
 - **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
   renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
   all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).
@@ -3466,6 +3489,55 @@ the race's east bank, 22 m), V20 (the old quarry, now from the pit's mouth, 60 m
 shrine on the abbey path, 25 m off with the eye 2.7 m over the ground, over the crest that hid
 it): the one hand edit of that table, a table read by people, not by the generator.
 
+**The tables set right by what was seen** (2026-12-26, package G6; the valley looked at as a
+whole that night, a list kept outside the repository, its items 8, 15 and 16). The wayside
+shrine stood 60 m east of the abbey path once the path had moved: the shrine, its pillar and
+roof, its bowl, candle and light, its rest place R5 with its nine spawns and the signpost S5
+move 55 m north-west to the path's east side, the shrine 5 m off the line with its niche to the
+way (yaw 147.7), the post 4 m off it (`dressing.csv`, `boxes.csv`, `entities.map.txt`,
+`spawns.csv`, `signposts.csv`; `[rest_places] r5` records it); V26's eye stands on the path 21 m
+below it. The herb garden's wall stood 1.6 to 1.9 m over the land's ground at its stretches'
+middles and hid the beds from the gate: each of its 70 stretches' top is now 1.0 m over the
+ground at its middle, a wall a body's eye sees over. The tree before the mill in V14 is the
+growth's, which keeps 4 m (the stream's trees) or 8 m off a solid of `boxes.csv`; no row of the
+tables keeps a building's front clear, so V14's eye moves 9 m along the race's bank (17 m from
+the wheel, facing it) and a keep-off by a building's door side is left to the generator.
+Rejected: a solid added before the mill only to push the trees off. The strewn cover gives one
+grass tuft more where the shrine stood (12,079); the pin moves.
+
+**The monastery's slope and the Old Quarry** (2026-12-26, package G6; the same list's items 4
+and 12). The 750 m from the mill to the gate were open meadow. The woods' outlines are the
+pair's curves (not this table's), so the slope grows by `[scatter] single`, the Green's oak's
+rule: 74 oaks, an avenue every 32 m up the abbey path's last climb (from s 700, 11 m either
+side of its line, clear of the keep's 6 m off the formation) and two groves of a 22 by 20 m
+lattice on the slope below the precinct's south wall, either side of the forecourt and left
+out of the Green's sight of the gate and the church. From the Green they are the dark band
+the tower stands pale over; V07's eye keeps its place (the tower shows from it since the
+tower's model). The quarry's works stood on meadow 100 m south-east of the pit as the land
+cuts it (the floor at 267.0 m is cut only where the land stood higher: an oval 156 by 144 m
+north-west of the drawn mouth, rimmed by low faces and the two benches). The six cut blocks,
+the three placed spoil heaps, the shelter, the cart and the tool rack move 90 m west and 150 m
+north onto that floor (`dressing.csv`, `boxes.csv`, `entities.map.txt`), and 12 boulders
+(`dressing.csv`, at its end, scaled 0.6 to 1) lie 3 m out from the faces' toes. V20's eye
+stands on the floor's south part looking north up the benches. Rejected: the floor lowered to
+the mouth's grade (W10 2.8 says "open to the south at grade"; with the floor at W5's 267.0
+the mouth lies 8 m under it): it moves the ground, the reference's check heights and the
+cutting, and is the generator's and the designer's question together. Measured on the first
+build: oak 3,408 instances (3,333), boulder 79 (67), the colliders 37,921 (37,834), the
+meadows' cover grass_tall 5,377, grass_tuft 12,081, flowers 5,304; the table's trees at 40 a
+hectare 75 single oaks and 166 meadow oaks (one meadow oak more where the shelter stood);
+`dressing.csv` 83 rows; the pin moves again.
+
+**Views re-placed by what they showed** (2026-12-26, package G6; the list's item 14).
+`views.csv` takes new eyes for V18 (the terraces seen along their walls from their south-east
+end, the monastery at their far end), V19 (between the orchard's first two rows, along them),
+V20 (above), V30 (25 m outside the north wood's nearest edge, which stood 172 m off) and V32
+(above the terraces looking south-west over the valley: the ridge over the east wood has no
+ground a body stands on, and a body started there falls 47 m into the wood; renamed). V07
+keeps its eye: the tower shows from it since its model. V33 and V34 keep theirs: by the ground
+the City's Bell Tower stands whole over the horizon from both (80 m of 80), and what hides it
+at 2.9 and 3.4 km is the air's fog, not the eye.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
@@ -3601,3 +3673,69 @@ instances 65,536 a zone by rule (W4; the valley's 61,919 the most), the country'
 list (55 areas of `MAX_AREAS` 64, 78 signs of 256, 29 goals of 64, 197 props of 1,024 posts),
 no line for solids; `budgets.toml`'s `max_zone_scenery_instances` 400 is read by no gate and
 passed by the valley, not by the six zones (none yet). `land build` prints the counts by zone.
+
+**Rest places in every zone** (2026-12-26, the same package). A body gets up at the rest place
+nearest in a straight line (W6 5.1; `gm-server` `rest_places_in`): once one spawn of a land
+names a rest place (the valley's), a spawn that names none is no rest place, so in the first
+build the pair's spawns were none and a body that fell in the City got up in the valley. In
+every build with the valley each zone none of whose spawns names a rest place has its spawns
+(not a newcomer's, not a door's arrivals) made rest places, a group of those within 48 m of one
+another each, keyed by the zone and its number: Quarry Hills 4 (the fork's and W5's others),
+the City 2, each outer zone 1 (its arrival point's four spawns). The pins: the first build
+0x64e0f0964d193979, `lake` 0xa225ff78ec465e09, `country` 0x453cbdfb7ce755b4; `land check` green
+on the first build and the country. Rejected: rest places of a design of their own in the six
+zones (a campfire, a shrine: the dressing's, which this package does not do).
+
+**The City's East, South and West Gates** (2026-12-26, the same package; W8 13). Each is W5's
+North Gate turned (the designer's `east-gate.csv`, `south-gate.csv`, `west-gate.csv`, W13's
+without stubs), a piece of the land as the valley's are: its table in the piece generator's form
+(`east_gate.csv`, ...), written from the designer's by a rule and nothing else (the brushes as
+they are, the block's underside named `(bottom)`; the torches' fire as the North Gate's, light
+220, colour 255 170 90, size 1; a spawn on the passage's floor, which `map check` asks of every
+map), `map gen-piece` into `assets/maps/src/<name>.map`, compiled by the pinned compiler into
+`assets/maps/built/` (95 to 99 KB of map, 116 to 121 KB of light each; `map check` ok). In the
+builds of the six zones the land holes the cells under them and carries their records, the
+pair's twelve shut boxes go, the wall runs into their towers to 14 m from their axes as at the
+North Gate, and their areas and goals are the land's places. The streets and the roads meet
+their pads at the sills (26, 12, 24 m: the ground's rules above). The four corner towers are the
+pair's (`wall.csv`). `budgets.toml` lists the three maps with the North Gate's among the maps
+no first session loads. Measured: `land check` green on the country (pins: `country`
+0x9abef06c420b9b99, `lake` 0x24bf63a633d865b7, 1,497 files each); no barrier shot crosses the
+City's line, and a body walks through each gate.
+
+**The woods by rule** (2026-12-26, the same package; the orchestrator's decision of that day: a
+forest without trees is not blocked out). W8 4.5 to 9.5's `[scatter]` rules, its reference's
+`trees8.mjs` rule for rule (`land/six/trees.rs`): the Old Forest's wood on a jittered grid of
+12 m, its fringe in High Moor and Salt Marsh, the woods of Lake Country, River Mouth and Sea
+Cliffs, the wooded rise's belt; each tree the placeholder broadleaf `bo_tree`, stood as the
+pair's trees are (an instance at twice the rule's scale, its origin at the lowest ground under
+its trunk, the trunk's box a solid, unseen), in the zones a build opens. Measured: 63,827 trees
+(High Moor 77, Old Forest 47,596, Lake Country 8,365, Salt Marsh 88, River Mouth 1,911, Sea
+Cliffs 5,790) against W8 16's 63,825 (two more in the forest, one fewer in Lake Country, one
+more on the downs: the reference's boxes and rounding); every zone within its 65,536. The
+country's build 11.2 s, 10,086,475 bytes (3.1 MB more), the pin 0x70a308c3189730df; `lake`
+0x0a9e95fb5d831991; `land check` green on both (the country in 23.5 s). **The frame** of the Old
+Forest's arrival view (F01) on the integrated GPU (Radeon of the Ryzen 9 9950X, RADV,
+`WGPU_POWER_PREF=low`, 1920 by 1080, the headless bench's 299 frames; the client that holds the
+land by where the eye is, `world/land-by-the-eye` at a84c0349; load 8 to 9), turn about: without
+the woods 2.24 and 2.27 ms at the median, with them 3.07 and 3.09 ms (p99 2.40 and 2.52 against
+3.70 and 4.13); the trees' triangles drawn 420,000 a frame.
+
+**The pair's air** (2026-12-26, the orchestrator's inputs: the client blends each zone's own light
+across a line). The City's and Quarry Hills' `[air]` carry their rows of G3's `light.csv` (the
+sun's strength and colour, the dome, the least light; Quarry Hills' had still the bake's), and
+the City's says `gm_air_band = 256` (metres over which the air and the light change across its
+wall; a zone that says none has 400). A zone's own keys win over the one sun's: the bake's are
+added only where the zone's air has none. Pins: the pair 0xb8910b0dc05a5d92, the first build
+0x82d2a512ae58c2f2, `lake` 0xa0879e54529d86a2, `country` 0x6922f6dcc265b09b.
+
+**The look's review** (2026-12-26, a designer's walk of the country in the real client; the
+generator's share). Chalk is a steep face within 300 m of the cliffs' line (the cliffs and the
+cove), rock elsewhere: the east mountains' foot inside Sea Cliffs was chalk by the old rule
+("every cell of Sea Cliffs steeper than 40 degrees"), white patches under a grey mountain; the
+cove's walls, partly outside the zone's line, were rock and are chalk. The tarn's water is
+written (its body at 290 m over its outline; `land check` walks 365 reached triangles of its
+bed under that level out of it): that it is not drawn is the client's to look at. The timber
+panel a walker met going out through the East, South and West Gates was the pair's shut gate
+boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
+0x8010eb0429e8105a.

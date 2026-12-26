@@ -12,9 +12,10 @@
 #
 # The values are the designers' (G2 and G3, 2026-12-26: the tables and their pages are kept
 # outside the repository, "What the valley wears" and "What the country wears"), taken in
-# by K3. Where the drawing does not do what a table asks yet, the row says so; the kinds of
-# lands not built yet (the six outer zones' peat, beck bed, charcoal, reeds, chalk, the
-# woods' shells, brick, white plaster, the lamp, the flag) come with their palettes.
+# by K3. Where the drawing does not do what a table asks yet, the row says so. The six outer
+# zones' own kinds (peat, the beck's bed, charcoal, reeds, chalk, brick, white plaster, the
+# flag) came with their palette (G7, 2026-12-26); the lamp stays its paint, flat, and the
+# woods' far shells wait for a palette that holds them.
 
 # ---------------------------------------------------------------------------- the ground
 
@@ -215,6 +216,52 @@ metres = 6.0
 tint = [1.9, 1.5, 1.45]
 macro_m = 42.0
 
+# The six outer zones' (G3's table, taken in by G7)
+# the peat cuts' floors and edges: the farm's mud dark and less red; a spade's edge, and
+# a cut's face stays peat
+[[ground]]
+kind = "bo_peat"
+tile = "mud"
+metres = 8.0
+tint = [0.66, 0.8, 1.4]
+soft = 0.06
+keep = true
+
+# the dry beck's bed: the riverbed's gravel at its span, dry (pale and grey)
+[[ground]]
+kind = "bo_beckbed"
+tile = "gravel"
+metres = 3.0
+tint = [1.12, 1.15, 1.25]
+keep = true
+
+# the Charcoal Clearing's cold hearths: black ground (not coals, which has fire in it)
+[[ground]]
+kind = "bo_charcoal"
+tile = "dirt"
+metres = 8.0
+tint = [0.16, 0.16, 0.17]
+keep = true
+
+# the lake's and the tarn's reed beds, a ground until reeds stand as scenery
+[[ground]]
+kind = "bo_reeds"
+tile = "reeds"
+metres = 6.0
+macro_m = 42.0
+macro_k = 1.0
+
+# Sea Cliffs' faces: the generator's cells steeper than 40 deg; the downs on their flat
+# parts, chalk where the steep rule lays its rock, its beds in the tile (strata at half)
+[[ground]]
+kind = "bo_chalk"
+under = "bo_downs"
+tile = "chalk"
+metres = 8.0
+macro_m = 61.0
+macro_k = 1.0
+steep = { tile = "chalk", metres = 8.0, macro_m = 61.0, macro_k = 1.0, strata = 0.5 }
+
 # ---------------------------------------------------------------------------- the solids
 
 [[solid]]
@@ -319,6 +366,29 @@ roof = { tile = "stone_wall", metres = 6.0 }
 colour = "bo_spire"
 walls = { tile = "roof_tile", metres = 6.0, tint = [1.3, 0.55, 0.5] }
 roof = { tile = "roof_tile", metres = 6.0, tint = [1.3, 0.55, 0.5] }
+
+# The six outer zones' (G3's table, taken in by G7); the Lighthouse's lantern (bo_lamp)
+# stays its paint, flat: light_panel's panes would be a tile for one lantern
+# the Salt Works' chimney: the town's brick
+[[solid]]
+colour = "bo_brick"
+walls = { tile = "brick_red", metres = 6.0 }
+roof = { tile = "brick_red", metres = 6.0 }
+
+# the Lighthouse's tower: whitewash. The table's warm plaster tinted 1.25 to 1.38 came out
+# beige, greyer than the flat paint it replaced, and the drawing holds a tint to 2, so the
+# warm plaster cannot reach white (236 220 174 at the most): the pale plaster at the most
+# the drawing allows, a tile more for the country (G7)
+[[solid]]
+colour = "bo_white"
+walls = { tile = "plaster_pale", metres = 8.0, tint = [1.88, 2.0, 2.0] }
+roof = { tile = "plaster_pale", metres = 8.0, tint = [1.88, 2.0, 2.0] }
+
+# the Ferry House's flag: the tents' cloth dyed yellow
+[[solid]]
+colour = "bo_flag"
+walls = { tile = "cloth_cream", metres = 2.0, tint = [1.1, 0.78, 0.2] }
+roof = { tile = "cloth_cream", metres = 2.0, tint = [1.1, 0.78, 0.2] }
 
 # ---------------------------------------------------------------------------- the rule
 

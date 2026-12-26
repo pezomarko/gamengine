@@ -215,7 +215,7 @@ church = { piece = "valley/church.csv", axis_y_m = 3594, west_front_x_m = 3216, 
 bell_tower = { at_m = [3322.5, 3582], size_m = [8, 8], shaft_to_m = 30.0, belfry_to_m = 36.0, spire_to_m = 42.0, pier_m = 2.0, mid_pier_m = 1.0, beam_at_m = 33.0, colour = "bo_tower", roof_colour = "bo_slate", bell = { model = "bell", scale = 2, at_m = 31.5 }, why = "W4 4.2: 8 m square, shaft 30 m, a belfry of two openings a face, spire to 42 m: the valley's tallest thing, pale on the dark slope (W4 5.4)" }
 cloister = { piece = "valley/cloister.csv", bounds_m = [2968, 3584, 3032, 3648], centre_m = [3000, 3616], floor_m = 295.0, why = "W4 4.2: 60 m square, ranges 10 m deep, a walk of 4 m round a garth of 32 m" }
 graveyard = { origin_m = [3226, 3552], rows = 3, cols = 8, pitch_m = [6, 4], stone_m = [0.6, 0.2], height_m = 0.9, colour = "bo_bone", why = "W4 4.2: south of the church" }
-herb_garden = { rect_m = [3060, 3380, 3160, 3490], wall = { thickness_m = 0.6, height_m = 1.5 }, gate_m = { side = "west", at_y = 3435, width = 3.0 }, beds = { count = 8, depth_m = 8, walk_m = 4, inset_m = 6, height_m = 0.5, colour = "bo_earthbank" }, colour = "bo_stone", why = "W4 4.2's herb garden (110 m square) at 100 by 110 m in the drawn garden's east part, clear of the court's way to the church; eight raised beds along the contours" }
+herb_garden = { rect_m = [3060, 3380, 3160, 3490], wall = { thickness_m = 0.6, height_m = 1.0, note = "2026-12-26: 1.5 m hid the beds from the gate (G5's V12); 1.0 m over the land's ground at each stretch's middle, a wall a body sees over" }, gate_m = { side = "west", at_y = 3435, width = 3.0 }, beds = { count = 8, depth_m = 8, walk_m = 4, inset_m = 6, height_m = 0.5, colour = "bo_earthbank" }, colour = "bo_stone", why = "W4 4.2's herb garden (110 m square) at 100 by 110 m in the drawn garden's east part, clear of the court's way to the church; eight raised beds along the contours" }
 fishpond_kerb = { width_m = 0.4, height_m = 0.3, colour = "bo_stone" }
 court_well = { at_m = [2950, 3390], radius_m = 1.0, height_m = 0.9, sides = 12, colour = "bo_stone", prop = "well_roof", why = "W6 R6, the court's well" }
 guest_buildings = [                           # W10 5.9: by the gate and west of the court, not in the drawn south-east block, which lies across the Gateway's line to the bell tower (8.1)
@@ -245,7 +245,7 @@ props = [ { model = "cart", at_m = [3752, 2733], angle = 20 }, { model = "barrel
 
 [things.quarry]
 crane = { at_m = [2160, 3805], post_m = [1.0, 1.0], height_m = 12.0, jib = { length_m = 10.0, section_m = 0.6, yaw = -90 }, colour = "bo_timber", why = "W4 4.3's crane at the rim, seen down the Dungeon Road (W6 1.1): a post and a jib over the north face as plain volumes; the recipe is the dressing's" }
-blocks = { at_m = [[2215, 3392], [2222, 3398], [2228, 3390], [2190, 3405], [2196, 3412], [2240, 3402]], size_m = [2.0, 1.0], height_m = 1.0, colour = "bo_quarry", why = "cut blocks at the pit's mouth, waiting for the cart" }
+blocks = { at_m = [[2125, 3542], [2132, 3548], [2138, 3540], [2100, 3555], [2106, 3562], [2150, 3552]], moved = "2026-12-26: 90 m west and 150 m north with the spoil, the shelter, the cart and the tool rack, onto the pit's floor as the land cuts it (bo_quarry at 267 m); they stood on meadow 100 m south-east of it", size_m = [2.0, 1.0], height_m = 1.0, colour = "bo_quarry", why = "cut blocks at the pit's mouth, waiting for the cart" }
 shelter = { at_m = [2180, 3430], size_m = [6, 4], eaves_m = 2.6, ridge_m = 3.8, yaw = 10, colour = "bo_timber", roof_colour = "bo_thatch" }
 props = [ { model = "cart", at_m = [2205, 3380], angle = 100 }, { model = "tool_rack", at_m = [2184, 3424], angle = 100 } ]
 door = { front_m = { width = 14.0, depth = 4.0, height = 9.0 }, opening_m = { width = 4.0, height = 5.0 }, mouth_back_m = 0.5, colour = "bo_dungeon", mouth_colour = "bo_dark", why = "W4 4.3: a portal in the face, its opening 128 by 160 u; the front hides the floor's last 4 m (2.8); the door is shut: travel is taken at it (W6 D6)" }
@@ -278,7 +278,7 @@ list = [
   { key = "r2",  name = "the Narrows road",         kind = "campfire",  at_m = [2535, 1857] },
   { key = "r3",  name = "the Narrows watch post",   kind = "post fire", post = "narrows" },
   { key = "r4",  name = "the Dungeon Road",         kind = "campfire",  at_m = [2362.5, 3142.5] },
-  { key = "r5",  name = "the abbey path",           kind = "shrine",    at_m = [2790, 2982] },
+  { key = "r5",  name = "the abbey path",           kind = "shrine",    at_m = [2743.2, 3011.6], note = "2026-12-26: W6's (2790, 2982) stood 60 m east of the abbey path once the path moved; now beside it, 5 m east of its line, the niche to the way" },
   { key = "r6",  name = "the monastery's court",    kind = "well",      at_m = [2950, 3390] },
   { key = "r7",  name = "the bridge",               kind = "shrine",    at_m = [3010, 2665] },
   { key = "r8",  name = "the Upper Farm's gate",    kind = "shrine",    at_m = [3778, 2722], was_m = [3720, 2730], note = "W6's point is the upper path's end, 328 m from Orchard Wood's camp once off the path; the farm's other gate, where the orchard path leaves the yard for the wood, keeps the camp within 320 m" },
@@ -378,7 +378,86 @@ orchard = { seed = 0x564f5243, inside = "places.orchard's outline", grid_m = 12,
 stream = { seed = 0x56535452, along = "river.upper from s 100 to s 2820, every 15 m, on alternate banks, 3 m beyond the bank top (the half width + 1.5 m ... + 3 m)", scale = "0.8 + 0.2 d0", yaw = "360 d1", model = "bo_tree", why = "W4 3.2: the stream's line from afar" }
 meadow = { seed = 0x564d4544, cell_m = 141, chance = "d2 < 0.5", group = "1 + floor(3 d3) trees", centre = "(141 i + 20 + 101 d0, 141 j + 20 + 101 d1)", tree_t = "draw with seed + 1 + t: at centre + (16 (d0 - 0.5), 16 (d1 - 0.5)), scale 1.1 + 0.4 d2, yaw 360 d3", inside = "the valley's open land below 330 m natural: not in a wood, the orchard, the terraces' outline, the heart, the precinct, a farm's or the mill's yard", model = "bo_tree", why = "W4 3.2: single oaks or groups of three, one group to 2 hectares" }
 slopes = { seed = 0x56534c4f, cell_m = 80, chance = "d2 < 0.45", group = "1 + floor(5 d3) trees", centre = "(80 i + 12 + 56 d0, 80 j + 12 + 56 d1)", tree_t = "as W5's pines on the open hills", inside = "the valley's land above 330 m natural, not in a wood", model = "bo_pine", why = "W4 3.1: pines on the slopes under the mountains" }
-single = [ { what = "the Green's oak", at_local = [-28, 232], scale = 1.3, yaw = 40, model = "bo_tree" } ]
+single = [
+  { what = "the Green's oak", at_local = [-28, 232], scale = 1.3, yaw = 40, model = "bo_tree" },
+  # 2026-12-26 (G6, the look of G5 item 4): the monastery's slope was open meadow from the mill to the gate. An avenue up the
+  # abbey path's last climb (every 32 m from s 700, 11 m either side of its line) and two groves on the slope below the
+  # precinct's south wall, either side of the forecourt and clear of the Green's sight of the gate and the church (a 22 by 20 m lattice). The rule plants each as the Green's oak.
+  { what = "the abbey slope's oak (avenue)", at_local = [310.3, 862.5], scale = 1.05, yaw = 90, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [291.7, 874.2], scale = 1.05, yaw = 355, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [327.3, 889.5], scale = 1.05, yaw = 291, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [308.8, 901.3], scale = 1.05, yaw = 196, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [344.5, 916.5], scale = 1.05, yaw = 132, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [325.9, 928.3], scale = 1.05, yaw = 37, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [361.6, 943.5], scale = 1.05, yaw = 333, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [343.1, 955.3], scale = 1.05, yaw = 239, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [378.8, 970.5], scale = 1.05, yaw = 174, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [360.2, 982.3], scale = 1.05, yaw = 80, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [395.9, 997.5], scale = 1.05, yaw = 15, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [377.3, 1009.3], scale = 1.05, yaw = 281, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [413.0, 1024.7], scale = 1.05, yaw = 216, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [394.3, 1036.3], scale = 1.05, yaw = 121, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [429.9, 1051.9], scale = 1.05, yaw = 56, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [411.2, 1063.4], scale = 1.05, yaw = 320, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [446.6, 1079.3], scale = 1.05, yaw = 256, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [427.7, 1090.6], scale = 1.05, yaw = 158, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [462.8, 1107.3], scale = 1.05, yaw = 93, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [443.6, 1118.0], scale = 1.05, yaw = 351, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [477.7, 1136.9], scale = 1.05, yaw = 287, model = "oak" },
+  { what = "the abbey slope's oak (avenue)", at_local = [457.4, 1145.5], scale = 1.05, yaw = 170, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [269.9, 1098.5], scale = 1.05, yaw = 156, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [276.9, 1118.4], scale = 1.05, yaw = 265, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [269.9, 1138.4], scale = 1.05, yaw = 276, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [276.9, 1158.4], scale = 1.05, yaw = 25, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [291.9, 1098.5], scale = 1.05, yaw = 310, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [298.9, 1118.4], scale = 1.05, yaw = 59, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [291.9, 1138.4], scale = 1.05, yaw = 70, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [298.9, 1158.4], scale = 1.05, yaw = 179, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [313.8, 1098.5], scale = 1.05, yaw = 104, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [320.8, 1118.4], scale = 1.05, yaw = 213, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [313.8, 1138.4], scale = 1.05, yaw = 224, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [320.8, 1158.4], scale = 1.05, yaw = 333, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [335.8, 1098.5], scale = 1.05, yaw = 258, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [342.8, 1118.4], scale = 1.05, yaw = 7, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [335.8, 1138.4], scale = 1.05, yaw = 18, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [342.8, 1158.4], scale = 1.05, yaw = 127, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [357.8, 1098.5], scale = 1.05, yaw = 52, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [364.8, 1118.4], scale = 1.05, yaw = 161, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [357.8, 1138.4], scale = 1.05, yaw = 172, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [364.8, 1158.4], scale = 1.05, yaw = 281, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [379.8, 1098.5], scale = 1.05, yaw = 206, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [386.8, 1118.4], scale = 1.05, yaw = 315, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [379.8, 1138.4], scale = 1.05, yaw = 326, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [386.8, 1158.4], scale = 1.05, yaw = 75, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [699.7, 1098.5], scale = 1.05, yaw = 286, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [706.6, 1118.4], scale = 1.05, yaw = 35, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [699.7, 1138.4], scale = 1.05, yaw = 46, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [706.6, 1158.4], scale = 1.05, yaw = 155, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [721.6, 1098.5], scale = 1.05, yaw = 80, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [728.6, 1118.4], scale = 1.05, yaw = 189, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [721.6, 1138.4], scale = 1.05, yaw = 200, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [728.6, 1158.4], scale = 1.05, yaw = 309, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [743.6, 1098.5], scale = 1.05, yaw = 234, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [750.6, 1118.4], scale = 1.05, yaw = 343, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [743.6, 1138.4], scale = 1.05, yaw = 354, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [750.6, 1158.4], scale = 1.05, yaw = 103, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [765.6, 1098.5], scale = 1.05, yaw = 28, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [772.6, 1118.4], scale = 1.05, yaw = 137, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [765.6, 1138.4], scale = 1.05, yaw = 148, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [772.6, 1158.4], scale = 1.05, yaw = 257, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [787.6, 1098.5], scale = 1.05, yaw = 182, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [794.6, 1118.4], scale = 1.05, yaw = 291, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [787.6, 1138.4], scale = 1.05, yaw = 302, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [794.6, 1158.4], scale = 1.05, yaw = 51, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [809.6, 1098.5], scale = 1.05, yaw = 336, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [816.6, 1118.4], scale = 1.05, yaw = 85, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [809.6, 1138.4], scale = 1.05, yaw = 96, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [816.6, 1158.4], scale = 1.05, yaw = 205, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [831.6, 1098.5], scale = 1.05, yaw = 130, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [838.6, 1118.4], scale = 1.05, yaw = 239, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [831.6, 1138.4], scale = 1.05, yaw = 250, model = "oak" },
+  { what = "the abbey slope's oak (grove)", at_local = [838.6, 1158.4], scale = 1.05, yaw = 359, model = "oak" },
+]
 garden = "the monastery garden's eight drawn trees (curves symbols trees.monastery_garden) at scale 0.6, but where keep refuses them"
 
 # ------------------------------------------------------------------------------------------------ W13 (2026-12-25)

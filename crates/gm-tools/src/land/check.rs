@@ -84,7 +84,7 @@ pub const FIRST: Counts = Counts {
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
     // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body.
-    unseen: 37_834,
+    unseen: 37_921,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -96,8 +96,8 @@ pub const FIRST: Counts = Counts {
     // gatehouse, watch_tower, dungeon_front, mill_bridge, range_butt, crate_stack, street_arch,
     // guest_hall, infirmary, monastery_barn, quarry_shelter, footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852, 4,
+        13_433, 652, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852, 4,
         4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
@@ -130,20 +130,30 @@ const EDGE_M: f64 = 48.0;
 pub const LAKE: Counts = Counts {
     // The first build's 3,866, Lake Country's 24 (the Ferry House's 12 with its walls and
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
-    // block gives way to its two open leaves, which the dressing's leaves replace.
-    solids: 3890,
+    // block gives way to its two open leaves, which the dressing's leaves replace; the City's
+    // three other gates' 12 shut boxes give way to their pieces.
+    solids: 3878,
     // The first build's 37,834 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 37_840,
+    unseen: 46_292,
+    // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
+    instances: &[
+        13_433, 9017, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852,
+        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    ],
     zones: 4,
+    // The North Gate, the valley's three, the East, South and West Gates.
+    pieces: 7,
     // The first build's 171; the six zones' tarn, the stream's and Forest Brook's reaches and
     // the six pans (W8 1.5: the whole country's water, whichever zones a build opens).
     waters: 317,
-    areas: 44,
+    // Lake Country's four and the three gates'.
+    areas: 47,
     signs: 54,
     // The first build's 20, the valley's goal beyond the Narrows (now in a zone of the land)
-    // and Lake Country's two.
-    goals: 23,
+    // Lake Country's two and the three gates'.
+    goals: 26,
     spawns: 158,
     props: 165,
     ..FIRST
@@ -154,15 +164,22 @@ pub const COUNTRY: Counts = Counts {
     // The first build's 3,866 less the test edge's 201 rows that stood beside the West Pass's
     // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
-    // the Sea Bridge's long parapets cut in lengths of 128 m).
-    solids: 3960,
-    unseen: 37_848,
+    // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
+    // three gates that stand as their pieces.
+    solids: 3948,
+    unseen: 101_762,
+    // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
+    instances: &[
+        13_433, 64_479, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852,
+        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    ],
     zones: 9,
+    pieces: 7,
     waters: 317,
-    // The first build's and the six zones' but the three gates' (with their pieces, W8 13).
-    areas: 55,
+    areas: 58,
     signs: 78,
-    goals: 29,
+    goals: 32,
     spawns: 178,
     props: 197,
     ..FIRST
