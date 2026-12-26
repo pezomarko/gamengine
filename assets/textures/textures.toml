@@ -380,6 +380,22 @@ from = "Leaves_NormalTree_C, clusters packed opaque"
 licence = "CC0-1.0"
 pixels_sha256 = "2cab4395160adc3430d0e0007fe2ab0b10ef19ae6e60c3c3f19e0844d507a69d"
 
+[[tile]]
+name = "snow"
+span = 256
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "e41819190326e3f030ac2324ab0c002f3fb50a30cc12a0c94450babf2a7077ea"
+
+[[tile]]
+name = "water"
+span = 128
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "e51cdfe58860f4f710ce3c650f6d3d49ed35485ca34eb0ef8ef115736d6e7390"
+
 # Names maps used before there were tiles, and the tile each wears.
 [[alias]]
 name = "floor_stone"

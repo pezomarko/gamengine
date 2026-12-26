@@ -65,6 +65,10 @@ const SKIRT_MARGIN: f32 = 8.0;
 /// How far a tree may reach past its tile's square and over its ground, units: the
 /// tallest model at the largest scale a file holds stands well within it.
 const TREE_REACH: f64 = 4096.0;
+/// The most cells a tile's side may have to be drawn: a step's corners and its skirts'
+/// are named by a u16 (`step_indices`), (n + 1)² + 4 (n + 1) of them, which 254 cells pass
+/// (review RV1, finding 6: they were taken to 255 and drawn wrong).
+const MAX_CELLS: u32 = 253;
 /// The paint of what has none: a tile without kinds, a solid without a look.
 const NO_PAINT: [u8; 3] = [150, 150, 150];
 /// How far inside a zone's line a body stands before it is in that zone for what the
@@ -474,9 +478,9 @@ impl Land {
     /// starts meshed.
     fn read(land: &LandDir, dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
         let began = web_time::Instant::now();
-        if land.manifest.side / land.manifest.spacing.max(1) > 255 {
+        if land.manifest.side / land.manifest.spacing.max(1) > MAX_CELLS {
             return Err(format!(
-                "--land {}: a tile of {} cells a side cannot be drawn (255 at most).",
+                "--land {}: a tile of {} cells a side cannot be drawn ({MAX_CELLS} at most).",
                 dir.display(),
                 land.manifest.side / land.manifest.spacing.max(1)
             )
@@ -1527,6 +1531,15 @@ fn piece_view(view_proj: Mat4, place: &PiecePlace, far: f32, density: f32) -> Op
     Some((own.as_mat4(), density as f32))
 }
 
+/// How many indices a tile's ground is drawn with at `step`: its own list's where it has
+/// holes (`own`), else the steps' shared list's. None where every cell of that step is a
+/// hole: the tile's ground is not drawn there, for an empty list cannot be bound (review
+/// RV1, finding 2: wgpu panics, "buffer slice can not be empty").
+fn ground_indices(own: Option<&[u32; STEPS]>, shared: &[u32; STEPS], step: usize) -> Option<u32> {
+    let count = own.map_or(shared[step], |own| own[step]);
+    (count > 0).then_some(count)
+}
+
 /// The step a tile's ground is drawn at, `distance` units from the eye: the first whose
 /// cells cover `cell_pixels` pixels there, `pixels` being those a unit covers one unit off.
 fn step_at(distance: f64, spacing: f64, pixels: f64, cell_pixels: f64) -> usize {
@@ -1857,6 +1870,7 @@ impl Drawn {
         if let Some(trees) = &mut self.trees {
             trees.begin();
         }
+        let shared = self.steps.each_ref().map(|s| s.1);
         for (k, tile) in self.tiles.iter().enumerate() {
             let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
             let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
@@ -1869,13 +1883,13 @@ impl Drawn {
                     pixels,
                     self.cell_pixels as f64,
                 );
-                self.ground_draws.push((k as u32, step as u8));
-                seen.tiles += 1;
-                seen.by_step[step] += 1;
-                seen.triangles += match &tile.holed {
-                    Some(own) => own[step].1,
-                    None => self.steps[step].1,
-                } / 3;
+                let own = tile.holed.as_ref().map(|own| own.each_ref().map(|l| l.1));
+                if let Some(count) = ground_indices(own.as_ref(), &shared, step) {
+                    self.ground_draws.push((k as u32, step as u8));
+                    seen.tiles += 1;
+                    seen.by_step[step] += 1;
+                    seen.triangles += count / 3;
+                }
             }
             if let Some(solids) = &tile.solids {
                 let low = corner + Vec3::from(solids.low).as_dvec3();
@@ -2955,5 +2969,144 @@ mod tests {
             "a click on the ground beside the body is a walk to {:?}",
             rpg.walk
         );
+    }
+
+    /// A land of two tiles of 64 cells, the west one level ground and every cell of the
+    /// east one a hole (a piece as large as a tile stands there); its start in the west.
+    fn holed_land() -> gm_land::Source {
+        let west = Tile::flat([0, 0], 8192, 128, 0).unwrap();
+        let mut east = Tile::flat([1, 0], 8192, 128, 0).unwrap();
+        for j in 0..64 {
+            for i in 0..64 {
+                east.set_hole(i, j, true);
+            }
+        }
+        gm_land::Source {
+            side: 8192,
+            spacing: 128,
+            tiles: vec![(west, TileData::default()), (east, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [16384, 0], [16384, 8192], [0, 8192]],
+                "0.00001",
+            )],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"4096 4096 200\"\n}\n"
+                .into(),
+            ..Default::default()
+        }
+    }
+
+    /// Review RV1, finding 2: a tile whose every cell is a hole has empty lists of its own
+    /// at every step, and a frame does not draw its ground at any (binding an empty list
+    /// ended the client the moment the tile came into view).
+    #[test]
+    fn a_tile_that_is_all_hole_is_drawn_at_no_step() {
+        let dir = std::env::temp_dir().join(format!("gm-client-land-holed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        holed_land().write(&dir).unwrap();
+        let land = Land::open(&dir, None, FAR).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let mesh = land.mesh.as_ref().unwrap();
+        let shared: [u32; STEPS] = std::array::from_fn(|step| {
+            let m = 64 >> step;
+            step_indices(m, |_, _| false).len() as u32
+        });
+        let counts = |at: [i32; 2]| {
+            let tile = mesh.tiles.iter().find(|t| t.at == at).unwrap();
+            let own = tile
+                .holed
+                .as_ref()
+                .map(|own| own.each_ref().map(|l| l.len() as u32));
+            (0..STEPS)
+                .map(|step| ground_indices(own.as_ref(), &shared, step))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(counts([1, 0]), [None; STEPS]);
+        assert_eq!(
+            counts([0, 0]),
+            shared.map(Some).to_vec(),
+            "the level tile is drawn at every step"
+        );
+    }
+
+    /// The same land written where `GM_HOLED_LAND` says, for a run of the client itself:
+    /// `gm-client --offline --headless --land $GM_HOLED_LAND --start 4096,4096,200,0 ..`
+    /// looks east at the tile that is all hole.
+    #[test]
+    #[ignore = "writes a land for a run of the client"]
+    fn write_the_land_with_a_tile_that_is_all_hole() {
+        let dir = std::path::PathBuf::from(std::env::var("GM_HOLED_LAND").expect("GM_HOLED_LAND"));
+        let _ = std::fs::remove_dir_all(&dir);
+        holed_land().write(&dir).unwrap();
+    }
+
+    /// Review RV1, finding 6: a step's corners and skirts are named by a u16, so a grid of
+    /// more than 253 cells a side is refused with a sentence, not drawn wrong.
+    #[test]
+    fn a_grid_finer_than_its_corners_can_be_named_is_refused() {
+        let corners = |n: u32| (n + 1) * (n + 1) + 4 * (n + 1);
+        assert!(corners(MAX_CELLS) <= 65_536 && corners(MAX_CELLS + 1) > 65_536);
+        let indices = step_indices(MAX_CELLS, |_, _| false);
+        assert_eq!(
+            indices.iter().map(|&v| v as u32).max(),
+            Some(corners(MAX_CELLS) - 1)
+        );
+        let dir = std::env::temp_dir().join(format!("gm-client-land-fine-{}", std::process::id()));
+        for (cells, refused) in [(MAX_CELLS, false), (MAX_CELLS + 1, true)] {
+            let _ = std::fs::remove_dir_all(&dir);
+            gm_land::Source {
+                side: cells * 4,
+                spacing: 4,
+                tiles: vec![(
+                    Tile::flat([0, 0], cells * 4, 4, 0).unwrap(),
+                    TileData::default(),
+                )],
+                places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"8 8 200\"\n}\n"
+                    .into(),
+                ..Default::default()
+            }
+            .write(&dir)
+            .unwrap();
+            let opened = Land::open(&dir, None, FAR);
+            assert_eq!(opened.is_err(), refused, "{cells} cells");
+            if refused {
+                let said = opened.err().unwrap().to_string();
+                assert!(said.contains("253 at most"), "{said}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review RV1, finding 5: a land whose lake's outline is the square of two thousand
+    /// million units each way (gm-land writes it, reads it and answers for it) is opened,
+    /// its water cut to the tiles held, and nothing panics.
+    #[test]
+    fn a_land_whose_water_reaches_to_the_ends_of_i32_is_opened() {
+        let far = 2_000_000_000;
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-wide-water-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: [[0, 0], [1, 0]]
+                .map(|at| (Tile::flat(at, 1024, 128, 400).unwrap(), TileData::default()))
+                .to_vec(),
+            waters: vec![gm_land::regions::Water {
+                key: "lake".into(),
+                level: 200 * 4,
+                outline: vec![[-far, -far], [far, -far], [far, far], [-far, far]],
+            }],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 512 300\"\n}\n"
+                .into(),
+            ..Default::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        // Each tile's square is two triangles' parts at the lake's level.
+        assert!(land.opened.water_triangles >= 2, "{:?}", land.opened);
+        assert!(land.world.water_at(10.0, 10.0).is_some());
     }
 }

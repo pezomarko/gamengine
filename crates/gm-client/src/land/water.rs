@@ -25,8 +25,12 @@ const FEET: [f64; 5] = [BEYOND, 64.0, 128.0, 256.0, 512.0];
 
 type P = [i64; 2];
 
-fn cross(a: P, b: P, c: P) -> i64 {
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+/// Twice the signed area of `a b c`. In i128: a corner is any i32, and a product of two
+/// differences of them passes an i64 (review RV1, finding 5: an outline at the ends of i32
+/// panicked a debug client and was cut inside out by a release one).
+fn cross(a: P, b: P, c: P) -> i128 {
+    let w = |v: i64| i128::from(v);
+    w(b[0] - a[0]) * w(c[1] - a[1]) - w(b[1] - a[1]) * w(c[0] - a[0])
 }
 
 /// An outline's corners, each once, turning counter-clockwise.
@@ -39,10 +43,10 @@ fn ring(outline: &[[i32; 2]]) -> Vec<P> {
     while v.len() > 1 && v.first() == v.last() {
         v.pop();
     }
-    let twice: i64 = (0..v.len())
+    let twice: i128 = (0..v.len())
         .map(|k| {
             let (a, b) = (v[k], v[(k + 1) % v.len()]);
-            a[0] * b[1] - b[0] * a[1]
+            i128::from(a[0]) * i128::from(b[1]) - i128::from(b[0]) * i128::from(a[1])
         })
         .sum();
     if twice < 0 {
@@ -268,7 +272,7 @@ mod tests {
 
     fn area2(t: &[[i32; 2]; 3]) -> i64 {
         let p = t.map(|p| [i64::from(p[0]), i64::from(p[1])]);
-        cross(p[0], p[1], p[2])
+        cross(p[0], p[1], p[2]) as i64
     }
 
     fn outline_area2(o: &[[i32; 2]]) -> i64 {
@@ -344,6 +348,29 @@ mod tests {
         // Fewer than three corners, or all on one line: nothing.
         assert!(triangles(&[[0, 0], [5, 5]]).is_empty());
         assert!(triangles(&[[0, 0], [5, 5], [9, 9]]).is_empty());
+    }
+
+    /// Review RV1, finding 5: an outline at the ends of i32 is two triangles of its own
+    /// area, turned the outline's way.
+    #[test]
+    fn an_outline_at_the_ends_of_i32_is_cut_into_its_two_triangles() {
+        let far = 2_000_000_000;
+        let tris = triangles(&[[-far, -far], [far, -far], [far, far], [-far, far]]);
+        let area2: i128 = tris
+            .iter()
+            .map(|t| {
+                cross(
+                    t[0].map(i64::from),
+                    t[1].map(i64::from),
+                    t[2].map(i64::from),
+                )
+            })
+            .sum();
+        assert_eq!(
+            (tris.len(), area2),
+            (2, 2 * 4_000_000_000i128 * 4_000_000_000i128),
+            "{tris:?}"
+        );
     }
 
     #[test]

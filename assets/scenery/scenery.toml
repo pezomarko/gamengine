@@ -1780,3 +1780,90 @@ mins = [-45, -45, 0]
 maxs = [45, 47, 214]
 blocks = false
 boxes = []
+
+[dungeon_front]
+source = ["mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Dungeon's door at the Old Quarry (W10 5.6) over its front's boxes (two piers of 160 by 128 units either side of an opening of 128, and the block over it): the origin the front's middle at its foot, its face on +Y (placed at yaw 180, to the quarry's floor); at scale 2 the sill is 32 units over the origin and the front's top 288 over the sill, its crown 50 more; the opening is left open onto the land's dark mouth, which stays drawn; stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 298
+texture = 512
+bytes = 122656
+etc_bytes = 112262
+cutout = false
+mins = [-117, -32, 0]
+maxs = [117, 38, 185]
+blocks = false
+boxes = []
+
+[mill_bridge]
+source = ["mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor"]
+licence = "CC0-1.0"
+place = "the mill bridge (W10 5.7) over its deck of 633 by 166 units and its two parapets: +X along the deck, the origin the deck's middle 96 units under its top at scale 2, so that its paving is the deck's walked top and its parapets 35 units over it; a flat arch of 448 units under the deck, springing 77 units under its top, its abutments 96 down into the banks; stored at half size, so placed at 2; collision is the land's deck and parapets"
+hero = true
+triangles = 202
+texture = 512
+bytes = 123554
+etc_bytes = 117660
+cutout = false
+mins = [-160, -44, 0]
+maxs = [160, 44, 66]
+blocks = false
+boxes = []
+
+[range_butt]
+source = ["fp:T_Trim_Props_BaseColor", "mv:T_Plaster_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Training Yard's butt (W10 5.3) over its box of 448 by 80 units: straw bales across its face on +Y (placed at yaw 180, to the targets), earth and turf over and behind them, posts at its ends; its top 80 units over the ground and its foot 32 under it (the origin); collision is the land's box"
+triangles = 396
+texture = 256
+bytes = 40206
+etc_bytes = 38059
+cutout = false
+mins = [-227, -40, 0]
+maxs = [227, 40, 117]
+blocks = false
+boxes = []
+
+[crate_stack]
+source = ["mv:Prop_Crate"]
+licence = "CC0-1.0"
+place = "the crouch course's crates in the Training Yard (W10 5.3) over their box of 96 by 96 units: four crates in a block whose top is the box's (52 units over the ground: a crouched jump lands on it), its foot 8 under the ground (the origin); collision is the land's box"
+triangles = 920
+texture = 256
+bytes = 48900
+etc_bytes = 46711
+cutout = false
+mins = [-48, -48, 0]
+maxs = [48, 48, 60]
+blocks = false
+boxes = []
+
+[street_arch]
+source = ["mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the arch over the heart's street (W10 5.3) over its boxes: two piers of 128 by 96 units either side of an opening of 256, and the beam over it; the origin the opening's middle, +X along the arch, the same from both sides; at scale 2 the floor is 32 units over the origin, the arch springs 112 over the floor and its crown is the beam's underside, 160, the coping 224; stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 202
+texture = 512
+bytes = 122937
+etc_bytes = 112660
+cutout = false
+mins = [-132, -28, 0]
+maxs = [132, 28, 149]
+blocks = false
+boxes = []
+
+[porter_lodge]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Plaster_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the porter's lodge inside the monastery's wall west of the gate (W10 5.9) over its box of 256 by 160 units: pale plaster on field stone under slate, its door on +Y (the court) at the end nearer the gate; its floor 19 units over the origin, its eaves 96 and its ridge 176 over the floor; at its own size (placed at 1); collision is the land's box"
+triangles = 468
+texture = 256
+bytes = 43390
+etc_bytes = 41978
+cutout = false
+mins = [-140, -95, 0]
+maxs = [140, 95, 218]
+blocks = false
+boxes = []
