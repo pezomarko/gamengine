@@ -92,10 +92,11 @@ sleep 1
 @rpg hold S 1.2
 key F
 sleep 1
-@action hold X 9
-@fps sleep 9
-# (With a bow the fight has taken 54 s and more: the squad's blows are most of it.)
-@rpg sleep 18
+# (Until he has fallen, however long the squad takes: most of the blows are theirs. It was a
+# number of seconds until 2026-12-26, and the card was given up on with him at 10 of 160.)
+@action press X
+wait stance "Shield-bearer" dead 120
+@action release X
 
 step the card
 wait screen result
