@@ -28,12 +28,27 @@ pub struct Order {
     needs: Option<String>,
 }
 
+/// A fixture's state as the zone said it.
+pub(crate) fn now(wire: &control::FixtureNow) -> gm_core::fixture::Now {
+    gm_core::fixture::Now {
+        state: wire.state,
+        since: wire.since,
+        over: wire.over,
+        ease: wire.ease,
+    }
+}
+
 impl Order {
     pub fn needs(&self) -> Option<&str> {
         self.needs.as_deref()
     }
 
     pub fn of(world: &Bsp, map: &str, pack: &ContentPack, journey: &Journey) -> Order {
+        // A map with doors shuts no room to one body (START.md 5, "Doors"): its doors are
+        // everybody's, nothing comes back, and a missed stage is made up in another raid.
+        if !world.fixtures().is_empty() {
+            return Order::default();
+        }
         let rooms = world.rooms(pack, map);
         let shut = gm_bsp::shut_rooms(&rooms, pack, &journey.passed, journey.bound);
         let shut: Vec<&gm_bsp::Room> = shut.iter().map(|(i, _)| &rooms[*i]).collect();
@@ -400,6 +415,8 @@ impl Raid {
                 },
             })
             .collect();
+        // A room's chest when it is ready, then the door the raid holds the key of.
+        raider.errand = gm_ai::raider::errand(client.fixtures(), client.zone_tick());
         let (input, request) = raider.think(&senses, &mates);
         if client.tick.is_multiple_of(client.rate.hz()) {
             tracing::debug!(
@@ -427,6 +444,9 @@ impl Raid {
                 },
             },
             Request::Wash => FromClient::Shrine,
+            Request::Use(fixture) => FromClient::Use {
+                fixture: fixture as u8,
+            },
         });
         (input, control)
     }

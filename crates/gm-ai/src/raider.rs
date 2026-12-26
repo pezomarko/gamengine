@@ -81,11 +81,19 @@ pub enum Request {
 pub struct Errand {
     pub stand: Vec3,
     pub fixture: usize,
+    /// A door (a chest otherwise).
+    pub door: bool,
+    /// `E` would be taken now: a chest is ready; the raid holds a door's key (the lid that
+    /// showed it is up).
+    pub ready: bool,
 }
 
-/// How near its standing place a raider presses, and how often it presses again.
+/// How near its standing place a raider presses, and how often it presses again: at a
+/// chest soon; at a door after as long as a player waits for a mate who is not at it (the
+/// zone refuses the first press then and names him, and the second goes on without him).
 const ERRAND_REACH: f32 = 24.0;
 const ERRAND_EVERY_MS: u32 = 700;
+pub const DOOR_AGAIN_MS: u32 = 8_000;
 
 /// The errand the fixtures of a map set a raider at `tick`: of the first door that is still
 /// shut, in the map's order, the chest that holds its key once that is ready, then the door
@@ -98,9 +106,7 @@ pub fn errand(fixtures: &gm_core::fixture::Fixtures, tick: Tick) -> Option<Erran
         fixtures.is(*i) == Some(FixtureIs::Door) && fixtures.state(*i) == Some(door::SHUT)
     };
     let first = (0..fixtures.len()).find(shut)?;
-    // (A door whose chest's lid is still on its way is the errand already: the press is
-    // refused until the lid is up, and asked again.)
-    let _ = tick;
+    // (A door whose chest's lid is still on its way is the errand already, and not ready.)
     let fixture = match fixtures.opened_by(first).map(|c| (c, fixtures.state(c))) {
         Some((chest, Some(chest::READY))) => chest,
         Some((_, Some(chest::OPEN))) | None => first,
@@ -111,8 +117,13 @@ pub fn errand(fixtures: &gm_core::fixture::Fixtures, tick: Tick) -> Option<Erran
         Some(FixtureIs::Door) => Vec3::new(-40.0, 0.0, 0.0),
         _ => Vec3::new(44.0, 0.0, 0.0),
     };
-    let stand = fixtures.placed()[fixture].to_map(before);
-    Some(Errand { stand, fixture })
+    let door = fixture == first;
+    Some(Errand {
+        stand: fixtures.placed()[fixture].to_map(before),
+        fixture,
+        door,
+        ready: !door || fixtures.key_held(first, tick),
+    })
 }
 
 /// A companion as its commander knows it (the zone's `Squad` message).
@@ -234,7 +245,7 @@ pub struct Raider {
     /// What the map's fixtures set it to do before it goes on, as whoever drives it reads
     /// them each frame ([`errand`]); and when it pressed last.
     pub errand: Option<Errand>,
-    pressed_at: Option<Tick>,
+    pressed_at: Option<(Tick, usize)>,
     /// Where it was a frame ago.
     was: Option<Vec3>,
     /// It has just been turned back to a room (`turn_to`): what that stage lacks may be the
@@ -301,13 +312,17 @@ impl Raider {
         if (feet - errand.stand).truncate().length() >= ERRAND_REACH {
             return (self.fighter.go(s, errand.stand, ERRAND_REACH * 0.5).0, None);
         }
-        let every = (ERRAND_EVERY_MS * s.hz / 1000) as i32;
-        let due = self
-            .pressed_at
-            .is_none_or(|at| gm_core::sim::tick_delta(s.tick, at) >= every);
+        let every = match errand.door {
+            true => DOOR_AGAIN_MS,
+            false => ERRAND_EVERY_MS,
+        };
+        let every = (every * s.hz / 1000) as i32;
+        let due = self.pressed_at.is_none_or(|(at, fixture)| {
+            fixture != errand.fixture || gm_core::sim::tick_delta(s.tick, at) >= every
+        });
         let still = s.me.mv.velocity.truncate().length() <= 10.0;
-        let ask = (due && still).then(|| {
-            self.pressed_at = Some(s.tick);
+        let ask = (errand.ready && due && still).then(|| {
+            self.pressed_at = Some((s.tick, errand.fixture));
             Request::Use(errand.fixture)
         });
         (self.fighter.idle(s, None), ask)
