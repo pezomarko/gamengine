@@ -173,20 +173,42 @@ pub struct Fall {
 /// The land's water, cut once.
 pub struct Wet {
     pub bodies: Vec<Body>,
-    /// The falls, by the tile their middle stands on.
+    /// The falls, by the tile their middle stands on: all of them (`of`, for a test), or
+    /// none, to be found a tile at a time (`bodies_of`, `falls_in`).
+    #[cfg(test)]
     pub falls: HashMap<[i32; 2], Vec<Fall>>,
+    /// Each body's outline turning left about its inside, and its edges by the tile their
+    /// middle stands on (the body, the edge).
+    rings: Vec<Vec<P>>,
+    edges: HashMap<[i32; 2], Vec<(usize, usize)>>,
 }
 
 impl Wet {
     /// The bodies of `waters` in the paints of `palette` (a body's own, `bo_<key>` up to
     /// the key's first dot, else `bo_water`), and their falls: `ground` gives the land's
     /// height at a point where a tile that holds it is held; `side` is a tile's.
+    #[cfg(test)]
     pub fn of(
         waters: &[Water],
         palette: &[(String, [u8; 3])],
         side: u32,
         ground: impl Fn(f64, f64) -> Option<f32>,
     ) -> Wet {
+        let mut wet = Wet::bodies_of(waters, palette, side);
+        let tiles: Vec<[i32; 2]> = wet.edges.keys().copied().collect();
+        for at in tiles {
+            let falls = wet.falls_in(waters, at, &ground);
+            if !falls.is_empty() {
+                wet.falls.insert(at, falls);
+            }
+        }
+        wet
+    }
+
+    /// The bodies alone, cut once, and where their edges are: their falls are found a tile
+    /// at a time (`falls_in`), by the ground about that tile (WORLD.md 8: the land held by
+    /// the eye holds no ground far from it).
+    pub fn bodies_of(waters: &[Water], palette: &[(String, [u8; 3])], side: u32) -> Wet {
         let paint_of = |key: &str| {
             let stem = key.split('.').next().unwrap_or(key);
             let named = |name: &str| palette.iter().find(|(k, _)| k == name).map(|(_, c)| *c);
@@ -209,60 +231,85 @@ impl Wet {
                 }
             })
             .collect();
-        // A fall under every edge that stands over lower ground with a lower body's
-        // water beyond it: down to that body's level.
-        let mut falls: HashMap<[i32; 2], Vec<Fall>> = HashMap::new();
-        for (k, w) in waters.iter().enumerate() {
-            let v = ring(&w.outline);
-            let level = bodies[k].level;
+        let rings: Vec<Vec<P>> = waters.iter().map(|w| ring(&w.outline)).collect();
+        let mut edges: HashMap<[i32; 2], Vec<(usize, usize)>> = HashMap::new();
+        for (k, v) in rings.iter().enumerate() {
             for e in 0..v.len() {
                 let (p, q) = (v[e], v[(e + 1) % v.len()]);
-                let (dx, dy) = ((q[0] - p[0]) as f64, (q[1] - p[1]) as f64);
-                let length = dx.hypot(dy);
-                if length == 0.0 {
-                    continue;
-                }
-                // The outline turns left about its inside: outside is to the right.
                 let mid = [(p[0] + q[0]) as f64 * 0.5, (p[1] + q[1]) as f64 * 0.5];
-                let out = |d: f64| [mid[0] + dy / length * d, mid[1] - dx / length * d];
-                let over = out(BEYOND);
-                if ground(over[0], over[1]).is_none_or(|g| g >= level) {
-                    continue;
-                }
-                // The water it falls into: the highest lower body that holds a point
-                // beyond the edge and stands over the ground there. (The sea's outline
-                // holds all the land: under a shore it is no water.)
-                let foot = FEET.iter().find_map(|&d| {
-                    let at = out(d);
-                    let bed = ground(at[0], at[1])?;
-                    waters
-                        .iter()
-                        .enumerate()
-                        .filter(|&(j, other)| {
-                            j != k
-                                && bodies[j].level < level
-                                && bodies[j].level > bed
-                                && (0..2).all(|a| {
-                                    at[a] >= f64::from(bodies[j].low[a])
-                                        && at[a] <= f64::from(bodies[j].high[a])
-                                })
-                                && inside(&other.outline, at[0] as f32, at[1] as f32)
-                        })
-                        .map(|(j, _)| bodies[j].level)
-                        .reduce(f32::max)
-                });
-                let Some(foot) = foot else { continue };
-                let tile = [0, 1].map(|a| (mid[a] / f64::from(side)).floor() as i32);
-                falls.entry(tile).or_default().push(Fall {
-                    a: [p[0] as f32, p[1] as f32],
-                    b: [q[0] as f32, q[1] as f32],
-                    top: level,
-                    foot,
-                    paint: bodies[k].paint,
-                });
+                let tile = [0, 1].map(|a| (mid[a] / f64::from(side.max(1))).floor() as i32);
+                edges.entry(tile).or_default().push((k, e));
             }
         }
-        Wet { bodies, falls }
+        Wet {
+            bodies,
+            #[cfg(test)]
+            falls: HashMap::new(),
+            rings,
+            edges,
+        }
+    }
+
+    /// The falls whose edge's middle stands on tile `at`: a fall under every edge that
+    /// stands over lower ground with a lower body's water beyond it, down to that body's
+    /// level. `ground` is asked no further than 512 units from such a middle, within the
+    /// tiles about `at`.
+    pub fn falls_in(
+        &self,
+        waters: &[Water],
+        at: [i32; 2],
+        ground: impl Fn(f64, f64) -> Option<f32>,
+    ) -> Vec<Fall> {
+        let mut falls = Vec::new();
+        for &(k, e) in self.edges.get(&at).into_iter().flatten() {
+            let v = &self.rings[k];
+            let level = self.bodies[k].level;
+            let (p, q) = (v[e], v[(e + 1) % v.len()]);
+            let (dx, dy) = ((q[0] - p[0]) as f64, (q[1] - p[1]) as f64);
+            let length = dx.hypot(dy);
+            if length == 0.0 {
+                continue;
+            }
+            // The outline turns left about its inside: outside is to the right.
+            let mid = [(p[0] + q[0]) as f64 * 0.5, (p[1] + q[1]) as f64 * 0.5];
+            let out = |d: f64| [mid[0] + dy / length * d, mid[1] - dx / length * d];
+            let over = out(BEYOND);
+            if ground(over[0], over[1]).is_none_or(|g| g >= level) {
+                continue;
+            }
+            // The water it falls into: the highest lower body that holds a point
+            // beyond the edge and stands over the ground there. (The sea's outline
+            // holds all the land: under a shore it is no water.)
+            let bodies = &self.bodies;
+            let foot = FEET.iter().find_map(|&d| {
+                let at = out(d);
+                let bed = ground(at[0], at[1])?;
+                waters
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, other)| {
+                        j != k
+                            && bodies[j].level < level
+                            && bodies[j].level > bed
+                            && (0..2).all(|a| {
+                                at[a] >= f64::from(bodies[j].low[a])
+                                    && at[a] <= f64::from(bodies[j].high[a])
+                            })
+                            && inside(&other.outline, at[0] as f32, at[1] as f32)
+                    })
+                    .map(|(j, _)| bodies[j].level)
+                    .reduce(f32::max)
+            });
+            let Some(foot) = foot else { continue };
+            falls.push(Fall {
+                a: [p[0] as f32, p[1] as f32],
+                b: [q[0] as f32, q[1] as f32],
+                top: level,
+                foot,
+                paint: bodies[k].paint,
+            });
+        }
+        falls
     }
 }
 

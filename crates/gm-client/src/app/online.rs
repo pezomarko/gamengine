@@ -1603,12 +1603,13 @@ impl App {
                 }
                 None => match crate::land::Land::named(&self.opts.lands_dir, &map) {
                     // A land of that name (WORLD.md 8): the zone runs on it, if it is the
-                    // zone's. It is opened whole, here, before the zone's first frame.
+                    // zone's. It is opened here, before the zone's first frame, and held
+                    // about the body once the zone places it.
                     Some(dir) => {
                         let cpu = self.active.as_ref().map_or(self.opts.software, |a| {
                             a.gpu.info.device_type == wgpu::DeviceType::Cpu
                         });
-                        match crate::land::Land::open_whole(&dir, map_hash, &self.opts, cpu) {
+                        match crate::land::Land::open_zone(&dir, map_hash, &self.opts, cpu) {
                             Ok(land) => {
                                 log::info!("zone runs the land {map}; opened {}", dir.display());
                                 self.world.pending_land = Some(land);

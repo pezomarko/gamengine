@@ -266,6 +266,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         } else {
             sim.yaw += 20.0 * dt;
         }
+        // The land about the body (WORLD.md 8, the land held by the eye).
+        if let (Some(land), Some(drawn)) = (&mut land, &mut renderer.land) {
+            let mut shown = crate::land::OnGpu { drawn, gpu: &gpu };
+            land.tend(&mut shown, sim.origin(), dt);
+        }
         let mut eye = sim.eye();
         let mut bodies: Vec<crate::avatars::Body> = Vec::new();
         boxes.clear();
@@ -609,6 +614,10 @@ impl Walk {
                     break;
                 }
                 let frame_start = Instant::now();
+                if let Some(drawn) = &mut renderer.land {
+                    let mut shown = crate::land::OnGpu { drawn, gpu };
+                    land.tend(&mut shown, at, dt);
+                }
                 sim.yaw = to.y.atan2(to.x).to_degrees();
                 let input = MoveInput {
                     yaw: sim.yaw,
@@ -662,6 +671,9 @@ impl Walk {
             end.z,
             gpu.info.name
         );
+        if let Some(drawn) = &renderer.land {
+            println!("{}", land.bench_line(drawn));
+        }
         let mut longest: Vec<&(f32, [f32; 2])> = times.iter().collect();
         longest.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (k, (ms, at)) in longest.iter().take(8).enumerate() {

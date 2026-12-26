@@ -2,10 +2,10 @@
 //! ground and the solids standing on it drawn under the eye's zone's sky and fog, and the
 //! world a body walks on. `--land DIR` in place of `--map`; a browser build holds none of it.
 //!
-//! - **What is read**: every tile, once, at the start, for the world a body walks on;
-//!   those whose squares lie within the far plane of the start are meshed and drawn
-//!   (WORLD.md 8: loading by the eye's place is a package of its own). A zone's land is
-//!   meshed whole.
+//! - **What is held** (`stream`, WORLD.md 8, "The land held by the eye"): the tiles about
+//!   the body, read and meshed on threads of their own and taken in by the frame within a
+//!   budget, at every step near the eye and at the coarsest alone further off, let go
+//!   behind it; the world a body walks on holds the tiles within 12,288 units of it.
 //! - **The ground** is a mesh a tile, at four steps: every node, every second, fourth and
 //!   eighth, each step with vertices of its own (the mean flat colour of the cells about a
 //!   node, the normals of the coarse surface) and an index buffer all tiles share. A step
@@ -39,12 +39,13 @@ use glam::{DMat4, DVec3, DVec4, Mat4, Vec3};
 use gm_bsp::{Bsp, Entity};
 use gm_land::file::{Look, TileData};
 use gm_land::regions::{distance, inside};
-use gm_land::{LandDir, LandWorld, Parts, Solid, Tile};
+use gm_land::{LandDir, LandWorld, Solid, Tile};
 
 use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
 use crate::world::WorldMesh;
 
+pub mod stream;
 mod trees;
 mod water;
 mod wear;
@@ -483,7 +484,7 @@ fn shown_runs(
 }
 
 /// One tile's meshes, before they are on the GPU.
-struct TileMesh {
+pub struct TileMesh {
     at: [i32; 2],
     instance: TileInstance,
     /// The lowest and the highest its ground reaches, its skirts with it.
@@ -561,17 +562,21 @@ pub struct Land {
     pub airs: Airs,
     pub mesh: Option<Mesh>,
     pub opened: Opened,
+    /// Its tiles coming and going about the eye (`tend`).
+    pub stream: stream::Stream,
 }
 
 impl Land {
-    /// The land in `dir`: its world whole, and its meshes as far as `far` units about
-    /// where the body starts: at `start`, else at the land's first spawn.
+    /// The land in `dir` as far as `far` units about where the body starts: at `start`,
+    /// else at the land's first spawn; every step of every tile.
+    #[cfg(test)]
     pub fn open(dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
         Land::open_ring(dir, start, far, far)
     }
 
     /// The same, the tiles past `detail` units of the start meshed at their coarsest step
-    /// alone: the last ring, which is drawn at no other (WORLD.md 8).
+    /// alone.
+    #[cfg(test)]
     pub fn open_ring(
         dir: &Path,
         start: Option<[f32; 4]>,
@@ -579,19 +584,32 @@ impl Land {
         far: f32,
     ) -> Result<Land, Error> {
         let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
-        Land::read(&land, dir, start, (detail, far))
+        Land::read(land, dir, start, (detail, far))
     }
 
-    /// The tiles of `land` (the directory `dir`, its manifest read) read and the world
-    /// made of them all; those whose squares come within `far` units of where the body
-    /// starts meshed, at their coarsest step alone past `detail`.
+    /// A frame's share of holding the land about the eye (WORLD.md 8; `stream::Stream::tend`):
+    /// the body stands at `body`, `dt` seconds after the last frame. What `shown` (the
+    /// frame's tiles) takes in or lets go is done here, and the world a body walks on is
+    /// made again about the body when it has moved far enough in it.
+    pub fn tend(&mut self, shown: &mut impl stream::Shown, body: Vec3, dt: f32) {
+        if let Some(world) = self.stream.tend(shown, body, dt) {
+            self.world = world;
+        }
+        self.opened.tiles = self.stream.held().0;
+    }
+
+    /// The land of `land` (the directory `dir`, its manifest read) about where the body
+    /// starts (WORLD.md 8, the land held by the eye): the tiles whose squares come within
+    /// `far` units of it read and meshed before the first frame, at every step within
+    /// `fine` units and at their coarsest alone past it, and the world a body walks on made
+    /// of the tiles about it (`stream::Reach::collider`); the rest comes and goes as the
+    /// eye moves (`Land::tend`).
     fn read(
-        land: &LandDir,
+        land: LandDir,
         dir: &Path,
         start: Option<[f32; 4]>,
-        (detail, far): (f32, f32),
+        (fine, far): (f32, f32),
     ) -> Result<Land, Error> {
-        let began = web_time::Instant::now();
         if land.manifest.side / land.manifest.spacing.max(1) > MAX_CELLS {
             return Err(format!(
                 "--land {}: a tile of {} cells a side cannot be drawn ({MAX_CELLS} at most).",
@@ -608,95 +626,16 @@ impl Land {
             Some([x, y, ..]) => [x, y],
             None => gm_bsp::player_start_in(&places).map_or([0.0; 2], |(at, _)| [at.x, at.y]),
         };
-        // Every tile is read, for the world a body walks on: where the land ends is the
-        // land's to say and not the far plane's (WORLD.md 4). The tiles that are drawn are
-        // those whose squares come within the far plane of the start.
-        let side = land.manifest.side as f64;
-        let gap_of = |at: [i32; 2]| {
-            let gap = |a: usize| {
-                let low = at[a] as f64 * side;
-                (low - from[a] as f64)
-                    .max(from[a] as f64 - (low + side))
-                    .max(0.0)
-            };
-            gap(0).hypot(gap(1))
-        };
-        let within = |at: [i32; 2]| gap_of(at) <= far as f64;
-        let wanted: Vec<[i32; 2]> = land.manifest.tiles.iter().map(|t| t.at).collect();
-        if !wanted.iter().any(|&at| within(at)) {
+        let reach = stream::Reach::of(fine as f64, far as f64, land.manifest.side as f64);
+        let body = Vec3::new(from[0], from[1], 0.0);
+        let wanted = reach.wanted(&land.manifest, body, body);
+        if wanted.is_empty() {
             return Err(format!(
                 "--land {}: no tile of the land lies within {far} units of the start {from:?}",
                 dir.display()
             )
             .into());
         }
-        let threads = std::thread::available_parallelism()
-            .map_or(4, |n| n.get())
-            .min(16);
-        let share = wanted.len().div_ceil(threads).max(1);
-        let read: Result<Vec<Vec<(Tile, TileData)>>, gm_land::LandError> =
-            std::thread::scope(|scope| {
-                let jobs: Vec<_> = wanted
-                    .chunks(share)
-                    .map(|chunk| {
-                        scope.spawn(move || {
-                            chunk
-                                .iter()
-                                .map(|&at| land.tile(at).map(|r| (r.tile, r.data)))
-                                .collect::<Result<Vec<_>, _>>()
-                        })
-                    })
-                    .collect();
-                jobs.into_iter()
-                    .map(|j| j.join().expect("a tile's reader does not panic"))
-                    .collect()
-            });
-        let tiles: Vec<(Tile, TileData)> = read
-            .map_err(|e| format!("--land {}: {e}", dir.display()))?
-            .into_iter()
-            .flatten()
-            .collect();
-        let read_ms = began.elapsed().as_secs_f32() * 1000.0;
-
-        let meshing = web_time::Instant::now();
-        // What the land wears (CONTENT.md 16), by its name: its directory's.
-        let name = dir
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let wears =
-            wear::Wears::of_land(&name, &land.manifest.palette, crate::art::pack().as_deref());
-        let unseen = land.manifest.palette.iter().position(|p| p.key == "unseen");
-        let paints: Vec<(String, [u8; 3])> = land
-            .manifest
-            .palette
-            .iter()
-            .map(|p| (p.key.clone(), p.rgb))
-            .collect();
-        // (Where all of the land is drawn nothing is copied.)
-        let drawn: Vec<(Tile, TileData)> = if tiles.iter().all(|(t, _)| within(t.at())) {
-            Vec::new()
-        } else {
-            let near = tiles.iter().filter(|(t, _)| within(t.at()));
-            near.cloned().collect()
-        };
-        let drawn = if drawn.is_empty() { &tiles } else { &drawn };
-        let coarse: std::collections::HashSet<[i32; 2]> = drawn
-            .iter()
-            .map(|(t, _)| t.at())
-            .filter(|&at| gap_of(at) > detail as f64)
-            .collect();
-        let mut mesh = Mesh::build(
-            drawn,
-            wears,
-            unseen,
-            (&land.manifest.waters, &paints),
-            (threads, &coarse),
-        );
-        mesh.models = land.manifest.models.clone();
-        let mesh_ms = meshing.elapsed().as_secs_f32() * 1000.0;
-
-        let making = web_time::Instant::now();
         let pieces = land
             .manifest
             .pieces
@@ -704,39 +643,53 @@ impl Land {
             .map(|p| land.piece(&p.name))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        let mut making = Making::of(land, dir, pieces, places.clone());
+        // The tiles' pictures go to the GPU once (`Drawn::new`); meshing needs none.
+        let layers = std::mem::take(&mut making.wears.layers);
+        let hash = making.land.hash;
+        let tiles_of_land = making.land.manifest.tiles.len();
+        let mut stream = stream::Stream::new(making, reach);
+        let world = stream
+            .collider_about(body)
+            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        let world_ms = stream.took.world_ms;
+        let tiles = stream
+            .mesh_now(&wanted)
+            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        let making = stream.making();
+        let mut mesh = Mesh {
+            side: making.land.manifest.side,
+            spacing: making.land.manifest.spacing,
+            tiles,
+            models: making.land.manifest.models.clone(),
+            pack: None,
+            bands: None,
+            wears: {
+                let mut wears = making.wears.clone();
+                wears.layers = layers;
+                wears
+            },
+        };
+        mesh.tiles.sort_by_key(|m| (m.at[1], m.at[0]));
         let opened = Opened {
-            tiles: drawn.len(),
-            tiles_of_land: land.manifest.tiles.len(),
+            tiles: mesh.tiles.len(),
+            tiles_of_land,
             solids_drawn: mesh.solids_drawn(),
             water_triangles: mesh.tiles.iter().map(|t| t.water_triangles).sum(),
             falls: mesh.tiles.iter().map(|t| t.falls).sum(),
             trees: mesh.tiles.iter().map(|t| t.grove.instances.len()).sum(),
-            read_ms,
-            mesh_ms,
-            world_ms: 0.0,
+            read_ms: stream.took.read_ms,
+            mesh_ms: stream.took.mesh_ms,
+            world_ms,
             vertex_bytes: mesh.vertex_bytes(),
         };
-        let world = LandWorld::from_parts(Parts {
-            tiles,
-            pieces,
-            zones: land.manifest.zones.clone(),
-            waters: land.manifest.waters.clone(),
-            places: places.clone(),
-        })
-        .map_err(|e| format!("--land {}: {e}", dir.display()))?
-        // The world is told the tiles the land lists (WORLD.md 4): it holds them all
-        // today, and a world that one day holds fewer stops a body at the side of a tile
-        // that has not come, as at a wall, where it would walk off the land's end.
-        .with_listed(land.manifest.tiles.iter().map(|t| t.at));
-        let opened = Opened {
-            world_ms: making.elapsed().as_secs_f32() * 1000.0,
-            ..opened
-        };
         log::info!(
-            "land {}: {} of {} tiles within {far} units of the start are drawn (the world a body walks on holds them all), {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
+            "land {}: {} of {} tiles within {far} units of the start are held ({} at every step), the world a body walks on {} about it; {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
             dir.display(),
             opened.tiles,
             opened.tiles_of_land,
+            mesh.tiles.iter().filter(|t| !t.coarse).count(),
+            world.ground().tiles().len(),
             opened.solids_drawn,
             opened.water_triangles,
             opened.falls,
@@ -749,11 +702,12 @@ impl Land {
         Ok(Land {
             airs: Airs::of(world.zones()),
             world,
-            hash: land.hash,
+            hash,
             far,
             places,
             mesh: Some(mesh),
             opened,
+            stream,
         })
     }
 
@@ -766,15 +720,28 @@ impl Land {
         // The pack's index is read for what the land wears, from where the client reads
         // a map's tiles.
         crate::art::set_root(&crate::install_root().join(&opts.assets));
-        // (An adapter that is a CPU draws no ring: its tiles as far as it draws.)
-        let mut land = if cpu {
-            Land::open(dir, opts.start, detail)?
-        } else {
-            Land::open_ring(dir, opts.start, detail, Depth::of_world().far())?
-        };
+        let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        let (fine, held) = Land::reach_of(&land, detail, cpu);
+        let mut land = Land::read(land, dir, opts.start, (fine, held))?;
         land.far = Depth::of_world().far();
         land.dress(opts);
         Ok(land)
+    }
+
+    /// How far a land is held at every step and how far at all, units, drawn in detail to
+    /// `detail`: at every step as far as a frame of 1080 lines draws a finer step than the
+    /// coarsest (`Drawn::fine_to` follows the frame from its first on); at all on a GPU to
+    /// the far plane, the last ring, and on an adapter that is a CPU to `detail`, which
+    /// draws no ring (WORLD.md 8).
+    fn reach_of(land: &LandDir, detail: f32, cpu: bool) -> (f32, f32) {
+        let plane = detail * RING;
+        let held = if cpu { detail } else { plane };
+        let fine = fine_to(
+            land.manifest.spacing as f64,
+            pixels_at(1080),
+            CELL_PIXELS as f64,
+        );
+        ((fine as f32).min(detail), held)
     }
 
     /// Where the land a zone names is, if this machine has one of that name: the
@@ -785,13 +752,13 @@ impl Land {
         dir.join(gm_land::land::MANIFEST).is_file().then_some(dir)
     }
 
-    /// The land a zone runs on, whole (WORLD.md 5 and 8): every tile read and meshed,
-    /// wherever the zone puts the body, and drawn as far as the adapter draws a land
-    /// (`--land-far` in its place). `hash` is the zone's, from its `Welcome`: a directory
-    /// whose land is another is refused, with a sentence that names both, before a tile
-    /// is read. The world's depth is not touched here: the frame that takes the land
-    /// says it (`App::switch_land`).
-    pub fn open_whole(
+    /// The land a zone runs on (WORLD.md 5 and 8), held about the land's first spawn
+    /// until the zone places the body, when it is held about the body (an arrival,
+    /// `tend`), and drawn as far as the adapter draws a land (`--land-far` in its place).
+    /// `hash` is the zone's, from its `Welcome`: a directory whose land is another is
+    /// refused, with a sentence that names both, before a tile is read. The world's depth
+    /// is not touched here: the frame that takes the land says it (`App::switch_land`).
+    pub fn open_zone(
         dir: &Path,
         hash: u64,
         opts: &crate::Options,
@@ -808,12 +775,13 @@ impl Land {
             .into());
         }
         crate::art::set_root(&crate::install_root().join(&opts.assets));
-        let mut land = Land::read(&found, dir, None, (f32::INFINITY, f32::INFINITY))?;
-        land.far = opts
+        let detail = opts
             .land_far
             .unwrap_or(if cpu { FAR_CPU } else { FAR })
-            .max(crate::render::NEAR * 2.0)
-            * RING;
+            .max(crate::render::NEAR * 2.0);
+        let (fine, held) = Land::reach_of(&found, detail, cpu);
+        let mut land = Land::read(found, dir, None, (fine, held))?;
+        land.far = detail * RING;
         land.dress(opts);
         Ok(land)
     }
@@ -844,8 +812,17 @@ impl Land {
     pub fn bench_line(&self, drawn: &Drawn) -> String {
         let (o, s) = (&self.opened, &drawn.seen);
         let bands = drawn.tree_bands().unwrap_or((0.0, 0.0));
+        let (held, fine) = drawn.held();
+        let c = &self.stream.counts;
         format!(
-            "bench: land tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={}",
+            "bench: land held={held} held_fine={fine} world_tiles={} taken={} let_go={} coarsened={} worlds={} arrivals={} longest_take_ms={:.1} tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={}",
+            self.world.ground().tiles().len(),
+            c.taken,
+            c.let_go,
+            c.coarsened,
+            c.worlds,
+            c.arrivals,
+            c.longest_ms,
             o.tiles,
             o.tiles_of_land,
             o.solids_drawn,
@@ -1072,9 +1049,9 @@ struct Feet {
 impl Feet {
     const BLOCK: f64 = 2048.0;
 
-    fn of(tiles: &[(Tile, TileData)]) -> Feet {
+    fn of<'a>(tiles: impl Iterator<Item = &'a TileData>) -> Feet {
         let mut blocks: HashMap<[i64; 2], Vec<([f64; 2], u8)>> = HashMap::new();
-        for (_, data) in tiles {
+        for data in tiles {
             for (k, i) in data.instances.iter().enumerate() {
                 if data.within(k) == 0 {
                     continue;
@@ -1223,29 +1200,83 @@ fn to_byte(l: f32) -> u8 {
     (c * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
-impl Mesh {
-    fn build(
-        tiles: &[(Tile, TileData)],
-        wears: wear::Wears,
-        unseen: Option<usize>,
-        (waters, paints): (&[gm_land::regions::Water], &[(String, [u8; 3])]),
-        (threads, coarse): (usize, &std::collections::HashSet<[i32; 2]>),
-    ) -> Mesh {
-        let (side, spacing) = (tiles[0].0.side(), tiles[0].0.spacing());
+/// What meshing a tile and making the world ask of a land, made once when it is opened
+/// and shared with the threads that read and mesh its tiles (`stream`).
+struct Making {
+    land: LandDir,
+    /// The land's name (its directory's), for what a sentence says.
+    name: String,
+    wears: wear::Wears,
+    unseen: Option<usize>,
+    /// The water's bodies cut once; their falls are found a tile at a time.
+    wet: water::Wet,
+    /// The tiles the land lists, by row, then column: the first of them that carries a
+    /// solid draws it, whichever are held (the same tile whatever the eye has loaded).
+    listed: Vec<[i32; 2]>,
+    pieces: Vec<gm_land::Piece>,
+    places: Vec<Entity>,
+}
+
+impl Making {
+    fn of(land: LandDir, dir: &Path, pieces: Vec<gm_land::Piece>, places: Vec<Entity>) -> Making {
+        // What the land wears (CONTENT.md 16), by its name: its directory's.
+        let name = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let wears =
+            wear::Wears::of_land(&name, &land.manifest.palette, crate::art::pack().as_deref());
+        let unseen = land.manifest.palette.iter().position(|p| p.key == "unseen");
+        let paints: Vec<(String, [u8; 3])> = land
+            .manifest
+            .palette
+            .iter()
+            .map(|p| (p.key.clone(), p.rgb))
+            .collect();
+        let wet = water::Wet::bodies_of(&land.manifest.waters, &paints, land.manifest.side);
+        let mut listed: Vec<[i32; 2]> = land.manifest.tiles.iter().map(|t| t.at).collect();
+        listed.sort_by_key(|at| (at[1], at[0]));
+        Making {
+            land,
+            name,
+            wears,
+            unseen,
+            wet,
+            listed,
+            pieces,
+            places,
+        }
+    }
+
+    /// Whether the land lists the tile at `at`.
+    fn lists(&self, at: [i32; 2]) -> bool {
+        self.listed
+            .binary_search_by_key(&(at[1], at[0]), |h| (h[1], h[0]))
+            .is_ok()
+    }
+
+    /// The tile at `at` meshed, at its coarsest step alone where `coarse`: `around` holds
+    /// it and those of its eight neighbours the land has (a neighbour's heights, kinds,
+    /// feet and ground reach a few cells over its edge).
+    fn mesh(&self, at: [i32; 2], coarse: bool, around: &[&(Tile, TileData)]) -> Option<TileMesh> {
+        let (tile, data) = around
+            .iter()
+            .find(|t| t.0.at() == at)
+            .map(|t| (&t.0, &t.1))?;
+        let (side, spacing) = (tile.side(), tile.spacing());
         let heights = Heights {
             cells: (side / spacing) as i64,
-            tiles: tiles.iter().map(|(t, _)| (t.at(), t)).collect(),
+            tiles: around.iter().map(|(t, _)| (t.at(), t)).collect(),
         };
-        let feet = Feet::of(tiles);
         let kinds = Kinds {
             cells: (side / spacing) as i64,
-            tiles: tiles
+            tiles: around
                 .iter()
                 .map(|(t, d)| (t.at(), d.kinds.as_slice()))
                 .collect(),
         };
-        // The water, cut once: its falls ask the ground of the tiles held.
-        let wet = water::Wet::of(waters, paints, side, |x, y| {
+        let feet = Feet::of(around.iter().map(|(_, d)| d));
+        let falls = self.wet.falls_in(&self.land.manifest.waters, at, |x, y| {
             let at = [x, y].map(|v| (v / side as f64).floor());
             let tile = heights.tiles.get(&[at[0] as i32, at[1] as i32])?;
             tile.height_at(
@@ -1253,46 +1284,18 @@ impl Mesh {
                 (y - at[1] * side as f64) as f32,
             )
         });
-        let held: Vec<[i32; 2]> = {
-            let mut held: Vec<[i32; 2]> = tiles.iter().map(|(t, _)| t.at()).collect();
-            held.sort_by_key(|at| (at[1], at[0]));
-            held
-        };
-        let share = tiles.len().div_ceil(threads.max(1)).max(1);
-        let mut meshes: Vec<TileMesh> = std::thread::scope(|scope| {
-            let jobs: Vec<_> = tiles
-                .chunks(share)
-                .map(|chunk| {
-                    let (heights, kinds, held, wet, wears, feet) =
-                        (&heights, &kinds, &held, &wet, &wears, &feet);
-                    scope.spawn(move || {
-                        chunk
-                            .iter()
-                            .map(|(tile, data)| {
-                                let around = (heights, kinds, held.as_slice(), feet);
-                                let coarse = coarse.contains(&tile.at());
-                                TileMesh::build(tile, data, around, (wears, coarse), unseen, wet)
-                            })
-                            .collect::<Vec<_>>()
-                    })
-                })
-                .collect();
-            jobs.into_iter()
-                .flat_map(|j| j.join().expect("a tile's mesh does not panic"))
-                .collect()
-        });
-        meshes.sort_by_key(|m| (m.at[1], m.at[0]));
-        Mesh {
-            side,
-            spacing,
-            tiles: meshes,
-            models: Vec::new(),
-            pack: None,
-            bands: None,
-            wears,
-        }
+        Some(TileMesh::build(
+            tile,
+            data,
+            (&heights, &kinds, &self.listed, &feet),
+            (&self.wears, coarse),
+            self.unseen,
+            (&self.wet.bodies, &falls),
+        ))
     }
+}
 
+impl Mesh {
     fn vertex_bytes(&self) -> usize {
         self.tiles
             .iter()
@@ -1313,10 +1316,10 @@ impl TileMesh {
     fn build(
         tile: &Tile,
         data: &TileData,
-        (heights, kinds, held, feet): (&Heights<'_>, &Kinds<'_>, &[[i32; 2]], &Feet),
+        (heights, kinds, listed, feet): (&Heights<'_>, &Kinds<'_>, &[[i32; 2]], &Feet),
         (wears, coarse): (&wear::Wears, bool),
         unseen: Option<usize>,
-        wet: &water::Wet,
+        (bodies, falls): (&[water::Body], &[water::Fall]),
     ) -> TileMesh {
         let n = tile.cells();
         let [cx, cy] = tile.corner();
@@ -1512,7 +1515,7 @@ impl TileMesh {
             }
         }
 
-        // The solids this tile draws: those no tile held before it carries.
+        // The solids this tile draws: those no tile the land lists before it carries.
         let side = tile.side();
         let mut solids = Vec::new();
         let mut solid_indices = Vec::new();
@@ -1526,7 +1529,7 @@ impl TileMesh {
             if look.is_some_and(|l| Some(l.walls as usize) == unseen) {
                 continue;
             }
-            if first_to_carry(solid, held, side) != Some(tile.at()) {
+            if first_to_carry(solid, listed, side) != Some(tile.at()) {
                 continue;
             }
             let beyond = data.beyond(index);
@@ -1655,7 +1658,7 @@ impl TileMesh {
             [cx as f64, cy as f64],
             [(cx + side as i64) as f64, (cy + side as i64) as f64],
         );
-        for body in &wet.bodies {
+        for body in bodies {
             let apart = (0..2).any(|a| {
                 f64::from(body.low[a]) >= square.1[a] || f64::from(body.high[a]) <= square.0[a]
             });
@@ -1684,7 +1687,7 @@ impl TileMesh {
                 flat(&corners, [0, 0, 127, 0], body.paint);
             }
         }
-        for fall in wet.falls.get(&tile.at()).into_iter().flatten() {
+        for fall in falls {
             let (a, b) = (
                 [fall.a[0] - cx as f32, fall.a[1] - cy as f32],
                 [fall.b[0] - cx as f32, fall.b[1] - cy as f32],
@@ -1738,7 +1741,7 @@ impl TileMesh {
             solid_bounds: bounds,
             solids_made,
             water_triangles,
-            falls: wet.falls.get(&tile.at()).map_or(0, Vec::len),
+            falls: falls.len(),
             grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances, &data.within_m),
             kinds: kind_block,
             coarse,
@@ -1760,9 +1763,9 @@ fn face_axes(n: [f32; 3]) -> (DVec3, DVec3) {
     (across, n.cross(across).normalize_or_zero())
 }
 
-/// The first tile, in the land's order (by row, then column), among those held that carry
-/// `solid`: the one that draws it.
-fn first_to_carry(solid: &Solid, held: &[[i32; 2]], side: u32) -> Option<[i32; 2]> {
+/// The first tile, in the land's order (by row, then column), among those it lists that
+/// carry `solid`: the one that draws it, whichever tiles the eye holds.
+fn first_to_carry(solid: &Solid, listed: &[[i32; 2]], side: u32) -> Option<[i32; 2]> {
     let (lo, hi) = solid.bounds_quarters();
     let tile_of = |q: i64| q.div_euclid(side as i64 * 4) as i32;
     for row in tile_of(lo[1]) - 1..=tile_of(hi[1]) {
@@ -1770,7 +1773,7 @@ fn first_to_carry(solid: &Solid, held: &[[i32; 2]], side: u32) -> Option<[i32; 2
             let at = [column, row];
             let corner = [column as i64 * side as i64, row as i64 * side as i64];
             if solid.touches(corner, side)
-                && held
+                && listed
                     .binary_search_by_key(&(row, column), |h| (h[1], h[0]))
                     .is_ok()
             {
@@ -1815,20 +1818,27 @@ struct SolidsGpu {
 }
 
 struct TileGpu {
+    at: [i32; 2],
     /// The tile's corner, units.
     corner: [f64; 2],
     /// The lowest and the highest its ground reaches.
     low: f32,
     high: f32,
     ground: wgpu::Buffer,
+    /// How many vertices its ground holds.
+    ground_len: u32,
     first: [u32; STEPS],
     /// Its own indices where it has holes.
     holed: Option<[(wgpu::Buffer, u32); STEPS]>,
     solids: Option<SolidsGpu>,
     /// Its trees, as the file placed them: a frame takes them a block at a time.
     grove: trees::Grove,
-    /// A tile of the last ring: drawn at its coarsest step alone.
+    /// Held at its coarsest step alone.
     coarse: bool,
+    /// Its kinds' block, kept while it is held at every step, and the atlas's slot it is
+    /// in while it is near enough for its tiles to be read.
+    kinds: Vec<u8>,
+    kinds_slot: Option<u32>,
 }
 
 /// What a frame drew of the land.
@@ -1861,11 +1871,24 @@ pub struct Drawn {
     sky_pipeline: wgpu::RenderPipeline,
     block: wgpu::Buffer,
     bind: wgpu::BindGroup,
-    /// Every tile as an instance, in the tiles' order.
+    /// Every slot's tile as an instance (where it stands, where its kinds are), on the
+    /// GPU and here, and how many the buffer has room for.
     instances: wgpu::Buffer,
+    instance_data: Vec<TileInstance>,
+    instance_room: usize,
     /// Each step's indices, shared by every tile without a hole.
     steps: [(wgpu::Buffer, u32); STEPS],
-    tiles: Vec<TileGpu>,
+    /// The tiles held, by slot (WORLD.md 8, the land held by the eye), the slots free, and
+    /// each held tile's slot.
+    tiles: Vec<Option<TileGpu>>,
+    free: Vec<u32>,
+    slot_of: HashMap<[i32; 2], u32>,
+    /// The kinds' texture, its slots and those free; whether the near ground reads tiles.
+    atlas: KindAtlas,
+    kinds_texture: wgpu::Texture,
+    kinds_free: Vec<u32>,
+    /// Where the last frame drew its coarsest step from, units.
+    fine_to: Option<f64>,
     side: f64,
     spacing: f32,
     airs: Airs,
@@ -1880,6 +1903,31 @@ pub struct Drawn {
     /// The trees, where the land has any and the pack their models.
     trees: Option<trees::Trees>,
     pub seen: Seen,
+}
+
+/// The land on the GPU as the stream sees it (`stream::Shown`): `Drawn` and the GPU it
+/// draws with.
+pub struct OnGpu<'a> {
+    pub drawn: &'a mut Drawn,
+    pub gpu: &'a Gpu,
+}
+
+impl stream::Shown for OnGpu<'_> {
+    fn take_in(&mut self, mesh: TileMesh) {
+        self.drawn.take_in(self.gpu, mesh);
+    }
+
+    fn let_go(&mut self, at: [i32; 2]) {
+        self.drawn.let_go(at);
+    }
+
+    fn coarsen(&mut self, at: [i32; 2]) {
+        self.drawn.coarsen(self.gpu, at);
+    }
+
+    fn fine_to(&self) -> Option<f64> {
+        self.drawn.fine_to
+    }
 }
 
 /// Whether a box reaches into a view's six planes (each `a x + b y + c z + d >= 0` inside).
@@ -1942,6 +1990,19 @@ fn step_at(distance: f64, spacing: f64, pixels: f64, cell_pixels: f64) -> usize 
     (0..STEPS - 1)
         .find(|&step| distance * cell_pixels < spacing * (1u32 << step) as f64 * pixels)
         .unwrap_or(STEPS - 1)
+}
+
+/// The pixels a unit covers one unit off, at the middle of a frame `height` lines high,
+/// unzoomed (as `Drawn::prepare` reckons them from the frame's projection).
+fn pixels_at(height: u32) -> f64 {
+    let vp = crate::render::view_proj(Vec3::ZERO, 0.0, 0.0, 1.0).as_dmat4();
+    vp.row(1).truncate().length() * height as f64 * 0.5
+}
+
+/// Where the coarsest step is drawn from, units (`step_at`): past it a cell of every finer
+/// step covers fewer than `cell_pixels` pixels.
+fn fine_to(spacing: f64, pixels: f64, cell_pixels: f64) -> f64 {
+    spacing * (1u32 << (STEPS - 2)) as f64 * pixels / cell_pixels
 }
 
 /// A texture array of two layers of white where the land reads no tile (an adapter that
@@ -2054,26 +2115,27 @@ fn noise_texture(gpu: &Gpu) -> wgpu::Texture {
     tex
 }
 
-/// Every tile's kinds in one picture of bytes: a block of (cells + 2) a side a tile, in
-/// rows of `columns` blocks (WORLD.md 8, "The land wears its tiles").
+/// The near tiles' kinds in one picture of bytes: a block of (cells + 2) a side a slot, in
+/// rows of `columns` blocks (WORLD.md 8, "The land wears its tiles"); a tile takes a slot
+/// while it is near enough for its tiles to be read (`Drawn::prepare`).
 struct KindAtlas {
     columns: u32,
     block: u32,
     width: u32,
     height: u32,
-    bytes: Vec<u8>,
+    count: u32,
 }
 
+/// The slots of the kinds' picture: tiles within the tiles' reach and two tiles' sides
+/// (`wear::TILES_TO`), 81 at the most where a tile is 256 m.
+const KINDS_SLOTS: u32 = 128;
+
 impl KindAtlas {
-    /// The blocks of `kinds` (one a tile, in the tiles' order) laid out within a side of
-    /// `max_side`; where they do not fit, none (the ground is then its flat colours: the
-    /// shader reads a block of nothing).
-    fn of<'a>(
-        kinds: impl ExactSizeIterator<Item = &'a [u8]>,
-        cells: u32,
-        max_side: u32,
-    ) -> KindAtlas {
-        let count = kinds.len().max(1) as u32;
+    /// `count` blocks for tiles of `cells` a side laid out within a side of `max_side`;
+    /// where they do not fit, none (the ground is then its flat colours: the shader reads
+    /// a block of nothing).
+    fn slots(count: u32, cells: u32, max_side: u32) -> KindAtlas {
+        let count = count.max(1);
         let block = cells + 2;
         let columns = (count as f64).sqrt().ceil() as u32;
         let rows = count.div_ceil(columns.max(1));
@@ -2087,27 +2149,23 @@ impl KindAtlas {
                 block: 0,
                 width: 1,
                 height: 1,
-                bytes: vec![NO_KIND],
+                count: 0,
             };
-        }
-        let mut bytes = vec![NO_KIND; (width * height) as usize];
-        for (k, tile) in kinds.enumerate() {
-            let (c, r) = (k as u32 % columns, k as u32 / columns);
-            for (j, row) in tile.chunks_exact(block as usize).enumerate() {
-                let at = ((r * block + j as u32) * width + c * block) as usize;
-                bytes[at..at + block as usize].copy_from_slice(row);
-            }
         }
         KindAtlas {
             columns,
             block,
             width,
             height,
-            bytes,
+            count,
         }
     }
 
-    /// Where tile `k`'s block begins, texels.
+    fn slots_count(&self) -> u32 {
+        self.count
+    }
+
+    /// Where slot `k`'s block begins, texels.
     fn origin(&self, k: usize) -> [u32; 2] {
         let k = k as u32;
         [k % self.columns * self.block, k / self.columns * self.block]
@@ -2131,7 +2189,7 @@ impl KindAtlas {
         });
         gpu.queue.write_texture(
             tex.as_image_copy(),
-            &self.bytes,
+            &vec![NO_KIND; (self.width * self.height) as usize],
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(self.width),
@@ -2140,6 +2198,33 @@ impl KindAtlas {
             size,
         );
         tex
+    }
+
+    /// A tile's block of `kinds` written into slot `k` of `texture`.
+    fn write(&self, gpu: &Gpu, texture: &wgpu::Texture, k: usize, kinds: &[u8]) {
+        if self.block == 0 || kinds.len() != (self.block * self.block) as usize {
+            return;
+        }
+        let [x, y] = self.origin(k);
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x, y, z: 0 },
+                aspect: wgpu::TextureAspect::All,
+            },
+            kinds,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(self.block),
+                rows_per_image: Some(self.block),
+            },
+            wgpu::Extent3d {
+                width: self.block,
+                height: self.block,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 }
 
@@ -2240,12 +2325,8 @@ impl Drawn {
         });
         let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
         let cells = mesh.side / mesh.spacing;
-        // Each tile's kinds in one texture of bytes, a block a tile, side by side.
-        let atlas = KindAtlas::of(
-            mesh.tiles.iter().map(|t| t.kinds.as_slice()),
-            cells,
-            device.limits().max_texture_dimension_2d,
-        );
+        // The near tiles' kinds in one texture of bytes, a block a slot, side by side.
+        let atlas = KindAtlas::slots(KINDS_SLOTS, cells, device.limits().max_texture_dimension_2d);
         // An adapter that is a CPU reads no tile: its ground is the flat colours; and so
         // is every adapter's where the kinds do not fit its largest texture (the review's
         // RV4, F6: what was drawn near was one grey).
@@ -2430,20 +2511,18 @@ impl Drawn {
             false,
         );
 
-        // The trees: the models of the land's list from the pack, where any tile held
-        // has a tree.
+        // The trees: the models of the land's list from the pack, where the land lists
+        // any (its tiles come and go).
         let trees = match &mesh.pack {
-            Some(pack) if mesh.tiles.iter().any(|t| !t.grove.is_empty()) => {
-                Some(trees::Trees::new(
-                    gpu,
-                    color_format,
-                    &shader,
-                    &block_layout,
-                    &mesh.models,
-                    pack,
-                    mesh.bands.unwrap_or(trees::Bands::of(cpu)),
-                ))
-            }
+            Some(pack) if !mesh.models.is_empty() => Some(trees::Trees::new(
+                gpu,
+                color_format,
+                &shader,
+                &block_layout,
+                &mesh.models,
+                pack,
+                mesh.bands.unwrap_or(trees::Bands::of(cpu)),
+            )),
             _ => None,
         };
 
@@ -2464,81 +2543,19 @@ impl Drawn {
                 indices.len() as u32,
             )
         });
-        // Each tile is told where its kinds' block lies.
-        let instances: Vec<TileInstance> = mesh
-            .tiles
-            .iter()
-            .enumerate()
-            .map(|(k, t)| {
-                let mut instance = t.instance;
-                let at = atlas.origin(k);
-                (instance.more[2], instance.more[3]) = (at[0] as f32, at[1] as f32);
-                instance
-            })
-            .collect();
-        let instances = gpu.buffer(
-            "land tiles",
-            wgpu::BufferUsages::VERTEX,
-            bytemuck::cast_slice(&instances),
-        );
-        let side = mesh.side as f64;
-        // A tile's vertices are let go as soon as they are on their way to the GPU, and the
-        // copies on their way are sent every few tiles: all of them at once were three
-        // times the land's vertices in memory on an adapter that is a CPU.
-        let tiles = mesh
-            .tiles
-            .into_iter()
-            .enumerate()
-            .map(|(k, t)| {
-                if k % 32 == 31 {
-                    gpu.queue.submit(std::iter::empty());
-                    let _ = gpu.device.poll(wgpu::PollType::Poll);
-                }
-                t
-            })
-            .map(|t| TileGpu {
-                corner: [t.at[0] as f64 * side, t.at[1] as f64 * side],
-                low: t.low,
-                high: t.high,
-                ground: gpu.buffer(
-                    "land ground",
-                    wgpu::BufferUsages::VERTEX,
-                    bytemuck::cast_slice(&t.ground),
-                ),
-                first: t.first,
-                holed: t.holed.as_ref().map(|own| {
-                    std::array::from_fn(|step| {
-                        (
-                            gpu.buffer(
-                                "land holed indices",
-                                wgpu::BufferUsages::INDEX,
-                                bytemuck::cast_slice(&own[step]),
-                            ),
-                            own[step].len() as u32,
-                        )
-                    })
-                }),
-                solids: (!t.solid_indices.is_empty()).then(|| SolidsGpu {
-                    vertices: gpu.buffer(
-                        "land solids",
-                        wgpu::BufferUsages::VERTEX,
-                        bytemuck::cast_slice(&t.solids),
-                    ),
-                    indices: gpu.buffer(
-                        "land solid indices",
-                        wgpu::BufferUsages::INDEX,
-                        bytemuck::cast_slice(&t.solid_indices),
-                    ),
-                    always: t.always,
-                    far: t.far,
-                    low: t.solid_bounds.0,
-                    high: t.solid_bounds.1,
-                }),
-                grove: t.grove,
-                coarse: t.coarse,
-            })
-            .collect();
-        Drawn {
+        let instance_room = mesh.tiles.len().max(64);
+        let instances = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("land tiles"),
+            size: (instance_room * std::mem::size_of::<TileInstance>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let kinds_free = if tiles_on {
+            (0..atlas.slots_count()).rev().collect()
+        } else {
+            Vec::new()
+        };
+        let mut drawn = Drawn {
             ground_pipeline,
             ground_far_pipeline,
             tiles_reach: if tiles_on {
@@ -2551,9 +2568,17 @@ impl Drawn {
             block,
             bind,
             instances,
+            instance_data: Vec::new(),
+            instance_room,
             steps,
-            tiles,
-            side,
+            tiles: Vec::new(),
+            free: Vec::new(),
+            slot_of: HashMap::new(),
+            atlas,
+            kinds_texture,
+            kinds_free,
+            fine_to: None,
+            side: mesh.side as f64,
             spacing: mesh.spacing as f32,
             airs,
             far,
@@ -2562,7 +2587,184 @@ impl Drawn {
             solid_draws: Vec::new(),
             trees,
             seen: Seen::default(),
+        };
+        // A tile's vertices are let go as soon as they are on their way to the GPU, and the
+        // copies on their way are sent every few tiles: all of them at once were three
+        // times the land's vertices in memory on an adapter that is a CPU.
+        for (k, t) in mesh.tiles.into_iter().enumerate() {
+            if k % 32 == 31 {
+                gpu.queue.submit(std::iter::empty());
+                let _ = gpu.device.poll(wgpu::PollType::Poll);
+            }
+            drawn.take_in(gpu, t);
         }
+        drawn
+    }
+
+    /// A tile meshed is held from here on (WORLD.md 8), in place of what was held of it: its
+    /// meshes go to the GPU in a free slot, its trees and its kinds with it.
+    fn take_in(&mut self, gpu: &Gpu, t: TileMesh) {
+        if let Some(&k) = self.slot_of.get(&t.at) {
+            self.empty(k);
+        }
+        let k = match self.free.pop() {
+            Some(k) => k as usize,
+            None => {
+                self.tiles.push(None);
+                self.instance_data.push(bytemuck::Zeroable::zeroed());
+                self.tiles.len() - 1
+            }
+        };
+        if self.instance_data.len() > self.instance_room {
+            // Room for twice as many, and every instance written again.
+            self.instance_room = self.instance_data.len() * 2;
+            self.instances = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("land tiles"),
+                size: (self.instance_room * std::mem::size_of::<TileInstance>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            gpu.queue.write_buffer(
+                &self.instances,
+                0,
+                bytemuck::cast_slice(&self.instance_data),
+            );
+        }
+        let mut instance = t.instance;
+        (instance.more[2], instance.more[3]) = (0.0, 0.0);
+        self.instance_data[k] = instance;
+        self.write_instance(gpu, k);
+        let side = self.side;
+        self.tiles[k] = Some(TileGpu {
+            at: t.at,
+            corner: [t.at[0] as f64 * side, t.at[1] as f64 * side],
+            low: t.low,
+            high: t.high,
+            ground: gpu.buffer(
+                "land ground",
+                wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_SRC,
+                bytemuck::cast_slice(&t.ground),
+            ),
+            ground_len: t.ground.len() as u32,
+            first: t.first,
+            holed: t.holed.as_ref().map(|own| {
+                std::array::from_fn(|step| {
+                    (
+                        gpu.buffer(
+                            "land holed indices",
+                            wgpu::BufferUsages::INDEX,
+                            bytemuck::cast_slice(&own[step]),
+                        ),
+                        own[step].len() as u32,
+                    )
+                })
+            }),
+            solids: (!t.solid_indices.is_empty()).then(|| SolidsGpu {
+                vertices: gpu.buffer(
+                    "land solids",
+                    wgpu::BufferUsages::VERTEX,
+                    bytemuck::cast_slice(&t.solids),
+                ),
+                indices: gpu.buffer(
+                    "land solid indices",
+                    wgpu::BufferUsages::INDEX,
+                    bytemuck::cast_slice(&t.solid_indices),
+                ),
+                always: t.always,
+                far: t.far,
+                low: t.solid_bounds.0,
+                high: t.solid_bounds.1,
+            }),
+            grove: t.grove,
+            coarse: t.coarse,
+            // A tile held at its coarsest alone is never near enough for its tiles to be
+            // read (`stream::Reach::fine` is past the tiles' reach).
+            kinds: if t.coarse { Vec::new() } else { t.kinds },
+            kinds_slot: None,
+        });
+        self.slot_of.insert(t.at, k as u32);
+    }
+
+    /// Slot `k` emptied: its tile's buffers dropped, its kinds' slot freed.
+    fn empty(&mut self, k: u32) {
+        if let Some(tile) = self.tiles.get_mut(k as usize).and_then(Option::take) {
+            if let Some(slot) = tile.kinds_slot {
+                self.kinds_free.push(slot);
+            }
+            self.slot_of.remove(&tile.at);
+            self.free.push(k);
+        }
+    }
+
+    /// The tile at `at` let go: its meshes, its kinds and its trees.
+    fn let_go(&mut self, at: [i32; 2]) {
+        if let Some(&k) = self.slot_of.get(&at) {
+            self.empty(k);
+        }
+    }
+
+    /// The tile at `at` held at its coarsest step alone from here on: that step's vertices
+    /// copied on the GPU into a buffer of their own, the finer steps' and the kinds let go.
+    fn coarsen(&mut self, gpu: &Gpu, at: [i32; 2]) {
+        let Some(&k) = self.slot_of.get(&at) else {
+            return;
+        };
+        let Some(tile) = self.tiles[k as usize].as_mut() else {
+            return;
+        };
+        if tile.coarse {
+            return;
+        }
+        let size = std::mem::size_of::<GroundVertex>() as u64;
+        let from = tile.first[STEPS - 1];
+        let count = tile.ground_len - from;
+        let ground = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("land ground"),
+            size: count as u64 * size,
+            usage: wgpu::BufferUsages::VERTEX
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("land coarsen"),
+            });
+        encoder.copy_buffer_to_buffer(
+            &tile.ground,
+            from as u64 * size,
+            &ground,
+            0,
+            count as u64 * size,
+        );
+        gpu.queue.submit([encoder.finish()]);
+        tile.ground = ground;
+        tile.ground_len = count;
+        tile.first = [0; STEPS];
+        tile.coarse = true;
+        tile.kinds = Vec::new();
+        if let Some(slot) = tile.kinds_slot.take() {
+            self.kinds_free.push(slot);
+        }
+        self.instance_data[k as usize].more[2..4].copy_from_slice(&[0.0, 0.0]);
+        self.write_instance(gpu, k as usize);
+    }
+
+    fn write_instance(&self, gpu: &Gpu, k: usize) {
+        let size = std::mem::size_of::<TileInstance>();
+        gpu.queue.write_buffer(
+            &self.instances,
+            (k * size) as u64,
+            bytemuck::bytes_of(&self.instance_data[k]),
+        );
+    }
+
+    /// How many tiles are held, and how many of them at every step.
+    pub fn held(&self) -> (usize, usize) {
+        let held = self.tiles.iter().flatten();
+        let fine = held.clone().filter(|t| !t.coarse).count();
+        (held.count(), fine)
     }
 
     /// Where the trees' bands end, units: the model's and the crown's.
@@ -2620,6 +2822,17 @@ impl Drawn {
         let (right, up) = (towards(1.0, 0.0) - forward, towards(0.0, 1.0) - forward);
         // The pixels a unit covers one unit off, at the frame's middle.
         let pixels = r1.truncate().length() * height.max(1) as f64 * 0.5;
+        self.fine_to = Some(fine_to(
+            self.spacing as f64,
+            pixels,
+            self.cell_pixels as f64,
+        ));
+        // A tile takes a slot of the kinds' picture within the tiles' reach and a tile's
+        // side, and gives it up past two (WORLD.md 8).
+        let (kinds_in, kinds_out) = (
+            self.tiles_reach + self.side,
+            self.tiles_reach + 2.0 * self.side,
+        );
 
         self.ground_draws.clear();
         self.solid_draws.clear();
@@ -2640,11 +2853,34 @@ impl Drawn {
             Some(m) if drawable.get(m as usize).copied().unwrap_or(false) => crown,
             _ => 0.0,
         };
-        for (k, tile) in self.tiles.iter().enumerate() {
+        for (k, tile) in self.tiles.iter_mut().enumerate() {
+            let Some(tile) = tile else { continue };
             let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
             let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
             let high = corner + DVec3::new(self.side, self.side, tile.high as f64);
             let distance = gap(eye, low, high);
+            if tile.kinds_slot.is_none()
+                && !tile.kinds.is_empty()
+                && distance <= kinds_in
+                && let Some(slot) = self.kinds_free.pop()
+            {
+                self.atlas
+                    .write(gpu, &self.kinds_texture, slot as usize, &tile.kinds);
+                tile.kinds_slot = Some(slot);
+                let at = self.atlas.origin(slot as usize);
+                let instance = &mut self.instance_data[k];
+                (instance.more[2], instance.more[3]) = (at[0] as f32, at[1] as f32);
+                let size = std::mem::size_of::<TileInstance>();
+                gpu.queue.write_buffer(
+                    &self.instances,
+                    (k * size) as u64,
+                    bytemuck::bytes_of(&self.instance_data[k]),
+                );
+            } else if distance > kinds_out
+                && let Some(slot) = tile.kinds_slot.take()
+            {
+                self.kinds_free.push(slot);
+            }
             if distance <= far && in_view(&planes, low, high) {
                 let step = if tile.coarse {
                     STEPS - 1
@@ -2658,7 +2894,8 @@ impl Drawn {
                 };
                 let own = tile.holed.as_ref().map(|own| own.each_ref().map(|l| l.1));
                 if let Some(count) = ground_indices(own.as_ref(), &shared, step) {
-                    let past = distance > self.tiles_reach;
+                    // (A tile whose kinds have no slot yet is drawn in its flat colours.)
+                    let past = distance > self.tiles_reach || tile.kinds_slot.is_none();
                     self.ground_draws.push((k as u32, past, step as u8));
                     seen.tiles += 1;
                     seen.by_step[step] += 1;
@@ -2750,7 +2987,9 @@ impl Drawn {
                     });
                     far = Some(past);
                 }
-                let tile = &self.tiles[k as usize];
+                let Some(tile) = &self.tiles[k as usize] else {
+                    continue;
+                };
                 let step = step as usize;
                 let count = match &tile.holed {
                     Some(own) => {
@@ -2779,7 +3018,10 @@ impl Drawn {
             pass.set_vertex_buffer(1, self.instances.slice(..));
             let mut bound = None;
             for &(k, first, count) in &self.solid_draws {
-                if let Some(solids) = &self.tiles[k as usize].solids {
+                if let Some(solids) = self.tiles[k as usize]
+                    .as_ref()
+                    .and_then(|t| t.solids.as_ref())
+                {
                     if bound != Some(k) {
                         pass.set_vertex_buffer(0, solids.vertices.slice(..));
                         pass.set_index_buffer(solids.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -3353,7 +3595,7 @@ mod tests {
     }
 
     #[test]
-    fn a_zones_land_is_found_by_its_name_and_opened_whole_if_it_is_the_zones() {
+    fn a_zones_land_is_found_by_its_name_and_opened_if_it_is_the_zones() {
         let (dir, about) = small_land("zones");
         let lands = dir.parent().unwrap();
         let name = dir.file_name().unwrap().to_str().unwrap();
@@ -3364,21 +3606,21 @@ mod tests {
         // The zone's hash is this land's: it is opened whole, wherever its start is, and
         // drawn as far as the adapter draws a land.
         let opts = crate::Options::default();
-        let land = Land::open_whole(&dir, about.hash, &opts, false).unwrap();
+        let land = Land::open_zone(&dir, about.hash, &opts, false).unwrap();
         assert_eq!((land.opened.tiles, land.opened.tiles_of_land), (2, 2));
         assert_eq!((land.hash, land.far), (about.hash, FAR * RING));
         assert!(land.mesh.as_ref().is_some_and(|m| m.tiles.len() == 2));
-        let cpu = Land::open_whole(&dir, about.hash, &opts, true).unwrap();
+        let cpu = Land::open_zone(&dir, about.hash, &opts, true).unwrap();
         assert_eq!(cpu.far, FAR_CPU * RING);
         let asked = crate::Options {
             land_far: Some(20_000.0),
             ..crate::Options::default()
         };
-        let near = Land::open_whole(&dir, about.hash, &asked, false).unwrap();
+        let near = Land::open_zone(&dir, about.hash, &asked, false).unwrap();
         assert_eq!((near.far, near.opened.tiles), (20_000.0 * RING, 2));
         // A land of that name that is another build is refused before a tile is read,
         // in a sentence that names both hashes.
-        let other = Land::open_whole(&dir, about.hash ^ 1, &opts, false)
+        let other = Land::open_zone(&dir, about.hash ^ 1, &opts, false)
             .err()
             .unwrap()
             .to_string();
@@ -3392,10 +3634,10 @@ mod tests {
     }
 
     #[test]
-    fn a_land_opened_whole_is_the_zones_own_collider_to_the_bit() {
+    fn a_zones_land_is_the_zones_own_collider_to_the_bit() {
         use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
         let (dir, about) = small_land("bits");
-        let land = Land::open_whole(&dir, about.hash, &crate::Options::default(), false).unwrap();
+        let land = Land::open_zone(&dir, about.hash, &crate::Options::default(), false).unwrap();
         // What a zone makes of the same directory (gm-server's `ZoneWorld::load_land`).
         let zone = LandDir::open(&dir).unwrap().world().unwrap();
         let bits = |t: gm_core::trace::Trace| {
@@ -3733,7 +3975,7 @@ mod tests {
                 )
             })
             .collect();
-        let world = LandWorld::from_parts(Parts {
+        let world = LandWorld::from_parts(gm_land::Parts {
             tiles,
             pieces: Vec::new(),
             zones: Vec::new(),
@@ -4056,6 +4298,136 @@ mod tests {
         // The roof's corners wear the roof's layer, another than the walls'.
         let layers: std::collections::BTreeSet<u8> = house.iter().map(|v| v.paint[3]).collect();
         assert_eq!(layers.len(), 2, "{layers:?}");
+    }
+
+    /// A frame's record of what the stream brings and takes away, in place of the GPU's.
+    #[derive(Default)]
+    struct Record {
+        held: HashMap<[i32; 2], bool>,
+    }
+
+    impl stream::Shown for Record {
+        fn take_in(&mut self, mesh: TileMesh) {
+            self.held.insert(mesh.at, mesh.coarse);
+        }
+        fn let_go(&mut self, at: [i32; 2]) {
+            assert!(
+                self.held.remove(&at).is_some(),
+                "{at:?} let go and not held"
+            );
+        }
+        fn coarsen(&mut self, at: [i32; 2]) {
+            assert_eq!(self.held.insert(at, true), Some(false), "{at:?}");
+        }
+        fn fine_to(&self) -> Option<f64> {
+            None
+        }
+    }
+
+    /// WORLD.md 8, the land held by the eye: on a strip of 24 tiles a body runs east;
+    /// the tiles come as it nears them and go once it is well past them, at every step near
+    /// it and at the coarsest alone further off, and the world it walks on always holds
+    /// the land about it, so it runs on at its speed and never meets a tile that the land
+    /// lists and the world does not hold.
+    #[test]
+    fn tiles_come_and_go_as_the_body_runs_and_it_never_meets_one_not_held() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        const SIDE: u32 = 256;
+        let tiles = (0..24)
+            .map(|c| {
+                let tile = Tile::from_fn([c, 0], SIDE, 32, |_, _| 0).unwrap();
+                (tile, TileData::default())
+            })
+            .collect();
+        let source = gm_land::Source {
+            side: SIDE,
+            spacing: 32,
+            tiles,
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"128 128 40\"\n}\n".into(),
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join(format!("gm-client-land-run-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        // Held at every step to 256 units, at all to 768; the world to 512 units of the
+        // body; the margin a tile's side.
+        let mut land = Land::open_ring(&dir, None, 256.0, 768.0).unwrap();
+        land.stream.reach.collider = 512.0;
+        land.world = land
+            .stream
+            .collider_about(Vec3::new(128.0, 128.0, 40.0))
+            .unwrap();
+        assert_eq!(land.world.ground().tiles().len(), 4);
+        let side = SIDE as f64;
+        let mut shown = Record::default();
+        for t in &land.mesh.take().unwrap().tiles {
+            shown.held.insert(t.at, t.coarse);
+        }
+        // At the start (128, 128): tiles 0 to 3 at all, 0 and 1 at every step.
+        let start: Vec<[i32; 2]> = {
+            let mut held: Vec<_> = shown.held.keys().copied().collect();
+            held.sort();
+            held
+        };
+        assert_eq!(start, (0..4).map(|c| [c, 0]).collect::<Vec<_>>());
+        assert_eq!(shown.held.values().filter(|&&c| !c).count(), 2);
+        let mut body = PlayerState::new(Vec3::new(128.0, 128.0, 40.0));
+        let input = MoveInput {
+            yaw: 0.0,
+            forward: 1.0,
+            ..Default::default()
+        };
+        let mut seconds = Vec::new();
+        let mut last_x = body.origin.x;
+        for frame in 0..300 {
+            land.tend(&mut shown, body.origin, 1.0 / 60.0);
+            // The world holds every tile the land lists within its reach of the body.
+            for &at in land.world.ground().unheld() {
+                let d = stream::gap(at, side, body.origin);
+                assert!(
+                    d > 512.0,
+                    "frame {frame}: {at:?} not held {d} from {}",
+                    body.origin
+                );
+            }
+            player_move(&land.world, &MoveVars::QUAKE, &mut body, &input, 1.0 / 60.0);
+            if frame % 60 == 59 {
+                seconds.push(body.origin.x - last_x);
+                last_x = body.origin.x;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(16));
+        }
+        // It ran on at its speed every second (from rest in the first).
+        assert!(seconds[1..].iter().all(|&s| s > 300.0), "{seconds:?}");
+        // Settled, about where it stands: every tile within 768 units held, those within
+        // 256 at every step, none behind it further than 768 and two margins.
+        for _ in 0..30 {
+            land.tend(&mut shown, body.origin, 1.0 / 60.0);
+            std::thread::sleep(std::time::Duration::from_millis(16));
+        }
+        let x = body.origin.x as f64;
+        assert!(x > 1500.0, "{x}");
+        for c in 0..24 {
+            let d = stream::gap([c, 0], side, body.origin);
+            let held = shown.held.get(&[c, 0]);
+            if d <= 256.0 {
+                assert_eq!(held, Some(&false), "tile {c} at {d}");
+            } else if d <= 768.0 {
+                assert!(held.is_some(), "tile {c} at {d}");
+            } else if d > 768.0 + 2.0 * side && (c as f64 + 1.0) * side < x {
+                // (Ahead of it a tile is held by where it was heading.)
+                assert_eq!(held, None, "tile {c} at {d}");
+            }
+        }
+        // The first tile was let go, those it passed coarsened first, and the world was made
+        // again about it as it ran.
+        assert!(!shown.held.contains_key(&[0, 0]));
+        let counts = land.stream.counts;
+        assert!(
+            counts.let_go >= 1 && counts.coarsened >= 2 && counts.worlds >= 3,
+            "{counts:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// WORLD.md 8, the last ring: a tile past the detailed range of the start is meshed at

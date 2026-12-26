@@ -821,8 +821,8 @@ What it found at the collider's edges, and what each fix makes true:
   field of `Parts` for the list (every maker of a `Parts` would have to name it: the zone,
   the tools and the client make theirs field by field).
 
-**The client's world (2026-12-25, package WL5).** The native client's world holds every
-tile of its land, in a zone and offline, whatever it draws (the architect's, 2026-12-25,
+**The client's world (2026-12-25, package WL5; narrowed 2026-12-26, below).** The native
+client's world holds every tile of its land, in a zone and offline, whatever it draws (the architect's, 2026-12-25,
 after the tester's walk: where the land ends is the land's to say and not the far
 plane's; the pair's world is 27 MB; until tiles are loaded by the eye's place). Before,
 the offline client held the tiles within the far plane of its start and a body that
@@ -839,6 +839,19 @@ in one, finds one tile meshed and walks a body over the other to the bit where i
 on the land opened whole. The walk of section 8 is the measurement on the pair: 2,484 m
 from the fork of the roads through the gate's piece to the Great Square, 16,950 snapshots
 of the zone, no correction.
+
+**Since 2026-12-26 (package K7, as the brief allowed)** the client's world holds the
+tiles within 12,288 units of the body, twice the 6,144 within which the zone sends the
+bodies the client predicts and places, and is made again about the body, on a thread of
+its own, as soon as a tile within that reach is not held, of the tiles within it and a
+tile's side (`land/stream.rs`). Made of the same files in the same order, it answers as the
+zone's world wherever both hold the land; a tile it does not hold is still a wall (above).
+A body at a dash (1,600 units a second at the most) is seven seconds from that wall when
+the new world is asked for, which takes milliseconds; a body moved further in one frame
+than 4,096 units (an arrival) has its world made before the frame. Rejected: the whole
+land's collider (27 MB for the pair, four and a half times that for nine zones); a world
+that takes tiles in and lets them go one by one (gm-land's world is made whole and sorted,
+and a second way to make it is a second way to differ from the zone's).
 
 ## 5. The border between zones (proposed)
 
@@ -1337,10 +1350,12 @@ in place of `--map`, draws a land's ground and the solids standing on it under t
 zone's sky and fog, and the offline body walks it (docs/BUILDING.md "Land";
 `scripts/dev/land.sh`). The pieces' own meshes and lightmaps, the water and the trees (the
 tiles' `inst`) came with package WL4b (below). Not built yet, each a package of its own:
-baked shadows, loading and letting go of tiles as the eye moves, the far canopy of a wood,
-the browser builds, a zone server on land.
+baked shadows, the far canopy of a wood, the browser builds, a zone server on land (loading
+and letting go of tiles as the eye moves: built 2026-12-26, "The land held by the eye"
+below).
 
-- **What is read**: every tile, once, at the start, for the world a body walks on
+- **What is read** (until 2026-12-26; since then "The land held by the eye" below): every
+  tile, once, at the start, for the world a body walks on
   (`LandWorld::from_parts`; since 2026-12-25, section 4: until then only the tiles that
   were drawn, and a body fell off their end). Meshed and drawn are the tiles whose squares
   lie within the far plane of the start: a body that walks further than that from its
@@ -1626,7 +1641,8 @@ plays on a map: the game, not a viewer, is on the land.
   manifest, before a tile is read. No flag says "land": `--land DIR` stays the offline
   walk and is refused together with `--connect` or `--hub`.
 - **The whole land is held** (the architect, 2026-12-25: a native client holds all of a
-  land for now): every tile read and meshed when the welcome comes, before the zone's
+  land for now; since 2026-12-26 a zone's land is held about the body as an offline one
+  is, "The land held by the eye" below): every tile read and meshed when the welcome comes, before the zone's
   first frame, as a map is loaded then; the frame that takes it lasts as long as that
   takes (below). It is drawn as far as the adapter draws a land, wherever the body walks.
 - **The depth turns with the world.** A client starts on a map (the title scene, the test
@@ -1913,6 +1929,51 @@ in the shader (above).
 **For the land's browser package** (the review RV4, F5): the kinds are read with
 `textureGather`, which WebGL2 has not: that build reads the four cells with four loads (what
 the first build did, a few hundredths of a millisecond more), or gathers on WebGPU alone.
+
+**As built: the land held by the eye (2026-12-26, package K7: `land.rs`, `land/stream.rs`,
+`land/water.rs`; nothing of gm-land changed).** The client holds the land about the body,
+offline and in a zone alike, and no longer reads the whole land:
+
+- **Levels.** A tile within the distance from which the frame draws its coarsest step
+  (1,408 m at 1080 lines, followed from the frame's height) and a tile's side is held at
+  every step; past it, as far as the land is drawn (the last ring's end on a GPU, the
+  adapter's range on one that is a CPU), at the coarsest step alone, which is what a frame
+  draws there; past that and a tile's side, not at all. A tile is let go, or keeps only its
+  coarsest step (copied on the GPU, no meshing), only when it is two tiles' sides past those
+  distances, so turning round at a border lets nothing go. Distances are the adapter's and
+  the frame's, never the land's: nine zones need no change.
+- **Off the frame's thread.** Two threads read a tile with its eight neighbours (the
+  heights, kinds, feet and falls a tile's mesh asks of them reach a few cells over its
+  edge) and mesh it; the frame takes in what has come for 2 ms at the most (a tile at
+  least). What is asked is ordered by the distance from the nearer of the body and where
+  it will be four seconds on at its speed and heading, and asked again in that order
+  whenever the body has moved a 32nd of a tile, so what lies ahead comes first.
+- **The same tile draws a solid** whatever is held: the first the land lists that carries
+  it (it was the first held). A fall is found with the tile its edge's middle stands on,
+  by the ground about it (it was found once for the whole land).
+- **A start and an arrival** (a body moved more than 4,096 units in a frame: the zone
+  placing it, a respawn) mesh what the frame shows on every thread before it is shown,
+  and make the world about the body (section 4); the margins come in behind. A zone's
+  land is opened about the land's first spawn and held about the body once the zone has
+  placed it.
+- **The near ground's kinds** go to 128 slots of one texture, taken within the tiles'
+  reach and a tile's side and given up past two; a tile without one is drawn in its flat
+  colours, as past the reach.
+
+Measured (release builds, headless, 1920x1080, the integrated GPU (RADV); the base is the
+walk's commit, the land is the first build; one run each): the walk from the West Pass down
+the North Road through the North Gate to the Bell Tower (`--walk`, 4.3 km, 25,885 frames
+of a sixtieth): the longest frame 93.7 ms before (13 frames over 50 ms, load 1.7 to 3.5)
+and 22.5 ms after (none over 33 ms, load 9.3 to 5.4); the 99th percentile 12.0 and 6.4 ms;
+the peak RSS 266.3 and 226.4 MiB. V06 turning for 600 frames: 275.6 and 213.6 MiB. The
+start holds 1,458 of the land's 1,482 tiles either way (the drawn distance covers nearly
+all of three zones), 119 of them at every step, 15.9 MB of vertices against 65.0, the world
+of 30 tiles made in 6 ms against 41. The pictures at the North Gate looking ahead and back
+and at V06 are the same to the bit before and after. Rejected: meshing a tile from its
+file alone (its edges' normals, kinds and falls ask its neighbours: borders would show);
+holding a step a tile is not drawn at (four steps of every tile was 65 MB of vertices);
+a tile's kinds for every tile held (17 MB of bytes for nine zones, read only within 512 m);
+the threads' results taken without a budget (a frame would pay for every tile at once).
 
 ## 9. Budgets (to be proposed with their measurements)
 
