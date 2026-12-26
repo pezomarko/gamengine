@@ -3461,16 +3461,16 @@ impl App {
                 (camera, taller),
             );
         }
-        let free = e.flags & gm_net::snapshot::flags::RPG != 0;
+        let (look, free) = facing::other_look(o.client.as_ref(), &e, seen.at);
         let travel = o.client.as_ref().and_then(|c| c.travel(e.id, seen.at));
         let travel = travel.unwrap_or(e.vel);
         let facing = self
             .view
             .facings
             .entry(e.id)
-            .or_insert_with(|| Facing::first(e.yaw, travel, e.anim, free));
+            .or_insert_with(|| Facing::first(look, travel, e.anim, free));
         let stance = facing.stance(e.anim, travel, frame_dt);
-        let yaw = facing.turn(e.yaw, travel, stance, free, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
@@ -4274,9 +4274,7 @@ impl App {
             return camera;
         };
         let build = &c.sheet.build;
-        let locked = c.mover.lock_yaw.is_some();
-        let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, self.sim.yaw);
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish
