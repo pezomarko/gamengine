@@ -864,12 +864,15 @@ arriving (somebody was struck in his first).
     the dungeon: when its room is down in this raid and the stage is not the character's, the
     client reads it from the states the zone told (the chest its creatures guarded is no longer
     `guarded`, no part of that fight is this body's, and either it was down when he came or it
-    has been for five seconds, by when a pass is written; the wash of the Antechamber is a part
-    that stands, so who owes it is sent to the shrine as before). Then the tracker's task is
+    has been for five seconds, by when a pass is written, counted from the fight's end and not
+    anew when the chest is opened; the wash of the Antechamber is a part that stands, so who
+    owes it is sent to the shrine as before). Then the tracker's task is
     "The Warden fell without your part. This raid cannot give you this stage." (or "... fell
     before you came ...": a guest in a dungeon half done), its note "The Dungeon is new when
     everybody has left it, or when its clock runs out after the Warden.", and its mark in the
-    world stands on the way out, not on a room with nobody in it; the altar says "The Warden fell
+    world stands on the way out, not on a room with nobody in it; the journey's map and the
+    journey's tab say the same task, and their "Show me the way" leads to the same mark
+    (`Online::stage_gone` is the one answer, `goal_of` the one way); the altar says "The Warden fell
     without your part. The Rite waits for you in a new Dungeon."; the result card of a fight that
     did not pass ends "This raid cannot give it any more." and that same note; the zone
     says to one who is behind, as a later fight begins, "... {stage} comes first, in a new

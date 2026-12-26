@@ -4879,7 +4879,7 @@ mod tests {
     /// `tend` called for a body standing at `body` until nothing has come for a while;
     /// the seconds it took.
     fn rv5_settle(land: &mut Land, shown: &mut Scoped, body: Vec3) -> f32 {
-        let began = std::time::Instant::now();
+        let began = web_time::Instant::now();
         let (mut quiet, mut last) = (0, (0, 0));
         while quiet < 60 && began.elapsed().as_secs() < 60 {
             land.tend(shown, body, 1.0 / 60.0);

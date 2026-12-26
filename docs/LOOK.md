@@ -470,7 +470,9 @@ right end goes on above.
 ### 3.4 Top middle: the one fought
 
 A plate for **a target the player chose** (the Classic style's) **or the body the own hand
-hit or that hit the own body in the last 8 s** (`HudState::fought`; while the own hand is at
+hit or that hit the own body in the last 8 s** (`HudState::fought`, forgotten with all else of
+a zone at the next one's Welcome, where the same number is another body:
+`HudState::in_another_zone` names what stays, which is the character's; while the own hand is at
 one, another's blow does not take the plate); never "the nearest hurt creature", which is
 what was here before. Its face (36 dots, the foe's frame; a wide frame): of what stands
 there, a creature's own, a trader's own, a person's body's (`face_of`; until 2026-12-24 a

@@ -9,6 +9,7 @@ use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_net::control::Journey;
+use gm_words::order::Gone;
 use gm_words::{W, w};
 use web_time::{Duration, Instant};
 
@@ -25,6 +26,7 @@ pub(crate) struct Scene {
     pub costume: bool,
     pub hands: Hands,
     pub now: Instant,
+    pub lost: Vec<Option<Gone>>,
 }
 
 fn stage(key: &str, zone: &str, opens: u8) -> StageDef {
@@ -91,6 +93,7 @@ impl Scene {
             costume: false,
             hands,
             now: Instant::now(),
+            lost: Vec::new(),
         }
     }
 
@@ -124,6 +127,7 @@ impl Scene {
             gear,
             zone: "town",
             goal: Some(("arrival", 4480.0)),
+            lost: &self.lost,
             ways: true,
             dock,
             now: self.now,
@@ -720,6 +724,52 @@ fn the_journey_is_a_record_of_its_stages() {
         "{}",
         bench.st.dump()
     );
+}
+
+#[test]
+fn a_stage_this_raid_cannot_give_is_told_in_the_tab_and_fits() {
+    let antechamber = 4;
+    for size in SIZES {
+        for why in [Gone::WithoutHim, Gone::BeforeHeCame] {
+            let mut scene = Scene::of("soldier");
+            let stages = scene.pack.stages.len();
+            let before = scene.pack.stages.iter().take(antechamber);
+            scene.journey = Some(Journey {
+                passed: before.map(|s| s.trial.clone()).collect(),
+                bound: false,
+            });
+            scene.lost = vec![None; stages];
+            scene.lost[antechamber] = Some(why);
+            let mut bench = Bench::new(scene, Tab::Journey);
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let input = UiInput::default();
+            let mut ui = Ui::begin(&mut canvas, &mut bench.st, &input, "character", WIDE);
+            ui.touch = size == (1560.0, 720.0);
+            ui.fit_window(WIDE, HIGH);
+            if ui.touch {
+                bench.scene.hands.platform = crate::keys::Platform::Touch;
+            }
+            let view = bench.scene.view(GearFacts::default(), None);
+            bench.sheet.frame(&mut ui, &view, &mut bench.link);
+            ui.end();
+            tidy(&canvas, &bench.st, WIDE);
+            let what = format!("{why:?} at {size:?}");
+            assert!(
+                bench.st.clipped.is_empty(),
+                "{what}: {:?}",
+                bench.st.clipped
+            );
+            let said = gm_words::order::stage_gone("antechamber", why);
+            let words = bench.st.seen.iter().find(|s| s.text == said);
+            let words = words.unwrap_or_else(|| panic!("{what}: {}", bench.st.dump()));
+            let way = bench.st.find_id("sheet.way").expect("the button");
+            assert!(
+                words.rect.x + words.rect.w <= way.rect.x,
+                "{what}: {words:?}"
+            );
+            assert!(!way.off, "{what}");
+        }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

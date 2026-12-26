@@ -1,6 +1,7 @@
 use super::*;
 use crate::rpg::Act;
-use gm_core::vocab::{Ability, Origin, Status, Trigger, Verb};
+use crate::teach::{Click, How};
+use gm_core::vocab::Ability;
 use gm_words::{W, say};
 
 /// A cast of the Classic style that waits for a click to say where (MODES.md 5.3): its
@@ -38,26 +39,16 @@ impl WaitFacts {
     }
 }
 
-/// What a waiting cast asks for: whom to heal, an enemy, somebody, or a place.
-fn asks(ab: &Ability, finger: bool) -> W {
-    let aimed = |s: &gm_core::vocab::Step| matches!(&s.verb, Verb::AreaEffect(area) if matches!(area.origin, Origin::Aim { .. }));
-    let mends = |s: &gm_core::vocab::Step| {
-        let regen = |t: &Trigger| matches!(t, Trigger::Status(s) if s.status == Status::Regen);
-        matches!(&s.verb, Verb::Projectile(p) if p.on_hit.iter().any(regen))
-    };
-    let harms = crate::rpg::harms(ab);
-    let (mouse, touch) = if ab.steps.iter().any(aimed) {
-        (W::UiHudCastPlace, W::UiHudCastPlaceTouch)
-    } else if harms {
-        (W::UiHudCastEnemy, W::UiHudCastEnemyTouch)
-    } else if ab.steps.iter().any(mends) {
-        (W::UiHudCastHeal, W::UiHudCastHealTouch)
-    } else if ab.shoots() {
-        (W::UiHudCastWhom, W::UiHudCastWhomTouch)
-    } else {
-        (W::UiHudCastPlace, W::UiHudCastPlaceTouch)
-    };
-    if finger { touch } else { mouse }
+/// What a waiting cast asks for: whom to heal, an enemy, or a place.
+pub(super) fn asks(ab: &Ability, finger: bool) -> W {
+    match (How::of(ab).click(), finger) {
+        (Click::Enemy, true) => W::UiHudCastEnemyTouch,
+        (Click::Enemy, false) => W::UiHudCastEnemy,
+        (Click::Friend, true) => W::UiHudCastHealTouch,
+        (Click::Friend, false) => W::UiHudCastHeal,
+        (Click::Ground, true) => W::UiHudCastPlaceTouch,
+        (Click::Ground, false) => W::UiHudCastPlace,
+    }
 }
 
 /// The line over the bar while a cast waits, and the cast's picture at the pointer: the

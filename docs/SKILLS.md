@@ -44,6 +44,79 @@ standing and resting rates.
 Tests: sitting and standing, the rest's delay and rates, damage keeps the rest, a stagger
 ends it, the rising lock, HP on the zone, no threat from it, the AI weight.
 
+### 2.1 A rest the party shares deepens (2026-12-26)
+
+Josip: "When player and all party members sit, the regeneration should exponentionally
+increase".
+
+- The rest of section 2 is the rest's own rate, and stays what one sitter gets while
+  somebody of the party is on its feet.
+- **Shared**: the body rests, every other person of its party in the zone rests (a
+  companion is not asked, nor one who is down or on its way out of the zone), and the body
+  neither dealt nor took damage in the last `REST_MS`. Somebody with no party is all of
+  its party. A creature has no party and no shared rest.
+- **Deep**: for the first `REST_DEEP_MS` (5 s) a shared rest gives the rest's own. From
+  then on it gives twice as much every `REST_DOUBLE_MS` (5 s), up to `REST_DEEPEST` (16)
+  times: `deep_rest(secs) = min(2^((secs - 5) / 5), 16)`, HP, ST and MP alike. Sixteen
+  times is reached 25 s into the shared rest, 28 s after sitting down.
+- One of the party getting up, or damage (a bleed's pulse too), sets the shared time back
+  to nothing: the rest goes on at its own rate (damage does not end a rest, as before) and
+  deepens again from the start.
+- Core: `Player::rest_shared` (seconds), `Player::rest` in the zone; the zone's step asks
+  each tick which parties have a person who does not rest. The mover gives ST and MP the
+  rest's own rate, which a client predicts; what the depth adds is the zone's, as HP is,
+  and a client takes it as it takes a blocked blow's stamina (a soft correction, not
+  counted). No change on the wire.
+- The sheet's line of "Health while resting" says it: "Sit for three seconds and health
+  returns, faster the longer your whole party rests."
+
+The numbers are the director's (five seconds, twice, sixteen times): Josip's word is
+"exponentially", and they are constants in `gm-core/src/sim/mod.rs`.
+
+Tests (`gm-core`, `sim::tests`): the curve; alone, the first five seconds at the rest's own
+rate and the next ten at 21.6 seconds' worth; two of a party, one standing (nothing shared
+in 20 s), then both resting, a companion and a stranger beside them not asked, and one
+getting up; a bleed takes the depth and keeps the rest.
+
+Open: members of the party in another zone are not known to this one; nothing on the HUD
+says how deep the rest is; whether a town should rest differently (Josip's tenth note) and
+what a fight between players does to it (his seventeenth).
+
+### 2.2 Friendly ground: a town rests a body on its feet (2026-12-26)
+
+Josip: "When in towns, or other friendly areas, the regeneration can happen, but linear
+and while not sitting also".
+
+- **On friendly ground** a body that does not rest (on its feet, walking, or seated for
+  less than `REST_MS`) has the rest's own rate all the same: `rest_health` and `rest_focus`
+  a second, and ST up to `rest_stamina` (the mover gives the standing rate, the zone what
+  the rest's is more). Linear: it is never deep (2.1), since the depth is of a rest. Not
+  while the body dealt or took damage in the last `REST_MS`: the Yard's fights are fights.
+- A rest on friendly ground is a rest as anywhere, and deepens as anywhere when the party
+  shares it. (The director's reading of "but linear": what is linear is what comes on
+  one's feet. If a town is to have no deep rest at all, it is one condition more.)
+- **Where it is**:
+  1. a whole zone, by its keeper's word: `ZoneConfig::friendly`, `gm-server --friendly` or
+     `--no-friendly`. Unsaid, a zone at the town's rate (`--hz 20`, `TickRate::TOWN`) is:
+     every town of today's stacks is started so, and no other zone is;
+  2. a place of any map: a `gm_area` with `friendly "1"` (`gm_bsp::Area::friendly`);
+  3. a zone of a land: `gm_friendly "1"` among its air's keys (WORLD.md 2.4).
+  No map and no land says 2 or 3 yet: they are for whoever builds a camp, an inn or a
+  village.
+- Core: `Player::friendly`, set by `Zone::set_friendly`; the server tells it once a second
+  for every person (`Run::friendly_ground`, `ZoneWorld::friendly_at`). A companion and a
+  creature are not told, and have none. On the wire nothing changed: HP is the zone's, and
+  ST and MP reach a client as the deep rest's do.
+- The sheet says it: "Mana returns while you sit; in a town also on your feet."
+
+Tests: `gm-core` (twenty seconds on one's feet, ten of them walking, give the rest's own
+rate and no depth; a bleed holds it until three seconds after its last pulse; off the
+ground nothing but stamina), `gm-bsp` (the area's key), `gm-server` (the area that says
+so).
+
+Open: nothing on the HUD says that the ground is friendly; a person is told a second late
+at most; whether the Arena's lobby or a dungeon's gate should be friendly.
+
 ## 3. Skills
 
 Engine:

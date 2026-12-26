@@ -69,7 +69,10 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
             true => W::UiMapWin,
             false => W::UiMapHow,
         }),
-        words: find("stage", &stage.key, "win").unwrap_or("").to_string(),
+        words: match lost(v, i) {
+            Some(_) => order::new_when().to_string(),
+            None => find("stage", &stage.key, "win").unwrap_or("").to_string(),
+        },
         small: part.into_iter().collect(),
         icon: None,
     };
@@ -95,14 +98,21 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         over: ([count, how].join(w(W::RulesJoin)), ink),
         name: find("stage", &stage.key, "name").unwrap_or(""),
         // (The fight won and the wash left: that is what to do, as the objective says.)
-        task: washing(v, stage)
-            .and_then(|()| find("stage", &stage.key, "do_2"))
-            .or_else(|| find("stage", &stage.key, "do"))
-            .unwrap_or(&stage.task)
-            .to_string(),
+        task: match lost(v, i) {
+            Some(lost) => order::stage_gone(&stage.key, lost.why),
+            None => washing(v, stage)
+                .and_then(|()| find("stage", &stage.key, "do_2"))
+                .or_else(|| find("stage", &stage.key, "do"))
+                .unwrap_or(&stage.task)
+                .to_string(),
+        },
         rows,
         button: (w(W::UiMapShow), off, ask),
     }
+}
+
+fn lost<'a>(v: &MapView<'a>, i: usize) -> Option<&'a Lost> {
+    v.lost.get(i)?.as_ref()
 }
 
 /// Whether a stage's fight is won and only its wash at the shrine is left.
@@ -123,19 +133,21 @@ fn place_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Fact {
         find("place", key, "the").map_or_else(|| stage_name(stage).to_string(), gm_words::capital);
     let place = place.as_str();
     let way = v.ways.get(i).copied().flatten();
-    let (words, small) = match way {
-        Some(Way { in_map: true, far }) => {
-            let far = far.map_or_else(|| w(W::UiHudHere).to_string(), num::metres);
-            (
-                say(
-                    W::UiHudGoal,
-                    &[("place", place.into()), ("dist", far.as_str().into())],
-                ),
-                None,
-            )
-        }
-        None if stage.zone == v.zone => (place.to_string(), None),
-        _ => {
+    let at = |place: &str, far: Option<f32>| {
+        let far = far.map_or_else(|| w(W::UiHudHere).to_string(), num::metres);
+        say(
+            W::UiHudGoal,
+            &[("place", place.into()), ("dist", far.as_str().into())],
+        )
+    };
+    let (words, small) = match (lost(v, i), way) {
+        (Some(lost), _) => (
+            way.map_or_else(String::new, |way| at(&lost.out, way.far)),
+            None,
+        ),
+        (None, Some(Way { in_map: true, far })) => (at(place, far), None),
+        (None, None) if stage.zone == v.zone => (place.to_string(), None),
+        (None, _) => {
             let the = crate::words::place(&stage.zone).1;
             let small = match way.and_then(|way| way.far) {
                 Some(far) => say(

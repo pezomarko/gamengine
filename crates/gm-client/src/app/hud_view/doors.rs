@@ -83,6 +83,7 @@ pub(super) fn gone(
     encounter: &str,
     second: u32,
     came: Option<u32>,
+    won: &Won,
 ) -> Option<Gone> {
     let its =
         |i: &usize| all.is(*i) == Some(FixtureIs::Chest) && all.placed()[*i].encounter == encounter;
@@ -91,20 +92,44 @@ pub(super) fn gone(
     if now.state == chest::GUARDED {
         return None;
     }
-    let since = |tick: u32| gm_core::sim::tick_delta(tick, now.since);
+    let fell = won.at(chest).unwrap_or(now.since);
+    let since = |tick: u32| gm_core::sim::tick_delta(tick, fell);
     if came.is_some_and(|came| since(came) >= 0) {
         return Some(Gone::BeforeHeCame);
     }
     (since(tick) > 5 * second as i32).then_some(Gone::WithoutHim)
 }
 
+#[derive(Default)]
+pub(crate) struct Won(Vec<(usize, u32)>);
+
+impl Won {
+    fn step(&mut self, all: &Fixtures) {
+        let down =
+            |i: usize| all.is(i) == Some(FixtureIs::Chest) && all.state(i) != Some(chest::GUARDED);
+        self.0.retain(|(i, _)| down(*i));
+        for i in (0..all.len()).filter(|i| down(*i)) {
+            if self.at(i).is_none() {
+                self.0.push((i, all.now()[i].since));
+            }
+        }
+    }
+
+    fn at(&self, chest: usize) -> Option<u32> {
+        let (_, at) = self.0.iter().find(|(i, _)| *i == chest)?;
+        Some(*at)
+    }
+}
+
+pub(crate) fn out_of_here(marks: &HudMarks) -> Option<(&gm_bsp::Goal, &str)> {
+    let mut goals = marks.goals.iter();
+    goals.find_map(|g| Some((g, g.key.strip_prefix("to:")?)))
+}
+
 /// Where the tracker sends one whose stage this raid cannot give: the way out of the place
 /// (the map's first goal to another zone), by that zone's name.
 pub(super) fn way_out(marks: &HudMarks, me: Vec3) -> Option<GoalFacts> {
-    let (goal, zone) = marks
-        .goals
-        .iter()
-        .find_map(|g| Some((g, g.key.strip_prefix("to:")?)))?;
+    let (goal, zone) = out_of_here(marks)?;
     Some(GoalFacts {
         at: goal.origin,
         name: gm_words::find("place", zone, "name")
@@ -178,12 +203,17 @@ impl Online {
         stage: &gm_core::build::StageDef,
     ) -> Option<Gone> {
         let c = self.client.as_ref()?;
+        let passed = |j: &gm_net::control::Journey| j.has(&stage.trial);
+        if self.hud.journey.as_ref().is_some_and(passed) {
+            return None;
+        }
         let fight = pack.trials.iter().find(|t| t.key == stage.trial)?;
         if fight.map != self.zone_name || self.hud.part_of(&fight.key).is_some() {
             return None;
         }
         let (all, tick) = (c.fixtures(), c.zone_tick());
-        gone(all, tick, &fight.encounter, c.rate.hz(), self.hud.came)
+        let hud = &self.hud;
+        gone(all, tick, &fight.encounter, c.rate.hz(), hud.came, &hud.won)
     }
 
     /// Before the HUD's facts are read: which keys the raid holds, and since which of the
@@ -198,6 +228,7 @@ impl Online {
         let held = (0..all.len()).filter(|&i| crate::fixtures::to_unlock(all, i, tick));
         let held: Vec<usize> = held.collect();
         o.hud.keys.step(&held, Instant::now());
+        o.hud.won.step(all);
     }
 }
 
@@ -278,22 +309,49 @@ mod tests {
     fn a_room_won_is_told_to_who_has_it_before_him_still() {
         let mut all = two_rooms();
         // (He came at the zone's tick 500.)
-        let won = |all: &Fixtures, tick| gone(all, tick, "", 64, Some(500));
+        let mut seen = Won::default();
+        let mut won = |all: &Fixtures, tick| {
+            seen.step(all);
+            gone(all, tick, "", 64, Some(500), &seen)
+        };
         assert_eq!(won(&all, 1000), None);
         all.set(0, chest::READY, Motion::NONE, 1000);
         assert_eq!(won(&all, 1100), None, "the pass is on its way");
         assert_eq!(won(&all, 1400), Some(Gone::WithoutHim));
         // Opened, it is as much down as ready.
         all.set(0, chest::OPEN, Motion::NONE, 1500);
+        assert_eq!(won(&all, 1501), Some(Gone::WithoutHim));
         assert_eq!(won(&all, 2000), Some(Gone::WithoutHim));
-        assert_eq!(gone(&all, 1400, "nobody", 64, Some(500)), None);
+        let none = Won::default();
+        assert_eq!(gone(&all, 1400, "nobody", 64, Some(500), &none), None);
         // A guest who came after it fell is told so, and at once; one whose coming is not
         // known yet is told nothing false.
         assert_eq!(
-            gone(&all, 1510, "", 64, Some(1505)),
+            gone(&all, 1510, "", 64, Some(1505), &none),
             Some(Gone::BeforeHeCame)
         );
-        assert_eq!(gone(&all, 1510, "", 64, None), None);
+        assert_eq!(gone(&all, 1510, "", 64, None, &none), None);
+    }
+
+    #[test]
+    fn a_chest_opened_after_a_guest_came_does_not_win_its_room_again() {
+        let mut all = two_rooms();
+        let mut seen = Won::default();
+        let mut won = |all: &Fixtures, tick| {
+            seen.step(all);
+            gone(all, tick, "", 64, Some(1200), &seen)
+        };
+        all.set(0, chest::READY, Motion::NONE, 1000);
+        assert_eq!(won(&all, 1210), Some(Gone::BeforeHeCame));
+        all.set(0, chest::OPEN, Motion::NONE, 1500);
+        for tick in [1501, 1600, 2000] {
+            assert_eq!(won(&all, tick), Some(Gone::BeforeHeCame), "{tick}");
+        }
+        all.set(0, chest::GUARDED, Motion::NONE, 3000);
+        assert_eq!(won(&all, 3001), None);
+        all.set(0, chest::READY, Motion::NONE, 4000);
+        assert_eq!(won(&all, 4100), None);
+        assert_eq!(won(&all, 4400), Some(Gone::WithoutHim));
     }
 
     #[test]

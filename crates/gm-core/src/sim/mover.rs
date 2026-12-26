@@ -4,7 +4,7 @@
 use glam::Vec3;
 
 use crate::build::Sheet;
-use crate::collide::Aabb;
+use crate::collide::{Aabb, sweep_box};
 use crate::geom::Capsule;
 use crate::matrix::EVADING_GRACE_TICKS;
 use crate::movement::{MoveInput, MoveVars, PlayerState, player_move, yaw_vectors};
@@ -114,6 +114,7 @@ pub struct Input {
 pub struct Nearby {
     pub id: u32,
     pub centre: Vec3,
+    pub bounds: Aabb,
     pub velocity: Vec3,
     pub team: u8,
     pub party: u32,
@@ -873,7 +874,7 @@ fn guard_faces_enemy<W: CollisionWorld + ?Sized>(
         return;
     }
     let (at, eye) = (m.mv.origin, m.eye());
-    let in_sight = |b: &Nearby| clear_to(world, eye, b.centre, BOX_CORNER_CLEARANCE);
+    let in_sight = |b: &Nearby| sees(world, eye, b.centre, &b.bounds);
     let always_sent = |b: &Nearby| (b.centre - at).length() <= ALWAYS_SENT_WITHIN;
     let picked = company
         .find(target)
@@ -1264,28 +1265,17 @@ pub fn crouch_step<W: CollisionWorld + ?Sized>(
 const DUCK_DONE: f32 = 1e-3;
 
 /// Line of sight from `eye` to a body's `centre` through the mover's world, which holds
-/// the other bodies as solids: the trace stops a little short of the body, so the body
-/// itself is not in its own way.
-pub fn sees<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3) -> bool {
-    clear_to(world, eye, centre, BODY_CLEARANCE)
+/// the other bodies as solids: the trace stops a unit before the body's own `bounds`,
+/// wherever the line meets them, so the body itself is not in its own way.
+pub fn sees<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3, bounds: &Aabb) -> bool {
+    let skin = Vec3::splat(OWN_BOX_SKIN);
+    let own = Aabb::new(bounds.mins - skin, bounds.maxs + skin);
+    let line = sweep_box(Hull::Point, eye, centre, &own);
+    line.start_solid || world.trace(Hull::Point, eye, line.end).fraction >= 1.0
 }
 
-fn clear_to<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3, short: f32) -> bool {
-    let to = centre - eye;
-    let len = to.length();
-    if len <= short {
-        return true;
-    }
-    let end = eye + to * ((len - short) / len);
-    world.trace(Hull::Point, eye, end).fraction >= 1.0
-}
-
-const BOX_CORNER_CLEARANCE: f32 = 24.0;
+const OWN_BOX_SKIN: f32 = 1.0;
 const ALWAYS_SENT_WITHIN: f32 = 128.0;
-
-/// How far short of a body's centre a sight line stops: past the player hull's half
-/// width, within a frame's reach.
-const BODY_CLEARANCE: f32 = 20.0;
 
 /// The yaw from `from` to `to`, in degrees, as the mover's yaw is.
 pub fn yaw_toward(from: Vec3, to: Vec3) -> f32 {
@@ -1504,7 +1494,7 @@ fn try_activate<W: CollisionWorld + ?Sized>(
     if input.target != 0
         && ab.range > 0.0
         && let Some(b) = company.find(input.target)
-        && sees(world, m.eye(), b.centre)
+        && sees(world, m.eye(), b.centre, &b.bounds)
     {
         let yaw = yaw_toward(m.mv.origin, b.centre);
         m.lock_yaw = Some((yaw, ends));
@@ -1539,7 +1529,9 @@ fn resolve_step<W: CollisionWorld + ?Sized>(
                     .iter()
                     .filter(|b| company.is_enemy(b))
                     .map(|b| (b, (b.centre - m.mv.origin).truncate().length()))
-                    .filter(|(b, dist)| *dist <= arc.reach * 1.5 && sees(world, eye, b.centre))
+                    .filter(|(b, dist)| {
+                        *dist <= arc.reach * 1.5 && sees(world, eye, b.centre, &b.bounds)
+                    })
                     .min_by(|a, b| a.1.total_cmp(&b.1));
                 if let Some((b, _)) = near {
                     let want = yaw_toward(m.mv.origin, b.centre);

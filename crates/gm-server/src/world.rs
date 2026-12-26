@@ -215,6 +215,26 @@ pub fn free_spot(
 }
 
 impl ZoneWorld {
+    /// Whether a body at `at` stands on friendly ground by the map's own word (SKILLS.md
+    /// 2.2): inside a `gm_area` with `friendly`, or, on land, in a zone whose air says
+    /// `gm_friendly`. (A whole zone is, by `ZoneConfig::friendly`.)
+    pub fn friendly_at(&self, at: Vec3) -> bool {
+        if self.areas.iter().any(|a| a.friendly && a.contains(at)) {
+            return true;
+        }
+        let Geometry::Land(land) = &self.geometry else {
+            return false;
+        };
+        let said = |zone: &gm_land::regions::Zone| {
+            zone.air
+                .iter()
+                .any(|(key, value)| key == "gm_friendly" && value.trim() != "0")
+        };
+        land.zone_at(at.x, at.y)
+            .and_then(|at| land.zones().get(at.zone))
+            .is_some_and(said)
+    }
+
     /// Where the `n`th arrival on a land is put when nothing else says (WORLD.md 5): a free
     /// spot of the places named, in turn (arrival `n` at the place `n` modulo their number,
     /// from its spawn after the last one's), else of the spawns round the first spawn (within
@@ -496,6 +516,21 @@ mod tests {
             .collect();
         let of = |x: f32, family: &str| (x, family.to_string());
         assert_eq!(racks, [of(160.0, ""), of(288.0, "bow"), of(284.0, "")]);
+    }
+
+    /// SKILLS.md 2.2: a map says where its friendly ground is with a `gm_area`; today's maps
+    /// say it of none, and a town is friendly as a whole by its zone's word.
+    #[test]
+    fn friendly_ground_is_the_area_that_says_so() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/built/vocab.bsp"
+        );
+        let mut world = ZoneWorld::load(Path::new(path)).expect("vocab.bsp is built");
+        let (yard, square) = (Vec3::new(-560.0, 160.0, 24.0), Vec3::new(0.0, -288.0, 24.0));
+        assert!(!world.friendly_at(yard) && !world.friendly_at(square));
+        world.areas[0].friendly = true;
+        assert!(world.friendly_at(yard) && !world.friendly_at(square));
     }
 
     /// The vocabulary's proving ground (docs/BUILDING.md, "Maps"), as its generator writes
