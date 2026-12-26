@@ -355,6 +355,9 @@ impl App {
         if self.screens.moments.acting() {
             return;
         }
+        if self.screens.moments.watching() {
+            return self.scene_press(self.pointer.cursor);
+        }
         if self.on_tracker(self.pointer.cursor) {
             self.open_journey_map(None);
             return;
@@ -1030,6 +1033,10 @@ impl App {
         self.key_down(code);
         if event.repeat {
             return;
+        }
+        // While a scene is watched, Space leaves it as Escape does (docs/SCENES.md 5).
+        if code == KeyCode::Space && self.screens.moments.watching() {
+            self.scene_leave();
         }
         let (style, platform) = (self.style(), self.input.platform());
         for key in screen_keys(code, style, platform) {

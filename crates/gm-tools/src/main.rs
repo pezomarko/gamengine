@@ -22,6 +22,7 @@ mod piece;
 mod posed;
 mod propsmap;
 mod replay;
+mod scene_pack;
 mod scenery;
 mod scenes;
 mod tiles;
@@ -134,6 +135,14 @@ enum Cmd {
         #[arg(long, default_value = "assets/content/ui")]
         ui: PathBuf,
         /// The directory to write under, `target/web/assets` by custom.
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// The scene table as a zone sends it, for the scenes' bench (docs/SCENES.md 8.1):
+    /// what `gm-client --scene KEY --scene-pack FILE` plays offline.
+    ScenePack {
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
         #[arg(long)]
         out: PathBuf,
     },
@@ -484,5 +493,6 @@ fn main() -> Result<()> {
         Cmd::Hub { cmd } => hubcli::hub(cmd),
         Cmd::Replay { cmd } => replay::run(cmd),
         Cmd::Scenes { cmd } => scenes::run(cmd),
+        Cmd::ScenePack { content, out } => scene_pack::run(&content, &out),
     }
 }

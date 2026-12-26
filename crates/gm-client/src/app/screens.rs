@@ -454,6 +454,13 @@ impl App {
             }
             return;
         }
+        // While a scene is watched no key opens anything; Escape leaves the watching.
+        if self.screens.moments.watching() {
+            if key == Key::Escape {
+                self.scene_leave();
+            }
+            return;
+        }
         if key == Key::Controls {
             self.open_controls();
             return;
@@ -1197,6 +1204,7 @@ impl App {
             _ if self.screens.title.is_some() => "title",
             (Some(front), _, _) if self.screens.front_up => front.screen.name(),
             _ if self.screens.moments.acting() => "act",
+            _ if self.screens.moments.watching() => "scene",
             // A card stands alone: the windows wait under it.
             _ if self.card_up() => self.card_name().unwrap_or("game"),
             (_, Some(menu), _) => menu.page.name(),
@@ -1238,7 +1246,7 @@ impl App {
         returns: bool,
     ) {
         self.moments_frame();
-        if self.act_drawn(ui) {
+        if self.act_drawn(ui) || self.scene_drawn(ui) {
             return;
         }
         // A card stands alone over the dimmed world: the chat's plate and whatever window is

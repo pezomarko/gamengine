@@ -570,6 +570,7 @@ impl App {
             && !bench
             && !self.screen_up()
             && !self.screens.moments.acting()
+            && !self.screens.moments.watching()
         {
             let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
                 (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
@@ -583,7 +584,11 @@ impl App {
                 use_in_reach,
             )
         } else {
-            Vec::new()
+            // While a scene is watched: the way out of it, in the lower bar.
+            let skip = self.scene_button().filter(|_| self.pointer.fingers.seen);
+            skip.map(|r| (crate::touch::Button::Menu, r))
+                .into_iter()
+                .collect()
         };
     }
 
@@ -742,7 +747,7 @@ impl App {
                 v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
             );
         }
-        let acting = self.screens.moments.acting();
+        let acting = self.screens.moments.acting() || self.screens.moments.watching();
         for body in &self.scene.bodies {
             a.avatars.push(
                 body,
@@ -850,7 +855,7 @@ impl App {
         if let Some(p) = &self.playback {
             p.hud(&mut a.renderer.hud);
         }
-        let acting = self.screens.moments.acting();
+        let acting = self.screens.moments.acting() || self.screens.moments.watching();
         if watching || bench || acting || self.screens.front_up || self.screens.title.is_some() {
             self.hud_kept.ui.seen.clear();
             self.hud_kept.layout = None;
