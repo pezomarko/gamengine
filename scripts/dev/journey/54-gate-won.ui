@@ -35,23 +35,35 @@ hold A 1.4
 hold D 1.4
 sleep 1.5
 @rpg key Tab
-# (At him again before each pair: he walks, and turns to whoever hurts him most. Until
-# 2026-12-26 the script stood still for sixteen blows and fifteen seconds, and fell.)
-repeat 8
-go to "Shield-bearer" 76
+# (At him again before each pair, to where the hand reaches: he walks, and turns to whoever
+# hurts him most. Until 2026-12-26 the script stood still for sixteen blows and fifteen
+# seconds, and fell.)
+@action repeat 5
+@fps repeat 5
+@action go to "Shield-bearer" 76
+@fps go to "Shield-bearer" 76
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
+@action sleep 0.35
+@fps sleep 0.35
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
+@action sleep 0.35
+@fps sleep 0.35
+@action end
+@fps end
+# (The Classic style's: six shots from afar. Its fight goes on by itself: Escape lets it go.)
+@rpg repeat 6
+@rpg go to "Shield-bearer" 300
 @rpg hold 1 0.12
-sleep 0.35
-end
+@rpg sleep 1.1
+@rpg end
+@rpg key Escape
+@rpg wait frames 2
 # (His part is done: out of the way, and the squad ends it. A wait of a script's own gives up
 # after thirty seconds.)
-hold S 1.6
-sleep 14
+hold S 2.4
+sleep 16
 
 step the card
 wait screen result

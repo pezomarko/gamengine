@@ -115,7 +115,7 @@ const SHEETS: [(f32, f32, f32); 2] = [(2.6, 1.0, 0.42), (5.0, 0.7, 0.24)];
 pub fn beckon(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Vec3)) {
     let foot = at.to_map(Vec3::Z * 26.0);
     // To an eye right before it the light is a veil, not a pillar over the chest.
-    let near = ((eye - foot).length() / 256.0).clamp(0.3, 1.0);
+    let near = ((eye - foot).length() / 256.0).clamp(0.2, 1.0);
     let of = |a: f32| [ink[0], ink[1], ink[2], a * near];
     let breath = 0.75 + 0.25 * (time * std::f32::consts::PI).sin();
     for (r, high, a) in SHEETS {
@@ -130,14 +130,16 @@ pub fn beckon(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Ve
 }
 
 /// The lock of a door whose key the raid holds answers it: a light on its plate once a
-/// second, round and soft at its rim.
-pub fn answer(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], time: f32) {
+/// second, round and soft at its rim; to an eye right before it a shine the keyhole is seen
+/// through (First Person stands a foot off it).
+pub fn answer(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Vec3)) {
     let out = at.turned(Vec3::NEG_X);
     let lock = at.to_map(Point::DOOR_KEYHOLE) + out;
+    let near = ((eye - lock).length() / 192.0).clamp(0.2, 1.0);
     let beat = 0.5 + 0.5 * (time * std::f32::consts::TAU).cos();
-    let of = |a: f32| [ink[0], ink[1], ink[2], a * (0.4 + 0.6 * beat)];
-    fx.disc(lock, out, 11.0, of(0.5));
-    fx.disc(lock + out * 0.2, out, 5.0, of(0.9));
+    let of = |a: f32| [ink[0], ink[1], ink[2], a * near * (0.4 + 0.6 * beat)];
+    fx.disc(lock, out, 5.0 + 6.0 * near, of(0.5));
+    fx.disc(lock + out * 0.2, out, 2.0 + 3.0 * near, of(0.9));
 }
 
 #[cfg(test)]

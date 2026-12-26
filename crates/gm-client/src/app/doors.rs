@@ -152,7 +152,7 @@ impl App {
                     fixtures::beckon(fx, p, ink, (time, camera));
                 }
                 (Some(FixtureIs::Door), _) if fixtures::to_unlock(all, i, tick) => {
-                    fixtures::answer(fx, p, ink, time);
+                    fixtures::answer(fx, p, ink, (time, camera));
                 }
                 _ => {}
             }
