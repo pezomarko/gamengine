@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v51 (scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v52 (where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1750,3 +1750,21 @@ for what the dungeon's packages fill: the core carries the dungeon's messages as
   distance band leaves that tick out would glide: a parity); the cast's places quantised as a
   snapshot's are (a scene is told once; the zone puts a body exactly where the message says);
   a message of its own for the hold (the own record says it, and says it to a bot too).
+
+## 58. Changes in v52 (where a scene's words stand; the rite is a scene, 2026-12-26)
+
+`PROTOCOL_VERSION` 52 (SCENES.md 2.3, 3.7).
+
+- **A `words` beat has `high`** (`gm_core::scene::BeatKind::Words { key, style, secs, high }`,
+  a float, appended): where a name's line stands, as a share of the screen's height from the
+  top; 0.73 where the row says nothing. The rows are in the content pack and the pack is on
+  the wire, so a client of v51 would misread the `Content`: one number. Nothing else of a
+  scene's messages changed.
+- **The rite is shown by a scene, and its word comes first.** After a bind the hub performed
+  the zone sends, in this order: `Scene` (the row `rite`, when the scene can be played: 3.7),
+  `Bound { form }`, then what the reading brings as before (`Journey`, `Worn`, `Unlocked`).
+  A client that watches a scene as `Bound` comes keeps the banner and the lit cell for the
+  scene's `gift`; one that watches none tells them at once. `Start::words` is the Signature's
+  name as the zone's words table has it, or "You are bound". No message is new.
+- *Rejected:* a flag on `Bound` that says "a scene follows" (the order says it, and a `Scene`
+  that is lost on the way costs a banner told a moment early, nothing else).

@@ -3,7 +3,7 @@
 //! says when, where, how large, how long and in what colour; an effect's inner shape (the
 //! nine licks of a fire, a thread's arc and sway, a flash's growth and the ring at the
 //! feet) is here, as the rite's act had it: with the rite's row these functions draw what
-//! `act::light` drew.
+//! the rite's act drew (`act.rs` of main a45ea720).
 
 use glam::Vec3;
 use gm_core::scene::{Fx, FxKind, Ink};

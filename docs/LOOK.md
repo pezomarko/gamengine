@@ -1793,22 +1793,27 @@ every one of these is shown on the drawn blow, not as the message comes (FEEL.md
 
 ### 13.14 The rite is played (2026-12-25, RITE-2)
 
-Three seconds between the hub's `Bound` and its banner (START.md 3.2, `act.rs`), made of what
-there was: no clip, no effect recipe and no sound is new.
+Three seconds between the hub's answer and its banner (START.md 3.2), made of what there was:
+no clip, no effect recipe and no sound is new. Since 2026-12-26 it is the row `rite` of the
+scenes' table, played by the zone and drawn by the scenes' player (docs/SCENES.md 2.4, 5): the
+times, the eye, the light and the name below are that row's numbers, taken from the client's
+own act of main a45ea720 (`act.rs`, gone), and its films before and after are the proof.
 
 | Seconds | What is seen |
 |---|---|
 | 0 to 0.22 | out of the dark: the card is gone, the eye has changed its place behind it, two bars come in (a tenth of the frame each) |
-| 0.1 | he turns to the altar and kneels: the sitting down of SKILLS.md 2; a squad kneels with him |
+| 0 | he is on his mark, 112 units before the stone and turned to it; his party's witnesses and his squad stand in ranks beside him |
+| 0.1 | he kneels (`anim::KNEEL`, said by the zone); nobody else does |
 | 0.25 to 1.1 | the altar's fires rise to some 50 units in the colour of his first element (candle light without one); a light stands on the stone; 22 points of light, each on a thread in that colour, go over from it to his hands |
 | 1.1 | the Signature by its name in the title's face, half as large again as a card's headline (90 px), alone, three quarters down; a flash in his hands and a disc on the floor; the chime |
 | 2.5 | he gets up |
 | 2.78 to 3 | into the dark, and back to the own eye with the HUD, the banner and the cell lit |
 
 **The eye** is the first of eight places round the two that sees the man's head and the altar's top
-past every wall with nobody of the squad before them: 58 degrees off straight behind him, 136
-units out and 62 over the floor, drawn in to three quarters of that, the lens closing from 1.15 to
-1.3. Where a place is too narrow for all eight the act is seen from his own eyes. First Person is
+past every wall with nobody before them: 58 degrees off straight behind him, 136 units out from
+the point it looks at (45% of the way from him to the stone, 27 over the floor) and 62 over the
+floor, drawn in to three quarters of that, the lens closing from 1.15 to 1.3. Where a place is
+too narrow for all eight the rite is seen from his own eyes. First Person is
 seen from outside for it: one sees the man one has bound. No ring lies at anybody's feet: the
 rings are the HUD's. **The altar** is the prop nearest to
 `gm_altar` whose model's name begins with `altar`; its fires are the `gm_flame`s within five
@@ -1820,11 +1825,12 @@ blue line's absence alone (B-35).
 
 **The kneel has a name** (2026-12-25, SIT-1): it is the stance `anim::KNEEL`, the pose every
 sitting body had until that day (knees up, the hands before them), to the pixel. The owner found
-it right here and not for resting (13.15). No zone says it: the client draws it of whoever sits
-**before an altar, turned to its stone** (within the altar's reach and 25 degrees, `act::kneels`),
-which is how the rite sits a man down, so whoever looks on sees him kneel as he does himself; and
-while the own act is played, of the own squad wherever it sat down. One who rests at an altar with
-his side or his back to it rests. A scene that wants somebody on his knees names the stance.
+it right here and not for resting (13.15). **The zone says it** (since 2026-12-26): the rite's row
+poses the bound man with the stance `kneel`, so whoever looks on sees him kneel as he does
+himself, and a scene that wants somebody on his knees names the stance. Whoever sits down at an
+altar by himself rests (13.15), whichever way he is turned. (Until then no zone said it: the
+client drew the kneel of whoever sat before an altar turned to its stone, within 25 degrees,
+and of the own squad while the own act was played. That special case went with the act.)
 
 ### 13.15 A body at rest (2026-12-25, SIT-1)
 

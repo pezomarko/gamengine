@@ -35,7 +35,6 @@ pub(super) enum Anchor {
         points: Vec<(String, [f32; 3])>,
     },
     /// A thing a point stands before: an altar's stone, and the `gm_altar` one stands at.
-    #[allow(dead_code)] // (The rite on scenes builds it.)
     Post { thing: Vec3, front: Vec3 },
     /// Somebody: he is held and posed as the cast is.
     Body(EntityId),

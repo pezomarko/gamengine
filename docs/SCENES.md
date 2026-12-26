@@ -20,14 +20,15 @@ What is built, and by which package:
 | the table, its types and the arithmetic both sides share | `assets/content/scenes.toml`, `crates/gm-core/src/scene.rs` (and `scene/`), `crates/gm-content/src/scenes.rs` | built (this section's pull request, "the core") |
 | a body a scene holds | `crates/gm-core/src/sim/zone.rs` (`staged`, `stage`, `put_at`, `Spared`, `struck_at`) | built |
 | the runner | `crates/gm-server/src/zone/scenes.rs` | built |
-| the wire | PROTOCOL 51 (`docs/PROTOCOL.md` 55) | built |
+| the wire | PROTOCOL 51 (`docs/PROTOCOL.md` 57), 52 for a `words` beat's `high` (58) | built |
 | the prediction's hold, no glide for a body that was put | `crates/gm-net/src/client.rs` | built |
 | the checks | `gm-tools scenes check`, `gm-tools content check` | built |
-| the player and the bench | `crates/gm-client/src/scene/`, `scripts/dev/scene.sh` | a pull request of its own (5 says what it owes) |
+| the player and the bench | `crates/gm-client/src/scene/`, `scripts/dev/scene.sh` | built (5, 7) |
 | fixtures (a door, a chest), and who presses `E` | `docs/START.md` 5 | the dungeon's pull requests (6 is the seam) |
-| the rite as a scene | `crates/gm-server/src/zone/rite.rs`, the client's `act.rs` | a pull request of its own: until it is merged the rite is the client's act of main `a45ea720` |
+| the rite as a scene | `crates/gm-server/src/zone/rite.rs` (`rite_scene`), `crates/gm-client/src/app/moments/altar.rs` | built (3.7); the client's own act of main `a45ea720` (`act.rs`) is gone |
 
-On main after the core nothing starts a scene but a game master's word (`docs/GM.md`).
+What starts a scene: the hub's `Bound` (the rite, 3.7), the dungeon's `E` at a fixture
+(START.md 5, with its own packages), a game master's word (`docs/GM.md`).
 
 ## 1. The shape
 
@@ -152,7 +153,7 @@ document and a change of the code.
 | `thing` | `thing = MODEL` (a key of the fixtures' models, or `given`: the model the starter names), `from`, `to` (places), `secs`, `arc`, `up` (degrees its shaft is raised from level; a pair: at the start and at the end), `spin` (degrees a second about the world's up), `roll` (degrees about its own +X over the beat), `size` (one, or `[from, to]`), `then` (`gone` or `stays`) | picture | a model in the air: the key rising, going to a hand, turning in a lock |
 | `fx` | `fx` = `glow` (a light standing at `at_point`), `sparks` (`count` threads of light `from` a place `to` a place, each `each` seconds in flight), `fires` (the map's flames near `at_point`, or two candles on it, rise), `flash` (a round flash at `at_point`); `ink` (`element`: the opener's first; `gold`; `pale`; `given`: the colour the starter hands the scene; or `[r, g, b]`), `size`, `secs`, `rise`, `fall` | picture | drawn with the effects' primitives. An effect's inner shape (a fire's licks, a thread's arc) is the code's, taken from the rite's act; the row says when, where, how large, how long and in what colour. An `fx` alone may run past the row's end: the dark closes over it |
 | `cue` | `cue = NAME` (a sound cue that exists), `from` (a place) | picture | the cue, once. (What a fixture sounds like when it moves is its kind's own, heard by everybody near, scene or not) |
-| `words` | `words` = `{0}`, `{1}` or `{2}` (the starter's word itself) or a key of the words table; `style` (`name`: large and alone, as a Signature is named; `line`: a line under it; `says`: a line with the anchor body's name before it), `secs` | picture | the sentence. Two at one time, a `name` and a `line`, are drawn together |
+| `words` | `words` = `{0}`, `{1}` or `{2}` (the starter's word itself) or a key of the words table; `style` (`name`: large and alone, as a Signature is named; `line`: a line under it; `says`: a line with the anchor body's name before it), `secs`, `high` (where a name's line stands, as a share of the screen's height from the top: 0.73 where the row says nothing, 0.14 to 0.8; a `line` stands a name's height under it) | picture | the sentence. Two at one time, a `name` and a `line`, are drawn together. **`high` is the one field the contract gained after the first films** (the director, 2026-12-26, on the designer's judgement of them): at a door the party's backs fill the lower half of the picture when the room's name comes, so the door's rows say 0.30 and the name stands over the open mouth |
 | `dark` | `dark = secs` (down and up again; at least 0.2) | picture | a dip to black inside the scene |
 
 Every scene, without a beat: the dark coming down over the `lead` before the staging, the
@@ -166,15 +167,16 @@ sound; a light on the room's walls.
 
 ### 2.4 The game's rows
 
-From the designer's boards (the campaign's `STORYBOARDS.md`, draft 4): the marks, the
-stands, the times and the cues are hers; `assets/content/scenes.toml` is the reference.
+From the designer's boards (the campaign's `STORYBOARDS.md`, draft 4) and her judgement of
+the first films (`FILMS-judged.md`, 2026-12-26): the marks, the stands, the times and the
+cues are hers; `assets/content/scenes.toml` is the reference.
 
 | Row | Length | What is seen |
 |---|---|---|
-| `chest`, `chest_again` | 4.4 s, 2.8 s | the lid lifts by itself; a light stands in the chest; the key rises out of it, hangs, and flies to the opener's hands with twelve threads of light; its name. The cast stands on the chest's -Y side and before it: the eye's side is its +Y. Sets `narrow` (the first five marks) and `left` (every y negated) |
+| `chest`, `chest_again` | 4.4 s, 2.8 s | the lid lifts by itself; a light stands in the chest; the key rises out of it, hangs, and flies to the opener's hands with twelve threads of light; its name. The opener reaches as the lid lifts and again as the key lands. The cast stands on the chest's -Y side and before it: the eye's side is its +Y. Set `narrow` (the first five marks). (No mirrored set: on the eye's side a cast stands in the lens; a chest in such a corner wants a set of its own) |
 | `chest_warden` | 4.4 s | the same, whole every raid (no `again`), with a line under the key's name for what it gave the watcher |
-| `door`, `door_again` | 4.0 s, 2.4 s | from behind and above the party: the key leaves the opener's hands, goes into the lock and turns; the leaves swing away; the name of the room beyond. An aisle is left on the door's axis. Set `narrow` (eight marks) |
-| `rite` | 3.0 s | the act of main `a45ea720`, time for time: he kneels 64 before the stone, the altar's fires rise in his element's colour, the Essence goes over to his hands in 22 threads, the Signature is named. Whoever of his party stands within 256 units of the stone is a witness, in ranks on the -Y side. Sets `left` and `behind` |
+| `door`, `door_again` | 4.0 s, 2.4 s | from behind and above the party: the key leaves the opener's hands, goes into the lock and turns; the leaves swing away; the name of the room beyond, over the open mouth (`high = 0.3`). An aisle is left on the door's axis. The eye's stands: on the axis, then 30 degrees to either side (a pillar on the axis, as before door E, is then out of the lens), then higher, then 14 degrees aside. Set `narrow` (eight marks) |
+| `rite` | 3.0 s | the act of main `a45ea720`, time for time: he kneels 112 before the stone (off the altar's step: the Essence crosses the picture, as in the act's films), the altar's fires rise in his element's colour, the Essence goes over to his hands in 22 threads, the Signature is named. The eye looks 45% of the way from him to the stone, 27 over the floor. Whoever of his party stands within 256 units of the stone is a witness, in ranks on the -Y side. Sets `left` (the ranks on the +Y side, from y = 176: behind every stand of that side, so out of the lens: at the Town's altar a party's witnesses are not in the picture) and `behind` |
 
 ### 2.5 What the checks refuse
 
@@ -342,7 +344,30 @@ the call; it shrinks by a body that is gone, down, or on its way elsewhere (3.5)
 cast's rule names; a row about a body, about the nearest other body within 512 units.
 For a film, a test, and a look at a row before anything in the game starts it.
 
-## 4. The wire (PROTOCOL 51)
+### 3.7 The rite (`zone/rite.rs`, `rite_scene`)
+
+The first scene the game itself starts. When the hub's answer to a bind is in and the
+rite was performed, the zone asks the runner for the row `rite` **before it sends `Bound`**:
+the trigger is the bound body; the anchor is `Anchor::Post { thing, front }`, the STONE of
+the altar he stands in reach of (the map's `altar*` prop nearest its `gm_altar`, within 96
+units: `gm_core::scene::stone_at`, the one rule of the zone, the bench and the maps'
+check; an altar without a stone has it thought 40 units beyond the point, on his line) and
+the `gm_altar` point on the floor under it; `words` is the Signature's name by the words
+table, or "You are bound" for a build no weapon of which holds an Essence; no set is
+named (the runner takes the row's own, `left` or `behind` by what stands, 2.2); the
+scene has no gift of the zone's (the hub bound the build before the first frame).
+
+The runner refuses as it refuses any scene (3.1), and the zone asks for none when the body
+is no longer in reach of an altar (the hub's answer was late and he walked on): then
+nothing is shown and the client tells the banner at once, as it did when the act was its
+own. The cast is the row's: the bound body, the players of his party within 256 units of
+the stone, and their companions; only the opener kneels (`pose = "opener"`). **On the
+cast's clients** the unlock's banner and the lit cell wait in the scene that is watched
+and are told at the row's `gift` (its last moment), or as soon as it is watched no more
+(CLIENT.md 4.8). A bot leaves the watching at once (3.5): the journey's gate binds its
+bodies through a scene that is over a tick later.
+
+## 4. The wire (PROTOCOL 51, 52)
 
 `docs/PROTOCOL.md` 55 is the reference. In short: `FromZone::Scene(Start)` to each player
 of the cast at the call (the row, the set, `t0`, the frame, the fixture or the body, the
@@ -389,10 +414,13 @@ draws, for a player of the cast who watches:
 - **Leaving the watching**: from the row's `leave_from` (counted from the call), with a
   press made after it; `Esc` or `Space`; in a browser a pointer lock that was held and is
   lost is `Esc` already; under a finger the menu's button (a phone's `Esc`) stands in the
-  lower bar as `Skip`, a finger high, and the sticks and the other buttons are away. The
-  hint is `Esc Skip` at the lower bar's right end. His eye, his HUD and his windows are
-  his at once, `SceneLeave` is sent, his body is held until the scene ends and a line of
-  the toast lane says so (`scene.held`).
+  lower bar as "Look away", a finger high, and the sticks and the other buttons are away.
+  The hint is the cap `Space` and "Look away" at the lower bar's right end (the boards'
+  words: it says what happens, his eyes are his and the others' scene goes on; the key the
+  hint teaches is the one that does one thing everywhere). His eye, his HUD and his
+  windows are his at once, `SceneLeave` is sent, his body is held until the scene ends and
+  a line of the toast lane says so ("Your party is still watching.", `scene.held`). The
+  word is one row of the words table (`scene.leave`).
 - **Bodies**: others' places and stances are the snapshot's; the own body's are the
   row's. A body of the cast that kept its own place (`NO_MARK`) is not drawn for a watcher
   within 150 units of the anchor. With `others = "hidden"` only the cast and living
@@ -418,9 +446,11 @@ draws, for a player of the cast who watches:
   where a name stands; a sentence that ends before the closing dark dims out in two steps.
 - **A slow device**: everything is computed from the time.
 
-**The rite's row gives the act's numbers** (`scene/tests.rs`, against `act.rs`'s own
-functions while both exist): the eye's path and lens every twentieth of a second, the
-dark, the fires' height, the name's moment, the kneel.
+**The rite's row gives the act's numbers** (`scene/tests.rs`: the act's arithmetic is kept
+in the test since `act.rs` is gone): the eye's path and lens every twentieth of a second,
+the dark, the fires' height, the name's moment, the kneel. The films of the rite before
+(main `a45ea720`, the client's act) and after (the row), in the three control styles at
+both altars, are the campaign's (`shots/SCN-2/rite-before/`, `shots/SCN-3/`).
 
 **The bytes** (2026-12-26, a four-core laptop, `wasm-opt -Oz`, `brotli -q 11`; the tree
 without the player is the core with main, c4ddd70e; with it c6cd8812):
@@ -469,20 +499,20 @@ found, and every shot is asked for its eye with one in the cast and with all who
 (`SceneDef::eye`: the player's own function). An anchor fails when no set seats a
 party there (2.2), or a shot finds no stand and may not be left to the own eyes. A mark in
 a wall is found by this tool before it is found by a player. On main's maps (2026-12-26,
-ee96db33, the Dungeon with its four chests and four doors):
+db8e291a with the rows as made final, the Dungeon with its four chests and four doors):
 
 | Anchor | Row, set | Marks that stand | The eye |
 |---|---|---|---|
 | the Gate's chest | `chest`, its own | 6 of 16 (the room is 224 deep) | the first stand |
 | the Gate's door (D) | `door`, its own | 15 of 15 | the first |
 | the Hall's chest | `chest`, its own | 12 of 16 | the first |
-| the Hall's door (E) | `door`, its own | 12 of 15 (a pillar stands on the door's axis) | the third: the pillar hides the first two |
+| the Hall's door (E) | `door`, its own | 12 of 15 (a pillar stands on the door's axis) | the second, 30 degrees aside: the pillar hides the first, and from 30 degrees it is out of the lens (until 2026-12-26 the stands 14 degrees aside came first, and the pillar's face filled the left of the frame) |
 | the Antechamber's chest | `chest`, its own | 15 of 16 (the mark beyond the chest's far end does not stand) | the first |
 | the Antechamber's door (F) | `door`, `narrow` (the map's word) | 8 of 8 | the first |
 | the Warden's chest | `chest_warden`, `narrow` (the map's word) | 5 of 5 | the first |
 | the Warden's door (G) | `door`, `narrow` (the map's word) | 8 of 8 | the first |
-| the Dungeon's altar | `rite`, its own | 14 of 16 | the act's first |
-| the Town's altar (a wall on its -Y side) | `rite`: its own 1 of 16, `behind` 6 of 8, `left` 14 of 16: the runner takes `left` | 14 of 16 | the act's first |
+| the Dungeon's altar | `rite`, its own | 15 of 16 | the act's first |
+| the Town's altar (a wall on its -Y side) | `rite`: its own 1 of 16, `behind` 6 of 8, `left` 15 of 16: the runner takes `left` | 15 of 16 | the act's first |
 
 **The bench** (`scripts/dev/scene.sh KEY`, BUILDING.md "The scenes' bench"): any row
 offline, in any map, at a fixture, an altar, a room's middle or a place, with 1 to 5
