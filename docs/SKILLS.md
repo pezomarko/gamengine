@@ -117,6 +117,26 @@ so).
 Open: nothing on the HUD says that the ground is friendly; a person is told a second late
 at most; whether the Arena's lobby or a dungeon's gate should be friendly.
 
+### 2.3 A fight between people takes the depth for five minutes (2026-12-26)
+
+Josip: "The exponential regeneratin is off when engaging in pvp and up to 5 min after last
+pvp action".
+
+- **A fight between people** is damage between two bodies that clients drive: a blow, a
+  bolt, an area's pulse or a status's pulse of one person on another (`Driver::Client` on
+  both sides; a companion, a hired copy and a creature are minds' and do not count, nor
+  does what a body does to itself). The zone keeps its tick on both
+  (`Player::pvp_at`).
+- For `PVP_REST_MS` (300,000: five minutes) after it, the rest of either does not deepen
+  (2.1): `rest_shared` stays at nothing, however long the party sits. The rest's own rate
+  (2) and friendly ground (2.2) are as they were.
+- It is the body's, not the party's: somebody who fought a person rests at the rest's own
+  rate while the others of the party, who did not, deepen.
+- Healing a person who fights is no fight between people yet (open).
+
+Test (`gm-core`): one strikes another; both sit; four minutes on neither has any depth;
+past the fifth minute both deepen; a mind's bleed on a person is no such fight.
+
 ## 3. Skills
 
 Engine:

@@ -73,6 +73,10 @@ pub struct Player {
     /// For how long the body and all the people of its party have rested with no fight,
     /// seconds: what deepens the rest (SKILLS.md 2.1).
     pub rest_shared: f32,
+    /// Server tick at which it last hurt another person or was hurt by one (SKILLS.md 2.3):
+    /// a blow or a status's pulse between two bodies that clients drive. `None`: never.
+    /// For `PVP_REST_MS` after it no rest of this body deepens.
+    pub pvp_at: Option<Tick>,
     /// The weapon's homing upgrade (MODES.md 17): the bolts of the body's first move follow
     /// whom they were let go at. The zone's keeper says it ([`Zone::set_homing`]).
     pub homing: bool,
@@ -298,7 +302,11 @@ impl Player {
             self.mover.focus = (self.mover.focus + d.rest_focus * dt).min(d.focus);
             return;
         }
-        let calm = together && quiet;
+        // (A fight between people keeps the rest at its own rate for five minutes.)
+        let pvp = self.pvp_at.is_some_and(|at| {
+            (tick_delta(now, at).max(0) as u32) < ms_ticks(crate::sim::PVP_REST_MS, dt)
+        });
+        let calm = together && quiet && !pvp;
         self.rest_shared = if calm { self.rest_shared + dt } else { 0.0 };
         let deep = deep_rest(self.rest_shared);
         let d = self.sheet.derived;
@@ -750,6 +758,7 @@ impl Zone {
             rest_hp: 0.0,
             rest_shared: 0.0,
             friendly: false,
+            pvp_at: None,
             homing: false,
             executed_frames: 0,
             dropped_frames: 0,
@@ -2783,7 +2792,19 @@ impl Zone {
                 _ => {}
             }
         }
-        // The hit lands: both are in a fight from now.
+        // The hit lands: both are in a fight from now; and in one between people when both
+        // are driven by clients (SKILLS.md 2.3: a companion and a hired copy are minds').
+        let person = |p: &Player| p.driver == Driver::Client;
+        let people = attacker != target
+            && self.players.get(&attacker).is_some_and(person)
+            && self.players.get(&target).is_some_and(person);
+        if people {
+            for id in [attacker, target] {
+                if let Some(p) = self.players.get_mut(&id) {
+                    p.pvp_at = Some(now);
+                }
+            }
+        }
         if let Some(a) = self.players.get_mut(&attacker) {
             a.fought_at = Some(now);
             if kind != HitKind::Dot {
