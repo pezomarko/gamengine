@@ -3648,6 +3648,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
   client is not the rule).
+- **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
+  newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
+  `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever
+  it sees (a sight above none: not a dummy, a person or a Sparring Master, who fight only who
+  strikes them) and beyond its camp's leash and 256 units of the camp's middle; a goal of the
+  camp's own name is its stage's and stands by it. The other half of E19, every goal, rest place
+  and spawn reached on foot from the first spawns, is the places' check (234 of 234). On the
+  first build (release, load about 8): 2 camps, 6 posts, 155 spawns and 20 goals clear, no road's
+  ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
+  The Captain's post waits for his row, and with it his clearance.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

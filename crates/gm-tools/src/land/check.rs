@@ -2254,6 +2254,15 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path, content: &Path) -> Result<
     };
     let mut report = report;
     posts(&view.places, &known, &mut report);
+    let roads: Vec<u8> = (0..)
+        .zip(&view.manifest.palette)
+        .filter(|(_, p)| gm_nav::tiles::ROAD_KINDS.contains(&p.key.as_str()))
+        .map(|(k, _)| k)
+        .collect();
+    match world(&view) {
+        Ok(w) => camps_clear(&view.places, &w, &roads, &sighted(content)?, &mut report),
+        Err(e) => report.fault(format!("camps: {e}")),
+    }
     for l in &report.lines {
         println!("land check: {l}");
     }
@@ -2296,6 +2305,166 @@ pub fn posts(places: &[Entity], known: &[String], r: &mut Report) {
     }
 }
 
+/// How far past a camp's leash a traveller's places stand clear of it (study W6 5.3: a creature
+/// chases no farther than its leash less 256 units; a party is out of a fight beyond its leash
+/// and 256 units of the camp's middle).
+pub const CAMP_CLEAR: f32 = 256.0;
+
+/// The creatures that come for whoever they see (a sight above none: not a dummy, a person or a
+/// Sparring Master, who fight only who strikes them): key, sight and leash, from the content.
+pub fn sighted(content: &Path) -> Result<Vec<(String, f32, f32)>> {
+    let path = content.join("creatures.toml");
+    let t: toml::Table = std::fs::read_to_string(&path)
+        .with_context(|| format!("reading {}", path.display()))?
+        .parse()
+        .with_context(|| format!("parsing {}", path.display()))?;
+    let num = |c: &toml::Value, k: &str| {
+        c.get(k)
+            .and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)))
+            .unwrap_or(0.0) as f32
+    };
+    Ok(t.get("creature")
+        .and_then(|c| c.as_array())
+        .ok_or_else(|| anyhow!("{} has no creatures", path.display()))?
+        .iter()
+        .filter_map(|c| {
+            let key = c.get("key")?.as_str()?.to_string();
+            let sight = num(c, "sight");
+            (sight > 0.0).then(|| (key, sight, num(c, "leash")))
+        })
+        .collect())
+}
+
+/// The valley's places held clear of its camps (study W6 7, E19; docs/WORLD.md 16): no spawn
+/// (a newcomer's, a rest place's, a door's) or goal within the sight of a post of a creature
+/// that comes for whoever it sees, or within its camp's leash and [`CAMP_CLEAR`] of the camp's
+/// middle; nor any ground of a road's kind (`roads`, the palette's indices). A camp is the posts
+/// of one encounter (its name to the first `#`); a goal of the camp's own name is its stage's
+/// and stands by it. (That every goal, rest place and spawn is reached on foot from the first
+/// spawns is the places' check, above.)
+pub fn camps_clear(
+    places: &[Entity],
+    world: &LandWorld,
+    roads: &[u8],
+    sighted: &[(String, f32, f32)],
+    r: &mut Report,
+) {
+    struct Camp {
+        name: String,
+        posts: Vec<(Vec3, f32)>,
+        leash: f32,
+    }
+    let mut camps: Vec<Camp> = Vec::new();
+    for p in gm_bsp::creature_posts_in(places) {
+        let Some((_, sight, leash)) = sighted.iter().find(|(k, ..)| *k == p.creature) else {
+            continue;
+        };
+        let name = p.encounter.split('#').next().unwrap_or("").to_string();
+        match camps.iter_mut().find(|c| c.name == name) {
+            Some(c) => {
+                c.posts.push((p.origin, *sight));
+                c.leash = c.leash.max(*leash);
+            }
+            None => camps.push(Camp {
+                name,
+                posts: vec![(p.origin, *sight)],
+                leash: *leash,
+            }),
+        }
+    }
+    let flat = |a: Vec3, b: Vec3| (a - b).truncate().length();
+    // What of a camp a point is within: a post's sight, or the camp's leash and the margin.
+    let within = |c: &Camp, at: Vec3| -> Option<String> {
+        let n = c.posts.len() as f32;
+        let middle = c.posts.iter().map(|(o, _)| *o).sum::<Vec3>() / n;
+        if let Some((o, sight)) = c.posts.iter().find(|(o, sight)| flat(*o, at) <= *sight) {
+            return Some(format!(
+                "{:.0} units from a post (its sight {sight:.0})",
+                flat(*o, at)
+            ));
+        }
+        let reach = c.leash + CAMP_CLEAR;
+        (flat(middle, at) <= reach).then(|| {
+            format!(
+                "{:.0} units from the camp's middle (its leash and {CAMP_CLEAR:.0}: {reach:.0})",
+                flat(middle, at)
+            )
+        })
+    };
+    let (mut spawns, mut goals, mut faults) = (0, 0, Vec::new());
+    for e in places {
+        let class = e.classname();
+        let spawn = ["gm_spawn", "info_player_start"].contains(&class);
+        if !(spawn || class == "gm_goal") {
+            continue;
+        }
+        let Some(at) = e.origin() else { continue };
+        let key = e.get("key").unwrap_or("");
+        if spawn {
+            spawns += 1;
+        } else {
+            goals += 1;
+        }
+        for c in camps.iter().filter(|c| spawn || c.name != key) {
+            if let Some(how) = within(c, at) {
+                faults.push(format!(
+                    "{class}{} at {:.0} {:.0}: {how} of the camp {}",
+                    if key.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" {key}")
+                    },
+                    at.x,
+                    at.y,
+                    c.name
+                ));
+            }
+        }
+    }
+    // The roads: the ground of every 64 units round each camp, as far as its reach goes.
+    let mut road_points = 0;
+    for c in &camps {
+        let n = c.posts.len() as f32;
+        let middle = c.posts.iter().map(|(o, _)| *o).sum::<Vec3>() / n;
+        let far = c
+            .posts
+            .iter()
+            .map(|(o, sight)| flat(*o, middle) + sight)
+            .fold(c.leash + CAMP_CLEAR, f32::max);
+        let steps = (far / 64.0).ceil() as i32;
+        let mut first: Option<String> = None;
+        for i in -steps..=steps {
+            for j in -steps..=steps {
+                let (x, y) = (middle.x + i as f32 * 64.0, middle.y + j as f32 * 64.0);
+                let Some(g) = world.ground_at(x, y) else {
+                    continue;
+                };
+                if !g.kind.is_some_and(|k| roads.contains(&k)) {
+                    continue;
+                }
+                road_points += 1;
+                let at = Vec3::new(x, y, g.height);
+                if let (None, Some(how)) = (&first, within(c, at)) {
+                    first = Some(format!("a road's ground at {x:.0} {y:.0}: {how}"));
+                }
+            }
+        }
+        if let Some(f) = first {
+            faults.push(format!("{f} of the camp {}", c.name));
+        }
+    }
+    let posts: usize = camps.iter().map(|c| c.posts.len()).sum();
+    r.say(format!(
+        "camps: {} camps ({posts} posts of creatures that come for whoever they see); {spawns} \
+         spawns, {goals} goals and the roads round them ({road_points} points of a road's ground \
+         looked at) clear of each post's sight and each camp's leash and {CAMP_CLEAR:.0} units",
+        camps.len()
+    ));
+    for f in faults {
+        r.fault(format!("camps: the {f}"));
+    }
+}
+
 /// Whether a point lies inside a solid's footprint (a convex outline in either turning), by
 /// the crossings of a ray to the east.
 fn in_footprint(poly: &[[f32; 2]], x: f32, y: f32) -> bool {
@@ -2332,4 +2501,42 @@ fn water_gates(inp: &Inputs) -> Result<Vec<[f64; 4]>> {
             ]
         })
         .collect())
+}
+
+#[cfg(test)]
+mod camp_tests {
+    use super::*;
+
+    /// A level land of one tile with no road, and the places given.
+    fn flat() -> LandWorld {
+        let tile = Tile::flat([0, 0], 8192, 64, 0).unwrap();
+        LandWorld::new(Ground::new(vec![tile]).unwrap(), Vec::new()).unwrap()
+    }
+
+    /// A spawn within a post's sight and a goal within its camp's leash are faults; a goal of
+    /// the camp's own name, a spawn beyond both, and a person (no sight) are not.
+    #[test]
+    fn the_places_stand_clear_of_the_camps() {
+        let places = gm_bsp::entity::parse_entities(
+            r#"{ "classname" "gm_creature" "creature" "cutthroat" "encounter" "wood" "origin" "4000 4000 40" }
+            { "classname" "gm_creature" "creature" "cutthroat" "encounter" "wood#2" "origin" "4100 4000 40" }
+            { "classname" "gm_creature" "creature" "smith" "encounter" "smith" "origin" "1000 1000 40" }
+            { "classname" "gm_spawn" "origin" "4400 4000 40" }
+            { "classname" "gm_spawn" "origin" "1100 1000 40" }
+            { "classname" "gm_spawn" "origin" "6000 6000 40" }
+            { "classname" "gm_goal" "key" "near" "origin" "4050 4650 40" }
+            { "classname" "gm_goal" "key" "wood" "origin" "4050 4100 40" }"#,
+        )
+        .unwrap();
+        let sighted = vec![("cutthroat".to_string(), 520.0, 400.0)];
+        let mut r = Report::default();
+        camps_clear(&places, &flat(), &[], &sighted, &mut r);
+        println!("{:?}\n{:?}", r.lines, r.faults);
+        assert_eq!(r.faults.len(), 2, "{:?}", r.faults);
+        assert!(
+            r.faults[0].contains("gm_spawn at 4400 4000") && r.faults[0].contains("from a post")
+        );
+        assert!(r.faults[1].contains("gm_goal near") && r.faults[1].contains("camp's middle"));
+        assert!(r.lines[0].starts_with("camps: 1 camps (2 posts"));
+    }
 }
