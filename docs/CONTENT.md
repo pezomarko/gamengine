@@ -1794,7 +1794,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 111 since 14.6f);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 113 since 14.6f);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2136,9 +2136,11 @@ half and placed at 2. No code changed.
 | `watch_tower` | the two passes' towers and parapets | dressed stone gone grey, a parapet on corbels, low merlons (the dressing's beacon shows over them from the road), a shut door to the valley; its top the box's top | 724, 512 | 130,412 / 123,048 |
 | `dungeon_front` | the Dungeon's door's front: its piers and the block over the opening | the Dungeon's dark stone (the `dng_block` tile's grade), a round arch of voussoirs dark and pale by turns and a keystone, dark pilasters, a cornice, a crown with a blank tablet; the opening left open onto the land's dark mouth | 298, 512 | 122,656 / 112,262 |
 | `mill_bridge` | the mill bridge's deck and parapets | dressed stone, the deck paved with field stone at the deck's walked top, coped parapets, a flat arch of 14 m with voussoirs springing at the water, abutments into the banks | 202, 512 | 123,554 / 117,660 |
+| `range_butt` | the Training Yard's butt | three courses of straw bales across its face (to the targets), earth and turf over and behind, posts at its ends (at its own size) | 396, 256 | 40,206 / 38,059 |
+| `crate_stack` | the crouch course's crates | four of the village kit's crates in a block whose top is the box's (a crouched jump lands on it; at its own size) | 920, 256 | 48,900 / 46,711 |
 
-Measured (`gm-tools art build`): desktop 4,635,687 → 5,930,320 bytes (+1,294,633), phone 81 →
-91 models, 3,735,994 → 4,917,277 (+1,181,283); the pack is 111 models of 128. No map or land
+Measured (`gm-tools art build`): desktop 4,635,687 → 6,019,426 bytes (+1,383,739), phone 81 →
+93 models, 3,735,994 → 5,002,047 (+1,266,053); the pack is 113 models of 128. No map or land
 wears them yet, so no first session's share moves. Looked at in the real client on the valley's
 generated land, the boxes painted unseen and the models placed by the table (the package's
 pictures): a farmstead reads as one from 140 m, two cottages side by side are not copies, a
@@ -2146,8 +2148,9 @@ front at 5 m has its door, shutters, sills and stone course, and the mill stands
 dressing's wheel against its east wall and its door to the yard; the gate reads as two towers
 and an arch from the abbey path (103 m), and the watch towers from their roads (158 and 196 m);
 the Dungeon's door from its view (7 m) has its arch over the dark mouth; the mill bridge is a
-bridge of stone from the road and from the bank (the bank hides most of its arch). From 34 m
-under a tower the beacon's basket is behind the parapet; the flame stands over it.
+bridge of stone from the road and from the bank (the bank hides most of its arch); the Training
+Yard's butt shows its straw to the archers. From 34 m under a tower the beacon's basket is
+behind the parapet; the flame stands over it.
 
 A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave
 some the colour of the island beside them (the mill's battens took the straw's), so they are 16

@@ -1873,6 +1873,50 @@ def mill_bridge():
     return p
 
 
+EARTH, TURF = (PLASTER, dict(tint=(0.62, 0.48, 0.32))), (PLASTER, dict(tint=(0.4, 0.52, 0.24)))
+
+
+def range_butt():
+    """The Training Yard's butt (W10 5.3): behind the range's last target, a bank 14 m long and
+    2.5 m deep, 2.5 m high: three courses of straw bales across its face (+Y), staggered, and
+    over and behind them earth under turf, posts at its ends; all inside its box. Its foot is
+    1 m under the ground (the origin)."""
+    P = 1.0
+    p = []
+    for k in range(3):
+        z0, z1 = P + 0.5 * k, P + 0.5 * (k + 1)
+        off = 0.6 if k == 1 else 0.0
+        xs = [-7.0] + [-7.0 + off + 1.2 * i for i in range(1, 12) if -7.0 + off + 1.2 * i < 7.0] + [7.0]
+        for i, (x0, x1) in enumerate(zip(xs, xs[1:])):
+            tone = (1.0, 0.92, 1.06, 0.95, 0.88, 1.02)[(i + 2 * k) % 6]
+            p.append(blk((x0 + 0.02, 0.7, z0 - (P if k == 0 else 0.0)), (x1 - 0.02, 1.25, z1 - 0.02), STRAW,
+                         skip=('-y',) + (('-z',) if k == 0 else ()), tint=tuple(c * tone for c in HAY)))
+    sheet, kw = EARTH
+    sec = [(-1.25, 0.0), (0.7, 0.0), (0.7, P + 1.5), (0.45, P + 2.5), (-0.45, P + 2.5)]
+    p.append(faces([[(-7.0, 0.7, P + 1.5), (7.0, 0.7, P + 1.5), (7.0, 0.45, P + 2.5), (-7.0, 0.45, P + 2.5)],
+                    [(-7.0, -0.45, P + 2.5), (7.0, -0.45, P + 2.5), (7.0, -1.25, 0.0), (-7.0, -1.25, 0.0)]], sheet,
+                   away=(0, 0, P), **kw))
+    p.append(faces([[(e * 7.0, y, z) for y, z in sec] for e in (1, -1)], sheet, away=(0, 0, P), **kw))
+    p.append(faces([[(-7.0, 0.45, P + 2.5), (7.0, 0.45, P + 2.5), (7.0, -0.45, P + 2.5), (-7.0, -0.45, P + 2.5)]], TURF[0],
+                   away=(0, 0, 0), **TURF[1]))
+    for e in (1, -1):
+        for y in (-0.85, 1.05):
+            p.append(blk((e * 7.0 - 0.09, y - 0.09, 0.0), (e * 7.0 + 0.09, y + 0.09, P + 2.65), WOOD_DARK))
+    return p
+
+
+def crate_stack():
+    """The crouch course's crates (W10 5.3): four of the village kit's crates, 1.5 m square,
+    in a block 3 by 3 m whose top is the land's crates' top (52 units over the ground: a
+    jump does not reach it, a crouched jump does), each turned its own way. Its foot is 8
+    units under the ground (the origin), as the box's is."""
+    p = []
+    for k, (x, y) in enumerate(((-0.75, -0.75), (0.75, -0.75), (0.75, 0.75), (-0.75, 0.75))):
+        p.append(kit('mv:Prop_Crate', centre=True, scale=(1.5 / 1.0836, 1.5 / 1.0836, 1.875 / 1.0596),
+                     turn=(0, 0, 90 * k), move=_b((x, y, 0.0)), tint=(1.0 - 0.05 * (k % 2), 0.97, 0.94)))
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -1888,6 +1932,9 @@ def valley_houses(model):
     model('watch_tower', watch_tower(), **house_kw)
     model('dungeon_front', dungeon_front(), **house_kw)
     model('mill_bridge', mill_bridge(), **house_kw)
+    # The Training Yard's butt and the crouch course's crates, at their own size.
+    model('range_butt', range_butt(), origin=(0.0, 0.0, 0.0), fill='near')
+    model('crate_stack', crate_stack(), origin=(0.0, 0.0, 0.0), fill='near')
 
 
 def sources_of(m):

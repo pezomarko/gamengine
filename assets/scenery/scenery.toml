@@ -1810,3 +1810,31 @@ mins = [-160, -44, 0]
 maxs = [160, 44, 66]
 blocks = false
 boxes = []
+
+[range_butt]
+source = ["fp:T_Trim_Props_BaseColor", "mv:T_Plaster_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Training Yard's butt (W10 5.3) over its box of 448 by 80 units: straw bales across its face on +Y (placed at yaw 180, to the targets), earth and turf over and behind them, posts at its ends; its top 80 units over the ground and its foot 32 under it (the origin); collision is the land's box"
+triangles = 396
+texture = 256
+bytes = 40206
+etc_bytes = 38059
+cutout = false
+mins = [-227, -40, 0]
+maxs = [227, 40, 117]
+blocks = false
+boxes = []
+
+[crate_stack]
+source = ["mv:Prop_Crate"]
+licence = "CC0-1.0"
+place = "the crouch course's crates in the Training Yard (W10 5.3) over their box of 96 by 96 units: four crates in a block whose top is the box's (52 units over the ground: a crouched jump lands on it), its foot 8 under the ground (the origin); collision is the land's box"
+triangles = 920
+texture = 256
+bytes = 48900
+etc_bytes = 46711
+cutout = false
+mins = [-48, -48, 0]
+maxs = [48, 48, 60]
+blocks = false
+boxes = []
