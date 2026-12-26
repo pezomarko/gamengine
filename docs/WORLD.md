@@ -923,6 +923,9 @@ same wait at **the rest place nearest to where it fell**, by the distance on the
   before any snapshot shows it and before any rewind can find it (gm-core's history holds the
   living only and is written before the respawns). Creatures and companions get up where their
   minds put them, as before.
+- **Only a body that fell is moved** (2026-12-26, review RV2, F1): gm-core tells a living
+  body's change of build and a game master's respec as a respawn too, and those stand where
+  they are. Until then such a body was stood at the rest place nearest to it.
 
 **A return to land (2026-12-25, package WS2; docs/HUB.md 3.11).** A character that left the game
 on the land arrives where it stood, facing as it faced (the hub's record: `pos_zone` names the
