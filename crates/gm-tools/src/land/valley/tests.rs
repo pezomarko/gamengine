@@ -777,6 +777,191 @@ fn the_first_build_passes_its_own_checks() {
     }
     println!("land check: {:.1} s", t0.elapsed().as_secs_f64());
     assert!(report.faults.is_empty(), "{:#?}", report.faults);
+    let mut r = super::super::check::Report::default();
+    super::super::check::dressing(first_view(), &b.inputs, v, table(), &mut r).unwrap();
+    for l in &r.lines {
+        println!("land check: {l}");
+    }
+    assert!(r.faults.is_empty(), "{:#?}", r.faults);
+}
+
+#[test]
+fn the_dressing_stands_where_its_table_says() {
+    // W14's table (docs/WORLD.md 16): every row an instance of its model at its place, yaw and
+    // scale; every solid it replaces gone, but the Narrows' shut gate, which closes the valley
+    // and stays as its four leaves' collider, unseen; every prop it replaces gone; the
+    // shrines' and the beacons' flames and lights moved to the candles' wicks and the baskets'
+    // tops, the lights as far over the flames as before.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let rows = super::dressing::rows(v).unwrap();
+    assert_eq!(rows.len(), 71);
+    let models = &b.source.models;
+    for r in &rows {
+        let found = b.source.instances.iter().any(|i| {
+            models[usize::from(i.model)] == r.model
+                && i.at == [r.at[0] as i32 * 4, r.at[1] as i32 * 4, r.at[2] as i32 * 4]
+                && i32::from(i.yaw) == ((r.yaw * 10.0).round() as i32).rem_euclid(3600)
+                && i32::from(i.scale) == (r.scale * 1000.0).round() as i32
+        });
+        assert!(found, "line {}: no {} at {:?}", r.line, r.model, r.at);
+    }
+    let table0 = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1))).unwrap();
+    let rep = super::dressing::replacing(&rows, &table0).unwrap();
+    let gone: Vec<&super::things::Made> = table0
+        .iter()
+        .zip(&rep.solids)
+        .filter(|(_, r)| **r)
+        .map(|(m, _)| &m.0)
+        .collect();
+    assert_eq!(gone.len(), 39);
+    let unseen = b
+        .source
+        .palette
+        .iter()
+        .position(|p| p.key == super::super::things::UNSEEN)
+        .unwrap() as u8;
+    // A replaced solid is not drawn: no solid of its corners and foot is drawn where it
+    // stood.
+    let kept: Vec<_> = gone.iter().filter(|m| m.closing).collect();
+    assert_eq!(kept.len(), 1, "the Narrows' shut gate");
+    for m in &gone {
+        let c = super::things::Stand::of(&m.solid).fp.c;
+        let here: Vec<_> = b
+            .things
+            .solids
+            .iter()
+            .filter(|p| super::super::geom::dist(middle_m(&p.solid), c) < 0.01)
+            .filter(|p| p.solid.base == m.solid.base && p.solid.corners == m.solid.corners)
+            .collect();
+        if m.closing {
+            assert!(
+                here.iter().all(|p| p.look.walls == unseen) && !here.is_empty(),
+                "{:?}",
+                m.names
+            );
+        } else {
+            // Gone, or the same box as its thing's own collider, unseen (the wheel's volume is
+            // its model's box to the unit).
+            assert!(
+                here.iter().all(|p| p.look.walls == unseen),
+                "{:?} still stands",
+                m.names
+            );
+        }
+    }
+    // The props gone, the lights moved.
+    for r in &rows {
+        for rep in &r.replaces {
+            if let super::dressing::Replaced::Prop { model, at } = rep {
+                assert!(
+                    !b.places
+                        .iter()
+                        .any(|e| e.get("model") == Some(model.as_str())
+                            && e.origin()
+                                .is_some_and(|o| o.x as i64 == at[0] && o.y as i64 == at[1])),
+                    "line {}: the {model} still stands",
+                    r.line
+                );
+            }
+        }
+        if let Some(l) = &r.light {
+            let at = |c: &str| {
+                b.places
+                    .iter()
+                    .filter(|e| e.classname() == c)
+                    .filter_map(|e| e.origin())
+                    .find(|o| f64::from(o.x) == l.at[0] && f64::from(o.y) == l.at[1])
+            };
+            let (f, li) = (at("gm_flame").unwrap(), at("light").unwrap());
+            assert_eq!(f64::from(f.z), l.at[2], "line {}", r.line);
+            assert_eq!(li.z - f.z, 16.0, "line {}", r.line);
+        }
+    }
+}
+
+#[test]
+fn a_thing_in_a_solid_on_a_way_in_the_water_or_in_another_is_found() {
+    // The dressing's check with four things planted, as the designer's own self-test plants
+    // them: a boulder in the mill's house, one on the abbey path, one in the mill pond, and a
+    // second shrine on the first row's.
+    use super::super::check::{Report, View, dressing};
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let (files, _) = b.source.files().unwrap();
+    let mut view = View::of_files(&files).unwrap();
+    let boulder = b.source.models.iter().position(|m| m == "boulder").unwrap() as u8;
+    let mill = b
+        .things
+        .solids
+        .iter()
+        .find(|p| p.kind == "mill" && p.solid.roof != gm_land::solid::Roof::Flat)
+        .map(|p| {
+            let c = middle_m(&p.solid);
+            (
+                [c[0].round(), c[1].round()],
+                p.solid.at[2] + p.solid.base / 4 + 40,
+            )
+        })
+        .expect("the mill's house");
+    let vg = b.vground.as_ref().unwrap();
+    let path = vg
+        .ways
+        .iter()
+        .find(|w| w.id.contains("abbey"))
+        .unwrap_or(&vg.ways[0]);
+    let on_path = path.pts[path.pts.len() / 2].map(f64::round);
+    let pond = view
+        .manifest
+        .waters
+        .iter()
+        .find(|w| w.key.starts_with("pond"))
+        .expect("the mill pond");
+    let n = pond.outline.len() as f64;
+    let mid = [
+        (pond.outline.iter().map(|p| f64::from(p[0])).sum::<f64>() / n / 32.0).round(),
+        (pond.outline.iter().map(|p| f64::from(p[1])).sum::<f64>() / n / 32.0).round(),
+    ];
+    let shrine = b
+        .source
+        .instances
+        .iter()
+        .find(|i| b.source.models[usize::from(i.model)] == "shrine")
+        .copied()
+        .unwrap();
+    let put = |at: [f64; 2], z: i32, model: u8| gm_land::file::Instance {
+        model,
+        at: [(at[0] * 128.0) as i32, (at[1] * 128.0) as i32, z * 4],
+        yaw: 0,
+        scale: 1000,
+    };
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let gz = |p: [f64; 2]| (surf.quarters(p[0], p[1]) / 4.0) as i32;
+    let planted = [
+        put(mill.0, mill.1, boulder),
+        put(on_path, gz(on_path), boulder),
+        put(mid, gz(mid) - 8, boulder),
+        shrine,
+    ];
+    view.tiles[0].1.instances.extend(planted);
+    let mut r = Report::default();
+    dressing(&view, &b.inputs, v, table(), &mut r).unwrap();
+    for f in &r.faults {
+        println!("{f}");
+    }
+    let found = |what: &str, at: [f64; 2]| {
+        r.faults
+            .iter()
+            .any(|f| f.contains(what) && f.contains(&format!("({:.1}, {:.1} m)", at[0], at[1])))
+    };
+    assert!(found("inside a solid", mill.0), "the mill's house");
+    assert!(found("on the way", on_path), "the path");
+    assert!(found("in the water", mid), "the pond");
+    let s = [
+        f64::from(shrine.at[0]) / 128.0,
+        f64::from(shrine.at[1]) / 128.0,
+    ];
+    assert!(found("inside a shrine", s), "the second shrine");
 }
 
 /// The middle of a solid's footprint, metres.

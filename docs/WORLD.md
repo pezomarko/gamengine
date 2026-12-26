@@ -2376,6 +2376,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `trees.csv` | the trees by rule and model, counted at 40 a hectare, for the test | `5480b27e…b05335a5` |
 | `walk-loop-valley.csv` | the loop through the valley, for the walk | `1462d724…ef66e220` |
 | `views.csv` | 37 standard views | `5df177f0…c4fcaa4e` |
+| `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
 **The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
@@ -2521,10 +2522,42 @@ written yet: in the first build they would be new sections of the pair's tiles, 
 wait for the package of the pair's corrected tables. The
 client does not draw the shells yet: its drawing's package.
 
+**The dressing (2026-12-26, package K4; study W14's table).** `dressing.csv` row for row: an
+instance of its scenery model at its place, yaw and scale, its foot at the row's height (71
+instances of 17 models, listed after the trees' in the order of their first row). What a row
+replaces is no longer drawn. The 14 props it names (ten benches, four shrines' bowls) go from
+the places, with their colliders. Of the 39 solids of `boxes.csv` it names, 38 go; the
+Narrows' shut gate, a closing barrier, stays as its four leaves' collider, painted `unseen`
+(the barrier's rule is the generator's floor whatever is drawn over it, so the box may stand
+unseen over the leaves' 144 units). A thing stops a body by its model's boxes that are not
+shadow only, scaled and turned, solids painted `unseen` (clip where the box is), as a prop's
+colliders, reaching 32 units under the lowest ground under them where it stands on the
+ground: 47 boxes; a seat, a trough, the bees and the tripod have none (the designer's rows: a
+body walks over a seat). Near a closing barrier their tops count in the barrier's rule as
+the solids' do (nothing more is raised). The four shrines' flames and lights move to their
+candles' wicks and the two beacons' to their baskets' tops, each light 16 units over its flame
+as before. The format did not change for it: a collider that is not drawn was already a solid
+painted `unseen` (15). **The check** (`land check` on the first build; `--scenery` the table):
+every instance that is not a tree's, by its model's footprint (its boxes that stop a body,
+else its boxes, else its bounds) sampled every 0.25 m as the designer's `dressingcheck.mjs`
+samples it, against the drawn solids (drawn in by 2 units: what touches is not inside), the
+valley's ways (nothing within a way's half width, nothing but ground cover on its formation),
+the water (over the ground by more than 5 cm) and every other thing (instances, a tree by its
+trunk's box, props; drawn in by 3 units, within 6 units and overlapping by a unit in height);
+let off as that check lets off by design: the wheel and the sluice in the race, the reeds at
+the water's edge, a gate's leaves on their way, the pot over its fire, a well's kerb under
+its roof. Measured on the first build: the 71 things, none at fault, in the check's 9.6 s;
+planted (a test), a boulder in the mill's house, one on a way, one in the mill pond and a
+second shrine on the first are each found. Rejected: every replaced box kept as an unseen
+collider (the cut blocks stand 0.5 m off their boxes, the crane's post is 20 units where its
+box was 32: a body should meet the thing); a collider from a row's box where its model has
+none (a seat a body walks over).
+
 **Places.** The valley's 375 but one: the goal `to:lake_country`, 8 m beyond the shut Narrows in
 a zone the first build does not have, waits for the package that builds Lake Country. A rest
-place's spawn whose body meets a solid as the land is built (six by the campfires' benches)
-moves out along its ray to the first clear place (`[rest_places] spawns`'s rule). Their names
+place's spawn whose body meets a solid as the land is built (six by the campfires' benches;
+two since the dressing's seats took the benches' places, 2026-12-26) moves out along its ray
+to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
 
@@ -2557,11 +2590,13 @@ the build 4.1 s; 1,491 files, 7,192,258 bytes; 41,006 solids (3,905 drawn as the
 tiles a node every 16 m of which lies in the zone, packed): Quarry Hills 167 tiles 1,050,320
 bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,676 raw), the
 bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
-trees and their trunks are most of them.
+trees and their trunks are most of them. With the dressing's placed things (2026-12-26):
+41,005 solids (3,866 drawn as themselves), 47,658 instances, 494 places, 7,258,025 bytes, the
+pin 0x49d0d55d431a1c7e.
 
 **Where the land differs from the tables** (each by the land as built): the six barriers the
-rule raises (above); the 96 weirs' sills (not in the table); the six spawns moved off the
-benches; the goal beyond the Narrows left out; two trees by the tiles' half units and the
+rule raises (above); the 96 weirs' sills (not in the table); the two spawns moved out of
+solids; the 38 solids and 14 props the dressing replaces; the goal beyond the Narrows left out; two trees by the tiles' half units and the
 reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
 check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
 nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).
