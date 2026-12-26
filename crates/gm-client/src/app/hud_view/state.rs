@@ -40,6 +40,7 @@ pub(crate) struct HudState {
     /// The zone's tick at which this client first knew the place: a room that was down by
     /// then fell before he came.
     pub came: Option<u32>,
+    pub won: Won,
 }
 
 /// Whether a body only stands and takes blows (a training dummy): what the first lesson asks
@@ -53,6 +54,18 @@ fn is_dummy(o: &Online, id: u32) -> bool {
 }
 
 impl HudState {
+    pub(crate) fn in_another_zone(self) -> HudState {
+        HudState {
+            journey: self.journey,
+            fresh: self.fresh,
+            way_to: self.way_to,
+            struck: self.struck,
+            shown: self.shown,
+            smith: self.smith,
+            ..HudState::default()
+        }
+    }
+
     /// A pass opened these cells: lit from now on for `NEW_SECS`, beside what is lit still
     /// (the rite tells of the signature and, in the same breath, of the arena).
     pub(crate) fn light(&mut self, cells: u8) {

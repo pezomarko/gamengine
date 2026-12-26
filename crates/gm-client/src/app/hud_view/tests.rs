@@ -540,6 +540,55 @@ fn the_dot_in_the_middle_is_not_the_classic_style_s() {
     }
 }
 
+#[test]
+fn the_lesson_and_the_waiting_cast_order_the_same_click() {
+    use crate::teach::{Click, How, to_click};
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let pack = gm_content::load_dir(std::path::Path::new(dir), gm_core::tick::TickRate::COMBAT)
+        .expect("the content");
+    let mut seen = std::collections::HashMap::new();
+    for def in &pack.abilities {
+        let how = How::of(&def.ability);
+        *seen.entry(format!("{:?}", how.click())).or_insert(0) += 1;
+        for finger in [false, true] {
+            let sentences = (to_click(how, finger), waits::asks(&def.ability, finger));
+            let agree: &[(W, W)] = match (how.click(), finger) {
+                (Click::Enemy, false) => &[(W::TeachHintClick, W::UiHudCastEnemy)],
+                (Click::Enemy, true) => &[(W::TeachHintTap, W::UiHudCastEnemyTouch)],
+                (Click::Friend, false) => &[(W::TeachHintFriendClick, W::UiHudCastHeal)],
+                (Click::Friend, true) => &[(W::TeachHintFriendTap, W::UiHudCastHealTouch)],
+                (Click::Ground, false) => &[
+                    (W::TeachHintClickAnywhere, W::UiHudCastPlace),
+                    (W::TeachHintSideClick, W::UiHudCastPlace),
+                ],
+                (Click::Ground, true) => &[
+                    (W::TeachHintTapAnywhere, W::UiHudCastPlaceTouch),
+                    (W::TeachHintSideTap, W::UiHudCastPlaceTouch),
+                ],
+            };
+            assert!(agree.contains(&sentences), "{}: {sentences:?}", def.key);
+        }
+    }
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    let click = |key: &str| {
+        let def = pack.abilities.iter().find(|d| d.key == key);
+        How::of(&def.expect("an ability").ability).click()
+    };
+    for key in [
+        "frost_nova",
+        "seal_of_silence",
+        "whirlwind",
+        "quake",
+        "haste",
+    ] {
+        assert_eq!(click(key), Click::Ground, "{key}");
+    }
+    for key in ["firebolt", "sword", "charge", "poison_cloud", "dispel"] {
+        assert_eq!(click(key), Click::Enemy, "{key}");
+    }
+    assert_eq!(click("mend"), Click::Friend);
+}
+
 /// MODES.md 5.3 (PLAY-B, B-42): a cast that waits for its click says over the bar what to
 /// click, at every size, and hangs its picture at the pointer, which a dark room hides; under
 /// a finger there is the line alone. The lesson's lane is where it was.
@@ -1532,4 +1581,54 @@ fn a_locked_cell_says_whose_it_is_and_where_it_is_earned() {
     );
     c.earned_at = None;
     assert_eq!(c.why_locked(), "You have not earned that yet.");
+}
+
+#[test]
+fn another_zone_forgets_all_of_the_last_one_but_the_character_s_own() {
+    use gm_net::control::{Acts, Journey, Lesson, PartMix, TakingPart, Wash};
+    let now = Instant::now();
+    let part = TakingPart {
+        key: "gate".into(),
+        part: 0,
+        need: 100,
+        mix: PartMix::from([0; 4]),
+        acts: Acts::of([0; 4], gm_core::trial::Acts::default()),
+        holding: false,
+        role: 0,
+        wash: Wash::NotAsked,
+        over: false,
+        round: None,
+    };
+    let journey = Journey {
+        passed: vec!["arrival".into(), "yard".into()],
+        bound: false,
+    };
+    let mut hud = HudState {
+        journey: Some(journey.clone()),
+        fresh: Some((1, now)),
+        fought: Some((7, now)),
+        part: Some(part),
+        way_to: Some("gate".into()),
+        struck: true,
+        taught: Some(Taught {
+            by: 7,
+            said: Lesson::NotYet,
+            at: now,
+        }),
+        shown: vec!["smith".into()],
+        closes: Some(now),
+        came: Some(4000),
+        ..HudState::default()
+    };
+    hud.order.again = Some(now);
+    assert_eq!(hud.fought_now(), Some(7));
+    let hud = hud.in_another_zone();
+    assert_eq!(hud.fought_now(), None);
+    assert!(hud.part.is_none() && hud.taught.is_none());
+    assert!(hud.order.again.is_none() && hud.closes.is_none() && hud.came.is_none());
+    assert_eq!(hud.journey, Some(journey));
+    assert_eq!(hud.fresh_cells(), 1);
+    assert_eq!(hud.way_to.as_deref(), Some("gate"));
+    assert!(hud.struck);
+    assert_eq!(hud.shown, ["smith"]);
 }

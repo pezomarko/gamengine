@@ -76,7 +76,7 @@ line = "Spent by spells. It returns only while you sit and rest."
 [stat.rest_health]
 name = "Health while resting"
 format = "+{rate}/s"
-line = "Sit down for three seconds and health starts to return."
+line = "Sit for three seconds and health returns, faster the longer your whole party rests."
 
 [stat.rest_stamina]
 name = "Stamina while resting"
@@ -2286,6 +2286,7 @@ held = "Your party is still watching."
 [teach.look]
 text = "Move the mouse to look around."
 text_free = "Click once, then move the mouse to look around."
+text_keys = "The arrow keys turn the view."   # the keyboard alone (MODES.md 13.1)
 text_classic = "{k.look} to turn the camera. {k.zoom} to zoom."
 text_touch = "Drag on the right half of the screen to look around."
 text_touch_classic = "Drag to turn the camera. Pinch to zoom."
@@ -3287,6 +3288,8 @@ invert = "Invert mouse up and down"
 invert_look = "Invert look up and down"   # the same, under a finger
 jolt = "Camera jolt on heavy blows"      # FEEL.md 3.6: a small jolt of the view's angles, on by default
 keep_striking = "Classic: keep striking the picked enemy"   # MODES.md 5.7: shown to who plays Classic, off by default
+meter = "Count damage and healing"   # CLIENT.md 4.7: what the own hand dealt and healed, on the HUD; off by default
+keyboard_only = "Keyboard only: no mouse"   # MODES.md 13.1: the arrows turn the view, 1 and 2 are the mouse's buttons; off by default
 fullscreen = "Fullscreen"
 back = "Back"
 size_small = "Small"
@@ -3323,6 +3326,8 @@ scope = "Scope, or a closer look"
 weapon_in_hand = "Take in hand: weapon, second move, knife"
 target = "Walk there; pick an enemy, then strike it"
 next_target = "Pick the next enemy in sight"
+lock = "Lock on the enemy in front, if switched on"   # MODES.md 16: the action style's Tab
+lock_box = "Tab locks on an enemy: the view stays on it"   # the page's own box (Settings::target_lock)
 turn_camera = "Turn the camera"
 zoom = "Zoom"
 use = "Use what you stand at"
@@ -3422,7 +3427,17 @@ shared = "It shares a cooldown with {ability}."
 full = "{n} skills are the most. Take one out first."
 
 # ---------- the HUD (hud_view.rs) ----------
+# The count of what the own hand dealt and healed (CLIENT.md 4.7, Settings::meter).
+[ui.meter]
+fight = "Fight"
+stay = "Here"
+dealt = "{n} dealt"
+healed = "{n} healed"
+fight_over = "Fight over: {dealt} damage dealt, {healed} healed."
+stay_over = "{place}, in all: {dealt} damage dealt, {healed} healed."
+
 [ui.hud]
+lock_none = "No enemy in front to lock on."   # MODES.md 16: Tab found nobody
 objective = "{do}"
 objective_key = "{k.journey}"
 target_health = "{n} / {max}"
@@ -3439,8 +3454,6 @@ cast_heal = "{ability}: click whom to heal"
 cast_heal_touch = "{ability}: tap whom to heal"
 cast_enemy = "{ability}: click an enemy"
 cast_enemy_touch = "{ability}: tap an enemy"
-cast_whom = "{ability}: click whom to use it on"
-cast_whom_touch = "{ability}: tap whom to use it on"
 cast_place = "{ability}: click where to use it"
 cast_place_touch = "{ability}: tap where to use it"
 touch_menu = "Menu"
