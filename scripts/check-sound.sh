@@ -87,7 +87,12 @@ Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp 3> "$tmp/display" > "$tmp/
 xvfb=$!; pids+=("$xvfb")
 for _ in $(seq 1 100); do [[ -s "$tmp/display" ]] && break; kill -0 $xvfb 2>/dev/null || break; sleep 0.1; done
 [[ -s "$tmp/display" ]] || { tail -5 "$tmp/xvfb.log"; echo "FAIL: Xvfb did not start"; exit 1; }
-client=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$(head -1 "$tmp/display")" target/release/gm-client --software --report)
+# The gate's dumps are of the cues: without the air (a dump's own rule) and without the music,
+# by a settings file of the gate's own (since 2026-12-26). The own body's death plays the
+# music's sting, which the trace's check below cannot render again: the gate failed on a run
+# in which its own body died (MUSIC.md 13.5).
+printf 'no_music = true\n' > "$tmp/settings.toml"
+client=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$(head -1 "$tmp/display")" target/release/gm-client --software --report --settings "$tmp/settings.toml")
 
 # 2a. The walk: a second standing, five running, a second standing, by the WAV's clock. (Two
 #     seconds more on the wall's: a slow machine's first frames stall, and the WAV leaves the

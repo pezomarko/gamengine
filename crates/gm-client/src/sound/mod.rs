@@ -1224,6 +1224,16 @@ mod tests {
                 stops += 1;
                 continue;
             }
+            // The music's voices and the air's are not the trace's to render again: a dump
+            // with them in it is no dump of the cues (the gate's has neither: `no_music`, no
+            // `GM_DUMP_AIR`).
+            assert!(
+                !matches!(f[4], "music" | "air" | "air-at"),
+                "the trace has a `{}` line: a dump with the music or the air in it is not \
+                 rendered again from its trace (run it with `no_music = true` in its settings \
+                 and without GM_DUMP_AIR)",
+                f[4]
+            );
             let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
             q.send(Command::Cue {
                 cue,

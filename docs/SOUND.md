@@ -878,7 +878,13 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    listener stands (the kinds and their weights there in the patch's column, the yaw in the
    pitch's, the air voices in use in the id's); a dump without the air (the gate's) has none,
    and the trace of one that keeps it (`GM_DUMP_AIR=1`) is not rendered again (the air's
-   voices are not in it).
+   voices are not in it). Nor is the music's: since 2026-12-26 the gate runs its walk and its
+   fight with a settings file of its own that says `no_music = true`, because the own body's
+   death plays the music's sting (MUSIC.md 9) and a run in which the gate's body died (at
+   18.9 s of its 20) failed the check on the sting's `music` lines; the check now says so
+   when it meets a `music` or an air's line. So the gate's ceiling is the cues' alone: what a
+   fight peaks at with the music and the air in the sum is under the same soft clip, and not
+   measured by the gate.
    The report line has `air_cues=` (one-shots started), `air_held_back=` (not started for want
    of free voices) and `air_voices_most=`.
 
