@@ -621,25 +621,24 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
         s150.left,
         n150 + things150.len() + rows.len()
     );
-    // Four things of the 29,006 differ, each traced (the designer's list against the land's,
-    // place by place): a tuft and a pebble of the woods' cover stand 2.2378 and 2.2387 m from
-    // their nearest tree, just past the rule's 2.2375 (the pebbles' reach at 1.2 and 1.6 m),
-    // and a rock of the woods 2.4978 m from an understorey bush, just inside its 2.5: the
-    // designer measured from the trees' places rounded to the centimetre; and a rock of the
-    // slopes at (4,128.6, 3,485.9 m) stands on a cell 19.97 degrees steep on the land as
-    // built, under the rule's 20 (the designer's ground there differs; not traced further).
+    // Two things of the table's differ, each traced (the designer's list against the land's,
+    // place by place): a rock of the woods 2.4978 m from an understorey bush, just inside its
+    // 2.5: the designer measured from the trees' places rounded to the centimetre; and a rock
+    // of the slopes at (4,128.6, 3,485.9 m) stands on a cell 19.97 degrees steep on the land
+    // as built, under the rule's 20 (the designer's ground there differs; not traced
+    // further). The meadows', the woods' and the verges' ground cover is no rule of the land
+    // since 2026-12-26 (the client grows it, CONTENT.md 17), and with it the two things of
+    // the woods' cover that differed went.
     let by_rounding = [
         "rocks_slopes rock_b: 86 against 87",
         "rocks_woods rock_b: 396 against 397",
-        "cover_woods grass_tuft: 1438 against 1437",
-        "cover_woods pebbles: 632 against 631",
     ];
     let left: Vec<&String> = off40
         .iter()
         .filter(|o| !by_rounding.contains(&o.as_str()))
         .collect();
     assert!(left.is_empty(), "{left:?}");
-    assert_eq!(drawn40, 29_010);
+    assert_eq!(drawn40, 4265);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
