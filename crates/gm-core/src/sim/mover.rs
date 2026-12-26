@@ -127,6 +127,7 @@ pub struct Company<'a> {
     pub bodies: &'a [Nearby],
     pub team: u8,
     pub party: u32,
+    pub camera_frames: bool,
 }
 
 impl Company<'_> {
@@ -134,6 +135,7 @@ impl Company<'_> {
         bodies: &[],
         team: 0,
         party: 0,
+        camera_frames: false,
     };
 
     pub fn is_enemy(&self, b: &Nearby) -> bool {
@@ -852,6 +854,45 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
     if resting {
         m.focus = (m.focus + d.rest_focus * dt).min(d.focus);
     }
+    guard_faces_enemy(world, kit.mode, m, input.target, now, company);
+}
+
+fn guard_faces_enemy<W: CollisionWorld + ?Sized>(
+    world: &W,
+    mode: Mode,
+    m: &mut Mover,
+    target: u32,
+    now: Tick,
+    company: Company<'_>,
+) {
+    if mode != Mode::Rpg
+        || !company.camera_frames
+        || m.guard == GuardState::None
+        || m.lock_yaw.is_some()
+    {
+        return;
+    }
+    let (at, eye) = (m.mv.origin, m.eye());
+    let in_sight = |b: &Nearby| clear_to(world, eye, b.centre, BOX_CORNER_CLEARANCE);
+    let always_sent = |b: &Nearby| (b.centre - at).length() <= ALWAYS_SENT_WITHIN;
+    let picked = company
+        .find(target)
+        .filter(|b| company.is_enemy(b) && (always_sent(b) || in_sight(b)));
+    let nearest_seen = || {
+        let mut nearest: Option<(&Nearby, f32)> = None;
+        for b in company.bodies.iter().filter(|b| company.is_enemy(b)) {
+            let far = (b.centre - at).truncate().length_squared();
+            if nearest.is_none_or(|(_, least)| far < least) && in_sight(b) {
+                nearest = Some((b, far));
+            }
+        }
+        nearest.map(|(b, _)| b)
+    };
+    if let Some(b) = picked.or_else(nearest_seen) {
+        let yaw = yaw_toward(at, b.centre);
+        m.lock_yaw = Some((yaw, now.wrapping_add(1)));
+        m.yaw = yaw;
+    }
 }
 
 /// The block/parry state machine (VOCABULARY.md 5.6).
@@ -1226,14 +1267,21 @@ const DUCK_DONE: f32 = 1e-3;
 /// the other bodies as solids: the trace stops a little short of the body, so the body
 /// itself is not in its own way.
 pub fn sees<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3) -> bool {
+    clear_to(world, eye, centre, BODY_CLEARANCE)
+}
+
+fn clear_to<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3, short: f32) -> bool {
     let to = centre - eye;
     let len = to.length();
-    if len <= BODY_CLEARANCE {
+    if len <= short {
         return true;
     }
-    let end = eye + to * ((len - BODY_CLEARANCE) / len);
+    let end = eye + to * ((len - short) / len);
     world.trace(Hull::Point, eye, end).fraction >= 1.0
 }
+
+const BOX_CORNER_CLEARANCE: f32 = 24.0;
+const ALWAYS_SENT_WITHIN: f32 = 128.0;
 
 /// How far short of a body's centre a sight line stops: past the player hull's half
 /// width, within a frame's reach.
