@@ -152,7 +152,12 @@ weapon, the Signature joins the bar, the arena opens.
 - **A firearm takes no form.** Its owner may bind without an Essence and wake it once later, at an
   altar, with a weapon that takes one.
 - **Two altars**: one behind the Warden's chamber and one in the town. The dungeon's creatures
-  return after 600 s, and a player who left to practise should not have to clear it again to bind.
+  return after 600 s and the Warden after 120, and a player who left to practise should not have to
+  clear it again to bind.
+  Both are named wherever the rite is the next step (2026-12-25; a winner killed on the way to the
+  one had never heard of the other, B-29): the stage's own sentence in the Dungeon, and the first
+  line of advice on the death card of one who falls there with nothing but the rite before him
+  ("The altar in the Town will do as well.").
 
 Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
 as a toast). SKILLS.md 4 is updated by J5.
@@ -193,6 +198,39 @@ CLIENT.md 4.8 the card).**
   the Warden's fall woke in the hours before (SKILLS.md 4) keeps it and binds without a
   choice of weapon.
 
+**The act is a moment (2026-12-25, RITE-2; PLAY-B's B-32: "everything points to this altar from
+the title on, and then it is a button"), and since 2026-12-26 a scene the zone plays** (the row
+`rite` of the scenes' table, docs/SCENES.md; the owner, 2026-12-25: "Same at the altar"). Between
+"Bind this build" and the banner the game holds still for three seconds, from the hub's answer
+on: the windows and the HUD go, two bars come, the eye stands beside the altar and draws in, he
+is put 112 units before the altar's stone, off its step, turned to it, and kneels, the altar's
+fires rise in the colour of his first element, the Essence goes over from the stone to his hands
+in 22 threads of light, and the Signature is named, large and alone. Then he stands and the
+banner says the rest. **Whoever of his party stands within 256 units of the stone is a witness**:
+put in ranks beside him, standing, turned to the stone, shown the same scene (his colour, his
+Signature's name); the companions the Dungeon lends stand among them (they sat down with him
+until then, by accident). Nobody else is moved or told anything; to an onlooker he kneels and the
+witnesses stand. It is told and not decided: the build is bound before the first of it, and the
+scene gives nothing and takes nothing. **Nobody in it can be hurt, and a blow that would have
+landed on one of them ends it at once** (docs/SCENES.md 3.3, 3.5: the Warden may stand again
+behind one, section 5); so does a fight that comes into the room. A watcher may look away
+(`Space` or `Esc`, from 0.6 s): his eye and his HUD are his, and the banner comes then; his body
+keeps its place until the scene is over. Where the scene cannot be played (the word came late,
+`RiteLate`, and he has gone from the altar; somebody of the cast fights; another scene holds
+him) there is none and the banner comes alone. `crates/gm-server/src/zone/rite.rs`
+(`rite_scene`), `crates/gm-client/src/app/moments/altar.rs`; CLIENT.md 4.8 and 4.11, LOOK.md
+13.14. *Rejected:* a card with the name on it (one more card is what was wrong with it). *Until
+2026-12-26* the client played it alone (`act.rs`, main a45ea720): a zone's scene was rejected
+then because a body that cannot act for three seconds could be killed in them, which a held
+body cannot be.
+
+**What another weapon would wake is on the card (2026-12-25, B-33).** One chooses among the kinds
+of weapon carried, and most carry one: the card says so ("Your Essence wakes in the weapon you
+choose here. You carry one: the Sword."), says how long the signature needs until it is ready
+again (B-36), and "Other weapons" puts what each of the others would wake in the build's place,
+those alone that his control style holds. Whoever wants one of them chooses "Not yet" and comes
+back with it.
+
 For one day (2026-12-23 to 24) the hub wrote `rite` at the Warden's fall, which bound a
 character unasked; migration 0023 took those rows back (HUB.md 3.9).
 
@@ -226,7 +264,7 @@ bound now, so that would take the presets out of the game); a preset that stays 
 Inside the practice ground a character tries what it has not earned: every weapon family from a
 rack, every cell of the kit that weapon and body would have after the ladder, the weapon's
 Signature form, every element, every spread, all three control styles. There are dummies, a firing
-range, and a sparring partner who hits back.
+range, and a Sparring Master who hits back.
 
 - **Practice is a state of the zone, not items.** The rack swaps a weapon in virtually. No loaner
   exists at the hub, so none can be carried out, sold, traded, stored or broken down. Leaving the
@@ -234,7 +272,7 @@ range, and a sparring partner who hits back.
 - The area is a `gm_area` with `practice "1"`. Outside it the ladder's locks hold.
 - A practice weapon has no make: the gear's edge is zero. Shot is free inside the area.
 - **Practising proves nothing.** A fight with a trial's creature that a practising body took part
-  in passes no trial. The sparring master, whose trial is the Yard's, stands outside the practice
+  in passes no trial. Three of the Sparring Masters, whose trial is the Yard's, stand outside the practice
   ground; the partner inside has no trial.
 - A bound character may practise weapons and forms. Its build no longer changes.
 
@@ -250,7 +288,9 @@ turns it on and one turns it off.
   town has two that touch: the practice ground and the range's lane), and in no fight with
   something that fights back. Every cell the weapon and the body would have is on the bar
   (`Worn.locked` is 0). Asked again, it answers the state.
-- **Take**: a `gm_rack` within a stall's reach (120 units). It lends the weapons the content has
+- **Take**: a rack within a stall's reach (120 units): a `gm_rack`, and since 2026-12-25 every
+  prop one takes for a weapon rack, marked or not (`control::is_rack`: of the three that stood
+  in the Yard one was marked, and the other two answered nobody). It lends the weapons the content has
   a model and an Attack for that the body's control style holds (First Person: what shoots; the
   others: no gun), and out of First Person the pieces for the off hand (the shields, the
   focus); of the rack's `family` where the map names one. A two-handed weapon leaves the off
@@ -294,18 +334,35 @@ turns it on and one turns it off.
   long as it carries an effect a practising body put on it. When the encounter is cleared the
   verdict of **every** candidate is `Practised`: no pass, nothing reported to the hub, whatever
   anyone's part was. The mark goes when the encounter is cleared or resets. `arrival` is not
-  judged this way: the first blow counts wherever it lands. (The mark was the practising body's
+  judged this way: the first blow on a dummy counts there too. (The mark was the practising body's
   alone until the review of 2026-12-24, S-13: its friend then passed the Yard beside a kit
-  nobody had earned.) The price, known: a stranger practising in the range's lane can spoil the
-  fight at the third master, whose ring is across the lane's fence; the other two masters
-  cannot be reached from a practice ground, and the master is back in five seconds. Rejected:
+  nobody had earned.) A stranger who practises in the range's lane cannot spoil the lesson of the
+  third master's pupil any more, whose ring is across the lane's fence: since 2026-12-25 a master
+  takes no blow but his pupil's (section 5). Rejected:
   taking the practising body's work off the ledger (the ledger is being rebuilt by another
   package, and a blow that fells the creature cannot be taken back).
 - **A kit costs nothing there either**: one used while practising heals and is not spent at the
   hub (the bar counts what is carried again). Nothing is carried out by it but health, which a
   rest in the town gives for nothing too.
-- **Not built**: the sparring partner as a creature of its own (300 health). The encounter
-  `spar` is a sparring master still: 30 health, back after five seconds, and no trial.
+- **The player's half** (2026-12-25, `gm-client/src/rack.rs`, `app/rack_view.rs`; CLIENT.md 4.5.3).
+  Until then only a bot asked, and a player who pressed `E` at a rack full of weapons got nothing
+  (playtest A-22). `E` at a rack opens its window: everything that hangs there, what each would
+  put on the bar, and why these hands cannot take one of another control style. *Take it* lends it
+  with its Signature (the client asks for `Form(true)` by itself: a player tries a weapon, not a
+  switch); *Put it back* ends the practice. "Practice" stands by the name for as long as something
+  is lent, and the end is said in a sentence with its reason. The client keeps no practice with
+  nothing in hand: the zone's `Begin` alone, or what a change of style leaves, opens every cell
+  and makes the next fight prove nothing, and nobody would see why.
+- **The man inside the practice ground is a Sparring Master like the others** (2026-12-25; until
+  then this said "not built: the sparring partner as a creature of its own"). The map posts him
+  as the encounter `spar`, three steps from the dummies, and no trial named that: he was the first
+  man every new player met, he had the name and the face of the ones who count, he struck first,
+  and beating him was nothing (three players of three that morning beat him twice). He counts now
+  (section 5, "The Sparring Master teaches": a trial is of a creature, not of an encounter's name),
+  and whoever fights him with something of the rack is told at once that it does not. Rejected:
+  a partner under a name of his own, to be fought freely (the first man one meets had better be
+  the one who teaches; a master may be fought again after he is beaten; and the map would have
+  to say which of two men who look the same he is).
 
 Tests: `gm-server/tests/practice.rs` (twelve, over the real protocol against a hub and the
 town) and `zone::practice::tests` (five: death and travel, a map without a ground, the gear's
@@ -365,14 +422,35 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | Stage | What to do | Opens | Pays once |
 |---|---|---|---|
 | Arrival | strike a dummy | nothing: Attack, Guard and Body skill are there from the start | – |
-| The Yard | beat the sparring master | the Second move | 1 silver |
+| The Yard | the Sparring Master's three rounds: land blows on him, turn one of his, use the body skill | the Second move | 1 silver |
 | The Gate | break the shield-bearer | the Weapon skill | – |
 | The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
-| The Antechamber | kill the venomers **and** wash at the shrine (or be cleansed): the pass asks for both | – (the cleanse lesson) | – |
-| The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's |
+| The Antechamber | kill the venomers **and** wash their venom off at the shrine | – (the lesson of the shrine) | – |
+| The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's; and a bandage to each one he pays (2026-12-25) |
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
-After it the map points at what the world offers next: the arena, the smith, hiring.
+After it the map points at what the world offers next: the smith, the arena, hiring.
+
+**The way goes on by one step at a time (2026-12-25, RITE-2; B-38).** The tracker's paper said
+"The Arena is open. The smith and the Tavern have more now." and pointed nowhere. Now it goes on
+as it did for the stages, one thing with its mark in the world and its metres: the smith's forge,
+and once it was opened the Arena, and once one stood in it that the rest is one's own and on the
+map. No eighth stage: the rows are `[[after]]` of `journey.toml`, in their order, those that have
+a sentence for the tracker (`stage.after.<key>_step`); nothing is passed or paid. What a character
+has been shown is kept by its client, beside the lessons it had. Under the step to the forge
+stands **what can be made of the parts one carries and what it costs**, which the client
+asks of the hub (the forge's own question): "A new Sword of your Iron and Ash costs 5 silver
+there. You have 5 silver." Where the purse does not reach, in red, what is lacking and who leaves coin. The
+numbers behind it, for the owner's prices (section 14): a first journey leaves 5 silver; the
+Warden's three parts cost 10 to forge, his iron and ash without the basalt 5; the Signature stays
+in the old weapon until the Essence is moved, 20; what pays again is the Warden alone, 2 a kill.
+
+**The Arena says what it is (2026-12-25, B-35).** On the first entry a banner: two sides, blue
+names beside one and red ones to strike; no rounds and no prize, who falls stands again in a
+moment; how one leaves. The tracker says the place and what one does there, and how many one felled
+and how often one fell since one came. A foe's plate has a red line (LOOK.md 13.4), there and
+everywhere. Not decided here, for the owner: rounds, a count or a prize; seconds of peace after
+arriving (somebody was struck in his first).
 
 - **A stage pays its coin once an account** (2026-12-24, ECONOMY.md 9.2): an account's second
   character passes the same stages, has the same cells and the Hall's refill, and no coin; its
@@ -395,40 +473,100 @@ After it the map points at what the world offers next: the arena, the smith, hir
   | The Hall | 3 |
   | The Warden's drop | 5 (4 each for two who fell him together) |
 
-  What that buys is ECONOMY.md 12.1: the forging of found parts (1 to 10 silver by the made
-  thing's tier, ITEMS.md 6.6), one tin or oak part at the smith, and no gear. A healing kit is
-  sold at one stall of the play stacks, for 10 silver: the owner's to price (section 14).
+  What that buys is ECONOMY.md 12.2, the price ladder of 2026-12-25 (the owner: "2-5s for a
+  run + health kit sounds ok, for 5s player should be able to buy some rounds"): after the
+  Yard a bandage or ten balls (a silver a lot at the supplier's stall); after the Hall a
+  piece of armour of the starter's make for an empty place (3: at the armour seller's, or
+  tin, oak and the forging at the smith's); after the Warden the forging of his three
+  parts into a weapon of 85 (5, exactly the purse). Every later run pays 2 silver and a
+  bandage, which the Warden drops to each one he pays. (Until then: no gear, the forging of
+  those parts at 10, and a bandage at 10 at the one stall that sold them.)
   The journey gate (`scripts/check-journey.sh`) holds every number of this table on the hub's
   books, for three bodies.
 
 - **"The Gate opens the trick" was rejected**, though the first draft had it: the trick *is* the
   body skill, which is now there from the start. The Weapon skill moved to the Gate because at the
   Hall it would arrive after the fight it is for.
+- **The stairs teach what the Warden asks** (decided 2026-12-25 by the director on what three
+  blind players met, package J18; it replaces what the bullets under it say of numbers, of who
+  opens a fight and of the wash, where the two differ). A new player had one fight before the
+  last one: the Shield-bearer struck first and the squad never waited; one raised shield, 1% of
+  the work, made the Gate his; the venomers died in nine seconds without him; then the Warden
+  killed him in 47.
+  - **The squad holds the line** (COMPANIONS.md 9.2). In a room its commander has not passed the
+    lent squad guards and heals and does no harm, whoever struck first, until he has struck,
+    turned a blow on his guard, healed somebody or put something on a foe. Each row of the panel
+    says so ("holds the line for you"). `hold_s` seconds (30) of doing nothing end it, and so
+    does his fall or his going away: nobody's idleness freezes a fight.
+  - **A stage is his by one of two ways** (`trials.toml`: `own` and `acts`; "The player's own
+    part", below, has the measure of a share). A tenth of his party's work, 5% at the Warden; or
+    so many of his own acts that told, of one kind: blows that landed, blows he took while he
+    held the fight, heals that were needed. Or the last blow, as before. The row is what one with
+    his squad is asked; of several people of one party each is asked his share of it (two: half,
+    rounded up; `TrialDef::asks`), since each brings a squad to the same foes. The second way is the
+    owner's rule kept ("Tank and healer should really not have to deal damage for 'pass'"): next
+    to a tank and two who strike, an Elder who heals from the first second of the Warden's fight
+    to the last does 8% of its work.
+  - **He is told how far he is**: the tracker's bar with the mark that makes the stage his, or
+    "5 of 6"; and the card, in his own terms: "Your squad carried this one. Your part 4%. A tenth
+    makes it yours.", "You healed 9 times. That makes it yours."
+  - **The Gate is a lesson for one.** The lent squad's harm there is 0.6 of what it is
+    elsewhere (`squad_harm`, until he has passed; the Hall the same, the Antechamber 0.33), and the Shield-bearer has the Warden's Quake in
+    small (`tremor`): a ring under whoever fights him that bursts a second and a half later.
+  - **The Antechamber is the lesson of the shrine.** The venomers' thorn leaves **Venom**
+    (MATRIX.md 8), which does not pass by itself: a shrine takes it off, or his own Purify; no
+    companion's. Two are one chip with a number, and the chip says where to: "to the shrine".
+    The verdict waits for whoever has venom on him when the last of them falls; the order to
+    wash is given while there is venom on him and not otherwise; at the shrine the water in the
+    bowl shines and the venom is seen to leave him, for a second, and then the card comes. The
+    venomers throw the Warden's stone in small (`hurled_stone`): slow to leave the hand, stopped
+    by a guard.
+  - **The bandages he used are his again at the dungeon's door** (HUB.md 3.9), and the card of his
+    death says so.
+  - **What a First Person body earns at the Gate** is said as it is: its weapon has no skill, and
+    the pass is the way to the Hall (`stage.gate.gives_none`).
+  - **Who passes** (offline, the real dungeon, the lent squad, a leader without orders, as a
+    player has none; of the fights that were won; then the fight's median length and his median
+    part):
+
+    | A new character | The Gate | The Hall | The Antechamber | The Warden |
+    |---|---|---|---|---|
+    | Soldier who fights | 100 of 100; 33 s; 51% | 84 of 84; 18 s; 50% | 100 of 100; 19 s; 44% | 99 of 99; 123 s; 35% |
+    | Huntress who fights | 100 of 100; 35 s; 32% | 74 of 75; 20 s; 29% | 99 of 100; 16 s; 44% | 94 of 94; 121 s; 9% |
+    | Elder who fights | 100 of 100; 39 s; 36% | 69 of 72; 22 s; 29% | 100 of 100; 21 s; 38% | 99 of 100; 115 s; 14% |
+    | Veteran who fights (a crossbow) | 100 of 100; 44 s; 31% | 96 of 100; 23 s; 16% | 97 of 100; 19 s; 30% | 97 of 99; 110 s; 11% |
+    | Elder who only heals | 99 of 100; 40 s; 18% | 70 of 70; 30 s; 21% | 98 of 100; 29 s; 29% | 98 of 99; 137 s; 8% |
+    | Soldier who only guards | 87 of 87; 64 s; 38% | 61 of 61; 41 s; 27% | 87 of 87; 56 s; 16% | 68 of 68; 166 s; 11% |
+    | Veteran who only guards | 66 of 66; 64 s; 32% | 60 of 60; 52 s; 22% | 66 of 66; 67 s; 20% | 5 of 5; 161 s; 6% |
+    | Soldier who presses his guard once | 0 of 50 | 0 of 38 | 0 of 50 | 0 of 2 |
+    | Soldier who stands there | 0 of 49 | 0 of 27 | 0 of 45 | 0 of 1 |
+    | Soldier who stays out of sight | 0 of 42 | 0 of 42 | 0 of 42 | 0 of 34 |
+
+    On main that morning: the Gate 21 to 29 s for the first three, the Hall 14 to 18, the
+    Antechamber 9 to 11; a part of 17% at the Gate for the Huntress and the Elder. Everybody who
+    fought in the Antechamber had venom on him (97 to 100 of 100). The Yard has no squad: who fells
+    the master has the last blow and all of the work. Beside a second new Soldier with a squad of
+    his own (24 raids; each is asked half) all of them have 22 to 24 of 24, but for the Soldier who
+    only guards: 6 of 17 at the Gate and 13 of 16 in the Hall, because his friend has the enemy's
+    eye.
+  - **A commander who fights is worth more to his squad than one who hides** (B-24: ten fights of
+    one player had shown neither). First tries at the Warden won, 40 raids each: the Soldier 38
+    when he fights and 32 when he stays out of sight, the Huntress 35 and 25 of 39, the Elder 34 and
+    28 of 38, 38 when she only heals. On main the Soldier had 34 of 40 fighting and 24 of
+    30 hiding: with him and the tank at one foe the caster found no line of fire (COMPANIONS.md 9.2).
+    (Offline no room is shut: 16 of the 17 tries the Huntress and the Elder lost, of 60 each, had the
+    venomers still alive behind them, which the shut chamber does not let happen; with him alone
+    they won 83 of 84.) His own blows are 4%
+    of what his squad loses, 8% when he swings at whatever stands there (B-48).
+
 - **The player's own part** (decided 2026-12-24 on the measure of COMPANIONS.md 11; the first
   text asked for "a quarter of the damage" at every step). The rule exists to stop the journey
   being cleared **for** someone (the lent squad used to clear the ladder for a player who stood
   still: UX-18, SD-14, PM-11). It is not a damage check.
-  - **Where it is asked**: at the Yard, at the Gate (the first room) and at the Warden (the long
-    fight). Nobody finishes the journey without them: the rite asks for all six stages. **The
-    Hall and the Antechamber ask for any work at all** (`own` 1; work above nothing is never
-    told as less): beside the lent squad their fights last 6 to 30 seconds, and a newcomer with
-    a bow who fumbles for fifteen and lands one arrow must not be sent back to a room whose foes
-    are already dead. Somebody who was elsewhere while a squad or a friend cleared the room, or
-    stood in it and did nothing, passes nothing and is paid nothing (decided 2026-12-24 on the
-    reviews' S-06 and E-07; until then these two rooms asked nothing and passed everybody on the
-    ledger).
-  - **The Antechamber asks for its lesson too** (`wash` in `trials.toml`, 2026-12-24, package
-    J17). It passes for who took part (as above) **and** had something harmful washed or
-    cleansed off him while the fight was on (the shrine's `E`, his own Purify, a friend's), or
-    who washes at the shrine once the venomers are dead, whether anything is on him then or
-    not. Being poisoned there and washing it off is itself taking part: the newcomer who was
-    hit, did nothing in time and then goes to the shrine has learned what the room is for.
-    Who has won and not washed is told so at once and by the tracker ("The venomers are dead.
-    Wash off their venom at the shrine."), the way leads to the shrine, and the verdict comes
-    there; the debt lasts until he leaves the zone or fights there anew. Who was neither
-    poisoned nor took part gains nothing by washing. The lent healer has no cleanse, so with
-    the lent squad it is his to do. Rejected: the wash alone (his squad would clear the room for
-    him); a verdict of "not passed" at the clearing and a pass after it.
+  - **Where it is asked**: at every fought step (since 2026-12-25; for a day the Hall and the
+    Antechamber asked for any work at all, and before that for nothing). Somebody who was elsewhere
+    while a squad or a friend cleared the room, or stood in it and did nothing, passes nothing and
+    is paid nothing (the reviews' S-06 and E-07).
   - **What is asked**: that the character took part, or struck the last blow. Taking part is one
     measure for the whole game (the loot's share reads the same; COMPANIONS.md 11 has its
     rules): what the character **fought** (damage dealt), **guarded** (the blows the foes aimed
@@ -440,8 +578,8 @@ After it the map points at what the world offers next: the arena, the smith, hir
     have to deal damage for 'pass', taking damage and healing should also count towards
     contribution." So a tank that never deals damage and a healer that only heals have taken
     part. A body that never acts has not, wherever it stands and whatever hits it, and one
-    press of a button is not holding a fight. Each of a party's people is asked the same. The
-    last blow makes any stage one's own. Rejected: counting the blows aimed at a body only if it
+    press of a button is not holding a fight. Of a party's people each is asked his share of the
+    number (above). The last blow makes any stage one's own. Rejected: counting the blows aimed at a body only if it
     also dealt damage or healed (that morning's rule: it kept the idle body out by making a
     tank swing first).
   - **What is no part**: what a body gives itself. A kit drunk, one's own Regen, one's own
@@ -453,18 +591,19 @@ After it the map points at what the world offers next: the arena, the smith, hir
   - **What a player is told**: its own part, live, while a stage asks for one
     (`FromZone::Part`: the part, what is asked, what the part is made of, and whether its
     guard counts right now), and what the part was made of on the result. A client does not
-    work it out from the hits it sees. **What is asked is never said as a number** (2026-12-24:
-    "0% of your party's work, or the last blow, makes it yours" stood on the review build's
-    tracker): until something counts, a sentence of what would, for the body he is (a tank
-    guards, a healer heals, the others strike); then that it counts, and his part (LOOK.md
+    work it out from the hits it sees. Until something counts it is a sentence of what would, for
+    the body he is (a tank guards, or draws them onto itself where its weapon leaves it no guard; a
+    healer heals; the others strike), and never "0%"; then how much, and how much makes it his
+    (for a day the number that is asked was kept from him: B-7); then that it counts, by the one or
+    two things most of his part is made of ("you healed your side and took their blows"; LOOK.md
     3.5).
   - **A stage fought and not passed says why and what now** (2026-12-24; the review build said
     "The Antechamber: not this time" and nothing more). The verdict carries it as facts
     (`TrialFailure::NotThere`: his squad had won it before he was in it; `OwnShare`: he was
-    there and did too little; `role`: which sentence says what would have counted; `back`: the
-    seconds until the foes stand there again), and the words are one place's
-    (`gm_words::part`): "Your squad did the work while you stood by. Strike, or take their
-    blows on your guard, and the fight is yours. They stand again in 10 min."
+    there and did too little; `Acts`: what he did and what is asked; `role`: which sentence says
+    what would have counted; `back`: the seconds until the foes stand there again), and the words
+    are one place's (`gm_words::part`): "Your squad did the work while you stood by. Strike, or take
+    their blows on your guard, and the fight is yours. They stand again in 10 min."
   - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
     COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
     of 8 at the Gate and at the Warden:
@@ -486,14 +625,11 @@ After it the map points at what the world offers next: the arena, the smith, hir
     Antechamber ("any work"): the eight bodies fighting pass 64 and 63 of 64; nobody idle
     passes; a pure healer beside a second person has nothing to mend in 2 Halls of 8 and 2
     Antechambers of 6, and the Soldier who only guards is not swung at in 3 and 2 of 8.
-  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
-    at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
-    "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number
-    above nothing keeps it out, and a higher one only walls the bodies that do least beside the
-    lent squad (at 20 a new Elder passed the Gate in 5 runs of 8). Nothing a player reads names a
-    fraction of its own: the tracker and the result card take the number from the data, and show
-    no part and no rule for a trial that asks nothing (since J15 every stage of the dungeon asks
-    something; a role trial does not).
+  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille, and `acts`; 0: not
+    asked). The tables from here to the end of this bullet are of 2026-12-24, when it was 10 at the
+    Yard, the Gate and the Warden: they decided what counts, and what is asked now is measured
+    above. What a player reads takes the number from the data, and there is no part and no rule for
+    a trial that asks nothing (a role trial).
   - **Measured** with the rule and the number as decided (offline, the real dungeon, 8 seeds a
     body, a new character with the weapon it was given beside the three lent companions;
     COMPANIONS.md 11 has all of it). Passes of 8 at the Gate and at the Warden:
@@ -513,17 +649,15 @@ After it the map points at what the world offers next: the arena, the smith, hir
     with a part of exactly 0.
   - Rejected: a quarter of the damage (an equal share among four, when the lent companions are
     stronger than a new character: half the bodies could not reach it, and an Elder whose work is
-    mending earned nothing); one number for every stage (none keeps an idle body out and lets a
-    ranged newcomer through the short rooms); counting the blows an idle body takes (standing in
+    mending earned nothing); counting the blows an idle body takes (standing in
     the shield-bearer's swings was worth more than a bow's work at the Gate); lowering the number
     for the Warden alone (the gap was at every step).
 - **The fight is the player's: a lent squad lets its commander open it** (2026-12-24, package
   J17, on the owner's review build: the squad killed the venomers in 12 to 22 seconds and the
   player who arrived a few seconds late had passed nothing). In the fight of a stage he has not
-  passed, his squad waits until he has struck or been struck, until one of them is struck, or
-  until a creature has been after him for 4 seconds, and the creatures turn on him and not on
-  companions he has not brought into the fight. Then it fights as before. COMPANIONS.md 9.2 has
-  the rule to the letter. Another person of the party is no lent squad: he waits for nobody,
+  passed his squad waits for him; since 2026-12-25 until he has taken part himself ("The stairs
+  teach", above; COMPANIONS.md 9.2 has the rule to the letter), and on the day of the numbers
+  below only until anybody had struck, or a creature had been after him for 4 seconds. Another person of the party is no lent squad: he waits for nobody,
   and nobody's squad waits for him.
 
   **Measured** (2026-12-24; offline, the real dungeon, `own_part` of `gm-ai/tests/dungeon.rs`
@@ -551,20 +685,248 @@ After it the map points at what the world offers next: the arena, the smith, hir
   of 15 (their Warden is won once in 16 runs, before and after: a squad a fighter short); one who stands in the
   swings and one who stays out of sight pass nothing, before and after. **With orders** (the
   raid bot of the gates) nothing changes, run for run: an order opens the fight.
+- **The Sparring Master teaches** (2026-12-25, package YARD-2; the acting director's word after
+  three people who had never seen the game played its start: "The Sparring Master is dead before he
+  has taught anything"; four left clicks, five seconds). `gm-ai/src/director/teacher.rs`; the
+  numbers are rows of `trials.toml` (`creature`, `rounds`, `blows`, `knee_s`, `rest_s`) and of
+  `creatures.toml` (`sight`, `spares`).
+  - **Nobody in the Yard strikes first**: his `sight` is 0. He fights who strikes him, or who
+    stands before him with a guard raised at him for half a second. So it is for a character and
+    not for a visit: also after a return, a travel, a death.
+  - **Every man of that name is the Yard**: a trial may name its `creature`, and then every post of
+    it on the map is that trial's fight, whatever the map calls the encounter
+    (`gm_ai::post_name`).
+  - **First things first**: before the first blow on a dummy he sends one there and takes no
+    blow; and the first blow is one on a dummy, where the map posts one.
+  - **Rounds, not health.** Each asks for one thing, in his own voice, over his head and on the
+    tracker: *land eight blows on him* (one of his turned counts as two); *turn one of his shown
+    blows* (block it, parry it, or be out of its shape when it lands: the sentence says which, by
+    what the hands hold); *use the body's own skill*, on whatever it is for (once in the fight is
+    enough, whenever that was: a Sorceress's comes back after twenty seconds). When it is done he
+    goes down on a knee, says so and what he wants next, and gets up whole after four seconds.
+    After the third he yields: the pass, and the rest. No blow fells him and no blow of his kills:
+    they always leave a body three tenths of its health.
+  - **One pupil at a time.** Whoever else strikes him is told so and does nothing to him; there are
+    four of them. So nobody passes the Yard for another, and nobody spoils it for one.
+  - **His ground is the Yard**: the `gm_area`s that hang together with the one he is posted in.
+    He comes to whoever fights him anywhere on it, and not a step off it; a blow from outside does
+    nothing. When his pupil leaves it for five seconds, or does nothing for twenty, he says that
+    it is over, and is whole.
+  - **A guard that failed is told why** by a word over the own head: "Early", "Late", "Mid-swing"
+    (no guard comes up in an own swing), "Face him".
+  - **His blow lands on who stands in its shape when it lands.** Every other creature's still lands
+    on where the body stood up to half a second before (COMPANIONS.md 2.1), so that it cannot be
+    left late.
+  - **A tank and a healer** (the owner's word of 2026-12-24): a guard raised at him begins the
+    fight, his blows turned are the first round, the second is a turned blow, and the third is the
+    skill, a cleanse as much as a charge. An Elder who never lands a blow passes, in the two
+    styles that have a guard.
+  - **Measured** (2026-12-25; offline, 16 seeds for each body and style: `gm-ai/tests/yard.rs`,
+    `table_of_the_master`). The hands are a **script's, not a person's**: it does what he asks at
+    once, one shot in four goes wide, and its guard comes 0.25 to 0.9 s after the wind-up is
+    seen. A person who reads his sentence first takes longer. Seconds to the pass (median) and
+    the least health on the way, before and since:
+
+    | Body | Action, Classic: before | since | First Person: before | since |
+    |---|---|---|---|---|
+    | Brute | 3 s, 129 of 130 | 27 s, 109 | 3 s, 129 | 29 s, 106 |
+    | Veteran | 6 s, 91 of 94 | 43 s, 42 | 6 s, 91 | 38 s, 46 |
+    | Soldier | 3 s, 113 of 114 | 16 s, 107 | 6 s, 112 | 29 s, 90 |
+    | Huntress | 4 s, 92 of 94 | 24 s, 70 | 4 s, 92 | 20 s, 78 |
+    | Sorceress | 3 s, 73 of 74 | 26 s, 50 | 3 s, 73 | 22 s, 54 |
+    | Elder | 15 s, 81 of 86 | 16 s, 72 | 15 s, 81 | 17 s, 74 |
+    | Whelp | 5 s, 96 of 98 | 20 s, 78 | 6 s, 96 | 29 s, 66 |
+    | Thief | 4 s, 72 of 74 | 17 s, 62 | 5 s, 72 | 15 s, 62 |
+
+    All 384 passed; the longest took 58 s (the Veteran, whose crossbow is slow), and no health
+    fell under the three tenths he leaves. **Who only strikes passes with no body** (a minute, 384 of
+    384 still at the second round) and does not die of it. **Who never strikes**, the guard alone:
+    the Elder and the Soldier 18 s, those who parry a median of 68 s. In First Person nobody has a
+    guard (MODES.md), so there the fight begins with a blow and with nothing else.
+  - Rejected: more health (of eight new bodies one deals six times what another does: the health
+    that keeps a Brute for ten seconds keeps a Veteran for a minute); "he does not fall until one
+    blow is turned" alone (the first form of the decision: he stood at his last point of health
+    before somebody who had not read it, and the skill was not asked for); a master who falls to
+    his pupil's friend; a leash round his ring (an archer stood outside it and shot him to
+    death while he watched).
 - **The sparring master rests** (2026-12-24, package J17; `rest_s` of the trial `yard`).
   Beaten, he stays down 30 seconds, which the zone says ("The Sparring Master rests for 30 s.
   Then he waits for your first blow."), says again when he is up, and he never strikes first at
   who beat him, for as long as that one stays in the zone. Until then he stood again after five
   seconds and struck the winner while he read: a Soldier who stood still lost 35 of his 109
   health in a minute and a half. Thirty (the director's
-  number, kept): the banner and the lines under it stand five seconds each, and with three
-  masters nobody waits for one. The partner inside the practice
-  ground has no trial and is back after his five seconds, as is a master in whose fight
-  somebody practised.
+  number, kept): the banner and the lines under it stand five seconds each, and with four
+  masters nobody waits for one. A master in whose fight somebody practised is up after his five
+  seconds. (Since 2026-12-25 he strikes nobody first, whoever it is, and rests on his knee.)
 - **Nothing is earned at the arrival** (2026-12-24): what the first blow finds in his hands was
   his from the first second. `stage.arrival.gives` is empty, and the tracker has no "Earns"
   row there; the pass says what it is (`done`: "Your first blow"; `said`: a welcome, and the
   way to the Yard).
+- **Doors** (decided 2026-12-25 on the owner's word, built 2026-12-26; it replaces, of "In order"
+  below, "In the world", "Held outside, he is not there", "A room that is down stands again", "No
+  farm", "A line holds the whole fight", "A party of mixed progress" and "A missed stage is made up
+  the same way", and overrules its "Rejected: doors in the map that open for all"). The owner:
+  "instead of force fields between zones, we have real doors. The mobs in a zone should guard a key
+  or a chest ... killing boss/miniboss/zone should allow opening said chest with key and loot"; and
+  the same morning: "no standing up, dungeon reset should happen when everyone leaves dungeon, which
+  should happen automatically after 3 minutes after death of final boss". "On the books" stands
+  untouched: the hub writes no pass out of its turn.
+  - **A raid** is one life of the dungeon, from the moment it is made new to the next. Its doors,
+    chests and keys are the zone's and nobody's: everybody inside is of the raid, whatever party he
+    is in. **The dungeon is one shared zone, and that is the owner's call** (2026-12-26, asked what
+    a second party meets at the door while a raid is inside): "second party or a guest, meets the
+    halfway done dungeon, can continue with, can get PvPed and killed, all is good. If person comes
+    to finished dungeon, before the reset, still good, will get teleported back out when timer
+    hits. Maybe even better, dungeon enterance could or should be temp disabled if dungeon is
+    finished and is resetting timer is counting. Unlocked after reset and respawn of everything."
+    So whoever comes later joins the raid as it stands (its open doors, its open chests, its
+    key), a fight between players there is part of the game, and the Town's door is shut only
+    while the clock counts after the last fight. Rejected by this: one raid behind a shut door, a
+    dungeon for each party, a handful of dungeons behind one door.
+  - **Four doors and four chests**, placed by the map (`gm_fixture`, BUILDING.md "The vocabulary";
+    the dungeon's generator derives them from its rooms and stairs) and described by the content
+    (`assets/content/fixtures.toml`: a kind's parts, states, what is solid, what `E` starts;
+    `gm_core::fixture`). A door stands in the mouth of the stair that leaves a room; a room's chest
+    stands by the door its key is for. No door before the Gate (nobody guards anything there).
+  - **A shut door is a wall to every body, blow, bolt and line of sight**: one box that the zone
+    puts into the world everything is traced against (`FixtureWorld`; the movers, a dash, a blink,
+    thrown things, a creature's eyes, the squad's ways), and that a client builds from the states
+    the zone told it and gives to its prediction and its camera. It is a wall until the motion
+    that opens it is over; then it is none, for everybody, until the dungeon is made new. Nobody is
+    held by a line of his own any more, and the pale sheet is gone.
+  - **A chest is its room's**: `guarded` while the room's fight is not won (a fight that is reset
+    was never won), `ready` when it is, `open` when somebody pressed `E`. It gives the raid the key
+    to its door; **the key is no thing**, it is "the chest is open and its door is shut", so nobody
+    who leaves can strand anybody. The Warden's chest also holds his drop.
+  - **`E`** at a chest or a door, by anybody who stands there, of the party that fought or not:
+    alive, in reach (72), a door from its party's side; and then, in this order, what the fixture
+    says ("Its guards still stand.", "It is empty. The Hall's key is the raid's.", "Locked. Its
+    key lies in the Gate's chest."), the wash ("Wash the venom off at the shrine first.", to one
+    who won the Antechamber and carries its venom: his party is not held by him), the fight (2 s
+    after the last BLOW he gave or took, `Player::struck_at`: a venom's pulse is none; and no
+    engaged ledger). The press starts the scene the kind names for the state it is in (`chest`,
+    `chest_warden`, `door` of `scenes.toml`, docs/SCENES.md; shown are the key's name and model, or
+    the place beyond the door): the fixture changes at the scene's `state` beat and a chest gives
+    at its `gift`, each once whatever ends the scene, and one that nobody watches (bots) is over
+    the next tick. A kind without a scene opens by its own motion (a lid 1.0 s, the leaves 1.2 s).
+    Who is in a scene presses nothing.
+  - **What a chest pays** is what its room paid before and nothing more (ECONOMY.md 12.1): the
+    Warden's drop, worked out at his fall as it always was and held by his chest, by character,
+    until it is opened; or until somebody it owes leaves (a travel waits for the hub's answer, 8 s
+    at most; a dropped line and a stopping zone report first), when all of it goes out and the
+    others are told why. The wash a character still owes when his line drops is kept for the
+    body he comes back in (the shrine takes it without the venom, which went with the old body),
+    until the dungeon is made new. The hub pays who is in the zone, on his way out of it or was in it last.
+    **A fight that does not count for him pays him nothing**: the drop is shared among those whose
+    turn the Warden's stage is. The Hall's spoils stay on its pass.
+  - **Nothing stands up while raiders are inside**: the dungeon's creatures have no return of their
+    own (`respawn_s = 0`) and nothing is called back. A room that WON is whole again as before (the
+    party out for 5 s, 15 s of quiet with nobody of the fight in it, 15 minutes); who falls gets up
+    at the entry and walks back through the doors that stand open.
+  - **Who is behind his party** walks through the open door all the same, is told as a later
+    room's fight begins that it will not count for him and pays him nothing, and makes his stage up
+    in another raid: the books' order stands, so after the first room he misses nothing later is
+    his in that raid. Three things keep that rare (the director, on the measure below): beside
+    somebody of his party who has the stage already **one act that told makes it his** (`beside` in
+    `trials.toml`; not the Warden's, whose pass opens the rite); **every lent squad of the party
+    holds the line for him** while he stands in the room or on the stair down to it and has not
+    taken part (COMPANIONS.md 9.2); and **a door waits once for a mate who is not at it** ("Ana is
+    not at the door. Press again to go on without them.").
+    Measured (offline, the real dungeon with its doors, the eight new bodies with the lent squad,
+    leaders without orders, a pass counted in its turn alone; the door's scene puts the party at
+    the sill; `own_part_of_a_starter_beside_three_recruits`, `logs/DNG-0/raid-measure/`). All four
+    stages his in ONE raid, of the raids in which all four rooms were won, on main's measure
+    without doors and with nothing called back / as built:
+
+    | The newcomer | Beside | Main's measure | As built |
+    |---|---|---|---|
+    | fights at once | his lent squad | 126 of 127 | 128 of 128 |
+    | fights at once | a second new Soldier | 94 of 96 | 87 of 96 |
+    | fights at once | the preset `blade` | 110 of 128 | 116 of 123 |
+    | fights at once | the preset `frostweaver` | 89 of 96 | 83 of 92 |
+    | looks on 3 s a room | `blade` | 60 of 90 | 79 of 93 |
+    | looks on 8 s a room | `blade` | 39 of 90 | 64 of 91 |
+    | an Elder who only heals | `blade` | 9 of 20 | 22 of 23 |
+    | a Soldier, a Veteran who only guard | `blade` | 16 of 47 | 33 of 47 |
+
+    What is left is the Antechamber (6 of blade's 7 short raids, 13 of 14 at 3 s): its fight is 5 to
+    12 s, the venomers stand on a gallery, and beside somebody quick it is over before a newcomer
+    has landed a blow. Two newcomers together fare worse than on main's measure (87 against 94 of
+    96: the Gate, the Hall and the Antechamber three each); not taken apart yet.
+  - **Ways** (the squad's, the creatures', the bots'): flooded over the map and what is solid of
+    the fixtures whatever their state, 12 units wider (`Fixtures::solids_ways`): a way that
+    brushes a chest or a post of the Warden's door put a body against its corner for good. A shut
+    door is not in it: a way through one ends at its wall. Minds steer against the walls their
+    bodies meet (the bots build them from what the zone told them).
+  - **A stage this raid can no longer give is told truly** (2026-12-26, after the tenth deploy:
+    the Warden fell to a squad whose commander had no part in it, and the altar said "The Warden
+    still lives" and the tracker "Kill the Warden." beside his body). For every fought stage of
+    the dungeon: when its room is down in this raid and the stage is not the character's, the
+    client reads it from the states the zone told (the chest its creatures guarded is no longer
+    `guarded`, no part of that fight is this body's, and either it was down when he came or it
+    has been for five seconds, by when a pass is written; the wash of the Antechamber is a part
+    that stands, so who owes it is sent to the shrine as before). Then the tracker's task is
+    "The Warden fell without your part. This raid cannot give you this stage." (or "... fell
+    before you came ...": a guest in a dungeon half done), its note "The Dungeon is new when
+    everybody has left it, or when its clock runs out after the Warden.", and its mark in the
+    world stands on the way out, not on a room with nobody in it; the altar says "The Warden fell
+    without your part. The Rite waits for you in a new Dungeon."; the result card of a fight that
+    did not pass ends "This raid cannot give it any more." and that same note; the zone
+    says to one who is behind, as a later fight begins, "... {stage} comes first, in a new
+    Dungeon.", and to an arrival "A raid is under way: the Gate and the Hall already down. The
+    Dungeon is new when everybody has left it." Sentences of the words table
+    (`gm_words::order::{stage_gone, new_when, rite_gone}`); the hub's books are untouched.
+  - Rejected: calling a room back once for who missed it (the owner's "no standing up"); a pass
+    written early that counts later; the books' order relaxed inside a raid; a door before the Gate
+    (no guard, so no chest and no key to teach with); the Gate's portcullis as a door (it stands
+    inside one room).
+  - **The dungeon is made new when it is empty** (built 2026-12-26, `gm-server/src/zone/raid.rs`;
+    its numbers are the dungeon's row of `assets/content/raid.toml`): every creature whole on its
+    post, every chest and door as at the start, nothing in the air or on the ground, nobody's fight
+    or wash remembered. At once when the last one travelled out (when the other zone has him; a
+    stranger who arrives meanwhile does not wait for that). The process, its port and its hub link
+    stay.
+  - **A lost raider's place is kept**: whose session ended without a travel (a dropped line, a
+    closed window, a kick) finds his raid as it was for `empty_s` (120 s, the party's own time,
+    PARTY.md 2) from the last loss, he or anybody of his party; so a mate who travels out does not
+    end the raid under him. Never past the clock, and never against a stranger: his arrival makes
+    it new, clock and all. (Rejected: keeping it against the stranger, who would stand in the
+    half-won dungeon of somebody who may never come back.) What he owed of the wash is his again
+    with the venom; and who was lost in a fight that was then won without him is told on his return
+    that nothing after that room counts for him this time ("The Gate was won without you. Nothing
+    after it counts for you until the Dungeon is new.").
+  - **Three minutes after the Warden** (`close_s`; the owner, 2026-12-25: "3 min -> auto teleport to
+    town -> everything respawns for the next raiders"). The clock starts as the raid's last
+    encounter (`ends`) is cleared. Everybody inside, and whoever arrives after, is told the time
+    (`FromZone::Closing`: the tracker counts) and what it means; a line at 60 and at 10 s
+    (`tell_s`). At its end the zone itself hands everybody to the Town, the dead as well (they
+    stand there whole), nobody having asked:
+    - a scene that plays is ended and gives what it gives (docs/SCENES.md: its state and its gift,
+      once each); what a chest still holds is reported to the hub first; **a bind that is out is waited for,
+      never cut**, and none is asked so near the end that its answer might not come (the zone's
+      patience with the hub, 10 s); both waits are `wait_s` (15 s) at most;
+    - it is a state and not a moment: until the dungeon is new, whoever is inside is asked for
+      every 5 s (a handoff that timed out hands its body back), and the zone lets nobody in
+      ("A raid has just ended in the Dungeon. It opens new in a moment.");
+    - who cannot be taken home after `wait_s` of asking (the Town is down or full, a client that
+      does not follow its ticket, a zone without a hub at once) stands at the entry of a new
+      dungeon, whole, his squad beside him: nobody is trapped and nobody can hold it shut.
+      (Rejected: a dungeon that is not new until the last one is out. One full Town, or one client
+      that ignores its ticket, would shut the start phase for everybody.)
+  - **The Town's door is shut from the Warden's fall until the dungeon is new**, while somebody is
+    inside (HUB.md 3.3): "A raid has just ended in the Dungeon. It opens new in 2 min 5 s, or
+    sooner." A login of somebody who was in the raid is no arrival by that door: he is let back in,
+    with what is left of the clock.
+  - **Nobody holds a dungeon by standing in it.** Who has pressed no key, turned no way and asked
+    for nothing for `idle_s` (300 s) is taken to the Town alone, and a raid as old as `longest_s`
+    (an hour) begins to close as if its Warden had fallen; each is said `warn_s` (60 s) before. (A
+    client sends a frame every tick whoever sits before it: the measure is that the frame is the
+    same as the last, `Session::plays`. The dead are not counted: they can do nothing.)
+  - **Strangers inside are one raid, and one party's clock takes the other home with it**: as the
+    owner wants it (his call of 2026-12-26, above). What follows from it and is left as it is: a
+    chest's and a door's scene begin only out of a fight, so whoever fights a raid at its chest
+    keeps it shut for as long as he fights (measured with sixteen leaders in the Gate's room: the
+    chest ready at 5 s and not open at 60 s); the raid's answer is to win that fight.
 - **In order** (decided 2026-12-24 on the owner's word; it replaces "the passes are free of
   order", decided that morning). The owner, after playing main 7222bbe: "The dungeon can be dashed
   through to the warden, especially when some other NPCs are dead upon entering, it unlocks
@@ -605,6 +967,10 @@ After it the map points at what the world offers next: the arena, the smith, hir
     against 21 and 11. The price, said when he is called and again as the fight with him begins: a
     newcomer who comes within two minutes of the Warden's last fall passes his stage on a Warden
     without a drop.
+  - **A line holds the whole fight** (2026-12-25; COMPANIONS.md 9.4): the creatures a held player
+    fights and his squad turn back at his line, and nothing lands across it; a creature of a stage's
+    room stays in it; a fight is not begun again over somebody who stands in it, and says so when it
+    is.
   - **A party of mixed progress**: each is held at his own stage. The room stands again for the one
     behind; those ahead are told for whom and may fight it beside him, and the rules of taking part
     say whose pass it is.
@@ -643,13 +1009,15 @@ After it the map points at what the world offers next: the arena, the smith, hir
   stage's key in this map, then `to:<the stage's zone>`, then the first creature of the stage's
   encounter. "South of the square" is never the only help (UX-10, CA-21).
 - **Events are facts, not sentences**: `Unlocked` (stage, cell, ability), `TrialResult` (time, own
-  share, last blow, helpers, reward, the reason of a failure), `Death` (killer, how, one piece of
+  share, last blow, who did what, reward, the reason of a failure), `Death` (killer, how, one piece of
   advice), `Moment` (parry, guard break, stagger), `Practice`, `Rite`, `Bound`. An unlock that
   brings this weapon nothing says so. Which key a cell is on is the client's.
 - **More than one newcomer**: an encounter `yard#2` counts for the trial `yard`, so the Yard can
   post three masters. The dungeon's creatures stay shared; nobody waits ten minutes for them since
   2026-12-24 ("In order", above). Giving each party its own (ARCH-14) is left for later.
-- `arrival` is passed by the first blow landed. Its time against the character's creation measures
+- `arrival` is passed by the first blow landed on a training dummy (on anybody, where the map
+  posts none; until 2026-12-25 on anybody anywhere, and a new player was told "now find the
+  Sparring Master" for having struck him). Its time against the character's creation measures
   goal 3, and the trials table shows where newcomers stop.
 
 J1 brings every shape on the wire at once, so the version bytes move once: protocol 38, hub 25,
@@ -737,8 +1105,11 @@ looks and the text for behaviour.
   reset") are not shown at all (UX-19, CA-14).
 - **Lessons come in context**: the first time something matters, one sentence with its key, one at
   a time, then never again. What was seen is remembered by the client, and so are the death card's
-  last hits. Built 2026-12-24 (UI-14; CLIENT.md 4.10 has the table): twenty-one lessons, each due by a
-  kind of thing and never by a place of a map, each ended by the thing done.
+  last hits. Built 2026-12-24 (UI-14; CLIENT.md 4.10 has the table): twenty-two lessons and the squad's
+  card, each due by a kind of thing and never by a place of a map, each ended by the thing done,
+  whenever it was done. Since 2026-12-25 the one whose moment passes soonest is said, nothing
+  that is not about a fight is said in one, each control style is taught once, and what a
+  character's stages prove is not taught again on another machine.
 - The browser builds lose the game master's page, the preset editor, the bench report and the
   fitting room, to make room for the rest.
 
@@ -978,18 +1349,21 @@ Nothing below is built, and nothing waits for it.
 - **The paid tiers** of the packs in use: bodies $19.99, outfits $20, animations $9.99, all CC0.
   They bring a teenager's and an ordinary build, more outfits, and strafes. Recommended: yes. The
   work does not wait for them.
-- **Mirroring the source archives** (about 470 MB, CC0) as release assets, so that a rebuild does
-  not depend on a shop's download page. Recommended: yes.
+- **The three MegaKits in the art's mirror** (415 MB, CC0; the scenery and the tiles are made of
+  them). The other archives, 470 MB, are mirrored since 2026-12-25 by the owner's word
+  (CONTENT.md 7.2); these came into use after he was asked. They still download from their pages.
+  Recommended: yes.
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Yard's and the Hall's silver are
   won in a minute and a half by a fresh character, ten to an account: over the rule that nothing
   given once pays more a minute than the play it leads to (the dungeon: half a silver a minute).
   Bounded since the same day by ECONOMY.md 9.2 (a stage's coin once an account, five accounts a
   day an address). The kits a character hands on once it is past the Yard are the best that is left
   to a farmer: a mark on them, or a price of a silver? The Warden pays his 2 silver at every kill, and he stands
-  again after two minutes: his coin once a character a day (recommended), or every time? The stall that
-  sells kits asks 10 silver for one: a silver? And the top of the scale: is a top item 10 to 30 gold
-  (2026-10-03), or does a hundred gold buy everything a few times over (2026-12-24), which makes
-  the dear parts a third of what the smith asks?
+  again after two minutes: his coin once a character a day (recommended), or every time?
+  *Answered 2026-12-25 by the price ladder* (ECONOMY.md 12.2, at the owner's word "we are on
+  nice, good track here"): a bandage is a silver; the top is the sentence of 2026-12-24 (the
+  best of everything 30 gold 55, a hundred gold three times over, the dear parts a third of
+  what they were).
 - **The game's name.**
 - **An end date for the WebGL2 build**, the one the browser's code cap presses on.
 

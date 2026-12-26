@@ -16,13 +16,13 @@ themselves.
 | | Count | Waits for |
 |---|---|---|
 | Places | 21 words rows | a map of the gorge and of what is under it, of which nothing is built |
-| Creatures | 35 kinds at their posts: 0 built, 7 from earlier sheets, 28 new rows | the looks of section 11 |
+| Creatures | 36 kinds at their posts: 0 built, 7 from earlier sheets, 29 new rows | the looks of section 11 |
 | Bosses | 11 | the rules of section 10 |
 | New abilities | 8 rows, 8 of which load today | the verbs of section 10 |
 | People | 11 rows and their words | the quest table |
 | Quests | 20 | the quest table (SLICE-QUEENS-VALE.md 8) |
 | Materials | none new | nothing |
-| Posts | 202 bodies at 37 posts | the map |
+| Posts | 203 bodies at 37 posts | the map |
 
 **Waits for** is as SLICE-QUEENS-VALE.md 1 has it. One quest here has Gvozd's letters:
 GV-C1, the descent for the crown, is given by the king and done at the foot of the Pit.
@@ -162,7 +162,7 @@ the = "the Sump"
 line = "Where the mud of this country drained. Men of mud stand on its slope."
 
 [place.lapcani_hall]
-name = "Hall of the Lapcani"
+name = "Lapcani Hall"
 the = "the hall of the Lapcani"
 line = "A hall in Pomer with its shutters closed. Its kindred is living something down."
 
@@ -197,7 +197,7 @@ post of the same name.
 | the same, among the statues | `statues` | `medusa` × 2 | any | PO-S3 |
 | the inner court | `ljutica` | `medusa_queen` × 1 | unless she is given a mirror | PO-S3 |
 | the same, at the half | `daughters` | `medusa` × 2 | when she is at half | her Daughters |
-| the approach to the Maze | `approach` | `cave_folk` × 5 | any | PO-S4 |
+| the approach to the Maze | `approach` | `cave_folk` × 5, `evil_eye` × 1 | any | PO-S4 |
 | the first turnings | `turnings` | `cave_stalker` × 3 | any | PO-S4: they drop on the last in line |
 | the dry wells | `wells` | `cave_spider` × 2 | any | a web closes the gallery |
 | the upper ring | `upper_ring` | `pale_archer` × 3 | any | PO-S4 |
@@ -224,9 +224,9 @@ By kind: `mud_man` 99, `dragon_spawn` 23, `cave_folk` 10, `imp` 9, `horned_demon
 4, `medusa` 4, `scraper` 4, `hydra` 3, `horned_viper` 3, `cave_stalker` 3, `pale_archer` 3,
 `three_heads` 3, `hell_hound` 2, `drake_water` 2, `rime_elemental` 2, `cave_spider` 2,
 `minotaur` 2, `studen_claw` 2, `fire_fiend` 2, `pool_mother` 1, `old_serpent` 1, `basilisk` 1,
-`medusa_queen` 1, `manticore` 1, `lord_of_maze` 1, `studen` 1, `studen_tail` 1, `ice_dam` 1,
-`tormentor` 1, `chained` 1, `prince_of_fiends` 1, `hand_witness` 1, `witness_face` 1,
-`lame_one` 1.
+`medusa_queen` 1, `evil_eye` 1, `manticore` 1, `lord_of_maze` 1, `studen` 1, `studen_tail` 1,
+`ice_dam` 1, `tormentor` 1, `chained` 1, `prince_of_fiends` 1, `hand_witness` 1,
+`witness_face` 1, `lame_one` 1.
 
 `harpy`, `horned_viper` and `basilisk` are rows of SLICE-MIRINE.md and SLICE-QUARRY-HILLS.md;
 `cave_folk` is SLICE-QUARRY-HILLS.md's; `pale_archer` and `rime_elemental` are
@@ -247,7 +247,7 @@ These kinds have rows already and need only posts.
 | `pale_archer` | SLICE-PERUNS-BROW.md 4 |
 | `mud_man` | SLICE-QUEENS-VALE.md 4 |
 
-28 new rows. Health and might are BESTIARY.md's. Attributes are free for a creature
+29 new rows. Health and might are BESTIARY.md's. Attributes are free for a creature
 (COMPANIONS.md 8.1) and follow the body: quick and thin for an infiltrator, heavy for what
 holds ground. A model named here is a stand-in from the bodies that are built. The table wants
 two weapon blows on every body, and four skills at most.
@@ -256,6 +256,7 @@ Where a row departs from its Fights line in BESTIARY.md:
 
 - `dragon_spawn`: `claw` added as the second blow the table wants.
 - `old_serpent`: `claw` added as the second blow the table wants.
+- `evil_eye`: `kick` added as the second blow the table wants.
 - `cave_spider`: `claw` added as the second blow the table wants.
 - `minotaur`: `kick` added as the second blow the table wants.
 - `horned_demon`: `kick` added as the second blow the table wants.
@@ -268,7 +269,8 @@ the Ponor's drake. Studen is every great dragon's four bodies in three rows. The
 Hound is three of `three_heads`, and no head carries its table. The Ninety-nine have no row:
 they are `mud_man`, and an event (section 5). `hydra` is the gorge's, three heads of it.
 `dragon_spawn` is named Dragon's Young: the table's lint refuses the other word in any
-string, and BESTIARY.md's heading now says the same.
+string, and BESTIARY.md's heading now says the same. `evil_eye` goes with the pack at the
+approach: BESTIARY.md puts it with any large pack of cave-folk.
 
 ```toml
 [[creature]]
@@ -433,6 +435,23 @@ components = 4
 standard = ["core/bronze", "frame/yew", "catalyst/basalt", "gem/garnet"]
 top = ["core/steel", "frame/yew", "catalyst/basalt", "gem/opal"]
 coin = 3
+
+[[creature]]
+key = "evil_eye"
+name = "Evil Eye"
+model = "venomer"            # a stand-in until it has a look of its own
+frame = "caster"
+aspects = ["air"]
+attributes = { str = 6, agi = 8, con = 8, int = 18, spr = 14 }
+health = 130
+might = 1.0
+primary = "shadow_dart"
+secondary = "kick"
+actives = ["ill_look"]
+sight = 800
+leash = 600
+respawn_s = 600
+# the eye sees where the pole points: stagger the bearer and the look swings away
 
 [[creature]]
 key = "cave_stalker"
@@ -826,7 +845,8 @@ respawn_s = 600
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's, but where section 13 says otherwise.
+The lines and tips are BESTIARY.md's. Five are written here, since the row has no entry there
+or is one body of several: `studen_claw`, `studen_tail`, `ice_dam`, `chained`, `witness_face`.
 
 ```toml
 [creature.hell_hound]
@@ -882,6 +902,12 @@ name = "Ljutica"
 a = "Ljutica"
 line = "Ljutica, queen of the garden. Every statue here was looking at her."
 tip = "Do not look for her. Look for her shadow on the ground."
+
+[creature.evil_eye]
+name = "Evil Eye"
+a = "an evil eye"
+line = "A blind elder carrying one great eye in a cage. The eye does the looking."
+tip = "The eye sees where the pole points. Stagger the bearer and it looks away."
 
 [creature.cave_stalker]
 name = "Cave Stalker"
@@ -1161,13 +1187,13 @@ abilities by their place in it. All are `creature = true`: no player build can s
 
 | Key | Loads today | What today's row leaves out |
 |---|---|---|
+| `ill_look` | yes | sight: today it runs its time whether the look holds or not |
 | `spines` | yes | the farthest: today the ring is where it looks |
 | `three_rows` | yes | nothing |
 | `breath_water` | yes | the cone drawn on the ground first, which is the client's |
 | `ice_fall` | yes | the several rings: today one ring to a cast |
 | `hot_chain` | yes | the pull: today the one it lands on is Rooted where they stand. It wants a verb, `pull` |
 | `burning_seal` | yes | nothing |
-| `ill_look` | yes | sight: today it runs its time whether the look holds or not |
 | `crown_cold` | yes | nothing |
 
 From earlier sheets, used here: `bite` (SLICE-QUEENS-VALE.md 6), `claw` (SLICE-QUEENS-VALE.md
@@ -1181,6 +1207,29 @@ From earlier sheets, used here: `bite` (SLICE-QUEENS-VALE.md 6), `claw` (SLICE-Q
 `hot_chain` waits for the pull that SLICE-PERUNS-BROW.md 10 names.
 
 ```toml
+# A held look at one target: Weakened and Silenced.
+[[ability]]
+key = "ill_look"
+name = "Ill Look"
+slot = "active"
+creature = true
+cooldown_ms = 16000
+move_scale = 0.0
+interrupt = "on_stagger"
+[[ability.step]]
+at_ms = 1000
+[ability.step.area_effect]
+shape = { cylinder = { radius = 48, height = 96 } }
+origin = { aim = 700 }
+effects = [
+  { status = "weaken", duration_ms = 6000, magnitude = 0.3, max_stacks = 1, stacking = "refresh", target = "area" },
+  { status = "silence", duration_ms = 6000, magnitude = 1, target = "area" },
+]
+falloff = "none"
+max_targets = 1
+requires_los = true
+exclude_actor = true
+
 # The tail lifts: spines come down on a ring, far off.
 [[ability]]
 key = "spines"
@@ -1324,29 +1373,6 @@ max_targets = 8
 requires_los = false
 exclude_actor = true
 
-# A held look at one target: Weakened and Silenced.
-[[ability]]
-key = "ill_look"
-name = "Ill Look"
-slot = "active"
-creature = true
-cooldown_ms = 16000
-move_scale = 0.0
-interrupt = "on_stagger"
-[[ability.step]]
-at_ms = 1000
-[ability.step.area_effect]
-shape = { cylinder = { radius = 48, height = 96 } }
-origin = { aim = 700 }
-effects = [
-  { status = "weaken", duration_ms = 6000, magnitude = 0.3, max_stacks = 1, stacking = "refresh", target = "area" },
-  { status = "silence", duration_ms = 6000, magnitude = 1, target = "area" },
-]
-falloff = "none"
-max_targets = 1
-requires_los = true
-exclude_actor = true
-
 # He reaches for where the crown was: a ring of cold round him.
 [[ability]]
 key = "crown_cold"
@@ -1372,6 +1398,10 @@ exclude_actor = true
 ### 6.1 Their words
 
 ```toml
+[ability.ill_look]
+name = "Ill Look"
+line = "A held look at one of you: weak and silent while it lasts. Break its sight."
+
 [ability.spines]
 name = "Spines"
 line = "The tail lifts, and rings are marked on the farthest of you. Move."
@@ -1396,10 +1426,6 @@ line = "A thrown chain. It drags one of you to the thrower and leaves you burnin
 name = "Burning Seal"
 line = "He presses a ring into the ground. The ring burns. Stay out of it."
 
-[ability.ill_look]
-name = "Ill Look"
-line = "A held look at one of you: weak and silent while it lasts. Break its sight."
-
 [ability.crown_cold]
 name = "The Crown"
 line = "He reaches for where the crown was. A ring of cold opens round him."
@@ -1421,7 +1447,7 @@ townspeople that are built.
 | Karn | `karn` | Maze's Outer Door | 12. The Ponor |
 | The Serpent King | `serpent_king` | Hermit's Path | 12. The Ponor |
 | Vida | `vida` | Well | 3. Pomer: the two clergies |
-| Budislav | `budislav` | Hall of the Lapcani | 2. Pomer: the twelve kindreds |
+| Budislav | `budislav` | Lapcani Hall | 2. Pomer: the twelve kindreds |
 | Gaudencije | `gaudencije` | Bishop's Church | 3. Pomer: the two clergies |
 | King Petar | `king` | King's Hall | 1. Pomer: the king and the court |
 
@@ -1739,9 +1765,10 @@ because the crown is for the king to wear there; its fight is at the foot of the
 
 ### 8.2 The rows
 
-`needs` is a list of lists: every inner list must be met, by any one of its quests. A line
-that begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver
-and is the most the quest can pay.
+`needs` is a list of lists: every inner list must be met, by any one of its quests. `opens` is
+the quest's own Next line (GRAPH.md 1): where it leads on. It holds nothing shut. A line that
+begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver and is
+the most the quest can pay.
 
 ```toml
 [[quest]]
@@ -2129,7 +2156,7 @@ below the Maze begins with something offered.
 | A thing of the map with health | `ice_dam`, `witness_face` | the body's own mannequin |
 | Three heads on four legs | `three_heads` | the body's own mannequin |
 | A shapeless body | `fire_fiend` | the body's own mannequin |
-| 8 looks on built rigs | `medusa`, `cave_stalker`, `horned_demon`, `tormentor`, `chained`, `hand_witness`, `lame_one`, `scraper` | the built bodies named in the rows |
+| 9 looks on built rigs | `medusa`, `evil_eye`, `cave_stalker`, `horned_demon`, `tormentor`, `chained`, `hand_witness`, `lame_one`, `scraper` | the built bodies named in the rows |
 | 11 faces | the people | the six townspeople that are built |
 | Props | a clew of red thread, a mirror of polished bronze, a honey-cake, three hives, a ledger, a chain, golden gifts, a face in a golden hand, a crown, braziers, a cast in wet clay, white stones, a block of salt | none |
 | The map | a gorge with mills and pools, a bridge of forty planks, a garden of statues, a maze with a round hall of twelve doors, a stair, a hall of chains, a hall of ice under a fall, a slope of red mud | nothing |
@@ -2140,7 +2167,7 @@ BESTIARY.md's Look line is the brief for each.
 
 The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 
-- **Words.** 326 strings, each under its key, against `assets/words/lint.toml` as it stands
+- **Words.** 330 strings, each under its key, against `assets/words/lint.toml` as it stands
   in the tree: banned terms, the shapes, the characters, the lower-case start with its
   allow-list, and each key's limit. No finding. No key here is in the table or on an
   earlier sheet, and no creature or ability name is taken.
@@ -2165,4 +2192,5 @@ The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 | BESTIARY.md | the heading of `dragon_spawn` is Dragon's Young | the name is a string of the words table, and its lint bans the word that was there |
 | SLICE-UNSWORN-SHORE.md | its drake is `drake_air`, Wind Drake, with `gust` for its cone; `drake_water` is this sheet's | a drake has its land's element, and the Stack's dragon is the wind dragon |
 
-GV-C1 is here. The other eight quests of Gvozd and the six of the year are on no sheet yet.
+GV-C1 is here. The other eight quests of Gvozd are on SLICE-GVOZD.md, and the six of the year
+on SLICE-THE-YEAR.md.

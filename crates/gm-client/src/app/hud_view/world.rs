@@ -3,6 +3,10 @@ use gm_words::{W, say, w};
 
 /// A sign's words are read from this near: 20 m.
 pub(crate) const SIGN_UNITS: f32 = 640.0;
+/// The name over the practice ground's racks reads from across the ground (30 m), and stands
+/// this high over them, in units.
+const RACK_UNITS: f32 = 960.0;
+const RACK_HIGH: f32 = 112.0;
 
 /// Hurt: the frame's edge goes red for a moment (LOOK.md 13): three thin bands, the
 /// widest a twenty-fifth of the frame's height, each fainter.
@@ -26,7 +30,7 @@ pub(super) fn hud_hurt<C: HudCanvas>(ui: &mut Ui<'_, C>, hurt: f32) {
 
 /// A tag laid out: its plate, and what it is of.
 pub(super) struct Placed<'t> {
-    tag: &'t Tag,
+    pub(super) tag: &'t Tag,
     words: String,
     pub(super) plate: Rect,
     /// A sign's arm: the skin's chevron of the way it points.
@@ -41,32 +45,70 @@ pub(super) struct Placed<'t> {
 /// none lies on the way's mark (`way`). Nor under a plate that stands still (`still`,
 /// LOOK.md 3.7): a name whose head is behind one stops at its edge, and one far behind it
 /// is not drawn.
+///
+/// A phone's frame (`phone`) has room for a few: there the one picked has its name and the few that are near (`few_tags`), in the small face and
+/// without the element's picture (the plate of the one fought tells it).
 pub(super) fn hud_tags<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
-    tags: &[Tag],
+    (tags, picked, stand): (&[Tag], Option<u32>, Vec3),
     way: &[Rect],
     still: &[Rect],
 ) {
+    let few = phone(ui);
+    let shown = if few {
+        few_tags(tags, picked, stand)
+    } else {
+        tags.iter().collect()
+    };
+    // (The small face as it is: under fingers small print is in the text's.)
+    let fingers = ui.touch;
+    ui.touch = fingers && !few;
     // The farthest first: a nearer plate lies over a farther one's health.
-    for p in place_tags(ui, vp, tags, way, still).iter().rev() {
-        draw_tag(ui, p);
+    for p in place_tags(ui, vp, shown, few, way, still).iter().rev() {
+        draw_tag(ui, p, few);
     }
+    ui.touch = fingers;
 }
 
-/// The tags' plates where `hud_tags` draws them, the nearest first.
+/// How near, in units (8 m), a body or a board has its name in a phone's frame, and how
+/// many have beside the one picked.
+const FEW_UNITS: f32 = 256.0;
+const FEW: usize = 3;
+
+/// The names a phone's frame has room for: the one picked, wherever it is, with what is said
+/// over it (that the next tap strikes), and the few nearest to where the own body stands
+/// (`stand`; the Classic style's camera is as far behind it as these are before it). (Ten plates at once, each five times as wide as the dummy it named, were the
+/// playtest's picture of the Yard, 2026-12-25.)
+pub(super) fn few_tags(tags: &[Tag], picked: Option<u32>, stand: Vec3) -> Vec<&Tag> {
+    let far = |t: &Tag| (t.at - stand).length();
+    let is_picked = |t: &&Tag| t.of.is_some() && t.of == picked;
+    let mut near: Vec<&Tag> = tags
+        .iter()
+        .filter(|t| far(t) < FEW_UNITS && !is_picked(t))
+        .collect();
+    near.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    near.truncate(FEW);
+    // The one picked first: it has the room over its head before a nearer one has.
+    tags.iter().filter(is_picked).chain(near).collect()
+}
+
+/// The tags' plates where `hud_tags` draws them, the nearest first; a phone's `few` in the
+/// order they come in (`few_tags`).
 pub(super) fn place_tags<'t, C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
-    tags: &'t [Tag],
+    mut order: Vec<&'t Tag>,
+    few: bool,
     way: &[Rect],
     still: &[Rect],
 ) -> Vec<Placed<'t>> {
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let h = ascent(ui, Style::Small) + 6.0 * s;
-    let mut order: Vec<&Tag> = tags.iter().collect();
-    order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    if !few {
+        order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    }
     let mut placed: Vec<Placed<'t>> = Vec::new();
     // Where nothing more may stand: the way's mark and its words, then every plate placed.
     let mut taken: Vec<Rect> = way.to_vec();
@@ -94,7 +136,8 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
                 "edge_arrow_down"
             })
         });
-        let marked = tag.element.is_some() || tag.side == TagSide::Seller || arrow.is_some();
+        let element = tag.element.is_some() && !few;
+        let marked = element || tag.side == TagSide::Seller || arrow.is_some();
         let icon = if marked { 15.0 * s } else { 0.0 };
         let w = ui.measure(Style::Small, &words) + icon + 10.0 * s;
         let over_head = Rect::new(
@@ -130,6 +173,20 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
                 None => continue,
             }
         }
+        // In a phone's frame a name that found no room over its head is left out: beside it
+        // or under it, it lies on the body it names or on another's.
+        // (The first, the one picked, may stand over the way's mark, and what is said of it over
+        // its name.)
+        let told = tag.side == TagSide::Sign && tag.of.is_some();
+        let lifted = if told || placed.is_empty() {
+            2.0 * LIFTED
+        } else {
+            LIFTED
+        };
+        let off = plate.y - over_head.y;
+        if few && !(-lifted * s..=1.0).contains(&off) {
+            continue;
+        }
         taken.push(plate);
         placed.push(Placed {
             tag,
@@ -141,11 +198,15 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
     placed
 }
 
-fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
+/// How far over its head, in dots, a name may be lifted in a phone's frame.
+const LIFTED: f32 = 40.0;
+
+fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>, few: bool) {
     let s = ui.scale;
     let r = p.plate;
     let piece = match p.tag.side {
         TagSide::Body(BodySide::Friend) => "tag_ally",
+        TagSide::Body(BodySide::Foe) => "tag_foe",
         _ => "tag",
     };
     if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
@@ -153,7 +214,7 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
     }
     ui.set_ground(ui::Ground::Wood);
     let mut x = r.x + 5.0 * s;
-    if let Some(e) = p.tag.element {
+    if let Some(e) = p.tag.element.filter(|_| !few) {
         let side = 12.0 * s;
         let key = format!("elem_{}", e.name());
         ui.canvas.icon(
@@ -228,7 +289,7 @@ pub(super) fn hud_pops<C: HudCanvas>(
     let s = ui.scale;
     let (w_px, h_px) = ui.size();
     for pop in pops {
-        let own = matches!(pop.blow, Blow::Taken | Blow::Healed);
+        let own = matches!(pop.blow, Blow::Taken | Blow::Healed | Blow::Word(_));
         let (x, y) = if own && first_person {
             (w_px * 0.5, h_px * 0.5 + 100.0 * s - pop.lift * 40.0 * s)
         } else {
@@ -239,11 +300,19 @@ pub(super) fn hud_pops<C: HudCanvas>(
         };
         let style = match pop.blow {
             Blow::Dealt | Blow::Mended => Style::Big,
-            Blow::Taken | Blow::Healed => Style::Head,
+            Blow::Taken | Blow::Healed | Blow::Word(_) => Style::Head,
             Blow::Blocked | Blow::Seen | Blow::SeenHealed => Style::Text,
         };
         let tw = ui.measure(style, &pop.text);
         let (tx, ty) = ((x - tw * 0.5).round(), (y - ascent(ui, style)).round());
+        // (A word has a dark ground of its own: it rises over what the Yard's teacher says, which
+        // is on paper, and no line round it is read there.)
+        if matches!(pop.blow, Blow::Word(_)) {
+            let line = ui.line_of(style);
+            let ink = [0.011, 0.007, 0.005, 0.85 * pop.ink[3]];
+            let (x, y) = (tx - 4.0 * s, ty - s);
+            ui.canvas.rect(x, y, tw + 8.0 * s, line + 2.0 * s, ink);
+        }
         outlined(ui, style, (tx, ty), pop.ink, &pop.text);
         let tag = match pop.matchup {
             Some(true) => w(W::UiHudWeak),
@@ -286,16 +355,11 @@ fn outlined<C: ui::Canvas>(
     ui.canvas.text_in(face, x, y, scale, ink, text);
 }
 
-/// The aim: a dot in the middle. The combo counter (MODES.md 4.6), right of the aim:
-/// two hits or more within two seconds of each other, fading over the two seconds
-/// after the last.
+/// The combo counter (MODES.md 4.6), right of the aim (`hud_sight`): two hits or more within
+/// two seconds of each other, fading over the two seconds after the last.
 pub(super) fn hud_aim<C: HudCanvas>(ui: &mut Ui<'_, C>, combo: (u32, f32)) {
     let s = ui.scale;
     let (w, h) = ui.size();
-    ui.canvas
-        .rect(w * 0.5 - 2.0, h * 0.5 - 2.0, 4.0, 4.0, ui::PLATE);
-    ui.canvas
-        .rect(w * 0.5 - 1.0, h * 0.5 - 1.0, 2.0, 2.0, ui::TEXT);
     if combo.0 >= 2 && combo.1 < COMBO_SECS {
         let fade = 1.0 - combo.1 / COMBO_SECS;
         let text = gm_words::count(gm_words::P::UiHudCombo, combo.0 as i64, &[]);
@@ -310,10 +374,9 @@ pub(super) fn hud_aim<C: HudCanvas>(ui: &mut Ui<'_, C>, combo: (u32, f32)) {
     }
 }
 
-/// The gun style (MODES.md 3.8): the crosshair opens with the cone, four lines whose gap
-/// is the cone's angle on the screen; the scope's mask and its lines; the magazine over
-/// the reserve bottom right, in red below half a magazine, and the word while the hands
-/// reload.
+/// The gun style (MODES.md 3.8): the scope's mask and its lines; the magazine over the
+/// reserve bottom right, in red below half a magazine, and the word while the hands reload.
+/// (Its sight is every weapon's: `hud_sight`.)
 pub(super) fn hud_gun<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     g: &GunFacts,
@@ -322,20 +385,7 @@ pub(super) fn hud_gun<C: HudCanvas>(
 ) {
     let s = ui.scale;
     let (fw, h) = ui.size();
-    let per_deg = h / (g.fov / zoom.max(1.0));
-    let gap = (g.cone * per_deg).max(4.0 * s);
-    let len = 6.0 * s;
     let (cx, cy) = (fw * 0.5, h * 0.5);
-    for (dx, dy, lw, lh) in [
-        (-gap - len, -s * 0.5, len, s),
-        (gap, -s * 0.5, len, s),
-        (-s * 0.5, -gap - len, s, len),
-        (-s * 0.5, gap, s, len),
-    ] {
-        ui.canvas
-            .rect(cx + dx - 1.0, cy + dy - 1.0, lw + 2.0, lh + 2.0, ui::PLATE);
-        ui.canvas.rect(cx + dx, cy + dy, lw, lh, ui::TEXT);
-    }
     if zoom > 1.0 {
         let r = h * 0.42;
         let mask = [0.0, 0.0, 0.0, 0.92];
@@ -368,7 +418,8 @@ pub(super) fn hud_gun<C: HudCanvas>(
 
 /// The magazine and the reserve: on a plate of their own, bottom right, over the
 /// corner's plate where there is one and over the bar's line where the bar reaches
-/// under it. The plate, the numbers, and the word while the hands reload.
+/// under it. (Under fingers that corner is the buttons': it stands at the end of the row
+/// over the bar.) The plate, the numbers, and the word while the hands reload.
 pub(super) fn ammo_plate<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     g: &GunFacts,
@@ -402,7 +453,13 @@ pub(super) fn ammo_plate<C: ui::Canvas>(
     } else {
         h - m
     };
-    let plate = Rect::new(fw - m - plate_w, bottom - plate_h, plate_w, plate_h);
+    let mut plate = Rect::new(fw - m - plate_w, bottom - plate_h, plate_w, plate_h);
+    if let Some(last) = layout.cells.last().filter(|_| ui.touch) {
+        // (Two buttons of 60 dots and the gap between them, `touch_controls`.)
+        let buttons = fw - m - 134.0 * s;
+        plate.x = (last.x + last.w).min(buttons) - plate_w;
+        plate.y = layout.statuses.1 + s;
+    }
     (plate, text, word)
 }
 
@@ -416,7 +473,7 @@ fn sign_words(key: &str) -> Option<&'static str> {
 
 /// The tags of the map's own things, added to the bodies' (LOOK.md 13): each board of
 /// a signpost within sight and twenty metres says its place, with the way its arm
-/// points; each stall says who keeps it under a coin, in place of the name over a
+/// points; the practice ground's racks say what they are; each stall says who keeps it under a coin, in place of the name over a
 /// keeper who stands at it. Returns how many of `tags` are the bodies' own (the first
 /// ones): the frame's tags are cut back to that once they are drawn.
 pub(crate) fn mark_tags(
@@ -450,6 +507,7 @@ pub(crate) fn mark_tags(
         let at = sign.origin + Vec3::Z * 72.0;
         if let Some(dist) = in_sight(at, SIGN_UNITS) {
             tags.push(Tag {
+                of: None,
                 at,
                 name: name.to_string(),
                 side: TagSide::Sign,
@@ -460,10 +518,28 @@ pub(crate) fn mark_tags(
             });
         }
     }
+    // A rack full of weapons is a thing to use, and its name says so from afar (C-36,
+    // 2026-12-25: walked past three times and taken for scenery).
+    for rack in &marks.racks {
+        let at = *rack + Vec3::Z * RACK_HIGH;
+        if let Some(dist) = in_sight(at, RACK_UNITS) {
+            tags.push(Tag {
+                of: None,
+                at,
+                name: crate::words::place("rack").0.to_string(),
+                side: TagSide::Sign,
+                dist,
+                element: None,
+                health: None,
+                points: None,
+            });
+        }
+    }
     for stall in stalls {
         let at = Vec3::from(stall.pos) + Vec3::Z * 88.0;
         if let Some(dist) = in_sight(at, 900.0) {
             tags.push(Tag {
+                of: None,
                 at,
                 name: stall.owner.clone(),
                 side: TagSide::Seller,

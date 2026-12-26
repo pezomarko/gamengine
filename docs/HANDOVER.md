@@ -76,20 +76,28 @@ a model nothing reads, and `map check` refuses it.
 - **Places**: `gm_area`, a POINT with `origin`, `size "X Y Z"`, `key`, optionally
   `practice "1"` and `fog_density` / `fog_color`. The corner's label is the words key
   `place.<key>.name`.
+- **Doors and chests** (since 2026-12-26, START.md 5, "Doors"; BUILDING.md "The vocabulary"): a map
+  whose rooms are fought in order places a `gm_fixture` door in the way out of each and a chest in
+  each (its `encounter` the room's fight, its `opens` the door). Then nobody is held by a box of his
+  own, and the rest of this point is asked only of what stays true of a room: its creature posts
+  and its shrine inside it, no overlap. `gm-tools content check` says what a map's fixtures lack.
 - **The rooms of the journey** (since 2026-12-24, START.md 5, "In order"): an area whose `key` is a
   fought stage's (`gate`, `hall`, `antechamber`, `warden`), and the one the goal `rite` stands in,
   is that stage's room. To a character who may not enter yet the box is a wall, so it must close
   every way into the room (from wall to wall, floor to ceiling), begin where the room begins, hold
   the room's creature posts and, where the stage asks for the wash (the Antechamber), a shrine, and
   overlap no other stage's room. Several areas of one key are one room. The creatures of a cleared
-  room come back early for who needs them and stands inside it. `crates/gm-ai/tests/maps.rs`
+  room come back early for who needs them and stands inside it. They fight inside it and turn at its
+  mouth (since 2026-12-25, COMPANIONS.md 9.4), so leave them ground to fight on. `crates/gm-ai/tests/maps.rs`
   (`the_journey_s_rooms_can_be_shut`) says what is missing.
 - **Where to go**: `gm_goal` with `key` = a journey stage's key (`arrival`, `yard`, `gate`,
   `hall`, `antechamber`, `warden`, `rite`), `to:<zone>`, or a place of interest. The HUD's
   tracker and waypoint read these.
 - **The market and the crafts**: `gm_stall_grid`; `gm_forge`; `gm_shrine`, `gm_campfire`;
   the rite's `gm_altar`; a weapon to try, `gm_rack` (`family`).
-- **Ways out**: `gm_travel` (`to` = a zone's id, `radius`); signposts `gm_sign` (`text` = a
+- **Ways out**: `gm_travel` (`to` = a zone's id, `radius`) is a door: `E` within its radius goes
+  through. A map without one still has a door where its goal `to:<zone>` stands (3 m round it: the
+  Dungeon's stairs), so put that goal where the way out can be seen. Signposts `gm_sign` (`text` = a
   words key). A door that locks is a `gm_prop` with `when "locked:<zone>"` and its twin with
   `when "open:<zone>"`; the client shows one of them by what the hub says.
 - **The front screens**: `gm_camera` (`title`, `creation`) and `gm_stage` (`creation`), in
@@ -371,8 +379,9 @@ For a forest the pack has two pines, a bare tree, a bush and one rock: the styli
 
 `scripts/art/` and its tables; CONTENT.md 7 is the contract. The sources are CC0 archives
 that are **not in the repository**: `scripts/art/sources.toml` names each with its hash, and
-the scripts read them from the directory in `GM_ART_CACHE`. The Fantasy outfits archive sits
-behind an itch.io page and has to be put into the cache by hand. Blender runs in Docker
+the scripts read them from the directory in `GM_ART_CACHE`, where `fetch-sources.sh` puts them
+(the animation libraries and most of what the people are made of from this repository's mirror,
+CONTENT.md 7.2; only the sword's file is still put there by hand). Blender runs in Docker
 (`scripts/art/blender.sh`) and sees only the cache and the work directory.
 
 ```
@@ -460,8 +469,8 @@ Rows marked * were seen on earlier captures and not looked at again.
 The ring the HUD draws under a boss is not widened with him: the number it needs is
 `app::looks::drawn_scale(pack, kind)`.
 
-A body that falls stays on the ground until its encounter's creatures stand again (600 s at
-the Gate): the client draws it for as long. A sink and fade after some seconds would be in
+A body that falls stays on the ground until its encounter's creatures stand again (in the
+dungeon: until it is made new, START.md 5, "Doors"): the client draws it for as long. A sink and fade after some seconds would be in
 `crates/gm-client/src/avatars.rs` and the snapshot's dead stance.
 
 ### 2.4 Budgets

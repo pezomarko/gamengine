@@ -153,7 +153,7 @@ the = "the Stack"
 line = "A rock in the sea with a watch-fire on it. A tenth of every cargo is left here."
 
 [place.kacic_hall]
-name = "Hall of the Kacici"
+name = "Kacici Hall"
 the = "the hall of the Kacici"
 line = "The hall by the harbour stair in Pomer. The sea watch sits here, with no ships."
 ```
@@ -201,8 +201,8 @@ By kind: `corsair` 12, `ifrit` 6, `bone_louse` 5, `wrecker` 4, `kraken` 4, `krak
 `sea_serpent_coil` 1, `vihor` 1, `vihor_tail` 1.
 
 `vampire`, `bone_louse`, `lookout` and the built `cutthroat` are SLICE-QUEENS-VALE.md's;
-`bone_borer` is SLICE-QUARRY-HILLS.md's; `shark` is SLICE-SALTMARSH.md's; `orko` and
-`paymaster` are SLICE-MIRINE.md's; `wind_elemental` is SLICE-PERUNS-BROW.md's. In Vala
+`bone_borer` and `paymaster` are SLICE-QUARRY-HILLS.md's; `shark` is SLICE-SALTMARSH.md's;
+`orko` is SLICE-MIRINE.md's; `wind_elemental` is SLICE-PERUNS-BROW.md's. In Vala
 nothing is posted against a guest. The slavers on the quay are not fought there: to draw
 steel in Vala ends guest-right for good (section 10).
 
@@ -217,7 +217,7 @@ These kinds have rows already and need only posts.
 | `orko` | SLICE-MIRINE.md 4 |
 | `shark` | SLICE-SALTMARSH.md 4 |
 | `lookout` | SLICE-QUEENS-VALE.md 4 |
-| `paymaster` | SLICE-MIRINE.md 4 |
+| `paymaster` | SLICE-QUARRY-HILLS.md 4 |
 | `bone_louse` | SLICE-QUEENS-VALE.md 4 |
 | `bone_borer` | SLICE-QUARRY-HILLS.md 4 |
 | `wind_elemental` | SLICE-PERUNS-BROW.md 4 |
@@ -601,7 +601,9 @@ respawn_s = 3600
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's.
+The lines and tips are BESTIARY.md's. Five are written here, since the row has no entry there
+or is one body of several: `rangaros`, `sea_serpent_coil`, `kraken_hold`, `vihor_claw`,
+`vihor_tail`.
 
 ```toml
 [creature.corsair]
@@ -1174,7 +1176,7 @@ townspeople that are built.
 
 | Person | Row | Stands at | In PEOPLE.md |
 |---|---|---|---|
-| Vojmir | `vojmir` | Hall of the Kacici | 2. Pomer: the twelve kindreds |
+| Vojmir | `vojmir` | Kacici Hall | 2. Pomer: the twelve kindreds |
 | Ljutovid | `ljutovid` | Hall in the Cleft | 11. The Unsworn Shore |
 | Miloslav | `miloslav` | Quay of Vala | 11. The Unsworn Shore |
 | Jusuf | `jusuf` | White House | 11. The Unsworn Shore |
@@ -1448,9 +1450,10 @@ three are done here (GRAPH.md 3). US-H1 and US-H5 are given in Pomer.
 
 ### 8.2 The rows
 
-`needs` is a list of lists: every inner list must be met, by any one of its quests. A line
-that begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver
-and is the most the quest can pay.
+`needs` is a list of lists: every inner list must be met, by any one of its quests. `opens` is
+the quest's own Next line (GRAPH.md 1): where it leads on. It holds nothing shut. A line that
+begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver and is
+the most the quest can pay.
 
 ```toml
 [[quest]]

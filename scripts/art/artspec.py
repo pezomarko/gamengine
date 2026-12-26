@@ -11,6 +11,9 @@ ART = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(ART))
 CONTENT = os.path.join(ROOT, 'assets', 'content')
 MODELS = os.path.join(CONTENT, 'models')
+# The releases of this repository that keep the archives whose origins have no stable link
+# (CONTENT.md 7.2): `mirror` of a row is one of their assets.
+MIRROR = 'https://github.com/pezomarko/gamengine/releases/download/art-sources-'
 # INTENT 3.7: only what an open repository may ship. A new licence is a decision, not a row.
 LICENCES = {'CC0-1.0': 'CC0 1.0', 'CC-BY-4.0': 'CC BY 4.0', 'CC-BY-3.0': 'CC BY 3.0'}
 FRAMES = ('colossus', 'striker', 'caster', 'infiltrator')
@@ -181,6 +184,12 @@ def check_sources(src, bad):
             bad.append(f'{w}: `hand` is a line that says how a person gets the file')
         if 'itch' in s and 'hand' in s:
             bad.append(f'{w}: `itch` and `hand` are two ways to get one file')
+        if 'mirror' in s:
+            asset = key + os.path.splitext(str(s.get('file', '')))[1]
+            if not re.fullmatch(re.escape(MIRROR) + r'[0-9]+/' + re.escape(asset), str(s['mirror'])):
+                bad.append(f'{w}: `mirror` is {MIRROR}<N>/{asset}')
+            if s.get('licence') != 'CC0-1.0':
+                bad.append(f'{w}: only a CC0 file is mirrored, not one under {s.get("licence")!r}')
 
 
 def check_refs(pp, src, bad):

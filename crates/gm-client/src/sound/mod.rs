@@ -7,7 +7,11 @@ pub mod cues;
 pub mod device;
 #[cfg(test)]
 mod fight;
+#[cfg(test)]
+mod kit;
 pub mod mixer;
+#[cfg(test)]
+mod ra3;
 pub mod sets;
 pub mod synth;
 #[cfg(target_arch = "wasm32")]
@@ -87,19 +91,19 @@ pub(crate) fn read_tracks(
             if tick > render_tick {
                 break;
             }
-            let (kind, owner, harmful, shot, def) = match e.spawn {
-                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0, 0),
+            let (kind, owner, harmful, shot, def, radius) = match e.spawn {
+                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0, 0, 0),
                 SpawnInfo::Projectile {
                     owner,
                     input_tick,
                     def,
-                } => (cues::Kind::Projectile, owner, true, input_tick, def),
+                } => (cues::Kind::Projectile, owner, true, input_tick, def, 0),
                 SpawnInfo::Area {
                     owner,
                     harmful,
                     def,
-                    ..
-                } => (cues::Kind::Area, owner, harmful, 0, def),
+                    radius,
+                } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
             let first = scene.sample(Sample {
                 id,
@@ -118,6 +122,8 @@ pub(crate) fn read_tracks(
                 shot,
                 acting: e.acting,
                 def,
+                status: e.status,
+                radius: radius as f32,
             });
             if first {
                 saw[e.spawn.kind() as usize] += 1;
@@ -173,6 +179,9 @@ pub struct Sound {
     #[cfg(target_arch = "wasm32")]
     web: web::Audio,
     pub counts: Counts,
+    /// What was started by beat (a line's or a layer's, `gm_model::sound::Beat`'s order):
+    /// what a set chooses the patch of, counted as the events they are (review RA1, M3).
+    pub beats: [u32; gm_model::sound::BEATS],
     /// Cues that could not be started (no device, or the browser not yet allowed).
     pub dropped: u32,
     started: u32,
@@ -235,6 +244,7 @@ impl Sound {
             #[cfg(target_arch = "wasm32")]
             web: web::Audio::new(Arc::new(rendered)),
             counts: Counts::default(),
+            beats: [0; gm_model::sound::BEATS],
             dropped: 0,
             started: 0,
             volume,
@@ -325,6 +335,14 @@ impl Sound {
         };
         self.started = self.started.wrapping_add(1);
         self.counts.0[heard.cue as usize] += 1;
+        // (A layer is its line's beat, not another event.)
+        if let Some(n) = self
+            .beats
+            .get_mut(heard.beat as usize)
+            .filter(|_| !heard.layer)
+        {
+            *n += 1;
+        }
         // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
         // set's charge over a cast of a tick or two is the same step in both.)
         let pitch = if heard.vary > 0.0 {
@@ -338,6 +356,7 @@ impl Sound {
             left,
             right,
             pitch,
+            id: heard.voice,
         });
         #[cfg(not(target_arch = "wasm32"))]
         self.traced(&heard, left, right, pitch);
@@ -365,6 +384,17 @@ impl Sound {
         self.scene.own(now, o, anims, actions);
     }
 
+    /// The own body's scripts begun and stopped this frame, each with its predicted tick
+    /// (`App::predict`): a cast's first tick, a cast cut (`Scene::own_casts`).
+    pub fn own_casts(&mut self, events: &[(u32, cues::OwnCast)]) {
+        self.scene.own_casts(events);
+    }
+
+    /// The own body's statuses this frame, as its prediction has them (`Scene::own_status`).
+    pub fn own_status(&mut self, mask: u32) {
+        self.scene.own_status(mask);
+    }
+
     /// The own body's prediction this frame: its tick, and the ability of the script it
     /// runs. Its blows are heard when that tick reaches their strike (`Scene::predicted`).
     pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
@@ -389,6 +419,15 @@ impl Sound {
         let heard = self.scene.take(listener.pos);
         for h in heard {
             self.start(listener, h);
+        }
+        // After the starts: a voice begun and stopped in one frame (a cast of a tick) is
+        // started, then faded.
+        for (voice, cue) in self.scene.stops() {
+            self.send(Command::Stop { id: voice });
+            #[cfg(not(target_arch = "wasm32"))]
+            self.traced_stop(voice, cue);
+            #[cfg(target_arch = "wasm32")]
+            let _ = cue;
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Dump(d) = &mut self.out {
@@ -425,6 +464,8 @@ impl Sound {
                 group: 0,
                 most: 0,
                 layer: false,
+                voice: 0,
+                beat: cues::NO_BEAT,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },
@@ -527,6 +568,9 @@ impl Sound {
             self.counts.of(Cue::Chime),
             self.patches_hash,
         );
+        for (beat, n) in gm_model::sound::Beat::ALL.iter().zip(self.beats) {
+            line.push_str(&format!(" b_{}={n}", beat.name()));
+        }
         line.push_str(&format!(
             " saw_bodies={} saw_bolts={} saw_areas={}",
             self.saw[0], self.saw[1], self.saw[2]
@@ -568,7 +612,7 @@ impl Sound {
         let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
         writeln!(
             out,
-            "frame\trun_s\tsample\twav_s\trule\tpatch\tpitch\tleft\tright\twhose\tid\tx\ty\tz"
+            "frame\trun_s\tsample\twav_s\trule\tpatch\tpitch\tleft\tright\twhose\tid\tx\ty\tz\tvoice"
         )?;
         self.trace = Some(out);
         Ok(())
@@ -608,9 +652,13 @@ impl Sound {
             || "-\t-\t-".to_string(),
             |p| format!("{:.1}\t{:.1}\t{:.1}", p.x, p.y, p.z),
         );
+        let voice = match heard.voice {
+            0 => "-".to_string(),
+            v => v.to_string(),
+        };
         let _ = writeln!(
             out,
-            "{}\t{:.4}\t{sample}\t{wav}\t{}\t{}\t{pitch}\t{left}\t{right}\t{}\t{}\t{at}",
+            "{}\t{:.4}\t{sample}\t{wav}\t{}\t{}\t{pitch}\t{left}\t{right}\t{}\t{}\t{at}\t{voice}",
             self.frame.0,
             self.frame.1,
             heard.rule.name(),
@@ -620,18 +668,50 @@ impl Sound {
         );
     }
 
+    /// A voice stopped, in the trace: `stop`, its patch and its name, at the sample the
+    /// fade begins at (SOUND.md 4: `mixer::STOP_SECS`).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced_stop(&mut self, voice: u32, cue: Cue) {
+        use std::io::Write;
+        let Some(out) = &mut self.trace else { return };
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
+        };
+        let _ = writeln!(
+            out,
+            "{}\t{:.4}\t{sample}\t{wav}\tstop\t{}\t-\t-\t-\t-\t-\t-\t-\t-\t{voice}",
+            self.frame.0,
+            self.frame.1,
+            cue.patch().name,
+        );
+    }
+
     /// Every voice stopped (a zone entered or left), in the trace: `quiet`.
     #[cfg(not(target_arch = "wasm32"))]
     fn traced_quiet(&mut self) {
         use std::io::Write;
-        let sample = match &self.out {
-            Out::Dump(d) => d.meter.frames.load(Ordering::Relaxed).to_string(),
-            _ => "-".to_string(),
+        // (Its place in the WAV in seconds too, as a voice's: report T3, 1.5.)
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
         };
         if let Some(out) = &mut self.trace {
             let _ = writeln!(
                 out,
-                "{}\t{:.4}\t{sample}\t-\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-",
+                "{}\t{:.4}\t{sample}\t{wav}\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-",
                 self.frame.0, self.frame.1
             );
         }
@@ -783,16 +863,17 @@ mod tests {
     }
 
     /// By hand, on a run's own files (`GM_TRACE_CHECK=FILE.wav,FILE.tsv cargo test -p
-    /// gm-client -- --ignored the_trace_renders_its_dump_again`): the trace rendered again
-    /// through the mixer, each voice at its traced sample, pitch and gains and a `quiet`
-    /// where it says, is the dump to the bit: every voice the trace names is in the WAV
-    /// where it says, a voice under another's tail too.
+    /// gm-client -- --ignored the_trace_renders_its_dump_again --nocapture`): the trace
+    /// rendered again through the mixer, each voice at its traced sample, pitch and gains and
+    /// a `quiet` where it says, is the dump to the bit: every voice the trace names is in the
+    /// WAV where it says, a voice under another's tail too. Without the variable it fails: a
+    /// check that compared nothing must not pass (report T3, 1.2; review RA1, R4); and it says
+    /// what it compared on the terminal itself, `--nocapture` or not.
     #[test]
     #[ignore = "a run's files, by hand"]
     fn the_trace_renders_its_dump_again() {
-        let Ok(files) = std::env::var("GM_TRACE_CHECK") else {
-            return;
-        };
+        let files = std::env::var("GM_TRACE_CHECK")
+            .expect("GM_TRACE_CHECK=FILE.wav,FILE.tsv names the run's dump and its trace");
         let (wav, tsv) = files.split_once(',').expect("GM_TRACE_CHECK=WAV,TSV");
         let bytes = std::fs::read(wav).unwrap();
         let pcm: Vec<i16> = bytes[44..]
@@ -805,7 +886,7 @@ mod tests {
         let q = Queue::default();
         q.send(Command::Master(1.0));
         let mut out = vec![0.0_f32; 2 * frames];
-        let (mut at, mut voices, mut quiets) = (0, 0, 0);
+        let (mut at, mut voices, mut quiets, mut stops) = (0, 0, 0, 0);
         for line in std::fs::read_to_string(tsv).unwrap().lines().skip(1) {
             let f: Vec<&str> = line.split('\t').collect();
             let Ok(sample) = f[2].parse::<usize>() else {
@@ -820,12 +901,20 @@ mod tests {
                 quiets += 1;
                 continue;
             }
+            // (A trace before 2026-12-24 has no `voice` column: no voice of it is stopped.)
+            let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
+            if f[4] == "stop" {
+                q.send(Command::Stop { id });
+                stops += 1;
+                continue;
+            }
             let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
             q.send(Command::Cue {
                 cue,
                 pitch: f[6].parse().unwrap(),
                 left: f[7].parse().unwrap(),
                 right: f[8].parse().unwrap(),
+                id,
             });
             voices += 1;
         }
@@ -835,7 +924,11 @@ mod tests {
             .map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16)
             .collect();
         let differ = again.iter().zip(&pcm).filter(|(a, b)| a != b).count();
-        println!("trace check: {voices} voices, {quiets} quiet, {frames} samples, {differ} differ");
+        let said = format!(
+            "trace check: {voices} voices, {stops} stopped, {quiets} quiet, {frames} samples, {differ} differ\n"
+        );
+        // (Past the test's capture of `println!`, so that the documented line shows it.)
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
         let first = again.iter().zip(&pcm).position(|(a, b)| a != b);
         assert_eq!(differ, 0, "the first that differs: {first:?}");
     }

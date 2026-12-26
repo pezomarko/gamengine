@@ -143,6 +143,29 @@ payload                          one zlib stream to the end of the file:
                down to the level whose smaller side is 4
 ```
 
+**A cutout's levels** (2026-12-25, the valley's trees, CONTENT.md 14.6d). The largest level's
+one-bit alpha is the cutoff's; every level below is made in linear light with each texel's
+cover carried along (the share of it that is opaque), and **every 4 × 4 block of every level
+has as many opaque texels as its cover adds up to**, rounded to a texel, the remainder carried
+to the next block in reading order: so each level is as opaque as the picture, in each block
+and in all. In a block the most covered texels go first; of equal cover, those whose eight
+neighbours are more covered (a leaf grows from its middle, not into stray dots); then the
+first. The opaque texels keep the colour of their opaque part, so a cut edge does not darken.
+Until that day a texel was opaque where at least half of it was: a leaf picture is a quarter
+leaf (23 to 29 % in the nature kit), so from the level where a picture is a few texels across,
+a tree's cards emptied and at 300 m a tree was its branches; measured in the game, a
+broad-leaved tree's far crown covered 2.5 to 3.4 times the pixels of the tree at 300 m, and
+0.9 to 1.4 times with this rule (the package's log). Rejected: that half rule; **one threshold
+a level** that keeps the level's share, the decision as first written down, built and looked
+at beside this rule: where a card is a pixel or two (300 and 600 m) its texels are the last
+level's, a single block, and the two give the same pixels, but at 150 m a broad-leaved tree
+keeps 6 to 11 % fewer of them, because a scenery atlas is half opaque bark, which holds a
+level's share while its leaf half empties: at the level where a 256 atlas is 8 texels across,
+the leaves' 22.6 % fell to the half rule's 12.5 under one threshold and keep 21.9 under the
+blocks; an ordered dither of the cover (stray dots); coverage from the GPU's multisampling
+(the renderer draws without it). A cloth patch keeps the half rule (5.1): where it is not
+cloth the body shows, not the sky, so nothing thins.
+
 **Scenery** (2026-12-23, CONTENT.md 14) is the container with flag bit 4 set
 (`FLAG_SCENERY`): a thing that stands in a map. Rigid as a prop is (the frame byte 255,
 `bone_mask` 1, zero pivots, every vertex on bone 0) and never a prop or an overlay as well;
@@ -193,7 +216,9 @@ A piece of armour that stays inside the body's silhouette (the ranger's jerkin, 
 trousers; CONTENT.md 3.3, LOOK.md 6.6) is not a mesh of its own but **pixels on the
 official avatar's own atlas**, the way World of Warcraft dressed a character in 2004 and
 GoldSrc swapped a skin: the file holds, per mip level of that atlas, only the 4 × 4 BC1
-blocks the cloth touches, with the one-bit alpha saying which texels are cloth. A client
+blocks the cloth touches, with the one-bit alpha saying which texels are cloth (a texel of a
+coarser level is cloth where at least half of it is: a model's cutout rule, 5, is not a
+patch's). A client
 lays them over the body's blocks (`gm_model::patch::composite`: a block the cloth fills
 whole is copied, a block it fills in part is decoded, the cloth's texels put over the
 skin's and encoded again with a range fit) and draws the dressed body with that one
@@ -671,7 +696,9 @@ draws (the row's clip on its legs). A blow, a cast and a death pass through lowe
 
 - **The dash and the brute's charge, the leap's take-off, the getting up from a knockdown (its fall is `fall` since 2026-12-24), the reload, the
   command stance, sitting**: the free tiers have a roll, a slide, a dive and a chair, none
-  of which is these.
+  of which is these. **Sitting to rest is solved for each body** since 2026-12-25
+  (`gm_model::rest`, LOOK.md 13.15), and what it was is the kneel before an altar
+  (`anim::KNEEL`); both are seen with `gm-tools content pose sit|kneel --out F.png`.
 - **A guard with empty hands, a bow or something aimed**: the block is a weapon's.
 - **Strafing and walking backwards**: the stride's legs are the forward loops whichever
   way the body moves (the free tiers have no strafe); under a blow they are those too.

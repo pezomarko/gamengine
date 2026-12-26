@@ -7,6 +7,7 @@ use gm_model::etc;
 use gm_model::format::TextureFormat;
 use gm_model::format::{Vertex, bc1_level_bytes, mip_count, quantize_vertices, texture_bytes};
 use gm_model::mannequin::MeshData;
+use gm_model::rest::Fit;
 use gm_model::{BONES, Model, Pose, bc1, skin_matrices};
 
 use crate::render::{DEPTH_FORMAT, Gpu};
@@ -60,6 +61,18 @@ pub struct ModelInfo {
     pub mask: u32,
     pub triangles: u32,
     pub gpu_bytes: usize,
+    /// How it sits on the ground (LOOK.md 13.15): a body's, `None` for a thing.
+    pub fit: Option<Fit>,
+    /// The least and the greatest corner of its box.
+    pub reach: (Vec3, Vec3),
+}
+
+/// The corners of the box round `places`.
+fn box_of(places: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
+    places.fold(
+        (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+        |(lo, hi), p| (lo.min(p), hi.max(p)),
+    )
 }
 
 impl ModelInfo {
@@ -547,6 +560,8 @@ impl Characters {
                 mask: model.bone_mask,
                 triangles: model.triangles() as u32,
                 gpu_bytes: model_gpu_bytes(model, gpu.uploads(model.texture_format)),
+                fit: (!model.is_prop() && !model.is_overlay()).then(|| Fit::of_model(model)),
+                reach: box_of((0..model.vertices.len()).map(|i| model.position(i))),
             },
         };
         self.insert(gpu_model)
@@ -665,6 +680,14 @@ impl Characters {
                 gpu_bytes: vertices.len() * std::mem::size_of::<Vertex>()
                     + indices.len() * 2
                     + texture_bytes,
+                fit: Some(Fit::of_mesh(mesh.pivots, mesh.bone_mask, || {
+                    let bones = mesh.joints.iter().zip(&mesh.weights);
+                    mesh.positions
+                        .iter()
+                        .zip(bones)
+                        .map(|(p, (j, w))| (*p, *j, *w))
+                })),
+                reach: box_of(mesh.positions.iter().copied()),
             },
         };
         self.insert(gpu_model)

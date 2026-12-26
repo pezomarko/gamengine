@@ -41,6 +41,8 @@ pub struct Rules {
     pub support_most: u64,
     /// How long a boon put on an ally waits for that ally to deal or take a blow.
     pub boon_wait: Tick,
+    /// How long an area's hits are one act (`AREA_ACT_MS`).
+    pub area_act: Tick,
 }
 
 /// The gap of `Rules::gap`, in milliseconds. Set by measurement (COMPANIONS.md 11): a
@@ -50,6 +52,9 @@ pub const HOLD_GAP_MS: u32 = 4000;
 /// `Rules::sustain`, in milliseconds: longer than one parry's window or one skill's
 /// script, so that a single press earns nothing.
 pub const HOLD_SUSTAIN_MS: u32 = 2000;
+/// The pulses of an area on the ground are one act for this long, in milliseconds: a patch of
+/// briars that lies for ten seconds is not ten blows.
+pub const AREA_ACT_MS: u32 = 3000;
 /// `Rules::boon_wait`, in milliseconds.
 pub const BOON_WAIT_MS: u32 = 10_000;
 /// One application of support is worth the health of the fight's creatures over this
@@ -76,6 +81,7 @@ impl Rules {
             support,
             support_most: support * SUPPORT_MOST,
             boon_wait: ticks(BOON_WAIT_MS),
+            area_act: ticks(AREA_ACT_MS),
         }
     }
 }
@@ -87,6 +93,8 @@ struct Streak {
     from: Tick,
     last: Tick,
     pending: u64,
+    /// How many blows `pending` is.
+    blows: u32,
 }
 
 /// One body's line.
@@ -115,9 +123,20 @@ pub struct Entry {
     /// Healing others were credited for on this body; never more than `taken`.
     pub mended: u64,
     pub deaths: u32,
-    /// A creature put a harmful effect on this body.
+    /// Health its own blows took off the bodies of its own party in this fight (friendly fire
+    /// is always on, VOCABULARY.md 8): told, and never work.
+    pub wounded: u64,
+    /// Its own acts that told in this fight, by kind as `mix` has them: blows of its own that
+    /// landed, blows it took while it held the fight, heals that were needed, support that
+    /// mattered. The second way to a stage (`TrialDef::acts`): a healer beside a tank is a small
+    /// part of a long fight's work however well she heals.
+    pub acts: [u32; 4],
+    /// When its last blow landed, and its last area's (`Rules::area_act`).
+    landed: Option<Tick>,
+    area: Option<Tick>,
+    /// A creature put on this body what only a shrine takes off (`TrialDef::wash`).
     pub afflicted: bool,
-    /// Something harmful was washed or cleansed off it (`TrialDef::wash`).
+    /// It was washed off it.
     pub washed: bool,
 }
 
@@ -134,6 +153,17 @@ impl Entry {
     /// in the swings and does nothing has done none.
     pub fn work(&self) -> u64 {
         self.damage() + self.healing + self.held + self.support
+    }
+
+    /// The same as its four kinds, which add up to it.
+    pub fn did(&self) -> Did {
+        let points = |v: u64| v.min(u32::MAX as u64) as u32;
+        Did {
+            damage: points(self.damage()),
+            guarded: points(self.held),
+            healed: points(self.healing),
+            helped: points(self.support),
+        }
     }
 
     /// Whether the body was in the fight itself, and is not on the ledger by its
@@ -155,16 +185,37 @@ impl Entry {
     }
 }
 
-/// One who fought beside a trial's candidate (`Ledger::helpers`).
+/// What a body did in a fight, in points of health (`Entry::work` is their sum).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Did {
+    pub damage: u32,
+    /// The blows aimed at it while it held the fight.
+    pub guarded: u32,
+    pub healed: u32,
+    pub helped: u32,
+}
+
+impl Did {
+    pub fn work(&self) -> u32 {
+        let Did {
+            damage,
+            guarded,
+            healed,
+            helped,
+        } = *self;
+        [guarded, healed, helped]
+            .into_iter()
+            .fold(damage, u32::saturating_add)
+    }
+}
+
+/// One of a trial's candidate's side, itself among them (`Ledger::side`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Helper {
+pub struct OfSide {
     pub id: EntityId,
     /// A player; else a companion.
     pub human: bool,
-    /// Per mille of the damage its party dealt to the encounter, and of the party's
-    /// credited healing.
-    pub damage: u32,
-    pub healing: u32,
+    pub did: Did,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,6 +229,8 @@ pub struct Ledger {
     rules: Rules,
     /// Boons put on an ally that wait for the ally to fight: who gave it, to whom, when.
     boons: Vec<(Who, EntityId, Tick)>,
+    /// Heals put on an ally that have mended nothing yet: by whom, on whom.
+    mends: Vec<(EntityId, EntityId)>,
 }
 
 impl Ledger {
@@ -193,6 +246,7 @@ impl Ledger {
             felled: Vec::new(),
             rules,
             boons: Vec::new(),
+            mends: Vec::new(),
         }
     }
 
@@ -229,6 +283,38 @@ impl Ledger {
         }
     }
 
+    /// A blow of `who`'s own landed on a creature at `now` (no poison's pulse): one act a
+    /// moment, however many it met; an area's (`area`) one for as long as `Rules::area_act`.
+    pub fn landed(&mut self, who: &Who, area: bool, now: Tick) {
+        let apart = self.rules.area_act;
+        let e = self.entry(who);
+        let last = if area { &mut e.area } else { &mut e.landed };
+        let same = match (*last, area) {
+            (Some(at), true) => now.wrapping_sub(at) < apart,
+            (Some(at), false) => at == now,
+            (None, _) => false,
+        };
+        if !same {
+            *last = Some(now);
+            e.acts[0] += 1;
+        }
+    }
+
+    /// `who` put a heal on its ally `target`: an act once it mends what the fight did to him.
+    pub fn mends(&mut self, who: EntityId, target: EntityId) {
+        if who != target && !self.mends.contains(&(who, target)) {
+            self.mends.push((who, target));
+        }
+    }
+
+    /// `who` struck a body of its own party for `amount`. Only for one that is on the ledger:
+    /// a wound given to one's own is no way into a fight.
+    pub fn wounded(&mut self, who: EntityId, amount: u32) {
+        if let Some(e) = self.entries.get_mut(&who) {
+            e.wounded += amount as u64;
+        }
+    }
+
     /// A creature damaged `who` at `now`: `amount` is what landed, `raw` what was aimed
     /// (before the block), `blow` whether it was a swing or a projectile (not an area, not
     /// a status). A blow counts for the body while it holds the fight (`Rules`): at once
@@ -247,8 +333,10 @@ impl Ledger {
         {
             if s.last.wrapping_sub(s.from) >= rules.sustain {
                 e.held += raw as u64;
+                e.acts[1] += 1;
             } else {
                 s.pending += raw as u64;
+                s.blows += 1;
             }
         }
     }
@@ -267,6 +355,7 @@ impl Ledger {
                     from: now,
                     last: now,
                     pending: 0,
+                    blows: 0,
                 })
             }
         }
@@ -274,6 +363,7 @@ impl Ledger {
             && s.last.wrapping_sub(s.from) >= rules.sustain
         {
             e.held += std::mem::take(&mut s.pending);
+            e.acts[1] += std::mem::take(&mut s.blows);
         }
     }
 
@@ -300,6 +390,7 @@ impl Ledger {
             .support
             .min(rules.support_most.saturating_sub(e.support));
         e.support += credit;
+        e.acts[3] += (credit > 0) as u32;
         credit
     }
 
@@ -341,21 +432,27 @@ impl Ledger {
         }
         t.mended += credit;
         if healer.id != target {
-            self.entry(healer).healing += credit;
+            let due = self.mends.iter().position(|m| *m == (healer.id, target));
+            let e = self.entry(healer);
+            e.healing += credit;
+            if let Some(i) = due {
+                e.acts[2] += 1;
+                self.mends.swap_remove(i);
+            }
         }
         credit as u32
     }
 
-    /// A creature put a harmful effect on `who`.
+    /// A creature put on `who` what only a shrine takes off.
     pub fn afflicted(&mut self, who: &Who) {
         self.entry(who).afflicted = true;
     }
 
-    /// Something harmful was washed or cleansed off a participant, or it washed at a
-    /// shrine after the fight: the lesson's act (`TrialDef::wash`).
+    /// What it had of that was washed off a participant while the fight is on
+    /// (`TrialDef::wash`).
     pub fn washed(&mut self, id: EntityId) {
         if let Some(e) = self.entries.get_mut(&id) {
-            e.washed = true;
+            e.washed |= e.afflicted;
         }
     }
 
@@ -460,30 +557,24 @@ impl Ledger {
             .collect()
     }
 
-    /// Who fought beside `candidate` (START.md 5: a result names them): the other bodies
-    /// of its party on the ledger, each with its share of the damage the party dealt to
-    /// the encounter and of the party's credited healing, per mille (with the candidate's
-    /// `Standing::own` they are the whole); by damage, the most first.
-    pub fn helpers(&self, candidate: EntityId) -> Vec<Helper> {
+    /// The side of `candidate` in the fight (START.md 5: a result names it): itself first, then
+    /// the other bodies of its party on the ledger by what they did, the most first; each with
+    /// its work in points of health. Empty for one who is not on the ledger.
+    pub fn side(&self, candidate: EntityId) -> Vec<OfSide> {
         let Some(me) = self.entries.get(&candidate) else {
             return Vec::new();
         };
-        let pm = |num: u64, den: u64| -> u32 { (num * 1000).checked_div(den).unwrap_or(0) as u32 };
-        let party = || self.entries.values().filter(|e| e.party == me.party);
-        let damage: u64 = party().map(|e| e.damage()).sum();
-        let healing: u64 = party().map(|e| e.healing).sum();
-        let mut out: Vec<Helper> = self
+        let mut out: Vec<OfSide> = self
             .entries
             .iter()
-            .filter(|(id, e)| **id != candidate && e.party == me.party)
-            .map(|(id, e)| Helper {
+            .filter(|(_, e)| e.party == me.party)
+            .map(|(id, e)| OfSide {
                 id: *id,
                 human: e.human,
-                damage: pm(e.damage(), damage),
-                healing: pm(e.healing, healing),
+                did: e.did(),
             })
             .collect();
-        out.sort_by(|a, b| b.damage.cmp(&a.damage).then(a.id.cmp(&b.id)));
+        out.sort_by_key(|of| (of.id != candidate, std::cmp::Reverse(of.did.work()), of.id));
         out
     }
 
@@ -516,8 +607,12 @@ impl Ledger {
             held: pm(me.held, me.blows),
             last_blow: self.last_blow() == Some(candidate),
             there: me.there(),
+            wounded: me.wounded.min(u32::MAX as u64) as u32,
+            acts: me.acts,
             afflicted: me.afflicted,
             washed: me.washed,
+            venom: false,
+            beside: false,
         })
     }
 }
@@ -720,18 +815,20 @@ mod tests {
         assert_eq!((s.damage, s.own), (10, 10));
         let r = l.standing(9, 5).unwrap();
         assert_eq!((r.damage, r.own), (90, 90));
-        // Who fought beside it: its companion, by its share of the party's damage; the
-        // rival is another party.
-        assert_eq!(
-            l.helpers(1),
-            vec![Helper {
-                id: 2,
-                human: false,
-                damage: 989,
-                healing: 0
-            }]
-        );
-        assert!(l.helpers(9).is_empty() && l.helpers(77).is_empty());
+        // Its side: itself first, whatever it did, then its companion; the rival is another
+        // party, and has nobody beside it.
+        let did = |damage| Did {
+            damage,
+            ..Did::default()
+        };
+        let of = |id, human, damage| OfSide {
+            id,
+            human,
+            did: did(damage),
+        };
+        assert_eq!(l.side(1), vec![of(1, true, 10), of(2, false, 900)]);
+        assert_eq!(l.side(9), vec![of(9, true, 90)]);
+        assert!(l.side(77).is_empty());
         // A blow from nobody on the ledger (the world, a party gone out) is nobody's.
         l.felled(BOSS, 77);
         assert_eq!(l.last_blow(), None);
@@ -938,5 +1035,52 @@ mod tests {
         // The rival's share is now the whole of what is left.
         assert_eq!(l.standing(5, 5).unwrap().damage, 1000);
         assert!(l.remove_party(1).is_empty());
+    }
+
+    /// START.md 5, "The stairs teach": what a body did, counted beside what it was worth. A
+    /// swing that met three is one blow, and a patch on the ground one for a while; a heal
+    /// counts once, when it has mended something; a blow taken counts while one holds the
+    /// fight; and what wounds one's own is told and is no work.
+    #[test]
+    fn acts_that_told_are_counted_and_nobody_s_idleness_is() {
+        let mut l = Ledger::new(0);
+        let (me, mate, idle) = (human(1), companion(2, 1), human(3));
+        for creature in [BOSS, ADD] {
+            l.dealt(&me, creature, 5, false);
+            l.landed(&me, false, 64);
+        }
+        l.landed(&me, false, 128);
+        for pulse in [200, 264, 328] {
+            l.landed(&me, true, pulse);
+        }
+        l.landed(&me, true, 200 + l.rules().area_act);
+        let acts = |l: &Ledger, id| l.standing(id, 1).unwrap().acts;
+        assert_eq!(acts(&l, 1), [4, 0, 0, 0]);
+        // One heal, three pulses of it; the next one finds him whole.
+        l.struck(&mate, 20, 20, true, 300);
+        l.mends(1, 2);
+        for _ in 0..3 {
+            l.healed(&me, 2, 5);
+        }
+        assert_eq!(acts(&l, 1), [4, 0, 1, 0]);
+        l.mends(1, 2);
+        l.healed(&me, 2, 5);
+        assert_eq!(acts(&l, 1), [4, 0, 2, 0]);
+        l.mends(1, 2);
+        assert_eq!(l.healed(&me, 2, 5), 0);
+        l.mends(1, 1);
+        assert_eq!(acts(&l, 1), [4, 0, 2, 0]);
+        // Struck while it holds the fight, and struck standing there.
+        holds(&mut l, &me);
+        l.struck(&me, 3, 9, true, HELD);
+        l.struck(&idle, 9, 9, true, HELD);
+        assert_eq!(acts(&l, 1), [4, 1, 2, 0]);
+        assert_eq!(acts(&l, 3), [0; 4]);
+        let work = l.standing(1, 1).unwrap().own;
+        l.wounded(1, 30);
+        l.wounded(9, 30);
+        let after = l.standing(1, 1).unwrap();
+        assert_eq!((after.wounded, after.own), (30, work));
+        assert!(l.standing(9, 1).is_none(), "a wound is no way into a fight");
     }
 }

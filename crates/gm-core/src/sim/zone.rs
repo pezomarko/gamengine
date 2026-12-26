@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, VecDeque};
 use glam::Vec3;
 
 use crate::build::{Build, BuildError, ContentPack, Kit, Sheet, Worn};
-use crate::collide::{Aabb, BodyGrid, EntityWorld};
+use crate::collide::{Aabb, BodyGrid, EntityWorld, WARD_SKIN};
 use crate::geom::{Capsule, ray_capsule, sweep_sphere_capsule};
 use crate::matrix::{
     Aspects, AttackerStats, DOT_PULSES_PER_S, DefenderStats, Gear, STAGGER_DECAY_PER_S,
@@ -14,6 +14,7 @@ use crate::matrix::{
 };
 use crate::movement::{MoveVars, yaw_vectors};
 use crate::rng::Rng;
+use crate::sim::aim::sight_radius;
 use crate::sim::mover::{
     Action, Company, GuardState, Input, Mover, Nearby, anim, capsule_at, melee_hit_point,
     step_mover,
@@ -117,10 +118,25 @@ pub struct Player {
     /// In transit to another zone (HUB.md 3.3): the body stays, visible and hittable, but no
     /// frames run.
     pub ghost: bool,
+    /// Held by a scene (docs/SCENES.md 4.3), in the stance the scene gives it: its frames
+    /// are consumed and never run, its yaw is the zone's and not its frames', nothing
+    /// hurts it or lays a bane on it, and a mind's frame for it is dropped. Its frame
+    /// clock runs on. Minds do not see it (`gm-ai`'s view).
+    pub staged: Option<u8>,
+    /// Flips each time the zone puts the body somewhere else ([`Zone::put_at`]): a client
+    /// does not glide a body between two records whose bits differ.
+    pub placed: bool,
+    /// Server tick at which it last dealt or took a blow that was no status's pulse;
+    /// `None`: never. What a scene's `calm` and a fixture's `E` ask (a bane that ticks is
+    /// no fight: one poisoned mate would shut every chest to his party).
+    pub struck_at: Option<Tick>,
     pub driver: Driver,
     /// What it wears, as the damage pipeline reads it (ITEMS.md 3): nothing, until the zone
     /// is told otherwise. It stays through a respawn and a change of build.
     pub gear: Gear,
+    /// What its blows and spells do, as a share of what they would (1): the zone's minds
+    /// turn a lent squad's down in a room its commander is to win himself (START.md 5).
+    pub harm: f32,
     /// The party the body belongs to (COMPANIONS.md 3.1): its own id until it joins another,
     /// its commander's for a companion, 0 for a creature. Damage never reads it.
     pub party: u32,
@@ -133,8 +149,11 @@ pub struct Player {
     /// Nothing hurts it (COMPANIONS.md 8.1 `npc`): a packet lands for nothing, not even
     /// its triggers. The town's smith.
     pub unhurt: bool,
-    /// The rooms of the map shut to this body (START.md 5, "In order"): the boxes that are
-    /// walls to it alone (`collide::sweep_ward`).
+    /// A sparring partner's manners (START.md 5, the Yard); `None` for everybody else.
+    pub sparring: Option<crate::sim::Sparring>,
+    /// The lines this body may not cross (START.md 5, "In order"): the boxes of the rooms
+    /// that are shut to it, walls to it alone (`collide::sweep_ward`). A companion has its
+    /// commander's, a creature those of whoever it fights (COMPANIONS.md 9.3).
     pub wards: Vec<Aabb>,
     /// The same rooms as bits, and the room a creature is posted in as its bit (0: none):
     /// a creature and somebody its room is shut to are nothing to each other
@@ -190,10 +209,31 @@ impl Player {
         self.queue.len()
     }
 
-    /// Whether the room one of the two is posted in is shut to the other (START.md 5, "In
-    /// order"): neither can hurt the other or put anything on it.
+    /// Whether the room one of the two is posted in is shut to the other, or a line that is
+    /// shut to one of them stands between them (START.md 5, "In order"): neither can hurt
+    /// the other or put anything on it.
     pub fn apart(&self, other: &Player) -> bool {
-        self.shut & other.room != 0 || other.shut & self.room != 0
+        self.shut & other.room != 0
+            || other.shut & self.room != 0
+            || self.beyond_a_line(other)
+            || other.beyond_a_line(self)
+    }
+
+    /// Whether it stands in a room that is shut to it (its own legs do not bring it there).
+    pub fn over_a_line(&self) -> bool {
+        let own = self.aabb();
+        self.wards.iter().any(|w| own.gap(w) < -WARD_SKIN)
+    }
+
+    /// Whether `other` stands in a room that is shut to this body, and it does not.
+    pub fn beyond_a_line(&self, other: &Player) -> bool {
+        if self.wards.is_empty() {
+            return false;
+        }
+        let (own, there) = (self.aabb(), other.aabb());
+        let within = |body: &Aabb, room: &Aabb| body.gap(room) < -WARD_SKIN;
+        let mut wards = self.wards.iter();
+        wards.any(|w| within(&there, w) && !within(&own, w))
     }
 
     pub fn max_health(&self) -> i32 {
@@ -203,6 +243,13 @@ impl Player {
     /// Whether it dealt or took damage within the last `ticks` ticks.
     pub fn fought_within(&self, now: Tick, ticks: Tick) -> bool {
         self.fought_at
+            .is_some_and(|at| (tick_delta(now, at).max(0) as u32) < ticks)
+    }
+
+    /// Whether it dealt or took a blow that was no status's pulse within the last `ticks`
+    /// ticks.
+    pub fn struck_within(&self, now: Tick, ticks: Tick) -> bool {
+        self.struck_at
             .is_some_and(|at| (tick_delta(now, at).max(0) as u32) < ticks)
     }
 
@@ -220,6 +267,16 @@ impl Player {
     }
 
     fn attacker_stats(&self) -> AttackerStats {
+        let stats = self.own_stats();
+        AttackerStats {
+            physical_mult: stats.physical_mult * self.harm,
+            elemental_mult: stats.elemental_mult * self.harm,
+            ..stats
+        }
+    }
+
+    /// What it hits with by its build, its gear and what is on it.
+    fn own_stats(&self) -> AttackerStats {
         // The affinity and the group are a body's (BODIES.md 7.3): a preset in nothing
         // and a creature have neither.
         let affinity = match self.sheet.group {
@@ -274,6 +331,9 @@ pub struct Projectile {
     pub hit: Vec<EntityId>,
     /// The multiplier in the head band (MODES.md 3.5): a firearm's, 1 for anything else.
     pub headshot: f32,
+    /// The eye a First Person shot left (MODES.md 15.1): near it the bolt is thinner
+    /// ([`crate::sim::aim::sight_radius`]). `None` for one that left the weapon.
+    pub sight: Option<Vec3>,
 }
 
 /// How long an instant area (one pulse, no duration) stays on the wire after its pulse,
@@ -409,6 +469,12 @@ pub enum ZoneEvent {
         hurt_for: Tick,
     },
     Respawned(EntityId),
+    /// A blow or a bane would have landed on a body a scene holds (docs/SCENES.md 4.6):
+    /// nothing was done to it. A status's pulse is not told.
+    Spared {
+        target: EntityId,
+        attacker: EntityId,
+    },
     ProjectileSpawned {
         id: EntityId,
         owner: EntityId,
@@ -445,6 +511,17 @@ pub enum ZoneEvent {
     Shut {
         attacker: EntityId,
         target: EntityId,
+    },
+    /// A blow that did nothing: the sparring partner it struck takes none of that body's now
+    /// (`Sparring::takes`).
+    Refused {
+        attacker: EntityId,
+        target: EntityId,
+    },
+    /// A sparring partner's swing is over and touched nobody (one that a stagger broke off
+    /// is not told: it never landed).
+    Missed {
+        attacker: EntityId,
     },
     /// The attacker's blow cost the defender more stamina than it had.
     GuardBroken {
@@ -503,6 +580,9 @@ pub struct Zone {
     respawn_ticks: Tick,
     pub events: Vec<ZoneEvent>,
 }
+
+/// How far down a quiet client's body looks for its ground (`Zone::quiet`).
+const QUIET_FALL: f32 = 4096.0;
 
 impl Zone {
     /// `spawns` are hull-origin spawn points; an empty list spawns at the origin.
@@ -628,13 +708,18 @@ impl Zone {
             fought_at: None,
             hurt_since: self.tick,
             ghost: false,
+            staged: None,
+            placed: false,
+            struck_at: None,
             driver,
             gear: Gear::NONE,
+            harm: 1.0,
             bar_heals: [0; crate::sim::BAR_CELLS],
             party: id,
             commander: 0,
             hold: false,
             unhurt: false,
+            sparring: None,
             wards: Vec::new(),
             shut: 0,
             room: 0,
@@ -743,10 +828,17 @@ impl Zone {
     }
 
     /// The rooms shut to a body (START.md 5, "In order"): their bits, and the boxes it
-    /// cannot walk into. (A companion has its commander's bits and no boxes: it follows.)
+    /// cannot walk into. (A companion has its commander's, both.)
     pub fn set_shut(&mut self, id: EntityId, shut: u32, wards: Vec<Aabb>) {
         if let Some(p) = self.players.get_mut(&id) {
             p.shut = shut;
+            p.wards = wards;
+        }
+    }
+
+    /// The lines a creature may not cross now: those of whoever it fights.
+    pub fn set_wards(&mut self, id: EntityId, wards: Vec<Aabb>) {
+        if let Some(p) = self.players.get_mut(&id) {
             p.wards = wards;
         }
     }
@@ -776,6 +868,14 @@ impl Zone {
         }
     }
 
+    /// Everything in the air and on the ground is gone, and every blow on its way with it: a
+    /// dungeon made new (START.md 5, "Doors") begins without what the last raid threw.
+    pub fn clear_thrown(&mut self) {
+        self.projectiles.clear();
+        self.areas.clear();
+        self.swings.clear();
+    }
+
     /// Hold a body's respawn (or release it): a held body stays down until [`Zone::revive`].
     /// Releasing a dead body lets the timed respawn run from now.
     pub fn set_hold(&mut self, id: EntityId, hold: bool) {
@@ -793,6 +893,7 @@ impl Zone {
     pub fn drive(&mut self, id: EntityId, input: Input) {
         if let Some(p) = self.players.get_mut(&id)
             && p.driver == Driver::Mind
+            && p.staged.is_none()
         {
             p.next = Some(input);
         }
@@ -865,6 +966,72 @@ impl Zone {
         near
     }
 
+    /// A scene holds the body, in `stance` (docs/SCENES.md 4.3). Whatever it was in the
+    /// middle of ends, companions and creatures too: a move, a blow on its way, a guard,
+    /// a dash; one that sat or crouched stands; one in the air is stood on the ground
+    /// under it. What a cast or a blow cost stays spent.
+    pub fn stage(&mut self, world: &dyn CollisionWorld, id: EntityId, stance: u8) {
+        self.swings.retain(|s| s.attacker != id);
+        let dt = self.rate.dt();
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        p.staged = Some(stance);
+        p.next = None;
+        p.mover.let_go();
+        p.mover.seat = crate::sim::Seat::Up;
+        crate::sim::crouch_step(world, &mut p.mover, false, false, dt);
+        let mv = &mut p.mover.mv;
+        let down = world.trace(mv.hull, mv.origin, mv.origin - Vec3::Z * QUIET_FALL);
+        if !down.start_solid && down.fraction < 1.0 {
+            mv.origin = down.end;
+        }
+        mv.velocity = Vec3::ZERO;
+    }
+
+    /// The stance a held body shows from now on; nothing for one that is not held.
+    pub fn pose(&mut self, id: EntityId, stance: u8) {
+        if let Some(p) = self.players.get_mut(&id)
+            && p.staged.is_some()
+        {
+            p.staged = Some(stance);
+        }
+    }
+
+    /// The scene lets the body go, where it stands and as it faces.
+    pub fn unstage(&mut self, id: EntityId) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.staged = None;
+        }
+    }
+
+    /// A body put exactly there, standing, facing `yaw` with a level view, and marked as
+    /// put (docs/SCENES.md 4.4). The caller has found the place free.
+    pub fn put_at(&mut self, id: EntityId, origin: Vec3, yaw: f32) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.mover.mv.origin = origin;
+            p.mover.mv.velocity = Vec3::ZERO;
+            if p.mover.crouched {
+                p.mover.mv.hull = Hull::Player;
+                p.mover.crouched = false;
+            }
+            p.mover.dash = None;
+            p.mover.yaw = yaw;
+            p.mover.pitch = 0.0;
+            p.placed = !p.placed;
+        }
+    }
+
+    /// A held body turned where it stands.
+    pub fn turn(&mut self, id: EntityId, yaw: f32) {
+        if let Some(p) = self.players.get_mut(&id)
+            && p.staged.is_some()
+        {
+            p.mover.yaw = yaw;
+            p.mover.pitch = 0.0;
+        }
+    }
+
     /// Mark a player as a ghost (or back); a ghost's frames are consumed but never run.
     pub fn set_ghost(&mut self, id: EntityId, ghost: bool) {
         if let Some(p) = self.players.get_mut(&id) {
@@ -873,6 +1040,27 @@ impl Zone {
                 p.mover.reset_actions();
             }
         }
+    }
+
+    /// A client that has gone quiet (a page in a hidden tab, WEB.md 3.3). A client's body
+    /// lives by the client's frames, so without them its time stands still, and what it was
+    /// in the middle of would last: a dash's untouchable moment, a raised guard, a leap.
+    /// They end here and it comes down where it is. It stands, sees nothing of its own and
+    /// can be hurt as before; with the client's next frame it is the client's again.
+    pub fn quiet(&mut self, id: EntityId, world: &dyn CollisionWorld) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        if !p.alive || p.ghost || p.driver != Driver::Client {
+            return;
+        }
+        p.mover.let_go();
+        let mv = &mut p.mover.mv;
+        let down = world.trace(mv.hull, mv.origin, mv.origin - Vec3::Z * QUIET_FALL);
+        if !down.start_solid && down.fraction < 1.0 {
+            mv.origin = down.end;
+        }
+        mv.velocity = Vec3::ZERO;
     }
 
     pub fn remove_player(&mut self, id: EntityId) -> Option<Player> {
@@ -1093,14 +1281,21 @@ impl Zone {
                 // A mind's body runs exactly one frame per tick, in its own frame clock, and
                 // its swings are not rewound: it has no latency to compensate.
                 allowed = 0;
-                if let Some(input) = p.next.take() {
+                // (A body a scene holds has its clock go on with a frame that is not run,
+                // as a client's does: its cooldowns and boons run out through the scene.)
+                let held = p.staged.is_some();
+                let frame = match held {
+                    true => Some(Input::default()),
+                    false => p.next.take(),
+                };
+                if let Some(input) = frame {
                     let t = p.last_input_tick.wrapping_add(1);
                     p.last_input_tick = t;
                     p.executed_frames += 1;
                     p.view_tick = now;
                     p.view_claimed = now;
                     executed = 1;
-                    if p.alive {
+                    if p.alive && !held {
                         let sheet = &p.sheet;
                         let composite = EntityWorld {
                             world,
@@ -1142,7 +1337,11 @@ impl Zone {
                 executed += 1;
                 p.last_input_tick = t;
                 p.executed_frames += 1;
-                if p.alive && !p.ghost {
+                if p.staged.is_some() {
+                    // Held by a scene: the frame is consumed, and its yaw is not taken
+                    // (a ghost's is: the zone turned this body).
+                    p.mover.buttons_prev = input.buttons;
+                } else if p.alive && !p.ghost {
                     let sheet = &p.sheet;
                     let composite = EntityWorld {
                         world,
@@ -1387,12 +1586,20 @@ impl Zone {
                 if target.id == s.attacker || !target.alive || s.hit.contains(&target.id) {
                     continue;
                 }
+                // (A sparring partner's blow touches only its pupil.)
+                let spars = attacker.sparring.as_ref();
+                if spars.is_some_and(|m| !m.pupil.contains(&target.id)) {
+                    continue;
+                }
                 if s.hit.len() >= s.arc.max_targets as usize {
                     break;
                 }
+                // (Its blow is one to step out of: it lands on who stands in it now, and not
+                // where he stood as it began.)
+                let view_tick = if spars.is_some() { now } else { s.view_tick };
                 let (origin, crouched) = self
                     .history
-                    .body_at(s.view_tick, target.id)
+                    .body_at(view_tick, target.id)
                     .unwrap_or((target.mover.mv.origin, target.mover.crouched));
                 let cap = target.capsule_then(origin, crouched);
                 let Some(point) = melee_hit_point(eye, yaw, &s.arc, &cap) else {
@@ -1440,10 +1647,30 @@ impl Zone {
                 }
             }
         }
+        self.tell_misses();
         // Keep finished swings around briefly so late diagnostics can see them.
         self.swings.retain(|s| {
             tick_delta(now, s.active_until) < 8 && self.players.contains_key(&s.attacker)
         });
+    }
+
+    /// `Missed`: the sparring partners' swings that end this tick and touched nobody.
+    fn tell_misses(&mut self) {
+        let over = |s: &&Swing| {
+            tick_delta(self.tick, s.active_until) == 0 && !s.riposte && s.hit.is_empty()
+        };
+        let landed = |s: &&Swing| {
+            self.players.get(&s.attacker).is_some_and(|a| {
+                let runs = a.mover.script.is_some_and(|sc| sc.ability == s.ability);
+                a.alive && a.sparring.is_some() && runs
+            })
+        };
+        let missed = self.swings.iter().filter(over).filter(landed);
+        let missed: Vec<EntityId> = missed.map(|s| s.attacker).collect();
+        let told = missed
+            .iter()
+            .map(|&attacker| ZoneEvent::Missed { attacker });
+        self.events.extend(told);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1479,10 +1706,11 @@ impl Zone {
         };
         let lag = tick_delta(self.tick, view_tick).clamp(0, p.max_rewind as i32) as Tick;
         // Where the bolt goes: at a target, led as a mind leads (MODES.md 5.3), when the
-        // target is in sight (the range was the client's to judge); else at the point the eye
-        // ray meets, turned by the spray so far (3.3): the bolt leaves the muzzle, beside
-        // and below the eye, toward the crosshair's point, so it lands there and not a
-        // hand's width to its side (the director 2026-10-07, 10.2). The lead is taken
+        // target is in sight (the range was the client's to judge); else along the look, turned
+        // by the spray so far (3.3): from the eye in the First Person style (`Kit::from_build`),
+        // whose sight is what is hit, and from the weapon beside it toward the point the eye's
+        // ray meets in the others, so it lands there and not a hand's width to its side (the
+        // director 2026-10-07, 10.2). The lead is taken
         // from where the target was at the tick the attacker saw, as the forward step
         // below spawns the bolt there: led from where the target stands now, the bolt
         // got to the point `lag` ticks before the target did and missed every walker
@@ -1502,8 +1730,12 @@ impl Zone {
                 let (ky, kp) = shot.turn;
                 let look =
                     crate::sim::view_dir(p.mover.yaw + ky, (p.mover.pitch - kp).clamp(-89.0, 89.0));
-                let point = self.eye_ray_point(world, p, eye, look, CONVERGE_RANGE);
-                (point - origin).normalize_or_zero()
+                if origin == eye {
+                    look
+                } else {
+                    let point = self.eye_ray_point(world, p, eye, look, CONVERGE_RANGE);
+                    (point - origin).normalize_or_zero()
+                }
             }
         };
         let dir = if dir.length_squared() < 0.5 {
@@ -1548,6 +1780,7 @@ impl Zone {
                 bounces_left: def.bounce.count,
                 hit: Vec::new(),
                 headshot: shot.headshot,
+                sight: matches!(def.spawn, Origin::SelfEyes).then_some(origin),
                 def: def.clone(),
             };
             self.events.push(ZoneEvent::ProjectileSpawned {
@@ -1630,7 +1863,11 @@ impl Zone {
                 Some((origin, crouched)) => target.capsule_then(origin, crouched),
                 None => target.capsule(),
             };
-            if let Some(t) = sweep_sphere_capsule(start, end, proj.def.radius, &cap)
+            let radius = match proj.sight {
+                Some(eye) => sight_radius(proj.def.radius, eye, &cap),
+                None => proj.def.radius,
+            };
+            if let Some(t) = sweep_sphere_capsule(start, end, radius, &cap)
                 && t <= world_hit.fraction
                 && best.is_none_or(|(bt, _)| t < bt)
             {
@@ -2010,7 +2247,7 @@ impl Zone {
         }
     }
 
-    /// Bleed, Burn and Regen pulses (MATRIX.md 8), once a second.
+    /// Bleed, Burn, Venom and Regen pulses (MATRIX.md 8), once a second.
     fn pulse_dots(&mut self) {
         let ids: Vec<EntityId> = self.players.keys().copied().collect();
         for id in ids {
@@ -2021,11 +2258,16 @@ impl Zone {
                 continue;
             }
             let slots: Vec<_> = p.mover.statuses.active().copied().collect();
+            // (Venom's layers are one slot: each takes its own.)
+            let layers = |s: &crate::status::StatusSlot| match s.status {
+                Some(Status::Venom) => s.stacks.max(1) as f32,
+                _ => 1.0,
+            };
             // Fractional magnitudes accumulate across the pulses of a second so that a
             // magnitude of m deals exactly floor(m) per second, never 0 and never rounded up.
             let pulse = (self.tick / self.dot_interval()).rem_euclid(DOT_PULSES_PER_S);
             for slot in slots {
-                let per = slot.magnitude / DOT_PULSES_PER_S as f32;
+                let per = slot.magnitude * layers(&slot) / DOT_PULSES_PER_S as f32;
                 let amount =
                     (per * (pulse + 1) as f32).floor() as i32 - (per * pulse as f32).floor() as i32;
                 let source = slot.source;
@@ -2034,19 +2276,20 @@ impl Zone {
                     .get(&source)
                     .map_or(AttackerStats::NEUTRAL, |s| s.attacker_stats());
                 match slot.status {
-                    Some(Status::Bleed) | Some(Status::Burn) if amount > 0 => {
-                        let dtype = if slot.status == Some(Status::Bleed) {
-                            DamageType::Pierce
-                        } else {
-                            DamageType::Fire
+                    Some(Status::Bleed | Status::Burn | Status::Venom) if amount > 0 => {
+                        // (A death card reads from the kind what it was: `DamageType`.)
+                        let dtype = match slot.status {
+                            Some(Status::Burn) => DamageType::Fire,
+                            Some(Status::Venom) => DamageType::Grass,
+                            _ => DamageType::Pierce,
                         };
                         let packet = DamagePacket {
                             amount: amount as u16,
                             dtype,
-                            bypass: if dtype == DamageType::Pierce {
-                                Bypass::ARMOR
-                            } else {
+                            bypass: if dtype == DamageType::Fire {
                                 Bypass::NONE
+                            } else {
+                                Bypass::ARMOR
                             },
                             knockback: 0.0,
                             stagger: 0,
@@ -2098,7 +2341,22 @@ impl Zone {
                 return;
             }
         }
-        if self.apart(source, target) {
+        if self.apart(source, target) || self.refused(source, target) {
+            return;
+        }
+        // A body a scene holds takes no bane: not a root, a chill, a taunt or a launch
+        // laid by an area that does no damage. It is told, as a blow is.
+        let bane = !s.status.is_boon() && s.status != Status::Cleanse;
+        if bane
+            && self
+                .players
+                .get(&target)
+                .is_some_and(|t| t.staged.is_some())
+        {
+            self.events.push(ZoneEvent::Spared {
+                target,
+                attacker: source,
+            });
             return;
         }
         // The worn things (GEAR.md 6): the source's weapon gems lengthen its element's
@@ -2113,6 +2371,7 @@ impl Zone {
                     .get(&source)
                     .map_or(100, |p| p.gear.status_dealt[e.slot()])
             });
+        let lent = self.players.get(&source).is_some_and(|p| p.commander != 0);
         let Some(t) = self.players.get_mut(&target) else {
             return;
         };
@@ -2158,10 +2417,14 @@ impl Zone {
             }
             t.controls[kind] = (count + 1, self.tick);
         }
-        let outcome = t
-            .mover
-            .statuses
-            .apply(s, duration, now, source, self.rate.dt());
+        let outcome = if s.status == Status::Cleanse && lent {
+            match t.mover.statuses.cleanse_by_companion() {
+                true => crate::status::Applied::Applied,
+                false => crate::status::Applied::Nothing,
+            }
+        } else {
+            (t.mover.statuses).apply(s, duration, now, source, self.rate.dt())
+        };
         if matches!(
             outcome,
             crate::status::Applied::Immune | crate::status::Applied::NoRoom
@@ -2237,7 +2500,29 @@ impl Zone {
             }
             return false;
         }
+        if self.refused(attacker, target) {
+            if packet.amount != 0 {
+                self.events.push(ZoneEvent::Refused { attacker, target });
+            }
+            return false;
+        }
+        // The least health the blow leaves, where a sparring partner is in it.
+        let floor = self.floor_of(attacker, target);
+        let striker = self.players.get(&attacker);
+        let spared = striker.is_some_and(|a| a.sparring.is_some());
         let attacker_origin = self.players.get(&attacker).map(|a| a.mover.mv.origin);
+        // Nothing lands on a body a scene holds. A blow that would have is told (the scene
+        // ends on it); a status's pulse is not: it does no harm while its body is held.
+        if self
+            .players
+            .get(&target)
+            .is_some_and(|t| t.alive && t.staged.is_some())
+        {
+            if kind != HitKind::Dot && packet.amount != 0 {
+                self.events.push(ZoneEvent::Spared { target, attacker });
+            }
+            return false;
+        }
         let Some(t) = self.players.get_mut(&target) else {
             return false;
         };
@@ -2350,6 +2635,9 @@ impl Zone {
         // The hit lands: both are in a fight from now.
         if let Some(a) = self.players.get_mut(&attacker) {
             a.fought_at = Some(now);
+            if kind != HitKind::Dot {
+                a.struck_at = Some(now);
+            }
         }
         // The pulses of a status take no gear on either side (ITEMS.md 3.1): a pulse is a
         // point or two, and a factor on that is a step, not an edge.
@@ -2392,9 +2680,19 @@ impl Zone {
         if t.health >= t.max_health() {
             t.hurt_since = now;
         }
-        t.health -= amount;
+        let left = t.health - amount;
+        // (What a sparring partner's blow spares it did not take.)
+        let amount = if spared {
+            amount.min((t.health - floor).max(0))
+        } else {
+            amount
+        };
+        t.health = left.max(floor.min(t.health));
         t.last_hit_tick = now;
         t.fought_at = Some(now);
+        if kind != HitKind::Dot {
+            t.struck_at = Some(now);
+        }
         let knock = dir * packet.knockback * stats.knockback_dealt * d.knockback_taken;
         t.mover.mv.velocity += knock;
         if knock.z > 0.0 {
@@ -2706,8 +3004,10 @@ fn compute_anim(p: &Player) -> u8 {
     if p.mover.statuses.staggered() {
         return anim::STAGGER;
     }
-    if p.mover.seated() {
-        return anim::SIT;
+    match p.mover.seat {
+        super::Seat::Down(_) => return anim::SIT,
+        super::Seat::Rising(_) => return anim::RISE,
+        super::Seat::Up => {}
     }
     if p.mover.reloading(p.last_input_tick) {
         return anim::RELOAD;

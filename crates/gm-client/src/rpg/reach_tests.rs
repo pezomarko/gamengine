@@ -14,7 +14,7 @@ use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{Mode, Verb};
 
-use super::{Act, Body, Rpg};
+use super::{Act, Body, Hands, Rpg, Word};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 /// The camera's yaw: beside the target, as a player's is.
@@ -102,10 +102,19 @@ fn cast_at(
             enemy: true,
         }];
         let p = zone.player(me).unwrap();
-        let (mover, kit) = (p.mover, p.sheet.kit.clone());
-        let still = (0.0, 0.0);
-        let f = rpg.frame(world, &kit, &mover, &bodies, still, CAMERA, tick, rate.hz());
-        cast.refused |= f.no_way.is_some();
+        let (mover, sheet) = (p.mover, p.sheet.clone());
+        let still = Hands::default();
+        let f = rpg.frame(
+            world,
+            &sheet,
+            &mover,
+            &bodies,
+            still,
+            CAMERA,
+            tick,
+            rate.hz(),
+        );
+        cast.refused |= matches!(f.word, Some(Word::NoWay(_)));
         let input = Input {
             buttons: f.buttons,
             yaw: CAMERA,
@@ -201,13 +210,13 @@ fn on_a_land_a_walk_goes_straight_at_its_goal_and_floods_no_grid() {
         rpg.walk = Some(goal);
         for tick in 1..=4 * rate.hz() {
             let p = zone.player(me).unwrap();
-            let (mover, kit) = (p.mover, p.sheet.kit.clone());
+            let (mover, sheet) = (p.mover, p.sheet.clone());
             let f = rpg.frame(
                 &world,
-                &kit,
+                &sheet,
                 &mover,
                 &[],
-                (0.0, 0.0),
+                Hands::default(),
                 CAMERA,
                 tick,
                 rate.hz(),

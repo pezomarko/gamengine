@@ -64,7 +64,9 @@ max_rss_bytes = 536870912   # 512 MiB with 200 players
 # COMPANIONS.md 14, PLAN.md 11.8 Phase 7 (scripts/check-dungeon.sh): the tutorial dungeon with
 # `leaders` raid leaders and their squads of three in one zone, bots on the same machine.
 leaders = 16
-max_mind_us = 25            # mean microseconds per mind per tick; measured 3.9-6.5
+max_mind_us = 25            # mean microseconds per mind per tick, the worst five seconds; measured 3.9-6.5
+mind_machine = "i5-9500T"   # and the processor it is judged on (the campaign's mini), beside CI: a raid through the
+                            # hub reads 13-20 there (2026-12-26); one game read 7.5 on GitHub's and 21-39 on an i5-6300HQ
 max_nav_build_ms = 500      # flooding the map at zone start; measured 6 (dungeon), 14 (arena)
 # On land (WORLD.md 7, package WN1, 2026-12-25, Ryzen 9 9950X, load 10): a map's whole flood is
 # not built; a tile of the grid (8,192 units, 65,536 cells) floods in 196-240 ms and holds 1.1-1.3
@@ -160,7 +162,8 @@ max_steps_db = 35                     # running, and the fight: the loudest 100 
 # With the skin's six faces (LOOK.md 2.3, the same night): 1,242,436. 1,260,046 on 2026-12-24
 # (1,401,671 while the cast's portraits were in the atlases: CONTENT.md 5.3).
 # The sound sets (2026-12-24, SOUND.md 2.1) are 513 bytes of it: the manifest goes from 15,651
-# to 16,164.
+# to 16,164. The first kit's twelve sets and her nine rows' keys (AP6a, the same day): 16,309
+# to 17,999 (+1,690).
 max_bundle_bytes = 1441792            # 1.375 MiB
 max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
 max_prop_gmm_bytes = 131072           # one prop, CONTENT.md 4; measured 2,240-15,830
@@ -220,7 +223,7 @@ max_icons_bytes_phone = 1572864         # 1.5 MiB
 max_title_bytes_desktop = 1572864
 max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
-maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet)
+maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate", "smithy", "cloister", "church"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet; so are the valley's pieces, WORLD.md 2.2, until the switch-over: smithy 41,884 bytes, cloister 436,916 bytes, church 562,896 bytes)
 # The world's textures.
 max_textures = 64                     # names in the pack; from 48 on 2026-12-24 by the architect (CONTENT.md 15.6): 34, 47 with the land's thirteen. The index's format holds as many (gm_model::worldpack::MAX_TILES, a test ties the two).
 max_zone_textures = 32                # one map's array; the pack's build
@@ -229,12 +232,13 @@ texture_side_phone = 256              # ... that a phone never asks for
 max_zone_texture_vram_desktop = 8388608  # 32 x 174,760 = 5.6 MB; the town wears 23 tiles: 4.0 MB (2026-12-24)
 max_zone_texture_vram_phone = 2097152    # 32 x 43,688 = 1.4 MB
 # Scenery: props that stand in a map. "hero" is for the few marked models.
-max_scenery_models = 64
+max_scenery_models = 128             # from 64 on 2026-12-25 by the architect (CONTENT.md 14.6d): the pack is 72 with the valley's seven trees, their seven crowns, a bush and a fern, and the valley's inventory comes to about 113 (ground cover, rocks, the monastery's, the farm's and the mill's parts, the quarry, the camp); a model costs a client bytes only where a map or a land places it (a hero tree 153 to 170 KB, a common tree 66 to 69 KB, a crown 3.2 to 3.7 KB), so the first session's shares do not move. Rejected: 96, which the valley alone would reach; more than 256, which a land's instances cannot index (gm-land)
 max_scenery_triangles = 1500
 max_scenery_triangles_hero = 3000
 max_scenery_texture = 256             # per axis
 max_scenery_texture_hero = 512
 max_scenery_file_bytes = 196608
+max_fixtures_bytes = 458752           # 448 KiB: every fixture model (doors, chests, keys: CONTENT.md 14.8) as one tier fetches them, in the world's share; measured 162,458 and 137,667 on a phone (nine models, 2026-12-25)
 max_zone_scenery_instances = 400      # the three of a zone are the map check's
 max_zone_scenery_triangles_desktop = 250000  # over all instances
 max_zone_scenery_triangles_phone = 100000    # with those marked detail dropped

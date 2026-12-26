@@ -1,7 +1,7 @@
 # Licences of the content's files
 
 Every file under `assets/content/` that is not written by this project, every scenery
-model under `assets/scenery/src/` and the music's bank under `assets/music/` are listed here
+model under `assets/scenery/src/`, every fixture model under `assets/fixtures/src/` and the music's bank under `assets/music/` are listed here
 with where they came from and under what terms (CONTENT.md 2 and 11: CC0, CC BY with its
 attribution, and ours, since 2026-12-24). The
 official content as a whole is CC-BY-SA 4.0 (LICENSE.md at the root).
@@ -193,6 +193,7 @@ its `source` in `assets/scenery/scenery.toml`, which the rows below repeat by ki
 | `barrel.glb`, `crate_big.glb`, `weapon_stand.glb`, `tool_rack.glb`, `dummy.glb`, `hay_target.glb`, `bench.glb`, `banner_yard.glb`, `bucket.glb`, `anvil.glb`, `anvil_log.glb`, `workbench.glb`, `stall.glb`, `stall_cart.glb`, `sack.glb`, `apple_crate.glb`, `table.glb`, `portcullis.glb`, `portcullis_chained.glb`, `torch.glb`, `lantern.glb`, `banner_red.glb`, `banner_blue.glb`, `sign_hanging.glb`, `bedroll.glb`, `altar_cloth.glb`, `shrine_bowl.glb`, `table_tipped.glb` | *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`): barrel from `Barrel`; crate_big from `Crate_Wooden`; weapon_stand from `Axe_Bronze`, `Sword_Bronze`, `WeaponStand`; tool_rack from `Axe_Bronze`, `Peg_Rack`, `Pickaxe_Bronze`; dummy from `Dummy`; hay_target from `Shield_Wooden`, `T_Trim_Props_BaseColor`; bench from `Bench`; banner_yard from `Banner_1`; bucket from `Bucket_Wooden_1`; anvil from `Anvil`; anvil_log from `Anvil_Log`; workbench from `Workbench`; stall from `Stall_Empty`; stall_cart from `Stall_Cart_Empty`; sack from `Bag`; apple_crate from `FarmCrate_Apple`; table from `Table_Large`; portcullis from `T_Trim_Metal_BaseColor`; portcullis_chained from `T_Trim_Metal_BaseColor`; torch from `Torch_Metal`; lantern from `Lantern_Wall`; banner_red from `Banner_1`; banner_blue from `Banner_2`; sign_hanging from `Banner_1`, `T_Trim_Furniture_BaseColor`, `T_Trim_Metal_BaseColor`; bedroll from `Bed_Twin1`; altar_cloth from `Candle_1`, `Chalice`, `T_Trim_Cloth_BaseColor`; shrine_bowl from `Pot_1`; table_tipped from `Table_Large` | CC0 1.0 |
 | `crate.glb`, `fence.glb`, `signpost.glb`, `sign_post.glb`, `sign_arm.glb`, `cart.glb`, `chimney.glb`, `door.glb`, `fence_iron.glb`, `rubble.glb` | *Medieval Village MegaKit (Standard)* (`quaternius-medieval-village`): crate from `Prop_Crate`; fence from `Prop_WoodenFence_Single`; signpost from `T_WoodTrim_BaseColor`; sign_post from `T_WoodTrim_BaseColor`; sign_arm from `T_WoodTrim_BaseColor`; cart from `Prop_Wagon`; chimney from `Prop_Chimney`; door from `Door_4_Round`; fence_iron from `Prop_MetalFence_Simple`; rubble from `Prop_Brick1`, `Prop_Brick2`, `Prop_Brick3`, `Prop_Brick4` | CC0 1.0 |
 | `pine_a.glb`, `pine_b.glb`, `tree_bare.glb`, `bush.glb`, `rock_a.glb` | *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): pine_a from `Pine_5`; pine_b from `Pine_1`; tree_bare from `DeadTree_1`; bush from `Bush_Common`; rock_a from `Rock_Medium_1` | CC0 1.0 |
+| `oak.glb`, `oak_crown.glb`, `oak_b.glb`, `oak_b_crown.glb`, `broadleaf.glb`, `broadleaf_crown.glb`, `broadleaf_b.glb`, `broadleaf_b_crown.glb`, `orchard_tree.glb`, `orchard_tree_crown.glb`, `alder.glb`, `alder_crown.glb`, `pine_c.glb`, `pine_c_crown.glb`, `bush_flowers.glb`, `fern.glb` | *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): oak from `TwistedTree_1`; oak_b from `TwistedTree_3`; broadleaf from `CommonTree_4`; broadleaf_b from `CommonTree_2`; orchard_tree from `CommonTree_5`; alder from `CommonTree_3`; pine_c from `Pine_4`; bush_flowers from `Bush_Common_Flowers`; fern from `Fern_1`; each `_crown` made by the pipeline from its tree's own model | CC0 1.0 |
 | `well_roof.glb`, `lantern_post.glb`, `brazier.glb`, `rack_long.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Medieval Village MegaKit (Standard)* (`quaternius-medieval-village`): rack_long from `Axe_Bronze`, `Sword_Bronze`, `T_WoodTrim_BaseColor`; well_roof from `Bucket_Wooden_1`, `T_Trim_Furniture_BaseColor`, `Roof_RoundTile_2x1`, `T_WoodTrim_BaseColor`; lantern_post from `Lantern_Wall`, `T_RockTrim_BaseColor`, `T_WoodTrim_BaseColor`; brazier from `Cauldron`, `T_Trim_Metal_BaseColor`, `T_RockTrim_BaseColor` | CC0 1.0 |
 | `campfire_logs.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): campfire_logs from `T_Trim_Metal_BaseColor`, `Bark_NormalTree`, `Pebble_Round_1`, `Pebble_Round_3`, `Pebble_Square_1` | CC0 1.0 |
 | `bo_pine.glb`, `bo_tree.glb` | made by the script (a trunk, cones, a faceted crown), each face its tint over one white stripe of a sheet of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`): bo_pine from `T_Trim_Cloth_BaseColor`; bo_tree from `T_Trim_Cloth_BaseColor` | CC0 1.0 |
@@ -214,6 +215,23 @@ one who asked) from the words and seeds of `scripts/art/gen3d/pieces.toml`, kept
 and Tripo AI; code and weights under the MIT licence); and that mesh cleaned, decimated,
 repainted and written by `scripts/art/blender-gen3d.py`. No third party's model, texture
 or picture is in them. All are this project's, CC-BY-SA 4.0 with the content.
+
+## Fixtures (`assets/fixtures/src/`)
+
+Doors, chests and keys (CONTENT.md 14.8): each a `.glb` made by `scripts/art/fixtures.py`, whose
+faces are the script's own and whose paint is taken from the pictures of
+`scripts/art/fixtures/pictures/`. The pictures were painted for this project on 2026-12-24 and
+25 from the words and seeds in `scripts/art/fixtures/pictures.toml` by FLUX.2 [klein] 4B (Black
+Forest Labs, weights and code Apache-2.0: "Open weights available for commercial use under the
+Apache 2.0 license"), its text encoder Qwen3-4B (Alibaba, Apache-2.0), run by
+stable-diffusion.cpp (MIT). The shape of `key_skull` was generated from its picture by TripoSG
+(VAST-AI-Research, code and weights MIT). No third party's model, texture or picture is in them.
+The posts wear two of the world's tiles (below).
+
+| Files | From | Licence |
+|---|---|---|
+| `chest_plain.glb`, `chest_plain_lid.glb`, `chest_warden.glb`, `chest_warden_lid.glb`, `door_dungeon_leaf.glb`, `door_warden_leaf.glb`, `key_brass.glb`, `key_skull.glb` | ours, generated and made (above): each from its picture of `scripts/art/fixtures/pictures.toml` | CC-BY-SA 4.0 |
+| `door_dungeon_posts.glb` | the tiles `altar_stone` and `dng_trim` (*Medieval Village MegaKit (Standard)*, `quaternius-medieval-village`) | CC0 1.0 |
 
 ## The world's tiles (`assets/textures/src/`)
 

@@ -480,11 +480,86 @@ def recipes():
                    island_margin=0.16)
     model('bo_pine', bo_pine(), **blocked)
     model('bo_tree', bo_tree(), **blocked)
+    valley_growth(model)
+    # A far crown is made from its tree's .glb: its sources are the tree's, and it needs to
+    # know which of the tree's atlas is leaves.
+    for m in r.values():
+        if m.get('crown'):
+            tree = r[m['crown']['tree']]
+            m['crown']['rects'] = sorted(tree['shared'].values())
+            m['sources'] = sources_of(tree)
     return r
 
 
+# The valley's trees (docs/CONTENT.md 14.6d). Each is made at its size at scale 1 and stored
+# at half of it, as the blocked-out trees are (a model reaches at most 256 units from its
+# origin), so a map stands it at twice its rule's scale; its far crown is in the same space.
+# Leaves keep the kit's cards (cutouts, the picture in the atlas's right half, the bark in
+# the left); a tree whose cards do not fit its class keeps a share of them (`cards`), every
+# so many by the file's order. Leaves are graded towards the land's `leaves` tile (55 85 36
+# at its mean), each kind a notch its own way; bark of the common trees as the `bark` tile
+# grades it, so that a trunk and a log agree.
+LEAF_RECT, BARK_RECT = (0.5, 0.0, 1.0, 1.0), (0.0, 0.0, 0.5, 1.0)
+# The `bark` tile's grade (0.92 0.96 1.0, x0.86, saturation 0.72 on the picture's sRGB), as a
+# multiply in linear light and a saturation.
+BARK_TINT, BARK_HSV = (0.597, 0.656, 0.718), (0.5, 0.72, 1.0)
+
+
+def tree(file, leaves, bark, leaf_hsv, bark_tint=BARK_TINT, bark_hsv=BARK_HSV, leaf_tint=None):
+    """A kit tree as two parts, its bark and its leaves, each graded its own way."""
+    return [kit(file, keep=[bark], tint=bark_tint, hsv=bark_hsv),
+            kit(file, keep=[leaves], hsv=leaf_hsv, **({'tint': leaf_tint} if leaf_tint else {}))]
+
+
+def valley_growth(model):
+    """The valley's seven trees, their far crowns, a flowering bush and a fern."""
+    def grown(key, parts, leaves, scale, crown, cards=None, **kw):
+        model(key, parts, cutout=True, shared={leaves: LEAF_RECT}, rest=BARK_RECT, foot=(0.0, 0.0),
+              fill='near', scale=scale, **({'cards': cards} if cards is not None else {}), **kw)
+        # The far crown: four lumps of the tree's own leaves, each a closed hull of 16
+        # triangles, with sky between them as the tree has, over a trunk of eight, painted
+        # from the tree (CONTENT.md 14.6d). `crown` is the lumps' size and the paint's light,
+        # set by what captures of tree and crown at the change measured: the same pixels
+        # covered and the same light, front-lit and back-lit, at seven of the tree's heights
+        # (LOOK.md 16.8), since the mips keep the leaves' share (2026-12-25).
+        size, gain = crown
+        model(key + '_crown', [], crown=dict(tree=key, lumps=4, rings=2, n=4, cone=0.86, percentile=95, trunk=4,
+                                             size=size, gain=gain),
+              texture=64, origin=(0.0, 0.0, 0.0), ao=0.0, two_sided=False, island_margin=0.08)
+    # The oaks: the kit's big twisted trees (16 to 17 m), their autumn red turned to a deep
+    # summer green, half their cards (they fit no class with all), a hero's 3,000 triangles.
+    # Scale 1 is 0.9 of the kit's: 15 m and 14.5 m.
+    tw = ('Leaves_TwistedTree', 'Bark_TwistedTree')
+    grown('oak', tree('sn:TwistedTree_1', *tw, (0.786, 0.83, 0.236), bark_tint=None, bark_hsv=None),
+          tw[0], 0.45, (0.926, 0.788), cards=0.5, triangles=3000, texture=512, hero=True)
+    grown('oak_b', tree('sn:TwistedTree_3', *tw, (0.775, 0.83, 0.264), bark_tint=None, bark_hsv=None),
+          tw[0], 0.45, (1.045, 0.772), cards=0.5, triangles=3000, texture=512, hero=True)
+    nt = ('Leaves_NormalTree', 'Bark_NormalTree')
+    # The broadleaves among the oaks: 13 m and 11.5 m at scale 1 (1.4 and 1.5 of the kit's).
+    grown('broadleaf', tree('sn:CommonTree_4', *nt, (0.535, 0.81, 0.46)), nt[0], 0.7, (0.982, 0.716))
+    grown('broadleaf_b', tree('sn:CommonTree_2', *nt, (0.535, 0.83, 0.42)), nt[0], 0.75, (1.005, 0.816), cards=0.4)
+    # The orchard's and the garden's fruit tree: 4.6 m at scale 1 (0.65 of the kit's).
+    grown('orchard_tree', tree('sn:CommonTree_5', *nt, (0.524, 0.84, 0.62)), nt[0], 0.325, (1.014, 0.793), cards=0.6)
+    # The stream's alder, paler and greyer than the woods so that the stream's line reads
+    # from afar: 11.3 m at scale 1.
+    grown('alder', tree('sn:CommonTree_3', *nt, (0.513, 0.69, 0.85)), nt[0], 0.6, (1.02, 0.722), cards=0.5)
+    # The slopes' third pine (with pine_a and pine_b, whose needles it keeps): 14.3 m, a
+    # hero for its bark.
+    grown('pine_c', tree('sn:Pine_4', 'Leaves_Pine', 'Bark_NormalTree', (0.5, 1.0, 1.0)), 'Leaves_Pine', 0.7,
+          (0.934, 0.982), triangles=3000, texture=512, hero=True)
+    # The wood's edge and the gardens: the kit's flowering bush as it is (1,368 triangles,
+    # its flowers its own), at its own size; the wood's floor: the fern, `detail`.
+    model('bush_flowers', [kit('sn:Bush_Common_Flowers', hsv=(0.535, 0.81, 0.46), regrade_only=['Leaves_NormalTree'])],
+          cutout=True, shared={'Leaves_NormalTree': LEAF_RECT}, rest=BARK_RECT, fill='near')
+    model('fern', kit('sn:Fern_1', hsv=(0.553, 0.97, 0.56)), cutout=True, shared={'Leaves': (0.0, 0.0, 1.0, 1.0)},
+          fill='near')
+
+
 def sources_of(m):
-    """What a recipe is made of, as the table's `source` column lists it."""
+    """What a recipe is made of, as the table's `source` column lists it (a far crown: what
+    its tree is made of)."""
+    if 'sources' in m:
+        return m['sources']
     return sorted({p.get('file') or p['tex'].rsplit('.', 1)[0] for p in m['parts']})
 
 
@@ -540,26 +615,41 @@ def kit_dirs():
 
 
 def bake(models, kits):
-    """Blender over the models, split over JOBS containers; the .glb files land in WORK."""
+    """Blender over the models, split over JOBS containers; the .glb files land in WORK. A
+    far crown is made from its tree's .glb, so the crowns go in a second round, after
+    every tree: a crown whose tree is not being baked reads the tree's committed file."""
     os.makedirs(WORK, exist_ok=True)
+    first = [m for m in models if not m.get('crown')]
+    crowns = [m for m in models if m.get('crown')]
+    baking = {m['key'] for m in first}
+    for m in crowns:
+        tree = m['crown']['tree']
+        if tree not in baking:
+            shutil.copyfile(os.path.join(OUT, tree + '.glb'), os.path.join(WORK, tree + '.glb'))
+    for wave, group in enumerate((first, crowns)):
+        if group:
+            bake_wave(group, kits, wave)
+
+
+def bake_wave(models, kits, wave):
     shares = [models[i::JOBS] for i in range(JOBS) if models[i::JOBS]]
     procs = []
     for n, share in enumerate(shares):
-        spec = os.path.join(WORK, f'spec{n}.json')
+        spec = os.path.join(WORK, f'spec{wave}{n}.json')
         with open(spec, 'w') as f:
             json.dump({'kits': kits, 'out': WORK, 'models': share}, f, indent=1, sort_keys=True)
         # The pipelines' one Blender (scripts/art/blender.sh: the image by its digest, no
         # network, the scripts and the cache read-only).
         cmd = [os.path.join(ROOT, 'scripts', 'art', 'blender.sh'),
                os.path.join(ROOT, 'scripts', 'art', 'blender-scenery.py'), spec]
-        log = open(os.path.join(WORK, f'blender{n}.log'), 'w')
+        log = open(os.path.join(WORK, f'blender{wave}{n}.log'), 'w')
         env = dict(os.environ, GM_ART_WORK=WORK, GM_ART_CACHE=CACHE)
         procs.append((subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env), log))
     failed = False
     for n, (p, log) in enumerate(procs):
         failed |= p.wait() != 0
         log.close()
-        for line in open(os.path.join(WORK, f'blender{n}.log'), errors='replace'):
+        for line in open(os.path.join(WORK, f'blender{wave}{n}.log'), errors='replace'):
             if line.startswith('SCENERY') or 'Traceback' in line or line.startswith(('  File', 'Error')):
                 print('   ', line.rstrip())
     if failed:
@@ -571,7 +661,7 @@ def main():
     all_recipes = recipes()
     if args == ['--list']:
         for key, m in all_recipes.items():
-            parts = ', '.join(p.get('file', 'made') for p in m['parts'])
+            parts = ', '.join(p.get('file', 'made') for p in m['parts']) or f"the far crown of {m['crown']['tree']}"
             print(f'{key:20} {m["triangles"]:5} {m["texture"]:4}  {parts}')
         return
     if args[:1] == ['--row']:

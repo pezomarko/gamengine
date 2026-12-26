@@ -49,7 +49,7 @@ actives = ["quake", "stomp"]
 sight = 900
 leash = 1100
 boss = true
-respawn_s = 120
+respawn_s = 0
 [creature.loot]
 components = 3
 standard = ["core/iron", "frame/ash", "catalyst/basalt"]
@@ -58,6 +58,10 @@ top = ["core/dragonbone", "frame/whalebone", "catalyst/basalt"]
 # (ECONOMY.md 12, 2026-12-24: a reward is 1 to 2 silver) it is the whole party's, and one
 # who fells him alone has all of it: 2. It was 30.
 coin = 2
+# One of each to everybody the kill pays, beside its share (ECONOMY.md 12.2; the owner,
+# 2026-12-25: "2-5s for a run + health kit sounds ok"): a bandage, onto the stack carried,
+# up to its cap of five and never beyond it.
+each = ["kit"]
 
 # The town (2026-10-06): a dummy to count one's damage on.
 
@@ -67,7 +71,10 @@ name = "Training dummy"
 model = "dummy"
 rigid = true
 holds = ""
-frame = "colossus"
+# As wide as it is drawn: 13 units to a side, where its arms end at 12.9 (a colossus's 18
+# until 2026-12-25: an arrow aimed past it met 5 units of air. MODES.md 3.3). The hull alone: what
+# is `still` takes a blow as a colossus does, whatever its frame.
+frame = "caster"
 aspects = ["ground"]
 attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
 health = 500
@@ -100,9 +107,10 @@ npc = true
 role = "smith"
 wears = { chest = "cuirass", legs = "trousers" }
 
-# The ladder's first step (SKILLS.md 5): the yard. A sparring master at the south end of the
-# dummies' street swings slowly, telegraphed and parryable, for a point; beating it is the
-# `yard` trial, and it opens the second move.
+# The ladder's first step (SKILLS.md 5): the yard. A sparring master swings slowly, telegraphed
+# and parryable. He is a teacher (trials.toml `yard`): `sight` 0, so that he strikes nobody
+# first; no blow fells him, and he goes down by the number of them, not by his health; his own
+# always leave a body `spares` of its health. Beating him opens the second move.
 
 [[creature]]
 key = "yard_master"
@@ -115,12 +123,14 @@ sheathes = true
 frame = "striker"
 aspects = []
 attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
-health = 30
+health = 100
+stagger_threshold = 400
 primary = "drill"
 secondary = "kick"
-sight = 220
-leash = 320
+sight = 0
+leash = 1200
 respawn_s = 5
+spares = 0.3
 
 # The dungeon's steps (SKILLS.md 5): a shield-bearer keeps the passage (the gate), a pack of
 # three the hall, two venomers the stair (the antechamber); the Warden is the rite.
@@ -137,9 +147,10 @@ health = 160
 primary = "mace"
 secondary = "shield_bash"
 guard = "shield_wall"
+actives = ["tremor"]
 sight = 400
 leash = 700
-respawn_s = 600
+respawn_s = 0
 
 [[creature]]
 key = "cutthroat"
@@ -154,7 +165,7 @@ secondary = "throwing_knife"
 actives = ["dash"]
 sight = 520
 leash = 400
-respawn_s = 600
+respawn_s = 0
 
 [[creature]]
 key = "venomer"
@@ -166,6 +177,7 @@ attributes = { str = 6, agi = 10, con = 8, int = 14, spr = 10 }
 health = 50
 primary = "venom_thorn"
 secondary = "kick"
+actives = ["hurled_stone"]
 sight = 420
 leash = 640
-respawn_s = 600
+respawn_s = 0

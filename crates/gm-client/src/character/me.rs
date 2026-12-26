@@ -6,7 +6,7 @@
 use std::cell::Cell;
 
 use gm_core::build::Build;
-use gm_core::matrix::{Aspects, Attributes, BEATS, Derived, Element, element_mult};
+use gm_core::matrix::{Aspects, Attributes, BEATS, Derived, Element, RESISTED, element_mult};
 use gm_core::vocab::Mode;
 use gm_words::{P, W, count, find, say, w};
 
@@ -291,7 +291,10 @@ impl MyCharacter {
         self.element = pointed.get().or(self.element);
         let said = self.element.or_else(|| choice.aspects.iter().next());
         col.take(3.0 * s);
-        element_words(ui, col.take(4.0 * ui.line_of(Style::Small) + 9.0 * s), said);
+        let bar = said.filter(|e| choice.aspects.contains(*e));
+        let bar = bar.map(|e| on_bar(v, e));
+        let room = col.take(5.0 * ui.line_of(Style::Small) + 9.0 * s);
+        element_words(ui, room, said, bar.as_deref());
         col.take(6.0 * s);
         to.or(style(ui, col.rest(), v, choice, off))
     }
@@ -575,9 +578,48 @@ fn picture<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, e: Element, on: bool) {
     ui.text(Style::Text, ink, x, at.y + side + ui.scale, name);
 }
 
+/// What an element the build holds is to its own bar: the names of the blows and skills made
+/// of it (one not earned yet is on the bar too, locked), or that there is none. A man with an
+/// axe who reads what Ground spells do and what hurts him more would take it for a mere
+/// weakness (PLAY-A, A-15).
+fn on_bar(v: &SheetView<'_>, e: Element) -> String {
+    let worn = v.worn;
+    let cells = [
+        Some(worn.primary.unwrap_or(v.build.primary)),
+        Some(worn.secondary.unwrap_or(v.build.secondary)),
+        worn.spell,
+        worn.signature,
+    ];
+    let mut names: Vec<&str> = Vec::new();
+    for def in cells
+        .into_iter()
+        .flatten()
+        .filter_map(|i| v.pack.abilities.get(i as usize))
+        .filter(|def| def.aspect == Some(e))
+    {
+        let name = find("ability", &def.key, "name").unwrap_or(&def.ability.name);
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    match names.is_empty() {
+        true => w(W::ElementscreenOffBar).to_string(),
+        false => say(
+            W::ElementscreenOnBar,
+            &[("list", names.join(", ").as_str().into())],
+        ),
+    }
+}
+
 /// The words of an element in the box under the pictures: what it is like, what its
-/// spells hit harder and what hits it harder (the matrix is `gm-core`'s).
-fn element_words<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, e: Option<Element>) {
+/// spells hit harder, what whoever holds it takes more and less from (the matrix is
+/// `gm-core`'s), and, held, what it is to this build's own bar.
+fn element_words<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    at: Rect,
+    e: Option<Element>,
+    on_bar: Option<&str>,
+) {
     let s = ui.scale;
     let inner = ui.inset(at);
     let room = Rect::new(inner.x + 4.0 * s, inner.y + 2.0 * s, inner.w - 8.0 * s, 0.0);
@@ -604,28 +646,36 @@ fn element_words<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, e: Option<Element>) {
         like,
     );
     let strong = list(&|o| element_mult(e, o) >= BEATS);
-    let suffer = list(&|o| element_mult(o, e) >= BEATS);
+    let more = list(&|o| element_mult(o, e) >= BEATS);
+    let less = list(&|o| element_mult(o, e) <= RESISTED);
+    let strong = say(
+        W::ElementscreenStrong,
+        &[
+            ("element", element_name(e).into()),
+            ("list", strong.as_str().into()),
+        ],
+    );
+    let takes = say(
+        W::ElementscreenTakes,
+        &[("a", more.as_str().into()), ("b", less.as_str().into())],
+    );
     let mut y = room.y + line;
-    for (key, names) in [
-        (W::ElementscreenStrong, strong),
-        (W::ElementscreenSuffer, suffer),
+    // (A line's own gap under it may lie on the box's edge.)
+    let foot = at.y + at.h + 3.0 * s;
+    for (ink, said) in [
+        (Ink::Gold, on_bar),
+        (Ink::Bone, Some(takes.as_str())),
+        (Ink::Bone, Some(strong.as_str())),
     ] {
-        if names.is_empty() {
-            continue;
+        let Some(said) = said else { continue };
+        // (Under fingers the lines wrap: what the box has no room for is left out, and the
+        // last is what its spells do to others.)
+        let lines = ui::wrap_measured(said, room.w, |t| ui.measure(Style::Small, t)).len();
+        if y + lines as f32 * line > foot {
+            break;
         }
-        let said = say(
-            key,
-            &[
-                ("element", element_name(e).into()),
-                ("list", names.as_str().into()),
-            ],
-        );
-        y += ui.words(
-            Style::Small,
-            Ink::Bone,
-            Rect::new(room.x, y, room.w, 0.0),
-            &said,
-        );
+        let at = Rect::new(room.x, y, room.w, 0.0);
+        y += ui.words(Style::Small, ink, at, said);
     }
 }
 
@@ -683,11 +733,15 @@ fn style<C: Canvas>(
     );
     if !v.bound() {
         let at = Rect::new(rest.x, rest.y + used, rest.w, 0.0);
-        let note = match ui.touch {
+        let note = w(match ui.touch {
             true => W::UiMeStyleNoteTouch,
             false => W::UiMeStyleNote,
-        };
-        ui.words(Style::Small, Ink::Dim, at, w(note));
+        });
+        // (Not over the pools' row, which a phone's lines reach.)
+        let lines = ui::wrap_measured(note, rest.w, |t| ui.measure(Style::Small, t)).len();
+        if used + lines as f32 * ui.line_of(Style::Small) <= rest.h + 3.0 * s {
+            ui.words(Style::Small, Ink::Dim, at, note);
+        }
     }
     to
 }

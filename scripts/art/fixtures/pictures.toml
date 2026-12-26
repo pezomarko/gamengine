@@ -1,0 +1,62 @@
+# Where the fixtures' pictures are from (scripts/art/fixtures.py; docs/CONTENT.md 14.8).
+#
+# Every picture was painted by FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0: "Open weights
+# available for commercial use under the Apache 2.0 license") with its text encoder Qwen3-4B
+# (Alibaba, Apache-2.0), both in 6 bits, run by stable-diffusion.cpp (MIT) on the owner's GTX
+# 1060: four steps, the seed and the words below. A repaint (`of`) was given the picture named
+# as its reference. The key's shape is TripoSG's (VAST-AI-Research, code and weights MIT), finished by
+# the generated library's `pc/model.py` (300 triangles, a 128 atlas). The pictures and the models
+# are this project's (CC-BY-SA 4.0 with the content). The camera of `chest` is in the script.
+
+[[picture]]
+key = "chest"
+what = """the generated library (pull request 200): `chests/chest`, seed 2; its shape gave the measures and the camera"""
+sha256 = "18d7007cca43ba50367707e79665fd76981189f141423d979d2e607dceb08737"
+
+[[picture]]
+key = "chest_warden"
+what = """a repaint of `chest`: outline and camera are its own"""
+of = "chest"
+seed = 1
+size = [512, 512]
+prompt = """Repaint this game asset: make it a warlord's: charred, nearly black oak planks, all bands, corners, studs and the lock plate of deep blood red iron with bright worn gold edges. Keep its shape, its outline, its position, its size and the camera exactly as they are: only the colours and the materials change. Hand-painted stylised low-poly 3D game prop, large areas of plain matte colour with a soft painted gradient, no glossy highlights, flat even light, no shadow. Plain flat light grey background (#c8c8c8). No text."""
+sha256 = "cc6421f354243f94dbe2d1c15cfba04f77cb461a6bf57fb3bb61d73f7ff174d0"
+
+[[picture]]
+key = "leaf_oak"
+what = """a door's leaf, flat from the front"""
+seed = 1
+size = [384, 640]
+prompt = """One plain rectangular leaf of an old castle door: six wide vertical dark brown wooden planks, three thick horizontal bands of dark iron across the whole width with big round rivets, a strip of iron along the top and along the bottom edge. Hand-painted stylised low-poly game texture from an old fantasy role-playing game: chunky, simple shapes, large areas of plain matte colour with a soft painted gradient, no fine detail, no glossy highlights. Flat even light, no shadow, no perspective, seen exactly flat from the front like a technical drawing. The door leaf fills the whole picture from edge to edge, no frame, no wall, no background. No text."""
+sha256 = "521b2000c5122b8e06b44796937eeeeacd78f00975d8cc259e64cbec9d1e2606"
+
+[[picture]]
+key = "leaf_warden"
+what = """the same for the Warden's doors"""
+seed = 3
+size = [512, 640]
+prompt = """One rectangular leaf of a dread fortress gate: wide vertical planks of nearly black charred oak, heavy horizontal bands of dark blood red rusted iron across the whole width with big spikes and studs, a strip of black iron all round the edge. Hand-painted stylised low-poly game texture from an old fantasy role-playing game: chunky, simple shapes, large areas of plain matte colour with a soft painted gradient, no fine detail, no glossy highlights. Flat even light, no shadow, no perspective, seen exactly flat from the front like a technical drawing. The door leaf fills the whole picture from edge to edge, no frame, no wall, no background. No text."""
+sha256 = "5a8783659c8d14b6b4706e73fc7655d4f530ff1c30a3ddf8f64d3158babcc5b7"
+
+[[picture]]
+key = "key_brass"
+what = """a repaint of the library's `tools/key_iron`: its colour is used"""
+of = "key_iron"
+seed = 1
+size = [512, 512]
+prompt = """Repaint this game asset: make it of aged yellow brass, bright on the worn edges, darker in the grooves. Keep its shape, its outline, its position, its size and the camera exactly as they are: only the colours and the materials change. Hand-painted stylised low-poly 3D game prop, large areas of plain matte colour with a soft painted gradient, no glossy highlights, flat even light, no shadow. Plain flat light grey background (#c8c8c8). No text."""
+sha256 = "0d4cd35a7fe4fdb76451310410e8b97035bcb8045560c9ab433f1ce8578c3b25"
+
+[[picture]]
+key = "key_skull"
+what = """a repaint of the library's `tools/key_skull`, cut to its outline, the ground between its teeth painted over"""
+of = "key_skull"
+seed = 1
+size = [512, 512]
+prompt = """Repaint this game asset: make it of old pale ivory bone, the skull off-white with dark eye sockets, the shaft and the teeth of dark red iron. Keep its shape, its outline, its position, its size and the camera exactly as they are: only the colours and the materials change. Hand-painted stylised low-poly 3D game prop, large areas of plain matte colour with a soft painted gradient, no glossy highlights, flat even light, no shadow. Plain flat light grey background (#c8c8c8). No text."""
+sha256 = "c86a3455654a6047d3604a81d7bd1a4d13a81131af152939826fbb987d15234d"
+
+[[shape]]
+key = "key_skull"
+what = """the library's raw mesh of `tools/key_skull` (sha256 788ff57ba98f7d971b89c542490e77f967c705932373a41ade8c471c3078fbfc), cut to 300 triangles and painted from the picture above"""
+sha256 = "e40a92cde5cc48d044830bee96cf2dca4055a69dc1e57673444cc857968e2b2a"

@@ -390,7 +390,10 @@ async fn run() -> anyhow::Result<()> {
         party_away: std::time::Duration::from_secs(args.party_away),
         items: gm_content::items::load_items(&args.content)?,
         looks: gm_content::looks::Looks::load_dir(&args.content)?,
-        max_coin_grant: 500,
+        // "20 silver should be a lot in game" (the owner, ECONOMY.md 12.1): no report of a
+        // zone makes more than a lot for one person (the Warden's whole coin is 2). It was
+        // 5 gold, by a scale that put a boss's part at a gold.
+        max_coin_grant: 20,
         models_dir: args.models_dir,
         // Uploads are parsed by gm-ingest-worker, a binary of its own beside this one.
         ingest: IngestMode::Worker(match args.ingest_worker {

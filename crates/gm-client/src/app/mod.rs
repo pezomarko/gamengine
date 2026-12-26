@@ -69,9 +69,10 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
-/// The world a body, a camera and a shadow meet: the map, or natively the land that
-/// stands in its place (WORLD.md 4). It borrows the two fields alone.
-macro_rules! solid {
+/// The world itself without its doors and chests: the map, or natively the land that
+/// stands in its place (WORLD.md 4). What the prediction is given: it puts the doors in
+/// itself, at its own ticks. It borrows those fields alone.
+macro_rules! ground {
     ($app:expr) => {{
         #[cfg(not(target_arch = "wasm32"))]
         let world: &dyn CollisionWorld = match &$app.land {
@@ -84,10 +85,31 @@ macro_rules! solid {
     }};
 }
 
+/// The world a body, a camera, a line of sight and a shadow meet: the map, or natively the
+/// land that stands in its place (WORLD.md 4), with what is solid of its doors and chests
+/// (START.md 5, "Doors"). It borrows those fields alone.
+macro_rules! solid {
+    ($app:expr) => {{
+        #[cfg(not(target_arch = "wasm32"))]
+        let world: &dyn CollisionWorld = match &$app.land {
+            Some(land) => &land.world,
+            None => &$app.bsp,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let world: &dyn CollisionWorld = &$app.bsp;
+        gm_core::fixture::FixtureWorld {
+            base: world,
+            solids: &$app.doors.solids,
+        }
+    }};
+}
+
 mod backdrop;
 mod doll;
+mod doors;
 mod faces;
 mod facing;
+mod first_person;
 mod frame;
 mod hud_view;
 mod input;
@@ -98,9 +120,11 @@ mod lessons;
 mod looks;
 mod moments;
 mod online;
+mod rack_view;
 mod report;
 mod screens;
 mod sheet_view;
+mod shrine;
 mod start;
 mod view;
 mod window;
@@ -109,6 +133,7 @@ use backdrop::*;
 use doll::*;
 use faces::*;
 use frame::*;
+pub(crate) use hud_view::FINGER_COLUMN;
 use hud_view::*;
 pub(crate) use input::BAR_KEYS;
 use input::*;
@@ -183,7 +208,15 @@ struct View {
     /// The third person's eye (MODES.md 14), and how much of the own body it shows.
     rig: crate::camera::Rig,
     own_drawn: f32,
-    /// The scope's zoom this frame (1 without one): the field of view is divided by it
+    /// How far down that eye looks, degrees: the look's pitch, or steeper (the RPG style
+    /// before a wall).
+    pitch: f32,
+    /// Another control style was taken: the look's pitch goes to that style's own, unless
+    /// the player turns it himself.
+    tilt_to: Option<f32>,
+    /// The other bodies that stand before the own one, and how much of each is drawn.
+    thinned: HashMap<u32, f32>,
+    /// The zoom of a scope or a closer look (1 without): the field of view is divided by it
     /// and so is the mouse.
     zoom: f32,
     bench_yaw0: f32,
@@ -251,6 +284,8 @@ struct Scene {
     /// The party's other members: `None` when no body of that name is here, else the
     /// health the wire carries for it, when it does.
     party_view: Vec<(String, Option<Option<u16>>)>,
+    /// The body under the sight is out of the reach of what the hand shoots.
+    falls_short: bool,
     /// The script's aim (`--script fight`): the nearest living enemy as of the last frame,
     /// its id, position and velocity, and when it was seen.
     script_target: Option<(u32, Vec3, Vec3, Instant)>,
@@ -286,6 +321,9 @@ struct Screens {
     /// A person started the client and there is no hub to talk to: the screen that says
     /// so is up (it names the settings file, and what is wrong if a hub was named).
     title: Option<crate::menu::Title>,
+    /// A person walks around offline from there (CLIENT.md 2): the frame says so, and the
+    /// menu leads back. No run of a script's or a command line's is one.
+    walk: Option<crate::menu::Walk>,
     /// The game menu when it is open, and the chat (CLIENT.md 4.4, 5).
     menu: Option<GameMenu>,
     chat: Chat,
@@ -302,6 +340,8 @@ struct Screens {
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.
     smithy: Option<Smithy>,
     forge: Option<Forge>,
+    /// The practice ground's weapon rack (START.md 3.3), when it is open.
+    rack: Option<crate::rack::Rack>,
     /// The page of people, a trade or the tavern (PARTY.md 8).
     people: Option<People>,
     /// The game master's page (GM.md 4): the native client's alone (WEB.md 9).
@@ -452,6 +492,9 @@ struct Web {
     /// value, or `None` for no field; and where the fields were, in CSS pixels.
     told_field: Option<String>,
     told_fields: Vec<f32>,
+    /// The browser asks whether it may keep the password, over the picture's corner, and stays
+    /// there until it is answered (WEB.md 3.9): the pointer is left free this once.
+    asks_to_save: bool,
 }
 
 /// The client: what it was started with, the map, the window and the renderer on it,
@@ -474,7 +517,13 @@ struct App {
     /// map whenever it changes.
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
+    /// What is seen at them.
+    waters: shrine::Shrines,
     campfires: Vec<Vec3>,
+    /// Its doors and chests (START.md 5, "Doors").
+    doors: doors::Doors,
+    /// The map's weapon racks and its practice grounds (START.md 3.3).
+    racks: rack_view::Racks,
     /// The map's altars (START.md 3.2).
     altars: Vec<Vec3>,
     /// What the HUD keeps beside the zone's state (LOOK.md 3): its frame's memory, where
