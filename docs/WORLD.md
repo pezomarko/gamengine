@@ -1977,6 +1977,28 @@ holding a step a tile is not drawn at (four steps of every tile was 65 MB of ver
 a tile's kinds for every tile held (17 MB of bytes for nine zones, read only within 512 m);
 the threads' results taken without a budget (a frame would pay for every tile at once).
 
+**Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
+that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
+instances of the land: the client grows them from the kind of ground under each cell of
+1 m, by the content's table, round the body (`land/cover.rs`). A cell's place, whether it
+grows, its model, yaw and scale are a hash of its indices (the same on every machine); it
+grows where the hash's share is under its row's density at its distance times the cell's
+area, so the thinning to none at the row's reach keeps the same things as the eye moves.
+It keeps off ground steeper than 35 degrees, water over the ground, a kind that grows
+nothing (a way, a bank, a bed) by 1.5 m, and where a body's box would meet a solid, a
+trunk's or a rock's box or a piece (about half a metre). Not kept off as the generator
+did: a solid's 3 m, a piece's hole's 4 m, a placed thing's 2 m and a tree's 1.6 m (the
+client has the boxes, not the margins), and a placed thing without a box. Blocks of 16 m
+are looked at once when they come within reach, all on the first frame and six a frame
+after, and let go past it. The things are drawn as the trees' models are, by a second
+`Trees` of the cover's models, culled by block. The switch is the table's `on`, false while
+the land still strews the same models; `--grown-cover` grows them anyway and leaves the
+land's instances of those models undrawn. Measured once, V06 on the integrated GPU (RADV,
+`WGPU_POWER_PREF=low`, 600 frames, load 5 to 10): 11.86 ms a frame (p99 15.68) before and
+12.19 ms (p99 16.05) with 440 things drawn of 5,354 held, at the designer's density.
+Rejected: a denser stored rule or a wider index (the decision); growing on the GPU (a pass
+of its own for 0.3 ms).
+
 ## 9. Budgets (to be proposed with their measurements)
 
 A `[land]` section of `budgets.toml`: bytes a tile and a zone, committed and downloaded;

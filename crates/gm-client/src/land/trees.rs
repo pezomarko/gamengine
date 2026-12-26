@@ -92,6 +92,21 @@ pub struct Instance {
     turn: [i16; 2],
 }
 
+impl Instance {
+    /// A thing grown by the client (`cover`): its foot in the land's frame, units, its
+    /// scale and its yaw, radians.
+    pub fn grown(foot: [f32; 3], scale: f32, yaw: f32) -> Instance {
+        let (sin, cos) = yaw.sin_cos();
+        Instance {
+            at: [foot[0], foot[1], foot[2], scale],
+            turn: [
+                (cos * 32767.0).round() as i16,
+                (sin * 32767.0).round() as i16,
+            ],
+        }
+    }
+}
+
 const INSTANCE_BYTES: u64 = std::mem::size_of::<Instance>() as u64;
 
 /// A run of a tile's instances: those of one model and one reach that stand in one block.
@@ -281,6 +296,8 @@ pub struct Trees {
     /// A model of the land's list each; `None` where the pack has no such model.
     kinds: Vec<Option<Kind>>,
     shapes: Vec<Option<Shape>>,
+    /// The models' keys, in the land's list.
+    keys: Vec<String>,
     pub bands: Bands,
     instances: wgpu::Buffer,
     capacity: usize,
@@ -634,6 +651,7 @@ impl Trees {
             taken: kinds.iter().map(|_| Default::default()).collect(),
             kinds,
             shapes,
+            keys: keys.to_vec(),
             bands,
             instances: instance_buffer(device, capacity),
             capacity,
@@ -662,6 +680,39 @@ impl Trees {
             (anchor, eye, planes),
             &mut self.taken,
         );
+    }
+
+    /// A run of grown things (`cover::Grown`) this frame draws as their whole model,
+    /// where its box is in view: `anchor`, `eye` and `planes` as `take`'s.
+    pub fn take_grown(&mut self, run: &super::cover::Grown, anchor: [f64; 2], planes: &[DVec4; 6]) {
+        let Some(Some(shape)) = self.shapes.get(run.model as usize) else {
+            return;
+        };
+        let e = shape.extent;
+        let (aside, down, up) = (e.aside as f64 * 1.5, e.down as f64 * 1.5, e.up as f64 * 1.5);
+        let low = DVec3::new(
+            run.low[0] as f64 - anchor[0] - aside,
+            run.low[1] as f64 - anchor[1] - aside,
+            run.low[2] as f64 + down,
+        );
+        let high = DVec3::new(
+            run.high[0] as f64 - anchor[0] + aside,
+            run.high[1] as f64 - anchor[1] + aside,
+            run.high[2] as f64 + up,
+        );
+        if in_view(planes, low, high) {
+            self.taken[run.model as usize][0].extend_from_slice(&run.things);
+        }
+    }
+
+    /// The models `keys` are not drawn from the land's instances: the client grows them.
+    pub fn hide(&mut self, keys: &[String]) {
+        for (k, kind) in self.kinds.iter_mut().enumerate() {
+            if keys.iter().any(|key| self.keys.get(k) == Some(key)) {
+                *kind = None;
+                self.shapes[k] = None;
+            }
+        }
     }
 
     /// The frame's instances written to their buffer, a run a draw.
