@@ -3196,3 +3196,78 @@
 "key" "altar_room"
 "size" "640 512 320"
 }
+{
+"classname" "gm_fixture"
+"origin" "-860 144 -64"
+"angle" "180"
+"key" "chest_gate"
+"kind" "chest_plain"
+"room" "gate"
+"encounter" "gate"
+"opens" "door_hall"
+}
+{
+"classname" "gm_fixture"
+"origin" "-832 0 -64"
+"angle" "0"
+"key" "door_hall"
+"kind" "door_dungeon"
+"room" "gate"
+}
+{
+"classname" "gm_fixture"
+"origin" "292 112 -160"
+"angle" "180"
+"key" "chest_hall"
+"kind" "chest_plain"
+"room" "hall"
+"encounter" "hall"
+"opens" "door_antechamber"
+}
+{
+"classname" "gm_fixture"
+"origin" "320 256 -160"
+"angle" "0"
+"key" "door_antechamber"
+"kind" "door_dungeon"
+"room" "hall"
+}
+{
+"classname" "gm_fixture"
+"origin" "900 192 -256"
+"angle" "180"
+"key" "chest_antechamber"
+"kind" "chest_plain"
+"room" "antechamber"
+"encounter" "antechamber"
+"opens" "door_warden"
+}
+{
+"classname" "gm_fixture"
+"origin" "832 -64 -256"
+"angle" "270"
+"key" "door_warden"
+"kind" "door_boss_wide"
+"room" "antechamber"
+"marks" "narrow"
+}
+{
+"classname" "gm_fixture"
+"origin" "1320 -1252 -336"
+"angle" "90"
+"key" "chest_warden"
+"kind" "chest_warden"
+"room" "warden"
+"encounter" "warden"
+"opens" "door_altar"
+"marks" "narrow"
+}
+{
+"classname" "gm_fixture"
+"origin" "1152 -1280 -336"
+"angle" "270"
+"key" "door_altar"
+"kind" "door_boss"
+"room" "warden"
+"marks" "narrow"
+}

@@ -5,6 +5,7 @@
 //! - [`bc1`]: BC1 decoding for GPUs without it, previews and tests.
 //! - [`pose`]: poses and skinning matrices.
 //! - [`anim`]: the shared animation set: the procedural poses and the clips' player.
+//! - [`rest`]: the resting pose, solved for each body so that what touches the ground does.
 //! - [`clips`]: authored clips for that set (`clips.gmk`, MODELS.md 9.1) and their sampler.
 //! - [`mannequin`]: the generated stand-in figure and its finer variants.
 //! - [`det`]: the arithmetic every machine agrees on, for what must hash the same everywhere.
@@ -39,6 +40,7 @@ pub mod png;
 pub mod pose;
 pub mod raster;
 pub mod report;
+pub mod rest;
 pub mod rig;
 pub mod smallfont;
 pub mod sound;

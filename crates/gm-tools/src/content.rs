@@ -82,6 +82,32 @@ pub enum ContentCmd {
         #[arg(long)]
         clip: Option<String>,
     },
+    /// The eight bodies in the resting pose or the kneel (LOOK.md 13.15), from four sides on
+    /// the ground, or through the way down, as one PNG; how far over the ground each part of
+    /// them is, printed.
+    Pose {
+        /// `sit` or `kneel`.
+        stance: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
+        /// These looks of the bundle in place of the eight bodies.
+        #[arg(long, value_delimiter = ',')]
+        looks: Vec<String>,
+        /// So many moments of the way down, from the right, in place of the four sides.
+        #[arg(long)]
+        moments: Option<usize>,
+        /// The other way round (a shield on the left arm).
+        #[arg(long)]
+        mirrored: bool,
+        /// A prop on the back.
+        #[arg(long)]
+        back: Option<String>,
+        /// The ground falls ahead of the body by so many degrees.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        slope: f32,
+    },
     /// Every look of a built bundle beside its face (CONTENT.md 5.3): `<key>.png`, the
     /// portrait as the build bakes it at four texels a dot, and `<key>_body.png`, the
     /// model it is of, whole, from the front and from its left.
@@ -117,6 +143,12 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
         ContentCmd::Check { dir, built } => {
             let bundle = build(&dir)?;
             print_summary(&bundle);
+            crate::scenes::check_table(&dir)?;
+            // The fixtures' kinds against their models and the maps that place them
+            // (START.md 5, "Doors").
+            let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT)?;
+            let (models, maps) = ("assets/fixtures", "assets/maps/built");
+            crate::kinds::check(&pack, Path::new(models), Path::new(maps))?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(
@@ -185,6 +217,30 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
             println!("content: {key} {place}, {w} x {h} -> {}", out.display());
+            Ok(())
+        }
+        ContentCmd::Pose {
+            stance,
+            out,
+            built,
+            looks,
+            moments,
+            mirrored,
+            back,
+            slope,
+        } => {
+            let (w, h, rgba) = crate::posed::sheet(&crate::posed::Asked {
+                built: &built,
+                stance: &stance,
+                looks: &looks,
+                moments,
+                mirrored,
+                back: back.as_deref(),
+                slope,
+            })?;
+            std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
+                .with_context(|| format!("writing {}", out.display()))?;
+            println!("content: {stance}, {w} x {h} -> {}", out.display());
             Ok(())
         }
         ContentCmd::Faces { built, out } => faces(&built, &out),
@@ -447,6 +503,8 @@ enum IconSource {
     Portrait(gm_core::vocab::ArchetypeFrame, [f32; 3]),
     /// Baked from the official avatar of a frame in an armour class, by `<frame>_<armour>`.
     Avatar(String),
+    /// Baked from the model of a door's key (CONTENT.md 14.8).
+    Key(Box<gm_model::Model>),
     /// Baked from an armour's overlay (CONTENT.md 3.3), by `<model>_<frame>`.
     Overlay(String),
 }
@@ -469,6 +527,7 @@ pub const PIECES: &[&str] = &[
     "toast",
     "tag",
     "tag_ally",
+    "tag_foe",
     "chip_good",
     "chip_bad",
     "row_on",
@@ -1139,6 +1198,13 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     // They are art, fetched after the atlas. What a client must draw before that stays in
     // the atlas: the kinds' glyphs, the elements, and what is baked from a model.
     let mut sheet: std::collections::BTreeSet<String> = Default::default();
+    // The keys of the dungeon's doors, as the HUD shows them (START.md 5, "Doors"): by the
+    // model's key, `fixture/<key>`.
+    for (key, model) in crate::fixtures::keys(&dir.join("../fixtures"))? {
+        let key = format!("fixture/{key}");
+        sheet.insert(key.clone());
+        icons.insert(key, IconSource::Key(Box::new(model)));
+    }
     for t in &looks.templates {
         let owner = format!("template {}", t.key);
         let icon = match &t.icon {
@@ -1488,6 +1554,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                 }
                 IconSource::Prop(model) => gm_ingest::raster::icon(&props[model], side),
                 IconSource::Overlay(name) => gm_ingest::raster::icon(&overlays[name], side),
+                IconSource::Key(model) => gm_ingest::raster::icon_of_key(model, side),
                 IconSource::Portrait(..) | IconSource::Avatar(..) => {
                     gm_ingest::raster::portrait(&portraits[key], side)
                 }

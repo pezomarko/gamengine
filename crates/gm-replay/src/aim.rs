@@ -469,7 +469,9 @@ impl Analyser {
                 pos: Vec3::from(quant::dequantize_pos3(e.pos)),
                 yaw: quant::wire_to_yaw(e.yaw),
                 pitch: quant::wire_to_pitch(e.pitch),
-                alive: e.flags & flags::ALIVE != 0,
+                // (A body a scene holds is turned by the zone: its angles are no aim, as a
+                // body's that is down are none. docs/SCENES.md 4.4.)
+                alive: e.flags & flags::ALIVE != 0 && e.flags & flags::STAGED == 0,
                 crouched: e.flags & flags::CROUCHED != 0,
                 lag: self.lags.get(&e.id).copied(),
             });
@@ -567,8 +569,8 @@ impl Analyser {
             cap.map_or(lag, |cap| lag.min(cap))
         };
         let (view, eye) = (owner_trace.view(tick)?, self.eye(owner, tick)?);
-        // The projectile leaves the muzzle parallel to the view: the aim that hits is the
-        // direction from there, not from the eye.
+        // The aim that hits is the direction from where the projectile left: the weapon beside
+        // the eye, or in the First Person style the eye itself (MODES.md 15).
         let muzzle = f.origin - eye;
         let seen = tick.wrapping_sub(lag_at(tick));
         let range = f.speed * f.lifetime as f32 / self.hz;

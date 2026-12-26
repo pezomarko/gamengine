@@ -16,3 +16,14 @@ pub fn lead(from: Vec3, centre: Vec3, velocity: Vec3, speed: f32, gravity: f32) 
     p.z += 0.5 * crate::movement::MoveVars::QUAKE.gravity * gravity * t * t;
     p
 }
+
+/// From this far off on a shot let go from the eye is as thick as its content says: ten metres.
+pub const SIGHT_FULL: f32 = 320.0;
+
+/// How thick a bolt of `radius` let go from the eye at `eye` is to the body `cap` (MODES.md
+/// 15.1): nearer than `SIGHT_FULL` as much thinner as it is nearer, so that at every distance it
+/// covers no more of the shooter's picture than there, and what stands close beside the line of
+/// the sight does not catch it.
+pub fn sight_radius(radius: f32, eye: Vec3, cap: &crate::geom::Capsule) -> f32 {
+    radius * ((cap.center() - eye).length() / SIGHT_FULL).min(1.0)
+}

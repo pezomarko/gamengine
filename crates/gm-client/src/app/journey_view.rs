@@ -54,14 +54,8 @@ impl App {
         if !walks {
             return;
         }
+        self.close_windows();
         self.screens.journey = Some(JourneyMap::on(stage));
-        self.screens.menu = None;
-        self.screens.bag = None;
-        self.screens.smithy = None;
-        self.screens.forge = None;
-        self.screens.people = None;
-        self.screens.character_page = None;
-        self.screens.close_gm();
         self.release_keys();
     }
 

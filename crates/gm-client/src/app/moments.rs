@@ -1,10 +1,13 @@
 //! What the game says at its moments (CLIENT.md 4.8): the zone's words about a stage, an
 //! unlock and the own death made into the facts of a card or a banner (`crate::cards`), and
 //! the cards' answers. Nothing here decides a rule: what counted, what was paid and what was
-//! opened is as the zone says it. The rite's half is `altar.rs`, the death's `own_death.rs`.
+//! opened is as the zone says it. The rite's half is `altar.rs` (and the scene it is shown by, `scene.rs`), the death's
+//! `own_death.rs`.
 
 mod altar;
 mod own_death;
+mod scene;
+mod squad;
 
 use super::*;
 use crate::cards::later::{self, Later, Now, Tell};
@@ -47,7 +50,7 @@ pub(super) struct Moments {
     /// A pass fought alone whose cell is told of next: its banner says both.
     waits: Option<(result::Facts, f32)>,
     /// What the last fight gave (its encounter, in words, when).
-    dropped: Option<(String, String, f32)>,
+    dropped: Option<(String, pay::Dropped, f32)>,
     /// Results whose cards wait for calm.
     later: Later,
     /// When the own body last struck or was struck.
@@ -57,12 +60,33 @@ pub(super) struct Moments {
     bound: Option<(Option<u16>, String)>,
     /// It was the one late waking: the build had been bound before.
     late: bool,
+    /// A scene the zone plays to this client (docs/SCENES.md 6).
+    scene: Option<scene::Watched>,
     /// The own death whose body is not up yet.
     fallen: Option<Fallen>,
     /// The encounters the own body is in, and when the last one ended: one that is on holds
     /// its dead.
     fights: Vec<String>,
     fight_over: f32,
+    /// When a creature's blow at the body was last under way.
+    swung: Option<f32>,
+}
+
+impl Moments {
+    /// A creature that fights swings at the own body now.
+    pub(super) fn swung(&mut self, now: f32) {
+        self.swung = Some(now);
+    }
+
+    /// Seconds since one did.
+    pub(super) fn since_swung(&self, now: f32) -> Option<f32> {
+        self.swung.map(|at| (now - at).max(0.0))
+    }
+
+    /// An encounter the own body is in goes on.
+    pub(super) fn fight_on(&self) -> bool {
+        !self.fights.is_empty()
+    }
 }
 
 impl App {
@@ -79,7 +103,12 @@ impl App {
 
     /// A card has the slot and is drawn: it has the pointer and the keys.
     pub(super) fn card_up(&self) -> bool {
-        self.screens.notices.card_up().is_some() && !self.screens.chat.open && self.in_zone()
+        // (A card that was up when a scene began waits under it, and comes after.)
+        let watching = self.screens.moments.watching();
+        self.screens.notices.card_up().is_some()
+            && !self.screens.chat.open
+            && self.in_zone()
+            && !watching
     }
 
     /// The name of the card that is up, as a screen's.
@@ -90,6 +119,8 @@ impl App {
 
     /// The zone was left: its cards go, and what was kept for them.
     pub(super) fn clear_moments(&mut self) {
+        // (Taken from the altar in the middle of the rite: its banner is told where he comes to.)
+        self.scene_ends();
         for card in self.screens.cards.all() {
             self.screens.notices.answer(card);
         }
@@ -114,6 +145,7 @@ impl App {
         if let Some(cell) = self.screens.cards.opened(card) {
             self.hud_unlocked(cell);
         }
+        self.squad_met(card);
         let stage = self.screens.cards.stage_of(card).map(str::to_string);
         self.screens.notices.answer(card);
         self.screens.cards.forget(card);
@@ -154,9 +186,12 @@ impl App {
     }
 
     /// `FromZone::Loot`: what a fight gave, in words, for the card of its stage.
-    pub(super) fn fight_gave(&mut self, encounter: &str, list: &str) {
+    pub(super) fn fight_gave(&mut self, encounter: &str, dropped: pay::Dropped) {
         let now = self.seconds();
-        self.screens.moments.dropped = Some((encounter.to_string(), list.to_string(), now));
+        self.screens.moments.dropped = Some((encounter.to_string(), dropped, now));
+        if let Some(o) = self.online.as_mut() {
+            o.hud.smith.again();
+        }
     }
 
     /// `FromZone::TrialResult`: a stage passed or not, for the first time, is a card; one
@@ -182,7 +217,7 @@ impl App {
         if !r.passed && known {
             return;
         }
-        let alone = r.passed && r.helpers.is_empty() && stage.opens & CELLS != 0;
+        let alone = r.passed && r.side.len() <= 1 && stage.opens & CELLS != 0;
         let Some(facts) = self.result_facts(&r) else {
             return;
         };
@@ -231,7 +266,7 @@ impl App {
             passed: self.passed(),
             here: &o.zone_name,
             now,
-            dropped: dropped.map(|(_, list, _)| list.as_str()),
+            dropped: dropped.map(|(_, dropped, _)| dropped),
             kit: looks.icon_of(pay::KIT),
             held: o
                 .bar
@@ -246,7 +281,7 @@ impl App {
     fn around(&self) -> Now {
         let m = &self.screens.moments;
         let client = self.online.as_ref().and_then(|o| o.client.as_ref());
-        if !m.fights.is_empty() || !client.is_some_and(|c| c.own_alive) {
+        if !m.fights.is_empty() || m.watching() || !client.is_some_and(|c| c.own_alive) {
             Now::Busy
         } else if self.seconds() - m.struck > CALM_SECS {
             Now::Calm
@@ -367,6 +402,8 @@ impl App {
         for body in c.tracks().keys() {
             self.screens.moments.blows.told(*body, c, now);
         }
+        self.way_on();
+        self.smith_asks();
         if let Some((facts, _)) = self
             .screens
             .moments

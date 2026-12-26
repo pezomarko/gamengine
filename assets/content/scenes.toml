@@ -1,0 +1,683 @@
+# The scenes (docs/SCENES.md 3): a `[[scene]]` a row, played by the zone's runner
+# (gm-server/src/zone/scenes.rs) and drawn by the client's player. The numbers are the
+# designer's boards (the campaign's STORYBOARDS.md, draft 4 of 2026-12-26) and her judgement
+# of the first films and of those with the real models (FILMS-judged.md, FILMS-judged-2.md,
+# the same day); docs/SCENES.md 3.1
+# says every field and 3.3 the ten kinds of beat, which are all there are.
+#
+#   marks      places in the anchor's frame (x ahead of its front, y to its left, units): the
+#              opener's first, then the other players', then companions'. A chest's front is
+#              +X; a door's +X is the way on, so its party stands at x < 0; an altar's frame
+#              is at its stone and looks to the point one stands at.
+#   set.NAME   another set of marks for an anchor with little room: the map names it on the
+#              fixture, or the runner takes the first set that seats five here.
+#   words      `{0}`, `{1}`: what the starter hands the scene (a key's name, a room's, the
+#              Signature's), as it is.
+#   ink        `given`: the colour the starter hands the scene with its key.
+
+# ---------- a chest opened ----------
+# The lid lifts by itself; the key rises out of a light, hangs, and flies to the opener's
+# hands; its name. The cast stands on the chest's -Y side: the eye's side is its +Y.
+# `hand` is where the opener's reaching hand is (his mark is the row's first in every set, and
+# `hands:opener` is his belt): the key, its threads and the flash go there. The key hangs
+# bit down (`up = -90`).
+
+[[scene]]
+key = "chest"
+about = "fixture"
+lasts = 4.4
+again = "chest_again"
+points = { above = [0, 0, 50], look = [26, 0, 30], hand = [28, -6, 48] }
+marks = [
+  { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
+  { at = [134, -82] }, { at = [27, -125] }, { at = [75, -110] }, { at = [112, -124] },
+  { at = [166, -50] }, { at = [168, -110] }, { at = [59, -181] }, { at = [117, -166] },
+  { at = [160, -150] }, { at = [202, -80] }, { at = [206, -136] }, { at = [20, -170] },
+]
+
+[scene.set.narrow]
+marks = [
+  { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
+  { at = [134, -82] },
+]
+
+[[scene.beat]]
+at = 0
+shot = [[58, 66], [-58, 66], [86, 62], [-86, 62], [28, 92], [-28, 92]]
+look = "look"
+see = ["above"]
+off = 150
+draw = 0.76
+zoom = [1.12, 1.28]
+secs = 4.4
+own_eyes = true
+[[scene.beat]]
+at = 0.3
+pose = "opener"
+stance = "use"
+for = 1.4
+[[scene.beat]]
+at = 0.45
+cue = "click"
+from = "anchor:keyhole"
+[[scene.beat]]
+at = 0.5
+state = "open"
+secs = 0.8
+ease = "smooth"
+[[scene.beat]]
+at = 0.6
+fx = "glow"
+at_point = "anchor:inside"
+ink = "given"
+size = 7
+rise = 0.5
+secs = 2.4
+[[scene.beat]]
+at = 1.2
+thing = "given"
+from = "anchor:inside"
+to = "above"
+secs = 0.7
+up = -90
+spin = 180
+size = [0.6, 1.8]
+then = "stays"
+[[scene.beat]]
+at = 1.3
+cue = "shield_wood"
+from = "anchor"
+[[scene.beat]]
+at = 2.15
+thing = "given"
+from = "above"
+to = "hand"
+secs = 0.65
+arc = 16
+up = -90
+spin = 360
+size = [1.8, 0.9]
+then = "gone"
+[[scene.beat]]
+at = 2.15
+fx = "sparks"
+from = "above"
+to = "hand"
+ink = "given"
+size = 3.4
+count = 12
+each = 0.55
+secs = 0.75
+[[scene.beat]]
+at = 2.3
+pose = "opener"
+stance = "use"
+for = 0.9
+[[scene.beat]]
+at = 2.8
+fx = "flash"
+at_point = "hand"
+ink = "gold"
+size = 7
+secs = 0.4
+[[scene.beat]]
+at = 2.8
+cue = "boon_land"
+from = "body:opener"
+[[scene.beat]]
+at = 2.8
+gift = true
+[[scene.beat]]
+at = 2.8
+words = "{0}"
+style = "name"
+secs = 1.6
+
+[[scene]]
+key = "chest_again"
+about = "fixture"
+lasts = 2.8
+points = { above = [0, 0, 50], look = [26, 0, 30], hand = [28, -6, 48] }
+marks = [
+  { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
+  { at = [134, -82] }, { at = [27, -125] }, { at = [75, -110] }, { at = [112, -124] },
+  { at = [166, -50] }, { at = [168, -110] }, { at = [59, -181] }, { at = [117, -166] },
+  { at = [160, -150] }, { at = [202, -80] }, { at = [206, -136] }, { at = [20, -170] },
+]
+
+[scene.set.narrow]
+marks = [
+  { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
+  { at = [134, -82] },
+]
+
+[[scene.beat]]
+at = 0
+shot = [[58, 66], [-58, 66], [86, 62], [-86, 62], [28, 92], [-28, 92]]
+look = "look"
+see = ["above"]
+off = 150
+draw = 0.84
+zoom = [1.12, 1.28]
+secs = 2.8
+own_eyes = true
+[[scene.beat]]
+at = 0.1
+pose = "opener"
+stance = "use"
+for = 0.8
+[[scene.beat]]
+at = 0.2
+cue = "click"
+from = "anchor:keyhole"
+[[scene.beat]]
+at = 0.25
+state = "open"
+secs = 0.5
+ease = "smooth"
+[[scene.beat]]
+at = 0.3
+fx = "glow"
+at_point = "anchor:inside"
+ink = "given"
+size = 7
+rise = 0.3
+secs = 1.7
+[[scene.beat]]
+at = 0.6
+thing = "given"
+from = "anchor:inside"
+to = "above"
+secs = 0.45
+up = -90
+spin = 180
+size = [0.6, 1.8]
+then = "stays"
+[[scene.beat]]
+at = 0.8
+cue = "shield_wood"
+from = "anchor"
+[[scene.beat]]
+at = 1.05
+thing = "given"
+from = "above"
+to = "hand"
+secs = 0.5
+arc = 16
+up = -90
+spin = 360
+size = [1.8, 0.9]
+then = "gone"
+[[scene.beat]]
+at = 1.05
+fx = "sparks"
+from = "above"
+to = "hand"
+ink = "given"
+size = 3.4
+count = 8
+each = 0.4
+secs = 0.5
+[[scene.beat]]
+at = 1.1
+pose = "opener"
+stance = "use"
+for = 0.8
+[[scene.beat]]
+at = 1.55
+fx = "flash"
+at_point = "hand"
+ink = "gold"
+size = 7
+secs = 0.4
+[[scene.beat]]
+at = 1.55
+cue = "boon_land"
+from = "body:opener"
+[[scene.beat]]
+at = 1.55
+gift = true
+[[scene.beat]]
+at = 1.55
+words = "{0}"
+style = "name"
+secs = 1
+
+# The Warden's: the raid's prize, whole every raid; under the key's name, what it gave
+# the watcher (when the client knows it in time).
+[[scene]]
+key = "chest_warden"
+about = "fixture"
+lasts = 4.4
+points = { above = [0, 0, 50], look = [26, 0, 30], hand = [28, -6, 48] }
+marks = [
+  { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
+  { at = [134, -82] }, { at = [27, -125] }, { at = [75, -110] }, { at = [112, -124] },
+  { at = [166, -50] }, { at = [168, -110] }, { at = [59, -181] }, { at = [117, -166] },
+  { at = [160, -150] }, { at = [202, -80] }, { at = [206, -136] }, { at = [20, -170] },
+]
+
+[scene.set.narrow]
+marks = [
+  { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
+  { at = [134, -82] },
+]
+
+[[scene.beat]]
+at = 0
+shot = [[58, 66], [-58, 66], [86, 62], [-86, 62], [28, 92], [-28, 92]]
+look = "look"
+see = ["above"]
+off = 150
+draw = 0.76
+zoom = [1.12, 1.28]
+secs = 4.4
+own_eyes = true
+[[scene.beat]]
+at = 0.3
+pose = "opener"
+stance = "use"
+for = 1.4
+[[scene.beat]]
+at = 0.45
+cue = "click"
+from = "anchor:keyhole"
+[[scene.beat]]
+at = 0.5
+state = "open"
+secs = 0.8
+ease = "smooth"
+[[scene.beat]]
+at = 0.6
+fx = "glow"
+at_point = "anchor:inside"
+ink = "given"
+size = 7
+rise = 0.5
+secs = 2.4
+[[scene.beat]]
+at = 1.2
+thing = "given"
+from = "anchor:inside"
+to = "above"
+secs = 0.7
+up = -90
+spin = 180
+size = [0.6, 2.4]
+then = "stays"
+[[scene.beat]]
+at = 1.3
+cue = "shield_wood"
+from = "anchor"
+[[scene.beat]]
+at = 2.15
+thing = "given"
+from = "above"
+to = "hand"
+secs = 0.65
+arc = 16
+up = -90
+spin = 360
+size = [2.4, 1.0]
+then = "gone"
+[[scene.beat]]
+at = 2.15
+fx = "sparks"
+from = "above"
+to = "hand"
+ink = "given"
+size = 3.4
+count = 12
+each = 0.55
+secs = 0.75
+[[scene.beat]]
+at = 2.3
+pose = "opener"
+stance = "use"
+for = 0.9
+[[scene.beat]]
+at = 2.8
+fx = "flash"
+at_point = "hand"
+ink = "given"
+size = 7
+secs = 0.4
+[[scene.beat]]
+at = 2.8
+cue = "boon_land"
+from = "body:opener"
+[[scene.beat]]
+at = 2.8
+gift = true
+[[scene.beat]]
+at = 2.8
+words = "{0}"
+style = "name"
+secs = 1.6
+[[scene.beat]]
+at = 2.8
+words = "{1}"
+style = "line"
+secs = 1.6
+
+# ---------- a door opened ----------
+# Seen from behind and above the party: the key leaves the opener's hands, goes into the
+# lock and turns; the leaves swing away; the name of the room beyond. An aisle is left on
+# the door's axis, from the eye to the lock.
+# `hand` is the opener's raised hand (his mark is the row's first in both sets); `lock` is 10
+# before the left keyhole plate, where a flash does not cut into the leaf. Marks 6 to 9 stand
+# wide of the eye's last place (about [-142, 0]): with six and more it ended inside the party.
+# The ORDER of the row's own marks is for two eyes: on the axis (door D) and 30 degrees aside
+# on the +Y side (door E: a pillar stands on its axis, and the eye's line to the lock crosses
+# the +Y wing). The first eight bodies stand on the -Y side and at one place far out on +Y;
+# the places before the lock on the +Y side ([-60, 52], [-108, 66] and those behind them) come
+# last. (Until 2026-12-26 [-60, 52] was the second: at E the first companion, the lent
+# Ironclad, stood in the middle of the open mouth for the whole scene.) The `narrow` set
+# (doors F and G, an eye on the axis) is as it was.
+
+[[scene]]
+key = "door"
+about = "fixture"
+lasts = 4.0
+again = "door_again"
+points = { look = [-10, 0, 56], hand = [-24, -18, 50], lock = [-10, 9, 42] }
+marks = [
+  { at = [-44, -30], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-104, -62], face = "on" }, { at = [-118, -104], face = "on" }, { at = [-160, -78], face = "on" }, { at = [-166, -132], face = "on" },
+  { at = [-60, 52], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" }, { at = [-124, 146], face = "on" },
+  { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" }, { at = [-166, 98], face = "on" },
+]
+
+[scene.set.narrow]
+marks = [
+  { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-104, -64], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-120, -102], face = "on" }, { at = [-124, -150], face = "on" },
+]
+
+[[scene.beat]]
+at = 0
+shot = [[0, 76], [-30, 84], [30, 84], [0, 108], [-14, 84], [14, 84]]
+look = "look"
+see = ["look"]
+back = 180
+off = 220
+draw = 0.6
+zoom = [1.05, 1.2]
+secs = 4
+own_eyes = true
+[[scene.beat]]
+at = 0
+pose = "opener"
+stance = "use"
+for = 1.8
+[[scene.beat]]
+at = 0.35
+thing = "given"
+from = "hand"
+to = "hand"
+secs = 0.25
+up = -90
+size = [0, 2.2]
+then = "stays"
+[[scene.beat]]
+at = 0.6
+fx = "sparks"
+from = "hand"
+to = "anchor:keyhole"
+ink = "given"
+size = 3.4
+count = 6
+each = 0.45
+secs = 0.6
+[[scene.beat]]
+at = 0.6
+thing = "given"
+from = "hand"
+to = "anchor:keyhole"
+secs = 0.6
+arc = 8
+up = [-90, 0]
+size = [2.2, 1.4]
+then = "stays"
+[[scene.beat]]
+at = 1.2
+thing = "given"
+from = "anchor:keyhole"
+to = "anchor:keyhole"
+secs = 0.35
+roll = 90
+size = 1.4
+then = "gone"
+[[scene.beat]]
+at = 1.4
+cue = "ram"
+from = "anchor:keyhole"
+[[scene.beat]]
+at = 1.55
+fx = "flash"
+at_point = "lock"
+ink = "given"
+size = 7
+secs = 0.35
+[[scene.beat]]
+at = 1.7
+state = "open"
+secs = 1.5
+ease = "smooth"
+[[scene.beat]]
+at = 1.7
+cue = "shield_iron"
+from = "anchor"
+[[scene.beat]]
+at = 1.8
+gift = true
+[[scene.beat]]
+at = 2.4
+words = "{0}"
+style = "name"
+secs = 1.6
+high = 0.3
+[[scene.beat]]
+at = 3.2
+cue = "land"
+from = "anchor"
+
+[[scene]]
+key = "door_again"
+about = "fixture"
+lasts = 2.4
+points = { look = [-10, 0, 56], hand = [-24, -18, 50], lock = [-10, 9, 42] }
+marks = [
+  { at = [-44, -30], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-104, -62], face = "on" }, { at = [-118, -104], face = "on" }, { at = [-160, -78], face = "on" }, { at = [-166, -132], face = "on" },
+  { at = [-60, 52], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" }, { at = [-124, 146], face = "on" },
+  { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" }, { at = [-166, 98], face = "on" },
+]
+
+[scene.set.narrow]
+marks = [
+  { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-104, -64], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-120, -102], face = "on" }, { at = [-124, -150], face = "on" },
+]
+
+[[scene.beat]]
+at = 0
+shot = [[0, 76], [-30, 84], [30, 84], [0, 108], [-14, 84], [14, 84]]
+look = "look"
+see = ["look"]
+back = 180
+off = 200
+draw = 0.7
+zoom = [1.05, 1.2]
+secs = 2.4
+own_eyes = true
+[[scene.beat]]
+at = 0
+pose = "opener"
+stance = "use"
+for = 0.6
+[[scene.beat]]
+at = 0.05
+thing = "given"
+from = "hand"
+to = "anchor:keyhole"
+secs = 0.35
+arc = 8
+up = [-90, 0]
+size = [2.0, 1.4]
+then = "stays"
+[[scene.beat]]
+at = 0.05
+fx = "sparks"
+from = "hand"
+to = "anchor:keyhole"
+ink = "given"
+size = 3.4
+count = 4
+each = 0.3
+secs = 0.35
+[[scene.beat]]
+at = 0.4
+thing = "given"
+from = "anchor:keyhole"
+to = "anchor:keyhole"
+secs = 0.2
+roll = 90
+size = 1.4
+then = "gone"
+[[scene.beat]]
+at = 0.5
+cue = "ram"
+from = "anchor:keyhole"
+[[scene.beat]]
+at = 0.6
+fx = "flash"
+at_point = "lock"
+ink = "given"
+size = 7
+secs = 0.35
+[[scene.beat]]
+at = 0.6
+state = "open"
+secs = 1.2
+ease = "smooth"
+[[scene.beat]]
+at = 0.6
+cue = "shield_iron"
+from = "anchor"
+[[scene.beat]]
+at = 0.6
+gift = true
+[[scene.beat]]
+at = 0.9
+words = "{0}"
+style = "name"
+secs = 1.3
+high = 0.3
+[[scene.beat]]
+at = 1.8
+cue = "land"
+from = "anchor"
+
+# ---------- the rite ----------
+# The act of main a45ea720 (gm-client/src/act.rs, gone since), time for time: he kneels,
+# the altar's fires rise in his element's colour, the Essence goes over to his hands, the
+# Signature is named. (He is down until the closing dark has begun, 2.85: the act pressed him
+# up at 2.5 and the body took half a second to rise, most of it under that dark; a stance
+# ends at once.) He kneels 112 before the stone, off the altar's step, so that the
+# Essence crosses the picture; the eye looks 45% of the way from him to the stone (61.6),
+# 27 over the floor, as the act did. Whoever of his party stands within 256 units of the
+# stone is a witness, in ranks beside him.
+
+[[scene]]
+key = "rite"
+about = "post"
+lasts = 3.0
+within = 256
+points = { stone = [0, 0, 44], light = [0, 0, 38], top = [0, 0, 54], look = [61.6, 0, 27] }
+marks = [
+  { at = [112, 0] }, { at = [132, -112] }, { at = [172, -112] }, { at = [92, -124] },
+  { at = [212, -112] }, { at = [112, -160] }, { at = [152, -160] }, { at = [192, -160] },
+  { at = [72, -164] }, { at = [232, -160] }, { at = [132, -208] }, { at = [172, -208] },
+  { at = [92, -208] }, { at = [212, -208] }, { at = [52, -208] }, { at = [252, -208] },
+]
+
+# For an altar with a wall on its -Y side (the Town's): the ranks on the other side, and
+# further out than the eye's stands of that side (the furthest is at y = 136), so that no
+# witness stands in the lens.
+[scene.set.left]
+marks = [
+  { at = [112, 0] }, { at = [132, 176] }, { at = [172, 176] }, { at = [92, 176] },
+  { at = [212, 176] }, { at = [112, 224] }, { at = [152, 224] }, { at = [192, 224] },
+  { at = [72, 224] }, { at = [232, 224] }, { at = [132, 272] }, { at = [172, 272] },
+  { at = [92, 272] }, { at = [212, 272] }, { at = [52, 272] }, { at = [252, 272] },
+]
+
+[scene.set.behind]
+marks = [
+  { at = [112, 0] }, { at = [184, -40] }, { at = [184, -88] }, { at = [184, 8] },
+  { at = [232, -64] }, { at = [232, -16] }, { at = [232, -112] }, { at = [232, 32] },
+]
+
+[[scene.beat]]
+at = 0
+shot = [[58, 62], [-58, 62], [86, 58], [-86, 58], [28, 88], [-28, 88], [112, 64], [-112, 64]]
+look = "look"
+see = ["top"]
+off = 136
+draw = 0.74
+zoom = [1.15, 1.3]
+secs = 3
+own_eyes = true
+[[scene.beat]]
+at = 0.1
+pose = "opener"
+stance = "kneel"
+for = 2.75
+[[scene.beat]]
+at = 0.25
+fx = "fires"
+at_point = "stone"
+ink = "element"
+size = 46
+rise = 0.85
+fall = 0.7
+secs = 3.1
+[[scene.beat]]
+at = 0.25
+fx = "glow"
+at_point = "light"
+ink = "element"
+size = 15
+rise = 0.85
+fall = 0.7
+secs = 3.1
+[[scene.beat]]
+at = 0.3
+fx = "sparks"
+from = "stone"
+to = "hands:opener"
+ink = "element"
+size = 3.4
+count = 22
+each = 0.87
+secs = 1.874
+[[scene.beat]]
+at = 1.1
+fx = "flash"
+at_point = "hands:opener"
+ink = "element"
+size = 22
+secs = 0.9
+[[scene.beat]]
+at = 1.1
+cue = "chime"
+from = "body:opener"
+[[scene.beat]]
+at = 1.1
+words = "{0}"
+style = "name"
+secs = 1.9
+[[scene.beat]]
+at = 3
+gift = true

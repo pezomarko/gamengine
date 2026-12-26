@@ -12,6 +12,7 @@
 pub mod air;
 pub mod areas;
 pub mod entity;
+pub mod fixtures;
 mod forges;
 pub mod format;
 mod lightmap;
@@ -34,6 +35,7 @@ pub use air::{AirArea, MapAir};
 pub use areas::{Area, Goal, Rack};
 pub use atmosphere::{Atmosphere, RoomFog};
 pub use entity::Entity;
+pub use fixtures::{FixturePost, MAX_FIXTURE_POSTS, fixture_posts_in};
 pub use forges::{ForgePost, MAX_FORGE_POSTS, forge_posts_in};
 pub use format::{
     BspError, Header, LUMP_CLIPNODES, LUMP_EDGES, LUMP_ENTITIES, LUMP_FACES, LUMP_LEAVES,

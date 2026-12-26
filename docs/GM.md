@@ -35,6 +35,8 @@ or `Refused` with why.
 | `ResetTuning` | the content as loaded. |
 | `Heal { everyone }` | full health, stamina and focus, every cooldown ready, every status gone, where the body stands; nothing for a dead body. |
 | `Respec(build)` | the build **now**, where the body stands, with full pools: validated as a respec is (the thirty points and the kit's budget of 40, MATRIX.md 9), told as a `Respawned` so the own prediction and everyone's picture of the body switch as they do at a respawn. Since 2026-12-23 (MATRIX.md 25) it is a costume for the stay in that zone: a save no longer writes a build, so the hub keeps the character's own. |
+| `Scene { key }` | a row of the scene table (SCENES.md 3.6) is played before the game master's own body, its anchor a point 64 units ahead of him that looks back at him, with whoever its cast's rule names; a row about a body, about the nearest other body within 512 units. Refused in the runner's own sentences (no such row, a fight, a scene already at it). Protocol 51. |
+| `Fixture { fixture, state }` | a fixture of the map (its place among the map's `gm_fixture`s) goes to a state of its kind at once, without its motion, and everybody is told: a door `shut`/`open`, a chest `guarded`/`ready`/`open`. What a chest holds is not given by this: it goes out at `E`, as those it owes leave, or as the zone stops. Typed `fixture KEY STATE` (START.md 5, "Doors") |
 
 A tuning is applied to the pack **as loaded** (`gm_core::tuning::Tuning::apply`), never to
 one already tuned, so every change is reversible; what comes out is validated as content is

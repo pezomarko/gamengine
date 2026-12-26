@@ -94,7 +94,7 @@ give exactly x1.00 there; speed 300 is 10 Agility on a medium build). The toolti
 | Was | The name | Written as | Tooltip |
 |---|---|---|---|
 | `HP 86`, `health 86` | **Health** | `Health 86` | What you can lose before you die. |
-| `ST 10 (+0.7/s)` | **Stamina** | `Stamina 10 (+0.7/s)` | Spent by blocking, parrying, bows and the body's moves. It returns by itself. |
+| `ST 10 (+0.7/s)` | **Stamina** | `Stamina 10 (+0.7/s)` | Spent by your guard, by bows and by the body's moves. It returns by itself. |
 | `MP 13` (the code's `focus`) | **Mana** | `Mana 13` | Spent by spells. It returns only while you sit and rest. |
 | `rest HP +1.4/s` | **Health while resting** | `+1.4/s` | Sit down for three seconds and health starts to return. |
 | `rest ST`, `rest MP` | **Stamina while resting**, **Mana while resting** | `+1.4/s`, `+0.9/s` | |
@@ -104,7 +104,7 @@ give exactly x1.00 there; speed 300 is 10 Agility on a medium build). The toolti
 | `ward 50%` | **Spell defence** | `50%` | You take this much less damage from spells. The most is 60%. |
 | `evasion 9%` | **Dodge** | `9%` | While you dash, leap or charge, hits do this much less. Standing still, nothing. |
 | `speed 280 u/s` | **Speed** | `−7%` | How fast you run. 0% is Agility 10 on a medium build. |
-| `stagger at 67` | **Poise** | `67` | Hits add up. Past this number you stagger and lose your move. |
+| `stagger at 67` | **Poise** | `67` | Every hit adds toward a stagger. Past this number you stagger and lose your move. |
 | `knockback in x1.11` | **Knockback taken** | `+11%` | How far a blow throws you. A bigger body is thrown less. |
 | `knockback out x0.84` | **Knockback dealt** | `−16%` | How far your blows throw others. |
 | `status time x0.70` | **Harmful effects on you** | `−30% time` | How long burning, chill and the rest stay on you. |
@@ -134,7 +134,7 @@ has the full name on hover.
 |---|---|---|---|---|
 | `primary` | **Attack** | the weapon in the main hand, or the empty hands | primary, weapon (as a cell), blow | "weapon", "the primary attack", "a blow" |
 | `secondary` | **Second move** | the weapon, or a kick with empty hands | secondary, alt | "secondary", "the secondary", "the hands' second move" |
-| `guard` | **Guard** | the off hand: a parry empty-handed, a block with a shield | block (as the cell; Block is one guard's name) | "guard" (kept) |
+| `guard` | **Guard** | the off hand: Parry with nothing in it, Shield Wall with a shield, Block with a spellbook | block, parry (as the cell or the kind of move: they are the names of guards) | "guard" (kept) |
 | first `active` | **Body skill** | the body; owned from the first second | active, trick, technique | "body skill", "the body's trick", "the actives" |
 | second `active` | **Weapon skill** | the weapon in the main hand | active, the weapon's spell | "the weapon's spell", "spells", "actives" |
 | third `active` | **Signature** | the Essence | ultimate, essence form | "Essence" row on the C sheet |
@@ -184,13 +184,18 @@ debuff, DoT, CC, proc, stack (say "layer": "the third layer freezes you").
 
 ### 2.8 Control styles
 
-**Control style** (never mode). Three, each a name, a sentence and what the hands do:
+**Control style** (never mode). Three, each a name and a sentence:
 
-| Engine | Name | The sentence | The hands |
-|---|---|---|---|
-| `action` | **Action** | The camera sits over your shoulder. You aim with the mouse and fight with its buttons. | Mouse: look and aim · Left and right button: attack, second move · Number keys: skills |
-| `rpg` | **Classic** | The pointer is free. Click an enemy and your character walks up and fights it. | Click: target or walk · Number keys: attack and skills · Right drag: turn the camera |
-| `fps` | **First Person** | Through your character's eyes. Made for bows and guns. | Mouse: aim · Left button: shoot. Right: scope · 1 2 3: weapon in hand. R: reload |
+| Engine | Name | The sentence |
+|---|---|---|
+| `action` | **Action** | The camera sits over your shoulder. You aim with the mouse and fight with its buttons. |
+| `rpg` | **Classic** | The pointer is free. Click an enemy to pick it, again to walk up and strike: one click, one blow. |
+| `fps` | **First Person** | Through your character's eyes. Made for bows and guns. |
+
+What the hands do in each is the creation card's to say (`ui.create_style.rows_*`), beside the
+key caps of the action map and for the body picked: its own skill by name, a dash on Space for
+the one body that has one, the weapon that is in its hand on `1`. Under fingers a card and the
+Controls page are sentences (`touch_*`, `ui.fingers`): a phone has no key to draw.
 
 Never: mode, action mode, rpg mode, fps, gun build, third-person, 1st/3rd.
 
@@ -205,7 +210,7 @@ Warden, the Rite**.
 |---|---|---|---|
 | zone `town` | **Town** | the Town | where you train, trade and prepare |
 | | **Gateway** | the Gateway | where new arrivals come in |
-| | **Training Yard** | the Yard | dummies, the rack, the range, the Sparring Master |
+| | **The Yard** | the Yard | dummies, the rack, the range, the Sparring Master |
 | | **Square**, **Smithy**, **Market**, **Tavern** | the Square … | the town's parts |
 | | **Dungeon Road**, **Arena Gate** | the Dungeon Road … | the two ways out |
 | zone `dungeon` | **Dungeon** | the Dungeon | four rooms down to the Warden |
@@ -255,9 +260,9 @@ Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a
 |---|---|---|
 | attack, blow, hit | primary, swing of 48 u | |
 | second move | secondary, alt-fire | |
-| guard, block, parry | brace, mitigation | Block and Parry are the two guards' names |
+| guard, for the move whatever fills it; Parry, Block, Shield Wall for the thing on the cell | brace, mitigation; "block it, parry it" | one move, one name (2.14) |
 | cooldown ("Cooldown 6 s") | CD, recharge, recovery | every player of the genre reads it |
-| stagger, knock down, knock back | CC, interrupt (as a noun), poise damage | |
+| stagger, knock down, knock back; "45 toward a stagger" on a skill, against the Poise of whoever is hit | CC, interrupt (as a noun), poise damage; a bare "Stagger 45" | a number says what it counts toward |
 | reach: arm's length, a long reach, "12 m" | 48 u, range 700 | 32 u = 1 m (VOCABULARY.md 2), rounded to whole metres above 3 m |
 | "you died", "a cutthroat killed you", "kill the Warden"; then "you get up" | respawn; "fell", "defeated", "brought down" for a death | a death is said plainly (3.1) |
 | "the Warden drops it" | loot table, boss core | |
@@ -278,6 +283,37 @@ Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a
 7. A name never contains its own key, an underscore, or a banned term.
 8. A creature's name says what one sees (Shield-bearer has a shield). A person of the town is
    named by trade until the story names them.
+
+### 2.14 One thing, one name: the keys, the moves and the notions of the start
+
+Three people who had never seen the game played its first hour on 2026-12-25. They praised its
+sentences and tripped over its names: one key had three ("LMB" on the bar, "Left click" in the
+lesson), one move three ("Parry", "Guard", "Block it, parry it"), one place five. This is the
+page a sentence is held to. **Said once** is where a new player first reads the word and is told
+what it is, in a clause at that place; there is no glossary window.
+
+| The thing | The one name, everywhere | Not | Said once |
+|---|---|---|---|
+| a key, a mouse button | what its cap on the bar says (`LMB`, `RMB`, `Shift`): `{k.*}` fills it, `words::cap` | "Left click", "Right button" | the first attack's lesson: "`LMB` (left mouse button) to attack it." |
+| a control under a finger | what is written on it (Jump, Sit, Use, Menu), and "the bar at the bottom" for the row of pictures | `bar`, `second`, `tap` drawn as keys | the style's card and the Controls page, in sentences |
+| Space | **jump**; **dash** too, for a body that has Dash, while it is ready | "dodge" | the card of the Action style, one line; Controls, one line |
+| the move on `X` (Shift in Classic) | **your guard**, "guard it". What fills the cell keeps its own name on the cell: Parry, Shield Wall, Block | "block it, parry it" as the move | its cell in the Skills tab: "From your off hand. Nothing in it: Parry. A shield: Shield Wall. A spellbook: Block." |
+| the enemy one is about to strike | **pick** it (Classic: the first click picks, each click after it is one blow; nothing fires by itself, the owner's call of 2026-10-08) | "choose", "target" as a verb; "walks up and fights it", which promises a fight that goes on by itself | the Classic card |
+| leaving a blow's place | **step out of it** | "step back", "dodge" as an order | the guard's lesson: "or step out of the red shape" |
+| **Dodge** | the number of that name and nothing else: what a dash, a leap or a charge lets you off | a move, a key | its tip in the Build tab |
+| the first skill | **body skill** ("Body skill: Bull Rush") | "first skill", "your body's own skill" | creation, "You start with" |
+| the weapon's | **weapon skill** | "your weapon's skill" | the map, the Gate |
+| the right button's | **second move** | "secondary" | the map, the Yard |
+| the power that wakes in a weapon | **Essence**: what it is; it stays in that kind of weapon, and the smith moves it into another | "awakening" | the map, the Rite, and the third skill's cell in the Skills tab: "The strongest move you have. It comes from your Essence, the power that wakes in your weapon at the Rite." |
+| the move it gives | **Signature**: the kind of move, a cell on the bar | "ultimate" | the same line; at the altar "Your signature." stands before what it does |
+| that move's own name | Break Armor, Seal of Silence: **the name on the cell**, as Kick is a second move's | the name alone, with nothing that says it is the signature | the altar: "Your Essence, the power in your Sword, wakes as Break Armor" |
+| the act | **the Rite** | "binding", "commit" | creation, the first step's foot: "the Rite, the act at the end of the dungeon that fixes your build". Nothing before that line dates a thing by it (a test counts) |
+| a build that can change; one the Rite has fixed | **unbound**; **bound** | "free", "locked" | the name's step, before the word stands beside the name: "You begin unbound: until the Rite you can change everything but the body and the name." |
+| **element** | that; "spells" are what is made of one | "aspect" | creation, under the element suggested, for that body (`body.*.element`, held to the content by a test): "An axe has no use for it. All it changes is which spells hurt you more, and which less." In the Build tab: what it is on your own bar, or that nothing there uses it |
+| **Poise**, **stagger** | the number one has; what happens past it | "Stagger 45" | the tip of Poise; on a skill "45 toward a stagger" |
+| where one arrives | **the Yard**: the sign, the log's line, the map, the signpost | "Training Yard"; "Town" for the Yard (the Town is what lies round it) | the sign at the arrival |
+| the gold marker | what it stands on: Training Dummies, Sparring Master, Altar; else the place's name | the stage's name for a place, or a second name of the place | the first lesson about it |
+| what a body has on it after a venomer | **venom**, washed off at the shrine | "bleeding", "cleanse" as an order | the effect's own tip |
 
 ## 3. The voice
 
@@ -432,14 +468,14 @@ title = "Travel"
 going = "Travelling to {the}..."                       # {the} is filled by the code
 players = { one = "{n} player", other = "{n} players" }   # a plural
 
-[style.action]
-hands = ["Mouse: look and aim", "Number keys: skills"]    # a short list: hands.0, hands.1
+[body.brute]
+weak = ["Slow", "Spells hurt him"]                        # a short list: weak.0, weak.1
 ```
 
 The families (`gm-words/src/source.rs` `FAMILIES`): ability, attribute, body, cell, companion,
 creature, element, item, layer, material, person, place, stage, stat, status, style, trial.
 Everything else is asked for by its typed key. A key is its dotted path: `ui.travel.title`,
-`ability.fire_blow.name`, `ui.travel.players.one`, `style.action.hands.0`.
+`ability.fire_blow.name`, `ui.travel.players.one`, `body.brute.weak.0`.
 
 What a family's rows carry:
 
@@ -447,12 +483,12 @@ What a family's rows carry:
 |---|---|---|
 | `ability` | `name`, `line` | 16, 90 |
 | `item`, `material` | `name`, `line` | 20, 90 |
-| `body` | `name`, `who`, `blurb`, `good` and `weak` (lists), `play` | 10; blurb 160, ASCII, three sentences; a strength 28 |
+| `body` | `name`, `who`, `blurb`, `good` and `weak` (lists), `play`, `element` (what one does for this body) | 10; blurb 160, ASCII, three sentences; a strength 28 |
 | `creature` | `name`, `a` (the form in a sentence), `line`, `tip` (the death card's advice) | line and tip 90 |
 | `person` | `name`, `a`, `line`, `hello`, `prompt` | 90 |
 | `companion` | `name`, `line` | 90 |
-| `place` | `name`, `the` (the form in a sentence), `line` | 20, 80 |
-| `stage` | `name`, `do` (the objective), `teaches`, `gives`, `done` (the banner) | do 64; teaches, gives 48; done 32 |
+| `place` | `name`, `the` (the form in a sentence), `line`, `line_bound` (what it is once the journey is done) | 20, 80 |
+| `stage` | `name`, `do` (the objective), `teaches`, `gives`, `done` (the banner), `mark` (what the marker stands on) | do 64; teaches, gives 48; done 32 |
 | `status` | `name` (what you are: Burning), `line` | line 80 |
 | `attribute`, `stat`, `cell`, `style`, `element`, `layer`, `trial` | see the table | |
 
@@ -591,9 +627,11 @@ of an old client said that the game server did not answer.)
 
 **A key that asks the zone for something answers on the screen.** F9 (report), B and N (a stall
 of one's own) are a player's, stand on the Controls page and answer in a toast; their answers
-were in the window's title and the log. T (travel to the zone the command line names) and F1 to
-F4 (the pack's builds, which only a team's arena grants) are a developer's: no page offers
-them, and what was asked is in the log.
+were in the window's title and the log. T (travel to the zone the command line names) and F5
+and F2 to F4 (the pack's builds, which only a team's arena grants) are a developer's: no page
+offers them, and what was asked is in the log. The four ask for nothing outside the arena since
+2026-12-25: until then the first of them was F1, where a player looks for help, and the zone's
+refusal was his answer. F1 is the Controls page.
 
 ### 5.5 Plurals
 
@@ -664,6 +702,12 @@ passes). Two nets call them:
 The allow-list is short on purpose: `game.name` (the working title is a banned word everywhere
 else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat
 line) is not the game's word and is not judged.
+
+**A sentence has readers that are not people.** The gates listen for some of them: a UI script's
+`expect "..."`, a `grep` in a bot's log. Before a row is reworded: `git grep` its old words in
+`scripts/`. A gate that reads a log for a sentence takes it from the table by its key
+(`scripts/words.sh`, `words_of said.trials_for_one.text`): on 2026-12-25 the people gate was red
+for a night because a sentence it had typed for itself had been given better words.
 
 ## 7. Not built yet, in order
 

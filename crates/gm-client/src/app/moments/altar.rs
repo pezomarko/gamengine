@@ -1,5 +1,7 @@
 //! The rite's moments (START.md 3.2): the altar's key, the hub's card, the asking, and the
-//! banner once it is done.
+//! banner once it is done. The rite itself is a scene the zone plays (docs/SCENES.md, the
+//! row `rite`; `scene.rs`): its word comes before `Bound`, and the banner and the lit cell
+//! wait for its gift.
 
 use super::*;
 
@@ -26,6 +28,7 @@ impl App {
         if let Some(o) = &mut self.online {
             o.net.send_control(FromClient::Altar);
         }
+        self.screens.lessons.asked();
     }
 
     /// The card's gold button: the rite is performed, or refused (`FromZone::Rite`).
@@ -84,13 +87,22 @@ impl App {
             .hold(card, cards::Body::Rite(Box::new(facts)));
     }
 
-    /// Why the rite cannot be performed yet: the first stage before it not passed.
+    /// Why the rite cannot be performed yet: the first stage before it not passed. One
+    /// that this raid can no longer give (its room is down and it is not his) is said so:
+    /// "The Warden still lives" sent a player to a Warden who lay dead (2026-12-26).
     fn rite_missing(&self) -> String {
-        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
-        let stage = pack
-            .and_then(|pack| pack.current_stage(self.passed()))
-            .map_or(gm_net::control::WARDEN, |(_, s)| s.key.as_str());
-        gm_words::order::rite_waits(stage)
+        let online = self.online.as_ref();
+        let pack = online.and_then(|o| o.pack.as_ref());
+        let stage = pack.and_then(|pack| pack.current_stage(self.passed()));
+        let gone = online
+            .zip(pack)
+            .zip(stage)
+            .and_then(|((o, pack), (_, s))| o.stage_gone(pack, s));
+        let key = stage.map_or(gm_net::control::WARDEN, |(_, s)| s.key.as_str());
+        match gone {
+            Some(gone) => gm_words::order::rite_gone(key, gone),
+            None => gm_words::order::rite_waits(key),
+        }
     }
 
     /// `FromZone::RiteLate`: the hub is slow and may have performed the rite. The card goes
@@ -125,6 +137,7 @@ impl App {
             .unwrap_or(self.opts.name.as_str());
         let around = rite::Around {
             pack,
+            rate: c.rate,
             name,
             portrait: face_of(o, manifest, c.my_id),
             in_hand,
@@ -142,12 +155,12 @@ impl App {
             self.screens.notices.answer(card);
             self.screens.cards.forget(card);
         }
+        // (The zone shows the rite as a scene, called before this word: what there is to
+        // read of it comes after the scene.)
         if form.is_none() {
             self.screens.moments.bound = None;
             let title = w(W::RiteDoneTitle);
-            self.screens
-                .notices
-                .unlock("rite", Banner::news(title, w(W::RiteDoneWithout)));
+            self.after_the_scene(Banner::news(title, w(W::RiteDoneWithout)), None);
             return;
         }
         let weapon = self.screens.moments.bound.take().map(|(_, weapon)| weapon);
@@ -186,6 +199,6 @@ impl App {
         }
         let next = if late { "" } else { w(W::RiteDoneArena) };
         let banner = facts.banner(done, next.to_string());
-        self.screens.notices.unlock("rite", banner);
+        self.after_the_scene(banner, Some(cell));
     }
 }

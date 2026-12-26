@@ -119,11 +119,13 @@ enum HubRequest {
     Trials { session: SessionId, character: CharacterId },       // what it has passed (3.5)
     Enter { session: SessionId, character: CharacterId, zone: ZoneId },   // "" = where it was, else the start zone (3.8)
     Logout { session: SessionId },
+    PlayHere { session: SessionId, character: CharacterId },     // whoever plays it now is sent away (3; v36)
     // zones (authenticated by the zone secret in ZoneHello, once per connection)
     ZoneHello { secret: String, zone: ZoneId, map: String, map_hash: u64, addr: SocketAddr, cert_der: Vec<u8>,
                 requires: Vec<String>,           // trials that open the zone; empty = open to all (3.5)
                 max_players: u32 },              // how many clients it takes (3.8)
-    Heartbeat { players: u32, tick_mean_us: f32 },
+    Heartbeat { players: u32, tick_mean_us: f32,
+                closing: Option<u32> },          // a raid is over there: shut for so many ms (3.3; v37)
     Claim { token: SessionToken },
     Save { character: CharacterId, state: CharacterState, leaving: bool },
     Release { character: CharacterId },          // claimed, and no body for it here (3.8)
@@ -233,6 +235,19 @@ contracts whose instance it is.
 to drop the player (`HubNotice::Kick`): nobody is left playing for an account that has logged
 out everywhere. Logging out of one client leaves the account's other client alone (3.8).
 
+**`PlayHere` takes a character over from another window** (2026-12-25, `HUB_VERSION` 36,
+`PLAYER_VERSION` 19). A character is in one zone at a time and an `Enter` of one that is played is
+`Busy`; the client could only guess why, and said "still leaving its last place" of somebody who
+stood in the Yard in another tab. `PlayHere` is asked by the account's own session (`NotFound`
+of anybody else's character): the zone that has the character is told to drop it (`Kick`, "You are
+playing this character in another window now."), saves it and lets it go as at a logout, and
+the client asks to `Enter` until it is let in. With nobody playing it the answer is `Ok` too: a
+window that was closed meanwhile is no fault. A character on its way into a zone (a ticket out)
+is not touched; the ticket runs out by itself. The other window's session stays: it is at its
+characters, and can take the character back the same way. Rejected: an `Enter` that takes over
+by itself (a phone taken out in the middle of a fight on the PC would end it unasked), and an
+answer that says who plays it (the hub knows the zone, and the zone knows no windows).
+
 ### 3.1 Tokens
 
 ```
@@ -309,6 +324,17 @@ transit is older than **15 s**: then the hub treats it as abandoned (the origin 
 client never arrived) and `Enter` moves the character directly to the requested zone, at its
 spawn. Nothing can wedge a character forever.
 
+**A zone may ask for a handoff nobody pressed for** (START.md 5, "Doors", 2026-12-26): three minutes
+after a dungeon's last fight it sends everybody to the Town as if each had asked, and a client
+follows a ticket whoever asked for it. **And it may shut its door meanwhile**: `Heartbeat.closing`
+says for how many milliseconds nobody is to be sent there (`HUB_VERSION` 37, `PLAYER_VERSION` 20; sent
+at once when it changes, and with every heartbeat after, so a zone that dies takes it along), and
+`Handoff` and `Enter` are answered `HubError::Closing { secs }`. One is let in all the same: a
+character whose saved place (`pos_zone`) is that zone, at `Enter`. He was in the raid and lost his
+line. `Enter` answers `Busy` while a zone still has the character, before it looks at anything else
+of its row: a row read a moment before the leaving save named the place before last, and a
+character quick to log in again was sent to the Town out of his own raid.
+
 ### 3.4 Hub notices
 
 The hub opens a unidirectional stream to a zone for each notice: `HubNotice::Claimed {
@@ -337,7 +363,11 @@ it does not know goes on to the next: one stream, one notice.
   16) is entered only by characters that have passed one of them: `Enter` and `Handoff`
   answer `Locked` with the trials' names otherwise.
 - **A kill** is reported with `ZoneEconOp::GrantKill` (ECONOMY.md 9): one transaction, once
-  per `(zone, reference)`.
+  per `(zone, reference)`. Since `HUB_VERSION` 35 (2026-12-25, no migration) an entry of
+  `components` may name a stack's template in place of a material: what the kill gives
+  everybody it pays (a bandage, ECONOMY.md 9 item 8). One more onto the stack carried, a
+  new stack where a slot is free, nothing at the cap or for one who has left the zone, and
+  no id in the answer.
 
 ### 3.6 Browsers (WEB.md 2)
 
@@ -558,6 +588,17 @@ it does not know goes on to the next: one stream, one notice.
     changed. **`Build { character }`**, from the zone the character plays in, is answered
     the same way with the build as it is: a zone asks when a reading names a newer number
     than its body wears.
+  - **The bandages of the dungeon's door** (START.md 5; `HUB_VERSION` 34, 2026-12-25,
+    migration 0029: `holders.bandages_used`). **`ZoneEconOp::Risen { character }`**, from the
+    zone the character plays in (any other is `Unauthorized`) when it has got up at the door
+    it came in by, answered `Gear` with the reading after. An unbound character's bandages are
+    filled up to what a character starts with (`journey.toml` `[start]` `kits`), by no more than
+    it has used and not been given again: `consume` counts them on the inventory's own row,
+    the door and the Hall's refill take them down. What it gave away or sold is not made
+    good, nothing is given twice, no coin moves, and a bound character is given none
+    (`gm-hub/tests/given_once.rs`,
+    `the_dungeon_s_door_gives_back_the_bandages_that_were_used`). Rejected: "always three at
+    the door" (three bandages a death, for the trade window: ten silver each at a stall).
   - **The rite as an act** (START.md 3.2; `HUB_VERSION` 32, 2026-12-24, no migration;
     `gm-hub/src/rite.rs`, `hub/rite.rs`). Two requests of the zone a character plays in
     (any other is `Unauthorized`), which has seen it at an altar, alive and out of a fight:
@@ -565,7 +606,9 @@ it does not know goes on to the next: one stream, one notice.
       build_seq }`**: the card (`RiteCard`: `ready`, every stage the pack lists before
       the rite's is passed; `bound`; `build`, the row's; `forms`, the weapons in the
       character's own inventory that are offered in no open trade, whose model has a
-      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
+      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `others`, since
+      `HUB_VERSION` 33 (2026-12-25): each form that is not in `forms` with the first weapon of
+      the content that has it and which that style can hold (`others_of`); `in_hand_takes_none`;
       `essence`) and the number of the build it shows (`characters.build_seq`, read with
       the build in one statement). It writes nothing.
     - **`ZoneEconOp::Bind { character, item, build_seq }`**, answered **`EconReply::Bound
@@ -646,8 +689,9 @@ it does not know goes on to the next: one stream, one notice.
   weapon chosen at the altar (since 2026-12-24: "The rite as an act" above; before that
   the first pass of the Warden's trial woke it in the weapon in hand), in the form
   `essence_of` gives that weapon's prop;
-  `ZoneEconOp::Infuse` (the smith) moves it into another weapon of its form for
-  `ESSENCE_FEE` silver, burned. `GearReading.essence` carries the form and whether the
+  `ZoneEconOp::Infuse` (the smith) moves it into another weapon of its form for the
+  content's fee, burned (`ContentPack::essence_fee`, a row of `journey.toml`, 2 silver:
+  ECONOMY.md 12.2; until 2026-12-25 `ESSENCE_FEE`, a constant of this protocol, 20). `GearReading.essence` carries the form and whether the
   weapon in hand holds it. An item that leaves the game leaves the Essence sitting nowhere.
 
 - **Bodies** (BODIES.md 3; `HUB_VERSION` 21, `PLAYER_VERSION` 15, protocol v28,
