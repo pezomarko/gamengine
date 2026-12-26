@@ -2392,6 +2392,24 @@ impl stream::Shown for OnGpu<'_> {
 }
 
 /// Whether a box reaches into a view's six planes (each `a x + b y + c z + d >= 0` inside).
+/// The land's shader for a backend: on GL (WebGL2, whose shading language has no gather)
+/// the four cells about a pixel are read with four loads in place of one gather, the same
+/// four integers in the same order (WORLD.md 8, "The land in a browser").
+fn land_wgsl(gl: bool) -> std::borrow::Cow<'static, str> {
+    const SOURCE: &str = include_str!("land.wgsl");
+    const GATHER: &str = "let g = textureGather(0, kinds, kind_sampler, (vec2<f32>(b) + 1.0) / vec2<f32>(textureDimensions(kinds)));";
+    const LOADS: &str = "let g = vec4<u32>(textureLoad(kinds, b + vec2<i32>(0, 1), 0).x, textureLoad(kinds, b + vec2<i32>(1, 1), 0).x, textureLoad(kinds, b + vec2<i32>(1, 0), 0).x, textureLoad(kinds, b, 0).x);";
+    if gl {
+        debug_assert!(
+            SOURCE.contains(GATHER),
+            "land.wgsl gathers the kinds as land_wgsl says"
+        );
+        SOURCE.replace(GATHER, LOADS).into()
+    } else {
+        SOURCE.into()
+    }
+}
+
 fn in_view(planes: &[DVec4; 6], low: DVec3, high: DVec3) -> bool {
     planes.iter().all(|p| {
         let far = DVec3::new(
@@ -2713,7 +2731,7 @@ impl Drawn {
         };
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("land"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("land.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(land_wgsl(gpu.info.backend == wgpu::Backend::Gl)),
         });
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let uniform = |binding: u32, visibility| wgpu::BindGroupLayoutEntry {
@@ -3570,8 +3588,11 @@ impl Drawn {
                         self.steps[step].1
                     }
                 };
-                pass.set_vertex_buffer(0, tile.ground.slice(..));
-                pass.draw_indexed(0..count, tile.first[step] as i32, k..k + 1);
+                // The step's vertices bound where they begin, not by a base vertex, which
+                // WebGL2 has not (WORLD.md 8, "The land in a browser").
+                let first = tile.first[step] as u64 * std::mem::size_of::<GroundVertex>() as u64;
+                pass.set_vertex_buffer(0, tile.ground.slice(first..));
+                pass.draw_indexed(0..count, 0, k..k + 1);
             }
         }
         if !self.solid_draws.is_empty() {
@@ -5201,6 +5222,20 @@ mod tests {
         );
         assert!(shown.held.contains_key(&[11, 0]) && shown.held.contains_key(&[13, 0]));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// WebGL2 has no gather (WORLD.md 8, "The land in a browser"): the GL backend's land
+    /// shader reads the four cells with four loads and nothing else of it changes.
+    #[test]
+    fn the_gl_backends_land_shader_reads_the_four_cells_with_loads() {
+        let (gl, other) = (land_wgsl(true), land_wgsl(false));
+        assert!(other.contains("textureGather"));
+        assert!(!gl.contains("textureGather"));
+        assert_eq!(
+            gl.matches("textureLoad(kinds").count(),
+            4 + other.matches("textureLoad(kinds").count()
+        );
+        assert_eq!(other, include_str!("land.wgsl"));
     }
 
     /// Review RV6, finding 3 (the reviewer's test, kept as the cure's): one tile that cannot
