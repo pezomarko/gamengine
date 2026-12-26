@@ -775,7 +775,8 @@ it comes from, the table's line, the rules line (`describe::rules_line`), its ke
 (`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
 and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
 table's lines the tracker says); on the row of the stage the tracker is on, how far its
-place is (`hud_view::way_now`, past "here"); for the picked stage what makes it one's own, in
+place is (`hud_view::way_now`, past "here"; nothing for one this raid can no longer give, whose
+task under the list is then the tracker's, START.md 5); for the picked stage what makes it one's own, in
 words and never in the trial's number (`stagecard.part_how`; where the trial asks for the
 wash, `stagecard.wash`), only where the trial asks for a part; "Show the way"
 (`sheet.way`): the window closes on the world and
@@ -825,7 +826,10 @@ Gate."; its name, its task (`stage.<key>.do`), its face; what it gives, with the
 these hands would get and that ability's line; how it is won (`stage.<key>.win`: true of
 every body and naming no key; under it, where the trial asks for an own part, the sentence
 the tracker says of taking part); and where. **Where** is the map's word (`gm_goal`, never a
-coordinate): the stage's own mark in this map with how far, or "Here"; else the place of the
+coordinate): the stage's own mark in this map with how far, or "Here"; for a stage this raid
+can no longer give (START.md 5) the way out with how far ("Town · 72 m"), its task then being
+the tracker's ("The Hall fell without your part. ...") and its *To win it* when the dungeon is
+new; else the place of the
 world it is in and how far the way there is (the mark `to:<zone>`); else, in a map with
 neither, that Travel takes one there. The Rite is at an altar: the altar of the map one
 stands in counts, whatever place the pack names. With the Antechamber's fight won and its wash
