@@ -69,6 +69,10 @@ hold_s = 30
 # that landed, blows it took while it held the fight, heals that were needed. Somebody who
 # plays his part to the end has it at every stage, whatever his squad is worth (the owner's
 # rule for a tank and a healer): START.md 5 has the hundred raids a body the numbers are of.
+# `beside`: what is asked instead of `acts` of one who fights the stage beside somebody of his
+# party who has it already (START.md 5, "Doors": who is behind his party): one act that told,
+# of any kind. Measured offline beside the preset `blade`, all four stages his in one raid:
+# 110 of 128 on `acts`, 121 of 128 with this. The Warden has none: his pass opens the rite.
 # `hold_s`: in a room its commander has yet to pass a lent squad guards and heals and does no
 # harm until he has struck, turned a blow on his guard or healed somebody in it; this many
 # seconds of doing nothing in the fight end the hold (0: it never holds).
@@ -108,6 +112,7 @@ map = "dungeon"
 encounter = "gate"
 own = 100
 acts = { struck = 8, guarded = 5, mended = 2 }
+beside = { struck = 1, guarded = 1, mended = 1 }
 hold_s = 30
 squad_harm = 600
 
@@ -118,6 +123,7 @@ map = "dungeon"
 encounter = "hall"
 own = 100
 acts = { struck = 2, guarded = 5, mended = 2 }
+beside = { struck = 1, guarded = 1, mended = 1 }
 hold_s = 30
 squad_harm = 600
 
@@ -128,6 +134,7 @@ map = "dungeon"
 encounter = "antechamber"
 own = 100
 acts = { struck = 6, guarded = 6, mended = 2 }
+beside = { struck = 1, guarded = 1, mended = 1 }
 wash = true
 hold_s = 30
 squad_harm = 330

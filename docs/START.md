@@ -752,6 +752,90 @@ arriving (somebody was struck in his first).
   his from the first second. `stage.arrival.gives` is empty, and the tracker has no "Earns"
   row there; the pass says what it is (`done`: "Your first blow"; `said`: a welcome, and the
   way to the Yard).
+- **Doors** (decided 2026-12-25 on the owner's word, built 2026-12-26; it replaces, of "In order"
+  below, "In the world", "Held outside, he is not there", "A room that is down stands again", "No
+  farm", "A line holds the whole fight", "A party of mixed progress" and "A missed stage is made up
+  the same way", and overrules its "Rejected: doors in the map that open for all"). The owner:
+  "instead of force fields between zones, we have real doors. The mobs in a zone should guard a key
+  or a chest ... killing boss/miniboss/zone should allow opening said chest with key and loot"; and
+  the same morning: "no standing up, dungeon reset should happen when everyone leaves dungeon, which
+  should happen automatically after 3 minutes after death of final boss". "On the books" stands
+  untouched: the hub writes no pass out of its turn.
+  - **A raid** is one life of the dungeon, from the moment it is made new to the next. Its doors,
+    chests and keys are the zone's and nobody's: everybody inside is of the raid, whatever party he
+    is in (the dungeon is one shared zone; what its door in the Town does while a raid is inside
+    is the owner's to decide and is not built).
+  - **Four doors and four chests**, placed by the map (`gm_fixture`, BUILDING.md "The vocabulary";
+    the dungeon's generator derives them from its rooms and stairs) and described by the content
+    (`assets/content/fixtures.toml`: a kind's parts, states, what is solid, what `E` starts;
+    `gm_core::fixture`). A door stands in the mouth of the stair that leaves a room; a room's chest
+    stands by the door its key is for. No door before the Gate (nobody guards anything there).
+  - **A shut door is a wall to every body, blow, bolt and line of sight**: one box that the zone
+    puts into the world everything is traced against (`FixtureWorld`; the movers, a dash, a blink,
+    thrown things, a creature's eyes, the squad's ways), and that a client builds from the states
+    the zone told it and gives to its prediction and its camera. It is a wall until the motion
+    that opens it is over; then it is none, for everybody, until the dungeon is made new. Nobody is
+    held by a line of his own any more, and the pale sheet is gone.
+  - **A chest is its room's**: `guarded` while the room's fight is not won (a fight that is reset
+    was never won), `ready` when it is, `open` when somebody pressed `E`. It gives the raid the key
+    to its door; **the key is no thing**, it is "the chest is open and its door is shut", so nobody
+    who leaves can strand anybody. The Warden's chest also holds his drop.
+  - **`E`** at a chest or a door, by anybody who stands there, of the party that fought or not:
+    alive, in reach (72), a door from its party's side; and then, in this order, what the fixture
+    says ("Its guards still stand.", "It is empty. The Hall's key is the raid's.", "Locked. Its
+    key lies in the Gate's chest."), the wash ("Wash the venom off at the shrine first.", to one
+    who won the Antechamber and carries its venom: his party is not held by him), the fight (2 s
+    after the last BLOW he gave or took, `Player::struck_at`: a venom's pulse is none; and no
+    engaged ledger). The press opens it by its kind's own motion (a lid 1.0 s, the leaves 1.2 s);
+    where the kind names a scene of the pack the scene does it (docs/SCENES.md), and what is given
+    never waits for one.
+  - **What a chest pays** is what its room paid before and nothing more (ECONOMY.md 12.1): the
+    Warden's drop, worked out at his fall as it always was and held by his chest, by character,
+    until it is opened; or until somebody it owes leaves (a travel waits for the hub's answer, 8 s
+    at most; a dropped line and a stopping zone report first), when all of it goes out and the
+    others are told why. The hub pays who is in the zone, on his way out of it or was in it last.
+    **A fight that does not count for him pays him nothing**: the drop is shared among those whose
+    turn the Warden's stage is. The Hall's spoils stay on its pass.
+  - **Nothing stands up while raiders are inside**: the dungeon's creatures have no return of their
+    own (`respawn_s = 0`) and nothing is called back. A room that WON is whole again as before (the
+    party out for 5 s, 15 s of quiet with nobody of the fight in it, 15 minutes); who falls gets up
+    at the entry and walks back through the doors that stand open.
+  - **Who is behind his party** walks through the open door all the same, is told as a later
+    room's fight begins that it will not count for him and pays him nothing, and makes his stage up
+    in another raid: the books' order stands, so after the first room he misses nothing later is
+    his in that raid. Three things keep that rare (the director, on the measure below): beside
+    somebody of his party who has the stage already **one act that told makes it his** (`beside` in
+    `trials.toml`; not the Warden's, whose pass opens the rite); **every lent squad of the party
+    holds the line for him** while he stands in the room or on the stair down to it and has not
+    taken part (COMPANIONS.md 9.2); and **a door waits once for a mate who is not at it** ("Ana is
+    not at the door. Press again to go on without them.").
+    Measured (offline, the real dungeon with its doors, the eight new bodies with the lent squad,
+    leaders without orders, a pass counted in its turn alone; the door's scene puts the party at
+    the sill; `own_part_of_a_starter_beside_three_recruits`, `logs/DNG-0/raid-measure/`). All four
+    stages his in ONE raid, of the raids in which all four rooms were won, on main's measure
+    without doors and with nothing called back / as built:
+
+    | The newcomer | Beside | Main's measure | As built |
+    |---|---|---|---|
+    | fights at once | his lent squad | 126 of 127 | 128 of 128 |
+    | fights at once | a second new Soldier | 94 of 96 | 87 of 96 |
+    | fights at once | the preset `blade` | 110 of 128 | 116 of 123 |
+    | fights at once | the preset `frostweaver` | 89 of 96 | 83 of 92 |
+    | looks on 3 s a room | `blade` | 60 of 90 | 79 of 93 |
+    | looks on 8 s a room | `blade` | 39 of 90 | 64 of 91 |
+    | an Elder who only heals | `blade` | 9 of 20 | 22 of 23 |
+    | a Soldier, a Veteran who only guard | `blade` | 16 of 47 | 33 of 47 |
+
+    What is left is the Antechamber (6 of blade's 7 short raids, 13 of 14 at 3 s): its fight is 5 to
+    12 s, the venomers stand on a gallery, and beside somebody quick it is over before a newcomer
+    has landed a blow. Two newcomers together fare worse than on main's measure (87 against 94 of
+    96: the Gate, the Hall and the Antechamber three each); not taken apart yet.
+  - Rejected: calling a room back once for who missed it (the owner's "no standing up"); a pass
+    written early that counts later; the books' order relaxed inside a raid; a door before the Gate
+    (no guard, so no chest and no key to teach with); the Gate's portcullis as a door (it stands
+    inside one room).
+  - Not built with this: the dungeon made new when it is empty, and the three minutes after the
+    Warden (the next package; `raid.toml` has their numbers); the scenes at a chest and a door.
 - **In order** (decided 2026-12-24 on the owner's word; it replaces "the passes are free of
   order", decided that morning). The owner, after playing main 7222bbe: "The dungeon can be dashed
   through to the warden, especially when some other NPCs are dead upon entering, it unlocks

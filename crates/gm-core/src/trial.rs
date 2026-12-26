@@ -38,6 +38,11 @@ pub struct TrialDef {
     pub own: u16,
     /// Or so many of its own acts that told: any one of the kinds.
     pub acts: Acts,
+    /// The same for one who fights it beside somebody of his party who has the stage
+    /// already (START.md 5, "Doors": who is behind his party): the fight beside a veteran
+    /// is too short for a measure that was set for a squad that waits. All 0: not asked
+    /// (the Warden's: his pass opens the rite).
+    pub beside: Acts,
     /// The pass waits while the candidate carries what only a shrine takes off (START.md 5,
     /// the Antechamber: `Standing::venom`): the part and a clean body make it his.
     pub wash: bool,
@@ -169,6 +174,9 @@ pub struct Standing {
     pub washed: bool,
     /// It is on it now (the zone's to say, not the ledger's).
     pub venom: bool,
+    /// Somebody of its party who fought beside it has this stage already (the zone's to
+    /// say): `TrialDef::beside` is what is asked of it then.
+    pub beside: bool,
 }
 
 impl core::fmt::Display for Standing {
@@ -296,7 +304,8 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
         });
     }
     let (own, acts) = def.asks(s.humans);
-    if own > 0 && s.own < own as u32 && !s.last_blow && !acts.done(&s.acts) {
+    let helped = s.beside && def.beside.done(&s.acts);
+    if own > 0 && s.own < own as u32 && !s.last_blow && !acts.done(&s.acts) && !helped {
         return Err(Failure::OwnShare {
             have: s.own,
             need: own as u32,

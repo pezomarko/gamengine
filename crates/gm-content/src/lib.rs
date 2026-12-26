@@ -846,6 +846,9 @@ struct TrialToml {
     /// Or so many of its own acts that told in it, of any one kind; 0: no number will do.
     #[serde(default)]
     acts: ActsToml,
+    /// The same beside one of the party who has the stage already; none: not asked.
+    #[serde(default)]
+    beside: ActsToml,
     /// For how many seconds a lent squad holds back for a commander who has not taken part
     /// (START.md 5); 0: it does not.
     #[serde(default)]
@@ -1588,6 +1591,11 @@ fn compile_trial(t: &TrialToml) -> Result<TrialDef, ContentError> {
             struck: t.acts.struck,
             guarded: t.acts.guarded,
             mended: t.acts.mended,
+        },
+        beside: gm_core::trial::Acts {
+            struck: t.beside.struck,
+            guarded: t.beside.guarded,
+            mended: t.beside.mended,
         },
         wash: t.wash,
         rest_s: t.rest_s,

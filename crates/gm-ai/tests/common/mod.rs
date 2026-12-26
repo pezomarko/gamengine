@@ -132,6 +132,10 @@ pub struct Setup<'a> {
     pub late_ms: u32,
 }
 
+/// How long a raider that was told "your mate is not at the door" waits for him before it
+/// presses again and goes on without him (`gm_ai::raider::DOOR_AGAIN_MS`, a little under it).
+const DOOR_AGAIN_S: f32 = 7.5;
+
 /// A second human: its build, its squad, and whether it is of the first one's party.
 #[derive(Clone, Copy)]
 pub struct Ally<'a> {
@@ -299,7 +303,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         solids: &open,
     };
     let world: &dyn CollisionWorld = &ways;
-    let (mut pressed, mut won): (Vec<usize>, Vec<String>) = (Vec::new(), Vec::new());
+    let (mut pressed, mut won): (Vec<(EntityId, usize)>, Vec<String>) = (Vec::new(), Vec::new());
+    // Who pressed first at which door while a mate was elsewhere, and when (the zone's one
+    // wait at a door, `zone/fixtures.rs`; a bot presses again when its mate is in the room,
+    // or after `DOOR_AGAIN_S`).
+    let mut waited: Vec<(EntityId, usize, f32)> = Vec::new();
     let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
     // The measure of the holding rule tries other windows (COMPANIONS.md 11).
     let ms = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
@@ -314,12 +322,9 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     if worn.is_some() || both_new {
         director.set_passed(commander, &passed);
     }
-    // And with it the order. Not of two people: one who has missed a room goes back for it, which
-    // is a mind of the bots' (gm-bot `raid.rs`) and not of this harness.
-    let ordered = worn.is_some() && !both_new;
-    if ordered {
-        set_order(&mut director, &mut zone, &rooms, commander, &passed);
-    }
+    // (No room is shut to one body and nothing is called back, as in the zone of a map
+    // with doors: START.md 5, "Doors". A pass counts in its turn alone, as the hub writes
+    // it: below.)
     for (i, name) in squad.iter().enumerate() {
         let id = director.add_companion(
             &mut zone,
@@ -401,6 +406,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         raider.fights = setup.fights || setup.manner != gm_ai::Manner::Leads;
         raider.stands = setup.stands;
         raider.split = setup.split;
+        raider.silent = setup.silent;
         if ally.new {
             raider.shrines = setup.shrines.clone();
             director.set_passed(second, &passed);
@@ -469,7 +475,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                             println!("[{now:6.1}s] {leader} washes: took {took}, waited {waited}");
                         }
                     }
-                    Some(Request::Use(fixture)) => pressed.push(fixture),
+                    Some(Request::Use(fixture)) => pressed.push((leader, fixture)),
                     None => {}
                 }
                 input
@@ -614,7 +620,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                             now_passed = true;
                         }
                         // A stage passed opens its cell, as the hub's reading would.
+                        // (The books' order: a stage won before the one before it is refused.)
+                        let stage = pack.stages.iter().position(|s| s.trial == key);
+                        let early = stage.is_some_and(|i| pack.shut_by(i, &passed).is_some());
                         if verdict.is_ok()
+                            && !early
                             && let Some(worn) = &worn
                             && !passed.contains(&key)
                         {
@@ -651,9 +661,6 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         }
         if now_passed {
             director.set_passed(commander, &passed);
-            if ordered {
-                set_order(&mut director, &mut zone, &rooms, commander, &passed);
-            }
             if both_new {
                 director.set_passed(leaders[1].0, &also_passed);
             }
@@ -707,12 +714,40 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 doors.set(chest, chest::READY, Motion::NONE, zone.tick);
             }
         }
-        for fixture in pressed.drain(..) {
+        for (by, fixture) in pressed.drain(..) {
             let ready = match doors.is(fixture) {
                 Some(FixtureIs::Chest) => doors.state(fixture) == Some(chest::READY),
                 Some(FixtureIs::Door) => doors.key_held(fixture, zone.tick),
                 None => false,
             };
+            // A door waits once for a mate of the presser's party who is alive and not in
+            // its room.
+            let room = rooms
+                .iter()
+                .find(|r| r.place == doors.placed()[fixture].room);
+            let inside = |id: EntityId| {
+                let at = zone.player(id).map(|p| p.mover.mv.origin);
+                at.zip(room)
+                    .is_none_or(|(at, r)| r.boxes.iter().any(|b| b.contains(at)))
+            };
+            let party = zone.player(by).map(|p| p.party);
+            let away = leaders.iter().any(|(mate, _)| {
+                let body = zone.player(*mate).filter(|p| p.alive);
+                *mate != by && body.is_some_and(|p| Some(p.party) == party) && !inside(*mate)
+            });
+            if ready && away && doors.is(fixture) == Some(FixtureIs::Door) {
+                let first = waited
+                    .iter()
+                    .find(|(who, at, _)| (*who, *at) == (by, fixture));
+                match first {
+                    None => {
+                        waited.push((by, fixture, now));
+                        continue;
+                    }
+                    Some((_, _, since)) if now - since < DOOR_AGAIN_S => continue,
+                    Some(_) => {}
+                }
+            }
             let (Some(is), true) = (doors.is(fixture), ready) else {
                 continue;
             };
@@ -724,6 +759,37 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             });
             doors.set(fixture, is.open(), motion, zone.tick);
             out.opened.push((doors.placed()[fixture].key.clone(), now));
+            // The door's scene (docs/SCENES.md): the presser's party, those of it who are
+            // alive and in the door's room, and the squads they command, are put before the
+            // sill, the people in a row and each one's squad behind him. So the next room's
+            // fight begins for all of them together.
+            if is == FixtureIs::Door {
+                let cast: Vec<EntityId> = leaders
+                    .iter()
+                    .map(|(id, _)| *id)
+                    .filter(|id| {
+                        let body = zone.player(*id).filter(|p| p.alive);
+                        body.is_some_and(|p| Some(p.party) == party) && inside(*id)
+                    })
+                    .collect();
+                let (door, up) = (&doors.placed()[fixture], Vec3::Z * 24.0);
+                for (row, id) in cast.iter().enumerate() {
+                    let aside = (row as f32 - (cast.len() as f32 - 1.0) * 0.5) * 48.0;
+                    zone.put_at(
+                        *id,
+                        door.to_map(Vec3::new(-48.0, aside, 0.0)) + up,
+                        door.yaw,
+                    );
+                    let squad: Vec<EntityId> = director.squad(*id).iter().map(|m| m.id).collect();
+                    for (behind, mate) in squad.into_iter().enumerate() {
+                        let back = -96.0 - 40.0 * behind as f32;
+                        let at = door.to_map(Vec3::new(back, aside, 0.0)) + up;
+                        if zone.player(mate).is_some_and(|p| p.alive) {
+                            zone.put_at(mate, at, door.yaw);
+                        }
+                    }
+                }
+            }
             if verbose {
                 println!("[{now:6.1}s] {} opens", doors.placed()[fixture].key);
             }

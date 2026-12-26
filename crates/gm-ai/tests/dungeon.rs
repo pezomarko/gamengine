@@ -273,6 +273,15 @@ fn own_part_of_a_starter_beside_three_recruits() {
                     "{line} | done {} resets {} deaths {}",
                     o.done, o.resets, o.party_deaths
                 );
+                // Every verdict, by whose it was (0 the measured one, 1 the one beside it).
+                for (human, key, ok, why) in &o.verdicts {
+                    let who = o.humans.iter().position(|h| h == human).unwrap_or(9);
+                    println!(
+                        "W {body} {how} {key} {seed} {who} {} {}",
+                        *ok as u8,
+                        why.replace(' ', "_")
+                    );
+                }
                 println!("C {body} {how} {seed} {:?}", o.courtesy);
                 // The run as a whole: seconds, resets, party deaths, whether it cleared.
                 println!(

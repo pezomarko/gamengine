@@ -10,6 +10,7 @@ use gm_ai::Navigator;
 use gm_bsp::{Bsp, Travel};
 use gm_core::build::ContentPack;
 use gm_core::collide::Aabb;
+use gm_core::fixture::{FixtureIs, Fixtures, chest};
 use gm_core::sim::Input;
 use gm_core::tick::Tick;
 use gm_core::trace::Hull;
@@ -63,8 +64,11 @@ pub struct Lure {
     /// Its fight, and the room of it.
     fight: String,
     room: Vec<Aabb>,
-    /// A place inside the room that is shut to it, by the map's mark for it.
+    /// A place inside the room that is shut to it, by the map's mark for it; beyond the
+    /// shut door, where the map has doors.
     ahead: Vec3,
+    /// What it runs up against: the room that is shut to it alone, or the shut door's wall.
+    line: Vec<Aabb>,
     door: Travel,
     first_seen: Vec<(EntityId, Vec3)>,
     pub report: LureReport,
@@ -72,12 +76,39 @@ pub struct Lure {
 
 impl Lure {
     /// `None` where the map gives it no fight to begin, no room that is shut, or no way out.
-    pub fn new(world: &Bsp, map: &str, pack: &ContentPack, raid: &mut Raid) -> Option<Lure> {
-        let fight = raid.order.needs()?.to_string();
-        let shut = raid.order.wards.first()?.0;
-        let within = |at: Vec3| (0..3).all(|i| shut.mins[i] <= at[i] && at[i] <= shut.maxs[i]);
-        let goals = world.goals().into_iter().map(|g| g.origin);
-        let ahead = goals.into_iter().find(|at| within(*at))?;
+    pub fn new(
+        world: &Bsp,
+        map: &str,
+        pack: &ContentPack,
+        raid: &mut Raid,
+        fixtures: &Fixtures,
+    ) -> Option<Lure> {
+        let (fight, shut, ahead) = match fixtures.is_empty() {
+            true => {
+                let fight = raid.order.needs()?.to_string();
+                let shut = raid.order.wards.first()?.0;
+                let within =
+                    |at: Vec3| (0..3).all(|i| shut.mins[i] <= at[i] && at[i] <= shut.maxs[i]);
+                let goals = world.goals().into_iter().map(|g| g.origin);
+                (fight, shut, goals.into_iter().find(|at| within(*at))?)
+            }
+            // A map with doors (START.md 5, "Doors"): its fight is the first room whose chest
+            // is still guarded, and its line the door that chest's key is for.
+            false => {
+                let guarded = |door: &usize| {
+                    let chest = fixtures.opened_by(*door);
+                    fixtures.is(*door) == Some(FixtureIs::Door)
+                        && chest.is_some_and(|c| fixtures.state(c) == Some(chest::GUARDED))
+                };
+                let door = (0..fixtures.len()).find(guarded)?;
+                let (placed, chest) = (&fixtures.placed()[door], fixtures.opened_by(door)?);
+                let [across, up] = pack.fixtures.get(placed.kind)?.opening;
+                let half = gm_core::fixture::DOOR_THICK * 0.5;
+                let wall = placed.boxed([-half, -across * 0.5, 0.0], [half, across * 0.5, up]);
+                let fight = fixtures.placed()[chest].encounter.clone();
+                (fight, wall, placed.to_map(Vec3::new(96.0, 0.0, 24.0)))
+            }
+        };
         let rooms = world.rooms(pack, map);
         let room = rooms.iter().find(|r| r.encounter == fight)?.boxes.clone();
         raid.turn_to(world, &fight);
@@ -88,6 +119,7 @@ impl Lure {
             navigator: Navigator::default(),
             room,
             ahead,
+            line: vec![shut],
             door: world.doors().into_iter().next()?,
             first_seen: Vec::new(),
             report: LureReport::default(),
@@ -119,7 +151,8 @@ impl Lure {
         let (tick, hz) = (client.tick, client.rate.hz());
         self.look(others, raid);
         let me = client.mover.mv.origin;
-        let held = client.nearest_ward().is_some_and(|(_, gap)| gap <= 1.5);
+        let own = Aabb::around(me, Hull::Player);
+        let held = self.line.iter().any(|wall| own.gap(wall) <= 1.5);
         let gone = |since: Option<Tick>, secs: u32| {
             since.is_some_and(|at| gm_core::sim::tick_delta(tick, at) >= (secs * hz) as i32)
         };
@@ -205,7 +238,8 @@ impl Lure {
                 }
                 _ => continue,
             }
-            let deep = raid.order.wards.iter().map(|(ward, _)| -there.gap(ward));
+            // (Beyond a door: past its wall, on the far side from its own room.)
+            let deep = self.line.iter().map(|wall| -there.gap(wall));
             self.report.over = deep.fold(self.report.over, f32::max);
         }
     }

@@ -262,6 +262,23 @@ struct Owed {
     clean: Option<Tick>,
 }
 
+/// The washes somebody who left still owed, by encounter (START.md 5, "Doors"): the raid
+/// keeps them for his return (`Director::owes_again`), or a dropped line between the
+/// Antechamber's fight and its shrine would cost him the raid.
+#[derive(Default)]
+pub struct OwedWash(Vec<(String, Owed)>);
+
+impl OwedWash {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// How near a fight's room one who still learns in it holds his party's squads: in it, or on
+/// the stair down to it (the dungeon's are 256 long). A mate at the campfire, or a room
+/// behind, holds nobody.
+const LEARNS_WITHIN: f32 = 320.0;
+
 /// A commander whose squad holds back in a fight that is on for him (`Director::held_back`).
 #[derive(Clone, Copy)]
 struct Hold {
@@ -396,6 +413,12 @@ pub struct Director {
     /// The trials each human has passed, as far as the zone knows its journey
     /// (`set_passed`).
     passed: BTreeMap<EntityId, Vec<String>>,
+    /// The fights somebody still learns in, by encounter and party (START.md 5, "Doors":
+    /// who is behind his party): a human whose journey lacks the encounter's stage stands in
+    /// its room and has not taken part yet. Every lent squad of that party holds the line
+    /// for him, not his own alone. And each commander's party, as last seen.
+    learners: Vec<(usize, u32)>,
+    parties_seen: BTreeMap<EntityId, u32>,
     pub events: Vec<DirectorEvent>,
     /// The gap and the sustain of holding a fight, in milliseconds
     /// (`gm_core::encounter::Rules`): the constants, but for the measure that set them.
@@ -486,6 +509,8 @@ impl Director {
             kills: 0,
             seed,
             passed: BTreeMap::new(),
+            learners: Vec::new(),
+            parties_seen: BTreeMap::new(),
             events: Vec::new(),
             hold_ms: (
                 gm_core::encounter::HOLD_GAP_MS,
@@ -787,12 +812,40 @@ impl Director {
     fn held_back(&self, enc: usize, commander: EntityId) -> bool {
         let e = &self.encounters[enc];
         let passed = self.passed.get(&commander);
-        match (&e.stage, passed) {
+        let own = match (&e.stage, passed) {
             (Some(stage), Some(passed)) => {
                 !passed.contains(stage) && !e.opened.contains(&commander)
             }
             _ => false,
+        };
+        // Or somebody of his party learns in this fight (`learns`).
+        let party = self.parties_seen.get(&commander);
+        own || party.is_some_and(|p| self.learners.contains(&(enc, *p)))
+    }
+
+    /// Who still learns in which fight, and whose party each commander is of, for this
+    /// tick (`held_back`): a human, alive and in person, whose journey the zone told and
+    /// lacks the encounter's stage, who stands in its room and has not taken part.
+    fn learns(&mut self, zone: &Zone) {
+        self.parties_seen = (self.squads.keys())
+            .filter_map(|c| Some((*c, zone.player(*c)?.party)))
+            .collect();
+        let mut learners = Vec::new();
+        for (enc, e) in self.encounters.iter().enumerate() {
+            let Some(stage) = e.stage.as_ref().filter(|_| e.room != 0) else {
+                continue;
+            };
+            for (human, passed) in &self.passed {
+                if !passed.contains(stage)
+                    && !e.opened.contains(human)
+                    && self.within(zone, *human, e.room, LEARNS_WITHIN)
+                    && let Some(p) = zone.player(*human)
+                {
+                    learners.push((enc, p.party));
+                }
+            }
         }
+        self.learners = learners;
     }
 
     /// Seconds until the creatures of a cleared encounter stand on their posts again;
@@ -887,7 +940,9 @@ impl Director {
     }
 
     /// A human left the zone: its squad goes with it and nothing waits for it any more.
-    pub fn human_left(&mut self, zone: &mut Zone, human: EntityId) {
+    /// What it still owed of a wash comes back to the caller.
+    pub fn human_left(&mut self, zone: &mut Zone, human: EntityId) -> OwedWash {
+        let mut kept = OwedWash::default();
         if let Some(members) = self.squads.remove(&human) {
             for m in members {
                 self.drop_member(zone, m.id);
@@ -898,7 +953,11 @@ impl Director {
             e.opened.retain(|h| *h != human);
             e.holds.retain(|h| h.commander != human);
             e.beaten_by.retain(|h| *h != human);
-            e.owed.retain(|o| o.human != human);
+            let (his, rest): (Vec<Owed>, Vec<Owed>) = std::mem::take(&mut e.owed)
+                .into_iter()
+                .partition(|o| o.human == human);
+            e.owed = rest;
+            kept.0.extend(his.into_iter().map(|o| (e.name.clone(), o)));
             if let Some(teacher) = &mut e.teacher {
                 teacher.forget(human);
             }
@@ -909,6 +968,21 @@ impl Director {
         }
         self.order_budget.remove(&human);
         self.forget_order(human);
+        kept
+    }
+
+    /// The body somebody came back in owes what the one he left in owed: the wash of a
+    /// fight he had won, with its standing. The venom is the zone's to put on him again.
+    pub fn owes_again(&mut self, human: EntityId, owed: OwedWash) {
+        for (encounter, o) in owed.0 {
+            if let Some(e) = self.encounters.iter_mut().find(|e| e.name == encounter) {
+                e.owed.push(Owed {
+                    human,
+                    clean: None,
+                    ..o
+                });
+            }
+        }
     }
 
     /// An order from `commander` for the squad slots in `slots` (COMPANIONS.md 5.3).
@@ -1039,6 +1113,7 @@ impl Director {
                 .refresh(zone, &|id| ids.get(&id).map(|&i| creatures[i].def));
         }
         self.teachers_before(zone);
+        self.learns(zone);
         let mut frames: Vec<(EntityId, gm_core::sim::Input)> = Vec::new();
         self.draw_lines(zone);
         let any_line = self.any_line();
@@ -2090,7 +2165,19 @@ impl Director {
                         })
                 })
             };
-            let parties = ledger.loot_parties(present, |human| zone.player(human).is_some());
+            // A fight that does not count for him pays him nothing (START.md 5, "Doors"):
+            // with doors a friend who is behind walks to the Warden through rooms he has
+            // not won, and the books will refuse him the stage. The drop is shared among
+            // those of the ledger whose turn this stage is, by the journey the zone told;
+            // one nothing was told of (a zone without a hub) is asked nothing.
+            let stage = self.encounters[enc].stage.as_ref();
+            let at = stage.and_then(|key| zone.content.stages.iter().position(|s| &s.trial == key));
+            let in_turn = |human: EntityId| match (at, self.passed.get(&human)) {
+                (Some(at), Some(passed)) => zone.content.shut_by(at, passed).is_none(),
+                _ => true,
+            };
+            let here = |human: EntityId| zone.player(human).is_some() && in_turn(human);
+            let parties = ledger.loot_parties(present, here);
             let split = loot::split(l.components as u32, &parties);
             let mut grants: Vec<LootGrant> = Vec::new();
             let mut next = [0usize; 2];
@@ -2165,6 +2252,15 @@ impl Director {
                 let his = self.passed.get(&human);
                 let learned = his.is_some_and(|p| p.contains(&trial.key));
                 standing.venom = !learned && carries_venom(zone, human);
+                // Beside somebody of his party who has this stage already (START.md 5,
+                // "Doors"): what is asked of him then is the trial's `beside`.
+                let party = zone.player(human).map(|p| p.party);
+                let has_it = |mate: &EntityId| {
+                    *mate != human
+                        && zone.player(*mate).map(|p| p.party) == party
+                        && self.passed.get(mate).is_none_or(|p| p.contains(&trial.key))
+                };
+                standing.beside = his.is_some() && !learned && humans.iter().any(has_it);
                 let (verdict, side) = (judge(trial, &standing), ledger.side(human));
                 // All but the wash: its verdict waits for that (START.md 5).
                 if owes_the_wash(trial, &standing) && !spoiled {

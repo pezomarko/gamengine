@@ -319,7 +319,7 @@ impl Director {
     }
 
     /// Whether a human, alive and in person, is in a room, or no further from it than `off`.
-    fn within(&self, zone: &Zone, human: EntityId, room: u32, off: f32) -> bool {
+    pub(super) fn within(&self, zone: &Zone, human: EntityId, room: u32, off: f32) -> bool {
         present(zone, human).is_some_and(|p| {
             let own = p.aabb();
             let rooms = self.in_order.rooms.iter().enumerate();

@@ -324,7 +324,8 @@ impl Run {
             });
         }
         self.sessions.insert(id, session);
-        // Before its first snapshot (it is said to the sessions, so not before it is one).
+        // The states of the map's doors and chests (START.md 5, "Doors"), before the body's
+        // first step: its prediction walks against the same walls as the zone's mover.
         self.tell_fixtures(id);
     }
 
