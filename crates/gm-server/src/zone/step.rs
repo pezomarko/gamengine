@@ -39,6 +39,7 @@ impl Run {
         self.practice_marks(&events);
         self.note_fights(&events);
         self.direct(&events);
+        self.scenes_step(&events);
         self.outcomes(events);
         self.snapshots();
         self.record(recorded);

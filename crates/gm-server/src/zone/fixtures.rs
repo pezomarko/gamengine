@@ -232,7 +232,7 @@ impl Run {
     pub(super) fn on_use(&mut self, id: EntityId, fixture: u8) {
         let fixture = fixture as usize;
         match self.may_use(id, fixture) {
-            Ok(()) => self.open_fixture(fixture),
+            Ok(()) => self.open_fixture(fixture, id),
             Err(why) => {
                 if let (Some(s), false) = (self.sessions.get(&id), why.is_empty()) {
                     zone_line(s, why);
@@ -326,10 +326,18 @@ impl Run {
     /// motion, and a chest gives what it holds. (Where the kind's press names a scene of
     /// the pack, the scenes' runner is asked here instead, sets the state at its beat and
     /// calls the giving: docs/SCENES.md 7.)
-    fn open_fixture(&mut self, fixture: usize) {
+    fn open_fixture(&mut self, fixture: usize, by: EntityId) {
         let Some(is) = self.fixed.all.is(fixture) else {
             return;
         };
+        if let Some(ask) = self.scene_at(fixture, by) {
+            // The scene sets the state at its beat and gives at its gift, each once,
+            // whatever ends it; refused, nothing has happened and he reads why.
+            if let (Err(why), Some(s)) = (self.scene_begin(ask), self.sessions.get(&by)) {
+                zone_line(s, why);
+            }
+            return;
+        }
         let kind = self
             .pack
             .fixtures
@@ -346,6 +354,61 @@ impl Run {
         if self.fixture_set(fixture, is.open(), motion) && is == FixtureIs::Chest {
             self.settle_chest(fixture, None);
         }
+    }
+
+    /// The scene `E` starts at a fixture in the state it is in, if its kind names one and
+    /// the pack has that row: about the fixture, in its frame and room, with the words and
+    /// the thing the row shows (a chest's: the name and the model of the key it holds; a
+    /// door's: the place beyond it, and its key), the set of marks the map names for a
+    /// place with little room, and for a chest the giving of what it holds.
+    fn scene_at(&self, fixture: usize, by: EntityId) -> Option<scenes::SceneAsk> {
+        let (all, placed) = (&self.fixed.all, &self.fixed.all.placed()[fixture]);
+        let kind = self.pack.fixtures.get(placed.kind)?;
+        let press = &kind.states.get(all.state(fixture)? as usize)?.press;
+        if press.is_empty() || !self.pack.scenes.iter().any(|s| &s.key == press) {
+            return None;
+        }
+        let chest = kind.is == FixtureIs::Chest;
+        // The door this is about: itself, or the one a chest's key is for.
+        let door = match chest {
+            true => placed.opens,
+            false => Some(fixture),
+        };
+        let door = door.map(|d| &all.placed()[d]);
+        let key_model = door.and_then(|d| self.pack.fixtures.get(d.kind));
+        let key_model = key_model
+            .map(|k| k.key_model.clone())
+            .filter(|m| !m.is_empty());
+        let word = door.map(|d| match chest {
+            true => said::key(&d.key).to_string(),
+            false => said::beyond(&d.key).to_string(),
+        });
+        let marks = self
+            .world
+            .fixtures
+            .get(fixture)
+            .map(|post| post.marks.clone());
+        let gift: Option<scenes::Gift> = chest.then(|| {
+            let give: scenes::Gift = Box::new(move |run: &mut Run, _: &scenes::Given| {
+                run.settle_chest(fixture, None);
+            });
+            give
+        });
+        Some(scenes::SceneAsk {
+            scene: press.clone(),
+            anchor: scenes::Anchor::Fixture {
+                index: fixture as u8,
+                frame: gm_core::scene::Frame::new(placed.origin, placed.yaw, placed.scale),
+                room: placed.room.clone(),
+                points: kind.points.clone(),
+            },
+            trigger: by,
+            words: word.into_iter().collect(),
+            thing: key_model,
+            ink: None,
+            set: marks.filter(|m| !m.is_empty()),
+            gift,
+        })
     }
 
     /// `DirectorEvent::Loot` of an encounter a chest guards: the chest holds it. `Err`

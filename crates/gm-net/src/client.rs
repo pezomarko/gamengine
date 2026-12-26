@@ -101,11 +101,19 @@ impl Track {
     fn place(&self, t: f64) -> Option<Vec3> {
         let at = |s: &EntityState| Vec3::from(quant::dequantize_pos3(s.pos));
         match self.around(t) {
+            // (A body the zone put somewhere else is there at once, not on its way there.)
+            (Some((_, a)), Some((_, b))) if put_between(a, b) => Some(at(a)),
             (Some((ta, a)), Some((tb, b))) => Some(at(a).lerp(at(b), share(*ta, *tb, t))),
             (Some((_, s)), None) | (None, Some((_, s))) => Some(at(s)),
             (None, None) => None,
         }
     }
+}
+
+/// Whether the zone put the body somewhere else between two of its records (docs/SCENES.md
+/// 4.4): the bit is a parity, so a record its distance band left out loses nothing.
+fn put_between(a: &EntityState, b: &EntityState) -> bool {
+    (a.flags ^ b.flags) & flags::PLACED != 0
 }
 
 /// How far `t` is from tick `a` to tick `b`, 0 to 1.
@@ -238,6 +246,10 @@ pub struct ClientState {
     fixtures: Fixtures,
     /// The yaw the zone last put the own body down with, until it is taken.
     placed_yaw: Option<f32>,
+    /// A scene holds the own body (docs/SCENES.md 4.4): the zone consumes its frames and
+    /// runs none, so the prediction runs none, and the frames sent are neutral and carry
+    /// the facing the zone gave the body.
+    held: bool,
     /// Server tick until which corrections count as explained by a hit, death or respawn.
     explained_until: u32,
     /// Actions the local prediction produced this tick (for cosmetic previews).
@@ -281,6 +293,7 @@ impl ClientState {
             wards: Vec::new(),
             fixtures: Fixtures::default(),
             placed_yaw: None,
+            held: false,
             explained_until: 0,
             actions: Vec::new(),
         }
@@ -296,6 +309,17 @@ impl ClientState {
     /// frame was sent before the first snapshot.
     pub fn take_placed_yaw(&mut self) -> Option<f32> {
         self.placed_yaw.take()
+    }
+
+    /// A scene holds the own body, or has let it go: said by whoever reads the zone's
+    /// `Scene` and `SceneEnd`; the own record's `STAGED` says it too, a snapshot later.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+    }
+
+    /// Whether a scene holds the own body.
+    pub fn held(&self) -> bool {
+        self.held
     }
 
     /// The own squad as the zone last told it: the zone lets a commander and its companions
@@ -399,6 +423,18 @@ impl ClientState {
     /// Prediction runs on the **dequantized wire input**, exactly what the server will run
     /// (PROTOCOL.md 2); predicting with the raw float yaw drifts about a unit every few seconds.
     pub fn local_tick(&mut self, world: &dyn CollisionWorld, input: Input) -> InputDatagram {
+        // Held by a scene: whatever is pressed, the frame is neutral and looks the way the
+        // zone turned the body, so that the first frames the zone runs again after the
+        // scene (those sent before its end was known) move and turn nothing.
+        let input = if self.held {
+            Input {
+                yaw: self.mover.yaw,
+                pitch: self.mover.pitch,
+                ..Input::default()
+            }
+        } else {
+            input
+        };
         let frame = InputFrame::from_sim(&input);
         let input = frame.to_sim();
         self.tick = self.tick.wrapping_add(1);
@@ -421,7 +457,9 @@ impl ClientState {
             wards: &self.wards,
         };
         self.actions.clear();
-        if self.own_alive || !self.synced {
+        if self.held {
+            self.mover.buttons_prev = input.buttons;
+        } else if self.own_alive || !self.synced {
             let nearby = self.latest_nearby();
             step_mover(
                 &composite,
@@ -612,6 +650,23 @@ impl ClientState {
         if respawned || !self.synced {
             self.placed_yaw = Some(quant::wire_to_yaw(own.yaw));
         }
+        // A scene's (docs/SCENES.md 4.4): the own record says whether the zone holds the
+        // body. Held, its place and its facing are the zone's (told as a placed yaw each
+        // time the zone turns it), and what the prediction had run of its own frames
+        // since the zone's call comes back as a correction that is explained.
+        let staged = own.flags & flags::STAGED != 0;
+        if staged || self.held {
+            self.explained_until = server_tick.wrapping_add(8);
+        }
+        if staged {
+            let yaw = quant::wire_to_yaw(own.yaw);
+            if !self.held || (yaw - self.mover.yaw).abs() > 0.2 {
+                self.placed_yaw = Some(yaw);
+            }
+            self.mover.yaw = yaw;
+            self.mover.pitch = quant::wire_to_pitch(own.pitch);
+        }
+        self.held = staged;
         // A hit (knockback), a death or a status the server put on us (a parry's stagger, a
         // freeze) lands on a server tick; the frame whose comparison reveals it may only run a
         // few ticks later (dejitter reserve, starvation), so the explanation stays valid for a
@@ -727,8 +782,13 @@ impl ClientState {
                     last_input_tick
                 };
             }
-            // Seated or not: the server's word (SKILLS.md 2).
-            let seated = gm_core::sim::anim::sits(own.anim);
+            // Seated or not: the server's word (SKILLS.md 2). A stance a scene gives a held
+            // body is a picture: it seats nobody.
+            let seated = gm_core::sim::anim::sits(own.anim) && !staged;
+            if staged {
+                m.yaw = quant::wire_to_yaw(own.yaw);
+                m.pitch = quant::wire_to_pitch(own.pitch);
+            }
             if seated != m.seated() {
                 m.seat = if seated {
                     gm_core::sim::Seat::Down(last_input_tick)
@@ -898,6 +958,11 @@ impl ClientState {
         let mut sink = Vec::new();
         for j in from..self.ring.len() {
             let (tick, input, _) = self.ring[j];
+            // Held by a scene: the zone runs none of these frames.
+            if self.held {
+                self.ring[j].2 = m;
+                continue;
+            }
             let shut = self.fixtures.solids_at(self.zone_tick_of(tick));
             let composite = Composite {
                 world: &FixtureWorld {
@@ -975,10 +1040,15 @@ impl ClientState {
             let mut vel = Vec3::ZERO;
             let (pos, yaw, pitch, state) = match (a, b) {
                 (Some(&(ta, sa)), Some(&(tb, sb))) => {
-                    let alpha = share(ta, tb, t);
+                    // A body that was put stands where it stood until the shown tick is
+                    // at the put, and is there from then on: no glide, and no speed.
+                    let put = put_between(&sa, &sb);
+                    let alpha = if put { 0.0 } else { share(ta, tb, t) };
                     let pa = Vec3::from(quant::dequantize_pos3(sa.pos));
                     let pb = Vec3::from(quant::dequantize_pos3(sb.pos));
-                    vel = (pb - pa) / ((tb as f32 - ta as f32).max(1.0) * self.rate.dt());
+                    if !put {
+                        vel = (pb - pa) / ((tb as f32 - ta as f32).max(1.0) * self.rate.dt());
+                    }
                     (
                         pa.lerp(pb, alpha),
                         lerp_angle(
@@ -1532,6 +1602,137 @@ mod tests {
             let flown = 360.0 + (t - 101.0) * 60.0;
             assert!((x - flown).abs() < 1.0, "at {t}: {x}, not {flown}");
         }
+    }
+
+    /// A body the zone put 300 units away (docs/SCENES.md 4.4). Without the bit it is drawn
+    /// half way there between its two records; with the bit flipped it stands where it
+    /// stood until the shown tick is at the put, and is there from then on.
+    #[test]
+    fn a_body_the_zone_put_is_not_glided() {
+        let world = BoxWorld::floor();
+        for flip in [false, true] {
+            let mut c = client(1);
+            let mk = |tick: u32, x: f32, placed: bool| {
+                let mut other = own_state(Vec3::new(x, 0.0, 24.0), Vec3::ZERO, true, true);
+                other.id = 2;
+                other.vel = None;
+                other.health = None;
+                if placed {
+                    other.flags |= flags::PLACED;
+                }
+                snap(
+                    tick,
+                    0,
+                    0,
+                    vec![own_state(Vec3::ZERO, Vec3::ZERO, true, true), other],
+                )
+            };
+            for t in 100..110 {
+                c.on_snapshot(&world, &mk(t, 100.0, false).encode(None))
+                    .unwrap();
+            }
+            for t in 110..112 {
+                c.on_snapshot(&world, &mk(t, 400.0, flip).encode(None))
+                    .unwrap();
+            }
+            let at = |t: f64| c.others_at(t).iter().find(|e| e.id == 2).unwrap().pos.x;
+            if flip {
+                assert!((at(109.5) - 100.0).abs() < 0.1 && (at(109.9) - 100.0).abs() < 0.1);
+                assert_eq!(c.others_at(109.5)[0].vel, Vec3::ZERO);
+            } else {
+                assert!((at(109.5) - 250.0).abs() < 1.0, "it glides: {}", at(109.5));
+            }
+            assert!((at(110.0) - 400.0).abs() < 0.1 && (at(110.5) - 400.0).abs() < 0.1);
+        }
+    }
+
+    /// A scene holds the own body (docs/SCENES.md 4.4): the zone's record says so. Held,
+    /// the prediction runs no frame whatever is pressed, the frames sent are neutral and
+    /// look the way the zone turned the body, the stance it is shown in seats nobody, and
+    /// the jump to its mark is no unexplained correction. Let go, it walks again.
+    #[test]
+    fn a_held_body_runs_no_frame_and_sends_neutral_ones() {
+        let world = BoxWorld::floor();
+        let mut c = client(1);
+        let rest = Vec3::new(0.0, 0.0, 24.0);
+        let own = |pos: Vec3, staged: bool, yaw: f32| {
+            let mut e = own_state(pos, Vec3::ZERO, true, true);
+            if staged {
+                e.flags |= flags::STAGED | flags::PLACED;
+                e.anim = gm_core::sim::anim::KNEEL;
+            }
+            e.yaw = quant::yaw_to_wire(yaw);
+            e.pitch = quant::pitch_to_wire(0.0);
+            e
+        };
+        c.on_snapshot(
+            &world,
+            &snap(10, 0, 0, vec![own(rest, false, 0.0)]).encode(None),
+        )
+        .unwrap();
+        let walk = Input {
+            forward: 1.0,
+            yaw: 0.0,
+            buttons: buttons::PRIMARY,
+            ..Input::default()
+        };
+        for _ in 0..8 {
+            c.local_tick(&world, walk);
+        }
+        assert!(c.mover.mv.origin.x > 10.0, "he walks");
+        let _ = c.take_placed_yaw();
+        // The zone held him at his frame 4 and put him on a mark, facing 90.
+        let mark = Vec3::new(300.0, 120.0, 24.0);
+        c.on_snapshot(
+            &world,
+            &snap(20, 0, 4, vec![own(mark, true, 90.0)]).encode(None),
+        )
+        .unwrap();
+        assert!(c.held());
+        assert!(
+            (c.mover.mv.origin - mark).length() < 0.5,
+            "{:?}",
+            c.mover.mv.origin
+        );
+        assert_eq!(c.take_placed_yaw().map(f32::round), Some(90.0));
+        assert_eq!(c.stats.corrections_unexplained, 0);
+        assert!(!c.mover.seated(), "a scene's kneel is a picture");
+        let sent = c.local_tick(&world, walk);
+        let last = sent.frames().last().unwrap().1.to_sim();
+        assert_eq!((last.buttons, last.forward, last.side), (0, 0.0, 0.0));
+        assert!((last.yaw - 90.0).abs() < 0.2 && last.pitch.abs() < 0.2);
+        for _ in 0..8 {
+            c.local_tick(&world, walk);
+        }
+        assert!(
+            (c.mover.mv.origin - mark).length() < 0.5,
+            "held: no frame is run"
+        );
+        assert!(c.actions.is_empty());
+        // The scene turns him; that is told once. Then it lets him go.
+        let acked = c.tick;
+        c.on_snapshot(
+            &world,
+            &snap(30, 0, acked, vec![own(mark, true, 180.0)]).encode(None),
+        )
+        .unwrap();
+        assert_eq!(c.take_placed_yaw().map(f32::round), Some(180.0));
+        c.on_snapshot(
+            &world,
+            &snap(31, 0, acked, vec![own(mark, true, 180.0)]).encode(None),
+        )
+        .unwrap();
+        assert_eq!(c.take_placed_yaw(), None);
+        let mut free = own(mark, false, 180.0);
+        free.flags |= flags::PLACED;
+        c.on_snapshot(&world, &snap(40, 0, acked, vec![free]).encode(None))
+            .unwrap();
+        assert!(!c.held());
+        for _ in 0..8 {
+            c.local_tick(&world, walk);
+        }
+        assert!((c.mover.mv.origin - mark).length() > 10.0, "he walks again");
+        assert_eq!(c.stats.corrections_unexplained, 0);
     }
 
     #[test]

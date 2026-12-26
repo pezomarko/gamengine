@@ -20,7 +20,7 @@ mod rules;
 #[cfg(test)]
 mod tests;
 
-pub use eye::{Eye, LEAST, back_yaw, stand};
+pub use eye::{Eye, LEAST, stand};
 pub use rules::faults;
 
 /// The players a scene seats at most (a party's size, `gm-hub`'s `PARTY_MAX`), and the
@@ -34,8 +34,13 @@ pub const MAX_LASTS: f32 = 12.0;
 /// Two places of one set are at least this far apart along one of the frame's two axes:
 /// a body's box is this wide, and boxes that touch do not stand in each other.
 pub const APART: f32 = 32.0;
-/// A place somebody else stands on is moved by this much at most.
-pub const STEP: f32 = 48.0;
+/// A mark is on the anchor's floor or within this much of it: no ledge, no stair.
+pub const FLOOR: f32 = 24.0;
+/// A body that kept its own place is not drawn for the watchers within this far of the
+/// anchor.
+pub const KEPT_NEAR: f32 = 150.0;
+/// The mark of a seat whose body kept its own place: no mark was left for it.
+pub const NO_MARK: u8 = u8::MAX;
 /// The most beats, points and named sets a row holds.
 pub const MAX_BEATS: usize = 48;
 pub const MAX_POINTS: usize = 8;
@@ -305,7 +310,14 @@ pub struct Shot {
     /// `behind`, and the height over the anchor's floor.
     pub stands: Vec<[f32; 2]>,
     pub look: Place,
+    /// What a stand must see beside the body it stands behind.
+    pub see: Vec<Place>,
+    /// The body it stands behind: the eye must see him, and nobody stands in its line
+    /// to his head.
     pub behind: Role,
+    /// The way a stand's turn is counted from, as seen from the look point: degrees
+    /// from the frame's +X (0: before a chest; 180: behind a party at a door).
+    pub back: f32,
     /// How far off the look point, and the share of that left at the end.
     pub off: f32,
     pub draw: f32,
@@ -327,8 +339,9 @@ pub struct Thing {
     pub secs: f32,
     /// How high over the straight line, in the middle of the way.
     pub arc: f32,
-    /// Degrees its +X is raised from level.
-    pub up: f32,
+    /// Degrees its +X is raised from level, at the beat's start and at its end (90: a key
+    /// upright, the bit down).
+    pub up: [f32; 2],
     /// Degrees a second about the world's up, and degrees about its own +X over the beat.
     pub spin: f32,
     pub roll: f32,
@@ -608,34 +621,39 @@ pub enum Ending {
     Empty,
 }
 
-/// Who of a cast stands where: `players` are the trigger first, then the others in the
-/// party's order, each with his companions in his squad's order (none where the row's
-/// squads stay). The marks go to the players, then to companions, the trigger's first,
-/// commander by commander; a companion no mark is left for stands on a squad place behind
-/// his commander's mark; a player no mark is left for is not seated (`None`).
+/// A body of a cast, what it is of it, and the mark and slot it is given: none for one who
+/// keeps his own place.
+pub type Seated = (EntityId, Part, Option<(u8, u8)>);
+
+/// Who of a cast stands where: `players` are the trigger first, then the others, each
+/// with his companions in his squad's order (none where the row's squads stay). The marks
+/// go to the players, then to companions, the trigger's first, commander by commander; a
+/// companion no mark is left for stands on a squad place behind his commander's mark.
+/// `free(mark, slot)` says whether a place can be stood on here and now (a mark in a wall
+/// at this anchor, a place a stranger stands on, are passed over). Whoever is left
+/// without a place is not seated (`None`): he keeps his own.
 pub fn seating(
     set: &MarkSet,
     players: &[(EntityId, Vec<EntityId>)],
-) -> Vec<(EntityId, Part, Option<(u8, u8)>)> {
-    let marks = set.marks.len();
+    free: &dyn Fn(u8, u8) -> bool,
+) -> Vec<Seated> {
+    let mut marks = (0..set.marks.len() as u8).filter(|m| free(*m, 0));
     let mut out = Vec::new();
+    let mut on: Vec<Option<u8>> = Vec::new();
     for (n, (id, _)) in players.iter().enumerate() {
         let part = if n == 0 { Part::Opener } else { Part::Player };
-        out.push((*id, part, (n < marks).then_some((n as u8, 0))));
+        let mark = marks.next();
+        on.push(mark);
+        out.push((*id, part, mark.map(|m| (m, 0))));
     }
-    let mut next = players.len();
+    let behind = set.squad.len().min(SQUAD) as u8;
     for (n, (_, squad)) in players.iter().enumerate() {
-        let mut behind = 0u8;
+        let mut places = (1..=behind).filter_map(|slot| {
+            let mark = on[n]?;
+            free(mark, slot).then_some((mark, slot))
+        });
         for id in squad {
-            let seat = if next < marks {
-                next += 1;
-                Some((next as u8 - 1, 0))
-            } else if n < marks && (behind as usize) < set.squad.len().min(SQUAD) {
-                behind += 1;
-                Some((n as u8, behind))
-            } else {
-                None
-            };
+            let seat = marks.next().map(|m| (m, 0)).or_else(|| places.next());
             out.push((*id, Part::Companion, seat));
         }
     }
@@ -814,17 +832,44 @@ impl SceneDef {
         dips.fold(lead.max(end), f32::max).clamp(0.0, 1.0)
     }
 
-    /// How far in the bars are, 0 to 1.
+    /// How far in the bars are, 0 to 1: they come from the staging on, while the dark
+    /// lifts (in the lead the dark comes down over the HUD's own picture).
     pub fn bars_in(&self, t: f32) -> f32 {
         if !self.bars {
             return 0.0;
         }
-        Ease::Smooth.at((t + self.lead) / self.bars_secs.max(0.01))
+        Ease::Smooth.at(t / self.bars_secs.max(0.01))
+    }
+
+    /// The eye of a shot here: the first of its stands that sees the scene (see
+    /// [`stand`]), or none. `bodies` are the middles of every living body the caller
+    /// knows of, the cast's and anybody else's; the one the shot stands behind is left
+    /// out of them here. `of` gives the anchor fixture's named points. One function for
+    /// the client's player, the bench and the map's check.
+    pub fn eye(
+        &self,
+        start: &Start,
+        shot: &Shot,
+        world: &dyn crate::trace::CollisionWorld,
+        bodies: &[Vec3],
+        of: &dyn Fn(&str) -> Option<[f32; 3]>,
+    ) -> Option<Eye> {
+        let look = self.place(start, &shot.look, of);
+        let behind = self.place(start, &Place::at(Spot::Body(shot.behind)), of);
+        let see: Vec<Vec3> = shot.see.iter().map(|p| self.place(start, p, of)).collect();
+        let others: Vec<Vec3> = bodies
+            .iter()
+            .copied()
+            .filter(|b| (*b - behind).length() > 1.0)
+            .collect();
+        let back = start.frame.yaw + shot.back;
+        let floor = start.frame.origin[2];
+        stand(world, shot, (look, behind, back), floor, &see, &others)
     }
 
     /// The shot that runs `t` seconds in, with its place in the row.
     pub fn shot_at(&self, t: f32) -> Option<(usize, f32, &Shot)> {
-        let shots = self
+        let mut shots = self
             .beats
             .iter()
             .enumerate()
@@ -832,6 +877,6 @@ impl SceneDef {
                 BeatKind::Shot(s) if b.at <= t.max(0.0) => Some((n, b.at, s)),
                 _ => None,
             });
-        shots.last()
+        shots.next_back()
     }
 }

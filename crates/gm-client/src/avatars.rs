@@ -7,9 +7,7 @@ use std::collections::{HashMap, HashSet};
 use glam::{Mat4, Vec3};
 use gm_bsp::Bsp;
 use gm_core::sim::anim;
-#[cfg(not(target_arch = "wasm32"))]
-use gm_core::trace::CollisionWorld;
-use gm_core::trace::Hull;
+use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::Status;
 use gm_model::Model;
 use gm_model::anim::{Act, Animator, Motion};
@@ -847,11 +845,12 @@ impl Avatars {
                 let held = slot.and_then(|s| characters.info(s));
                 held.map_or((Vec3::ZERO, Vec3::ZERO), |i| i.reach)
             };
-            let right = if body.sheathed
-                && let Some(ground) = &sits
-            {
+            // (A gunman's is never sheathed, a fighter's not for ten seconds: on the ground
+            // the hands are the pose's.)
+            let sheathed = body.sheathed || (sits.is_some() && track.rest.down());
+            let right = if sheathed && let Some(ground) = &sits {
                 rest::attach_back(&info.pivots, &skin, reach(body.prop), false, ground)
-            } else if body.sheathed {
+            } else if sheathed {
                 gm_model::pose::prop_attach_back(&info.pivots, &skin)
             } else {
                 gm_model::pose::prop_attach(&info.pivots, &skin)
@@ -861,12 +860,12 @@ impl Avatars {
             // focus (`flat`) stay on the arm, which hangs at the side out of a fight
             // (LOOK.md 6.7, 2026-12-24: flat on the back a shield was all the camera
             // behind a Soldier saw of him).
-            let left = if body.sheathed
+            let left = if sheathed
                 && !on_arm
                 && let Some(ground) = &sits
             {
                 rest::attach_back(&info.pivots, &skin, reach(body.off), true, ground)
-            } else if body.sheathed && !on_arm {
+            } else if sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
                 gm_model::pose::prop_attach_left(&info.pivots, &skin)

@@ -143,6 +143,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
         ContentCmd::Check { dir, built } => {
             let bundle = build(&dir)?;
             print_summary(&bundle);
+            crate::scenes::check_table(&dir)?;
             // The fixtures' kinds against their models and the maps that place them
             // (START.md 5, "Doors").
             let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT)?;

@@ -232,6 +232,11 @@ pub enum ClientEvent {
     Altar {
         id: EntityId,
     },
+    /// The player leaves the watching of a scene (docs/SCENES.md 4.6).
+    SceneLeave {
+        id: EntityId,
+        scene: u16,
+    },
     Bind {
         id: EntityId,
         item: Option<i64>,
@@ -928,6 +933,7 @@ impl Client {
                 }
                 asked(id, msg)
             }
+            FromClient::SceneLeave { id: scene } => ClientEvent::SceneLeave { id, scene },
             FromClient::Respec(build) => ClientEvent::Respec { id, build },
             FromClient::Gm(op) => ClientEvent::Gm { id, op },
             FromClient::Travel(zone) => ClientEvent::Travel { id, zone },

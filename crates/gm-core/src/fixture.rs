@@ -161,6 +161,9 @@ pub struct FixtureKind {
     pub parts: Vec<FixturePart>,
     /// By the state's number ([`FixtureIs::states`]).
     pub states: Vec<FixtureStateDef>,
+    /// The places a scene aims at (`keyhole`, `inside`), in the fixture's own frame with
+    /// everything shut.
+    pub points: Vec<(String, [f32; 3])>,
 }
 
 /// A raid's numbers on one map (START.md 5, "Doors": the dungeon made new, and the three
