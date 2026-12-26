@@ -247,7 +247,7 @@ const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--la
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav] [--sound-trace FILE.tsv]\n\
        gm-client --offline --headless --map PATH --scene KEY --scene-pack FILE [--scene-at X,Y,Z,YAW|altar|area:KEY[:YAW]] [--scene-cast N] [--scene-squads K] \
-[--scene-set NAME] [--scene-style fp] [--scene-hands touch] [--scene-leave SECS] [--scene-points NAME=X,Y,Z;..] [--scene-words A|B] [--scene-thing MODEL] [--scene-ink N] --film DIR [--film-step SECS] [--film-fps N]\n\
+[--scene-set NAME] [--scene-style fp] [--scene-hands touch] [--scene-leave SECS] [--scene-points NAME=X,Y,Z;..] [--scene-words A|B] [--scene-thing MODEL] [--scene-given R,G,B] [--scene-ink N] --film DIR [--film-step SECS] [--film-fps N]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
 [--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\

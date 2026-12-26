@@ -1014,7 +1014,7 @@ scripts/dev/scene.sh chest --rows my-draft.toml --map town --at area:square:90 -
 | `--style fp` | the watcher's own camera is the first person's (it shows where a shot finds no stand, and after he leaves); otherwise behind his body |
 | `--hands touch` | the way out as a phone draws it (a button), at a phone's scale |
 | `--leave SECS` | he leaves the watching so long after the call: his own camera from then on, and the film's line says `AllLeft` |
-| `--words 'A\|B'`, `--thing MODEL`, `--ink 0..5` | what the starter hands the scene: its `{0}` and `{1}`, the model of a `thing = "given"`, the opener's element |
+| `--words 'A\|B'`, `--thing MODEL`, `--ink 0..5`, `--given R,G,B` | what the starter hands the scene: its `{0}` and `{1}`, the model of a `thing = "given"`, the opener's element, the colour of an `ink = "given"`. **At a fixture of the map, what is not said is what the zone hands there** (`gm-server`'s `scene_at`): a chest's key by its name, model and colour (the Warden's two are his red), a door's key and the name of the room beyond |
 | `--points 'keyhole=-4,9,42;inside=0,0,14'` | the anchor's named points in its frame, in place of its kind's own (`points` of `fixtures.toml`) |
 | `--rows FILE` | a `scenes.toml` played in place of the game's: a draft |
 | `--size WxH`, `--step SECS`, `--fps N` | 1920x1080; the sheet's frames 0.25 s apart; the film 30 a second (`--fps 0`: the sheet alone) |
