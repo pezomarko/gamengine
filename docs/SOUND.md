@@ -705,7 +705,12 @@ scales what it measured to 512 frames. It renders from:
   later (a step a sample), a later word starting a new line from where it is; told nothing,
   its gains go to nothing and it is empty. It reads its loop as the voices read patches: a step
   of its patch's rate over the device's times its pitch (0.25 to 4), the straight line between
-  two neighbours, the last joined to the first. The frame tells a voice only what changed:
+  two neighbours, the last joined to the first. Its cursor is a double (since 2026-12-27,
+  review RV3's F7; a single until then, which past 32,768 samples into a loop holds a 256th
+  of a sample: every step was rounded to that, and at 48,000 Hz a loop ran up to 5.9 cents
+  off its pitch, 23 at a pitch of a half, where a browser and the music's voices read by
+  doubles; a test holds each loop to a thousandth of a sample after ten seconds, where the
+  single was 244 samples off). The frame tells a voice only what changed:
   its first word and its word to go out at once; a voice that holds its loop only when a gain
   or its pitch has moved by more than a thousandth of itself, and no sooner than 20 ms after
   its last word (`TELL_SECS`, `HAIR` in `air.rs`; since 2026-12-26, review RV3). Until then
