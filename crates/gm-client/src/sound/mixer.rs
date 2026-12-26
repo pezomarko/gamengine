@@ -169,7 +169,10 @@ pub struct Mixer {
     patches: Arc<Vec<Vec<i16>>>,
     voices: [Voice; VOICES],
     loops: [LoopSlot; LOOP_SLOTS],
+    /// The master now, and what it moves to over `MASTER_SECS` (review T5: a change of the
+    /// volume or the mute was a step, a click on the speakers), a step a sample.
     master: f32,
+    master_to: f32,
     /// The output rate: a patch's sample is this many output samples long.
     step: f32,
     out_rate: f32,
@@ -197,6 +200,7 @@ impl Mixer {
             voices: [SILENT; VOICES],
             loops: [EMPTY; LOOP_SLOTS],
             master: 1.0,
+            master_to: 1.0,
             step: RATE as f32 / out_rate as f32,
             out_rate: out_rate as f32,
             declick_fall: (-1.0 / (DECLICK_SECS * out_rate as f32)).exp(),
@@ -278,7 +282,15 @@ impl Mixer {
                     }
                 }
             }
-            Command::Master(g) => self.master = g.clamp(0.0, 1.0),
+            Command::Master(g) => {
+                self.master_to = g.clamp(0.0, 1.0);
+                // (A step while nothing sounds is no click: at once.)
+                let sounding = self.voices.iter().any(|v| v.cue.is_some())
+                    || self.loops.iter().any(|l| l.cue.is_some());
+                if !sounding {
+                    self.master = self.master_to;
+                }
+            }
             Command::Quiet => {
                 self.voices = [SILENT; VOICES];
                 self.loops = [EMPTY; LOOP_SLOTS];
@@ -296,7 +308,13 @@ impl Mixer {
     /// Render interleaved stereo into `out` from what the mixer holds now.
     pub fn render_block(&mut self, out: &mut [f32]) {
         let fade = LOOP_FADE_PER_SEC / self.out_rate;
+        let master_step = 1.0 / (MASTER_SECS * self.out_rate).max(1.0);
         for frame in out.chunks_exact_mut(2) {
+            if self.master < self.master_to {
+                self.master = (self.master + master_step).min(self.master_to);
+            } else if self.master > self.master_to {
+                self.master = (self.master - master_step).max(self.master_to);
+            }
             let (mut l, mut r) = (0.0_f32, 0.0_f32);
             for v in self.voices.iter_mut() {
                 let Some(cue) = v.cue else { continue };
@@ -362,13 +380,22 @@ impl Mixer {
 /// bent toward 1 and never over it (a lone sound is not bent at all).
 const KNEE: f32 = 0.7;
 
+/// What the soft clip bends a sum toward and never reaches: -1.3 dBFS (review T5, the
+/// architect's answer 2: SOUND.md 7's ceiling, no true peak over -1 dBTP; at full scale, a
+/// stack of loud cues in the gate's random fight of sixteen read -0.67 dBTP, at this -1.35).
+pub const CLIP: f32 = 0.86;
+
+/// A change of the master (the volume, the mute) is ramped over this long, from silence to
+/// full in it (review T5: a step clicked). The browser's master moves the same way.
+pub const MASTER_SECS: f32 = 0.005;
+
 fn soft(x: f32) -> f32 {
     let a = x.abs();
     if a <= KNEE {
         return x;
     }
-    let over = (a - KNEE) / (1.0 - KNEE);
-    let y = KNEE + (1.0 - KNEE) * over / (1.0 + over);
+    let over = (a - KNEE) / (CLIP - KNEE);
+    let y = KNEE + (CLIP - KNEE) * over / (1.0 + over);
     y.copysign(x)
 }
 
@@ -594,17 +621,58 @@ mod tests {
         }
         let mut out = vec![0.0_f32; 2 * 4410];
         m.render(&q, &mut out);
-        assert!(out.iter().all(|v| v.abs() < 1.0));
+        assert!(out.iter().all(|v| v.abs() < CLIP));
         assert!(rms(&out) > 0.3);
-        // The knee: a lone sound under it is as rendered, a sum over it is bent, not cut.
+        // The knee: a lone sound under it is as rendered, a sum over it is bent, not cut, and
+        // nothing reaches the clip's ceiling (`CLIP`, SOUND.md 7's).
         assert_eq!(soft(0.5), 0.5);
         assert_eq!(soft(-0.7), -0.7);
-        assert!(soft(1.0) > 0.8 && soft(1.0) < 1.0);
-        assert!(soft(10.0) < 1.0 && soft(10.0) > soft(1.0));
+        assert!(soft(1.0) > 0.75 && soft(1.0) < CLIP);
+        assert!(soft(10.0) < CLIP && soft(10.0) > soft(1.0));
         q.send(Command::Quiet);
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0);
         assert_eq!(rms(&out), 0.0);
+    }
+
+    /// Review T5 (from the code: a device's mute or volume change was a step, so a click on
+    /// the speakers): the master moves to a new gain over `MASTER_SECS`, a step a sample, while
+    /// anything sounds; in silence at once.
+    #[test]
+    fn a_change_of_the_master_is_ramped() {
+        let rate = 44_100;
+        let (mut m, q) = mixer(rate);
+        // In silence: at once.
+        q.send(Command::Master(0.5));
+        let mut out = vec![0.0_f32; 2 * 64];
+        m.render(&q, &mut out);
+        assert_eq!(m.master, 0.5);
+        q.send(Command::Master(1.0));
+        m.render(&q, &mut out);
+        assert_eq!(m.master, 1.0);
+        // A voice sounding: muted, it falls to nothing over the ramp, no step on the way.
+        q.send(Command::Cue {
+            cue: Cue::Death,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.0,
+            id: 0,
+        });
+        m.render(&q, &mut out);
+        q.send(Command::Master(0.0));
+        let ramp = (MASTER_SECS * rate as f32).ceil() as usize;
+        let mut out = vec![0.0_f32; 2 * (ramp + 8)];
+        m.render(&q, &mut out);
+        assert!(ramp > 200, "{ramp} samples of ramp at 44.1 kHz");
+        assert!(
+            out[0].abs() > 0.0 && out[2 * (ramp / 2)].abs() > 0.0,
+            "not cut at once"
+        );
+        assert!(
+            out[2 * (ramp + 2)..].iter().all(|v| *v == 0.0),
+            "silent after the ramp"
+        );
+        assert_eq!(m.master, 0.0);
     }
 
     /// SOUND.md 4 (AP6a): a voice stopped by its id falls silent over `STOP_SECS` and is

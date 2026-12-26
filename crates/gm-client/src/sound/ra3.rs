@@ -9,7 +9,7 @@ use gm_core::sim::{Action, anim, test_content};
 use gm_core::tick::TickRate;
 use gm_model::sound::Beat;
 
-use super::cues::{Heard, Kind, OwnCast, OwnNow, Rule, Sample, Scene, Struck};
+use super::cues::{Blow, Heard, Kind, OwnCast, OwnNow, Rule, Sample, Scene, Struck};
 use super::sets::{Book, Of};
 use super::synth::Cue;
 
@@ -70,6 +70,7 @@ fn body(id: u32, tick: u32, pos: Vec3, stance: u8, acting: u16) -> Sample {
         def: 0,
         status: 0,
         radius: 0.0,
+        acted: 0,
     }
 }
 
@@ -192,6 +193,7 @@ fn ra3_k10_a_fireball_s_catch_is_silent_and_its_burn_s_pulse_is_the_catch() {
                     by,
                     at: Vec3::new(x, y, 32.0),
                     tick,
+                    blow: Blow::HIT,
                 }
             };
             if k == lands {
@@ -248,6 +250,7 @@ fn ra3_k10_a_fireball_s_catch_is_silent_and_its_burn_s_pulse_is_the_catch() {
                     by: 3,
                     at: Vec3::new(x, y, 32.0),
                     tick,
+                    blow: Blow::HIT,
                 }
             };
             if k == lands {
@@ -425,6 +428,7 @@ fn ra3_k1_the_own_fireball_s_catch_is_heard_by_the_firebolt_let_go_while_it_flew
                 by: 1,
                 at: Vec3::new(x, y, 32.0),
                 tick: 169,
+                blow: Blow::HIT,
             });
         }
         let mut caught = said(&s.take(o));
@@ -490,6 +494,7 @@ fn ra3_k2_a_burn_s_pulse_near_an_area_s_landing_is_heard_as_a_body_caught() {
                         by: 3,
                         at: burning + Vec3::Z * 8.0,
                         tick: k - 1,
+                        blow: Blow::HIT,
                     });
                 }
                 s.sample(body(3, k, her, stance, acting));
@@ -560,6 +565,7 @@ fn ra3_k2_a_caught_body_s_own_first_pulse_is_caught_again() {
                     by: 3,
                     at: dummy + Vec3::Z * 8.0,
                     tick: k - 1,
+                    blow: Blow::HIT,
                 });
             }
             s.sample(body(3, k, her, stance, acting));
@@ -589,7 +595,6 @@ fn ra3_k2_a_caught_body_s_own_first_pulse_is_caught_again() {
 /// and each tick a blow could cut it on: is the cut heard? (`interrupt = "on_damage"`: any
 /// blow on her cuts a Firebolt, a Fireball, a Seal, an Ember Flick.)
 #[test]
-#[ignore = "RA3 S2: cured in the sound's next package"]
 fn ra3_k3_another_body_s_cast_cut_late_is_not_heard_as_cut() {
     let mut table = Vec::new();
     let mut unheard = 0;
@@ -653,7 +658,6 @@ fn ra3_k3_another_body_s_cast_cut_late_is_not_heard_as_cut() {
 /// riposte's word is heard by whatever was acted last. Here the own Sorceress let a Firebolt
 /// go, then parried a blow; the riposte's word is looked up in the Firebolt's set: silence.
 #[test]
-#[ignore = "RA3 N1: in the sound's next package"]
 fn ra3_k4_the_riposte_s_hit_is_never_the_parry_s() {
     let (mut s, sheet) = scene(TickRate::COMBAT);
     let o = Vec3::ZERO;
@@ -672,6 +676,7 @@ fn ra3_k4_the_riposte_s_hit_is_never_the_parry_s() {
         by: 1,
         at: Vec3::new(60.0, 0.0, 32.0),
         tick: 245,
+        blow: Blow::HIT,
     });
     let heard = s.take(o);
     let riposte: Vec<_> = heard
@@ -692,8 +697,9 @@ fn ra3_k4_the_riposte_s_hit_is_never_the_parry_s() {
 /// ticks late (`ClientState::on_snapshot` puts a rest sample of the old stance where the lost
 /// one was), the slack is spent, and the stance leaving the cast on its release reads as
 /// "before it could have let it go". Every phase of the band's schedule against the cast.
+/// (With its cure the bolt the cast lets go is listed as the zone lists a thing: every tick
+/// from its first, the release's; a cast that ran its course always makes one.)
 #[test]
-#[ignore = "RA3 S2: cured in the sound's next package"]
 fn ra3_k3_a_cast_that_ran_its_course_is_cut_when_its_first_sample_was_lost() {
     let pack = test_content::pack(TickRate::COMBAT);
     let mut lines = Vec::new();
@@ -721,7 +727,15 @@ fn ra3_k3_a_cast_that_ran_its_course_is_cut_when_its_first_sample_was_lost() {
             let lost = *listed.iter().find(|k| stance(**k) == anim::CAST).unwrap();
             let mut last = anim::IDLE;
             let mut heard = Vec::new();
+            let mut bolt_from = 600 + cast;
             for &k in &listed {
+                // Her bolt, from the release on, a sample every tick to this listing.
+                while bolt_from <= k {
+                    let flown = (bolt_from - 600 - cast) as f32 * 28.0;
+                    let pos = at + Vec3::new(-flown, 0.0, 16.0);
+                    s.sample(bolt(60, bolt_from, 3, pos, -Vec3::X, 0));
+                    bolt_from += 1;
+                }
                 if k == lost {
                     continue;
                 }
@@ -750,6 +764,48 @@ fn ra3_k3_a_cast_that_ran_its_course_is_cut_when_its_first_sample_was_lost() {
         0,
         "a cast that ran its course is heard as cut:\n{}",
         lines.join("\n")
+    );
+}
+
+/// N5 (AP6b): a predicted own area the zone never made was kept (`own_areas`) and silenced a
+/// later copy of that slot's area the prediction did not cast. A copy is waited for as long
+/// as one can come (`OWN_AREA_SECS`): within it the copy is silent (heard as it was cast),
+/// after it a copy is heard as it comes.
+#[test]
+fn ra3_n5_a_stale_own_area_silences_no_later_copy() {
+    let (mut s, sheet) = scene(TickRate::COMBAT);
+    let o = Vec3::ZERO;
+    let flame = slot(&sheet, "flame_burst");
+    let cast = |s: &mut Scene, now: f32, tick: u32| {
+        let a = Action::Area {
+            ability: flame,
+            step: 0,
+            target: 0,
+        };
+        s.own(now, me(), &[], &[(tick, a)]);
+        s.take(o)
+    };
+    let copy = |s: &mut Scene, id: u32, tick: u32| {
+        s.sample(Sample {
+            def: flame as u32,
+            ..area(id, tick, 1, Vec3::new(300.0, 0.0, 0.0))
+        });
+        s.take(o)
+            .iter()
+            .filter(|h| h.rule == Rule::AreaMade)
+            .count()
+    };
+    s.own(0.0, me(), &[], &[]);
+    // Cast, and its copy half a second on: heard once, as it was cast.
+    assert!(!cast(&mut s, 0.2, 113).is_empty());
+    s.own(0.7, me(), &[], &[]);
+    assert_eq!(copy(&mut s, 70, 145), 0, "the copy of the area cast");
+    // Cast, and the zone never makes it; five seconds on a copy the prediction did not cast.
+    cast(&mut s, 1.0, 165);
+    s.own(6.0, me(), &[], &[]);
+    assert!(
+        copy(&mut s, 71, 485) > 0,
+        "a copy nothing waited for is heard"
     );
 }
 
@@ -839,6 +895,7 @@ fn ra3_what_a_frame_pays_with_sixteen_casting() {
                             by: 10 + i,
                             at: at((i + 1 + n) % bodies),
                             tick: tick + 3,
+                            blow: Blow::HIT,
                         });
                     }
                     s.sample(area(area_id, tick, 10 + i, at(i) + Vec3::X * 200.0));
@@ -895,6 +952,7 @@ fn ra3_k7_a_hit_three_tenths_of_a_second_on_is_never_heard_at_20_hz() {
             by: 5,
             at,
             tick,
+            blow: Blow::HIT,
         };
         s.struck(word(t));
         s.struck(word(t + 6));
@@ -977,11 +1035,11 @@ fn ra3_k1_an_area_read_in_the_frame_of_its_maker_s_next_cast() {
 /// hit is its `impact_body`; a Burn's pulse is silent until P12): a body burning from her
 /// Firebolt is told a pulse a second, each silent, and a blow of anybody else that lands on
 /// it within 0.3 s after one is not heard either. Before the branch the pulse was the `hit`
-/// heard there. A swordsman (a row without a set) strikes the burning body at every tick of
-/// a second.
+/// heard there. An axeman (a row without a set; the sword's names the Soldier's set since his
+/// kit is heard, package AP6b) strikes the burning body at every tick of a second.
 #[test]
 fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
-    let (firebolt, sword) = (id("firebolt"), id("sword"));
+    let (firebolt, axe) = (id("firebolt"), id("axe"));
     let her = Vec3::new(600.0, 0.0, 24.0);
     let dummy = Vec3::new(100.0, 0.0, 24.0);
     let mut unheard = Vec::new();
@@ -989,7 +1047,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
         let (mut s, _) = scene(TickRate::COMBAT);
         let o = Vec3::ZERO;
         let mut hits = 0;
-        // The swordsman's blow lands `after` ticks after the Burn's pulse of tick 640.
+        // The axeman's blow lands `after` ticks after the Burn's pulse of tick 640.
         let lands = 640 + after;
         for k in 500..=720u32 {
             let cast = (510..=522).contains(&k);
@@ -1000,7 +1058,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
                 _ if k >= lands && k < lands + 4 => anim::SWING,
                 _ => anim::IDLE,
             };
-            s.sample(body(5, k, dummy + Vec3::X * 50.0, blow, sword));
+            s.sample(body(5, k, dummy + Vec3::X * 50.0, blow, axe));
             s.sample(body(9, k, dummy, anim::IDLE, 0));
             if k % 64 == 0 {
                 // The Burn's pulse, by her.
@@ -1009,6 +1067,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
                     by: 3,
                     at: dummy + Vec3::Z * 8.0,
                     tick: k - 1,
+                    blow: Blow::HIT,
                 });
             }
             if k == lands {
@@ -1017,6 +1076,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
                     by: 5,
                     at: dummy + Vec3::Z * 8.0,
                     tick: k - 1,
+                    blow: Blow::HIT,
                 });
             }
             let h = s.take(o);
@@ -1031,7 +1091,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
     }
     assert!(
         unheard.is_empty(),
-        "a sword's blow on a body burning from her Firebolt is not heard to land when it \
+        "an axe's blow on a body burning from her Firebolt is not heard to land when it \
          comes {:?} ticks after the Burn's (silent) pulse: {} of the 64 ticks of a second",
         unheard,
         unheard.len()

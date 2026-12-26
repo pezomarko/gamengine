@@ -27,7 +27,8 @@ struct Chain {
     panner: StereoPannerNode,
     /// The source playing through it (kept to be stopped when the chain is stolen).
     source: Option<AudioBufferSourceNode>,
-    /// Its gain, for stealing the quietest.
+    /// Its gain as its start set it: what the quietest is stolen by, and what a stop of its
+    /// voice fades from (`ramp_from`).
     loud: f32,
     /// The voice's name its source plays for (`Command::Cue::id`, 0: none): what a `Stop`
     /// finds it by.
@@ -97,6 +98,17 @@ fn move_param(p: &AudioParam, now: f64, value: f32, secs: f64) {
     } else {
         let _ = p.set_value_at_time(value, now);
     }
+}
+
+/// Ramp a parameter from `from` to `value` over `secs` from `now`: a voice's stop, anchored
+/// on the gain its start set (review RA3, S5: `move_param` anchors on `value()`, what the
+/// graph last rendered, which for a voice begun in this same task is the chain's gain of the
+/// voice before it, 0 after a stop, 1 on a chain never used; that start's own setting is
+/// cancelled with the rest, and the voice faded from the wrong gain).
+fn ramp_from(p: &AudioParam, now: f64, from: f32, value: f32, secs: f64) {
+    let _ = p.cancel_scheduled_values(now);
+    let _ = p.set_value_at_time(from, now);
+    let _ = p.linear_ramp_to_value_at_time(value, now + secs);
 }
 
 /// Have `source` call `f` once when it ends (the closure frees itself then).
@@ -247,7 +259,9 @@ impl Audio {
             Command::Master(m) => {
                 self.master = m;
                 if let Some(g) = &self.graph {
-                    move_param(&g.master.gain(), g.context.current_time(), m, 0.0);
+                    // (Ramped as natively: a step clicks. Review T5.)
+                    let secs = super::mixer::MASTER_SECS as f64;
+                    move_param(&g.master.gain(), g.context.current_time(), m, secs);
                 }
                 true
             }
@@ -295,7 +309,7 @@ impl Audio {
                     let secs = super::mixer::STOP_SECS as f64;
                     for chain in g.chains.iter_mut().filter(|c| id != 0 && c.voice == id) {
                         if let Some(s) = &chain.source {
-                            move_param(&chain.gain.gain(), now, 0.0, secs);
+                            ramp_from(&chain.gain.gain(), now, chain.loud, 0.0, secs);
                             let _ = AudioScheduledSourceNode::stop_with_when(s, now + secs);
                         }
                         chain.voice = 0;

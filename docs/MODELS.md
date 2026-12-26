@@ -504,17 +504,20 @@ at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**. With the So
 five of 2026-12-24 (the staff's casts and the empty hand's flick) the 40 are 1,718 frames
 and **99,981 bytes** (92,429 before them, with the play table of that day). With the
 Soldier's sixteen of 2026-12-24 (his blows with sword and shield, the shield's moves, the
-struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**.
+struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**. With
+the Elder's nine of 2026-12-25 (her casts with the wand and the book, her guard with it,
+her idle with both) the 65 are 2,517 frames and **152,626 bytes**.
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
 
 - **A hold** is a name and the props that are it: blade, dagger, heavy, spear, staff, wand,
-  bow, gun, shield. The names are the table's; the code knows only *empty*, *other* (a
+  bow, gun, shield, focus (the Elder's book, 2026-12-25). The names are the table's; the code knows only *empty*, *other* (a
   prop in no list) and *any*. A body's hold is its right hand's prop, or empty when the
   hand is empty or the weapon is sheathed. A guard and a parry go by the **left** hand's
   hold when it holds something (a shield's guard is the shield arm's); a left hand's prop
-  with no row of its own (a focus) keeps the procedural shield arm.
+  with no row of its own keeps the procedural shield arm (a focus's parry; its guard is
+  `ward` since 2026-12-25).
 - **A play row** names a state (`blow` stands for the three stances of a swing), a hold and
   a clip. The hold's own rows win over `any`. A row with `ability = "drill"` is that
   ability's own, whatever is held, and wins over both: the zone names the ability a body
@@ -636,7 +639,7 @@ procedural pose for the same moments.
 | `punch` | library | empty hands, the pommel | CH-12 |
 | `cast` | library | a spell with a long raise (the fireball), but with a staff | CH-12; cast with the left hand, so what the right holds stays at the side |
 | `bolt` | `cast`, 0.37 to 0.83 s | every quick spell and body skill, but with a staff or empty hands | the left palm thrust out; reads as a spell where both arms out read as a sleepwalker |
-| `zap` | `bolt` mirrored, wrist pointed | the wand's | the Elder points the wand at what she casts at |
+| `zap` | `bolt` mirrored, wrist pointed | no row since 2026-12-25 (the wand's casts play `wand_zap`) | the Elder points the wand at what she casts at; the free arm swung her book behind her hip |
 | `staff_bolt` | `cast`, 0.37 to 1.47 s, the right arm keyed | a staff's quick spells (Firebolt, Ice Shard, Spark, Stone Throw, Shadow Dart, Thorn) | 2026-12-24, on the Sorceress from the three cameras: the staff tips from upright to point at the target, its head on the bolt's spawn point at the strike (0.3 u) beside the left palm; from her own Action camera that point is beside her head, so there the arm and the staff's foot swinging back carry it; after the strike the library's lowering, back to the idle's hold |
 | `staff_burst` | the same, keyed | the staff's cones (Flame Burst, Frost Breath, Static Shock, Gust) | swept from over the right shoulder to level ahead at chest height: told from the bolt by the sweep and the level end |
 | `staff_cast` | `cast`, the right arm keyed | a staff's long spells (the Fireball, the Seal of Silence) | the staff raised out to the right past her head, high over the shoulder, down to the bolt's strike; the long raise tells it from the bolt, whose strike it shares |
@@ -658,6 +661,15 @@ procedural pose for the same moments.
 | `shield_jolt` | the shield guard, keyed | no row yet (laid over the guard on a block) | the shield jolted 3 u nearer his chest and tipped back, and back again in 0.2 s |
 | `shot_kick` | the aim, keyed | no row yet (a clip played on past the shot's one tick) | the muzzle tipped up 8 deg and the head back, the barrel sliding back through the left hand |
 | `reload_musket` | the aim, keyed, 2.8 s | no row yet (the reload stretched to the gun's reload time, for the musket alone) | the musket upright before him, the left hand to the belt and three strokes on the barrel, levelled again; the draft's strokes at the muzzle are beyond his reach |
+| `idle_focus` | the idle, its upper arms and wrists turned | at ease with a wand (and a book in the other hand) | 2026-12-25, on the Elder from four cameras: everybody's `idle` stood the book's lower corner 1.1 u in her left thigh and the wand's tip in her right; here each upper arm hangs 10 deg less far in and the wrists are turned a little, the library's breath kept, so that the book clears her by 0.9 u and the wand by 1.2 u in every frame. On the move the stride keeps its own arms: in the walk, the jog and the sprint neither prop meets her |
+| `wand_zap` | `zap` with the left arm keyed, the wand pointed a little in and down | the wand's casts (in `zap`'s place since 2026-12-25) | the wand raised out to her right and forward to point at what she casts at, its tip 1.5 u from `zap`'s at the strike (the effects' fallback stands on it); the book held before her left hip, raised a little at the strike (`zap`'s free arm swung it behind her in every frame); the wand's butt clears her wrist (in `zap` it grazed it after the strike). On the seven other bodies it meets nobody in any frame |
+| `mend_lift` | `wand_zap`, the book raised | Mend | the wand's cast, the book brought up before her chest and stood up, its cover to the front, as the wand points: 15 u over its place at ease. From behind, where her body hides the wand, the book at her left shoulder tells it from the Wand |
+| `purify_wash` | the quick cast, both arms keyed | Purify | the hands brought together before her chest by 0.13 s, the wand's tip at the book's top edge, then both arms swept out and down at the strike: the book flat out to her left at her hip, the wand out to her right. The only cast of hers with both arms out, from every camera |
+| `field_plant` | the quick cast, the right arm and the chest keyed | Briar Patch | the wand raised over her right shoulder, its tip 58 u up, then brought down at the strike to point at the ground ahead 35 deg under level, the chest leaning 8 deg in; the book kept at her hip |
+| `field_raise` | the quick cast, both arms and the chest keyed | Healing Spring | the book raised before her face and the wand over it pointing up, then the wand's tip lowered toward the aim at the strike while the book stays high: told from Briar Patch by the book (at her face, not her hip) before either lands |
+| `flick_focus` | `bolt_r` with the left arm keyed | Thorn Flick, every body's bare-handed Grass bolt | the right palm thrust out as in `bolt_r`; the left arm held as the carried idle holds it, so that a book in that hand stays at her hip (`bolt_r`'s free arm swung it behind her); on a body with nothing in that hand, the hand hangs a little off the thigh |
+| `ward` | the idle, both arms and the legs keyed | the guard with a focus (the hold `focus`, 2026-12-25) | from the carried idle the book stood up before her chest, its cover to the front, the wand drawn back low at her right; raised by its strike (0.13 s) and held by drifting, the book rising and sinking 0.8 u; the knees bent and the hips 2 u down with the feet where they stood (the legs solved to them). The procedural shield arm it replaces held the book edge on beside her shoulder |
+| `ward_jolt` | `ward`'s held pose, the left arm keyed | no row yet (laid over the guard on a blocked blow, as `shield_jolt`) | the book knocked 3 u back toward her, the elbow bending, and back in 0.17 s |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
 | `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
 | `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |

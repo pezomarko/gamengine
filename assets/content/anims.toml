@@ -801,6 +801,165 @@ point = { on = "along", at = 0.00 }
 
 # ---- the end of the Soldier's kit ----
 
+# ---- The Elder's kit (2026-12-25): the wand and the book, keyed on her own skeleton ----
+# Her casts, her guard with the book and her carried idle (ELDER-KIT.md 1, 1.3; MODELS.md 9.1). Keyed on
+# her own skeleton (the bundle's elder.gmm) with the wand and the book as built, and looked at on her body
+# in the client. The library's mannequin holds nothing in its left hand: its free arm swung her book behind
+# her hip in every cast, and at ease the book's corner stood in her thigh. So her left arm is keyed in
+# every clip, the book held where each cast shows it (lowered for the Wand, Thorn Flick and Briar Patch,
+# raised to the chest for Mend, together with the wand and then flung out for Purify, before the face for
+# Healing Spring, stood up before her for the Block); where a clip begins or ends on her carried idle, its
+# arms are that idle's.
+
+# At ease with the wand and the book: the idle, its upper arms turned in as everybody's are
+# (`idle`), but less, and the wrists turned, so that the book's lower corner clears her left
+# thigh and the wand's tip her right (in `idle` both stood in them).
+[[clip]]
+key = "idle_focus"
+source = "ual1:Idle_Loop"
+loop = true
+turn = { upper_arm_l = "rz(0.8) ry(-5.4) rx(-3)", hand_l = "rx(1)", upper_arm_r = "rz(7) ry(-7.6) rx(3)", hand_r = "rz(1.9) ry(5) rx(-1.4)" }
+
+# The Wand, and every cast with a wand that has no row of its own: `zap` (the quick bolt mirrored, the
+# wrist turned so that the wand points at what it is cast at, a little in and down so that its
+# butt clears her wrist) with the book held before her left hip, never swung behind her.
+[[clip]]
+key = "wand_zap"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)" },
+    { at = 0.10, upper_arm_l = "rz(52.5) ry(-16.7) rx(-136.5)", forearm_l = "rz(-39.7) ry(72.8) rx(-25.8)", hand_l = "rz(2.6) ry(47.3) rx(-41)" },
+    { at = 0.20, upper_arm_l = "rz(51.7) ry(-22.3) rx(-135)", forearm_l = "rz(-57.3) ry(55.6) rx(-45.8)", hand_l = "rz(2.9) ry(45.5) rx(-55.1)" },
+    { at = 0.3333, upper_arm_l = "rz(43) ry(-33.1) rx(-118.8)", forearm_l = "rz(-40.7) ry(53.4) rx(-29.1)", hand_l = "rz(7.4) ry(33.5) rx(-39.3)" },
+    { at = 0.4667, upper_arm_l = "rz(-15) ry(-28.9) rx(-73.7)", forearm_l = "rz(-26.5) ry(37.8) rx(-15.7)", hand_l = "rz(-0.9) ry(11.1) rx(-12.8)" },
+]
+point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
+
+# Mend: the Wand's cast, the book brought up before her chest as the wand points, its cover toward
+# the one she mends.
+[[clip]]
+key = "mend_lift"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)" },
+    { at = 0.10, upper_arm_l = "rz(29.8) ry(-36.3) rx(-129.3)", forearm_l = "rz(-39.7) ry(67.7) rx(-13.3)", hand_l = "rz(-23.8) ry(13.9) rx(-67.8)" },
+    { at = 0.20, upper_arm_l = "rz(35.9) ry(-28.9) rx(-138.3)", forearm_l = "rz(-19.1) ry(17) rx(-28.6)", hand_l = "rz(-10.8) ry(-24.5) rx(-69.7)" },
+    { at = 0.30, upper_arm_l = "rz(40.5) ry(-41.3) rx(-136.3)", forearm_l = "rz(-12.5) ry(8.6) rx(-28.6)", hand_l = "rz(-15.1) ry(-22.8) rx(-68.2)" },
+    { at = 0.4667, upper_arm_l = "rz(-15) ry(-28.9) rx(-73.7)", forearm_l = "rz(-26.5) ry(37.8) rx(-15.7)", hand_l = "rz(-0.9) ry(11.1) rx(-12.8)" },
+]
+point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
+
+# Purify: both hands brought together before her chest, the wand's tip to the book's far edge;
+# at the strike both arms swept out and down, the wash leaving her.
+[[clip]]
+key = "purify_wash"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.07]
+mirror = true
+strike = 0.2667
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.0667, upper_arm_l = "rz(54.7) ry(-24) rx(-134.1)", forearm_l = "rz(-43.6) ry(61.3) rx(-47.1)", hand_l = "rz(-28.7) ry(26.6) rx(-77.8)", upper_arm_r = "rz(-46.9) ry(8.1) rx(79.5)", forearm_r = "rz(10) ry(5.5) rx(8.5)", hand_r = "rz(45.8) ry(-3.8) rx(7.6)" },
+    { at = 0.10, upper_arm_l = "rz(41) ry(-25) rx(-139.8)", forearm_l = "rz(-22.9) ry(50.8) rx(-27.9)", hand_l = "rz(-18.4) ry(9.7) rx(-61.8)" },
+    { at = 0.1333, upper_arm_l = "rz(38.2) ry(-15.3) rx(-142.5)", forearm_l = "rz(-22.1) ry(38.5) rx(-32.9)", hand_l = "rz(-8.4) ry(-10.1) rx(-61.2)", upper_arm_r = "rz(-7.2) ry(9.1) rx(28.3)", forearm_r = "rz(33.5) ry(-9.3) rx(24)", hand_r = "rz(43.2) ry(-6.3) rx(42.3)" },
+    { at = 0.1667, upper_arm_l = "rz(40.5) ry(-19.5) rx(-139.6)", forearm_l = "rz(-16.9) ry(32.7) rx(-27.5)", hand_l = "rz(-4.4) ry(-15.3) rx(-59.8)", upper_arm_r = "rz(-12.7) ry(5.7) rx(30.4)", forearm_r = "rz(30.4) ry(-4.2) rx(21.6)", hand_r = "rz(29.7) ry(-9.4) rx(42.9)" },
+    { at = 0.20, upper_arm_l = "rz(47.2) ry(-21.9) rx(-136.4)", forearm_l = "rz(-10.4) ry(21.5) rx(-12.8)", hand_l = "rz(0.7) ry(-24.5) rx(-58.8)", upper_arm_r = "rz(-23) ry(1) rx(30.2)", forearm_r = "rz(27.6) ry(13.2) rx(25.4)", hand_r = "rz(-5.7) ry(-22.6) rx(55.4)" },
+    { at = 0.2333, upper_arm_r = "rz(-31.8) ry(-4) rx(32.1)", forearm_r = "rz(17) ry(20.5) rx(27.2)", hand_r = "rz(-40.9) ry(-20.5) rx(67.9)" },
+    { at = 0.2667, upper_arm_l = "rz(54.7) ry(-40.4) rx(-127)", forearm_l = "rz(-1.6) ry(1.4) rx(-9.3)", hand_l = "rz(5.7) ry(-40.8) rx(-42)", upper_arm_r = "rz(-46) ry(-16.2) rx(34.7)", forearm_r = "rz(15.8) ry(25.2) rx(33.1)", hand_r = "rz(-58.3) ry(-13.5) rx(67.9)" },
+    { at = 0.4667, upper_arm_l = "rz(67.4) ry(-27.7) rx(-131.2)", forearm_l = "rz(-2.7) ry(5.6) rx(-21.1)", hand_l = "rz(1.2) ry(-30.5) rx(-26.1)", upper_arm_r = "rz(-42.8) ry(-1.4) rx(47.9)", forearm_r = "rz(8.3) ry(-17.8) rx(22.9)", hand_r = "rz(-57.8) ry(-16.6) rx(64.4)" },
+    { at = 0.70, upper_arm_l = "rz(22.4) ry(-27.6) rx(-101.9)", forearm_l = "rz(-33.1) ry(55.2) rx(-20)", hand_l = "rz(-3) ry(32) rx(-19.9)", upper_arm_r = "rz(-57) ry(31.7) rx(79.6)", forearm_r = "rz(29.4) ry(-11.2) rx(6)", hand_r = "rz(43.9) ry(-3.4) rx(7.6)" },
+]
+
+# Briar Patch: the wand raised over her right shoulder and brought down at the strike to point at
+# the ground ahead, her chest leaning in; the book kept at her hip.
+[[clip]]
+key = "field_plant"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.17]
+mirror = true
+strike = 0.40
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(13) ry(-28.8) rx(-95.1)", forearm_l = "rz(-29.5) ry(48) rx(-17)", hand_l = "rz(-2.7) ry(27) rx(-15.5)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.20, spine = "rx(0)", chest = "rz(14.1) ry(12.9) rx(5.2)", upper_arm_l = "rz(-2.7) ry(-24.2) rx(-85)", forearm_l = "rz(-29) ry(37.3) rx(-13.5)", hand_l = "rz(1.1) ry(23.7) rx(-14.2)", upper_arm_r = "rz(-101.6) ry(-32.7) rx(-18.2)", forearm_r = "rz(41.6) ry(-60.6) rx(38.3)", hand_r = "rz(-28.6) ry(-16.4) rx(64.4)" },
+    { at = 0.3333, spine = "rx(0)", chest = "rz(3.9) ry(22.7) rx(3.5)", upper_arm_l = "rz(1.8) ry(-29.6) rx(-83.1)", forearm_l = "rz(-28.1) ry(32.8) rx(-12.5)", hand_l = "rz(-4.2) ry(22.9) rx(-14.6)", upper_arm_r = "rz(-57.5) ry(30.8) rx(-53.9)", forearm_r = "rz(57.9) ry(-82.3) rx(23.9)", hand_r = "rz(-49.3) ry(-23.4) rx(67.1)" },
+    { at = 0.40, spine = "ry(4)", chest = "rz(6.4) ry(26.3) rx(4)", upper_arm_l = "rz(-17.1) ry(-23) rx(-70.9)", forearm_l = "rz(-42) ry(23.1) rx(-10.7)", hand_l = "rz(0.7) ry(17.3) rx(-12)", upper_arm_r = "rz(-35.4) ry(64.7) rx(-45.7)", forearm_r = "rz(2.8) ry(-84.7) rx(76)", hand_r = "rz(-61.3) ry(-16.8) rx(55)" },
+    { at = 0.60, spine = "ry(4)", chest = "rz(16.2) ry(24.7) rx(5.8)", upper_arm_l = "rz(5.8) ry(-33.3) rx(-95.6)", forearm_l = "rz(-22.8) ry(40.4) rx(-5.6)", hand_l = "rz(-9) ry(30.7) rx(-17)", upper_arm_r = "rz(-0.6) ry(61.4) rx(15.1)", forearm_r = "rz(13.1) ry(-63.2) rx(41.4)", hand_r = "rz(-34.5) ry(-11.9) rx(61.6)" },
+    { at = 0.80, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(6.8) ry(-31.2) rx(-90.5)", forearm_l = "rz(-26.7) ry(42.5) rx(-18.9)", hand_l = "rz(-0.4) ry(27.7) rx(-11.8)", upper_arm_r = "rz(-53.5) ry(28.5) rx(74.3)", forearm_r = "rz(23.3) ry(-9.3) rx(13.9)", hand_r = "rz(48.5) ry(-1.7) rx(10.4)" },
+]
+
+# Healing Spring: the book raised before her face and the wand over it; at the strike the wand's
+# tip lowered toward the aim while the book stays high.
+[[clip]]
+key = "field_raise"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.27]
+mirror = true
+strike = 0.40
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(19.2) ry(-28.5) rx(-98.1)", forearm_l = "rz(-31.7) ry(47.8) rx(-20.4)", hand_l = "rz(-2.4) ry(35) rx(-18.7)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.1333, upper_arm_l = "rz(42.5) ry(-28.4) rx(-134.8)", forearm_l = "rz(-45.9) ry(35.5) rx(-33.2)", hand_l = "rz(-10.3) ry(5.5) rx(-67.8)", upper_arm_r = "rz(-70.5) ry(-29.3) rx(23.9)", forearm_r = "rz(45.6) ry(-48.6) rx(33.5)", hand_r = "rz(-5.2) ry(8.2) rx(27)" },
+    { at = 0.2667, spine = "rx(0)", chest = "rz(5.1) ry(13.4) rx(3.6)", upper_arm_l = "rz(38.3) ry(-31.7) rx(-163.4)", forearm_l = "rz(-19.2) ry(-8.7) rx(-17)", hand_l = "rz(12.9) ry(-19.9) rx(-67.9)", upper_arm_r = "rz(-40.3) ry(-10.9) rx(-47.9)", forearm_r = "rz(51.6) ry(-59.8) rx(9.3)", hand_r = "rz(-56.1) ry(-14.7) rx(53.9)" },
+    { at = 0.40, spine = "rx(0)", chest = "rz(5.9) ry(20.3) rx(3.8)", upper_arm_l = "rz(45) ry(-26.8) rx(-176.8)", forearm_l = "rz(-11.4) ry(2.9) rx(-12.6)", hand_l = "rz(10.2) ry(-19.8) rx(-70.9)", upper_arm_r = "rz(-42.5) ry(31.5) rx(-66.1)", forearm_r = "rz(35.9) ry(-64.6) rx(49.1)", hand_r = "rz(-64.5) ry(-10.4) rx(45.2)" },
+    { at = 0.4667, upper_arm_r = "rz(-43.6) ry(37) rx(-59)", forearm_r = "rz(41.2) ry(-53.1) rx(33.9)", hand_r = "rz(-57) ry(-11.3) rx(46.7)" },
+    { at = 0.50, upper_arm_r = "rz(-44.1) ry(38.9) rx(-55.7)", forearm_r = "rz(37.5) ry(-51.2) rx(34.2)", hand_r = "rz(-54.5) ry(-11.2) rx(49.2)" },
+    { at = 0.5333, upper_arm_r = "rz(-45.5) ry(41.9) rx(-52.4)", forearm_r = "rz(36.2) ry(-45.3) rx(29.9)", hand_r = "rz(-50.5) ry(-12) rx(49.7)" },
+    { at = 0.5667, upper_arm_r = "rz(-47.6) ry(45.1) rx(-52.3)", forearm_r = "rz(32.2) ry(-39.9) rx(29.4)", hand_r = "rz(-44.6) ry(-13.8) rx(49.5)" },
+    { at = 0.60, upper_arm_r = "rz(-49.8) ry(49.7) rx(-52.9)", forearm_r = "rz(26.7) ry(-32.5) rx(28)", hand_r = "rz(-35.5) ry(-16.5) rx(51.5)" },
+    { at = 0.6667, spine = "rx(0)", chest = "rz(16.7) ry(18.5) rx(5.7)", upper_arm_l = "rz(35.7) ry(-26.7) rx(-174.8)", forearm_l = "rz(-12) ry(-0.9) rx(-11.2)", hand_l = "rz(11.4) ry(-17.2) rx(-69.7)", upper_arm_r = "rz(-51.4) ry(63.4) rx(-56.9)", forearm_r = "rz(8) ry(-18.9) rx(28.7)", hand_r = "rz(-15.7) ry(-24.3) rx(66)" },
+    { at = 0.90, spine = "rx(0)", chest = "rz(15.9) ry(19.1) rx(5.4)", upper_arm_l = "rz(1) ry(-32.5) rx(-82.7)", forearm_l = "rz(-30.3) ry(46.7) rx(-23.6)", hand_l = "rz(-1.1) ry(13.2) rx(-11.9)", upper_arm_r = "rz(-47.5) ry(28.2) rx(69.4)", forearm_r = "rz(31.4) ry(-9.5) rx(15)", hand_r = "rz(42.7) ry(0.5) rx(10.8)" },
+]
+
+# Thorn Flick, the bare hands' Grass bolt: `bolt_r` (the right palm thrust out) with the left arm
+# held as the carried idle holds it, so that a book in that hand stays at her hip.
+[[clip]]
+key = "flick_focus"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.47]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(0.1) ry(-30.2) rx(-88.1)", forearm_l = "rz(-24.5) ry(37) rx(-11.9)", hand_l = "rz(-2.2) ry(27.9) rx(-16.1)" },
+    { at = 0.20, upper_arm_l = "rz(1.8) ry(-29.7) rx(-88.5)", forearm_l = "rz(-23.6) ry(40.2) rx(-13)", hand_l = "rz(-2.6) ry(26.3) rx(-15.6)" },
+    { at = 0.4667, upper_arm_l = "rz(-15.9) ry(-27.2) rx(-69.3)", forearm_l = "rz(-30.2) ry(28.3) rx(-21.5)", hand_l = "rz(1.1) ry(15.6) rx(-10.6)" },
+    { at = 0.80, upper_arm_l = "rz(10.5) ry(-30.2) rx(-92.2)", forearm_l = "rz(-28.2) ry(42.2) rx(-18.7)", hand_l = "rz(-2.7) ry(30.2) rx(-16.8)" },
+    { at = 1.10, upper_arm_l = "rz(1.4) ry(-19.9) rx(-70.9)", forearm_l = "rz(-27.5) ry(21.8) rx(-17.7)", hand_l = "rz(-4.8) ry(10) rx(-5.8)" },
+]
+
+# The Block with the book: from the carried idle the book stood up before her chest, its cover to
+# the front, the wand drawn back low at her right hip, the knees a little bent; raised by the
+# strike and held by drifting through the rest of the clip (the book rises and sinks 0.8 u).
+[[clip]]
+key = "ward"
+source = "ual1:Idle_Loop"
+cut = [0.00, 0.6333]
+strike = 0.1333
+rest = 0.6333
+pose = [
+    { at = 0.00, upper_arm_l = "rz(11.8) ry(2) rx(-72.5)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-2)", upper_arm_r = "rz(-13.5) ry(-4.5) rx(71.3)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(16.7) ry(3.9) rx(3.6)", thigh_l = "rz(-1.7) ry(-13.9) rx(13.1)", shin_l = "rz(13.1) ry(17.2) rx(0.1)", foot_l = "rz(-7.5) ry(3.6) rx(-8.4)", thigh_r = "rz(-1.4) ry(12.6) rx(-13.5)", shin_r = "rz(-42.4) ry(9.8) rx(-0.3)", foot_r = "rz(12.8) ry(-9.4) rx(13.3)", offset = [-0.00, 0.00, -0.00] },
+    { at = 0.1333, upper_arm_l = "rz(-18.3) ry(-35.5) rx(-56)", forearm_l = "rz(-75.9) ry(-31.5) rx(14.8)", hand_l = "rz(-24.9) ry(-56.4) rx(-42.6)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)", thigh_l = "rz(-5.8) ry(-28.7) rx(16.9)", shin_l = "rz(13.9) ry(42.4) rx(3.9)", foot_l = "rz(-7.2) ry(-6.1) rx(-9.4)", thigh_r = "rz(2.6) ry(-1) rx(-23)", shin_r = "rz(-43.7) ry(41.5) rx(-5.8)", foot_r = "rz(12.8) ry(-24) rx(12.4)", offset = [-0.0181, 0.00, -0.0725] },
+    { at = 0.6333, upper_arm_l = "rz(-26.2) ry(-35.2) rx(-47.7)", forearm_l = "rz(-87.6) ry(-38.5) rx(23.8)", hand_l = "rz(-17.4) ry(-55.3) rx(-48.8)", upper_arm_r = "rz(6.9) ry(-14.7) rx(40.5)", forearm_r = "rz(-40.1) ry(68.6) rx(-110.2)", hand_r = "rz(-14) ry(2.6) rx(-60)", thigh_l = "rz(-6.6) ry(-31.8) rx(18.3)", shin_l = "rz(13.6) ry(45.3) rx(3.4)", foot_l = "rz(-7.1) ry(-7.3) rx(-9.4)", thigh_r = "rz(2.7) ry(-3.3) rx(-24.8)", shin_r = "rz(-42.7) ry(45.2) rx(-3.8)", foot_r = "rz(13.1) ry(-25.7) rx(11)", offset = [-0.0181, 0.00, -0.0725] },
+]
+
+# A blow taken on the book (no row yet: laid over the guard's clip on a blocked blow, as the
+# Soldier's `shield_jolt`): the book knocked 3 u back toward her and back again.
+[[clip]]
+key = "ward_jolt"
+source = "ual1:Idle_Loop"
+cut = [0.1333, 0.30]
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-18.3) ry(-35.5) rx(-56)", forearm_l = "rz(-75.9) ry(-31.5) rx(14.8)", hand_l = "rz(-24.9) ry(-56.4) rx(-42.6)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)" },
+    { at = 0.0333, upper_arm_l = "rz(-9.2) ry(-10.5) rx(-73.4)", forearm_l = "rz(-100.8) ry(-21.9) rx(17)", hand_l = "rz(-24.6) ry(-52.2) rx(-42.8)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)" },
+    { at = 0.1667, upper_arm_l = "rz(-18.3) ry(-35.5) rx(-56)", forearm_l = "rz(-75.9) ry(-31.5) rx(14.8)", hand_l = "rz(-24.9) ry(-56.4) rx(-42.6)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)" },
+]
+
+# ---- the end of the Elder's kit ----
+
 # The shield arm's guard, standing.
 [[clip]]
 key = "shield_up"
@@ -1058,7 +1217,7 @@ clip = "bolt"
 [[play]]
 state = "cast"
 hold = "wand"
-clip = "zap"
+clip = "wand_zap"
 
 [[play]]
 state = "cast"
@@ -1309,6 +1468,46 @@ clip = "wave_cut"
 [[play]]
 state = "down"
 clip = "fall"
+
+# ---- the Elder's own rows (2026-12-25) ----
+# The Elder's own rows (ELDER-KIT.md 1): at ease with the wand, her abilities' own casts, the guard with
+# the book. (The stride keeps its own arms: in the walk, the jog and the sprint neither prop meets her.)
+
+[[play]]
+state = "idle"
+hold = "wand"
+clip = "idle_focus"
+
+[[play]]
+state = "cast"
+ability = "mend"
+clip = "mend_lift"
+
+[[play]]
+state = "cast"
+ability = "purify"
+clip = "purify_wash"
+
+[[play]]
+state = "cast"
+ability = "briar"
+clip = "field_plant"
+
+[[play]]
+state = "cast"
+ability = "sanctuary"
+clip = "field_raise"
+
+[[play]]
+state = "cast"
+ability = "grass_blow"
+clip = "flick_focus"
+
+[[play]]
+state = "guard"
+hold = "focus"
+clip = "ward"
+
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
 dagger = ["dagger"]
@@ -1319,3 +1518,4 @@ wand = ["wand"]
 bow = ["bow"]
 gun = ["crossbow", "musket", "pistol"]
 shield = ["shield", "buckler", "tower_shield"]
+focus = ["focus"]
