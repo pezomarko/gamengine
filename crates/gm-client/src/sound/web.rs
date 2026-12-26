@@ -253,6 +253,11 @@ impl Audio {
     /// Apply a command; `false` when the browser does not play yet (the cue is lost; the
     /// air and the master are kept for when it does).
     pub fn apply(&mut self, c: Command) -> bool {
+        // (A number that is none is dropped, as natively: a rate or a gain set to one
+        // throws in a browser, through the frame. Review RV3's F6.)
+        if !c.finite() {
+            return true;
+        }
         match c {
             Command::Master(m) => {
                 self.master = m;

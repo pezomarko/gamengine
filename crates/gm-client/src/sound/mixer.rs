@@ -75,6 +75,32 @@ pub enum Command {
     Music(super::music::Order),
 }
 
+impl Command {
+    /// Whether every number of the command is one (SOUND.md 4). A pitch or a gain that is
+    /// no number is dropped where it enters, natively (`Mixer::apply`) and in a browser
+    /// (`web::Audio::apply`): `clamp` lets one through, a voice whose step is none never
+    /// ends, and every sample of the sum is none from then on (review RV3's F6). (The
+    /// music's own gain is held by its `max`.)
+    pub fn finite(&self) -> bool {
+        match *self {
+            Command::Cue {
+                left, right, pitch, ..
+            }
+            | Command::AirCue {
+                left, right, pitch, ..
+            } => left.is_finite() && right.is_finite() && pitch.is_finite(),
+            Command::Air(t) => {
+                t.pitch.is_finite()
+                    && t.left.is_finite()
+                    && t.right.is_finite()
+                    && t.phase.is_finite()
+            }
+            Command::Master(g) => g.is_finite(),
+            Command::Stop { .. } | Command::Quiet | Command::Music(_) => true,
+        }
+    }
+}
+
 /// The most commands the queue holds, and how many the renderer takes at a time.
 const QUEUE_MOST: usize = 1024;
 const TAKEN: usize = 64;
@@ -222,6 +248,9 @@ impl Mixer {
     }
 
     pub fn apply(&mut self, c: Command) {
+        if !c.finite() {
+            return;
+        }
         match c {
             Command::Cue {
                 cue,
@@ -684,6 +713,61 @@ mod tests {
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0);
         assert_eq!(rms(&out), 0.0);
+    }
+
+    /// SOUND.md 4: nothing that is not a number reaches the sum. Nothing in the client makes
+    /// one today (the content check refuses a line that is not finite), but `clamp` lets a
+    /// NaN through: a cue of such a pitch never ended (its cursor no number, so never past
+    /// its patch), and every sample of everything was no number from then on. Review RV3's
+    /// F6: a command with a number that is none is dropped where it enters.
+    #[test]
+    fn a_pitch_or_a_gain_that_is_no_number_is_dropped_where_it_enters() {
+        let (mut m, q) = mixer(44_100);
+        let cue = |left: f32, pitch: f32| Command::Cue {
+            cue: Cue::Blip,
+            left,
+            right: 0.5,
+            pitch,
+            id: 0,
+        };
+        q.send(cue(0.5, f32::NAN));
+        q.send(cue(f32::NAN, 1.0));
+        q.send(cue(0.5, f32::INFINITY));
+        q.send(Command::AirCue {
+            cue: Cue::Anvil,
+            left: 0.5,
+            right: f32::NAN,
+            pitch: 1.0,
+        });
+        let mut told = air(0, Some(Cue::Wind), 0.5);
+        if let Command::Air(t) = &mut told {
+            t.pitch = f32::NAN;
+        }
+        q.send(told);
+        q.send(Command::Master(f32::NAN));
+        let mut out = vec![0.0_f32; 2 * 4_410];
+        // Ten seconds on (a blip is 50 ms): another cue, and the air.
+        for _ in 0..100 {
+            m.render(&q, &mut out);
+        }
+        assert_eq!((m.playing(), m.air.sounding()), (0, 0));
+        q.send(Command::Cue {
+            cue: Cue::Chime,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.0,
+            id: 0,
+        });
+        q.send(air(0, Some(Cue::Wind), 0.5));
+        m.render(&q, &mut out);
+        let bad = out.iter().filter(|s| !s.is_finite()).count();
+        assert_eq!(
+            (bad, m.playing(), m.air.sounding()),
+            (0, 1, 1),
+            "after commands of numbers that are none: {bad} of {} samples are no number",
+            out.len()
+        );
+        assert!(rms(&out) > 0.0, "the master is still a number");
     }
 
     /// Review T5 (from the code: a device's mute or volume change was a step, so a click on

@@ -684,6 +684,11 @@ scales what it measured to 512 frames. It renders from:
 - **32 voices**, a fixed array: a patch, a cursor (fractional samples), a step (the
   patch's rate over the device's, times the pitch, clamped to 0.25–4), a gain for each
   ear. Linear interpolation between samples. A voice ends when its patch does.
+- **A number that is none never enters** (2026-12-26, review RV3's F6): a command whose
+  pitch or gain is not finite (a cue's, an air voice's, the master's) is dropped where
+  the mixer takes it, and where a browser's graph does (`Command::finite`). `clamp` let
+  one through: such a cue never ended and every sample was no number from then on. No
+  source of one is known (the content check refuses a line that is not finite).
 - **Stealing**: a cue that finds no free voice takes the quietest, whose output at that
   instant the new voice carries on and lets die with a 0.5 ms time constant (every patch
   begins at nothing: the step would be a click).
