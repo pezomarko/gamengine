@@ -285,22 +285,27 @@ fn check_wear(dir: &Path) -> Result<()> {
     let tiles = crate::tiles::Table::load(&assets.join("textures"))?;
     let mut paints = std::collections::BTreeSet::new();
     let lands = assets.join("land");
-    let mut palettes = 0;
+    let mut palettes: Vec<(String, Vec<String>)> = Vec::new();
     for entry in
         std::fs::read_dir(&lands).with_context(|| format!("reading {}", lands.display()))?
     {
-        let csv = entry?.path().join("palette.csv");
-        let Ok(text) = std::fs::read_to_string(&csv) else {
+        let at = entry?.path();
+        let Ok(text) = std::fs::read_to_string(at.join("palette.csv")) else {
             continue;
         };
-        palettes += 1;
-        paints.extend(
-            text.lines()
-                .skip(1)
-                .filter_map(|l| l.split(',').next())
-                .map(|k| k.trim().to_string()),
-        );
+        let keys: Vec<String> = text
+            .lines()
+            .skip(1)
+            .filter_map(|l| l.split(',').next())
+            .map(|k| k.trim().to_string())
+            .collect();
+        paints.extend(keys.iter().cloned());
+        let name = at
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        palettes.push((name, keys));
     }
+    palettes.sort();
     let bad = table.problems(
         |t| tiles.tile.iter().any(|row| row.name == t),
         |k| paints.contains(k),
@@ -313,11 +318,37 @@ fn check_wear(dir: &Path) -> Result<()> {
             bad.join("\n  ")
         );
     }
+    // Each land's texture array holds `MAX_TILES` (review RV4, F2: the 33rd tile went flat
+    // with one log line): the tiles the table names for each palette, and for all of them
+    // together, as the first build holds the pair and the valley in one land.
+    let all = (
+        "all".to_string(),
+        paints.iter().cloned().collect::<Vec<_>>(),
+    );
+    let mut counts = Vec::new();
+    for (name, keys) in palettes.iter().chain(std::iter::once(&all)) {
+        let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+        let n = table.tiles_for(&keys).len();
+        if n > gm_content::wear::MAX_TILES {
+            bail!(
+                "{}: the palettes of {name} wear {n} tiles, more than a land's array holds ({})",
+                path.display(),
+                gm_content::wear::MAX_TILES
+            );
+        }
+        counts.push(format!("{name} {n}"));
+    }
     println!(
-        "content: {FILE}: {} grounds and {} solids wear {} tiles of the pack, every key a paint of the {palettes} lands' palettes",
+        "content: {FILE}: {} grounds and {} solids wear {} tiles of the pack, every key a paint of the {} lands' palettes",
         table.ground.len(),
         table.solids.len(),
-        table.tiles().len()
+        table.tiles().len(),
+        palettes.len()
+    );
+    println!(
+        "content: {FILE}: the tiles a land wears, of its array's {}: {}",
+        gm_content::wear::MAX_TILES,
+        counts.join(", ")
     );
     Ok(())
 }

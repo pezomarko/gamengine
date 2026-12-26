@@ -381,8 +381,9 @@ struct GroundVertex {
     node: u16,
     /// The x and y of its unit normal, which points up.
     slope: [i16; 2],
-    /// The paint of the cell north-east of it at this step, sRGB; the last byte is 1 on a
-    /// skirt's lower corner.
+    /// The mean flat colour of the cells about it at this step, sRGB; the last byte's low
+    /// bit is 1 on a skirt's lower corner, its others what the steep rule lays over the
+    /// cells about it (`wear::Wears::steep_of`, 127 for their own tile).
     paint: [u8; 4],
 }
 
@@ -437,26 +438,47 @@ const SAME_FOOT: f32 = 64.0;
 /// crown band; none where the model is not drawn: no trees, a model the pack lacks, no
 /// model at its foot): a solid is hidden only where its model stands for it (review RV4,
 /// finding 1: between the two neither was drawn).
+fn push_shown_runs(
+    always: u32,
+    far: &[FarSolid],
+    eye: DVec3,
+    reach: impl Fn(Option<u8>) -> f32,
+    mut push: impl FnMut(u32, u32),
+) {
+    // A run is pushed once the next does not meet it (review RV4, F6: no list a tile a
+    // frame).
+    let mut run: Option<(u32, u32)> = (always > 0).then_some((0, always));
+    for f in far {
+        let at = DVec3::new(f.at[0] as f64, f.at[1] as f64, f.at[2] as f64);
+        if at.distance(eye) <= f.beyond.min(reach(f.model)) as f64 {
+            continue;
+        }
+        run = match run {
+            Some((first, count)) if first + count == f.first => Some((first, count + f.count)),
+            Some((first, count)) => {
+                push(first, count);
+                Some((f.first, f.count))
+            }
+            None => Some((f.first, f.count)),
+        };
+    }
+    if let Some((first, count)) = run {
+        push(first, count);
+    }
+}
+
+/// The same runs as a list (the tests').
+#[cfg(test)]
 fn shown_runs(
     always: u32,
     far: &[FarSolid],
     eye: DVec3,
     reach: impl Fn(Option<u8>) -> f32,
 ) -> Vec<(u32, u32)> {
-    let mut runs: Vec<(u32, u32)> = Vec::new();
-    if always > 0 {
-        runs.push((0, always));
-    }
-    for f in far {
-        let at = DVec3::new(f.at[0] as f64, f.at[1] as f64, f.at[2] as f64);
-        if at.distance(eye) <= f.beyond.min(reach(f.model)) as f64 {
-            continue;
-        }
-        match runs.last_mut() {
-            Some(last) if last.0 + last.1 == f.first => last.1 += f.count,
-            _ => runs.push((f.first, f.count)),
-        }
-    }
+    let mut runs = Vec::new();
+    push_shown_runs(always, far, eye, reach, |first, count| {
+        runs.push((first, count))
+    });
     runs
 }
 
@@ -1360,6 +1382,23 @@ impl TileMesh {
                 sum.map(|c| to_byte(c / count as f32))
             }
         };
+        // What the steep rule lays over the cells about a node (what the far ground takes):
+        // the highest entry of the steep table they name, 127 where any keeps its own tile.
+        let node_steep = |i: i64, j: i64| -> u8 {
+            let mut most = 0u8;
+            for dj in -1..1 {
+                for di in -1..1 {
+                    if let Some(k) = around_kind[around(i + di, j + dj)] {
+                        most = most.max(wears.steep_of(k as usize));
+                    }
+                }
+            }
+            if most == wear::KEEP {
+                127
+            } else {
+                most.min(126)
+            }
+        };
         // The kinds a pixel reads: the tile's cells and a ring of its neighbours'.
         let side_block = n as i64 + 2;
         let mut kind_block = Vec::with_capacity((side_block * side_block) as usize);
@@ -1433,7 +1472,12 @@ impl TileMesh {
                         (normal.x * 32767.0).round() as i16,
                         (normal.y * 32767.0).round() as i16,
                     ],
-                    paint: [paint[0], paint[1], paint[2], skirt as u8],
+                    paint: [
+                        paint[0],
+                        paint[1],
+                        paint[2],
+                        skirt as u8 | node_steep(i as i64, j as i64) << 1,
+                    ],
                 }
             };
             for b in 0..=m {
@@ -2196,8 +2240,16 @@ impl Drawn {
         });
         let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
         let cells = mesh.side / mesh.spacing;
-        // An adapter that is a CPU reads no tile: its ground is the flat colours.
-        let tiles_on = !cpu && !mesh.wears.layers.is_empty();
+        // Each tile's kinds in one texture of bytes, a block a tile, side by side.
+        let atlas = KindAtlas::of(
+            mesh.tiles.iter().map(|t| t.kinds.as_slice()),
+            cells,
+            device.limits().max_texture_dimension_2d,
+        );
+        // An adapter that is a CPU reads no tile: its ground is the flat colours; and so
+        // is every adapter's where the kinds do not fit its largest texture (the review's
+        // RV4, F6: what was drawn near was one grey).
+        let tiles_on = !cpu && !mesh.wears.layers.is_empty() && atlas.block > 0;
         let (tiles_texture, side) = if tiles_on {
             let (texture, plan) = crate::render::tile_array(gpu, &mesh.wears.layers, "land tiles");
             (texture, plan.side)
@@ -2227,12 +2279,6 @@ impl Drawn {
             anisotropy_clamp: if cpu { 1 } else { crate::render::ANISOTROPY },
             border_color: None,
         });
-        // Each tile's kinds in one texture of bytes, a block a tile, side by side.
-        let atlas = KindAtlas::of(
-            mesh.tiles.iter().map(|t| t.kinds.as_slice()),
-            cells,
-            device.limits().max_texture_dimension_2d,
-        );
         let kinds_texture = atlas.texture(gpu);
         let kinds_view = kinds_texture.create_view(&wgpu::TextureViewDescriptor::default());
         let noise_view = noise_texture(gpu).create_view(&wgpu::TextureViewDescriptor::default());
@@ -2624,12 +2670,12 @@ impl Drawn {
                 let high = corner + Vec3::from(solids.high).as_dvec3();
                 if gap(eye, low, high) <= far && in_view(&planes, low, high) {
                     seen.solid_meshes += 1;
-                    for (first, count) in
-                        shown_runs(solids.always, &solids.far, eye - corner, reach)
-                    {
-                        self.solid_draws.push((k as u32, first, count));
+                    let draws = &mut self.solid_draws;
+                    let at = eye - corner;
+                    push_shown_runs(solids.always, &solids.far, at, reach, |first, count| {
+                        draws.push((k as u32, first, count));
                         seen.triangles += count / 3;
-                    }
+                    });
                 }
             }
             // Its trees, where the tile comes within the crown band's end (a crown
