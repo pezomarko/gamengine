@@ -273,9 +273,9 @@ body (SLICE-QUARRY-HILLS.md 10).'''),
 strands of the Knot in italics.''',
   blows=[
    ('Unsaying', '`unsaying` (SLICE-QUEENS-VALE.md 6)', 'said back (section 10)'),
-   ('The land', 'nothing', 'a room that turns (SLICE-QUARRY-HILLS.md 10): marked ground is gone until the chant is broken'),
-   ('The people', '`seal_of_silence`, which is built', 'hidden names (section 10)'),
-   ('The king', '`binding_word` (section 6)', 'the unbinding: the oath said at the knot-stone of his lectern'),
+   ('Homeland', 'nothing', 'a room that turns (SLICE-QUARRY-HILLS.md 10): marked ground is gone until the chant is broken'),
+   ('Family', '`seal_of_silence`, which is built', 'hidden names (section 10)'),
+   ('God', '`binding_word` (section 6)', 'the unbinding: the oath said at the knot-stone of his lectern'),
   ],
   note='''At his last tenth the School keeps one, who fights a shade of their own (section 10) while the
 eleven finish him.'''),
