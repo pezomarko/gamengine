@@ -720,6 +720,43 @@ def leaves():
     return flatten(out, 24, keep=0.2)
 
 
+def snow():
+    """Snow lying on a mountain: a cool white ground in soft drifts at three sizes, each
+    drift's hollow shaded blue-grey on the side away from the light and its crest lit, a
+    fine grain; its lowest frequencies partly taken out, so that a slope of it is one field."""
+    out = Image.new("RGB", (SIDE, SIDE), (232, 237, 244))
+    for seed, cell, depth, off in ((141, 128, 1.0, 14), (142, 64, 0.8, 8), (143, 32, 0.5, 4)):
+        drift = speckle(seed, cell=cell).point(lambda v: max(0, min(255, (v - 120) * 6)))
+        drift = blur(drift.convert("RGB"), cell / 12).convert("L")
+        moved = ImageChops.offset(drift, off, off)
+        hollow = ImageChops.subtract(moved, drift).point(lambda v, d=depth: min(255, int(v * 2.0 * d)))
+        crest = ImageChops.subtract(drift, moved).point(lambda v, d=depth: min(255, int(v * 1.5 * d)))
+        out = Image.composite(grade(out, (0.84, 0.89, 0.97)), out, blur(hollow.convert("RGB"), 1.5).convert("L"))
+        out = Image.composite(grade(out, bright=1.05), out, blur(crest.convert("RGB"), 1.5).convert("L"))
+    out = overlay(out, speckle(144, cell=4), 0.06)
+    return flatten(out, 160, keep=0.6)
+
+
+def water():
+    """A stream's surface, opaque: teal water with darker drifts, soft ripples drawn along x
+    (the flow) in a dark and a light tone, a few pale glints on their crests."""
+    base = Image.new("RGB", (SIDE, SIDE), (66, 104, 116))
+    deep = Image.new("RGB", (SIDE, SIDE), (50, 84, 100))
+    out = Image.composite(deep, base, blur(speckle(151, cell=128).convert("RGB"), 16).convert("L"))
+    for seed, tone, amount in ((152, (40, 68, 82), 0.6), (153, (104, 142, 150), 0.5)):
+        lines = bands(24, 4, seed, wobble=7.0, soft=3.0, at=seed % 11)
+        out = Image.composite(Image.new("RGB", (SIDE, SIDE), tone), out, lines.point(lambda v, a=amount: int(v * a)))
+    r = rng(154)
+    ink = ImageDraw.Draw(out)
+    for _ in range(64):
+        x, y = r() * SIDE, r() * SIDE
+        dx, dy = 20 + r() * 40, (r() - 0.5) * 3
+        for ox in (-SIDE, 0, SIDE):
+            for oy in (-SIDE, 0, SIDE):
+                ink.line([(x + ox, y + oy), (x + dx + ox, y + dy + oy)], fill=(140, 170, 172), width=2)
+    return flatten(blur(out, 1.4), 64, keep=0.4)
+
+
 # name, span, source key, what of the source, recipe
 TILES = [
     ("cobble", 128, "village", "T_UnevenBrick", cobble),
@@ -769,6 +806,8 @@ TILES = [
     ("thatch", 192, "props", "T_Trim_Props, the straw strip, in courses, straws drawn", thatch),
     ("bark", 128, "nature", "Bark_NormalTree, a notch duller", bark),
     ("leaves", 256, "nature", "Leaves_NormalTree_C, clusters packed opaque", leaves),
+    ("snow", 256, "ours", "drawn by the script", snow),
+    ("water", 128, "ours", "drawn by the script", water),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in

@@ -2497,3 +2497,29 @@ rock as they first came (the lattice).
 **Not done.** The land's blending of two tiles a triangle and its projection on steep
 slopes (the land renderer's: hand-over notes in W9's report); a harvest grade of
 `field_crop`; the valley's choice of its 32 layers.
+
+### 15.8 Snow and a stream's water (2026-12-26, G2)
+
+The valley's wear table (LOOK.md 15.5) found two grounds the pack lacked. Plaster
+(`plaster_warm`), roofs (`roof_tile`, `roof_slate`), coursed stone (`stone_wall`, which the
+church and cloister pieces wear) and planks (`wood_plank`) were there already. Both new
+tiles are drawn by `textures.py`, so they need no source. The pack is 49 tiles of 64.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `snow` | 256 | a cool white in soft drifts at three sizes (128, 64, 32 texels), each drift's hollow shaded blue-grey away from the light and its crest lit, a fine grain; flattened over 160 texels, keeping 0.6 | 229 235 244 | `bo_snow` 236 238 240 | none |
+| `water` | 128 | teal water with darker drifts, soft ripples every 24 texels along x in a dark and a light tone, 64 pale glints on their crests; flattened over 64 texels, keeping 0.4; opaque | 61 97 110 | `bo_water` 64 104 132 | ripples along x: laid along the flow |
+
+**Measured.** A tile's four files are 349,552 bytes. The two add 349,552 bytes to the pack on
+a desktop (8,214,472 → 8,564,024, BC1, both levels) and 87,392 on a phone (2,053,712 →
+2,141,104, ETC2, the base chain); the index grows by 309 bytes (7,665 → 7,974) and
+`base.wad` by 108,944 (2,637,292 → 2,746,236, 62 stand-ins). No map wears them yet, so a
+first session's share moves by the index's 309 bytes. **Looked at**: the release client
+drew both on the town lent under names it wears at the same span (the Yard's earth for snow,
+the cobbles for water), offline, headless, 1920x1080: the snow reads as snow, with its
+drifts and blue hollows under the town's lightmap. A mock of a stream 6 m wide, the water
+laid along the flow and lighter where shallow, reads as running water and not as paint.
+
+Rejected: snow with many short wind strokes (it read as scratches); water with hundreds of
+glints (it read as rain on glass); a cut-stone, a plaster or a plank tile of the
+valley's own (the pack's serve, and the church beside the land wears them).
