@@ -45,6 +45,7 @@ use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
 use crate::world::WorldMesh;
 
+pub mod cover;
 pub mod stream;
 mod trees;
 mod water;
@@ -199,10 +200,24 @@ impl Light {
     }
 }
 
-/// The zones' lines and airs, and the world's light.
+/// A zone's line, air, light and band, as the land's drawing blends them.
+#[derive(Clone, Debug)]
+struct ZoneAir {
+    outline: Vec<[i32; 2]>,
+    air: Air,
+    /// Its own light; the world's where its air says none.
+    light: Light,
+    /// The stretch across its line over which its air and light become the next zone's,
+    /// units (`gm_air_band`, metres; `BAND` where it says none).
+    band: f64,
+}
+
+/// The zones' lines, airs and lights, and the world's light.
 #[derive(Clone, Debug)]
 pub struct Airs {
-    zones: Vec<(Vec<[i32; 2]>, Air)>,
+    zones: Vec<ZoneAir>,
+    /// The first zone's light that has one: the sun's direction of every zone, and the
+    /// light of a land with no zone.
     pub light: Light,
 }
 
@@ -215,35 +230,113 @@ impl Airs {
         let zones = zones
             .iter()
             .map(|z| {
-                let air = gm_bsp::atmosphere::atmosphere_in(&[z.worldspawn()]);
-                (z.outline.clone(), Air::of(&air))
+                let spawn = z.worldspawn();
+                let air = gm_bsp::atmosphere::atmosphere_in(std::slice::from_ref(&spawn));
+                // The sun's direction is the country's (WORLD.md 2.4): the pieces are baked
+                // with it; a zone has its own strength and colours.
+                let own = Light::of(&spawn).map_or(light, |l| Light {
+                    towards: light.towards,
+                    ..l
+                });
+                let band = spawn
+                    .f32("gm_air_band")
+                    .filter(|m| *m > 0.0)
+                    .map_or(BAND, |m| m as f64 * 32.0);
+                ZoneAir {
+                    outline: z.outline.clone(),
+                    air: Air::of(&air),
+                    light: own,
+                    band,
+                }
             })
             .collect();
         Airs { zones, light }
     }
 
-    /// The air over `(x, y)` (WORLD.md 2.4): the zone's the point is in; within the band
-    /// about a line, a blend with the zone across it by the distance from the line, half
-    /// and half on the line itself; outside every zone, the nearest zone's.
+    /// The zones that make the air over `(x, y)` and their weights (WORLD.md 2.4): the
+    /// zone's the point is in; within the band about a line, the zone across it too, by
+    /// the distance from the line, half and half on the line itself; outside every zone,
+    /// the nearest zone alone. A zone's band about the point is the narrower of its own
+    /// and the band of the zone that holds the point, so the City's 256 m hold on both
+    /// sides of its wall (LOOK.md 14.9); on a line every weight is a half whatever the
+    /// band, so the air is the same from either side.
+    fn parts(&self, x: f32, y: f32) -> Vec<(f64, &ZoneAir)> {
+        let signed: Vec<f64> = self
+            .zones
+            .iter()
+            .map(|z| {
+                let d = distance(&z.outline, x, y);
+                if inside(&z.outline, x, y) { -d } else { d }
+            })
+            .collect();
+        let holder = signed
+            .iter()
+            .zip(&self.zones)
+            .find(|(s, _)| **s < 0.0)
+            .map(|(_, z)| z.band);
+        let mut parts: Vec<(f64, &ZoneAir)> = self
+            .zones
+            .iter()
+            .zip(&signed)
+            .filter_map(|(z, &s)| {
+                let band = holder.map_or(z.band, |h| z.band.min(h));
+                let weight = (0.5 - s / band).clamp(0.0, 1.0);
+                (weight > 0.0).then_some((weight, z))
+            })
+            .collect();
+        if parts.is_empty()
+            && let Some((_, z)) = signed
+                .iter()
+                .zip(&self.zones)
+                .min_by(|a, b| a.0.total_cmp(b.0))
+        {
+            parts.push((1.0, z));
+        }
+        parts
+    }
+
+    /// The air over `(x, y)`: the zones' of `parts`, blended by their weights.
     pub fn at(&self, x: f32, y: f32) -> Air {
-        let mut nearest: Option<(f64, &Air)> = None;
-        let mut parts: Vec<(f64, &Air)> = Vec::new();
-        for (outline, air) in &self.zones {
-            let d = distance(outline, x, y);
-            let signed = if inside(outline, x, y) { -d } else { d };
-            if nearest.is_none_or(|(n, _)| signed < n) {
-                nearest = Some((signed, air));
-            }
-            let weight = (0.5 - signed / BAND).clamp(0.0, 1.0);
-            if weight > 0.0 {
-                parts.push((weight, air));
-            }
+        let parts: Vec<(f64, &Air)> = self
+            .parts(x, y)
+            .into_iter()
+            .map(|(w, z)| (w, &z.air))
+            .collect();
+        match parts.len() {
+            0 => Air::NONE,
+            1 => *parts[0].1,
+            _ => blend(&parts),
         }
-        match (parts.is_empty(), nearest) {
-            (false, _) => blend(&parts),
-            (true, Some((_, air))) => *air,
-            (true, None) => Air::NONE,
+    }
+
+    /// The light over `(x, y)` (LOOK.md 14.9): the zones' of `parts` by the same weights,
+    /// the sun's, the dome's and the least light's strength and colour each; the bounce
+    /// follows from them; the direction is the world's.
+    pub fn light_at(&self, x: f32, y: f32) -> Light {
+        let parts = self.parts(x, y);
+        let total: f64 = parts.iter().map(|(w, _)| w).sum();
+        if parts.is_empty() || total <= 0.0 {
+            return self.light;
         }
+        let mean = |of: &dyn Fn(&Light) -> [f32; 3]| -> [f32; 3] {
+            let mut sum = [0f64; 3];
+            for (w, z) in &parts {
+                let c = of(&z.light);
+                for k in 0..3 {
+                    sum[k] += w * c[k] as f64;
+                }
+            }
+            sum.map(|c| (c / total) as f32)
+        };
+        let mut light = Light {
+            towards: self.light.towards,
+            sun: mean(&|l| l.sun),
+            dome: mean(&|l| l.dome),
+            least: mean(&|l| l.least),
+            bounce: [0.0; 3],
+        };
+        light.bounce = light.on(Vec3::Z).map(|c| c * BOUNCE);
+        light
     }
 }
 
@@ -541,6 +634,9 @@ pub struct Mesh {
     bands: Option<trees::Bands>,
     /// What the land wears (CONTENT.md 16).
     wears: wear::Wears,
+    /// The models the client grows round the eye (`cover`), none where it grows none:
+    /// the land's own instances of them are not drawn.
+    cover: Vec<String>,
 }
 
 /// What opening a land came to, for whoever measures it.
@@ -575,6 +671,10 @@ pub struct Land {
     pub opened: Opened,
     /// Its tiles coming and going about the eye (`tend`).
     pub stream: stream::Stream,
+    /// The keys of its palette's paints, in their order.
+    palette: Vec<String>,
+    /// The ground cover it grows round the eye, where it grows any (CONTENT.md 17).
+    pub cover: Option<cover::Cover>,
 }
 
 impl Land {
@@ -598,6 +698,15 @@ impl Land {
         Land::read(land, dir, start, (detail, far))
     }
 
+    /// The world a body walks on made about `body` now where it does not hold the tiles
+    /// about it, the meshes left as they are (review RV5, finding 2): called where the zone's
+    /// placement of the body is learnt, before the frame's ticks are predicted.
+    pub fn hold_about(&mut self, body: Vec3) {
+        if let Some(world) = self.stream.world_about(body) {
+            self.world = world;
+        }
+    }
+
     /// A frame's share of holding the land about the eye (WORLD.md 8; `stream::Stream::tend`):
     /// the body stands at `body`, `dt` seconds after the last frame. What `shown` (the
     /// frame's tiles) takes in or lets go is done here, and the world a body walks on is
@@ -607,6 +716,9 @@ impl Land {
             self.world = world;
         }
         self.opened.tiles = self.stream.held().0;
+        if let Some(cover) = &mut self.cover {
+            shown.grown(cover.grow(&self.world, body));
+        }
     }
 
     /// The land of `land` (the directory `dir`, its manifest read) about where the body
@@ -680,7 +792,15 @@ impl Land {
                 wears.layers = layers;
                 wears
             },
+            cover: Vec::new(),
         };
+        let palette = making
+            .land
+            .manifest
+            .palette
+            .iter()
+            .map(|p| p.key.clone())
+            .collect();
         mesh.tiles.sort_by_key(|m| (m.at[1], m.at[0]));
         let opened = Opened {
             tiles: mesh.tiles.len(),
@@ -719,6 +839,8 @@ impl Land {
             mesh: Some(mesh),
             opened,
             stream,
+            palette,
+            cover: None,
         })
     }
 
@@ -815,6 +937,14 @@ impl Land {
                 crown,
                 heights,
             });
+            // The ground cover grown round the eye (CONTENT.md 17): where the content's
+            // switch or `--grown-cover` says, and the pack's scenery is drawn.
+            let table = cover::table();
+            if mesh.pack.is_some() && (table.on || opts.grown_cover) {
+                let grower = cover::Cover::new(table, &land.palette);
+                mesh.cover.clone_from(&grower.keys);
+                land.cover = Some(grower);
+            }
         }
     }
 
@@ -826,7 +956,7 @@ impl Land {
         let (held, fine) = drawn.held();
         let c = &self.stream.counts;
         format!(
-            "bench: land held={held} held_fine={fine} world_tiles={} taken={} let_go={} coarsened={} worlds={} arrivals={} longest_take_ms={:.1} tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={}",
+            "bench: land held={held} held_fine={fine} world_tiles={} taken={} let_go={} coarsened={} worlds={} arrivals={} longest_take_ms={:.1} tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={} grown_held={} grown_drawn={}",
             self.world.ground().tiles().len(),
             c.taken,
             c.let_go,
@@ -859,7 +989,9 @@ impl Land {
             bands.0,
             bands.1,
             s.triangles,
-            s.draws
+            s.draws,
+            self.cover.as_ref().map_or(0, |c| c.held),
+            s.grown
         )
     }
 
@@ -942,7 +1074,10 @@ impl Land {
                 return crate::avatars::light_at(&piece.bsp, own);
             }
         }
-        self.body_light()
+        self.airs
+            .light_at(origin.x, origin.y)
+            .on(Vec3::Z)
+            .map(|c| c.clamp(0.35, 1.6))
     }
 
     /// Where a body that starts at `at` stands: there, or as little above it as frees it.
@@ -1696,6 +1831,10 @@ impl TileMesh {
                     })
                     .collect();
                 flat(&corners, [0, 0, 127, 0], body.paint);
+                // And its underside: an eye that wades under the level (WORLD.md 2.3: a
+                // body walks on the bed) sees the surface over it, not the sky.
+                let under: Vec<[f32; 3]> = corners.iter().rev().copied().collect();
+                flat(&under, [0, 0, -127, 0], body.paint);
             }
         }
         for fall in falls {
@@ -1867,6 +2006,8 @@ pub struct Seen {
     pub trees: [u32; 2],
     pub trees_looked_at: u32,
     pub tree_draws: u32,
+    /// The things of the ground cover grown round the eye that were drawn.
+    pub grown: u32,
     pub triangles: u32,
     pub draws: u32,
 }
@@ -1913,6 +2054,11 @@ pub struct Drawn {
     solid_draws: Vec<(u32, u32, u32)>,
     /// The trees, where the land has any and the pack their models.
     trees: Option<trees::Trees>,
+    /// The ground cover's models, where the client grows it, and this frame's things.
+    cover: Option<trees::Trees>,
+    /// The copies of the tiles coarsened since the last frame, sent with the next.
+    copies: Option<wgpu::CommandEncoder>,
+    grown: Vec<cover::Grown>,
     pub seen: Seen,
 }
 
@@ -1926,6 +2072,10 @@ pub struct OnGpu<'a> {
 impl stream::Shown for OnGpu<'_> {
     fn take_in(&mut self, mesh: TileMesh) {
         self.drawn.take_in(self.gpu, mesh);
+    }
+
+    fn grown(&mut self, runs: Vec<cover::Grown>) {
+        self.drawn.grown = runs;
     }
 
     fn let_go(&mut self, at: [i32; 2]) {
@@ -2524,7 +2674,7 @@ impl Drawn {
 
         // The trees: the models of the land's list from the pack, where the land lists
         // any (its tiles come and go).
-        let trees = match &mesh.pack {
+        let mut trees = match &mesh.pack {
             Some(pack) if !mesh.models.is_empty() => Some(trees::Trees::new(
                 gpu,
                 color_format,
@@ -2534,6 +2684,25 @@ impl Drawn {
                 pack,
                 mesh.bands.unwrap_or(trees::Bands::of(cpu)),
             )),
+            _ => None,
+        };
+        // The ground cover the client grows, from the same pack, its land's instances of
+        // the same models not drawn (CONTENT.md 17).
+        let cover = match &mesh.pack {
+            Some(pack) if !mesh.cover.is_empty() => {
+                if let Some(trees) = &mut trees {
+                    trees.hide(&mesh.cover);
+                }
+                Some(trees::Trees::new(
+                    gpu,
+                    color_format,
+                    &shader,
+                    &block_layout,
+                    &mesh.cover,
+                    pack,
+                    mesh.bands.unwrap_or(trees::Bands::of(cpu)),
+                ))
+            }
             _ => None,
         };
 
@@ -2597,6 +2766,9 @@ impl Drawn {
             ground_draws: Vec::new(),
             solid_draws: Vec::new(),
             trees,
+            cover,
+            copies: None,
+            grown: Vec::new(),
             seen: Seen::default(),
         };
         // A tile's vertices are let go as soon as they are on their way to the GPU, and the
@@ -2737,11 +2909,14 @@ impl Drawn {
                 | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("land coarsen"),
-            });
+        // A frame's copies go in one encoder, sent with the frame (`prepare`; review RV5,
+        // finding 1: a submit a tile).
+        let encoder = self.copies.get_or_insert_with(|| {
+            gpu.device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("land coarsen"),
+                })
+        });
         encoder.copy_buffer_to_buffer(
             &tile.ground,
             from as u64 * size,
@@ -2749,7 +2924,6 @@ impl Drawn {
             0,
             count as u64 * size,
         );
-        gpu.queue.submit([encoder.finish()]);
         tile.ground = ground;
         tile.ground_len = count;
         tile.first = [0; STEPS];
@@ -2816,6 +2990,8 @@ impl Drawn {
             (eye.x / self.side).floor() * self.side,
             (eye.y / self.side).floor() * self.side,
         ];
+        // The eye's zone's light, blended across a line as its air is (LOOK.md 14.9).
+        let light = self.airs.light_at(eye.x as f32, eye.y as f32);
         let rel = vp * DMat4::from_translation(DVec3::new(anchor[0], anchor[1], 0.0));
         let back = rel.inverse();
         let eye = {
@@ -2831,11 +3007,17 @@ impl Drawn {
         };
         let forward = towards(0.0, 0.0);
         let (right, up) = (towards(1.0, 0.0) - forward, towards(0.0, 1.0) - forward);
+        if let Some(copies) = self.copies.take() {
+            gpu.queue.submit([copies.finish()]);
+        }
         // The pixels a unit covers one unit off, at the frame's middle.
         let pixels = r1.truncate().length() * height.max(1) as f64 * 0.5;
+        // What is held at every step follows the frame's height, not its zoom (review RV5,
+        // finding 1: a scope of 4 held the land at every step to 6.5 km); the steps drawn
+        // follow the frame's own projection.
         self.fine_to = Some(fine_to(
             self.spacing as f64,
-            pixels,
+            pixels_at(height.max(1)),
             self.cell_pixels as f64,
         ));
         // A tile takes a slot of the kinds' picture within the tiles' reach and a tile's
@@ -2940,6 +3122,16 @@ impl Drawn {
         self.ground_draws
             .sort_by_key(|&(k, past, step)| (past, step, k));
         seen.draws = seen.tiles + self.solid_draws.len() as u32 + 1;
+        if let Some(cover) = &mut self.cover {
+            cover.begin();
+            for run in &self.grown {
+                cover.take_grown(run, anchor, &planes);
+            }
+            cover.finish(gpu);
+            seen.grown = cover.seen.models;
+            seen.triangles += cover.seen.triangles;
+            seen.draws += cover.seen.draws;
+        }
         if let Some(trees) = &mut self.trees {
             trees.finish(gpu);
             seen.trees = [trees.seen.models, trees.seen.crowns];
@@ -2952,7 +3144,6 @@ impl Drawn {
 
         let v4 = |c: [f32; 3], w: f32| [c[0], c[1], c[2], w];
         let dir = |v: DVec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
-        let light = &self.airs.light;
         let (zenith, horizon) = air.sky.unwrap_or((air.fog_color, air.fog_color));
         let (_, disc) = air.sun.unwrap_or((Vec3::Z, [0.0; 3]));
         let block = Block {
@@ -3044,6 +3235,9 @@ impl Drawn {
         }
         if let Some(trees) = &self.trees {
             trees.draw(pass, &self.bind);
+        }
+        if let Some(cover) = &self.cover {
+            cover.draw(pass, &self.bind);
         }
     }
 
@@ -3220,6 +3414,65 @@ mod tests {
         // The sky and the sun are the zones' too.
         let here = airs.at(-32000.0, 32000.0);
         assert!(here.sky.is_some() && here.sun.is_some());
+    }
+
+    #[test]
+    fn each_zone_has_its_light_blended_across_the_line_by_the_airs_weights() {
+        let west = zone(
+            "west",
+            &[[-64000, 0], [0, 0], [0, 64000], [-64000, 64000]],
+            "0.00001",
+        );
+        let mut east = zone(
+            "east",
+            &[[0, 0], [64000, 0], [64000, 64000], [0, 64000]],
+            "0.00003",
+        );
+        // The east is dim and green, and turns its sun elsewhere, which is not followed.
+        let set = |z: &mut Zone, k: &str, v: &str| {
+            z.air.retain(|(a, _)| a != k);
+            z.air.push((k.into(), v.into()));
+        };
+        set(&mut east, "_sunlight", "130");
+        set(&mut east, "_sunlight_color", "230 232 190");
+        set(&mut east, "light", "26");
+        set(&mut east, "_sunlight_mangle", "90 -60 0");
+        let airs = Airs::of(&[west.clone(), east.clone()]);
+        let (w, e) = (
+            airs.light_at(-32000.0, 32000.0),
+            airs.light_at(32000.0, 32000.0),
+        );
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-5;
+        assert_eq!(w, airs.light);
+        assert!(near(e.sun[0], 230.0 / 255.0 * 130.0 / 255.0), "{e:?}");
+        assert!(near(e.least[0], 52.0 * 170.0 / 255.0 / 255.0), "{e:?}");
+        assert_eq!(e.towards, w.towards);
+        // On the line half of each; 100 m inside the west, three parts of its own.
+        let line = airs.light_at(0.0, 32000.0);
+        assert!(near(line.sun[1], (w.sun[1] + e.sun[1]) / 2.0), "{line:?}");
+        let inside = airs.light_at(-3200.0, 32000.0);
+        assert!(near(inside.least[2], 0.75 * w.least[2] + 0.25 * e.least[2]));
+        let unbounced = Light {
+            bounce: [0.0; 3],
+            ..inside
+        };
+        assert!(near(inside.bounce[0], unbounced.on(Vec3::Z)[0] * BOUNCE));
+        // A zone whose band is 256 m (the City's wall) holds it on both sides of the line:
+        // 128 m inside the east, and 128 m inside the west, nothing of the other is left.
+        set(&mut east, "gm_air_band", "256");
+        let airs = Airs::of(&[west.clone(), east]);
+        assert_eq!(airs.light_at(4096.0, 32000.0), e);
+        assert_eq!(airs.light_at(-4096.0, 32000.0), w);
+        let line = airs.light_at(0.0, 32000.0);
+        assert!(near(line.sun[1], (w.sun[1] + e.sun[1]) / 2.0), "{line:?}");
+        // A zone that says no light takes the world's.
+        let plain = Zone {
+            key: "plain".into(),
+            outline: vec![[0, 0], [64000, 0], [64000, 64000], [0, 64000]],
+            air: vec![("gm_fog_density".into(), "0.00002".into())],
+        };
+        let airs = Airs::of(&[west, plain]);
+        assert_eq!(airs.light_at(32000.0, 32000.0).sun, airs.light.sun);
     }
 
     #[test]
@@ -3758,13 +4011,20 @@ mod tests {
         assert!(west.water_triangles >= 2);
         assert_eq!(west.solid_indices.len(), 3 * west.water_triangles);
         assert_eq!(land.opened.water_triangles, west.water_triangles);
-        let mut area = 0.0;
+        // Each triangle facing up turns left seen from above; its underside, facing
+        // down, turns right: as many of each, the same area.
+        let (mut area, mut under) = (0.0, 0.0);
         for tri in west.solid_indices.chunks(3) {
             let c = [0, 1, 2].map(|k| west.solids[tri[k] as usize]);
+            let up = c[0].normal[2] > 0;
             for v in &c {
                 assert_eq!(
                     (v.pos[2], v.normal, v.paint),
-                    (50.0, [0, 0, 127, 0], [64, 104, 132, wear::NO_LAYER])
+                    (
+                        50.0,
+                        [0, 0, if up { 127 } else { -127 }, 0],
+                        [64, 104, 132, wear::NO_LAYER]
+                    )
                 );
                 assert!(
                     (100.0..=1024.0).contains(&v.pos[0]) && (300.0..=700.0).contains(&v.pos[1])
@@ -3772,13 +4032,21 @@ mod tests {
             }
             let (a, b, c) = (c[0].pos, c[1].pos, c[2].pos);
             let twice = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-            assert!(
+            assert_eq!(
                 twice > 0.0,
+                up,
                 "a triangle of water turns left seen from above"
             );
-            area += twice * 0.5;
+            if up {
+                area += twice * 0.5;
+            } else {
+                under -= twice * 0.5;
+            }
         }
-        assert_eq!(area, (1024.0 - 100.0) * 400.0);
+        assert_eq!(
+            (area, under),
+            ((1024.0 - 100.0) * 400.0, (1024.0 - 100.0) * 400.0)
+        );
         // What it reaches is in the tile's bounds, for the view's test.
         assert_eq!(
             west.solid_bounds,
@@ -4439,6 +4707,283 @@ mod tests {
             "{counts:?}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A strip of `n` flat tiles of 256 units, its first spawn on the first, opened as the
+    /// test above opens it (every step to 256 units, at all to 768, the world to 512).
+    fn rv5_strip(name: &str, n: i32) -> (std::path::PathBuf, Land, Record) {
+        let tiles = (0..n)
+            .map(|c| {
+                let tile = Tile::from_fn([c, 0], 256, 32, |_, _| 0).unwrap();
+                (tile, TileData::default())
+            })
+            .collect();
+        let source = gm_land::Source {
+            side: 256,
+            spacing: 32,
+            tiles,
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"128 128 40\"\n}\n".into(),
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join(format!("gm-rv5-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let mut land = Land::open_ring(&dir, None, 256.0, 768.0).unwrap();
+        land.stream.reach.collider = 512.0;
+        land.world = land
+            .stream
+            .collider_about(Vec3::new(128.0, 128.0, 40.0))
+            .unwrap();
+        let mut shown = Record::default();
+        for t in &land.mesh.take().unwrap().tiles {
+            shown.held.insert(t.at, t.coarse);
+        }
+        (dir, land, shown)
+    }
+
+    /// Review RV5, finding 2. The zone puts the body far from where the client's world is
+    /// held (an entry anywhere but the land's first spawn, a respawn, a return). There the
+    /// world held is solid; `Land::hold_about`, called where the placement is learnt and
+    /// before the frame's ticks, makes it about the body, and the tick the client predicts
+    /// is the zone's to the bit.
+    #[test]
+    fn a_body_the_zone_places_far_off_has_its_world_made_before_its_ticks() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, nudge_position, player_move};
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        let (dir, mut land, mut shown) = rv5_strip("placed", 80);
+        let zone = LandDir::open(&dir).unwrap().world().unwrap();
+        // The zone's body, standing 15,360 units east of the first spawn, running east.
+        let mut on_zone = PlayerState::new(Vec3::new(60.0 * 256.0 + 128.0, 128.0, 40.0));
+        let idle = MoveInput::default();
+        for _ in 0..60 {
+            player_move(&zone, &MoveVars::QUAKE, &mut on_zone, &idle, 1.0 / 60.0);
+        }
+        assert!(on_zone.on_ground);
+        let run = MoveInput {
+            yaw: 0.0,
+            forward: 1.0,
+            ..Default::default()
+        };
+        for _ in 0..30 {
+            player_move(&zone, &MoveVars::QUAKE, &mut on_zone, &run, 1.0 / 60.0);
+        }
+        let placed = on_zone;
+        // The client's world, held about the first spawn: the place is solid, and the
+        // reconciliation's nudge (gm-net `reconcile`) leaves the body in it.
+        assert_eq!(
+            land.world.point_contents(Hull::Player, placed.origin),
+            Contents::Solid
+        );
+        assert_eq!(
+            nudge_position(&land.world, Hull::Player, placed.origin),
+            placed.origin
+        );
+        // Where the placement is learnt, before the frame's ticks: the world about it.
+        land.hold_about(placed.origin);
+        assert_ne!(
+            land.world.point_contents(Hull::Player, placed.origin),
+            Contents::Solid
+        );
+        let mut predicted = placed;
+        player_move(&zone, &MoveVars::QUAKE, &mut on_zone, &run, 1.0 / 60.0);
+        player_move(
+            &land.world,
+            &MoveVars::QUAKE,
+            &mut predicted,
+            &run,
+            1.0 / 60.0,
+        );
+        assert!(on_zone.origin.x > placed.origin.x + 1.0 && on_zone.on_ground);
+        assert_eq!(
+            (predicted.origin, predicted.velocity),
+            (on_zone.origin, on_zone.velocity)
+        );
+        // And the frame's `tend` after it changes nothing of that.
+        land.tend(&mut shown, placed.origin, 1.0 / 60.0);
+        assert_ne!(
+            land.world.point_contents(Hull::Player, placed.origin),
+            Contents::Solid
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review RV5, finding 3: a tile whose file cannot be read is left out of the world (a
+    /// wall where it lies, said once) and the world about the body is made of the rest;
+    /// it is not asked again every frame, and its neighbours are meshed.
+    #[test]
+    fn a_tile_that_cannot_be_read_is_left_out_and_the_world_made_of_the_rest() {
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        let (dir, mut land, mut shown) = rv5_strip("unread", 24);
+        // A world wider than what an arrival makes now (a quarter of `stream::ARRIVAL`).
+        land.stream.reach.collider = 1536.0;
+        // The tile at column 12 is damaged after the land was opened.
+        std::fs::write(dir.join("tiles/c12_r0.gmlt"), b"not a tile").unwrap();
+        let body = Vec3::new(11.0 * 256.0 + 128.0, 128.0, 40.0);
+        land.tend(&mut shown, body, 1.0 / 60.0);
+        let ok = |x: f32| {
+            land.world
+                .point_contents(Hull::Player, Vec3::new(x, 128.0, 40.0))
+        };
+        assert_ne!(ok(body.x), Contents::Solid);
+        assert_eq!(ok(12.0 * 256.0 + 128.0), Contents::Solid);
+        assert!(land.stream.failed_tiles().contains(&[12, 0]));
+        // Frames on: the world is not asked again and again, and the tile next to the
+        // damaged one is held.
+        let worlds = land.stream.counts.worlds;
+        for _ in 0..30 {
+            land.tend(&mut shown, body, 1.0 / 60.0);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(
+            land.stream.counts.worlds <= worlds + 1,
+            "{}",
+            land.stream.counts.worlds
+        );
+        assert!(shown.held.contains_key(&[11, 0]) && shown.held.contains_key(&[13, 0]));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A frame's record that says where the frame draws its coarsest step from, as
+    /// `Drawn::fine_to` does, and counts what one call of `tend` does.
+    #[derive(Default)]
+    struct Scoped {
+        held: HashMap<[i32; 2], bool>,
+        fine: Option<f64>,
+        coarsened: u32,
+        taken: u32,
+    }
+
+    impl stream::Shown for Scoped {
+        fn take_in(&mut self, mesh: TileMesh) {
+            self.held.insert(mesh.at, mesh.coarse);
+            self.taken += 1;
+        }
+        fn let_go(&mut self, at: [i32; 2]) {
+            self.held.remove(&at);
+        }
+        fn coarsen(&mut self, at: [i32; 2]) {
+            self.held.insert(at, true);
+            self.coarsened += 1;
+        }
+        fn fine_to(&self) -> Option<f64> {
+            self.fine
+        }
+    }
+
+    impl Scoped {
+        fn fine(&self) -> usize {
+            self.held.values().filter(|&&coarse| !coarse).count()
+        }
+    }
+
+    /// `tend` called for a body standing at `body` until nothing has come for a while;
+    /// the seconds it took.
+    fn rv5_settle(land: &mut Land, shown: &mut Scoped, body: Vec3) -> f32 {
+        let began = web_time::Instant::now();
+        let (mut quiet, mut last) = (0, (0, 0));
+        while quiet < 60 && began.elapsed().as_secs() < 60 {
+            land.tend(shown, body, 1.0 / 60.0);
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            let now = (shown.taken, shown.coarsened);
+            quiet = if now == last { quiet + 1 } else { 0 };
+            last = now;
+        }
+        began.elapsed().as_secs_f32() - 0.24
+    }
+
+    /// Review RV5, finding 1. `Reach::fine` follows `Drawn::fine_to`, which follows the
+    /// frame's height (no longer its zoom: a scope of 4 asked every tile within 6.5 km at
+    /// every step). A frame twice as high still holds twice as far; when it comes back, no
+    /// frame coarsens more than `COARSEN_A_FRAME` tiles, and the rest follow frame by
+    /// frame.
+    /// With `GM_RV5_LAND=<a land's directory>` and `GM_RV5_START=x,y` it runs on that land
+    /// at the client's own distances; without, on a square of 41 by 41 tiles of 256 units.
+    #[test]
+    fn a_frame_that_held_further_coarsens_a_few_tiles_a_frame_when_it_comes_back() {
+        let (dir, start, fine, far, made) = match std::env::var("GM_RV5_LAND") {
+            Ok(dir) => {
+                let at: Vec<f32> = std::env::var("GM_RV5_START")
+                    .expect("GM_RV5_START=x,y")
+                    .split(',')
+                    .map(|v| v.parse().unwrap())
+                    .collect();
+                let start = [at[0], at[1], 0.0, 0.0];
+                (
+                    std::path::PathBuf::from(dir),
+                    start,
+                    45_056.0,
+                    FAR * RING,
+                    false,
+                )
+            }
+            Err(_) => {
+                let tiles = (0..41 * 41)
+                    .map(|k| {
+                        let tile = Tile::from_fn([k % 41, k / 41], 256, 32, |_, _| 0).unwrap();
+                        (tile, TileData::default())
+                    })
+                    .collect();
+                let source = gm_land::Source {
+                    side: 256,
+                    spacing: 32,
+                    tiles,
+                    places:
+                        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"5248 5248 40\"\n}\n"
+                            .into(),
+                    ..Default::default()
+                };
+                let dir = std::env::temp_dir().join(format!("gm-rv5-scope-{}", std::process::id()));
+                let _ = std::fs::remove_dir_all(&dir);
+                source.write(&dir).unwrap();
+                // A sixteenth of the client's distances, as the tile is a 32nd of its side.
+                (dir, [5248.0, 5248.0, 0.0, 0.0], 1408.0, 9000.0, true)
+            }
+        };
+        let mut land = Land::open_ring(&dir, Some(start), fine, far).unwrap();
+        let body = Vec3::new(start[0], start[1], 0.0);
+        let mut shown = Scoped {
+            fine: Some(fine as f64),
+            ..Default::default()
+        };
+        for t in &land.mesh.take().unwrap().tiles {
+            shown.held.insert(t.at, t.coarse);
+        }
+        rv5_settle(&mut land, &mut shown, body);
+        let (held, unscoped) = (shown.held.len(), shown.fine());
+        // The frame is twice as high: its reach at every step twice as far.
+        let zoom = 2.0;
+        (shown.fine, shown.taken) = (Some(fine as f64 * zoom), 0);
+        let secs = rv5_settle(&mut land, &mut shown, body);
+        let (scoped, meshed) = (shown.fine(), shown.taken);
+        // It comes back: what one frame does, and then the rest.
+        (shown.fine, shown.coarsened) = (Some(fine as f64), 0);
+        land.tend(&mut shown, body, 1.0 / 60.0);
+        let in_one_frame = shown.coarsened;
+        rv5_settle(&mut land, &mut shown, body);
+        let back = shown.fine();
+        println!(
+            "rv5 scope: {held} tiles held, {unscoped} at every step unscoped; a frame {zoom:.0} times as high: {scoped} at every step, {meshed} meshed again in {secs:.1} s on the two threads; back: {in_one_frame} coarsened in one frame"
+        );
+        if made {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        assert!(scoped > unscoped && meshed > 0, "{scoped} {unscoped}");
+        // Coarsened frame by frame down to what is kept at every step (a tile keeps its
+        // steps two sides past where it came in, so a few more than at the start).
+        let kept = |at: [i32; 2]| {
+            let side = if made { 256.0 } else { 8192.0 };
+            let gap = stream::gap(at, side, body);
+            gap <= fine as f64 + 3.0 * side
+        };
+        let too_far = shown
+            .held
+            .iter()
+            .filter(|(at, coarse)| !**coarse && !kept(**at))
+            .count();
+        assert!(
+            in_one_frame <= 16 && back < scoped && too_far == 0,
+            "the frame that comes back coarsens {in_one_frame}, and {back} are held at every step after ({too_far} too far) for {unscoped}"
+        );
     }
 
     /// WORLD.md 8, the last ring: a tile past the detailed range of the start is meshed at

@@ -414,76 +414,76 @@ the graveyard,stone,box,104000,113920,19,6,0,9310,9373,bo_bone,,,,
 the graveyard,stone,box,104192,113920,19,6,0,9310,9373,bo_bone,,,,
 the graveyard,stone,box,104384,113920,19,6,0,9310,9373,bo_bone,,,,
 the graveyard,stone,box,104576,113920,19,6,0,9310,9373,bo_bone,,,,
-the herb garden,wall stretch,wall stretch,98044,108160,248,19,0,8812,8906,bo_stone,,,97920 108160,98168 108160
-the herb garden,wall stretch,wall stretch,98292,108160,248,19,0,8804,8897,bo_stone,,,98168 108160,98416 108160
-the herb garden,wall stretch,wall stretch,98664,108160,496,19,0,8790,8889,bo_stone,,,98416 108160,98912 108160
-the herb garden,wall stretch,wall stretch,99160,108160,496,19,0,8781,8875,bo_stone,,,98912 108160,99408 108160
-the herb garden,wall stretch,wall stretch,99656,108160,496,19,0,8781,8869,bo_stone,,,99408 108160,99904 108160
-the herb garden,wall stretch,wall stretch,100152,108160,496,19,0,8766,8868,bo_stone,,,99904 108160,100400 108160
-the herb garden,wall stretch,wall stretch,100524,108160,248,19,0,8758,8853,bo_stone,,,100400 108160,100648 108160
-the herb garden,wall stretch,wall stretch,100772,108160,248,19,0,8749,8845,bo_stone,,,100648 108160,100896 108160
-the herb garden,wall stretch,wall stretch,101008,108172,225,19,6.12,8747,8836,bo_stone,,,100896 108160,101120 108184
-the herb garden,wall stretch,wall stretch,101120,108246,124,19,90,8749,8845,bo_stone,,,101120 108184,101120 108308
-the herb garden,wall stretch,wall stretch,101120,108370,124,19,90,8763,8858,bo_stone,,,101120 108308,101120 108432
-the herb garden,wall stretch,wall stretch,101120,108494,124,19,90,8776,8871,bo_stone,,,101120 108432,101120 108556
-the herb garden,wall stretch,wall stretch,101120,108618,124,19,90,8789,8883,bo_stone,,,101120 108556,101120 108680
-the herb garden,wall stretch,wall stretch,101120,108742,124,19,90,8800,8894,bo_stone,,,101120 108680,101120 108804
-the herb garden,wall stretch,wall stretch,101120,108866,124,19,90,8811,8905,bo_stone,,,101120 108804,101120 108928
-the herb garden,wall stretch,wall stretch,101120,108990,124,19,90,8822,8915,bo_stone,,,101120 108928,101120 109052
-the herb garden,wall stretch,wall stretch,101120,109114,124,19,90,8832,8923,bo_stone,,,101120 109052,101120 109176
-the herb garden,wall stretch,wall stretch,101120,109238,124,19,90,8840,8931,bo_stone,,,101120 109176,101120 109300
-the herb garden,wall stretch,wall stretch,101120,109362,124,19,90,8849,8939,bo_stone,,,101120 109300,101120 109424
-the herb garden,wall stretch,wall stretch,101120,109486,124,19,90,8857,8947,bo_stone,,,101120 109424,101120 109548
-the herb garden,wall stretch,wall stretch,101120,109610,124,19,90,8866,8956,bo_stone,,,101120 109548,101120 109672
-the herb garden,wall stretch,wall stretch,101120,109796,248,19,90,8875,8972,bo_stone,,,101120 109672,101120 109920
-the herb garden,wall stretch,wall stretch,101120,109982,124,19,90,8890,8981,bo_stone,,,101120 109920,101120 110044
-the herb garden,wall stretch,wall stretch,101120,110106,124,19,90,8899,8991,bo_stone,,,101120 110044,101120 110168
-the herb garden,wall stretch,wall stretch,101120,110230,124,19,90,8909,9002,bo_stone,,,101120 110168,101120 110292
-the herb garden,wall stretch,wall stretch,101120,110354,124,19,90,8920,9014,bo_stone,,,101120 110292,101120 110416
-the herb garden,wall stretch,wall stretch,101120,110478,124,19,90,8932,9026,bo_stone,,,101120 110416,101120 110540
-the herb garden,wall stretch,wall stretch,101120,110602,124,19,90,8943,9038,bo_stone,,,101120 110540,101120 110664
-the herb garden,wall stretch,wall stretch,101120,110726,124,19,90,8956,9052,bo_stone,,,101120 110664,101120 110788
-the herb garden,wall stretch,wall stretch,101120,110850,124,19,90,8970,9067,bo_stone,,,101120 110788,101120 110912
-the herb garden,wall stretch,wall stretch,101120,110974,124,19,90,8985,9082,bo_stone,,,101120 110912,101120 111036
-the herb garden,wall stretch,wall stretch,101120,111098,124,19,90,9001,9097,bo_stone,,,101120 111036,101120 111160
-the herb garden,wall stretch,wall stretch,101120,111222,124,19,90,9017,9113,bo_stone,,,101120 111160,101120 111284
-the herb garden,wall stretch,wall stretch,101120,111346,124,19,90,9032,9129,bo_stone,,,101120 111284,101120 111408
-the herb garden,wall stretch,wall stretch,101120,111470,124,19,90,9047,9144,bo_stone,,,101120 111408,101120 111532
-the herb garden,wall stretch,wall stretch,101120,111594,124,19,90,9061,9158,bo_stone,,,101120 111532,101120 111656
-the herb garden,wall stretch,wall stretch,101008,111668,225,19,173.88,9065,9160,bo_stone,,,101120 111656,100896 111680
-the herb garden,wall stretch,wall stretch,100648,111680,496,19,180,9055,9152,bo_stone,,,100896 111680,100400 111680
-the herb garden,wall stretch,wall stretch,100152,111680,496,19,180,9055,9146,bo_stone,,,100400 111680,99904 111680
-the herb garden,wall stretch,wall stretch,99656,111680,496,19,180,9059,9160,bo_stone,,,99904 111680,99408 111680
-the herb garden,wall stretch,wall stretch,99160,111680,496,19,180,9073,9175,bo_stone,,,99408 111680,98912 111680
-the herb garden,wall stretch,wall stretch,98664,111680,496,19,180,9088,9183,bo_stone,,,98912 111680,98416 111680
-the herb garden,wall stretch,wall stretch,98168,111680,496,19,180,9096,9186,bo_stone,,,98416 111680,97920 111680
-the herb garden,wall stretch,wall stretch,97920,111627,107,19,-90,9091,9183,bo_stone,,,97920 111680,97920 111573
-the herb garden,wall stretch,wall stretch,97920,111520,107,19,-90,9079,9171,bo_stone,,,97920 111573,97920 111466
-the herb garden,wall stretch,wall stretch,97920,111413,107,19,-90,9067,9159,bo_stone,,,97920 111466,97920 111359
-the herb garden,wall stretch,wall stretch,97920,111306,107,19,-90,9055,9147,bo_stone,,,97920 111359,97920 111252
-the herb garden,wall stretch,wall stretch,97920,111199,107,19,-90,9043,9136,bo_stone,,,97920 111252,97920 111145
-the herb garden,wall stretch,wall stretch,97920,111092,107,19,-90,9033,9124,bo_stone,,,97920 111145,97920 111038
-the herb garden,wall stretch,wall stretch,97920,110985,107,19,-90,9023,9114,bo_stone,,,97920 111038,97920 110931
-the herb garden,wall stretch,wall stretch,97920,110878,107,19,-90,9014,9104,bo_stone,,,97920 110931,97920 110824
-the herb garden,wall stretch,wall stretch,97920,110771,107,19,-90,9005,9095,bo_stone,,,97920 110824,97920 110717
-the herb garden,wall stretch,wall stretch,97920,110664,107,19,-90,8996,9086,bo_stone,,,97920 110717,97920 110610
-the herb garden,wall stretch,wall stretch,97920,110557,107,19,-90,8988,9078,bo_stone,,,97920 110610,97920 110503
-the herb garden,wall stretch,wall stretch,97920,110450,107,19,-90,8980,9069,bo_stone,,,97920 110503,97920 110396
-the herb garden,wall stretch,wall stretch,97920,110343,107,19,-90,8971,9061,bo_stone,,,97920 110396,97920 110289
-the herb garden,wall stretch,wall stretch,97920,110236,107,19,-90,8963,9052,bo_stone,,,97920 110289,97920 110182
-the herb garden,wall stretch,wall stretch,97920,110129,107,19,-90,8954,9044,bo_stone,,,97920 110182,97920 110075
-the herb garden,wall stretch,wall stretch,97920,110022,107,19,-90,8945,9035,bo_stone,,,97920 110075,97920 109968
-the herb garden,wall stretch,wall stretch,97920,109819,107,19,-90,8927,9018,bo_stone,,,97920 109872,97920 109765
-the herb garden,wall stretch,wall stretch,97920,109712,107,19,-90,8918,9009,bo_stone,,,97920 109765,97920 109658
-the herb garden,wall stretch,wall stretch,97920,109551,214,19,-90,8905,9000,bo_stone,,,97920 109658,97920 109444
-the herb garden,wall stretch,wall stretch,97920,109337,214,19,-90,8898,8987,bo_stone,,,97920 109444,97920 109230
-the herb garden,wall stretch,wall stretch,97920,109123,214,19,-90,8889,8980,bo_stone,,,97920 109230,97920 109016
-the herb garden,wall stretch,wall stretch,97920,108963,107,19,-90,8881,8971,bo_stone,,,97920 109016,97920 108909
-the herb garden,wall stretch,wall stretch,97920,108856,107,19,-90,8872,8963,bo_stone,,,97920 108909,97920 108802
-the herb garden,wall stretch,wall stretch,97920,108749,107,19,-90,8862,8954,bo_stone,,,97920 108802,97920 108695
-the herb garden,wall stretch,wall stretch,97920,108642,107,19,-90,8852,8944,bo_stone,,,97920 108695,97920 108588
-the herb garden,wall stretch,wall stretch,97920,108481,214,19,-90,8837,8934,bo_stone,,,97920 108588,97920 108374
-the herb garden,wall stretch,wall stretch,97920,108267,214,19,-90,8823,8919,bo_stone,,,97920 108374,97920 108160
+the herb garden,wall stretch,wall stretch,98044,108160,248,19,0,8812,8884,bo_stone,,,97920 108160,98168 108160
+the herb garden,wall stretch,wall stretch,98292,108160,248,19,0,8804,8874,bo_stone,,,98168 108160,98416 108160
+the herb garden,wall stretch,wall stretch,98664,108160,496,19,0,8790,8864,bo_stone,,,98416 108160,98912 108160
+the herb garden,wall stretch,wall stretch,99160,108160,496,19,0,8781,8851,bo_stone,,,98912 108160,99408 108160
+the herb garden,wall stretch,wall stretch,99656,108160,496,19,0,8781,8850,bo_stone,,,99408 108160,99904 108160
+the herb garden,wall stretch,wall stretch,100152,108160,496,19,0,8766,8841,bo_stone,,,99904 108160,100400 108160
+the herb garden,wall stretch,wall stretch,100524,108160,248,19,0,8758,8830,bo_stone,,,100400 108160,100648 108160
+the herb garden,wall stretch,wall stretch,100772,108160,248,19,0,8749,8821,bo_stone,,,100648 108160,100896 108160
+the herb garden,wall stretch,wall stretch,101008,108172,225,19,6.12,8747,8815,bo_stone,,,100896 108160,101120 108184
+the herb garden,wall stretch,wall stretch,101120,108246,124,19,90,8749,8821,bo_stone,,,101120 108184,101120 108308
+the herb garden,wall stretch,wall stretch,101120,108370,124,19,90,8763,8835,bo_stone,,,101120 108308,101120 108432
+the herb garden,wall stretch,wall stretch,101120,108494,124,19,90,8776,8848,bo_stone,,,101120 108432,101120 108556
+the herb garden,wall stretch,wall stretch,101120,108618,124,19,90,8789,8860,bo_stone,,,101120 108556,101120 108680
+the herb garden,wall stretch,wall stretch,101120,108742,124,19,90,8800,8871,bo_stone,,,101120 108680,101120 108804
+the herb garden,wall stretch,wall stretch,101120,108866,124,19,90,8811,8882,bo_stone,,,101120 108804,101120 108928
+the herb garden,wall stretch,wall stretch,101120,108990,124,19,90,8822,8893,bo_stone,,,101120 108928,101120 109052
+the herb garden,wall stretch,wall stretch,101120,109114,124,19,90,8832,8902,bo_stone,,,101120 109052,101120 109176
+the herb garden,wall stretch,wall stretch,101120,109238,124,19,90,8840,8910,bo_stone,,,101120 109176,101120 109300
+the herb garden,wall stretch,wall stretch,101120,109362,124,19,90,8849,8918,bo_stone,,,101120 109300,101120 109424
+the herb garden,wall stretch,wall stretch,101120,109486,124,19,90,8857,8926,bo_stone,,,101120 109424,101120 109548
+the herb garden,wall stretch,wall stretch,101120,109610,124,19,90,8866,8935,bo_stone,,,101120 109548,101120 109672
+the herb garden,wall stretch,wall stretch,101120,109796,248,19,90,8875,8948,bo_stone,,,101120 109672,101120 109920
+the herb garden,wall stretch,wall stretch,101120,109982,124,19,90,8890,8960,bo_stone,,,101120 109920,101120 110044
+the herb garden,wall stretch,wall stretch,101120,110106,124,19,90,8899,8969,bo_stone,,,101120 110044,101120 110168
+the herb garden,wall stretch,wall stretch,101120,110230,124,19,90,8909,8980,bo_stone,,,101120 110168,101120 110292
+the herb garden,wall stretch,wall stretch,101120,110354,124,19,90,8920,8991,bo_stone,,,101120 110292,101120 110416
+the herb garden,wall stretch,wall stretch,101120,110478,124,19,90,8932,9003,bo_stone,,,101120 110416,101120 110540
+the herb garden,wall stretch,wall stretch,101120,110602,124,19,90,8943,9015,bo_stone,,,101120 110540,101120 110664
+the herb garden,wall stretch,wall stretch,101120,110726,124,19,90,8956,9027,bo_stone,,,101120 110664,101120 110788
+the herb garden,wall stretch,wall stretch,101120,110850,124,19,90,8970,9042,bo_stone,,,101120 110788,101120 110912
+the herb garden,wall stretch,wall stretch,101120,110974,124,19,90,8985,9058,bo_stone,,,101120 110912,101120 111036
+the herb garden,wall stretch,wall stretch,101120,111098,124,19,90,9001,9073,bo_stone,,,101120 111036,101120 111160
+the herb garden,wall stretch,wall stretch,101120,111222,124,19,90,9017,9089,bo_stone,,,101120 111160,101120 111284
+the herb garden,wall stretch,wall stretch,101120,111346,124,19,90,9032,9104,bo_stone,,,101120 111284,101120 111408
+the herb garden,wall stretch,wall stretch,101120,111470,124,19,90,9047,9119,bo_stone,,,101120 111408,101120 111532
+the herb garden,wall stretch,wall stretch,101120,111594,124,19,90,9061,9134,bo_stone,,,101120 111532,101120 111656
+the herb garden,wall stretch,wall stretch,101008,111668,225,19,173.88,9065,9136,bo_stone,,,101120 111656,100896 111680
+the herb garden,wall stretch,wall stretch,100648,111680,496,19,180,9055,9125,bo_stone,,,100896 111680,100400 111680
+the herb garden,wall stretch,wall stretch,100152,111680,496,19,180,9055,9124,bo_stone,,,100400 111680,99904 111680
+the herb garden,wall stretch,wall stretch,99656,111680,496,19,180,9059,9134,bo_stone,,,99904 111680,99408 111680
+the herb garden,wall stretch,wall stretch,99160,111680,496,19,180,9073,9147,bo_stone,,,99408 111680,98912 111680
+the herb garden,wall stretch,wall stretch,98664,111680,496,19,180,9088,9162,bo_stone,,,98912 111680,98416 111680
+the herb garden,wall stretch,wall stretch,98168,111680,496,19,180,9096,9166,bo_stone,,,98416 111680,97920 111680
+the herb garden,wall stretch,wall stretch,97920,111627,107,19,-90,9091,9161,bo_stone,,,97920 111680,97920 111573
+the herb garden,wall stretch,wall stretch,97920,111520,107,19,-90,9079,9149,bo_stone,,,97920 111573,97920 111466
+the herb garden,wall stretch,wall stretch,97920,111413,107,19,-90,9067,9137,bo_stone,,,97920 111466,97920 111359
+the herb garden,wall stretch,wall stretch,97920,111306,107,19,-90,9055,9125,bo_stone,,,97920 111359,97920 111252
+the herb garden,wall stretch,wall stretch,97920,111199,107,19,-90,9043,9114,bo_stone,,,97920 111252,97920 111145
+the herb garden,wall stretch,wall stretch,97920,111092,107,19,-90,9033,9103,bo_stone,,,97920 111145,97920 111038
+the herb garden,wall stretch,wall stretch,97920,110985,107,19,-90,9023,9092,bo_stone,,,97920 111038,97920 110931
+the herb garden,wall stretch,wall stretch,97920,110878,107,19,-90,9014,9083,bo_stone,,,97920 110931,97920 110824
+the herb garden,wall stretch,wall stretch,97920,110771,107,19,-90,9005,9074,bo_stone,,,97920 110824,97920 110717
+the herb garden,wall stretch,wall stretch,97920,110664,107,19,-90,8996,9066,bo_stone,,,97920 110717,97920 110610
+the herb garden,wall stretch,wall stretch,97920,110557,107,19,-90,8988,9057,bo_stone,,,97920 110610,97920 110503
+the herb garden,wall stretch,wall stretch,97920,110450,107,19,-90,8980,9049,bo_stone,,,97920 110503,97920 110396
+the herb garden,wall stretch,wall stretch,97920,110343,107,19,-90,8971,9040,bo_stone,,,97920 110396,97920 110289
+the herb garden,wall stretch,wall stretch,97920,110236,107,19,-90,8963,9032,bo_stone,,,97920 110289,97920 110182
+the herb garden,wall stretch,wall stretch,97920,110129,107,19,-90,8954,9023,bo_stone,,,97920 110182,97920 110075
+the herb garden,wall stretch,wall stretch,97920,110022,107,19,-90,8945,9014,bo_stone,,,97920 110075,97920 109968
+the herb garden,wall stretch,wall stretch,97920,109819,107,19,-90,8927,8997,bo_stone,,,97920 109872,97920 109765
+the herb garden,wall stretch,wall stretch,97920,109712,107,19,-90,8918,8988,bo_stone,,,97920 109765,97920 109658
+the herb garden,wall stretch,wall stretch,97920,109551,214,19,-90,8905,8976,bo_stone,,,97920 109658,97920 109444
+the herb garden,wall stretch,wall stretch,97920,109337,214,19,-90,8898,8967,bo_stone,,,97920 109444,97920 109230
+the herb garden,wall stretch,wall stretch,97920,109123,214,19,-90,8889,8959,bo_stone,,,97920 109230,97920 109016
+the herb garden,wall stretch,wall stretch,97920,108963,107,19,-90,8881,8950,bo_stone,,,97920 109016,97920 108909
+the herb garden,wall stretch,wall stretch,97920,108856,107,19,-90,8872,8942,bo_stone,,,97920 108909,97920 108802
+the herb garden,wall stretch,wall stretch,97920,108749,107,19,-90,8862,8932,bo_stone,,,97920 108802,97920 108695
+the herb garden,wall stretch,wall stretch,97920,108642,107,19,-90,8852,8922,bo_stone,,,97920 108695,97920 108588
+the herb garden,wall stretch,wall stretch,97920,108481,214,19,-90,8837,8909,bo_stone,,,97920 108588,97920 108374
+the herb garden,wall stretch,wall stretch,97920,108267,214,19,-90,8823,8895,bo_stone,,,97920 108374,97920 108160
 the herb garden,bed 1,box,99520,108480,2816,256,0,8774,8868,bo_earthbank,,,,
 the herb garden,bed 2,box,99520,108864,2816,256,0,8814,8899,bo_earthbank,,,,
 the herb garden,bed 3,box,99520,109248,2816,256,0,8847,8925,bo_earthbank,,,,
@@ -532,14 +532,14 @@ haystack,walls,box,105344,68864,128,128,0,6709,6799,bo_field,,,,
 haystack,roof,pyramid,105344,68864,128,128,0,6799,6863,bo_field,,,,
 the quarry's crane,post,box,69120,121760,32,32,0,9246,9664,bo_timber,,,,
 the quarry's crane,jib,box,69120,121616,320,19,-90,9626,9645,bo_timber,,,,
-the Old Quarry,cut block,box,70880,108544,64,32,31,8274,8341,bo_quarry,,,,
-the Old Quarry,cut block,box,71104,108736,64,32,8,8275,8342,bo_quarry,,,,
-the Old Quarry,cut block,box,71296,108480,64,32,26,8250,8316,bo_quarry,,,,
-the Old Quarry,cut block,box,70080,108960,64,32,75,8327,8392,bo_quarry,,,,
-the Old Quarry,cut block,box,70272,109184,64,32,48,8326,8391,bo_quarry,,,,
-the Old Quarry,cut block,box,71680,108864,64,32,56,8260,8327,bo_quarry,,,,
-the quarry's shelter,walls,box,69760,109760,192,128,10,8343,8464,bo_timber,,,,
-the quarry's shelter,roof,gable along len,69760,109760,192,128,10,8464,8503,bo_thatch,,,,
+the Old Quarry,cut block,box,68000,113344,64,32,31,8512,8577,bo_quarry,,,,
+the Old Quarry,cut block,box,68224,113536,64,32,8,8512,8576,bo_quarry,,,,
+the Old Quarry,cut block,box,68416,113280,64,32,26,8512,8576,bo_quarry,,,,
+the Old Quarry,cut block,box,67200,113760,64,32,75,8512,8576,bo_quarry,,,,
+the Old Quarry,cut block,box,67392,113984,64,32,48,8512,8576,bo_quarry,,,,
+the Old Quarry,cut block,box,68800,113664,64,32,56,8512,8576,bo_quarry,,,,
+the quarry's shelter,walls,box,66880,114560,192,128,10,8512,8627,bo_timber,,,,
+the quarry's shelter,roof,gable along len,66880,114560,192,128,10,8627,8666,bo_thatch,,,,
 the Dungeon's door,front; pier,box,72384,110464,128,160,90,8032,8352,bo_dungeon,,,,
 the Dungeon's door,front; pier,box,72096,110464,128,160,90,8032,8352,bo_dungeon,,,,
 the Dungeon's door,front; over the opening,box,72240,110464,128,128,90,8224,8352,bo_dungeon,,,,
@@ -1161,8 +1161,8 @@ the Captain's hollow,boulder,prism8,118976,127680,83,67,148,10528,10624,bo_rock,
 the Captain's hollow,boulder,prism8,118016,128480,77,61,143,10528,10618,bo_rock,,,,
 the Captain's hollow,boulder,prism8,119200,128384,102,82,177,10528,10637,bo_rock,,,,
 the Captain's hollow,boulder,prism8,118560,127104,64,51,117,10528,10611,bo_rock,,,,
-shrine (the abbey path),pillar,box,89280,95424,26,26,0,7609,7721,bo_stone,,,,
-shrine (the abbey path),roof,gable along len,89280,95424,45,45,0,7721,7737,bo_slate,,,,
+shrine (the abbey path),pillar,box,87783,96370,26,26,147.7,7715,7829,bo_stone,,,,
+shrine (the abbey path),roof,gable along len,87783,96370,45,45,147.7,7829,7845,bo_slate,,,,
 shrine (the bridge),pillar,box,96320,85280,26,26,97.43,6643,6754,bo_stone,,,,
 shrine (the bridge),roof,gable along len,96320,85280,45,45,97.43,6754,6770,bo_slate,,,,
 shrine (the Upper Farm's gate),pillar,box,120896,87104,26,26,-147.64,7873,7992,bo_stone,,,,

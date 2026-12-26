@@ -400,7 +400,7 @@
 }
 {
 "classname" "gm_shrine"
-"origin" "89325 95424 7667"
+"origin" "87745 96394 7775"
 }
 {
 "classname" "gm_shrine"
@@ -873,64 +873,64 @@
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89392 95424 7683"
-"angle" "0"
+"origin" "87895 96370 7796"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89187 95486 7692"
-"angle" "0"
+"origin" "87690 96432 7782"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89323 95321 7672"
-"angle" "0"
+"origin" "87826 96267 7786"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89302 95534 7696"
-"angle" "0"
+"origin" "87805 96480 7800"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89201 95345 7676"
-"angle" "0"
+"origin" "87704 96291 7782"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89453 95458 7686"
-"angle" "0"
+"origin" "87956 96404 7799"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89117 95491 7694"
-"angle" "0"
+"origin" "87620 96437 7779"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89378 95278 7667"
-"angle" "0"
+"origin" "87881 96224 7782"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "rest" "r5"
-"origin" "89325 95424 7683"
-"angle" "0"
+"origin" "87745 96394 7787"
+"angle" "147.7"
 }
 {
 "classname" "gm_spawn"
@@ -1556,31 +1556,31 @@
 {
 "classname" "gm_prop"
 "model" "sign_post"
-"origin" "89280 95520 7654"
+"origin" "87858 96549 7767"
 "angle" "0"
 }
 {
 "classname" "gm_prop"
 "model" "sign_arm"
-"origin" "89280 95520 7694"
+"origin" "87858 96549 7807"
 "angle" "57.7"
 }
 {
 "classname" "gm_sign"
 "text" "place.monastery.name"
-"origin" "89280 95520 7694"
+"origin" "87858 96549 7807"
 "angle" "57.7"
 }
 {
 "classname" "gm_prop"
 "model" "sign_arm"
-"origin" "89280 95520 7706"
+"origin" "87858 96549 7819"
 "angle" "237.8"
 }
 {
 "classname" "gm_sign"
 "text" "place.green.name"
-"origin" "89280 95520 7706"
+"origin" "87858 96549 7819"
 "angle" "237.8"
 }
 {
@@ -1981,13 +1981,13 @@
 {
 "classname" "gm_prop"
 "model" "cart"
-"origin" "70560 108160 8301"
+"origin" "67680 112960 8544"
 "angle" "100"
 }
 {
 "classname" "gm_prop"
 "model" "tool_rack"
-"origin" "69888 109568 8371"
+"origin" "67008 114368 8544"
 "angle" "100"
 }
 {
@@ -2137,8 +2137,8 @@
 {
 "classname" "gm_prop"
 "model" "shrine_bowl"
-"origin" "89298 95424 7682"
-"angle" "0"
+"origin" "87768 96380 7790"
+"angle" "147.7"
 }
 {
 "classname" "gm_prop"
@@ -2252,7 +2252,7 @@
 {
 "classname" "gm_flame"
 "size" "0.5"
-"origin" "89298 95424 7692"
+"origin" "87768 96380 7800"
 }
 {
 "classname" "gm_flame"
@@ -2349,7 +2349,7 @@
 "classname" "light"
 "light" "60"
 "_color" "255 170 90"
-"origin" "89298 95424 7708"
+"origin" "87768 96380 7816"
 }
 {
 "classname" "light"
