@@ -2528,23 +2528,27 @@ valley's own (the pack's serve, and the church beside the land wears them).
 
 The country's wear table (LOOK.md 15.6) found four grounds the pack lacked: a moor's
 heather, a salt marsh, a reed bed and a chalk cliff's face. Every other kind of the City,
-Quarry Hills and the six outer zones wears a tile the pack has, tinted. The four come in two
-groups; this is the first. The pack is 51 tiles of 64.
+Quarry Hills and the six outer zones wears a tile the pack has, tinted. The four came in two
+groups (heather and marsh, then reeds and chalk). The pack is 53 tiles of 64.
 
 | Tile | Span | The recipe | Average | Flat colour | Direction |
 |---|---|---|---|---|---|
 | `heather` | 256 | dark peat under low bushes (a speckle at 12 texels, seven in ten set) of fine strokes 2 to 4 texels long in olive, rust and a grey-green, purple bloom in three tones over half of them in drifts of 128; flattened over 96 texels, keeping 0.5 | 101 81 75 | `bo_moor` 120 100 112 | none |
 | `marsh` | 256 | Poly Haven's brown mud, painted and greyed, under grey-green mats (purslane silver, cord grass olive) cut by two thin winding creeks with dark banks and a sheen of water, a few pans that catch the sky, sea lavender dotted; flattened over 96 texels, keeping 0.5 | 104 110 94 | `bo_marsh` 112 128 108 | none |
+| `reeds` | 256 | dense stems 14 to 36 texels long bowed one way, straw and green in drifts of 128, brown heads dotted, dark water deep between; flattened over 96 texels, keeping 0.5 | 139 139 85 | `bo_reeds` 150 150 96 | stems along y: one wind over a bed |
+| `chalk` | 256 | Poly Haven's rock face, painted with its cracks kept, made a soft cream white; beds level along x every 40 to 90 texels, a line of small grey flints along every other bed, grey-green stains run down; flattened over 120 texels, keeping 0.6 | 209 206 194 | `bo_chalk` 226 224 214 | beds along x: level on a face |
 
-**Measured.** The two add 349,552 bytes to the pack on a desktop (8,564,024 → 8,913,576,
-BC1, both levels) and 87,392 on a phone (2,141,104 → 2,228,496, ETC2, the base chain); the
-index grows by 312 bytes (7,974 → 8,286) and `base.wad` by 174,224 (2,746,236 → 2,920,460,
-64 stand-ins). No map wears them yet: a first session's share moves by the index alone, the
-rest of the world by the two tiles (`budget check`: desktop 5,714,223, phone 2,624,974).
-**Looked at**: the release client drew both on the town lent under names it wears at the
-same span (the Yard's earth for heather, the masters' rings for marsh), offline, headless,
-1920x1080: the heather reads as low flowering growth over peat, purple and olive, and not
-as gravel; the marsh as grey-green growth with dark water in it. A mock of the six zones'
+**Measured.** Each pair adds 349,552 bytes to the pack on a desktop (8,564,024 → 8,913,576
+→ 9,263,128, BC1, both levels) and 87,392 on a phone (2,141,104 → 2,228,496 → 2,315,888,
+ETC2, the base chain); the index grows by 312 and 310 bytes (7,974 → 8,286 → 8,596) and
+`base.wad` by 174,224 twice (2,746,236 → 3,094,684, 66 stand-ins). No map wears them yet: a
+first session's share moves by the index alone, the rest of the world by the four tiles.
+**Looked at**: the release client drew each on the town lent under a name it wears
+(offline, headless, 1920x1080): heather on the Yard's earth reads as low flowering growth
+over peat, purple and olive, and not as gravel; marsh in the masters' rings as grey-green
+growth with dark water in it; reeds on the Yard's earth as a bed of tall straw and green
+stems; chalk on the Yard's wall (whose stone is 192 units, so drawn three quarters its
+size) as a white face with its flints in level lines. A mock of the six zones'
 ground (the reference country, the zones' air) showed the moor's slope brown-violet to the
 Standing Stones and the marsh grey-green and flat to the sea.
 

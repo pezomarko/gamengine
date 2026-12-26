@@ -819,6 +819,61 @@ def marsh():
     return flatten(out, 96, keep=0.5)
 
 
+def reeds():
+    """A reed bed: dense tall stems bowed up the picture by one wind, straw and green in
+    drifts of 128 texels, feathery brown heads among them, dark water and mud deep in it."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (52, 56, 38)), speckle(181, cell=32), 0.4)
+    green = blur(speckle(184, cell=128).convert("RGB"), 12).convert("L")
+    gold = blades(base, 182, (((92, 88, 50), 5000), ((150, 140, 84), 5200), ((188, 176, 112), 3200), ((214, 200, 140), 900)),
+                  lean=26, reach=(14, 22), width=(3, 2))
+    grn = blades(base, 182, (((70, 84, 44), 5000), ((112, 128, 66), 5200), ((150, 160, 92), 3200), ((176, 184, 120), 900)),
+                 lean=26, reach=(14, 22), width=(3, 2))
+    out = Image.composite(grn, gold, green)
+    out = flowers(out, 183, (((116, 86, 60), 420, 2), ((146, 110, 76), 220, 2)))
+    return flatten(out, 96, keep=0.5)
+
+
+def chalk():
+    """A chalk cliff's face: Poly Haven's rock face, painted, its cracks kept, made a soft
+    cream white; bedding laid level on the face (along x) every 40 to 90 texels, a line of
+    small grey flints along every other bed, grey-green stains run down."""
+    rock = earth("rock_face", (1.0, 1.0, 1.0), 1.85, 0.04, 0.15, 0.85, radius=14, stones=True)
+    lo = ImageOps.grayscale(rock).point(lambda v: int(170 + (v - 128) * 0.75))
+    out = ImageOps.colorize(lo, (128, 126, 118), (244, 242, 232), (210, 206, 194), blackpoint=70, whitepoint=250, midpoint=170)
+    r = rng(191)
+    beds, y = [], 10.0
+    while y < SIDE - 30:
+        beds.append(y)
+        y += 40 + r() * 50
+    flint = Image.new("L", (SIDE, SIDE), 0)
+    d = ImageDraw.Draw(flint)
+    for i, y0 in enumerate(beds):
+        line = bands(SIDE, 2, 193 + i, wobble=4.0, soft=1.5, at=y0)
+        out = Image.composite(grade(out, bright=0.84), out, line.point(lambda v: v * 2 // 5))
+        if i % 2:
+            continue
+        off = knots(r, 8, 4.0)
+        x = r() * 20
+        while x < SIDE:
+            w, h = 3 + r() * 6, 2 + r() * 3
+            yy = y0 + 8 + off[int(x) % SIDE] + (r() - 0.5) * 5
+            for ox in (-SIDE, 0, SIDE):
+                d.ellipse([x + ox - w / 2, yy - h / 2, x + ox + w / 2, yy + h / 2], fill=200)
+            x += w + 6 + r() * 34
+    flint = blur(flint.convert("RGB"), 1.0).convert("L")
+    out = Image.composite(Image.new("RGB", (SIDE, SIDE), (92, 94, 98)), out, flint)
+    stain = Image.new("L", (SIDE, SIDE), 0)
+    d = ImageDraw.Draw(stain)
+    for _ in range(22):
+        x, y, ln = r() * SIDE, r() * SIDE, 40 + r() * 160
+        for ox in (-SIDE, 0, SIDE):
+            for oy in (-SIDE, 0, SIDE):
+                d.line([(x + ox, y + oy), (x + ox + (r() - 0.5) * 6, y + oy + ln)], fill=120, width=int(3 + r() * 6))
+    stain = blur(stain.convert("RGB"), 6).convert("L")
+    out = Image.composite(grade(out, (0.86, 0.9, 0.86), 0.9), out, stain)
+    return flatten(out, 120, keep=0.6)
+
+
 # name, span, source key, what of the source, recipe
 TILES = [
     ("cobble", 128, "village", "T_UnevenBrick", cobble),
@@ -872,6 +927,8 @@ TILES = [
     ("water", 128, "ours", "drawn by the script", water),
     ("heather", 256, "ours", "drawn by the script", heather),
     ("marsh", 256, "ph_mud", "brown_mud, painted, greyed, mats, creeks and pans drawn", marsh),
+    ("reeds", 256, "ours", "drawn by the script", reeds),
+    ("chalk", 256, "ph_rock", "rock_face, painted, made cream white, beds and flints drawn", chalk),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in
