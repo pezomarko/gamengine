@@ -315,8 +315,31 @@ pub(super) fn docked<C: Canvas, B: Body>(
     title: (Style, &str),
     body: &B,
 ) -> (Rect, bool, B::Out) {
+    let right = ui.size().0 - DOCK * ui.scale;
+    docked_at(ui, id, face, title, body, right)
+}
+
+/// How far a window that stands beside a docked one keeps from it, in dots.
+pub(super) const BESIDE_GAP: f32 = 6.0;
+
+/// Whether a window of the inventory's breadth has room left of one that stands at `at`.
+pub(super) fn room_beside<C: Canvas>(ui: &Ui<'_, C>, at: Rect) -> Option<f32> {
     let s = ui.scale;
-    let (fw, fh) = ui.size();
+    let right = at.x - BESIDE_GAP * s;
+    (right - PACK_W * s >= DOCK * s).then_some(right)
+}
+
+/// As `docked`, its right edge at `right`: the inventory beside a stall (ITEMS.md 6).
+pub(super) fn docked_at<C: Canvas, B: Body>(
+    ui: &mut Ui<'_, C>,
+    id: &Id,
+    face: Option<&str>,
+    title: (Style, &str),
+    body: &B,
+    right: f32,
+) -> (Rect, bool, B::Out) {
+    let s = ui.scale;
+    let fh = ui.size().1;
     let w = PACK_W * s;
     let gap = ROW_GAP * s;
     let heights = body.rows(ui);
@@ -328,7 +351,7 @@ pub(super) fn docked<C: Canvas, B: Body>(
         inner = ui.window(id, far, title, &[], &mut 0).inner;
     });
     let h = (inner.y + inside + inner.x).min(fh);
-    let rect = Rect::new(fw - w - DOCK * s, ((fh - h) * 0.5).round(), w, h);
+    let rect = Rect::new(right - w, ((fh - h) * 0.5).round(), w, h);
     let win = ui.window_of(id, rect, face, title, &[], &mut 0);
     let mut col = Column::new(win.inner, gap);
     let rows: Vec<Rect> = heights.iter().map(|h| col.take(*h)).collect();
@@ -339,8 +362,19 @@ pub(super) fn docked<C: Canvas, B: Body>(
 impl Pack<'_> {
     /// The window where it stands, with the purse in its bar.
     pub fn frame<C: Canvas>(&self, ui: &mut Ui<'_, C>, coin: Option<i64>) -> (Rect, PackEvents) {
+        let right = ui.size().0 - DOCK * ui.scale;
+        self.frame_at(ui, coin, right)
+    }
+
+    /// The window with its right edge at `right`.
+    pub fn frame_at<C: Canvas>(
+        &self,
+        ui: &mut Ui<'_, C>,
+        coin: Option<i64>,
+        right: f32,
+    ) -> (Rect, PackEvents) {
         let title = (Style::Title, w(W::UiInventoryTitle));
-        let (rect, closed, mut events) = docked(ui, &id!("bag"), None, title, self);
+        let (rect, closed, mut events) = docked_at(ui, &id!("bag"), None, title, self, right);
         bar_coin(ui, rect, title, coin);
         events.closed = closed;
         (rect, events)

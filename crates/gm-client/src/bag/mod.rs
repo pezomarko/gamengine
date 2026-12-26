@@ -327,6 +327,8 @@ impl Bag {
         });
         bag.read(hub, List::Stall);
         bag.read(hub, List::Inventory);
+        // (The inventory stands beside the stall, with its bar: `beside_stall`.)
+        bag.ask(hub, Ask::Bar, PlayerEcon::Bar);
         bag
     }
 

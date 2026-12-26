@@ -184,7 +184,7 @@ impl Bag {
             false => Style::Text,
         };
         let title = (style, title.as_str());
-        let (_, closed, events) = docked(ui, &id!("stall"), keeper, title, &page);
+        let (at, closed, events) = docked(ui, &id!("stall"), keeper, title, &page);
         if !listings.is_empty() {
             let before = stall.picked;
             stall.picked = events
@@ -198,7 +198,7 @@ impl Bag {
         if closed {
             return BagAction::Close;
         }
-        match (events.act, picked) {
+        let asked = match (events.act, picked) {
             (true, Some(l)) if mine => {
                 let op = PlayerEcon::StallUnlist { listing: l.id };
                 self.ask(hub, Ask::Change(w(W::UiStallBackInBag)), op);
@@ -215,6 +215,13 @@ impl Bag {
                 }
             }
             _ => BagAction::None,
+        };
+        // The character's own inventory stands beside what is for sale; what the stall was
+        // asked goes first.
+        let beside = self.beside_stall(ui, hub, looks, at);
+        match asked {
+            BagAction::None => beside,
+            asked => asked,
         }
     }
 }

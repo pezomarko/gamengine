@@ -290,6 +290,14 @@ impl App {
     /// already, shown or hidden. Beside my character's window it stays the keeper of
     /// what is worn while that is up (CLIENT.md 4.5).
     pub(super) fn open_inventory(&mut self) {
+        // At a stall the inventory stands beside what is for sale: `I` shows or hides it
+        // there, and the stall stays.
+        if let Some(bag) = &mut self.screens.bag
+            && bag.page == crate::bag::Page::Stall
+        {
+            bag.show_grid = !bag.show_grid;
+            return;
+        }
         if let Some(bag) = &mut self.screens.bag
             && bag.page == crate::bag::Page::Inventory
         {
