@@ -1,6 +1,6 @@
 //! What the minds of a camp on land cost a tick when the body they fight stands where no way
-//! leads (a ledge: a floor of its own, a rise no body walks up; review RV2, F2, 2026-12-26).
-//! All the minds' searches
+//! leads (a ledge: a floor of its own, a rise no body walks up), and what a body's tiles cost
+//! when it comes back near a mind (review RV2, F2 and F4, 2026-12-26). All the minds' searches
 //! of a tick share one budget (`MIND_EXPANSIONS`), and a search that gave up is not made
 //! again from near there for the same goal for a while (`GAVE_UP_MS`).
 //!
@@ -201,4 +201,76 @@ fn a_body_on_a_ledge_costs_the_minds_no_more_than_their_budget_a_tick() {
     let top = Vec2::new(4720.0, 4096.0);
     assert_eq!(ground_z(top), (64 + UP) as f32);
     measure("on the ledge", top.extend(ground_z(top) + 25.0));
+}
+
+/// A tile built for a body near a mind was dropped the second the body was no longer near, and
+/// built again, inside a tick, when it came back (review RV2, F4): a traveller who paces at
+/// the edge of a creature's sight made the zone flood the same tile over and over (a fifth of
+/// a second each on the real land, for everybody). It is kept for a minute now.
+#[test]
+fn a_tile_built_for_a_body_is_not_built_again_when_the_body_comes_back() {
+    // A sentinel (sight 700, leash 900) 1,200 units west of the land's east edge of tiles
+    // (x = 8,192 is no edge here: the land is four tiles wide below).
+    static WIDE: OnceLock<LandWorld> = OnceLock::new();
+    let wide = WIDE.get_or_init(|| {
+        let mut tiles = Vec::new();
+        for row in 0..2 {
+            for column in 0..4 {
+                tiles.push(Tile::from_fn([column, row], SIDE, SPACING, |_, _| 4 * 64).unwrap());
+            }
+        }
+        LandWorld::new(Ground::new(tiles).unwrap(), Vec::new()).unwrap()
+    });
+    let home = Vec2::new(6992.0, 2048.0);
+    let mut zone = Zone::new(RATE, 1, vec![], content());
+    let ground = |x: f32, y: f32| wide.ground_at(x, y).map(|g| g.height);
+    let grid = LandGrid::new(SIDE, Vec::new(), Box::new(ground)).unwrap();
+    let posts = [CreatureSpawn {
+        creature: "sentinel".into(),
+        encounter: "lone".into(),
+        origin: home.extend(64.0 + 40.0),
+        yaw: 0.0,
+    }];
+    let mut director = Director::on_land(&mut zone, wide, "cost", grid, &posts, 7);
+    let at_start = director.land().unwrap().tiles().stats().built;
+    // The traveller: 900 units east of the sentinel (out of its sight, within its sight and
+    // the chase's margin), then 4,000 units away, five times, a little over a second each.
+    let near = Vec3::new(home.x + 900.0, home.y, 64.0 + 25.0);
+    let far = Vec3::new(home.x - 4000.0, home.y, 64.0 + 25.0);
+    let build = zone.content.build("blade").unwrap().clone();
+    let probe = zone.add_player_at(build, 0, far, 0.0);
+    let sheet = zone.remove_player(probe).unwrap().sheet;
+    let body = zone.add_body(sheet, far, 0.0, Driver::Mind);
+    zone.set_unhurt(body, true);
+    let mut built = Vec::new();
+    for _ in 0..5 {
+        for at in [near, far] {
+            zone.put_at(body, at, 0.0);
+            for _ in 0..RATE.hz() + 8 {
+                zone.drive(body, Input::default());
+                director.pre_step(&mut zone, wide);
+                zone.step(wide);
+                let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
+                director.post_step(&mut zone, wide, &events);
+            }
+        }
+        built.push(director.land().unwrap().tiles().stats().built - at_start);
+    }
+    let grid = director.land().unwrap();
+    println!(
+        "the posts' tiles: {at_start}; tiles built in renewals after each of five visits: \
+         {built:?}; dropped {}; the longest renewal {:.0} ms (a tile of {SIDE} units; the real \
+         land's are 8,192)",
+        grid.tiles().stats().dropped,
+        grid.stats.renew_max_ms
+    );
+    assert!(
+        director
+            .creature_target(director.creatures_of(&zone, "lone")[0].0)
+            .is_none()
+    );
+    assert_eq!(
+        built[4], built[0],
+        "the same tile was built again at every visit: {built:?}"
+    );
 }

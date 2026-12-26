@@ -1194,6 +1194,11 @@ bit.
   Since 2026-12-26 (review RV2, F3) a tile counts as held while a hold keeps an earlier build
   of it (`Tiles::drop_idle`): a post's tile built again for a late entry was dropped from the
   store, and the post's creatures had no floor to plan on.
+  Since 2026-12-26 (review RV2, F4) a tile nothing holds is kept for 60 renewals, a minute
+  (`KEEP_RENEWALS`), while the tiles held come to 64 MiB or less (`KEEP_BYTES`, the line
+  proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
+  again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
+  pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no

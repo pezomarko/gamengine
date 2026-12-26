@@ -8,7 +8,9 @@
 //!   and a chase's margin past it (a creature never chases farther), for as long as the zone
 //!   runs; and, renewed each second, the tiles round every body a mind is near (a creature
 //!   sees it, or has it on its threat table), so that a creature that turns on somebody
-//!   beyond its post's tiles finds that body's floor held. The rest is dropped each second.
+//!   beyond its post's tiles finds that body's floor held. What nothing holds is kept for a
+//!   minute ([`KEEP_RENEWALS`], under [`KEEP_BYTES`]), so that a body that comes back finds
+//!   its tiles built, and then dropped.
 //! - **Where a tile is built.** A post's tiles at the zone's start, and a body's when a mind
 //!   comes near it (each second, at most [`BUILDS_A_RENEWAL`] new tiles a renewal). Never in
 //!   a mind's own search: the minds think while the store does not build
@@ -40,6 +42,12 @@ pub const BODY_HOLD: f32 = 512.0;
 /// The most tiles one renewal builds (about a fifth of a second each on the pair, WORLD.md
 /// 7): a crowd that arrives at once is held over a few seconds, not in one long tick.
 pub const BUILDS_A_RENEWAL: usize = 1;
+/// A tile nobody holds is kept this many renewals (a minute) before it is dropped, so that a
+/// body that comes back near a mind finds its tiles built (review RV2, F4)...
+pub const KEEP_RENEWALS: u32 = 60;
+/// ...while the tiles held come to no more than this (64 MiB, the `[land]` line of the tiles a
+/// zone holds that WORLD.md 13 proposes, package WN2); beyond it the longest unheld go first.
+pub const KEEP_BYTES: usize = 64 << 20;
 /// The most nodes the minds on land expand in one tick, all their searches together: a
 /// search gets what is left of it, and gives up at once when nothing is (review RV2, F2). A
 /// map's grid is a few thousand nodes and its table says at once when there is no way; the
@@ -229,8 +237,7 @@ impl LandGrid {
         }
         self.near = holds;
         self.stats.built_renewing += BUILDS_A_RENEWAL - budget;
-        // A tile a hold keeps an earlier build of stays (review RV2, F3).
-        self.tiles.drop_idle(0, 0);
+        self.tiles.drop_idle(KEEP_RENEWALS, KEEP_BYTES);
         self.stats.renewals += 1;
         self.stats.bodies_held = bodies.len() - waiting;
         self.stats.bodies_waiting = waiting;
