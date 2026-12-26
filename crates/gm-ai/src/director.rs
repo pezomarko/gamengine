@@ -1238,7 +1238,7 @@ impl Director {
         // The grid its minds walk: the map's, or on land the tiles, of which they read only
         // what is held (`LandGrid::thinking`).
         let unheld_before = land.as_ref().map(LandGrid::thinking);
-        let tiled = land.as_ref().map(|l| l.nav(world));
+        let tiled = land.as_ref().map(|l| l.nav(world, now, zone.rate.hz()));
         let on_land = tiled.is_some();
         let nav: &dyn Nav = match &tiled {
             Some(t) => t,
@@ -1433,7 +1433,7 @@ impl Director {
         for (id, input) in frames {
             zone.drive(id, input);
         }
-        let searches = tiled.as_ref().map_or((0, 0), |t| t.searches());
+        let searches = tiled.as_ref().map_or((0, 0, 0), |t| t.searches());
         if let (Some(l), Some(before)) = (land.as_mut(), unheld_before) {
             l.thought(before, searches);
         }

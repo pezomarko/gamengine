@@ -1197,6 +1197,18 @@ bit.
   table, so a search for a body it cannot reach expands its whole cap. A chase within a leash
   and a companion's way to its commander expand a few thousand. The searches and those that
   gave up are counted (the zone's report: `searches`, `gave_up`).
+- **All the minds' searches of a tick share 4,096 nodes** (2026-12-26, review RV2, F2;
+  `MIND_EXPANSIONS`): a search gets what is left and gives up at once when nothing is. A search
+  that gave up with half of it or more is remembered for 3 s, and until then no mind within
+  1,024 units of where it was made searches for a goal within 64 units of its goal
+  (`LandStats::held_back`). The cap of 20,000 bounded one search, not the tick: a camp of five
+  whose foe stood on a ledge no way leads to searched 5 x 20,000 nodes in one tick, again every
+  0.75 s, 71.7 ms in one tick (`cargo test --release -p gm-ai --test land_minds_cost --
+  --ignored`, load 2). Now 4 searches in 10 s, 76 held back, and the minds' worst tick is 3.0
+  ms, under a quarter of the tick (load 4.5, Ryzen 9 9950X). On the ground beside the ledge
+  there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
+  found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
+  tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
 - **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
   renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
   all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).

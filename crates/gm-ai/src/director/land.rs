@@ -17,6 +17,7 @@
 //!   second to flood: one built inside a tick would stall the zone for everybody.
 
 use std::cell::Cell;
+use std::sync::Mutex;
 use std::time::Instant;
 
 use glam::Vec3;
@@ -39,12 +40,30 @@ pub const BODY_HOLD: f32 = 512.0;
 /// The most tiles one renewal builds (about a fifth of a second each on the pair, WORLD.md
 /// 7): a crowd that arrives at once is held over a few seconds, not in one long tick.
 pub const BUILDS_A_RENEWAL: usize = 1;
-/// The most nodes one search of a mind's on land expands. A map's grid is a few thousand
-/// nodes and its table says at once when there is no way; the tiles held round a zone's
-/// posts are hundreds of thousands, and a search for a body it cannot reach would expand the
-/// whole cap of a map's search (`gm_nav::MAX_EXPANSIONS`, 200,000), a tenth of a second and
-/// more. A chase within a leash and a companion's way to its commander expand a few thousand.
-pub const MIND_EXPANSIONS: usize = 20_000;
+/// The most nodes the minds on land expand in one tick, all their searches together: a
+/// search gets what is left of it, and gives up at once when nothing is (review RV2, F2). A
+/// map's grid is a few thousand nodes and its table says at once when there is no way; the
+/// tiles held round a zone's posts are hundreds of thousands, and a search for a body it
+/// cannot reach expands whatever it is given. Chosen so that one camp whose foe stands where
+/// no way leads keeps the minds' tick under a quarter of the tick (docs/WORLD.md 7).
+pub const MIND_EXPANSIONS: usize = 4_096;
+/// A search that gave up with at least half of [`MIND_EXPANSIONS`] is remembered this long:
+/// no mind near where it was made searches for the same goal again until then.
+pub const GAVE_UP_MS: u32 = 3_000;
+/// Near where a search gave up: a body's run (306 units a second) for [`GAVE_UP_MS`], and a
+/// little more, so that the mind that made it is still near when it would plan again.
+pub const GAVE_UP_NEAR: f32 = 1_024.0;
+/// The same goal: within the distance a mind's navigator calls the goal unmoved (gm-nav's
+/// `REPLAN_DIST`).
+pub const SAME_GOAL: f32 = 64.0;
+
+/// A search that gave up, remembered until `until`.
+#[derive(Clone, Copy, Debug)]
+struct GaveUp {
+    from: Vec3,
+    goal: Vec3,
+    until: Tick,
+}
 
 /// What the director's tiles have cost, since the zone started.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -59,9 +78,12 @@ pub struct LandStats {
     /// Tiles a mind's search asked for that nobody held, read as without a floor: what a
     /// renewal had not held yet (each search counts each such tile once).
     pub unheld: usize,
-    /// Searches of the minds, and those that gave up at [`MIND_EXPANSIONS`].
+    /// Searches of the minds, and those that gave up at what was left of [`MIND_EXPANSIONS`].
     pub searches: u64,
     pub gave_up: u64,
+    /// Searches not made: nothing was left of the tick's [`MIND_EXPANSIONS`], or a search for
+    /// the same goal from near there gave up within [`GAVE_UP_MS`].
+    pub held_back: u64,
     /// Bodies held for at the last renewal, and bodies left for the next one.
     pub bodies_held: usize,
     pub bodies_waiting: usize,
@@ -79,6 +101,8 @@ pub struct LandGrid {
     /// The holds of the bodies its minds are near, renewed each second.
     near: Vec<Hold>,
     renewed: Option<Tick>,
+    /// The searches that gave up lately ([`GAVE_UP_MS`]).
+    gave_up: Mutex<Vec<GaveUp>>,
     pub stats: LandStats,
 }
 
@@ -94,6 +118,7 @@ impl LandGrid {
             posts: Vec::new(),
             near: Vec::new(),
             renewed: None,
+            gave_up: Mutex::new(Vec::new()),
             stats: LandStats::default(),
         })
     }
@@ -118,17 +143,26 @@ impl LandGrid {
         }
     }
 
-    /// The grid as a mind walks it: the store, at the land's cost of an edge, its searches
-    /// capped at [`MIND_EXPANSIONS`].
-    pub fn nav<'a>(&'a self, world: &'a dyn CollisionWorld) -> MindsNav<'a> {
+    /// The grid as the minds of the tick `now` walk it: the store, at the land's cost of an
+    /// edge, all their searches together held to [`MIND_EXPANSIONS`], and none made again for
+    /// a goal a search near there gave up on lately.
+    pub fn nav<'a>(&'a self, world: &'a dyn CollisionWorld, now: Tick, hz: u32) -> MindsNav<'a> {
+        self.gave_up
+            .lock()
+            .expect("the searches given up")
+            .retain(|g| gm_core::sim::tick_delta(g.until, now) > 0);
         MindsNav {
             nav: TiledNav {
                 tiles: &self.tiles,
                 land: self.land(world),
                 edges: EDGE_COST,
             },
+            left: Cell::new(MIND_EXPANSIONS),
+            remembered: &self.gave_up,
+            forget_at: now.wrapping_add((hz * GAVE_UP_MS / 1000).max(1)),
             searches: Cell::new(0),
             gave_up: Cell::new(0),
+            held_back: Cell::new(0),
         }
     }
 
@@ -214,33 +248,66 @@ impl LandGrid {
     /// The minds have thought: the store builds again, and what they asked for that nobody
     /// held since `before` (the store's count at [`LandGrid::thinking`]) is counted, with
     /// their searches.
-    pub(super) fn thought(&mut self, before: usize, searches: (u64, u64)) {
+    pub(super) fn thought(&mut self, before: usize, searches: (u64, u64, u64)) {
         self.tiles.set_builds(true);
         self.stats.unheld += self.tiles.stats().unheld - before;
         self.stats.searches += searches.0;
         self.stats.gave_up += searches.1;
+        self.stats.held_back += searches.2;
     }
 }
 
-/// The land's grid as the minds of one tick are shown it: the tiles, their searches capped at
-/// [`MIND_EXPANSIONS`] and counted.
+/// The land's grid as the minds of one tick are shown it: the tiles, their searches held to
+/// one budget of [`MIND_EXPANSIONS`] for the tick, and counted.
 pub struct MindsNav<'a> {
     pub nav: TiledNav<'a>,
+    /// What is left of the tick's [`MIND_EXPANSIONS`].
+    left: Cell<usize>,
+    remembered: &'a Mutex<Vec<GaveUp>>,
+    forget_at: Tick,
     searches: Cell<u64>,
     gave_up: Cell<u64>,
+    held_back: Cell<u64>,
 }
 
 impl MindsNav<'_> {
-    /// The searches made through it, and those that gave up.
-    pub fn searches(&self) -> (u64, u64) {
-        (self.searches.get(), self.gave_up.get())
+    /// The searches made through it, those that gave up, and those not made.
+    pub fn searches(&self) -> (u64, u64, u64) {
+        (
+            self.searches.get(),
+            self.gave_up.get(),
+            self.held_back.get(),
+        )
     }
 
     fn search(&self, from: Vec3, to: Vec3) -> Search {
-        let found = self.nav.path_between_capped(from, to, MIND_EXPANSIONS);
+        let budget = self.left.get();
+        let lately = self
+            .remembered
+            .lock()
+            .expect("the searches given up")
+            .iter()
+            .any(|g| g.goal.distance(to) <= SAME_GOAL && g.from.distance(from) <= GAVE_UP_NEAR);
+        if budget == 0 || lately {
+            self.held_back.set(self.held_back.get() + 1);
+            return Search::GaveUp;
+        }
+        let (found, expanded) = self.nav.path_between_counted(from, to, budget);
+        self.left.set(budget - expanded.min(budget));
         self.searches.set(self.searches.get() + 1);
         if found == Search::GaveUp {
             self.gave_up.set(self.gave_up.get() + 1);
+            // A fair try: not one starved by the searches before it in the tick.
+            if budget * 2 >= MIND_EXPANSIONS {
+                self.remembered
+                    .lock()
+                    .expect("the searches given up")
+                    .push(GaveUp {
+                        from,
+                        goal: to,
+                        until: self.forget_at,
+                    });
+            }
         }
         found
     }

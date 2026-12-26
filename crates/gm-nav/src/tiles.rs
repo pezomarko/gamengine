@@ -942,6 +942,12 @@ impl<'a> TiledNav<'a> {
     /// [`TiledNav::search`] with a cap of `max_expansions`: the whole map's A*, with its
     /// estimate and its costs, over the tiles.
     pub fn search_capped(&self, from: Node, to: Node, max_expansions: usize) -> Search {
+        self.search_counted(from, to, max_expansions).0
+    }
+
+    /// [`TiledNav::search_capped`], and how many nodes it expanded (at most `max_expansions`;
+    /// a cap of 0 gives up at once unless the two ends are one node).
+    pub fn search_counted(&self, from: Node, to: Node, max_expansions: usize) -> (Search, usize) {
         #[derive(PartialEq)]
         struct Open(f32, Node);
         impl Eq for Open {}
@@ -957,7 +963,7 @@ impl<'a> TiledNav<'a> {
         }
         let mut seen = self.seen();
         if from == to {
-            return Search::Way(vec![seen.pos(from)]);
+            return (Search::Way(vec![seen.pos(from)]), 0);
         }
         let goal = seen.pos(to);
         // On a land with roads a step may cost less than its length: the estimate is scaled
@@ -983,17 +989,17 @@ impl<'a> TiledNav<'a> {
                     at = parent;
                 }
                 out.reverse();
-                return Search::Way(out);
+                return (Search::Way(out), expanded);
             }
             let here = seen.pos(n);
             let g = cost[&n].0;
             if estimate > g + h(here) + 1e-3 {
                 continue; // a stale entry
             }
-            expanded += 1;
-            if expanded > max_expansions {
-                return Search::GaveUp;
+            if expanded >= max_expansions {
+                return (Search::GaveUp, expanded);
             }
+            expanded += 1;
             for d in 0..8 {
                 let Some((next, drop)) = seen.next(n, d) else {
                     continue;
@@ -1017,7 +1023,7 @@ impl<'a> TiledNav<'a> {
                 }
             }
         }
-        Search::NoWay
+        (Search::NoWay, expanded)
     }
 
     /// The floor a body off the grid (on a face too steep to stand on, in the air) comes down
@@ -1056,16 +1062,26 @@ impl<'a> TiledNav<'a> {
     /// [`TiledNav::path_between`] with a search of at most `max_expansions` nodes: the way, no
     /// way (an end has no floor near it, or the search ran out of places), or gave up.
     pub fn path_between_capped(&self, from: Vec3, to: Vec3, max_expansions: usize) -> Search {
+        self.path_between_counted(from, to, max_expansions).0
+    }
+
+    /// [`TiledNav::path_between_capped`], and how many nodes its search expanded.
+    pub fn path_between_counted(
+        &self,
+        from: Vec3,
+        to: Vec3,
+        max_expansions: usize,
+    ) -> (Search, usize) {
         let (Some(a), Some(b)) = (
             self.nearest(from).or_else(|| self.floor_under(from)),
             self.nearest(to),
         ) else {
-            return Search::NoWay;
+            return (Search::NoWay, 0);
         };
-        match self.search_capped(a, b, max_expansions) {
-            Search::Way(mut path) => {
+        match self.search_counted(a, b, max_expansions) {
+            (Search::Way(mut path), n) => {
                 path.push(to);
-                Search::Way(path)
+                (Search::Way(path), n)
             }
             other => other,
         }
