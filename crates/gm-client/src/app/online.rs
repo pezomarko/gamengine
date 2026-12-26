@@ -1633,8 +1633,7 @@ impl App {
         };
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
-        o.hud.order = OrderState::default();
-        o.hud.closes = None;
+        o.hud = std::mem::take(&mut o.hud).in_another_zone();
         self.doors.forget();
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already

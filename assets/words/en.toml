@@ -76,7 +76,7 @@ line = "Spent by spells. It returns only while you sit and rest."
 [stat.rest_health]
 name = "Health while resting"
 format = "+{rate}/s"
-line = "Sit down for three seconds and health starts to return."
+line = "Sit for three seconds and health returns, faster the longer your whole party rests."
 
 [stat.rest_stamina]
 name = "Stamina while resting"
