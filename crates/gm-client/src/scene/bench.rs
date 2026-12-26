@@ -502,17 +502,27 @@ fn standable(world: &dyn CollisionWorld, frame: &Frame, at: Vec3) -> Option<Vec3
     (sight.fraction >= 1.0).then_some(origin)
 }
 
-/// The set of a row's marks for an anchor that names none, as the runner takes it: the
-/// first, in the order written, whose players' marks can all be stood on here.
+/// The set of a row's marks for an anchor that names none, as the runner takes it
+/// (`Run::set_for`). A set seats a party here when its opener's mark and at least five
+/// of its marks can be stood on: the row's own, if it does; else, of its named sets that
+/// do, the one with the most marks to stand on (the first written on a tie); none of
+/// them: the row's own.
 fn set_for(bsp: &Bsp, row: &SceneDef, frame: &Frame) -> u8 {
-    let seats_players = |set: &gm_core::scene::MarkSet| {
-        let players = set.marks.len().min(gm_core::scene::MAX_PLAYERS) as u8;
-        (0..players).all(|mark| {
+    let standing = |set: &gm_core::scene::MarkSet| -> Option<usize> {
+        let stands = |mark: u8| {
             let at = row.seat(set, frame, mark, 0);
             at.is_some_and(|(at, _)| standable(bsp, frame, at).is_some())
-        })
+        };
+        let all = (0..set.marks.len() as u8).filter(|m| stands(*m)).count();
+        let enough = all >= set.marks.len().min(gm_core::scene::MAX_PLAYERS);
+        (stands(0) && enough).then_some(all)
     };
-    row.sets.iter().position(seats_players).unwrap_or(0) as u8
+    if row.sets.first().is_some_and(|own| standing(own).is_some()) {
+        return 0;
+    }
+    let named = row.sets.iter().enumerate().skip(1);
+    let seating = named.filter_map(|(n, set)| Some((standing(set)?, std::cmp::Reverse(n))));
+    seating.max().map_or(0, |(_, n)| n.0 as u8)
 }
 
 /// The cast as the zone would seat it: so many players, each with so many companions, by

@@ -1340,7 +1340,7 @@ stepped clock.
   are neutral and carry the mark's yaw.
 - **The way out** stands in the lower bar's right end from the row's `leave_from` (0.6 s
   from the call) on: `Esc Skip` on a keyboard, a button `Skip` under a finger. `Esc`
-  leaves; in a browser a lost pointer lock is `Esc` already (4.5), so it leaves and opens
+  or `Space` leaves; in a browser a lost pointer lock is `Esc` already (4.5), so it leaves and opens
   no menu; under a finger the menu's button (a phone's `Esc`) IS that button for as long as
   one watches, and the sticks and the other buttons are away. A press before `leave_from`
   does nothing: the finger that pressed `E` does not throw the scene away. Leaving is the

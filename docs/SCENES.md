@@ -354,34 +354,87 @@ carries as types and the dungeon fills. **An onlooker is sent nothing of a scene
 gets what everybody gets, places, stances, the two bits, the fixtures. A `Scene` for
 twenty bodies is a few hundred bytes, once.
 
-## 5. What the client's player owes (`crates/gm-client/src/scene/`)
+## 5. The client's player (`crates/gm-client/src/scene/`, `app/moments/scene.rs`; as built 2026-12-26)
 
 The core gives it: the rows in the `Content`, `Scene` and `SceneEnd`, a prediction that
-holds by itself (3.4), and `gm_core::scene` for every number. It draws, for a player of
-the cast who watches:
+holds by itself (3.4), and `gm_core::scene` for every number. The player is
+`scene::Playing`: the row, what the zone said (`Start`), and what was chosen once (each
+shot's eye, a `fires` effect's fires, the sentences filled). **`Playing::picture(t)` is a
+function of those and the time**: the eye, the dark, the bars, the words, the things in
+the air; `light(t)` the effects, `cues(t)` the cues whose moment has come, `posed(id, t)`
+a cast body's stance, place and facing (the zone's own `stance` and `place_at`). What of
+the game stands still is `app/moments/scene.rs`; CLIENT.md 4.11 says it for a player. It
+draws, for a player of the cast who watches:
 
 - **Its time**: the tick the bodies are drawn at (the smoothed shown tick, a double), less
-  `t0`. Before 0 it is the lead: the dark comes down so that it is whole at 0, and the
-  own body is drawn where it stood at the call until 0. `SceneEnd { Done }` frees the keys
-  at once and the picture runs on its own clock to `lasts`; every other ending ends both.
+  `t0`. Before 0 it is the lead: the dark comes down so that it is whole at 0, the own body
+  is drawn where it stood at the call, **and the frame is seen from the camera of the
+  call** (the zone's put reaches the prediction a tenth of a second before the shown world,
+  and the style's camera would go with it under a dark that is still coming).
+  `SceneEnd { Done }` frees the keys at once and the picture runs on its own clock to
+  `lasts`; every other ending ends both. A word of the end that never comes holds nobody:
+  two seconds past `lasts` the client lets go.
 - **The eye**, over every control style: `SceneDef::eye` once a shot, at its first frame,
-  against the map and every living body the client knows; the frame is drawn from it
-  whatever the style's camera is, the own body whole (a First Person body too). No stand:
-  the watcher's own eyes, with the bars and the words all the same.
-- **The bars, the HUD, the keys**: windows shut, a card that is up waits and comes after;
-  no card or banner opens while it plays; of the game's own lines only a lost connection
-  and the dungeon's closing at 60 and 10 seconds are drawn over it.
-- **Leaving the watching**: from the row's `leave_from`, with a fresh press; `Esc` or
-  `Space`; in a browser a pointer lock that was held and is lost during the scene is
-  leaving it; on a phone a button a finger high. His body is held until the scene ends
-  and he is told so.
+  against the map, the cast where `place_at` has it and every other living body that is
+  drawn; the frame is drawn from it whatever the style's camera is, the lens the shot's,
+  the own body whole (a First Person body too), and no body is thinned for it as bodies
+  near the own camera are. No stand: the watcher's own eyes, with the bars and the words
+  all the same. As it ends the style's camera starts anew behind the body as the scene
+  turned it (`first_look`, `Rig::forget`).
+- **The bars, the HUD, the keys**: at the `Scene` the keys held are let go, the windows
+  and the chat's line are shut; a card that is up waits under the scene and comes after;
+  results wait as for a fight. No HUD, no rings, no names while one watches.
+- **Leaving the watching**: from the row's `leave_from` (counted from the call), with a
+  press made after it; `Esc` or `Space`; in a browser a pointer lock that was held and is
+  lost is `Esc` already; under a finger the menu's button (a phone's `Esc`) stands in the
+  lower bar as `Skip`, a finger high, and the sticks and the other buttons are away. The
+  hint is `Esc Skip` at the lower bar's right end. His eye, his HUD and his windows are
+  his at once, `SceneLeave` is sent, his body is held until the scene ends and a line of
+  the toast lane says so (`scene.held`).
 - **Bodies**: others' places and stances are the snapshot's; the own body's are the
-  row's (`place_at`, `stance`). A body of the cast that kept its own place (`NO_MARK`) is
-  not drawn for a watcher within 150 units of the anchor. With `others = "hidden"`, bodies
-  that are not in the cast, the dead and creatures' bodies in the room are not drawn.
-- **Things, effects, cues, words** as 2.3 says them; a `thing`'s model is the fixtures'.
-- **A slow device**: everything is computed from the time; a cue between two frames is
-  played with the later one.
+  row's. A body of the cast that kept its own place (`NO_MARK`) is not drawn for a watcher
+  within 150 units of the anchor. With `others = "hidden"` only the cast and living
+  creatures are drawn: other players, their companions and every dead body are not. They
+  go at the staging, under the whole dark, not at the call.
+- **Things** (`scene::ThingNow`: a model's key and where it is, as a matrix: its place,
+  its raise from the first of `up` to the second over the beat, its spin about the world's
+  up and its roll about its own +X, both added up from beat to beat, its size). The model
+  is the fixtures' to draw (`Scenery::thing`, agreed with the dungeon's client builder);
+  until that is in the client, and while a model is on its way, a point of light.
+- **Effects** (`scene/light.rs`, over `FxMesh`'s public calls; `fx.rs` is not edited):
+  `glow`, `sparks`, `fires`, `flash`, each a function of the row's numbers and the time.
+  An effect is whole by `ease(since / rise) * ease((secs - since) / fall)`; threads leave
+  `(secs - each) / (count - 1)` apart; a flash at a body's hands has its ring at that
+  body's feet; `fires` are the map's flames within 160 of the effect's place, else two
+  candles 12 to each side of it and 8 over it. An effect's inner shape is at the size the
+  rite's had (a glow of 15, a flash of 22) and scales with `size`.
+- **Cues**: `Cue::named`, played at the listener (the mixer's public call has no place),
+  each once; one older than half a second when its frame comes is dropped, and a scene
+  joined in the middle plays none that is behind it.
+- **Words**: the starter's word itself (`{0}`), or a key of one of the words table's
+  families; `name` large and alone at 73% of the height, bone then gold, `line` under
+  where a name stands; a sentence that ends before the closing dark dims out in two steps.
+- **A slow device**: everything is computed from the time.
+
+**The rite's row gives the act's numbers** (`scene/tests.rs`, against `act.rs`'s own
+functions while both exist): the eye's path and lens every twentieth of a second, the
+dark, the fires' height, the name's moment, the kneel.
+
+**The bytes** (2026-12-26, a four-core laptop, `wasm-opt -Oz`, `brotli -q 11`; the tree
+without the player is the core with main, c4ddd70e; with it c6cd8812):
+
+| Build | wasm | packed |
+|---|---|---|
+| WebGPU | 2,373,611 to 2,403,528: **+29,917** (cap 3,145,728) | 784,365 to 792,794: **+8,429** (cap 1,048,576) |
+| WebGL2 | 4,350,974 to 4,378,750: **+27,776** (cap 5,242,880) | 1,349,160 to 1,358,072: **+8,912** (cap 1,572,864) |
+
+(The act's 440 lines are still in both: they go with the rite's own package.)
+
+**Not built**: a `clip` by key over a stance (no row has one); a cue at a place; the
+game's own lines over a scene (a lost connection; the dungeon's closing at 60 and 10
+seconds, which no zone sends yet); `says` beyond a line (nobody hands the scene the
+speaker's name); a fixture's named points (`anchor:keyhole`: the anchor until the
+fixtures' drawing says where they are).
 
 ## 6. Fixtures: the seam with the dungeon (START.md 5, "Doors")
 
@@ -429,7 +482,30 @@ ee96db33, the Dungeon with its four chests and four doors):
 | the Dungeon's altar | `rite`, its own | 14 of 16 | the act's first |
 | the Town's altar (a wall on its -Y side) | `rite`: its own 1 of 16, `behind` 6 of 8, `left` 14 of 16: the runner takes `left` | 14 of 16 | the act's first |
 
-**Tests.** `gm-core`: the frame, the seats (companions on the free marks, a place passed
+**The bench** (`scripts/dev/scene.sh KEY`, BUILDING.md "The scenes' bench"): any row
+offline, in any map, at a fixture, an altar, a room's middle or a place, with 1 to 5
+players and 0 to 3 companions each, as a sheet of frames a quarter second apart and a
+film. It is the real client headless on a stepped clock (`scene/bench.rs`): the cast is
+seated as the runner seats it (`seating` over what can be stood on at this anchor, the
+set chosen as `Run::set_for` chooses it) and drawn by the player above. It prints a line a
+film: `scene: chest cast 1+3: staged 4 of 4 (players 1 of 1) on the row's marks, shot 0
+stand 0, cues 3, ended Done at 4.40, 21 frames`. `gm-tools scene-pack` writes the rows in
+the wire's coding for it (a client reads no content). **The gate**,
+`scripts/check-scenes.sh` (nightly; 3 min 32 s on a quiet six-core machine with the
+build of two crates, 2026-12-26): `gm-tools scenes check --maps`, then every row on the
+bench at every fixture of the Dungeon whose key begins with the row's and at both altars,
+with 1, 2 and 5 players alone and with three companions each (78 films at 640x360):
+every frame a picture (one shade only where the scene's own dark is down), every player
+on a mark, every shot with a stand, `Done`; and once a row with the watcher leaving after
+a second: `AllLeft`, and no bars in the frame after. **The live film**: a stage, a game
+master, the GM page's Body tab (a button a row, `gm.scene.KEY`), the display filmed.
+
+**Tests.** `gm-client` (`scene/`): the picture at a time for the rite's row and for every
+row of the pack (the dark whole at the staging and at the end, no eye in the lead, the
+words' window, every cue once at 20 frames a second and at 240, none played that is
+behind), a mate, a stranger or a wall in the eye's line, a cupboard with no stand, a
+thing's rise, hang and flight, who is drawn while one watches, the four effects, the
+rite's numbers against the act's. `gm-core`: the frame, the seats (companions on the free marks, a place passed
 over, who keeps his own), a role's stance, a body's place and facing, a beat's places,
 seconds to ticks at both rates, the dark, the eye in the act's four rooms and through
 `eye`, the rules; a held body (its frames, a blow, a bane, a pulse, a mind's clock), what

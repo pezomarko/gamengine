@@ -1034,6 +1034,10 @@ impl App {
         if event.repeat {
             return;
         }
+        // While a scene is watched, Space leaves it as Escape does (docs/SCENES.md 5).
+        if code == KeyCode::Space && self.screens.moments.watching() {
+            self.scene_leave();
+        }
         let (style, platform) = (self.style(), self.input.platform());
         for key in screen_keys(code, style, platform) {
             self.ui_key(key);
