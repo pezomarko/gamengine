@@ -3948,7 +3948,7 @@ impl App {
                     .rpg_bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
-                    .filter(|b| gm_core::sim::sees(world, c.mover.eye(), b.centre()))
+                    .filter(|b| b.seen_from(world, c.mover.eye()))
                     .map(|b| {
                         let vel = seen
                             .others

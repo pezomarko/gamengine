@@ -1249,6 +1249,7 @@ impl Zone {
             .map(|o| Nearby {
                 id: o.id,
                 centre: o.capsule().center(),
+                bounds: o.aabb(),
                 velocity: o.mover.mv.velocity,
                 team: o.team(),
                 party: o.party,

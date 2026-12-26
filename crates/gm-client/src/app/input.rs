@@ -795,15 +795,8 @@ impl App {
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return;
         };
-        let eye = c.mover.eye();
-        let me = c.mover.mv.origin;
-        let candidates: Vec<(u32, f32)> = self
-            .rpg_bodies()
-            .iter()
-            .filter(|b| b.enemy)
-            .filter(|b| gm_core::sim::sees(&solid!(self), eye, b.capsule().center()))
-            .map(|b| (b.id, (b.origin - me).length()))
-            .collect();
+        let bodies = self.rpg_bodies();
+        let candidates = crate::rpg::enemies_in_sight(&solid!(self), &c.mover, &bodies);
         self.rpg.cycle(&candidates);
         if !candidates.is_empty() {
             self.screens.lessons.chose();

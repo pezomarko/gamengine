@@ -7,9 +7,7 @@
 
 use glam::{Vec2, Vec3};
 use gm_core::build::Sheet;
-use gm_core::sim::{
-    Mover, Press, buttons, melee_hit_point, press_now, sees, tick_delta, yaw_toward,
-};
+use gm_core::sim::{Mover, Press, buttons, melee_hit_point, press_now, tick_delta, yaw_toward};
 use gm_core::trace::CollisionWorld;
 use gm_core::vocab::{Ability, MoveKind, Status, StatusTarget, Verb};
 use gm_nav::NavGrid;
@@ -150,7 +148,7 @@ impl Field<'_> {
         let range = if ab.range > 0.0 { ab.range } else { 64.0 };
         let centre = target.centre();
         (centre - self.mover.mv.origin).truncate().length() <= range * 0.95
-            && sees(self.world, self.mover.eye(), centre)
+            && target.seen_from(self.world, self.mover.eye())
     }
 
     /// The body can go nowhere just now, whoever is after whom.
@@ -405,7 +403,7 @@ impl Rpg {
                 let turn = Vec2::from_angle(side * step * k as f32);
                 let at = (target.origin.truncate() + turn.rotate(out)).extend(me.z);
                 let good = !f.in_the_way(at, target, ab)
-                    && sees(f.world, at + head, target.centre())
+                    && target.seen_from(f.world, at + head)
                     && nav.walkable_line(f.world, me, at);
                 good.then_some((k, at))
             })
