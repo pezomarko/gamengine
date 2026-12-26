@@ -937,6 +937,11 @@ changes: a saved position is resumed when it is open space, whoever stands there
 A character that leaves while down is saved at the rest spot it would have got up at (the one
 nearest to where it fell when it fell), not where it fell (2026-12-26, review RV2, F5): it came
 back standing where it fell, with full pools.
+When the place is open ground and only a body is in the way, it stands beside it, at a free
+spot round it as arrivals are spread (below), facing as it faced, and goes to the rest place only
+when none is free within 640 units (2026-12-26, the architect's, review RV2, F6). Rejected: the
+rest place for a place another body stands on (until then the rule: the player lost the place,
+and after a zone's crash two saves up to 30 s old can overlap).
 
 **Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
 of its own is put at the first free spot near each spawn of its place in turn (gm-core's
