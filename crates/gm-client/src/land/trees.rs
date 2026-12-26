@@ -19,8 +19,6 @@
 //! - **Lit as a solid is**: by the land's sun and dome on each corner's own normal, over
 //!   the model's atlas; no shadow under it yet.
 
-use std::path::Path;
-
 use glam::{DVec3, DVec4};
 use gm_model::Model;
 
@@ -293,6 +291,10 @@ struct Run {
 pub struct Trees {
     /// By whether the atlas is cut out (1) and whether both sides show (2).
     pipelines: [Option<wgpu::RenderPipeline>; 4],
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    maker: Maker,
+    /// The models not drawn whatever comes (`hide`).
+    hidden: Vec<bool>,
     /// A model of the land's list each; `None` where the pack has no such model.
     kinds: Vec<Option<Kind>>,
     shapes: Vec<Option<Shape>>,
@@ -409,21 +411,191 @@ fn pick(
     looked_at
 }
 
+/// What putting a model of the list on the GPU needs, kept for models that come later (a
+/// browser's, fetched behind the frames: WORLD.md 8, "The land in a browser").
+struct Maker {
+    layout: wgpu::PipelineLayout,
+    growth_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    shader: wgpu::ShaderModule,
+    color_format: wgpu::TextureFormat,
+}
+
+impl Maker {
+    /// The pipeline of a model whose atlas is cut out or not, whose both sides show or not.
+    fn pipeline(
+        &self,
+        device: &wgpu::Device,
+        cutout: bool,
+        two_sided: bool,
+    ) -> wgpu::RenderPipeline {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("land trees"),
+            layout: Some(&self.layout),
+            vertex: wgpu::VertexState {
+                module: &self.shader,
+                entry_point: Some("vs_tree"),
+                compilation_options: Default::default(),
+                buffers: &[
+                    // A .gmm vertex; its bones (the last eight bytes) are not read.
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<gm_model::format::Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2
+                        ],
+                    }),
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: INSTANCE_BYTES,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![3 => Float32x4, 4 => Snorm16x2],
+                    }),
+                ],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: (!two_sided).then_some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(Depth::of_world().nearer()),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &self.shader,
+                entry_point: Some(if cutout { "fs_tree_cut" } else { "fs_tree" }),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: self.color_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+
+    /// A model's vertices and atlas on the GPU, its pipeline made where it is the first.
+    fn put(
+        &self,
+        gpu: &Gpu,
+        pipelines: &mut [Option<wgpu::RenderPipeline>; 4],
+        model: &Model,
+    ) -> Drawable {
+        let which = model.cutout() as usize | (model.two_sided() as usize) << 1;
+        if pipelines[which].is_none() {
+            pipelines[which] = Some(self.pipeline(&gpu.device, model.cutout(), model.two_sided()));
+        }
+        let levels: Vec<(u32, u32, &[u8])> = model.mips().collect();
+        let texture =
+            Characters::upload_chain(gpu, model.tex_w, model.tex_h, &levels, model.texture_format);
+        let growth = Growth {
+            scale: [model.scale[0], model.scale[1], model.scale[2], 0.0],
+        };
+        let block = gpu.buffer(
+            "land tree",
+            wgpu::BufferUsages::UNIFORM,
+            bytemuck::bytes_of(&growth),
+        );
+        let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("land tree"),
+            layout: &self.growth_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(
+                        &texture.create_view(&wgpu::TextureViewDescriptor::default()),
+                    ),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: block.as_entire_binding(),
+                },
+            ],
+        });
+        Drawable {
+            vertices: gpu.buffer(
+                "land tree vertices",
+                wgpu::BufferUsages::VERTEX,
+                bytemuck::cast_slice(&model.vertices),
+            ),
+            indices: gpu.buffer(
+                "land tree indices",
+                wgpu::BufferUsages::INDEX,
+                bytemuck::cast_slice(&model.indices),
+            ),
+            index_count: model.indices.len() as u32,
+            bind,
+            pipeline: which,
+            triangles: model.triangles() as u32,
+        }
+    }
+}
+
+/// A model of the list and its crown on the GPU, and what choosing a frame's trees needs of
+/// them.
+fn shaped(
+    maker: &Maker,
+    gpu: &Gpu,
+    pipelines: &mut [Option<wgpu::RenderPipeline>; 4],
+    bands: &Bands,
+    tree: &Model,
+    crown: Option<&Model>,
+) -> (Kind, Shape) {
+    let extent = Extent::of(tree);
+    let shape = Shape {
+        extent: crown.map_or(extent, |c| extent.with(Extent::of(c))),
+        change: bands.heights * extent.up,
+        has_crown: crown.is_some(),
+    };
+    let kind = Kind {
+        near: maker.put(gpu, pipelines, tree),
+        crown: crown.map(|c| maker.put(gpu, pipelines, c)),
+    };
+    (kind, shape)
+}
+
+/// A scenery model from its file's bytes, checked to be scenery (said where it is not).
+fn scenery_model(key: &str, bytes: &[u8]) -> Option<Model> {
+    match Model::decode(bytes) {
+        Ok(model) if model.is_scenery() => Some(model),
+        Ok(_) => {
+            log::warn!("land tree `{key}`: the file is not a scenery model");
+            None
+        }
+        Err(e) => {
+            log::warn!("land tree `{key}`: {e}");
+            None
+        }
+    }
+}
+
 impl Trees {
     /// Whether each model of the land's list is drawn (the pack has it).
     pub fn drawable(&self) -> Vec<bool> {
         self.shapes.iter().map(Option::is_some).collect()
     }
 
-    /// The models `keys` (the manifest's list) read from the pack's scenery in `pack`
-    /// and put on the GPU, each with its crown where the pack has one.
+    /// The models `keys` (the manifest's list) read from the pack's scenery (`file` gives
+    /// a file of it by its name, `oak.gmm`) and put on the GPU, each with its crown where
+    /// the pack has one. In a browser none is read here: each comes later (`came`).
     pub fn new(
         gpu: &Gpu,
         color_format: wgpu::TextureFormat,
         shader: &wgpu::ShaderModule,
         block_layout: &wgpu::BindGroupLayout,
         keys: &[String],
-        pack: &Path,
+        file: &dyn Fn(&str) -> Option<Vec<u8>>,
         bands: Bands,
     ) -> Trees {
         let device = &gpu.device;
@@ -477,162 +649,36 @@ impl Trees {
             anisotropy_clamp: 1,
             border_color: None,
         });
-        let depth = Depth::of_world();
-        let pipeline = |cutout: bool, two_sided: bool| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("land trees"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: shader,
-                    entry_point: Some("vs_tree"),
-                    compilation_options: Default::default(),
-                    buffers: &[
-                        // A .gmm vertex; its bones (the last eight bytes) are not read.
-                        Some(wgpu::VertexBufferLayout {
-                            array_stride: std::mem::size_of::<gm_model::format::Vertex>() as u64,
-                            step_mode: wgpu::VertexStepMode::Vertex,
-                            attributes: &wgpu::vertex_attr_array![
-                                0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2
-                            ],
-                        }),
-                        Some(wgpu::VertexBufferLayout {
-                            array_stride: INSTANCE_BYTES,
-                            step_mode: wgpu::VertexStepMode::Instance,
-                            attributes: &wgpu::vertex_attr_array![3 => Float32x4, 4 => Snorm16x2],
-                        }),
-                    ],
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: (!two_sided).then_some(wgpu::Face::Back),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(depth.nearer()),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: shader,
-                    entry_point: Some(if cutout { "fs_tree_cut" } else { "fs_tree" }),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: color_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+        let maker = Maker {
+            layout,
+            growth_layout,
+            sampler,
+            shader: shader.clone(),
+            color_format,
         };
         let mut pipelines: [Option<wgpu::RenderPipeline>; 4] = [None, None, None, None];
         // A model of the pack by its key: read and checked to be scenery.
         let etc = gpu.wanted == gm_model::format::TextureFormat::Etc2Srgb;
         let read = |key: &str| -> Option<Model> {
             let bytes = etc
-                .then(|| format!("{key}.etc.gmm"))
-                .and_then(|f| std::fs::read(pack.join(f)).ok())
-                .or_else(|| std::fs::read(pack.join(format!("{key}.gmm"))).ok())?;
-            match Model::decode(&bytes) {
-                Ok(model) if model.is_scenery() => Some(model),
-                Ok(_) => {
-                    log::warn!("land tree `{key}`: the file is not a scenery model");
-                    None
-                }
-                Err(e) => {
-                    log::warn!("land tree `{key}`: {e}");
-                    None
-                }
-            }
-        };
-        // Its vertices and its atlas on the GPU.
-        let mut put = |model: &Model| -> Drawable {
-            let which = model.cutout() as usize | (model.two_sided() as usize) << 1;
-            if pipelines[which].is_none() {
-                pipelines[which] = Some(pipeline(model.cutout(), model.two_sided()));
-            }
-            let levels: Vec<(u32, u32, &[u8])> = model.mips().collect();
-            let texture = Characters::upload_chain(
-                gpu,
-                model.tex_w,
-                model.tex_h,
-                &levels,
-                model.texture_format,
-            );
-            let growth = Growth {
-                scale: [model.scale[0], model.scale[1], model.scale[2], 0.0],
-            };
-            let block = gpu.buffer(
-                "land tree",
-                wgpu::BufferUsages::UNIFORM,
-                bytemuck::bytes_of(&growth),
-            );
-            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("land tree"),
-                layout: &growth_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(
-                            &texture.create_view(&wgpu::TextureViewDescriptor::default()),
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: block.as_entire_binding(),
-                    },
-                ],
-            });
-            Drawable {
-                vertices: gpu.buffer(
-                    "land tree vertices",
-                    wgpu::BufferUsages::VERTEX,
-                    bytemuck::cast_slice(&model.vertices),
-                ),
-                indices: gpu.buffer(
-                    "land tree indices",
-                    wgpu::BufferUsages::INDEX,
-                    bytemuck::cast_slice(&model.indices),
-                ),
-                index_count: model.indices.len() as u32,
-                bind,
-                pipeline: which,
-                triangles: model.triangles() as u32,
-            }
+                .then(|| file(&format!("{key}.etc.gmm")))
+                .flatten()
+                .or_else(|| file(&format!("{key}.gmm")))?;
+            scenery_model(key, &bytes)
         };
         let (kinds, shapes): (Vec<Option<Kind>>, Vec<Option<Shape>>) = keys
             .iter()
             .map(|key| {
                 let Some(tree) = read(key) else {
-                    log::warn!(
-                        "land tree `{key}`: not in the pack ({}); its trees are not drawn",
-                        pack.display()
-                    );
+                    if !cfg!(target_arch = "wasm32") {
+                        log::warn!("land tree `{key}`: not in the pack; its trees are not drawn");
+                    }
                     return (None, None);
                 };
                 // Its crown is the pack's `<key>_crown`; a model without one is its own.
                 let crown = read(&format!("{key}_crown"));
-                let extent = Extent::of(&tree);
-                let shape = Shape {
-                    extent: crown
-                        .as_ref()
-                        .map_or(extent, |c| extent.with(Extent::of(c))),
-                    change: bands.heights * extent.up,
-                    has_crown: crown.is_some(),
-                };
-                let kind = Kind {
-                    near: put(&tree),
-                    crown: crown.map(|c| put(&c)),
-                };
+                let (kind, shape) =
+                    shaped(&maker, gpu, &mut pipelines, &bands, &tree, crown.as_ref());
                 (Some(kind), Some(shape))
             })
             .unzip();
@@ -647,6 +693,8 @@ impl Trees {
         );
         let capacity = 1024;
         Trees {
+            hidden: vec![false; keys.len()],
+            maker,
             pipelines,
             taken: kinds.iter().map(|_| Default::default()).collect(),
             kinds,
@@ -711,8 +759,41 @@ impl Trees {
             if keys.iter().any(|key| self.keys.get(k) == Some(key)) {
                 *kind = None;
                 self.shapes[k] = None;
+                self.hidden[k] = true;
             }
         }
+    }
+
+    /// The models of the list, by their keys.
+    #[cfg(target_arch = "wasm32")]
+    pub fn keys(&self) -> &[String] {
+        &self.keys
+    }
+
+    /// A model of the list that came later (in a browser, fetched behind the frames), and
+    /// its crown where the pack has one: drawn from the next frame on.
+    #[cfg(target_arch = "wasm32")]
+    pub fn came(&mut self, gpu: &Gpu, key: &str, tree: &[u8], crown: Option<&[u8]>) {
+        let Some(k) = self.keys.iter().position(|kk| kk == key) else {
+            return;
+        };
+        if self.hidden[k] || self.kinds[k].is_some() {
+            return;
+        }
+        let Some(tree) = scenery_model(key, tree) else {
+            return;
+        };
+        let crown = crown.and_then(|c| scenery_model(&format!("{key}_crown"), c));
+        let (kind, shape) = shaped(
+            &self.maker,
+            gpu,
+            &mut self.pipelines,
+            &self.bands,
+            &tree,
+            crown.as_ref(),
+        );
+        self.kinds[k] = Some(kind);
+        self.shapes[k] = Some(shape);
     }
 
     /// The frame's instances written to their buffer, a run a draw.

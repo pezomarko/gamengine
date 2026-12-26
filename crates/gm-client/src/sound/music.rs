@@ -1254,7 +1254,6 @@ pub struct Music {
     zone_name: String,
     zone: Place,
     /// On the land: the land's zone whose music is the place's ([`Music::land_zone`]).
-    #[cfg(not(target_arch = "wasm32"))]
     land: Option<String>,
     title: bool,
     told: Option<Place>,
@@ -1279,7 +1278,6 @@ impl Music {
             off: false,
             zone_name: String::new(),
             zone: Place::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             land: None,
             title: false,
             told: None,
@@ -1369,7 +1367,6 @@ impl Music {
     /// land's holy places. A zone that names no piece has none: on the land nothing goes by
     /// a name. `read` is asked only when `key` is another zone than the last; the player
     /// makes the change of piece (7.6). (The land is the native client's.)
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn land_zone(
         &mut self,
         key: &str,

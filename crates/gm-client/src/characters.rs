@@ -404,7 +404,6 @@ impl Characters {
 
     /// The world's depth turned (a land in a map's place, or back: `Renderer::set_depth`):
     /// the pipelines are made again for it. The models stay as they are.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn set_depth(
         &mut self,
         gpu: &Gpu,

@@ -216,6 +216,7 @@ and are decoded on the CPU elsewhere, as on native.
 | `pollster::block_on` for the GPU device | the device is requested in a task; the frame that finds it builds the renderer |
 | the hub login blocks before the window opens | the login is awaited before the event loop starts |
 | `std::fs` for maps and the palette | `fetch` from the page's origin; a map is checked against `Welcome.map_hash` as on native |
+| a land's directory read by two threads (WORLD.md 8) | its files fetched one by one under their hashes (`assets/lands/NAME/`), the threads' jobs done on the frame within 2 ms (2026-12-26, WORLD.md 8, "The land in a browser") |
 | a zone's map is loaded between two frames | the fetch takes many frames: what the zone sent after `Welcome` waits in a backlog (snapshots are dropped, they would be stale) until the map is in |
 | four loader threads, a directory with a disk cap | async fetches (at most four in flight), the Cache API with a byte cap (4) |
 | closing the connection waits up to a second for the zone's answer | `Bye` is written and the session closed behind it; nothing in a page may block |

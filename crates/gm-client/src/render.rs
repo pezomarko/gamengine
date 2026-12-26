@@ -19,21 +19,19 @@ const FAR: f32 = 8192.0;
 /// drawn with the range reversed, near at 1 and far at 0, where a 32-bit float keeps two
 /// faces a hand apart at 5 km, and with a far plane of its own (`land::FAR` on a GPU).
 /// Every pipeline that writes or tests the depth of a frame asks this, and so do the
-/// clears and the projection: one renderer, one way. A browser build holds maps only.
+/// clears and the projection: one renderer, one way, in the browser builds too.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Depth {
     #[default]
     Map,
-    #[cfg(not(target_arch = "wasm32"))]
     Land,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static LAND_FAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 impl Depth {
-    /// The depth of the world this client draws: land's once `--land` opened one.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// The depth of the world this client draws: land's once `--land` (a page's `land`)
+    /// opened one.
     pub fn of_world() -> Depth {
         if LAND_FAR.load(std::sync::atomic::Ordering::Relaxed) == 0 {
             Depth::Map
@@ -42,14 +40,8 @@ impl Depth {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub const fn of_world() -> Depth {
-        Depth::Map
-    }
-
     /// The world is land from here on, drawn as far as `far` units: said before the
     /// renderer is made, as `--air` is.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn land(far: f32) {
         LAND_FAR.store(
             far.max(NEAR * 2.0).to_bits(),
@@ -59,7 +51,6 @@ impl Depth {
 
     /// The world is a map again, as at the start: said when a zone on a map is entered
     /// from one on land, before the renderer is told (`Renderer::set_depth`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn map() {
         LAND_FAR.store(0, std::sync::atomic::Ordering::Relaxed);
     }
@@ -68,7 +59,6 @@ impl Depth {
     pub const fn nearer(self) -> wgpu::CompareFunction {
         match self {
             Depth::Map => wgpu::CompareFunction::Less,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => wgpu::CompareFunction::Greater,
         }
     }
@@ -77,7 +67,6 @@ impl Depth {
     pub const fn nearer_or_same(self) -> wgpu::CompareFunction {
         match self {
             Depth::Map => wgpu::CompareFunction::LessEqual,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => wgpu::CompareFunction::GreaterEqual,
         }
     }
@@ -86,7 +75,6 @@ impl Depth {
     pub const fn clear(self) -> f32 {
         match self {
             Depth::Map => 1.0,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => 0.0,
         }
     }
@@ -95,7 +83,6 @@ impl Depth {
     pub fn far(self) -> f32 {
         match self {
             Depth::Map => FAR,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => f32::from_bits(LAND_FAR.load(std::sync::atomic::Ordering::Relaxed)),
         }
     }
@@ -106,7 +93,6 @@ impl Depth {
         match self {
             Depth::Map => glam::camera::rh::proj::directx::perspective(fov, aspect, NEAR, FAR),
             // The same matrix with its two planes changed over: the near one comes out at 1.
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => reversed(fov, aspect, self.far()),
         }
     }
@@ -114,7 +100,6 @@ impl Depth {
 
 /// A projection whose depth runs from 1 at the near plane to 0 at `far`: the usual matrix
 /// with its two planes changed over.
-#[cfg(not(target_arch = "wasm32"))]
 fn reversed(fov: f32, aspect: f32, far: f32) -> Mat4 {
     glam::camera::rh::proj::directx::perspective(fov, aspect, far, NEAR)
 }
@@ -704,7 +689,6 @@ struct WorldGpu {
 /// A piece of a land on the GPU (WORLD.md 2.2 and 8): a small map drawn as a map is, by
 /// the map's own pipeline, in its own coordinates, under its own baked light, with a
 /// block of its own that places it on the land.
-#[cfg(not(target_arch = "wasm32"))]
 struct PieceGpu {
     world: WorldGpu,
     globals_buf: wgpu::Buffer,
@@ -765,10 +749,8 @@ pub struct Renderer {
     pub draw_calls: usize,
     /// The land this renderer draws in place of a map's faces (WORLD.md 8), when the
     /// world is one.
-    #[cfg(not(target_arch = "wasm32"))]
     pub land: Option<crate::land::Drawn>,
     /// The land's pieces, each a map of its own at its offset.
-    #[cfg(not(target_arch = "wasm32"))]
     pieces: Vec<PieceGpu>,
 }
 
@@ -1141,6 +1123,27 @@ struct ArtTarget {
     layers: Vec<(String, u32)>,
     /// The level the view begins at: 1 while the level above the base chain is on its way.
     from_level: u32,
+    /// The tiles whose level above the base chain has come.
+    hi_came: std::collections::HashSet<String>,
+}
+
+/// The files that came that a texture array of tiles wears, written into it (`layers`: a
+/// tile's name and a layer that wears it): a map's, a piece's, the land's.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn write_arrived(
+    gpu: &Gpu,
+    tex: &wgpu::Texture,
+    plan: &ArrayPlan,
+    layers: &[(String, u32)],
+    arrived: &[crate::art::Arrived],
+) {
+    for a in arrived {
+        for (name, layer) in layers {
+            if *name == a.tile {
+                write_file(&gpu.queue, tex, plan, *layer, &a.file, a.hi);
+            }
+        }
+    }
 }
 
 fn textures_bind_group(
@@ -1181,13 +1184,16 @@ fn textures_bind_group(
     })
 }
 
-/// Upload one map: its texture array, its lightmap atlas, its vertices and indices.
+/// Upload one map: its texture array, its lightmap atlas, its vertices and indices. In a
+/// browser its tiles are asked of the stream: in place of what was asked (a new map), or
+/// besides it (a land's piece, `fresh` false).
 fn world_gpu(
     gpu: &Gpu,
     textures_layout: &wgpu::BindGroupLayout,
     diffuse_sampler: &wgpu::Sampler,
     lightmap_sampler: &wgpu::Sampler,
     world: &WorldMesh,
+    fresh: bool,
 ) -> WorldGpu {
     let device = &gpu.device;
     let (diffuse, plan) = diffuse_array(gpu, world);
@@ -1239,7 +1245,11 @@ fn world_gpu(
             .collect();
         if plan.tiles {
             let names: Vec<String> = layers.iter().map(|(n, _)| n.clone()).collect();
-            crate::art::stream(&names, plan.format, plan.hi);
+            if fresh {
+                crate::art::stream(&names, plan.format, plan.hi);
+            } else {
+                crate::art::stream_more(&names, plan.format, plan.hi);
+            }
             let asked = crate::art::progress();
             log::info!(
                 "world tiles: {} files ({} bytes) asked of the store and the site, {} a side, {}",
@@ -1259,10 +1269,11 @@ fn world_gpu(
             plan,
             layers,
             from_level,
+            hi_came: Default::default(),
         }
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let _ = plan;
+    let _ = (plan, fresh);
     let vertex_buf = gpu.buffer(
         "world vertices",
         wgpu::BufferUsages::VERTEX,
@@ -1627,6 +1638,7 @@ impl Renderer {
             &diffuse_sampler,
             &lightmap_sampler,
             world,
+            true,
         );
         crate::marks::mark("world_gpu");
         Renderer {
@@ -1664,9 +1676,7 @@ impl Renderer {
             hud,
             lightmap_scale: 2.0,
             draw_calls: 0,
-            #[cfg(not(target_arch = "wasm32"))]
             land: None,
-            #[cfg(not(target_arch = "wasm32"))]
             pieces: Vec::new(),
         }
     }
@@ -1677,31 +1687,42 @@ impl Renderer {
     #[cfg(target_arch = "wasm32")]
     pub fn pump_art(&mut self, gpu: &Gpu) {
         let arrived = crate::art::take_arrived();
+        // A land's trees' models come too (WORLD.md 8, "The land in a browser").
         if arrived.is_empty() {
+            if let Some(land) = &mut self.land {
+                land.pump_art(gpu, &arrived);
+            }
             return;
         }
-        let art = &mut self.world.art;
-        for a in &arrived {
-            for (name, layer) in &art.layers {
-                if *name == a.tile {
-                    write_file(&gpu.queue, &art.diffuse, &art.plan, *layer, &a.file, a.hi);
+        // The map's, each piece's of a land, and the land's own (WORLD.md 8).
+        let worlds =
+            std::iter::once(&mut self.world).chain(self.pieces.iter_mut().map(|p| &mut p.world));
+        for world in worlds {
+            let art = &mut world.art;
+            write_arrived(gpu, &art.diffuse, &art.plan, &art.layers, &arrived);
+            for a in arrived.iter().filter(|a| a.hi) {
+                if art.layers.iter().any(|(n, _)| *n == a.tile) {
+                    art.hi_came.insert(a.tile.clone());
                 }
             }
+            let mut tiles: Vec<&str> = art.layers.iter().map(|(n, _)| n.as_str()).collect();
+            tiles.sort_unstable();
+            tiles.dedup();
+            if art.from_level > 0 && art.hi_came.len() >= tiles.len() {
+                art.from_level = 0;
+                world.textures_bg = textures_bind_group(
+                    &gpu.device,
+                    &self.textures_layout,
+                    &art.diffuse,
+                    0,
+                    &self.diffuse_sampler,
+                    &art.lightmap_view,
+                    &self.lightmap_sampler,
+                );
+            }
         }
-        let mut tiles: Vec<&str> = art.layers.iter().map(|(n, _)| n.as_str()).collect();
-        tiles.sort_unstable();
-        tiles.dedup();
-        if art.from_level > 0 && crate::art::progress().arrived_hi >= tiles.len() {
-            art.from_level = 0;
-            self.world.textures_bg = textures_bind_group(
-                &gpu.device,
-                &self.textures_layout,
-                &art.diffuse,
-                0,
-                &self.diffuse_sampler,
-                &art.lightmap_view,
-                &self.lightmap_sampler,
-            );
+        if let Some(land) = &mut self.land {
+            land.pump_art(gpu, &arrived);
         }
     }
 
@@ -1711,7 +1732,6 @@ impl Renderer {
     /// to its far plane. What is on the GPU stays: the bodies' models, the props, the
     /// HUD's atlas. A land that was drawn is let go; the next is told with `set_land`.
     /// Nothing is done when the depth is what it was.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn set_depth(&mut self, gpu: &Gpu, color_format: wgpu::TextureFormat) {
         self.land = None;
         self.pieces.clear();
@@ -1738,7 +1758,6 @@ impl Renderer {
     /// Draw `land` in place of a map's faces from here on: its meshes go on the GPU. The
     /// renderer is one for a land's depth: made after `Depth::land` was said, or told
     /// since (`set_depth`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn set_land(
         &mut self,
         gpu: &Gpu,
@@ -1756,45 +1775,48 @@ impl Renderer {
         self.land = Some(drawn);
         // The pieces: each its map's mesh and lightmap, and a block that says where it
         // stands (the map's pipeline reads the block every pass shares).
+        self.pieces.clear();
+        for (place, mesh) in land.piece_meshes(palette) {
+            self.add_piece(gpu, place, &mesh);
+        }
+    }
+
+    /// A piece of the land put on the GPU and drawn from here on (at the start, or in a
+    /// browser when it has come: WORLD.md 8, "The land in a browser").
+    pub fn add_piece(&mut self, gpu: &Gpu, place: crate::land::PiecePlace, mesh: &WorldMesh) {
         let globals_layout = self.pipeline.get_bind_group_layout(0);
-        self.pieces = land
-            .piece_meshes(palette)
-            .into_iter()
-            .map(|(place, mesh)| {
-                let globals_buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("piece globals"),
-                    size: std::mem::size_of::<Globals>() as u64,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                let globals_bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("piece globals"),
-                    layout: &globals_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: globals_buf.as_entire_binding(),
-                    }],
-                });
-                PieceGpu {
-                    world: world_gpu(
-                        gpu,
-                        &self.textures_layout,
-                        &self.diffuse_sampler,
-                        &self.lightmap_sampler,
-                        &mesh,
-                    ),
-                    globals_buf,
-                    globals_bg,
-                    place,
-                    seen: false,
-                }
-            })
-            .collect();
+        let globals_buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("piece globals"),
+            size: std::mem::size_of::<Globals>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let globals_bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("piece globals"),
+            layout: &globals_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: globals_buf.as_entire_binding(),
+            }],
+        });
+        self.pieces.push(PieceGpu {
+            world: world_gpu(
+                gpu,
+                &self.textures_layout,
+                &self.diffuse_sampler,
+                &self.lightmap_sampler,
+                mesh,
+                false,
+            ),
+            globals_buf,
+            globals_bg,
+            place,
+            seen: false,
+        });
     }
 
     /// What this frame draws of the land's pieces: each whose bounds are in view, with
     /// its block (the view of its own coordinates, the land's fog at its distance).
-    #[cfg(not(target_arch = "wasm32"))]
     fn prepare_pieces(&mut self, gpu: &Gpu, view_proj: Mat4) {
         let Some(land) = &mut self.land else { return };
         for piece in &mut self.pieces {
@@ -1828,6 +1850,7 @@ impl Renderer {
             &self.diffuse_sampler,
             &self.lightmap_sampler,
             world,
+            true,
         );
         self.faces_drawn = self.world.faces_drawn;
     }
@@ -1838,7 +1861,6 @@ impl Renderer {
     /// is there at once (a still picture).
     pub fn air_at(&mut self, eye: Vec3, dt: f32) {
         // On land the air is the eye's zone's, blended across a zone's line (WORLD.md 2.4).
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &self.land {
             self.air = land.air_at(eye);
             self.map_air = self.air;
@@ -1987,11 +2009,9 @@ impl Renderer {
         self.characters
             .prepare_with_dolls(gpu, characters, doll.map_or(&[][..], |d| d.2));
         self.hud.prepare(gpu);
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &mut self.land {
             land.prepare(gpu, view_proj, &self.air, self.depth_size.1);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         self.prepare_pieces(gpu, view_proj);
         self.draw_calls = (self.world.index_count > 0) as usize
             + self.scenery.drawn.draws
@@ -1999,7 +2019,6 @@ impl Renderer {
             + !self.entity_vertices.is_empty() as usize
             + self.characters.drawn
             + !self.hud.is_empty() as usize;
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &self.land {
             self.draw_calls += land.seen.draws as usize;
         }
@@ -2040,7 +2059,6 @@ impl Renderer {
                 pass.set_index_buffer(self.world.index_buf.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..self.world.index_count, 0, 0..1);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(land) = &self.land {
                 land.draw(&mut pass);
                 // The pieces, as a map is drawn: each by its own block and textures.
@@ -2065,7 +2083,6 @@ impl Renderer {
                 pass.draw(0..self.entity_vertices.len() as u32, 0..1);
             }
             // The land's sky, behind everything solid and before what is seen through.
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(land) = &self.land {
                 land.draw_sky(&mut pass);
             }

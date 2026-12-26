@@ -1325,7 +1325,6 @@ impl App {
         }
         if !self.in_zone() {
             // (Nobody of the zone before is kept to dissolve in the next.)
-            #[cfg(not(target_arch = "wasm32"))]
             self.view.edge.clear();
             return Some(self.here());
         }
@@ -1336,7 +1335,6 @@ impl App {
         self.face_as_placed();
         // The world about the body where the zone has placed it, before its ticks are
         // predicted (review RV5, finding 2: it was made in the draw's half, a tick late).
-        #[cfg(not(target_arch = "wasm32"))]
         if let (Some(land), Some(c)) = (
             &mut self.land,
             self.online.as_ref().and_then(|o| o.client.as_ref()),
@@ -1476,7 +1474,6 @@ impl App {
     /// so is the zone's map. Until then no frame is sent: the zone turns the body by the
     /// frames, and one sent early would lose the way it was placed (CLIENT.md 4.4).
     pub(super) fn in_zone(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
         if self.world.pending_land.is_some() {
             return false;
         }
@@ -3431,7 +3428,6 @@ impl App {
     /// Every other entity at the interpolation time: the bodies with their looks and
     /// their names over them, the bolts and the areas as effects.
     fn others_in_sight(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
-        #[cfg(not(target_arch = "wasm32"))]
         let first = self.scene.bodies.len();
         for e in seen.others.iter().copied() {
             match e.kind {
@@ -3440,7 +3436,6 @@ impl App {
                 EntityKind::Area => self.other_area(e),
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
         self.edge_of_the_rule(frame_dt, seen, first);
     }
 
@@ -3449,7 +3444,6 @@ impl App {
     /// and is no more is drawn on for a quarter of a second, going on its last way and
     /// dissolving out (`land::Edge`). On a map nothing of this is done: what is in sight
     /// there is the map's rooms'.
-    #[cfg(not(target_arch = "wasm32"))]
     fn edge_of_the_rule(&mut self, frame_dt: f32, seen: &Seen, first: usize) {
         let Some(a) = self.active.as_mut() else {
             return;
