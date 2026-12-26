@@ -1054,10 +1054,8 @@ mod with_a_hub {
         // told once that the way is shut, not at every ask.
         hers.line(9, &said::new("dungeon")).await;
         assert_eq!((hers.chest(), hers.clock()), (vec![chest::GUARDED], None));
-        let s = hers.seen.lock().unwrap();
-        let told = s.heard.iter().filter(|(_, m)| refused(m).is_some());
-        assert_eq!(told.count(), 1);
-        drop(s);
+        let refusals = |s: &Seen| s.heard.iter().filter(|(_, m)| refused(m).is_some()).count();
+        assert_eq!(refusals(&hers.seen.lock().unwrap()), 1);
         stand.enter(&bo, "dungeon").await;
     }
 

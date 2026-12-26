@@ -65,8 +65,6 @@ impl Run {
         }));
         let session = Session::new(id, name, conn, control);
         self.admit(session, team, model, hub_gm);
-        // (Before its first snapshot: its own steps are stopped by the same doors.)
-        self.tell_fixtures(id);
         self.raise_squad(id, hired);
         self.welcome(id);
         self.raid_joined(id);
