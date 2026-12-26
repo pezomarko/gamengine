@@ -1821,10 +1821,11 @@ pub fn dressing(
 }
 
 /// `gm-tools land check DIR`.
-pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
+pub fn run(dir: &Path, inputs: &Path, scenery: &Path, content: &Path) -> Result<()> {
     let t0 = std::time::Instant::now();
     let inp = Inputs::load(inputs)?;
     let view = View::open(dir).with_context(|| format!("reading the land in {}", dir.display()))?;
+    let known = super::creatures(content)?;
     // The first build (docs/WORLD.md 16): the valley's zone; its inputs beside the pair's.
     let report = if view
         .manifest
@@ -1851,6 +1852,8 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
     } else {
         check(&view, &inp, &PAIR)
     };
+    let mut report = report;
+    posts(&view.places, &known, &mut report);
     for l in &report.lines {
         println!("land check: {l}");
     }
@@ -1863,4 +1866,32 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// Every post's creature is one the content has (`creatures.toml`): a zone refuses a land
+/// whose post names another.
+pub fn posts(places: &[Entity], known: &[String], r: &mut Report) {
+    let posts: Vec<&Entity> = places
+        .iter()
+        .filter(|e| e.classname() == "gm_creature")
+        .collect();
+    let unknown: Vec<String> = posts
+        .iter()
+        .filter_map(|e| e.get("creature"))
+        .filter(|c| !known.iter().any(|k| k == c))
+        .map(str::to_string)
+        .collect();
+    if unknown.is_empty() {
+        r.say(format!(
+            "posts: {} posts, every creature one the content has",
+            posts.len()
+        ));
+    } else {
+        r.fault(format!(
+            "posts: {} of {} posts name a creature the content does not have: {}",
+            unknown.len(),
+            posts.len(),
+            unknown.join(", ")
+        ));
+    }
 }

@@ -254,7 +254,10 @@ fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
 /// Which of the table's solids the buildings' rows hide (each stays, drawn only beyond its
 /// model's reach); a name the table does not have is refused.
 pub fn hiding(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<bool>> {
-    Ok(hidden_reaches(rows, table)?.iter().map(|r| *r > 0).collect())
+    Ok(hidden_reaches(rows, table)?
+        .iter()
+        .map(|r| *r > 0)
+        .collect())
 }
 
 /// Each of the table's solids' reach from where it is drawn: its hiding building's reach, 0 for

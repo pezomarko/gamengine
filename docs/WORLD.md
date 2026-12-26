@@ -3190,6 +3190,12 @@ two since the dressing's seats took the benches' places, 2026-12-26) moves out a
 to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
+**Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
+refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
+`assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
+farmer, the porter, the two watchmen, the Captain: six of 23), so that a zone always runs on it;
+`land check` holds every post to the content. Who stands where, and as what, is the valley's
+design to come; the content is not touched for it. The first build's pin 0xeefabed31c1fe397.
 
 **The check** (`land check`) knows the first build by its zones and reads the valley's inputs
 beside the pair's: its counts, and its open gateways (from `boxes.csv`: the West Pass's) where

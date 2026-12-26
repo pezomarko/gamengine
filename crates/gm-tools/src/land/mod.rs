@@ -66,6 +66,9 @@ pub enum LandCmd {
         /// The built maps' directory: the pieces the land places (`north_gate.bsp`, `.lit`).
         #[arg(long, default_value = "assets/maps/built")]
         maps: PathBuf,
+        /// The content's tables: a post whose creature `creatures.toml` lacks is left out.
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
     },
     /// Check a land's directory against its specification's own checks (docs/WORLD.md 15).
     Check {
@@ -77,6 +80,9 @@ pub enum LandCmd {
         /// build's dressing is checked by them).
         #[arg(long, default_value = "assets/scenery")]
         scenery: PathBuf,
+        /// The content's tables: every post's creature is held to `creatures.toml`.
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
     },
     /// Draw a plan of a land's directory from its files alone, as a PNG.
     Picture {
@@ -135,6 +141,7 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             inputs,
             scenery: table,
             maps,
+            content,
         } => {
             if out.is_none() && !write_pin && !check {
                 anyhow::bail!("land build: say where (--out DIR), or --pin, or --check");
@@ -149,7 +156,7 @@ pub fn run(cmd: LandCmd) -> Result<()> {
                 "first" => {
                     let dir = inputs.unwrap_or_else(|| Path::new("assets/land/valley").into());
                     let pair = dir.join("../pair");
-                    (build_first(&pair, &dir, &table, &maps)?, dir)
+                    (build_first(&pair, &dir, &table, &maps, &content)?, dir)
                 }
                 other => anyhow::bail!("land build: no land {other} (pair, first)"),
             };
@@ -198,7 +205,8 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             dir,
             inputs,
             scenery: table,
-        } => check::run(&dir, &inputs, &table),
+            content,
+        } => check::run(&dir, &inputs, &table, &content),
         LandCmd::Nav {
             dir,
             tiles,
@@ -302,7 +310,22 @@ fn hole_under(tile: &mut Tile, p: &PieceSource) {
 /// Build the land whose inputs are in `dir`, its models' boxes from the scenery `table`, its
 /// pieces' maps from `maps`.
 pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
-    assemble(Inputs::load(dir)?, None, table, maps)
+    assemble(Inputs::load(dir)?, None, table, maps, None)
+}
+
+/// The creatures the content has (`creatures.toml`'s keys): a post names one of them.
+pub fn creatures(content: &Path) -> Result<Vec<String>> {
+    let path = content.join("creatures.toml");
+    let t: toml::Table = std::fs::read_to_string(&path)
+        .with_context(|| format!("reading {}", path.display()))?
+        .parse()
+        .with_context(|| format!("parsing {}", path.display()))?;
+    Ok(t.get("creature")
+        .and_then(|c| c.as_array())
+        .ok_or_else(|| anyhow!("{} has no creatures", path.display()))?
+        .iter()
+        .filter_map(|c| c.get("key").and_then(|k| k.as_str()).map(str::to_string))
+        .collect())
 }
 
 /// Build the first build of the country (docs/WORLD.md 16): the pair from its inputs in
@@ -312,9 +335,16 @@ pub fn build_first(
     valley: &Path,
     table: &scenery::Table,
     maps: &Path,
+    content: &Path,
 ) -> Result<Built> {
     let v = valley::Valley::load(valley).context("the valley's inputs")?;
-    assemble(Inputs::load(pair)?, Some(v), table, maps)
+    assemble(
+        Inputs::load(pair)?,
+        Some(v),
+        table,
+        maps,
+        Some(&creatures(content)?),
+    )
 }
 
 /// A land of the pair's inputs and, in the first build, the valley's.
@@ -323,6 +353,7 @@ fn assemble(
     valley: Option<valley::Valley>,
     table: &scenery::Table,
     maps: &Path,
+    creatures: Option<&[String]>,
 ) -> Result<Built> {
     // The first build's palette: the pair's, and after it every colour of the valley the
     // pair's has not (so the pair's kinds keep their indices).
@@ -409,6 +440,26 @@ fn assemble(
         let (theirs, out) = valley::places(v, &zones)?;
         places.extend(theirs);
         left = out;
+    }
+    // A post whose creature the content does not have yet is left out, and said, so that a
+    // zone runs on the land (who stands where, and as what, is the valley's design to come).
+    let mut unknown = Vec::new();
+    if let Some(known) = creatures {
+        places.retain(|e| {
+            if e.classname() != "gm_creature" {
+                return true;
+            }
+            let c = e.get("creature").unwrap_or("");
+            let keep = known.iter().any(|k| k == c);
+            if !keep {
+                unknown.push(format!(
+                    "{c}{}",
+                    e.get("origin")
+                        .map_or(String::new(), |o| format!(" at {o}"))
+                ));
+            }
+            keep
+        });
     }
     // The valley's dressing (W14): its placed things take the places of the props they
     // replace, and its lights move the flames and lights of what they dress.
@@ -645,9 +696,7 @@ fn assemble(
         // Every instance before them at its model's own rule, the buildings within their
         // reach, each strewn one within its own.
         b.out.within_m = vec![0; b.out.instances.len()];
-        b.out
-            .within_m
-            .extend(buildings.iter().map(|r| r.reach_m));
+        b.out.within_m.extend(buildings.iter().map(|r| r.reach_m));
         b.out.instances.extend(housed);
         for t in &strewn.things {
             let detail = valley::dressing::model(table, &t.model)?.tier == scenery::Tier::Detail;
@@ -692,6 +741,12 @@ fn assemble(
         }
     }
     let mut things = b.out;
+    if !unknown.is_empty() {
+        things.notes.push(format!(
+            "posts whose creature the content does not have, left out: {}",
+            unknown.join(", ")
+        ));
+    }
     if !left.is_empty() {
         things.notes.push(format!(
             "the valley's places in no zone of the land, left out: {}",
