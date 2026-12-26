@@ -1330,6 +1330,15 @@ impl App {
         }
         self.viewport_of_mode();
         self.face_as_placed();
+        // The world about the body where the zone has placed it, before its ticks are
+        // predicted (review RV5, finding 2: it was made in the draw's half, a tick late).
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(land), Some(c)) = (
+            &mut self.land,
+            self.online.as_ref().and_then(|o| o.client.as_ref()),
+        ) {
+            land.hold_about(c.mover.mv.origin);
+        }
         let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());
         };

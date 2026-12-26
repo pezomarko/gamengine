@@ -521,18 +521,14 @@ impl Stream {
         // The world: it holds the tiles about the body, or a new one is asked for; where
         // even the body's own surroundings are not held it is made now.
         let inner = within(&self.making, body, self.reach.collider);
-        let holds = |at: &[i32; 2]| {
+        if let Some(w) = self.world_about(body) {
+            world = Some(w);
+        } else if !inner.iter().all(|at| {
             self.world_holds
                 .binary_search_by_key(&(at[1], at[0]), |h| (h[1], h[0]))
                 .is_ok()
-        };
-        let near = within(&self.making, body, ARRIVAL as f64 / 4.0);
-        if !near.iter().all(holds) {
-            match self.collider_about(body) {
-                Ok(w) => world = Some(w),
-                Err(e) => log::warn!("{e}"),
-            }
-        } else if !inner.iter().all(holds) && !self.world_asked {
+        }) && !self.world_asked
+        {
             let window = within(&self.making, body, self.reach.collider + self.reach.margin);
             let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
             jobs.0.push_front(Job::World(window));
@@ -640,6 +636,29 @@ impl Stream {
             self.counts.longest_ms = self.counts.longest_ms.max(spent);
         }
         world
+    }
+
+    /// The world about `body` made now, on this thread, where the world held does not hold
+    /// the tiles about it (an arrival, a body the zone placed far off: review RV5, finding
+    /// 2, it is called where the placement is learnt, before the frame's ticks); `None`
+    /// where it does, or where it cannot be made (said).
+    pub fn world_about(&mut self, body: Vec3) -> Option<LandWorld> {
+        let near = within(&self.making, body, ARRIVAL as f64 / 4.0);
+        let holds = |at: &[i32; 2]| {
+            self.world_holds
+                .binary_search_by_key(&(at[1], at[0]), |h| (h[1], h[0]))
+                .is_ok()
+        };
+        if near.iter().all(holds) {
+            return None;
+        }
+        match self.collider_about(body) {
+            Ok(w) => Some(w),
+            Err(e) => {
+                log::warn!("{e}");
+                None
+            }
+        }
     }
 
     /// What is held is let go or coarsened where it is past what is kept, no more than

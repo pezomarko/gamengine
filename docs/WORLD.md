@@ -1984,7 +1984,10 @@ every step, and the frame it was let down coarsened 1,218 tiles at once. A frame
 one submit with the frame. A mesh dropped while its tile is wanted and not held makes the
 next frame plan again (it waited for the body to move 256 units). The near ground's kinds
 have 128 slots, given in slot order: a land whose tile's side is under about 3,000 units
-can run out of them near the eye.
+can run out of them near the eye. The world about a body the zone places far off (an
+entry, a respawn, a return) is made where the placement is learnt, before the frame's
+ticks are predicted (`Land::hold_about`; it was made in the draw's half, a tick late, and
+not at all in a frame whose surface was not acquired), as section 4 says of an arrival.
 
 **Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
 that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no

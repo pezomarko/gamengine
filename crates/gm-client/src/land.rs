@@ -698,6 +698,15 @@ impl Land {
         Land::read(land, dir, start, (detail, far))
     }
 
+    /// The world a body walks on made about `body` now where it does not hold the tiles
+    /// about it, the meshes left as they are (review RV5, finding 2): called where the zone's
+    /// placement of the body is learnt, before the frame's ticks are predicted.
+    pub fn hold_about(&mut self, body: Vec3) {
+        if let Some(world) = self.stream.world_about(body) {
+            self.world = world;
+        }
+    }
+
     /// A frame's share of holding the land about the eye (WORLD.md 8; `stream::Stream::tend`):
     /// the body stands at `body`, `dt` seconds after the last frame. What `shown` (the
     /// frame's tiles) takes in or lets go is done here, and the world a body walks on is
@@ -4732,15 +4741,13 @@ mod tests {
         (dir, land, shown)
     }
 
-    /// Review RV5, finding 1 (shown as it is today: this test passes at a84c0349). The
-    /// zone puts the body far from where the client's world is held (an entry anywhere but
-    /// the land's first spawn, a respawn, a return). The frame's order is: the snapshot is
-    /// reconciled (`nudge_position`, the replay), the frame's ticks are predicted, and only
-    /// then, in the draw's half, `Land::tend` makes the world about the body. Until then
-    /// the body is in a tile not held, which is solid: the reconciliation's nudge finds no
-    /// free place, and the tick the client predicts and sends differs from the zone's.
+    /// Review RV5, finding 2. The zone puts the body far from where the client's world is
+    /// held (an entry anywhere but the land's first spawn, a respawn, a return). There the
+    /// world held is solid; `Land::hold_about`, called where the placement is learnt and
+    /// before the frame's ticks, makes it about the body, and the tick the client predicts
+    /// is the zone's to the bit.
     #[test]
-    fn rv5_a_body_the_zone_places_far_off_is_in_solid_until_the_frame_is_staged() {
+    fn a_body_the_zone_places_far_off_has_its_world_made_before_its_ticks() {
         use gm_core::movement::{MoveInput, MoveVars, PlayerState, nudge_position, player_move};
         use gm_core::trace::{CollisionWorld, Contents, Hull};
         let (dir, mut land, mut shown) = rv5_strip("placed", 80);
@@ -4771,8 +4778,12 @@ mod tests {
             nudge_position(&land.world, Hull::Player, placed.origin),
             placed.origin
         );
-        // The tick of that frame: the zone's body runs on, the client's stands, without its
-        // speed and off the ground.
+        // Where the placement is learnt, before the frame's ticks: the world about it.
+        land.hold_about(placed.origin);
+        assert_ne!(
+            land.world.point_contents(Hull::Player, placed.origin),
+            Contents::Solid
+        );
         let mut predicted = placed;
         player_move(&zone, &MoveVars::QUAKE, &mut on_zone, &run, 1.0 / 60.0);
         player_move(
@@ -4783,26 +4794,16 @@ mod tests {
             1.0 / 60.0,
         );
         assert!(on_zone.origin.x > placed.origin.x + 1.0 && on_zone.on_ground);
-        assert_eq!(predicted.origin, placed.origin);
-        assert_eq!(predicted.velocity, Vec3::ZERO);
-        assert!(!predicted.on_ground);
-        println!(
-            "rv5 placed: zone {} at {:?} units a second, client {} at {:?}, on the ground {}",
-            on_zone.origin,
-            on_zone.velocity,
-            predicted.origin,
-            predicted.velocity,
-            predicted.on_ground
+        assert_eq!(
+            (predicted.origin, predicted.velocity),
+            (on_zone.origin, on_zone.velocity)
         );
-        // Only the draw's half of the frame makes the world about the body.
+        // And the frame's `tend` after it changes nothing of that.
         land.tend(&mut shown, placed.origin, 1.0 / 60.0);
         assert_ne!(
             land.world.point_contents(Hull::Player, placed.origin),
             Contents::Solid
         );
-        let mut after = placed;
-        player_move(&land.world, &MoveVars::QUAKE, &mut after, &run, 1.0 / 60.0);
-        assert_eq!(after.origin, on_zone.origin);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
