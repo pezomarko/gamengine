@@ -85,7 +85,7 @@ enum Place {
 }
 
 /// It hurts whoever it lands on.
-pub fn harms(ab: &Ability) -> bool {
+fn harms(ab: &Ability) -> bool {
     ab.steps.iter().any(|s| match &s.verb {
         Verb::MeleeArc(arc) => arc.damage.amount > 0,
         Verb::Projectile(p) => p.damage.amount > 0,

@@ -343,6 +343,13 @@ picture hangs at the pointer, on a plate: the system's cell cursor is a thin cro
 player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
 finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
 its caster; with somebody picked the key asks at him at once.)
+(2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
+things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
+of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is
+struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapon, and Dispel,
+which strips what helps its target. **Whom to heal** for a dart that heals. **The ground** for
+everything else: an area aimed at a place (Seal of Silence, Quake, Sanctuary), what goes off all
+round the body (Frost Nova, Whirlwind), what is one's own.)
 
 The range is the client's to judge, before it presses (it walks until the target is within
 95% of it). The zone does not judge it again on the press: its live picture and the

@@ -540,6 +540,55 @@ fn the_dot_in_the_middle_is_not_the_classic_style_s() {
     }
 }
 
+#[test]
+fn the_lesson_and_the_waiting_cast_order_the_same_click() {
+    use crate::teach::{Click, How, to_click};
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let pack = gm_content::load_dir(std::path::Path::new(dir), gm_core::tick::TickRate::COMBAT)
+        .expect("the content");
+    let mut seen = std::collections::HashMap::new();
+    for def in &pack.abilities {
+        let how = How::of(&def.ability);
+        *seen.entry(format!("{:?}", how.click())).or_insert(0) += 1;
+        for finger in [false, true] {
+            let sentences = (to_click(how, finger), waits::asks(&def.ability, finger));
+            let agree: &[(W, W)] = match (how.click(), finger) {
+                (Click::Enemy, false) => &[(W::TeachHintClick, W::UiHudCastEnemy)],
+                (Click::Enemy, true) => &[(W::TeachHintTap, W::UiHudCastEnemyTouch)],
+                (Click::Friend, false) => &[(W::TeachHintFriendClick, W::UiHudCastHeal)],
+                (Click::Friend, true) => &[(W::TeachHintFriendTap, W::UiHudCastHealTouch)],
+                (Click::Ground, false) => &[
+                    (W::TeachHintClickAnywhere, W::UiHudCastPlace),
+                    (W::TeachHintSideClick, W::UiHudCastPlace),
+                ],
+                (Click::Ground, true) => &[
+                    (W::TeachHintTapAnywhere, W::UiHudCastPlaceTouch),
+                    (W::TeachHintSideTap, W::UiHudCastPlaceTouch),
+                ],
+            };
+            assert!(agree.contains(&sentences), "{}: {sentences:?}", def.key);
+        }
+    }
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    let click = |key: &str| {
+        let def = pack.abilities.iter().find(|d| d.key == key);
+        How::of(&def.expect("an ability").ability).click()
+    };
+    for key in [
+        "frost_nova",
+        "seal_of_silence",
+        "whirlwind",
+        "quake",
+        "haste",
+    ] {
+        assert_eq!(click(key), Click::Ground, "{key}");
+    }
+    for key in ["firebolt", "sword", "charge", "poison_cloud", "dispel"] {
+        assert_eq!(click(key), Click::Enemy, "{key}");
+    }
+    assert_eq!(click("mend"), Click::Friend);
+}
+
 /// MODES.md 5.3 (PLAY-B, B-42): a cast that waits for its click says over the bar what to
 /// click, at every size, and hangs its picture at the pointer, which a dark room hides; under
 /// a finger there is the line alone. The lesson's lane is where it was.
