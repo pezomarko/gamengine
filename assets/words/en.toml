@@ -1988,12 +1988,14 @@ here = "{place}"
 menu = "{k.menu} Menu"
 chat = "{k.chat} Chat"
 
-# ---------- a scene watched (docs/SCENES.md 6): the way out of it, in the lower bar (a key
-# on a keyboard, a button under a finger), and why one who left does not walk yet ----------
+# ---------- a scene watched (docs/SCENES.md 5): the way out of it, in the lower bar (the
+# key's cap and the word on a keyboard, the word on a button under a finger), and why one
+# who left does not walk yet. "Look away" says what happens: his eyes are his, the others'
+# scene goes on. `leave` is the one row to change for another word ----------
 [scene]
-skip_key = "{k.menu} Skip"
-skip_tap = "Skip"
-held = "The others are still watching."
+leave_key = "{k.jump}"
+leave = "Look away"
+held = "Your party is still watching."
 
 
 # ====================== teaching ======================

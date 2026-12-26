@@ -569,7 +569,6 @@ impl App {
             && !watching
             && !bench
             && !self.screen_up()
-            && !self.screens.moments.acting()
             && !self.screens.moments.watching()
         {
             let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
@@ -651,7 +650,6 @@ impl App {
     /// props and the official avatars that arrived, the view model, the bodies with the
     /// rings of their aspects, the effects, the crowd. Returns the view-projection.
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
-        self.altars_kneel();
         // The air is the room's the eye is in (LOOK.md 14.7).
         if let Some(a) = &mut self.active {
             a.renderer.air_at(camera, frame_dt);
@@ -747,7 +745,7 @@ impl App {
                 v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
             );
         }
-        let acting = self.screens.moments.acting() || self.screens.moments.watching();
+        let acting = self.screens.moments.watching();
         for body in &self.scene.bodies {
             a.avatars.push(
                 body,
@@ -855,7 +853,7 @@ impl App {
         if let Some(p) = &self.playback {
             p.hud(&mut a.renderer.hud);
         }
-        let acting = self.screens.moments.acting() || self.screens.moments.watching();
+        let acting = self.screens.moments.watching();
         if watching || bench || acting || self.screens.front_up || self.screens.title.is_some() {
             self.hud_kept.ui.seen.clear();
             self.hud_kept.layout = None;

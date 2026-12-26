@@ -148,7 +148,9 @@ rows = [l.split("\t") for l in open(os.path.join(d, "times.tsv")).read().split("
 def bars(name):
     im = Image.open(os.path.join(d, name)).convert("L"); w, h = im.size
     top = im.crop((0, 0, w, int(h * 0.09))).resize((1, 1)).getpixel((0, 0))
-    bot = im.crop((0, int(h * 0.92), w, h)).resize((1, 1)).getpixel((0, 0))
+    # (The lower bar's left two thirds: the way out, a key's cap and "Look away", stands at
+    # its right end.)
+    bot = im.crop((0, int(h * 0.92), w * 2 // 3, h)).resize((1, 1)).getpixel((0, 0))
     return top < 4 and bot < 4
 # He leaves a second after the call, a quarter of a second before the staging: the frames
 # from 0.75 s on are his own; the last before it is in the scene (the dark has lifted).

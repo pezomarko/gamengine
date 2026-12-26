@@ -1,10 +1,9 @@
 //! What the game says at its moments (CLIENT.md 4.8): the zone's words about a stage, an
 //! unlock and the own death made into the facts of a card or a banner (`crate::cards`), and
 //! the cards' answers. Nothing here decides a rule: what counted, what was paid and what was
-//! opened is as the zone says it. The rite's half is `altar.rs` and `act.rs`, the death's
+//! opened is as the zone says it. The rite's half is `altar.rs` (and the scene it is shown by, `scene.rs`), the death's
 //! `own_death.rs`.
 
-mod act;
 mod altar;
 mod own_death;
 mod scene;
@@ -61,8 +60,6 @@ pub(super) struct Moments {
     bound: Option<(Option<u16>, String)>,
     /// It was the one late waking: the build had been bound before.
     late: bool,
-    /// The rite itself, while it is played.
-    act: Option<act::Act>,
     /// A scene the zone plays to this client (docs/SCENES.md 6).
     scene: Option<scene::Watched>,
     /// The own death whose body is not up yet.
@@ -117,7 +114,6 @@ impl App {
     /// The zone was left: its cards go, and what was kept for them.
     pub(super) fn clear_moments(&mut self) {
         // (Taken from the altar in the middle of the rite: its banner is told where he comes to.)
-        self.act_ends();
         self.scene_ends();
         for card in self.screens.cards.all() {
             self.screens.notices.answer(card);
@@ -279,11 +275,7 @@ impl App {
     fn around(&self) -> Now {
         let m = &self.screens.moments;
         let client = self.online.as_ref().and_then(|o| o.client.as_ref());
-        if !m.fights.is_empty()
-            || m.acting()
-            || m.watching()
-            || !client.is_some_and(|c| c.own_alive)
-        {
+        if !m.fights.is_empty() || m.watching() || !client.is_some_and(|c| c.own_alive) {
             Now::Busy
         } else if self.seconds() - m.struck > CALM_SECS {
             Now::Calm

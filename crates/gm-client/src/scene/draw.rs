@@ -12,9 +12,9 @@ use crate::ui::{Canvas, Ink, LAYER_PLATES, Rect, Style, Ui};
 
 /// Each bar is this share of the frame's height.
 pub(crate) const BAR: f32 = 0.105;
-/// A name is this much larger than a card's headline, and stands this far down the frame.
+/// A name is this much larger than a card's headline. (How far down the frame it stands is
+/// its beat's `high`.)
 const LARGE: f32 = 1.5;
-const NAME_AT: f32 = 0.73;
 /// Words come in over this long, and go over this long where the scene goes on after them.
 const COME: f32 = 0.3;
 const GO: f32 = 0.2;
@@ -51,14 +51,14 @@ pub(crate) fn draw<C: Canvas>(ui: &mut Ui<'_, C>, bars: f32, dark: f32, words: &
     if dark > 0.0 {
         ui.canvas.rect(0.0, 0.0, w, h, [0.0, 0.0, 0.0, dark]);
     }
-    // A line stands under where a name stands, whether or not one is there.
-    let name_y = (h * NAME_AT).round();
-    let under = name_y + ui.line_of(Style::Display) * LARGE + 6.0 * ui.scale;
     for said in words {
         let there = there(said);
         if there <= 0.0 || said.text.is_empty() {
             continue;
         }
+        // A line stands under where a name stands, whether or not one is there.
+        let name_y = (h * said.high).round();
+        let under = name_y + ui.line_of(Style::Display) * LARGE + 6.0 * ui.scale;
         match said.style {
             WordStyle::Name => name(ui, said, there, name_y),
             WordStyle::Line | WordStyle::Says => line(ui, said, there, under),
@@ -137,8 +137,9 @@ fn write<C: Canvas>(
     ui.text_by(by, (style, ink), at, &said.text);
 }
 
-/// The way out, at the right end of the lower bar: the key and its word, small; under
-/// fingers a button a finger high. Returns where it is: a press there leaves the watching.
+/// The way out, at the right end of the lower bar: the key's cap (`key`, a `{k.NAME}`
+/// token) and its word, small; under fingers the word on a button a finger high. Returns
+/// where it is: a press there leaves the watching.
 pub(crate) fn hint<C: Canvas>(
     ui: &mut Ui<'_, C>,
     (key, tap): (&str, &str),
@@ -158,10 +159,11 @@ pub(crate) fn hint<C: Canvas>(
             wide.round(),
             high.round(),
         );
-        ui.button(id!("scene.skip"), r, tap);
+        ui.button(id!("scene.leave"), r, tap);
         return r;
     }
-    let run = pieces(key, style, platform);
+    let mut run = pieces(key, style, platform);
+    run.push(Piece::Words(tap.to_string()));
     let gap = 4.0 * s;
     let width_of = |ui: &Ui<'_, C>, piece: &Piece| match piece {
         Piece::Words(words) => ui.measure(Style::Small, words),
@@ -196,6 +198,7 @@ mod tests {
             since,
             secs,
             to_the_end,
+            high: gm_core::scene::WORDS_HIGH,
         }
     }
 
