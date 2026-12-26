@@ -81,6 +81,10 @@ pub(super) struct Run {
     /// On land: where each dead body fell, until it gets up (WORLD.md 5: at the rest place
     /// nearest to it).
     pub(super) fell_at: HashMap<EntityId, Vec3>,
+    /// On land: the rest spot and facing a dead body is saved at until it gets up (WORLD.md
+    /// 5; review RV2, F5): a character that leaves while down comes back where it would have
+    /// got up, not where it fell.
+    pub(super) fell_rest: HashMap<EntityId, (Vec3, f32)>,
     /// The sky's probe: the bodies looked at, and those no line of sight reached.
     pub(super) probed: (u64, u64),
     pub(super) pvs: PvsCache,
@@ -190,6 +194,7 @@ impl Run {
             sessions: BTreeMap::new(),
             fights: HashMap::new(),
             fell_at: HashMap::new(),
+            fell_rest: HashMap::new(),
             probed: (0, 0),
             pvs: PvsCache::default(),
             table: TickTable::default(),
@@ -275,7 +280,7 @@ impl Run {
         };
         for (&id, slot) in &self.hub_slots {
             if !slot.claimed_elsewhere
-                && let Some(state) = character_state(&self.zone, link, id, slot)
+                && let Some(state) = character_state(&self.zone, link, id, slot, &self.fell_rest)
             {
                 let _ = link.save(slot.character, state, true).await;
             }

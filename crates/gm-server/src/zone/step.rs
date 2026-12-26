@@ -184,7 +184,8 @@ impl Run {
                 }
                 if slot.ghost_since.is_none()
                     && now.duration_since(slot.last_save) >= SAVE_EVERY
-                    && let Some(state) = character_state(&self.zone, link, id, slot)
+                    && let Some(state) =
+                        character_state(&self.zone, link, id, slot, &self.fell_rest)
                 {
                     slot.last_save = now;
                     let link = link.clone();
@@ -220,7 +221,8 @@ impl Run {
                     slot.as_ref().map(|s| s.character),
                 );
                 if let Some(slot) = slot
-                    && let Some(state) = character_state(&self.zone, link, id, &slot)
+                    && let Some(state) =
+                        character_state(&self.zone, link, id, &slot, &self.fell_rest)
                 {
                     let (link, tx) = (link.clone(), self.event_tx.clone());
                     let character = slot.character;

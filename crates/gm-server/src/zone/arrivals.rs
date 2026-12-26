@@ -159,6 +159,7 @@ impl Run {
         self.armed.remove(&id);
         self.party_waits.remove(&id);
         self.fell_at.remove(&id);
+        self.fell_rest.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
     }
@@ -513,6 +514,7 @@ impl Run {
             self.parties.left(character, Instant::now());
             self.party_waits.remove(&id);
             self.fell_at.remove(&id);
+            self.fell_rest.remove(&id);
             self.trade_asks
                 .retain(|asker, (asked, _)| *asker != id && *asked != id);
             depart(
@@ -626,7 +628,7 @@ impl Run {
         let leaver = self.raid_leaver(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
-            && let Some(state) = character_state(&self.zone, link, id, &slot)
+            && let Some(state) = character_state(&self.zone, link, id, &slot, &self.fell_rest)
         {
             let (link, tx) = (link.clone(), self.event_tx.clone());
             let character = slot.character;
@@ -644,6 +646,7 @@ impl Run {
         }
         self.party_waits.remove(&id);
         self.fell_at.remove(&id);
+        self.fell_rest.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
         self.fell.remove(&id);

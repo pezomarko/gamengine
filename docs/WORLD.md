@@ -934,6 +934,9 @@ zone on land, `position` and `yaw` are in the land's one frame), when a body can
 that place, by the rule above. A newcomer's first arrival is at the land's `first` spawns (the
 pair has none: there the places of `--arrive-at`, else the first spawn). On a map nothing
 changes: a saved position is resumed when it is open space, whoever stands there.
+A character that leaves while down is saved at the rest spot it would have got up at (the one
+nearest to where it fell when it fell), not where it fell (2026-12-26, review RV2, F5): it came
+back standing where it fell, with full pools.
 
 **Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
 of its own is put at the first free spot near each spawn of its place in turn (gm-core's

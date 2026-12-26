@@ -1,13 +1,15 @@
 //! Where a body stands on land (docs/WORLD.md 5): a body that fell gets up at the rest place
 //! nearest to where it fell, out of a fight's reach when another is as near; a character that
 //! left the game on the land arrives where it stood when a body can stand there, else at the
-//! rest place nearest to that. On a map nothing here is asked: its bodies get up at a free
-//! spawn of their team (gm-core's respawn) and arrive where the map says, as before.
+//! rest place nearest to that; one that left while down was saved where it would have got up. On a map nothing here is asked: its bodies get up at a
+//! free spawn of their team (gm-core's respawn) and arrive where the map says, as before.
+
+use std::collections::HashMap;
 
 use glam::{Vec2, Vec3};
 use gm_core::collide::Aabb;
 use gm_core::movement::PlayerState;
-use gm_core::sim::Zone;
+use gm_core::sim::{Player, Zone};
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::vocab::EntityId;
 use tracing::info;
@@ -71,6 +73,15 @@ pub fn stands_free(zone: &Zone, world: &dyn CollisionWorld, origin: Vec3) -> boo
     !zone.players().any(|p| p.alive && p.aabb().overlaps(&bb))
 }
 
+/// Where a character is saved, and facing which way: where it stands; on land, while it is
+/// down, the rest spot it gets up at (`fell_rest`, written when it fell; review RV2, F5).
+pub fn saved_place(p: &Player, fell_rest: &HashMap<EntityId, (Vec3, f32)>) -> (Vec3, f32) {
+    match fell_rest.get(&p.id) {
+        Some(&spot) if !p.alive => spot,
+        _ => (p.mover.mv.origin, p.mover.yaw),
+    }
+}
+
 /// Where in a rest place a body stands, and which way it faces: the first of its spawns it
 /// can stand on, facing as that spawn faces; when every one is taken, a free spot round them
 /// ([`crate::world::free_spot`]), facing as the spawn it is found at faces.
@@ -112,13 +123,18 @@ impl Run {
         Some((origin, yaw, place.key.clone()))
     }
 
-    /// `ZoneEvent::Killed`, on land: where the body fell, for where it gets up.
+    /// `ZoneEvent::Killed`, on land: where the body fell, for where it gets up, and the rest
+    /// spot nearest to that as it is now, where the character is saved while it is down.
     pub(super) fn note_fall(&mut self, victim: EntityId) {
         if self.world.land().is_none() {
             return;
         }
-        if let Some(p) = self.zone.player(victim) {
-            self.fell_at.insert(victim, p.mover.mv.origin);
+        let Some(fell) = self.zone.player(victim).map(|p| p.mover.mv.origin) else {
+            return;
+        };
+        self.fell_at.insert(victim, fell);
+        if let Some((at, yaw, _)) = self.rest_spot(fell) {
+            self.fell_rest.insert(victim, (at, yaw));
         }
     }
 
@@ -136,6 +152,7 @@ impl Run {
         if self.world.land().is_none() {
             return;
         }
+        self.fell_rest.remove(&id);
         let Some(fell) = self.fell_at.remove(&id) else {
             return;
         };
@@ -447,6 +464,23 @@ mod tests {
             p.mover.mv.origin, stood,
             "a game master's respec moved the body to a rest place"
         );
+    }
+
+    /// A character that leaves while down is saved at the rest spot it would get up at, not
+    /// where it fell (review RV2, F5); once up, where it stands.
+    #[tokio::test]
+    async fn on_land_a_body_that_is_down_is_saved_at_its_rest_place() {
+        let mut run = a_run(rested_land("saved"));
+        let id = a_body(&mut run, Vec3::new(5000.0, 5000.0, 40.0));
+        kill(&mut run, id);
+        let p = run.zone.player(id).unwrap();
+        let saved = saved_place(p, &run.fell_rest);
+        println!("fell at 5000,5000: saved at {saved:?}");
+        assert_eq!(saved, (Vec3::new(6000.0, 6000.0, 40.0), 180.0));
+        let (_, at, yaw) = rise(&mut run, id);
+        let p = run.zone.player(id).unwrap();
+        assert!(run.fell_rest.is_empty());
+        assert_eq!(saved_place(p, &run.fell_rest), (at, yaw));
     }
 
     fn place(key: &str, at: &[[f32; 2]]) -> RestPlace {
