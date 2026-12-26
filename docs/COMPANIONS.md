@@ -81,7 +81,7 @@ waits for the acting director's word, because it changes the dungeon's balance.
 | Reaction | 200 ms between perceiving a windup or a telegraph and answering it | human reaction; a 150 ms parry window is hard for a mind too |
 | Turn rate | 720°/s | no instant snap-aim |
 | Aim error | 1.5° standard deviation on every projectile, on top of the weapon's spread | leading a target is the hard part (PLAN.md 4.2) |
-| Decision rate | targets re-chosen every 8 ticks; line of sight to one body looked at every 4; a path planned again when its goal has moved 64 u or the body is stuck; steering every tick | the budget of section 14 |
+| Decision rate | targets re-chosen every 8 ticks, a follower's place too (six companions of a zone a tick, section 14); line of sight to one body looked at every 4; a path planned again when its goal has moved 64 u or the body is stuck; steering every tick | the budget of section 14 |
 | Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc | friendly fire is always on; a companion that shoots its tank is worse than none |
 
 The limits are the same for companions and creatures. Content tunes creatures by their stat
@@ -214,6 +214,9 @@ picture. So:
   moves. The dungeon's other openings are 160 and 192 wide and are as they were. Rejected:
   walking through other people's companions, as one does through one's own: a squad is a body in
   the world to everybody else.
+  (Whether a place shuts a way is the dearest thing a follower asks of the map, up to 224 sweeps
+  beside a wall. Each keeps the answer a place while the place is on the same spot and the same
+  doors and chests stand; section 14.)
 - **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
 
@@ -1229,6 +1232,44 @@ Hub v1.3 (HUB.md 3):
 | The Warden, engaged to dead, reference squad | 45–300 s | offline 94–126 s over 8 seeds; over the protocol 82–130 s over 24 runs; through the hub 97–215 s over 5 runs (the slow ones are fights in which the damage dealer fell early: a tank and a healer grind the Warden down, and one offline run perturbed by a code change took 488 s that way; the trial's 300 s then say no) |
 | Unexplained corrections of the human | under 1 per 10 s (PROTOCOL.md 9) | 0 in every run but one (1 in 60 s for one of 16 leaders) |
 | Client in the tactical viewport | `[client]` budgets | 5,400–7,300 fps headless at 1280×720 on the reference iGPU, 120 MB peak RSS, 2 draw calls without bodies |
+
+**What the minds ask of the map** (2026-12-26). Two places asked too often, and both are cured
+without a companion doing anything else than before:
+
+- *Whether a place by him shuts a narrow way* (4.1) was asked of every place, by each of the squad,
+  eight times a second, for as long as he stood: up to 224 sweeps a place beside a wall. Since the
+  dungeon has doors every raid stands at one, and a mind's worst five seconds went from 13–19 µs
+  to 30–37. The answer hangs on the spot and the walls alone, so each keeps it a place, for as long
+  as the place is on the same spot to the bit and the boxes of the doors and chests are the same
+  (`Ways` in `companion.rs`, `CollisionWorld::fixture_boxes`). In a test's room, beside a wall, a squad of
+  three round one who stands asks 784 sweeps a second for 6,256.
+- *Companions that came in one tick looked for their places in one tick*, and so for ever after:
+  48 of sixteen leaders, and that tick took 10 to 22 ms of the zone's own time, of 15.6. Six look in
+  one tick now and the others in the next (`director::LOOKS`; an eighth of them where there are
+  more than 48), so in a crowd one stands up to an eighth of a second before it looks.
+
+455 seeded raids (`gm-ai/tests/dungeon.rs`, `skirmish.rs`, `party.rs`, one leader and two) are the
+same before and after, every body's place, speed, view and health at every tick.
+Rejected: the first look at `tick + id % 8`. It cures the crowd as well, but it moves the first look
+of every companion, of a lone squad too: 434 of the 455 raids took another course. Two squads are
+never held up by turns.
+
+| Sixteen leaders, five runs a side in turn (i5-6300HQ) | before | after |
+|---|---|---|
+| own work of the worst tick, ms: mean (worst) | 15.0 (21.6) | 5.8 (7.5) |
+| ticks whose own work was over a tick, in five runs | 3 | 0 |
+| p99 of the worst window, µs | 6,340 | 5,611 |
+| a tick's mean, µs | 2,768 | 2,726 |
+
+| A raid through the hub, ten raids a side, side by side (i5-9500T) | before | after |
+|---|---|---|
+| a mind's worst five seconds, µs: mean (worst) | 29.7 (34.0) | 16.6 (19.8) |
+| raids over the 25 µs asked | 8 of 10 | 0 of 10 |
+| a mind over the whole raid, µs | 10.4 | 9.4 |
+
+The minds' line of the gate is a time on the wall, the machine's as much as the game's: it is a
+verdict on the processor `budgets.toml` names (`mind_machine`) and in CI, and only said elsewhere;
+and `--online` reads it of both its raids (it looked at the first alone).
 
 **Acceptance**: one player and three hired avatars clear the tutorial dungeon. Four steps,
 all green:
