@@ -2880,8 +2880,8 @@ mod tests {
 
     /// CONTENT.md 3 and 5.2, SOUND.md 2.1: the sound sets are in the manifest as the table
     /// has them, a set for every verb, each line's patch one of the synthesiser's; the first
-    /// kit's rows name their own (since AP6a), every other row none (each heard by its verbs'
-    /// sets: today's sound, as data).
+    /// kit's rows name their own (since AP6a), and the second kit's (the Soldier's, since
+    /// AP6b), every other row none (each heard by its verbs' sets: today's sound, as data).
     #[test]
     fn the_sound_sets_are_in_the_manifest() {
         use gm_model::sound::{Beat, Cue, VERBS};
@@ -2916,6 +2916,20 @@ mod tests {
             "flame_burst",
             "fire_blow",
             "seal_of_silence",
+            "sword",
+            "sword_2",
+            "sword_3",
+            "thrust",
+            "shield_bash",
+            "shield_wall",
+            "overhead",
+            "illusion_slash",
+            "break_armor",
+            "fists",
+            "fists_2",
+            "knife",
+            "musket",
+            "carbine",
         ];
         assert_eq!(named.len(), kit.len(), "{named:?}");
         for (key, set) in &named {

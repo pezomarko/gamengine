@@ -17,7 +17,7 @@ use gm_net::snapshot::{EntityState, SpawnInfo, flags};
 use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
 
-use super::cues::{OwnNow, Struck};
+use super::cues::{Blow, OwnNow, Struck};
 use super::synth::Cue;
 use super::{Listener, Sound};
 
@@ -334,14 +334,20 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
                 by: 2,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick: 300,
+                blow: Blow::HIT,
             }),
             402 => sound.struck(Struck::Body {
                 id: 4,
                 by: 2,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick: 302,
+                blow: Blow::HIT,
             }),
-            430 => sound.struck(Struck::Own { tick: 330 }),
+            430 => sound.struck(Struck::Own {
+                tick: 330,
+                by: 2,
+                blow: Blow::HIT,
+            }),
             440 => sound.struck(Struck::Parried),
             _ => {}
         }
@@ -352,6 +358,7 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
                 by: 7,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick,
+                blow: Blow::HIT,
             };
             match frame {
                 70 => sound.struck(on_four(59)),
@@ -360,6 +367,7 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
                     by: 7,
                     at: Vec3::new(-300.0, 700.0, 32.0),
                     tick: 272,
+                    blow: Blow::HIT,
                 }),
                 398 => sound.struck(on_four(298)),
                 460 => sound.struck(on_four(362)),
@@ -367,7 +375,8 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
             }
         }
         // `App::hear`.
-        sound.feed(&tracks, t, &wall);
+        // (The newest snapshot's tick: the render delay on.)
+        sound.feed(&tracks, (t, t + DELAY as u32), &wall);
         let mut actions: Vec<(u32, Action)> = Vec::new();
         let mut anims: Vec<(u32, u8)> = Vec::new();
         match frame {
@@ -532,6 +541,77 @@ fn every_row_without_a_set_sounds_as_before_beside_rows_with_sets() {
 /// in 16 bits, SOUND.md 2. The file was 0xf1bccacd0551a88c; 51,295 of its 441,000 samples
 /// moved, each by one step of its own 16 bits, 77.3 dB under the fight's RMS; the trace is
 /// the same, voice for voice.)
+/// Review RA3's edge of RA1's M3: the gate's "bolts and areas heard let go" (`let_go` in the
+/// report) is a bolt or an area made or let go, by the rules that make them: a dash's
+/// `release` is in `b_release`, not in it. Another body dashes; then a bolt of its flies.
+#[test]
+fn a_dash_is_no_bolt_let_go() {
+    let heard = |bolt_too: bool| {
+        static RUNS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("gm-let-go-{}-{run}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // (Dumped, never played: no device is opened.)
+        let mut sound = Sound::new(70, true, Some(dir.join("let-go.wav")));
+        sound.set_rate(1.0 / HZ);
+        shipped(&mut sound);
+        let mut t: BTreeMap<u32, Track> = BTreeMap::new();
+        let mut put = |tick: u32, e: EntityState| {
+            let track = t.entry(e.id).or_insert_with(|| Track {
+                samples: VecDeque::new(),
+                seen: tick,
+                removed_at: None,
+            });
+            track.samples.push_back((tick, e));
+            track.seen = tick;
+        };
+        for k in 0..=60u32 {
+            let stance = if (20..26).contains(&k) {
+                anim::DASH
+            } else {
+                anim::IDLE
+            };
+            put(k, body(3, Vec3::new(200.0, 0.0, 24.0), stance, 0, true));
+            if bolt_too && k >= 40 {
+                let at = Vec3::new(240.0 + 20.0 * (k - 40) as f32, 0.0, 40.0);
+                put(k, bolt(40, 3, 0, at, Vec3::X));
+            }
+        }
+        let listener = Listener {
+            pos: Vec3::new(0.0, 0.0, 46.0),
+            yaw: 0.0,
+        };
+        let world = |_: Vec3, _: Vec3| false;
+        for frame in 0..80u64 {
+            let now = frame as f32 / FPS;
+            sound.frame_begins(frame, now as f64);
+            let tick = (now * HZ) as u32;
+            sound.feed(&t, (tick, tick), &world);
+            sound.end_frame(1.0 / FPS, listener);
+        }
+        let report = sound.report();
+        sound.finish().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let field = |name: &str| -> u32 {
+            report
+                .split(' ')
+                .find_map(|f| f.strip_prefix(name)?.strip_prefix('=')?.parse().ok())
+                .unwrap_or_else(|| panic!("{name} in {report}"))
+        };
+        (field("b_release"), field("let_go"))
+    };
+    assert_eq!(
+        heard(false),
+        (1, 0),
+        "a dash alone: a release, nothing let go"
+    );
+    let (released, let_go) = heard(true);
+    assert!(
+        released == 2 && let_go == 1,
+        "a dash and a bolt: {released} released, {let_go} let go"
+    );
+}
+
 #[test]
 fn the_scripted_fight_sounds_as_it_did() {
     let (wav, trace) = fight(shipped);
@@ -547,9 +627,17 @@ fn the_scripted_fight_sounds_as_it_did() {
         println!("  {} {} {} {}", f[0], f[4], f[5], f[6]);
     }
     assert_eq!((wav.len(), voices), (882_044, 39));
+    // (Pinned again 2026-12-25, review T5 and the architect's answer 5 to it: an area is
+    // heard as it comes, on the frame its ring is drawn, the render delay sooner; the fight's
+    // two areas start 8 frames sooner, every voice by the same rule, patch and gains, the
+    // spread ones a step apart by their new order. It was 0xc68e_8ce7_6d04_594f. Again for
+    // T5's ceiling, the architect's answer 2: a death and the own hurt at 0.7, a dump at the
+    // master's `FULL`, 0.9; it was 0xf33e_d96f_e611_84f4. Again, the ceiling held on the
+    // gate's own fight too: today's `cast` at 0.8 and `burst` at 0.7, the master 0.8; it was
+    // 0x6467_2730_6d90_94ff.)
     assert_eq!(
         hash(&wav),
-        0xc68e_8ce7_6d04_594f,
+        0xf104_96db_f151_d9b4,
         "the fight sounds otherwise"
     );
 }

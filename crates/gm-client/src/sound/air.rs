@@ -158,7 +158,6 @@ impl Voices {
     }
 
     /// The voices that hold a loop now.
-    #[cfg(test)]
     pub fn sounding(&self) -> usize {
         self.slots.iter().filter(|v| v.patch.is_some()).count()
     }

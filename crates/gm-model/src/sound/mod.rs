@@ -1246,9 +1246,18 @@ pub enum Beat {
     Parried,
     /// A guard's window closed on nothing.
     Whiff,
+    /// A guard took a blow, or part of it (the zone's word of the hit with `absorbed`): the
+    /// guard's set, its line chosen by the blow's kind.
+    Blocked,
+    /// A guard broken: the guarding body staggered out of its guard.
+    Broken,
+    /// A blow that struck nothing when its window closed.
+    Miss,
+    /// A firearm's reload begins (the `RELOAD` stance's first tick).
+    Reload,
 }
 
-pub const BEATS: usize = 18;
+pub const BEATS: usize = 22;
 
 impl Beat {
     pub const ALL: [Beat; BEATS] = [
@@ -1270,6 +1279,10 @@ impl Beat {
         Beat::Open,
         Beat::Parried,
         Beat::Whiff,
+        Beat::Blocked,
+        Beat::Broken,
+        Beat::Miss,
+        Beat::Reload,
     ];
 
     pub fn name(self) -> &'static str {
@@ -1292,6 +1305,10 @@ impl Beat {
             Beat::Open => "open",
             Beat::Parried => "parried",
             Beat::Whiff => "whiff",
+            Beat::Blocked => "blocked",
+            Beat::Broken => "broken",
+            Beat::Miss => "miss",
+            Beat::Reload => "reload",
         }
     }
 
@@ -1306,6 +1323,20 @@ pub const PLACES: [&str; 14] = [
     "body", "head", "tip", "palm_l", "palm_r", "spawn", "feet", "chest", "over", "aim", "impact",
     "hit", "contact", "listener",
 ];
+
+/// The kinds of blow a line may be for (`kind`, SOUND.md 2.1): a blow's damage by kind
+/// (`slash`, `pierce`, `blunt`), a bolt of no element (`bolt`: a bullet, an arrow), a blow or
+/// a bolt of an element (`element`), and a heavy blow of any kind (`heavy`: the row's flag,
+/// or a wind-up of 250 ms or more). A line without one is for every blow.
+pub const KINDS: [&str; 6] = ["slash", "pierce", "blunt", "bolt", "element", "heavy"];
+
+/// A blow is heavy by its row's flag or by a wind-up of this long or more (the architect's
+/// answer to the Soldier's kit, 2026-12-24).
+pub const HEAVY_WINDUP_SECS: f32 = 0.25;
+
+/// What `vary` spreads by (`vary_by`): the cue's count and whose it is (today's, the
+/// default), or whose it is alone (`body`: the same body's line always at the same step).
+pub const VARY_BY: [&str; 2] = ["count", "body"];
 
 /// The six verbs (VOCABULARY.md, the step keys of `abilities.toml`): an ability whose row
 /// names no set is heard by `verb/<verb>`, the set of the verb that makes each beat.

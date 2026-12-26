@@ -12,6 +12,8 @@ pub mod device;
 mod fight;
 #[cfg(test)]
 mod kit;
+#[cfg(test)]
+mod loudness;
 pub mod mixer;
 pub mod music;
 #[cfg(target_arch = "wasm32")]
@@ -19,7 +21,11 @@ pub mod music_web;
 #[cfg(test)]
 mod ra3;
 pub mod sets;
+#[cfg(test)]
+mod soldier;
 pub mod synth;
+#[cfg(test)]
+mod t5;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
@@ -49,16 +55,27 @@ pub struct Listener {
 
 /// Gain and pan of a cue at `at` for a listener (SOUND.md 3.1): `(left, right)`, or
 /// nothing when it is too far to hear.
+#[cfg(test)]
 pub fn ears(listener: Listener, at: Option<Vec3>) -> Option<(f32, f32)> {
+    ears_within(listener, at, (REFERENCE, HEARING))
+}
+
+/// `ears` for a cue of a reach of its own (SOUND.md 2.1's `reach`): at half its gain `half`
+/// units away, heard to `far`.
+pub fn ears_within(
+    listener: Listener,
+    at: Option<Vec3>,
+    (half, far): (f32, f32),
+) -> Option<(f32, f32)> {
     let Some(at) = at else {
         return Some((1.0, 1.0));
     };
     let to = at - listener.pos;
     let d = to.length();
-    if d >= HEARING {
+    if d >= far {
         return None;
     }
-    let gain = 1.0 / (1.0 + d / REFERENCE);
+    let gain = 1.0 / (1.0 + d / half);
     // Constant power between the ears from the direction's side of the listener's
     // forward; something at the listener itself is in the middle.
     let right = Vec3::new(listener.yaw.sin(), -listener.yaw.cos(), 0.0);
@@ -79,7 +96,7 @@ pub fn ears(listener: Listener, at: Option<Vec3>) -> Option<(f32, f32)> {
 pub(crate) fn read_tracks(
     scene: &mut Scene,
     tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-    render_tick: u32,
+    (render_tick, newest): (u32, u32),
     hits_world: &dyn Fn(Vec3, Vec3) -> bool,
 ) -> [u32; 3] {
     use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
@@ -92,7 +109,15 @@ pub(crate) fn read_tracks(
             continue;
         }
         for &(tick, ref e) in &track.samples {
-            if tick > render_tick {
+            // An area is drawn from the snapshot that brings it (`ClientState::others_at`
+            // shows an entity from its first sample on, before the render tick reaches it),
+            // so its first sample is heard as it comes, on the frame its ring is drawn
+            // (review T5; FEEL.md 9's open item 2: it was a render delay after, 4 frames in
+            // the tester's fight). Its other samples wait for the render tick, as all do.
+            let early = tick > render_tick;
+            let arrived = gm_core::sim::tick_delta(tick, newest) <= 0;
+            if early && !(arrived && matches!(e.spawn, SpawnInfo::Area { .. }) && !scene.knows(id))
+            {
                 break;
             }
             let (kind, owner, harmful, shot, def, radius) = match e.spawn {
@@ -109,7 +134,19 @@ pub(crate) fn read_tracks(
                     radius,
                 } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
-            let first = scene.sample(Sample {
+            // What its maker acted by its first tick, from the maker's own track.
+            let acted = match kind {
+                cues::Kind::Body => 0,
+                _ => tracks.get(&owner).map_or(0, |t| {
+                    t.samples
+                        .iter()
+                        .take_while(|(at, _)| gm_core::sim::tick_delta(*at, tick) <= 0)
+                        .filter(|(_, m)| m.acting != 0)
+                        .last()
+                        .map_or(0, |(_, m)| m.acting)
+                }),
+            };
+            let sample = Sample {
                 id,
                 kind,
                 tick,
@@ -128,9 +165,18 @@ pub(crate) fn read_tracks(
                 def,
                 status: e.status,
                 radius: radius as f32,
-            });
+                acted,
+            };
+            let first = if early {
+                scene.arrived(sample)
+            } else {
+                scene.sample(sample)
+            };
             if first {
                 saw[e.spawn.kind() as usize] += 1;
+            }
+            if early {
+                break;
             }
         }
     }
@@ -145,6 +191,13 @@ pub(crate) fn read_tracks(
     }
     saw
 }
+
+/// The master at full volume, before the soft clip (review T5's ceiling, SOUND.md 7): with a
+/// death and the own hurt at `cues::LOUDEST_GAIN`'s 0.7 and today's `cast` and `burst` at 0.8
+/// and 0.7 (the verbs' sets), the tester's six fights of sixteen at full gain read no
+/// momentary loudness over -12.2 LUFS and no true peak over -1.5 dBTP, and the gate's own
+/// fight -12.5 and -1.3. A dump renders at it (what the gate measures).
+pub const FULL: f32 = 0.8;
 
 /// What the client plays through.
 #[cfg(not(target_arch = "wasm32"))]
@@ -188,9 +241,18 @@ pub struct Sound {
     /// What was started by beat (a line's or a layer's, `gm_model::sound::Beat`'s order):
     /// what a set chooses the patch of, counted as the events they are (review RA1, M3).
     pub beats: [u32; gm_model::sound::BEATS],
+    /// What was started of a bolt or an area made or let go (its line, by the rules that
+    /// make them: `bolt-made`, `area-made`, `own-shot`, `own-area`; not its flight): the
+    /// gate's "bolts and areas heard let go" (review RA3's edge of RA1's M3: `b_release`
+    /// counts a dash's `release` too). Native: the rule is the trace's.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub let_go: u32,
     /// Cues that could not be started (no device, or the browser not yet allowed).
     pub dropped: u32,
     started: u32,
+    /// The screen's sounds started since the last frame's end (`play`): the frame's cap
+    /// holds them too.
+    screen_started: usize,
     volume: u8,
     muted: bool,
     /// The air of the place (SOUND.md 3.3: `air.rs`).
@@ -253,8 +315,11 @@ impl Sound {
             web: web::Audio::new(Arc::new(rendered)),
             counts: Counts::default(),
             beats: [0; gm_model::sound::BEATS],
+            #[cfg(not(target_arch = "wasm32"))]
+            let_go: 0,
             dropped: 0,
             started: 0,
+            screen_started: 0,
             volume,
             muted,
             // (A dump is of the cues: the gate reads silence between them. `GM_DUMP_AIR=1`
@@ -276,12 +341,12 @@ impl Sound {
 
     fn master(&self) -> f32 {
         if self.dumping {
-            1.0
+            FULL
         } else if self.muted {
             0.0
         } else {
             let v = self.volume.min(100) as f32 / 100.0;
-            v * v
+            FULL * v * v
         }
     }
 
@@ -335,7 +400,7 @@ impl Sound {
 
     /// Start a cue at a place, as the listener hears it, at its line's pitch and gain.
     fn start(&mut self, listener: Listener, heard: Heard) {
-        let Some((left, right)) = ears(listener, heard.at) else {
+        let Some((left, right)) = ears_within(listener, heard.at, heard.reach) else {
             return;
         };
         let (left, right) = if heard.gain == 1.0 {
@@ -353,10 +418,25 @@ impl Sound {
         {
             *n += 1;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if !heard.layer
+            && heard.beat != gm_model::sound::Beat::Travel as u8
+            && matches!(
+                heard.rule,
+                cues::Rule::BoltMade
+                    | cues::Rule::AreaMade
+                    | cues::Rule::OwnShot
+                    | cues::Rule::OwnArea
+            )
+        {
+            self.let_go += 1;
+        }
         // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
         // set's charge over a cast of a tick or two is the same step in both.)
+        // (A line spread by the body alone takes its body's one step: `vary_by = "body"`.)
+        let count = if heard.by_body { 0 } else { self.started };
         let pitch = if heard.vary > 0.0 {
-            heard.pitch * cues::spread(heard.key, self.started, heard.vary)
+            heard.pitch * cues::spread(heard.key, count, heard.vary)
         } else {
             heard.pitch
         }
@@ -373,15 +453,17 @@ impl Sound {
     }
 
     /// Every new sample of every entity, in tick order, up to the render tick, and the
-    /// removal of what the render tick has passed (SOUND.md 3); the scene itself knows
-    /// which samples it has read. `hits_world`: whether a segment hits the map.
+    /// removal of what the render tick has passed (SOUND.md 3); an area's first as it comes,
+    /// its tick no later than the newest snapshot's (`newest`), on the frame it is drawn;
+    /// the scene itself knows which samples it has read. `hits_world`: whether a segment
+    /// hits the map.
     pub fn feed(
         &mut self,
         tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-        render_tick: u32,
+        (render_tick, newest): (u32, u32),
         hits_world: &dyn Fn(Vec3, Vec3) -> bool,
     ) {
-        let saw = read_tracks(&mut self.scene, tracks, render_tick, hits_world);
+        let saw = read_tracks(&mut self.scene, tracks, (render_tick, newest), hits_world);
         for (all, new) in self.saw.iter_mut().zip(saw) {
             *all += new;
         }
@@ -411,6 +493,17 @@ impl Sound {
         self.scene.predicted(tick, script);
     }
 
+    /// The own body's hands this frame: its block raised, its reload running, the newest of
+    /// its ticks the zone has run (`Scene::own_hands`).
+    pub fn own_hands(&mut self, guarding: bool, reloading: bool, acked: u32) {
+        self.scene.own_hands(guarding, reloading, acked);
+    }
+
+    /// What each body's off hand holds, by its look (`Scene::off_hands`).
+    pub fn off_hands<'a>(&mut self, hands: impl Iterator<Item = (u32, Option<&'a str>)>) {
+        self.scene.off_hands(hands);
+    }
+
     /// A blow the zone told of, shown this frame (FEEL.md 3.5): `Scene::struck`.
     pub fn struck(&mut self, s: cues::Struck) {
         self.scene.struck(s);
@@ -426,7 +519,16 @@ impl Sound {
     /// The end of a frame: the cues read this frame start, as the listener hears them,
     /// and what renders by the frame clock advances.
     pub fn end_frame(&mut self, frame_dt: f32, listener: Listener) {
-        let heard = self.scene.take(listener.pos);
+        self.scene.advance(frame_dt);
+        // The cap of a frame holds the screen's sounds that started in it too (review T5: a
+        // click made a ninth).
+        let room = cues::CUES_PER_FRAME.saturating_sub(self.screen_started);
+        self.screen_started = 0;
+        let heard = self.scene.take_within(listener.pos, room);
+        #[cfg(not(target_arch = "wasm32"))]
+        for h in std::mem::take(&mut self.scene.cut) {
+            self.traced_cut(&h);
+        }
         for h in heard {
             self.start(listener, h);
         }
@@ -463,6 +565,7 @@ impl Sound {
 
     /// A cue at the listener (a click, a line arriving, a chime).
     pub fn play(&mut self, cue: Cue) {
+        self.screen_started += 1;
         let here = Listener {
             pos: Vec3::ZERO,
             yaw: 0.0,
@@ -481,6 +584,10 @@ impl Sound {
                 layer: false,
                 voice: 0,
                 beat: cues::NO_BEAT,
+                after: 0.0,
+                reach: (REFERENCE, HEARING),
+                by_body: false,
+                named: false,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },
@@ -548,9 +655,11 @@ impl Sound {
         for (beat, n) in gm_model::sound::Beat::ALL.iter().zip(self.beats) {
             line.push_str(&format!(" b_{}={n}", beat.name()));
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        line.push_str(&format!(" let_go={}", self.let_go));
         line.push_str(&format!(
-            " saw_bodies={} saw_bolts={} saw_areas={}",
-            self.saw[0], self.saw[1], self.saw[2]
+            " saw_bodies={} saw_bolts={} saw_areas={} carried={} capped={}",
+            self.saw[0], self.saw[1], self.saw[2], self.scene.carried, self.scene.capped
         ));
         if let Some((mean, max)) = self.block_us() {
             line.push_str(&format!(" block_us_mean={mean:.1} block_us_max={max}"));
@@ -642,6 +751,38 @@ impl Sound {
             self.frame.1,
             heard.rule.name(),
             heard.cue.patch().name,
+            heard.rule.whose(),
+            heard.key,
+        );
+    }
+
+    /// A cue the frame's cap cut, in the trace (review T5: counted nowhere): `cut`, its
+    /// patch and pitch, whose it was and where, no gains (it was not started).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced_cut(&mut self, heard: &Heard) {
+        use std::io::Write;
+        let Some(out) = &mut self.trace else { return };
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
+        };
+        let at = heard.at.map_or_else(
+            || "-\t-\t-".to_string(),
+            |p| format!("{:.1}\t{:.1}\t{:.1}", p.x, p.y, p.z),
+        );
+        let _ = writeln!(
+            out,
+            "{}\t{:.4}\t{sample}\t{wav}\tcut\t{}\t{}\t-\t-\t{}\t{}\t{at}\t-",
+            self.frame.0,
+            self.frame.1,
+            heard.cue.patch().name,
+            heard.pitch,
             heard.rule.whose(),
             heard.key,
         );
@@ -801,8 +942,9 @@ mod tests {
             if a <= 0.7 {
                 return x;
             }
-            let over = (a - 0.7) / 0.3;
-            (0.7 + 0.3 * over / (1.0 + over)).copysign(x)
+            let (knee, clip) = (0.7, mixer::CLIP);
+            let over = (a - knee) / (clip - knee);
+            (knee + (clip - knee) * over / (1.0 + over)).copysign(x)
         };
         let q = |v: f32| (soft(v).clamp(-1.0, 1.0) * 32767.0) as i16;
         let text = std::fs::read_to_string(&trace).unwrap();
@@ -832,13 +974,194 @@ mod tests {
             let p = &patches[cue as usize];
             for (i, held) in p.iter().enumerate().take(p.len() - 1) {
                 let v = mixer::unheld(*held);
-                assert_eq!(pcm[2 * (sample + i)], q(v * left), "{l:?} sample {i}");
-                assert_eq!(pcm[2 * (sample + i) + 1], q(v * right), "{l:?} sample {i}");
+                // (At the master a dump renders at: `FULL`.)
+                assert_eq!(
+                    pcm[2 * (sample + i)],
+                    q(v * left * FULL),
+                    "{l:?} sample {i}"
+                );
+                assert_eq!(
+                    pcm[2 * (sample + i) + 1],
+                    q(v * right * FULL),
+                    "{l:?} sample {i}"
+                );
             }
             let wav_s: f64 = l[3].parse().unwrap();
             assert!((wav_s - sample as f64 / synth::RATE as f64).abs() < 1e-6);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SOUND.md 7's ceiling, by hand on a run's dump (`GM_CEILING_WAV=FILE.wav cargo test -p
+    /// gm-client -- --ignored the_dump_holds_the_ceiling`; the sound's gate runs it on its
+    /// fight): no momentary loudness over -10 LUFS and no true peak over -1 dBTP at full
+    /// gain (review T5, the architect's answer 2). Says what it read on the terminal itself.
+    #[test]
+    #[ignore = "a run's files, by hand"]
+    fn the_dump_holds_the_ceiling() {
+        let wav = std::env::var("GM_CEILING_WAV").expect("GM_CEILING_WAV=FILE.wav names a dump");
+        let bytes = std::fs::read(wav).unwrap();
+        let samples: Vec<f32> = bytes[44..]
+            .chunks_exact(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32767.0)
+            .collect();
+        let momentary = loudness::loudest_momentary(&samples, synth::RATE).unwrap_or(f64::NAN);
+        let peak = loudness::true_peak(&samples);
+        let said = format!(
+            "ceiling: {:.1} s: loudest momentary {momentary:.2} LUFS, true peak {peak:.2} dBTP\n",
+            samples.len() as f64 / 2.0 / synth::RATE as f64
+        );
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+        assert!(
+            momentary <= -10.0,
+            "momentary loudness {momentary:.2} LUFS over -10"
+        );
+        assert!(peak <= -1.0, "true peak {peak:.2} dBTP over -1");
+    }
+
+    /// By hand (review T5's ceiling, the architect's answer 2): a run's trace rendered again
+    /// with a policy, and how loud it is (`loudness`): `GM_CEILING=FILE.tsv` and, each
+    /// optional, `GM_CEILING_MASTER=0.8` (the master before the soft clip; `FULL`, a dump's,
+    /// when not said: a trace from before 2026-12-25 was rendered at 1),
+    /// `GM_CEILING_GAIN=rule:patch=0.7,...` (a voice's gains times that), `GM_CEILING_MOST=
+    /// patch=N/MS,...` (at most N starts of that patch in MS milliseconds, the later dropped),
+    /// `GM_CEILING_REPEATS=1` (a body's same cue at the same place again with nothing of
+    /// that body between dropped: the tester's F1, which the client no longer makes),
+    /// `GM_CEILING_OUT=FILE.wav` (the rendering kept). Prints the loudest momentary loudness,
+    /// the true peak, the samples at or past the soft clip's knee and what was dropped.
+    #[test]
+    #[ignore = "a run's files, by hand"]
+    fn the_fight_s_ceiling_by_hand() {
+        let tsv = std::env::var("GM_CEILING").expect("GM_CEILING=FILE.tsv names a run's trace");
+        let master: f32 = std::env::var("GM_CEILING_MASTER")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(FULL);
+        let list = |key: &str| -> Vec<(String, String)> {
+            std::env::var(key)
+                .unwrap_or_default()
+                .split(',')
+                .filter_map(|p| p.split_once('='))
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect()
+        };
+        let gains: Vec<(String, f32)> = list("GM_CEILING_GAIN")
+            .into_iter()
+            .map(|(k, v)| (k, v.parse().unwrap()))
+            .collect();
+        let most: Vec<(String, usize, usize)> = list("GM_CEILING_MOST")
+            .into_iter()
+            .map(|(k, v)| {
+                let (n, ms) = v.split_once('/').unwrap();
+                (k, n.parse().unwrap(), ms.parse().unwrap())
+            })
+            .collect();
+        let repeats = std::env::var("GM_CEILING_REPEATS").is_ok();
+        let text = std::fs::read_to_string(&tsv).unwrap();
+        let rows: Vec<Vec<&str>> = text
+            .lines()
+            .skip(1)
+            .map(|l| l.split('\t').collect())
+            .collect();
+        let frames = rows
+            .iter()
+            .filter_map(|f| f[2].parse::<usize>().ok())
+            .max()
+            .unwrap_or(0)
+            + synth::RATE as usize;
+        let held = mixer::hold_all(&synth::render_all());
+        let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
+        let q = Queue::default();
+        q.send(Command::Master(master));
+        let mut out = vec![0.0_f32; 2 * frames];
+        let mut at = 0;
+        let mut started: Vec<(String, usize)> = Vec::new();
+        let mut last_of: std::collections::HashMap<String, String> = Default::default();
+        let (mut voices, mut dropped_most, mut dropped_repeats) = (0, 0, 0);
+        for f in &rows {
+            let Ok(sample) = f[2].parse::<usize>() else {
+                continue;
+            };
+            if sample > at {
+                m.render(&q, &mut out[2 * at..2 * sample]);
+                at = sample;
+            }
+            let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
+            match f[4] {
+                // (A cue the cap cut was not started.)
+                "cut" => continue,
+                "quiet" => {
+                    q.send(Command::Quiet);
+                    continue;
+                }
+                "stop" => {
+                    q.send(Command::Stop { id });
+                    continue;
+                }
+                _ => {}
+            }
+            // (The tester's repeats: one body's same cue at the same place again, nothing of
+            // that body's between; the own body's carry no place and are never one.)
+            let body = f.get(10).copied().unwrap_or("0");
+            let place = (f.get(9).copied() == Some("body") || f.get(9).copied() == Some("area"))
+                && f.get(11).copied() != Some("-");
+            let key = format!(
+                "{}|{}|{}|{}|{}|{:?}",
+                f[4],
+                f[5],
+                f[6],
+                f[7],
+                f[8],
+                &f[11..14]
+            );
+            if repeats && place {
+                if last_of.get(body) == Some(&key) {
+                    dropped_repeats += 1;
+                    continue;
+                }
+                last_of.insert(body.to_string(), key);
+            }
+            if let Some(&(_, n, ms)) = most.iter().find(|(p, _, _)| p == f[5]) {
+                let since = sample.saturating_sub(ms * synth::RATE as usize / 1000);
+                let near = started
+                    .iter()
+                    .filter(|(p, s)| p == f[5] && *s >= since)
+                    .count();
+                if near >= n {
+                    dropped_most += 1;
+                    continue;
+                }
+            }
+            started.push((f[5].to_string(), sample));
+            let rule_patch = format!("{}:{}", f[4], f[5]);
+            let g = gains
+                .iter()
+                .filter(|(k, _)| *k == rule_patch || *k == f[5])
+                .map(|(_, g)| *g)
+                .product::<f32>();
+            let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
+            q.send(Command::Cue {
+                cue,
+                pitch: f[6].parse().unwrap(),
+                left: f[7].parse::<f32>().unwrap() * g,
+                right: f[8].parse::<f32>().unwrap() * g,
+                id,
+            });
+            voices += 1;
+        }
+        m.render(&q, &mut out[2 * at..]);
+        let knee = out.iter().filter(|s| s.abs() >= 0.7).count();
+        let said = format!(
+            "ceiling: {voices} voices ({dropped_repeats} repeats and {dropped_most} past `most` \
+             dropped), master {master}: loudest momentary {:.2} LUFS, true peak {:.2} dBTP, \
+             {knee} samples at or past the knee\n",
+            loudness::loudest_momentary(&out, synth::RATE).unwrap_or(f64::NAN),
+            loudness::true_peak(&out),
+        );
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+        if let Ok(path) = std::env::var("GM_CEILING_OUT") {
+            std::fs::write(path, mixer::wav_bytes(synth::RATE, &out)).unwrap();
+        }
     }
 
     /// By hand, on a run's own files (`GM_TRACE_CHECK=FILE.wav,FILE.tsv cargo test -p
@@ -863,7 +1186,7 @@ mod tests {
         let held = mixer::hold_all(&synth::render_all());
         let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
         let q = Queue::default();
-        q.send(Command::Master(1.0));
+        q.send(Command::Master(FULL));
         let mut out = vec![0.0_f32; 2 * frames];
         let (mut at, mut voices, mut quiets, mut stops) = (0, 0, 0, 0);
         for line in std::fs::read_to_string(tsv).unwrap().lines().skip(1) {
@@ -874,6 +1197,10 @@ mod tests {
             if sample > at {
                 m.render(&q, &mut out[2 * at..2 * sample]);
                 at = sample;
+            }
+            // (A cue the cap cut was not started.)
+            if f[4] == "cut" {
+                continue;
             }
             if f[4] == "quiet" {
                 q.send(Command::Quiet);

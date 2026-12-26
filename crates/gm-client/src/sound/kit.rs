@@ -18,7 +18,7 @@ use gm_net::client::Track;
 use gm_net::quant;
 use gm_net::snapshot::{EntityState, SpawnInfo, flags};
 
-use super::cues::{OwnCast, OwnNow, Struck};
+use super::cues::{Blow, OwnCast, OwnNow, Struck};
 use super::{Listener, Sound};
 
 const HZ: f32 = 64.0;
@@ -230,11 +230,13 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
                         by: 3,
                         at,
                         tick: stamp,
+                        blow: Blow::HIT,
                     });
                 }
             }
         }
-        sound.feed(&tracks, t, &world);
+        // (The newest snapshot's tick: the render delay on.)
+        sound.feed(&tracks, (t, t + DELAY as u32), &world);
         let mut casts = Vec::new();
         let mut actions: Vec<(u32, Action)> = Vec::new();
         let mut anims: Vec<(u32, u8)> = Vec::new();
@@ -356,10 +358,16 @@ fn the_first_kit_s_scene_sounds_as_pinned() {
     assert_eq!((wav.len(), voices, stops), (970_244, 35, 6));
     // (Pinned again 2026-12-25, review RA3: its words are stamped as the zone tells them, a
     // tick before their areas' samples; they were 0x0448_4520_7591_ceeb stamped by the frame's
-    // number, the same voices and patches seven and three ticks later.)
+    // number, the same voices and patches seven and three ticks later. Again for its S2: her
+    // Fireball's cut is asked at the frame's end, after the stagger of the same frame, whose
+    // spread by the count moves from 1.034 to 1.046; it was 0x0182_ae7c_1eb9_7c68. Again for
+    // review T5, the architect's answer 5: her two areas are heard as they come, the render
+    // delay sooner, the bodies they caught a frame sooner; it was 0x0753_4e8c_c955_7ea6. Again
+    // for T5's ceiling: a dump at the master's `FULL`, 0.9; it was 0x7421_37ef_95fa_f2f0; and
+    // at 0.8, the ceiling held on the gate's own fight too; it was 0x7328_1a06_8b98_ea56.)
     assert_eq!(
         hash(&wav),
-        0x0182_ae7c_1eb9_7c68,
+        0x4eba_0e99_ba1c_0fbc,
         "the kit's scene sounds otherwise"
     );
 }
