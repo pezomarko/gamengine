@@ -69,6 +69,22 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
+/// The world itself without its doors and chests: the map, or natively the land that
+/// stands in its place (WORLD.md 4). What the prediction is given: it puts the doors in
+/// itself, at its own ticks. It borrows those fields alone.
+macro_rules! ground {
+    ($app:expr) => {{
+        #[cfg(not(target_arch = "wasm32"))]
+        let world: &dyn CollisionWorld = match &$app.land {
+            Some(land) => &land.world,
+            None => &$app.bsp,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let world: &dyn CollisionWorld = &$app.bsp;
+        world
+    }};
+}
+
 /// The world a body, a camera, a line of sight and a shadow meet: the map, or natively the
 /// land that stands in its place (WORLD.md 4), with what is solid of its doors and chests
 /// (START.md 5, "Doors"). It borrows those fields alone.
@@ -213,6 +229,10 @@ struct View {
     /// its drawing makes of it.
     wish: Vec3,
     course: facing::Course,
+    /// The other bodies of a zone on land as they come into what the zone sends and go
+    /// out of it (WORLD.md 8): each as it was last drawn, and its way.
+    #[cfg(not(target_arch = "wasm32"))]
+    edge: crate::land::Edge<(Body, Vec3)>,
 }
 
 /// The fitting rooms of the command line (CONTENT.md 9), and where the own body was at
@@ -284,6 +304,10 @@ struct World {
     palette: world::Palette,
     /// A map to switch to before the next frame (a zone change), with its hash.
     pending_map: Option<(Bsp, u64)>,
+    /// A land to switch to before the next frame (a zone that runs on one took the
+    /// character: WORLD.md 8), opened whole and checked against the zone's hash.
+    #[cfg(not(target_arch = "wasm32"))]
+    pending_land: Option<crate::land::Land>,
     faces_total: usize,
     /// The hash of the map that is loaded: what a zone's `Welcome` is compared with.
     map_hash: u64,

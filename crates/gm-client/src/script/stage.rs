@@ -74,6 +74,9 @@ pub(super) enum Cmd {
     Hold(Held, f32),
     /// A walk straight at a thing of the map or a body, until it is this near (in units).
     Go(Goal, f32),
+    /// The view kept turned at a place of the world (x and y, units) until the own body
+    /// is near it; given up on after so many seconds.
+    Towards(f32, f32, f32),
     /// A name for the lines that follow: a failure says where the script was.
     Step(String),
     /// A picture of the next frame presented, by this name.
@@ -237,6 +240,9 @@ fn numbers(rest: &str) -> Option<Vec<f32>> {
         .collect()
 }
 
+/// How near its place the own body is when a `towards` line is done, units.
+const TOWARDS_NEAR: f32 = 48.0;
+
 /// The most frames a burst keeps (`shots N NAME`); the bytes they may hold on the GPU
 /// until they are written are capped too (`shot::BURST_MOST_BYTES`).
 pub const MOST_FRAMES: u32 = 120;
@@ -271,6 +277,10 @@ pub struct Game {
     /// The window's size in pixels, when the frame knows it: a burst that would keep more
     /// than a burst may is refused at its own line (`shot::BURST_MOST_BYTES`).
     pub window: (u32, u32),
+    /// Where the own body stands (its origin: the prediction's, the offline walk's) and
+    /// the view's pitch, for `towards`.
+    pub at: Option<glam::Vec3>,
+    pub pitch: f32,
 }
 
 /// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order), how
@@ -283,6 +293,8 @@ pub struct Body {
     pub statuses: u32,
     pub distance: f32,
     pub yaw: f32,
+    /// Where the frame drew it: its origin, units.
+    pub at: glam::Vec3,
 }
 
 impl Body {
@@ -353,7 +365,9 @@ impl Game {
     }
 
     /// What `dump` says of the game beside the widgets: the own body, then every body
-    /// drawn (`dump body ID "Name" STANCE statuses=... 208u [front]`).
+    /// drawn (`dump body ID "Name" STANCE statuses=... 208u [front]`), then where each
+    /// stands (`dump place own X Y Z`, the predicted origin; `dump place ID X Y Z`, where
+    /// the frame drew that body), to a hundredth of a unit.
     pub(super) fn said(&self, mut said: Vec<Event>) -> Vec<Event> {
         if let Some(b) = &self.own {
             said.push(Event::Say(format!(
@@ -376,6 +390,14 @@ impl Game {
                 b.said()
             )));
         }
+        let place = |who: String, at: glam::Vec3| {
+            Event::Say(format!(
+                "dump place {who} {:.2} {:.2} {:.2}",
+                at.x, at.y, at.z
+            ))
+        };
+        said.extend(self.at.map(|at| place("own".into(), at)));
+        said.extend(self.others.iter().map(|b| place(b.id.to_string(), b.at)));
         said
     }
 }
@@ -531,6 +553,11 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
             (Some(held), Some(&[secs])) if secs >= 0.0 => Ok(Cmd::Hold(held, secs)),
             _ => Err("hold needs a key and a number of seconds"),
         },
+        ("towards", _) => match numbers(rest).as_deref() {
+            Some(&[x, y]) => Ok(Cmd::Towards(x, y, super::PATIENCE.as_secs_f32())),
+            Some(&[x, y, secs]) if secs > 0.0 => Ok(Cmd::Towards(x, y, secs)),
+            _ => Err("towards needs X and Y, in units, and may have a number of seconds"),
+        },
         ("step" | "shot", _) if text.is_empty() => Err("says nothing"),
         ("shots", _) => match first.parse::<u32>() {
             Ok(n) if !(1..=MOST_FRAMES).contains(&n) => Err("a burst is of 1 to 120 frames"),
@@ -620,6 +647,32 @@ impl UiScript {
             Cmd::Hold(held, _) => {
                 self.next();
                 vec![Event::Hold(held, false)]
+            }
+            // The view at the place, frame after frame, as a walker keeps a landmark ahead:
+            // with `W` pressed the body walks there, whatever a frame takes.
+            Cmd::Towards(x, y, patience) => {
+                let off = self.game.at.map(|at| (x - at.x, y - at.y));
+                match off {
+                    Some((dx, dy)) if dx.hypot(dy) <= TOWARDS_NEAR => {
+                        self.next();
+                        Vec::new()
+                    }
+                    _ if waited.as_secs_f32() > patience => {
+                        return Err(match (self.game.at, off) {
+                            (Some(at), Some((dx, dy))) => format!(
+                                "the own body stood at {:.0},{:.0}, {:.0} units from {x},{y}, after {patience} s",
+                                at.x,
+                                at.y,
+                                dx.hypot(dy)
+                            ),
+                            _ => format!("no body of one's own to turn towards {x},{y}"),
+                        });
+                    }
+                    Some((dx, dy)) => {
+                        vec![Event::Look(dy.atan2(dx).to_degrees(), self.game.pitch)]
+                    }
+                    None => Vec::new(),
+                }
             }
             // No frames are let pass for a name.
             Cmd::Step(name) => {
@@ -892,6 +945,71 @@ mod tests {
         );
     }
 
+    /// CLIENT.md 9.1: `towards X Y` keeps the view turned at a place of the world, by where
+    /// the own body stands in each frame, until the body is within 48 units of it.
+    #[test]
+    fn towards_turns_the_view_at_a_place_until_the_body_is_near_it() {
+        let s = UiScript::parse("towards -2208 80448\ntowards 0 0 12.5").unwrap();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::Towards(-2208.0, 80448.0, 30.0),
+                Cmd::Towards(0.0, 0.0, 12.5)
+            ]
+        );
+        for bad in [
+            "towards",
+            "towards 5",
+            "towards a b",
+            "towards 1 2 0",
+            "towards 1 2 3 4",
+        ] {
+            assert!(UiScript::parse(bad).is_err(), "{bad:?} was accepted");
+        }
+        let ui = UiState::default();
+        let t0 = Instant::now();
+        let mut s = UiScript::parse("towards 1000 1000 5\nlook 90 0\nquit").unwrap();
+        // Before the body is in the game nothing is turned.
+        assert_eq!(s.run(&ui, &Game::default(), t0, false), Ok(vec![]));
+        // The view goes where the place lies from the body, at the pitch it has: north-east
+        // of the origin, then due north of a body that has come level with it in x.
+        let mut game = Game {
+            at: Some(glam::Vec3::new(0.0, 0.0, 24.0)),
+            pitch: 8.0,
+            ..Game::default()
+        };
+        assert_eq!(
+            s.run(&ui, &game, t0, false),
+            Ok(vec![Event::Look(45.0, 8.0)])
+        );
+        game.at = Some(glam::Vec3::new(1000.0, 500.0, 90.0));
+        assert_eq!(
+            s.run(&ui, &game, t0, false),
+            Ok(vec![Event::Look(90.0, 8.0)])
+        );
+        // Within 48 units of it (the height does not count) the line is done, and the next
+        // line runs after its two frames.
+        game.at = Some(glam::Vec3::new(1000.0, 960.0, 700.0));
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]));
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]));
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]));
+        assert_eq!(
+            s.run(&ui, &game, t0, false),
+            Ok(vec![Event::Look(90.0, 0.0)])
+        );
+        // A body that does not get there is given up on, in words that say where it stood.
+        let mut s = UiScript::parse("towards 1000 1000 5").unwrap();
+        game.at = Some(glam::Vec3::new(0.0, 1000.0, 24.0));
+        assert!(s.run(&ui, &game, t0, false).is_ok());
+        let late = s
+            .run(&ui, &game, t0 + Duration::from_secs(6), false)
+            .unwrap_err();
+        assert!(
+            late.contains("stood at 0,1000, 1000 units from 1000,1000"),
+            "{late}"
+        );
+    }
+
     fn body(id: u32, name: &str, stance: u8, distance: f32) -> Body {
         Body {
             id,
@@ -900,6 +1018,7 @@ mod tests {
             statuses: 0,
             distance,
             yaw: 0.0,
+            at: glam::Vec3::new(distance, 0.0, 24.0),
         }
     }
 
@@ -1066,7 +1185,7 @@ mod tests {
                 "dump body 7 \"Training Dummy\" idle statuses=burn 208u front".into()
             )) && said.contains(&Event::Say(
                 "dump own idle statuses=none bolts=0 tick=0".into()
-            )),
+            )) && said.contains(&Event::Say("dump place 7 208.00 0.00 24.00".into())),
             "{said:?}"
         );
         // A bolt in the air; without a zone a wait says so.

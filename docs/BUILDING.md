@@ -1695,12 +1695,13 @@ directory in place of a map, offline:
 
 ```sh
 # one command: the pair built into target/land/pair if it is not there, the client started
-# on it at the fork of the roads in the third person, muted (--sound lets it sound)
+# on it at the fork of the roads, on the North Road, in the third person, muted (--sound
+# lets it sound); it says what it builds and, before the window opens, the keys
 scripts/dev/land.sh
 scripts/dev/land.sh --at 0,5760,792,270 -- --size 1920x1080      # the Great Square, looking south
 # what the script runs, and a picture without a window (HANDOVER.md 1.7): W5's sixteen views
 # are drafts/world/test-pair/views.csv (the start's z is the eye less 22)
-target/release/gm-client --offline --land target/land/pair --start -2208,82880,3882,271.5 --third-person
+target/release/gm-client --offline --land target/land/pair --start -2545,82880,3909,276.4 --third-person
 target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
     --land target/land/pair --start -2208,82880,3882,271.5 --screenshot fork.ppm
 ```
@@ -1718,8 +1719,38 @@ water_triangles=... tiles_drawn=... pieces=... trees_held=... trees_drawn=MODELS
 trees_looked_at=... triangles=...`) and where the body stood (`bench: body at=X,Y,Z
 on_ground=1`: a headless body falls from its start until it stands), and
 `--report` says the body's place every second (`at=X,Y,Z speed=... on_ground=...`). The
-land is read once, about the start, as far as it is drawn: a body that walks further than
-that from where it started comes to the end of what is held.
+world a body walks on is the whole land; what is drawn is read once, about the start, as
+far as it is drawn: a body that walks further than that from where it started walks on,
+on ground that is not drawn (WORLD.md 4 and 8). A start given under the ground is brought
+up to it.
+
+**In a zone (2026-12-25, WORLD.md 8).** A client that a zone on land welcomes opens that
+land by itself: the zone says the land's name (its directory's) and hash, and the client
+looks for a directory of that name under `--lands-dir` (by default `target/land` beside the
+build, where the line above builds the pair), as it looks for a map under `--maps-dir`.
+It holds the land whole and plays on it as on a map. One command starts both:
+
+```sh
+# a zone alone on the pair (127.0.0.1:24541), four bots that wander, and the client welcomed
+# outside the North Gate in the third person, muted (--sound lets it sound)
+scripts/dev/land.sh online
+scripts/dev/land.sh online --bots 12 --arrive-at great_square -- --size 1920x1080 --report
+# what it runs: the zone as its bots' check starts one, then the client on it
+target/release/gm-server --land target/land/pair --wild --arrive-at north_gate \
+  --listen 127.0.0.1:24541 --cert-out target/land/online/cert.der
+target/release/gm-client --connect 127.0.0.1:24541 --cert target/land/online/cert.der \
+  --lands-dir target/land --third-person
+```
+
+The zone and the bots end with the client. Where the checkout has the play stack on land
+(`scripts/dev/land-stack.sh`: a hub, a character found where it left), `land.sh online`
+starts that in the lone zone's place and the client goes in through its hub. A client
+whose land of that name is another build (another hash) is not let play on it: it reads
+that its copy is out of date, and the log names both hashes. `--land DIR` stays the
+offline walk and is refused together with `--connect` or `--hub`. On a stage's display
+(`scripts/dev/stage.sh run --slot S ... -- --connect ADDR --cert FILE`) a script walks the
+land with `towards X Y` (CLIENT.md 9.1); `--report` says the predicted body's place every
+second (`pos=X,Y,Z`), the corrections it got and the frame's times.
 
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
@@ -1767,6 +1798,56 @@ target/release/gm-server --land target/land/pair --wild --arrive-at west_pass \
 # and four walkers set out two seconds apart
 target/release/gm-bot --land target/land/pair --connect 127.0.0.1:4433 --cert zone-cert.der \
   --bots 4 --behaviour walk --ways walk.txt --walk-gap 2 --secs 450
+```
+
+**The play stack on land (2026-12-25).** `scripts/dev/land-stack.sh` is the switch: one command
+starts a private Postgres, the hub and one zone on a land's directory (the country in one
+process, docs/WORLD.md 5), with people (walkers on the road from the West Pass to the Great
+Square, idlers where newcomers arrive), through the hub as players are. A new character's first
+arrival is on the land (the hub's `--start-zone` names its zone, `country`: docs/HUB.md 3.11);
+one that leaves the game there is found where it stood when it comes back. Without the script
+the stack is `play.sh`'s (the Town, the Dungeon, the Arena), as before. Its files are
+`play.sh`'s, so `play.sh stop`, `hub` and `psql` work on it, and on a stage slot
+`scripts/dev/stage.sh run --slot S` drives a client against it.
+
+```sh
+cargo build --release -p gm-hub -p gm-server -p gm-bot -p gm-tools
+scripts/dev/land-stack.sh start --fresh                    # the land built if missing, 4 + 4 people: about 3 s
+scripts/dev/land-stack.sh start --slot 6 --land DIR --people 0
+scripts/dev/land-stack.sh status                           # the zone's last report, the people
+scripts/dev/land-stack.sh bot -- --user you@bots.test --register --character Ana --builds blade \
+  --zone "" --behaviour wander --secs 60                   # one bot through the hub, on the land
+scripts/dev/land-stack.sh stop
+```
+
+A client on it is the client's package ("the client online on land"): the zone's `Welcome`
+names the land by its directory's name (`pair`) and carries its hash.
+
+`scripts/check-land-stack.sh` is the check of a return: the stack fresh in a directory of the
+run's own (`PORT`, 26440 by default, and the nineteen after it), a bot that logs in as a player
+does, arrives at the West Pass, walks the first 200 m of the designer's walk and leaves, then
+comes back; it passes when the bot stands within a unit of where the hub's record says it left,
+facing as it faced, and prints the record before and after with the zone's word on each
+arrival. Where a body gets up on the pair is measured by an ignored test that needs the built
+land (its directory as an absolute path: a test runs in its crate's directory):
+
+```sh
+scripts/check-land-stack.sh
+GM_TEST_LAND=$PWD/target/land/pair cargo test -p gm-server --lib on_the_pair -- --ignored --nocapture
+```
+
+Creatures on land (WORLD.md 7, "Minds on land", 2026-12-25) stand at the land's posts, its
+`gm_creature` places, with `--wild`. The pair has none; `--posts FILE` adds development posts,
+an entities file of `gm_creature`s alone, each stood on the land's ground under its x and y:
+
+```sh
+# one camp of five on the hillside by the West Pass and one bot of the Soldier's kit that pulls
+# it and fights it (CASE=fight), or sixteen camps of four round the Great Square and a bot at
+# each spawn, 64 creatures awake (CASE=awake): the zone's report, its peak memory, every
+# creature's chase (who pulled it, how far it chased, where it stood when the fight was over),
+# checked against budgets.toml; about a minute and a half each
+CASE=fight scripts/check-land-camps.sh
+CASE=awake scripts/check-land-camps.sh
 ```
 
 ## Music (2026-12-24)
