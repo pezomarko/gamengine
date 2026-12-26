@@ -40,6 +40,7 @@ pub(crate) struct HudState {
     /// The zone's tick at which this client first knew the place: a room that was down by
     /// then fell before he came.
     pub came: Option<u32>,
+    pub won: Won,
 }
 
 /// Whether a body only stands and takes blows (a training dummy): what the first lesson asks

@@ -2,7 +2,7 @@ use glam::{Vec2, Vec3};
 
 use super::*;
 use crate::build::{Build, ContentPack, Sheet};
-use crate::collide::{Aabb, BoxWorld};
+use crate::collide::{Aabb, BoxWorld, Composite};
 use crate::geom::Capsule;
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::sim::test_content::{self, phase2_build};
@@ -780,6 +780,112 @@ fn whom_a_classic_guard_turns_to() {
         let faces = guards(&floor, &[foe], Some(1)) % 360.0;
         assert_eq!(faces, deg as f32, "a foe at {deg} degrees");
     }
+}
+
+fn round_about(deg: i32) -> Vec3 {
+    let way = (deg as f32).to_radians();
+    Vec3::new(way.cos(), way.sin(), 0.0)
+}
+
+fn beside(deg: i32) -> f32 {
+    let way = round_about(deg);
+    33.0 / way.x.abs().max(way.y.abs())
+}
+
+fn faces_with(me: Build, press: u16, target: Vec3, view: f32, picked: bool) -> f32 {
+    let pack = test_content::pack(RATE);
+    let me_at = Vec3::new(0.0, 0.0, REST_Z);
+    let mut zone = zone_with(vec![(me_at, view), (target, 0.0)]);
+    let me = zone.add_player_at(me, 1, me_at, view);
+    let foe = zone.add_player_at(pack.build("blade").unwrap().clone(), 2, target, 0.0);
+    let pressed = at(if picked { foe } else { 0 }, input(view, 0.0, press));
+    run(&mut zone, &BoxWorld::floor(), &[(me, pressed)], 2);
+    let m = &zone.player(me).unwrap().mover;
+    assert!(m.script.is_some() || m.guard == GuardState::Block);
+    m.yaw
+}
+
+#[test]
+fn a_blow_and_a_guard_turn_to_the_enemy_in_every_direction() {
+    let pack = test_content::pack(RATE);
+    let me_at = Vec3::new(0.0, 0.0, REST_Z);
+    let mut missed = Vec::new();
+    for deg in 0..360 {
+        for far in [beside(deg), 60.0, 90.0, 600.0] {
+            let foe = me_at + round_about(deg) * far;
+            for (name, mode, press, off_by, picked, reach) in [
+                ("blade", Mode::Rpg, buttons::PRIMARY, 150.0, true, 600.0),
+                ("blade", Mode::Action, buttons::PRIMARY, 20.0, false, 90.0),
+                ("ironclad", Mode::Rpg, buttons::GUARD, 150.0, false, 600.0),
+            ] {
+                if far > reach {
+                    continue;
+                }
+                let me = in_mode(&pack, name, mode);
+                let yaw = faces_with(me, press, foe, deg as f32 + off_by, picked);
+                let off = (yaw - deg as f32 + 180.0).rem_euclid(360.0) - 180.0;
+                if off.abs() > 0.5 {
+                    missed.push((name, mode, deg, far.round()));
+                }
+            }
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "{} missed: {:?}",
+        missed.len(),
+        &missed[..missed.len().min(40)]
+    );
+}
+
+#[test]
+fn a_body_is_not_in_its_own_way_but_walls_and_other_bodies_are() {
+    let from = Vec3::new(0.0, 0.0, REST_Z);
+    let eye = from + Vec3::Z * Hull::Player.eye_height();
+    let seen = |walls: &[Aabb], bodies: &[Aabb], body: Aabb, centre: Vec3| {
+        let world = Composite {
+            world: &BoxWorld {
+                solids: walls.to_vec(),
+            },
+            solids: bodies,
+            own: Some(Aabb::around(from, Hull::Player)),
+            wards: &[],
+        };
+        sees(&world, eye, centre, &body)
+    };
+    for deg in 0..360 {
+        for far in [beside(deg), 60.0, 300.0, 1500.0] {
+            for lift in [-250.0, -60.0, -18.0, 0.0, 18.0, 60.0, 250.0] {
+                for hull in [Hull::Player, Hull::Crouch] {
+                    let at = from + round_about(deg) * far + Vec3::Z * lift;
+                    let body = Aabb::around(at, hull);
+                    let what = format!("{hull:?} at {deg}, {far} off, {lift} up");
+                    for centre in [body.center(), body.center() + Vec3::Z * 8.0] {
+                        assert!(seen(&[], &[body], body, centre), "{what}");
+                    }
+                    if far < 300.0 {
+                        continue;
+                    }
+                    let half = eye + (body.center() - eye) * 0.5;
+                    let mate = Aabb::around(half, Hull::Player);
+                    assert!(!seen(&[], &[body, mate], body, body.center()), "{what}");
+                    let wall = Aabb::new(half - Vec3::splat(8.0), half + Vec3::splat(8.0));
+                    assert!(!seen(&[wall], &[body], body, body.center()), "{what}");
+                }
+            }
+        }
+    }
+    let body = Aabb::around(from + Vec3::X * 200.0, Hull::Player);
+    let flush = Aabb::new(
+        Vec3::new(body.mins.x - 8.0, -200.0, 0.0),
+        Vec3::new(body.mins.x, 200.0, 200.0),
+    );
+    assert!(!seen(&[flush], &[body], body, body.center()));
+    let behind = Aabb::new(
+        Vec3::new(body.maxs.x, -200.0, 0.0),
+        Vec3::new(body.maxs.x + 8.0, 200.0, 200.0),
+    );
+    assert!(seen(&[behind], &[body], body, body.center()));
 }
 
 /// The ironclad with the stomp as its second move (BODIES.md 3.6: the staff's, and a

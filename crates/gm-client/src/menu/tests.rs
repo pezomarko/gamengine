@@ -503,6 +503,119 @@ fn the_classic_style_s_switch_is_the_classic_style_s() {
     }
 }
 
+/// MODES.md 13.1: the keyboard's own switch stands among the settings in every style under a
+/// mouse, off, in its words, the page whole at every size; a finger has none; a click turns
+/// it on, another off.
+#[test]
+fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
+    const ID: &str = "settings.keyboard_only";
+    for size in SIZES {
+        for touch in [false, true] {
+            for style in keys::Style::ALL {
+                let mut b = Bench::new();
+                (b.size, b.touch) = (size, touch);
+                b.menu.page = Page::Settings;
+                b.offers.style = style;
+                b.idle(None);
+                b.tidy(&format!("{style:?} at {size:?}, touch {touch}"));
+                assert_eq!(b.has(ID), !touch, "{style:?} at {size:?}, touch {touch}");
+                if touch {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsKeyboardOnly)));
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(b.set.keyboard_only);
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(!b.set.keyboard_only);
+            }
+        }
+    }
+}
+
+/// MODES.md 16: the lock's box stands on the controls page of the third person's two styles
+/// where there is a Tab, off, in its words, the page whole at every size; First Person and
+/// fingers have none; a click turns it on, another off.
+#[test]
+fn the_lock_has_a_box_on_the_controls_of_the_third_person() {
+    const ID: &str = "keys.lock";
+    let platforms = [Platform::Native, Platform::Browser, Platform::Touch];
+    for size in SIZES {
+        for style in keys::Style::ALL {
+            for platform in platforms {
+                let mut b = Bench::new();
+                b.size = size;
+                b.menu.page = Page::Keys;
+                b.offers = Offers {
+                    style,
+                    platform,
+                    ..ALL
+                };
+                b.idle(None);
+                let at = format!("{style:?} {platform:?} at {size:?}");
+                b.tidy(&at);
+                let locks = style != keys::Style::Fps && platform != Platform::Touch;
+                assert_eq!(b.has(ID), locks, "{at}");
+                if !locks {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(
+                    !row.picked && row.text.contains(w(W::UiControlsLockBox)),
+                    "{at}"
+                );
+                assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");
+                assert!(b.set.target_lock, "{at}");
+                assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");
+                assert!(!b.set.target_lock, "{at}");
+                // The action style's Tab is on the page; the Classic style's was.
+                assert!(b.st.seen.iter().any(|s| s.text == "Tab"), "{at}");
+            }
+        }
+    }
+}
+
+/// MODES.md 13.1: with the keyboard alone the controls page names no mouse, says the arrows
+/// turn the view, and is whole at every size.
+#[test]
+fn the_controls_of_the_keyboard_alone_name_no_mouse() {
+    keys::set_keyboard_only(true);
+    for size in SIZES {
+        for style in keys::Style::ALL {
+            for platform in [Platform::Native, Platform::Browser] {
+                let mut b = Bench::new();
+                b.size = size;
+                b.menu.page = Page::Keys;
+                b.offers = Offers {
+                    style,
+                    platform,
+                    ..ALL
+                };
+                b.idle(None);
+                let at = format!("{style:?} {platform:?} at {size:?}");
+                b.tidy(&at);
+                let lines = controls::lines(style, platform, false, false);
+                for cap in ["LMB", "RMB", "Mouse", "Right drag", "Wheel"] {
+                    assert!(lines.iter().all(|l| !l.caps.contains(&cap)), "{at}: {cap}");
+                }
+                let look = lines
+                    .iter()
+                    .find(|l| l.caps.contains(&"Left"))
+                    .unwrap_or_else(|| panic!("{at}: no arrow turns the view"));
+                assert_eq!(look.caps, ["Left", "Right", "Up", "Down"], "{at}");
+                let fight: Vec<&str> = lines
+                    .iter()
+                    .filter(|l| l.group == keys::Group::Fight)
+                    .take(2)
+                    .flat_map(|l| l.caps.iter().copied())
+                    .collect();
+                assert_eq!(fight, ["1", "2"], "{at}");
+            }
+        }
+    }
+    keys::set_keyboard_only(false);
+}
+
 /// The controls page is the action map's (`keys::page`) for the style played on what the
 /// hands are on, in the table's words, whole at every size: nothing cut short, nothing
 /// outside its window, no line running into the next column.

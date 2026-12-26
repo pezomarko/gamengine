@@ -461,7 +461,6 @@ impl HudFacts {
         // raid, so he is told that and sent to the way out, not to a room with nobody in it.
         let gone = stage.and_then(|(_, s)| Some((o.stage_gone(pack, s)?, s)));
         let goal = match (stage, on) {
-            (Some(_), _) if gone.is_some() => doors::way_out(seen.marks, c.mover.mv.origin),
             (Some((_, s)), _) => goal_of(o, c, s, seen.marks),
             (None, Some(after::On::To(row))) => {
                 after::goal(row, &o.zone_name, c.mover.mv.origin, seen.marks)
@@ -746,6 +745,9 @@ pub(crate) fn goal_of(
 ) -> Option<GoalFacts> {
     let me = c.mover.mv.origin;
     let far = |at: &Vec3| (*at - me).length();
+    if o.stage_gone(o.pack.as_ref()?, stage).is_some() {
+        return doors::way_out(marks, me);
+    }
     // The fight is won and the wash is left: the way is to the shrine.
     if o.hud.part_of(&stage.trial).is_some_and(|part| part.over)
         && let Some(at) = marks

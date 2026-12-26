@@ -76,6 +76,8 @@ pub enum Action {
     Reload,
     /// The next enemy in sight (MODES.md 5.2).
     NextTarget,
+    /// The action style's lock on the enemy in front, and off it again (MODES.md 16).
+    Lock,
     /// The thing in reach: a stall, the smith, the forge, a shrine.
     Use,
     /// "My character" (leads/ui.md Q4): who I am and my build.
@@ -273,6 +275,7 @@ pub const TABLE: &[Bind] = &[
     key(Action::QuickSkill, A, B, KeyCode::ControlRight),
     key(Action::Reload, A | F, KB, KeyCode::KeyR),
     key(Action::NextTarget, R, KB, KeyCode::Tab),
+    key(Action::Lock, A, KB, KeyCode::Tab),
     key(Action::Item(1), ALL, KB, KeyCode::KeyF),
     key(Action::Item(2), ALL, KB, KeyCode::Digit8),
     key(Action::Item(3), ALL, KB, KeyCode::Digit9),
@@ -317,9 +320,75 @@ pub const TABLE: &[Bind] = &[
 /// place.
 pub fn binds(style: Style, platform: Platform) -> impl Iterator<Item = &'static Bind> {
     let (s, p) = (style_bit(style), platform_bit(platform));
+    let alone = keyboard_only() && platform != Platform::Touch;
+    let here = move |b: &&'static Bind| b.styles & s != 0 && b.platforms & p != 0;
     TABLE
         .iter()
-        .filter(move |b| b.styles & s != 0 && b.platforms & p != 0)
+        .filter(here)
+        .filter(move |b| !alone || !gives_way(b, s))
+        .chain(ALONE.iter().filter(move |_| alone).filter(here))
+}
+
+thread_local! {
+    /// The player's switch (`Settings::keyboard_only`): the keyboard is alone.
+    static IS_ALONE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Tells the table whether the keyboard is alone: the frame says it from the settings.
+pub fn set_keyboard_only(on: bool) {
+    IS_ALONE.set(on);
+}
+
+pub fn keyboard_only() -> bool {
+    IS_ALONE.get()
+}
+
+/// The keyboard alone (MODES.md 13.1), for who has no mouse: the rows that take the place
+/// of the mouse's. The arrows turn the view and walk nowhere; 1 and 2 are the mouse's two
+/// buttons, and what stood on those digits moves up past them. First person has more on
+/// its digits than there are digits, so two of its items go to letters.
+pub const ALONE: &[Bind] = &[
+    key(Action::Look, ALL, KB, KeyCode::ArrowLeft),
+    key(Action::Look, ALL, KB, KeyCode::ArrowRight),
+    key(Action::Look, ALL, KB, KeyCode::ArrowUp),
+    key(Action::Look, ALL, KB, KeyCode::ArrowDown),
+    key(Action::Attack, A | F, KB, KeyCode::Digit1),
+    key(Action::Second, A, KB, KeyCode::Digit2),
+    key(Action::Scope, F, KB, KeyCode::Digit2),
+    key(Action::Skill(1), A, KB, KeyCode::Digit3),
+    key(Action::Skill(2), A, KB, KeyCode::Digit4),
+    key(Action::Skill(3), A, KB, KeyCode::Digit5),
+    key(Action::Skill(4), A, KB, KeyCode::Digit6),
+    key(Action::Weapon(1), F, KB, KeyCode::Digit3),
+    key(Action::Weapon(2), F, KB, KeyCode::Digit4),
+    key(Action::Weapon(3), F, KB, KeyCode::Digit5),
+    key(Action::Skill(1), F, KB, KeyCode::Digit6),
+    key(Action::Skill(2), F, KB, KeyCode::Digit7),
+    key(Action::Skill(3), F, KB, KeyCode::Digit8),
+    key(Action::Skill(4), F, KB, KeyCode::Digit9),
+    key(Action::Item(2), F, KB, KeyCode::Digit0),
+    key(Action::Item(3), F, KB, KeyCode::KeyH),
+    key(Action::Item(4), F, KB, KeyCode::KeyL),
+];
+
+/// Whether a row of `TABLE` gives way when the keyboard is alone: a mouse's row, an arrow
+/// that walks, and every row of an action that `ALONE` binds anew in this style.
+fn gives_way(b: &Bind, styles: u8) -> bool {
+    let mouse = matches!(
+        b.input,
+        Input::Mouse(_) | Input::Move | Input::Drag(_) | Input::Wheel
+    );
+    let arrow = matches!(
+        b.input,
+        Input::Key(
+            KeyCode::ArrowUp | KeyCode::ArrowDown | KeyCode::ArrowLeft | KeyCode::ArrowRight
+        )
+    );
+    mouse
+        || arrow
+        || ALONE
+            .iter()
+            .any(|a| a.action == b.action && a.styles & styles != 0)
 }
 
 /// The controls that do `action`, the one a key cap shows first.
@@ -587,6 +656,7 @@ pub const ACTIONS: &[(Action, &str)] = &[
     (Action::Weapon(3), "weapon3"),
     (Action::Reload, "reload"),
     (Action::NextTarget, "next_target"),
+    (Action::Lock, "lock"),
     (Action::Use, "use"),
     (Action::OpenCharacter, "character"),
     (Action::OpenGear, "gear"),
@@ -737,6 +807,12 @@ pub const PAGE: &[Row] = &[
         R,
         &[Action::NextTarget],
         "the next enemy in sight",
+    ),
+    row(
+        Group::Fight,
+        A,
+        &[Action::Lock],
+        "lock on the enemy in front, where switched on",
     ),
     row(
         Group::Fight,

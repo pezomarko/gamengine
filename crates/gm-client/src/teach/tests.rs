@@ -962,13 +962,11 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         let def = pack.abilities.iter().find(|d| d.key == key);
         How::of(&def.expect("an ability").ability)
     };
-    let table: [(How, &[&str]); 7] = [
+    let table: [(How, &[&str]); 8] = [
         (How::Friend, &["mend"]),
         (How::Side, &["sanctuary"]),
-        (
-            How::Aimed,
-            &["firebolt", "dispel", "arrow_rain", "briar", "charge"],
-        ),
+        (How::Aimed, &["firebolt", "dispel", "charge"]),
+        (How::Place, &["arrow_rain", "briar", "seal_of_silence"]),
         (
             How::Close,
             &["overhead", "kick", "break_armor", "poison_cloud"],

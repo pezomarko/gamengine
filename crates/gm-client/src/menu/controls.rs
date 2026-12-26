@@ -68,6 +68,7 @@ fn does(action: keys::Action, style: keys::Style, dash: bool) -> Option<W> {
         A::Weapon(_) => W::UiControlsWeaponInHand,
         A::Reload => W::UiControlsReload,
         A::NextTarget => W::UiControlsNextTarget,
+        A::Lock => W::UiControlsLock,
         A::Use => W::UiControlsUse,
         A::OpenCharacter => W::UiControlsMe,
         A::OpenGear => W::UiControlsGear,
@@ -168,6 +169,8 @@ fn columns(lines: &[Line], two: bool) -> Vec<Vec<Drawn<'_>>> {
 /// A row is this many dots high, a column this wide, and this far from the next.
 const LINE: f32 = 17.0;
 const COLUMN: (f32, f32) = (290.0, 12.0);
+/// The lock's box stands this far under the last row.
+const LOCK_GAP: f32 = 4.0;
 
 /// The columns from the top left of `area`: the caps of every row first, then the words
 /// of all of them one column's breadth of caps to the right. A group's heading is on the
@@ -214,14 +217,27 @@ fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>]) {
 impl GameMenu {
     /// The controls of the style played (the bar says which: it follows a change of
     /// style made while the page is up), on what the hands are on.
-    pub(super) fn keys<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, offers: Offers) -> MenuAction {
+    pub(super) fn keys<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        offers: Offers,
+        settings: &mut Settings,
+    ) -> MenuAction {
         let s = ui.fit_window(620.0, 352.0);
         let lines = lines(offers.style, offers.platform, offers.gm, offers.dash);
         let two = ui.size().0 >= (2.0 * COLUMN.0 + COLUMN.1 + 28.0) * s;
         let cols = columns(&lines, two);
         let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;
         let n = cols.len() as f32;
-        let content = ((n * COLUMN.0 + (n - 1.0) * COLUMN.1) * s, rows * LINE * s);
+        // The lock's box (MODES.md 16) under the rows: the third person's two styles have
+        // the lock, where there is a Tab.
+        let locks = offers.style != keys::Style::Fps && offers.platform != Platform::Touch;
+        let h = ui.button_height();
+        let under = if locks { LOCK_GAP * s + h } else { 0.0 };
+        let content = (
+            (n * COLUMN.0 + (n - 1.0) * COLUMN.1) * s,
+            rows * LINE * s + under,
+        );
         ui.dim();
         let win = window_for(ui, &id!("keys"), W::UiControlsTitle, content);
         let style = say(
@@ -231,11 +247,30 @@ impl GameMenu {
         bar_note(ui, win.inner, &style);
         ui.focus_default(&id!("keys.close"));
         body(ui, win.inner, &cols);
+        let mut changed = false;
+        if locks {
+            let at = Rect::new(
+                win.inner.x,
+                win.inner.y + rows * LINE * s + LOCK_GAP * s,
+                COLUMN.0 * s,
+                h,
+            );
+            changed = ui.checkbox(
+                id!("keys.lock"),
+                at,
+                w(W::UiControlsLockBox),
+                &mut settings.target_lock,
+            );
+        }
         match win.closed {
             true if self.alone => return MenuAction::Resume,
             true => self.page = Page::Main,
             false => {}
         }
-        MenuAction::None
+        if changed {
+            MenuAction::Changed
+        } else {
+            MenuAction::None
+        }
     }
 }

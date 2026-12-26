@@ -102,6 +102,7 @@ pub(crate) enum How {
     Aimed,
     /// On one of the own side it is aimed at. (It does an enemy good as well.)
     Friend,
+    Place,
     /// On the ground where the own side stands.
     Side,
     /// All round the body.
@@ -123,7 +124,7 @@ impl How {
                 Verb::Projectile(bolt) if mends(bolt) => return How::Friend,
                 Verb::Projectile(_) => return How::Aimed,
                 Verb::AreaEffect(area) => match area.origin {
-                    Origin::Aim { .. } if area.harmful() => return How::Aimed,
+                    Origin::Aim { .. } if area.harmful() => return How::Place,
                     Origin::Aim { .. } => return How::Side,
                     Origin::Weapon { .. } => How::Close,
                     _ => How::Round,
@@ -148,6 +149,21 @@ impl How {
         }
         how
     }
+
+    pub(crate) fn click(self) -> Click {
+        match self {
+            How::Close | How::Aimed => Click::Enemy,
+            How::Friend => Click::Friend,
+            How::Place | How::Side | How::Round | How::Own | How::Alone => Click::Ground,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Click {
+    Enemy,
+    Friend,
+    Ground,
 }
 
 /// A bolt that hurts nobody and does whom it hits good.
@@ -594,6 +610,19 @@ const fn style_key(style: Style) -> &'static str {
     }
 }
 
+pub(crate) fn to_click(how: How, finger: bool) -> W {
+    match (how, how.click(), finger) {
+        (How::Side, _, true) => W::TeachHintSideTap,
+        (How::Side, _, false) => W::TeachHintSideClick,
+        (_, Click::Enemy, true) => W::TeachHintTap,
+        (_, Click::Enemy, false) => W::TeachHintClick,
+        (_, Click::Friend, true) => W::TeachHintFriendTap,
+        (_, Click::Friend, false) => W::TeachHintFriendClick,
+        (_, Click::Ground, true) => W::TeachHintTapAnywhere,
+        (_, Click::Ground, false) => W::TeachHintClickAnywhere,
+    }
+}
+
 /// How a cell reaches what it is for, in a sentence: nothing thrown from too far away
 /// does anything, and the Classic style wants somebody chosen or a click that says where.
 fn reach(f: &Facts, how: How) -> W {
@@ -601,21 +630,14 @@ fn reach(f: &Facts, how: How) -> W {
     let classic = f.style == Style::Rpg;
     match (how, f.target) {
         // Nobody is picked: the key waits for a click that says where.
-        (How::Friend, None) if classic && finger => W::TeachHintFriendTap,
-        (How::Friend, None) if classic => W::TeachHintFriendClick,
-        (How::Side, None) if classic && finger => W::TeachHintSideTap,
-        (How::Side, None) if classic => W::TeachHintSideClick,
-        (How::Close | How::Aimed, None) if classic && finger => W::TeachHintTap,
-        (How::Close | How::Aimed, None) if classic => W::TeachHintClick,
-        (_, None) if classic && finger => W::TeachHintTapAnywhere,
-        (_, None) if classic => W::TeachHintClickAnywhere,
+        (how, None) if classic => to_click(how, finger),
         // Somebody is: it goes to him.
         (How::Friend | How::Side, Some(_)) if classic && f.friend => W::TeachHintPicked,
         (How::Friend | How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
         (How::Friend | How::Side, Some(_)) if classic => W::TeachHintPickClick,
-        (How::Close | How::Aimed, Some(_)) if classic => W::TeachHintChosen,
+        (How::Close | How::Aimed | How::Place, Some(_)) if classic => W::TeachHintChosen,
         (How::Close, _) => W::TeachHintClose,
-        (How::Aimed, _) => W::TeachHintAimed,
+        (How::Aimed | How::Place, _) => W::TeachHintAimed,
         (How::Friend, _) => W::TeachHintFriend,
         (How::Side, _) => W::TeachHintSide,
         (How::Round, _) => W::TeachHintRound,
@@ -640,7 +662,7 @@ fn at_hand(f: &Facts, cell: &Option<Cell>, up: bool) -> bool {
     let enemy = f.enemy.as_ref().map(|e| e.1);
     cell.as_ref().is_some_and(|cell| {
         let (far, reach) = match cell.how {
-            How::Aimed => (enemy, 25.0),
+            How::Aimed | How::Place => (enemy, 25.0),
             How::Friend => (f.wounded, 25.0),
             How::Side if f.health < 0.9 => (Some(0.0), 25.0),
             How::Side => (f.wounded, 25.0),
@@ -730,13 +752,19 @@ const LESSONS: &[Lesson] = &[
         |_, _, _| true,
         |_, d, _| d.hands.turned >= LOOK_DEGREES,
         |f, _| {
-            let first = if f.held {
-                W::TeachLookText
-            } else {
-                W::TeachLookTextFree
+            // The keyboard alone turns with the arrows in every style (MODES.md 13.1).
+            let alone = crate::keys::keyboard_only();
+            let first = match (alone, f.held) {
+                (true, _) => W::TeachLookTextKeys,
+                (false, true) => W::TeachLookText,
+                (false, false) => W::TeachLookTextFree,
             };
             Rows::of(first)
-                .classic(W::TeachLookTextClassic)
+                .classic(if alone {
+                    W::TeachLookTextKeys
+                } else {
+                    W::TeachLookTextClassic
+                })
                 .touch(W::TeachLookTextTouch)
                 .touch_classic(W::TeachLookTextTouchClassic)
         },

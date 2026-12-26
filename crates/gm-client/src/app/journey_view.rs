@@ -3,7 +3,7 @@
 //! ways out of a place whose map has no mark for it.
 
 use super::*;
-use crate::journey_map::{MapView, NEED, Walk, Way};
+use crate::journey_map::{Lost, MapView, NEED, Walk, Way};
 use crate::notice::Tone;
 use gm_words::{W, find, say};
 
@@ -16,8 +16,13 @@ fn washing(o: &Online) -> Option<&str> {
 /// Whether a stage's own place is in this map: its mark (`gm_goal` of its key), or the
 /// shrine it waits at.
 fn in_map(o: &Online, marks: &HudMarks, stage: &gm_core::build::StageDef) -> bool {
-    marks.goals.iter().any(|g| g.key == stage.key)
-        || (washing(o) == Some(&stage.trial) && !marks.shrines.is_empty())
+    let lost = o
+        .pack
+        .as_ref()
+        .is_some_and(|p| o.stage_gone(p, stage).is_some());
+    !lost
+        && (marks.goals.iter().any(|g| g.key == stage.key)
+            || (washing(o) == Some(&stage.trial) && !marks.shrines.is_empty()))
 }
 
 /// The way to each of the pack's stages from the own body, by this map's marks: the
@@ -34,6 +39,22 @@ fn ways(o: &Online, marks: &HudMarks) -> Vec<Option<Way>> {
             Some(Way {
                 in_map: in_map(o, marks, stage),
                 far: (goal.dist > HERE_UNITS).then_some(goal.dist),
+            })
+        })
+        .collect()
+}
+
+fn lost(o: &Online, marks: &HudMarks) -> Vec<Option<Lost>> {
+    let Some(pack) = &o.pack else {
+        return Vec::new();
+    };
+    let out = hud_view::out_of_here(marks).map_or("", |(_, zone)| crate::words::place(zone).0);
+    pack.stages
+        .iter()
+        .map(|stage| {
+            Some(Lost {
+                why: o.stage_gone(pack, stage)?,
+                out: out.to_string(),
             })
         })
         .collect()
@@ -76,6 +97,7 @@ impl App {
         };
         ui.fit_window(NEED.0, NEED.1);
         let ways = ways(o, &self.hud_kept.marks);
+        let lost = lost(o, &self.hud_kept.marks);
         let view = MapView {
             walk: Walk {
                 pack,
@@ -88,6 +110,7 @@ impl App {
             hands,
             zone: &o.zone_name,
             ways: &ways,
+            lost: &lost,
             washing: washing(o),
             manifest: self.content.manifest.as_ref(),
         };
@@ -123,14 +146,15 @@ impl App {
             o.hud.way_to = Some(stage.to_string());
         }
         let far = way_now(o, marks).and_then(|(_, far)| far);
-        let Some(def) = o
-            .pack
-            .as_ref()
-            .and_then(|pack| pack.stages.iter().find(|s| s.key == stage))
-        else {
+        let Some(pack) = &o.pack else { return };
+        let Some(def) = pack.stages.iter().find(|s| s.key == stage) else {
             return;
         };
+        let gone = o.stage_gone(pack, def);
         let words = match far {
+            Some(far) if far <= HERE_UNITS && gone.is_some() => {
+                gone.map(|gone| gm_words::order::stage_gone(stage, gone))
+            }
             // One stands there: what to do is all there is to say.
             Some(far) if far <= HERE_UNITS => find("stage", stage, "do").map(str::to_string),
             Some(_) => {
@@ -138,6 +162,9 @@ impl App {
                     true if washing(o) == Some(&def.trial) => "shrine",
                     true if def.trial == gm_net::control::RITE => "altar",
                     true => stage,
+                    false if gone.is_some() => {
+                        hud_view::out_of_here(marks).map_or("", |(_, zone)| zone)
+                    }
                     false => &def.zone,
                 };
                 find("place", place, "the").map(|the| say(W::UiMapFollow, &[("the", the.into())]))

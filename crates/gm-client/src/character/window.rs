@@ -9,6 +9,7 @@ use gm_core::build::{Build, ContentPack, Worn};
 use gm_core::tick::TickRate;
 use gm_hub_proto::protocol::ItemSummary;
 use gm_net::control::Journey;
+use gm_words::order::Gone;
 use gm_words::{W, say, w};
 use web_time::Instant;
 
@@ -109,6 +110,7 @@ pub struct SheetView<'a> {
     /// is, in units, when the HUD knows.
     pub zone: &'a str,
     pub goal: Option<(&'a str, f32)>,
+    pub lost: &'a [Option<Gone>],
     /// The HUD can lead to a stage ("Show the way").
     pub ways: bool,
     /// The left edge of the inventory's window when it is up: this window stands beside

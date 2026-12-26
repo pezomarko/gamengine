@@ -17,7 +17,7 @@ const TAG_ROOM: f32 = 16.0;
 
 /// The most the card takes, in dots (mockup 14), and the least of a frame that is wide.
 const WIDEST: (f32, f32) = (900.0, 496.0);
-const WIDE_FROM: (f32, f32) = (800.0, 440.0);
+const WIDE_FROM: (f32, f32) = (840.0, 470.0);
 /// The card of a small frame.
 const SMALL: (f32, f32) = (764.0, 376.0);
 
