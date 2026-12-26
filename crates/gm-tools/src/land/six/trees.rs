@@ -149,10 +149,9 @@ pub fn trees(
         (i0..=i1).flat_map(move |i| (j0..=j1).map(move |j| (i, j)))
     };
     let mut out = Vec::new();
-    let mut push = |rule: &'static str, zone: &'static str, at: P, scale: f64, yaw: f64| {
+    let mut push = |zone: &'static str, at: P, scale: f64, yaw: f64| {
         if six.opens(zone) {
             out.push(Tree {
-                rule,
                 zone,
                 at,
                 scale,
