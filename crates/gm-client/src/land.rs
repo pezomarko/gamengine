@@ -698,6 +698,15 @@ impl Land {
         Land::read(land, dir, start, (detail, far))
     }
 
+    /// The world a body walks on made about `body` now where it does not hold the tiles
+    /// about it, the meshes left as they are (review RV5, finding 2): called where the zone's
+    /// placement of the body is learnt, before the frame's ticks are predicted.
+    pub fn hold_about(&mut self, body: Vec3) {
+        if let Some(world) = self.stream.world_about(body) {
+            self.world = world;
+        }
+    }
+
     /// A frame's share of holding the land about the eye (WORLD.md 8; `stream::Stream::tend`):
     /// the body stands at `body`, `dt` seconds after the last frame. What `shown` (the
     /// frame's tiles) takes in or lets go is done here, and the world a body walks on is
@@ -2047,6 +2056,8 @@ pub struct Drawn {
     trees: Option<trees::Trees>,
     /// The ground cover's models, where the client grows it, and this frame's things.
     cover: Option<trees::Trees>,
+    /// The copies of the tiles coarsened since the last frame, sent with the next.
+    copies: Option<wgpu::CommandEncoder>,
     grown: Vec<cover::Grown>,
     pub seen: Seen,
 }
@@ -2756,6 +2767,7 @@ impl Drawn {
             solid_draws: Vec::new(),
             trees,
             cover,
+            copies: None,
             grown: Vec::new(),
             seen: Seen::default(),
         };
@@ -2897,11 +2909,14 @@ impl Drawn {
                 | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("land coarsen"),
-            });
+        // A frame's copies go in one encoder, sent with the frame (`prepare`; review RV5,
+        // finding 1: a submit a tile).
+        let encoder = self.copies.get_or_insert_with(|| {
+            gpu.device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("land coarsen"),
+                })
+        });
         encoder.copy_buffer_to_buffer(
             &tile.ground,
             from as u64 * size,
@@ -2909,7 +2924,6 @@ impl Drawn {
             0,
             count as u64 * size,
         );
-        gpu.queue.submit([encoder.finish()]);
         tile.ground = ground;
         tile.ground_len = count;
         tile.first = [0; STEPS];
@@ -2993,11 +3007,17 @@ impl Drawn {
         };
         let forward = towards(0.0, 0.0);
         let (right, up) = (towards(1.0, 0.0) - forward, towards(0.0, 1.0) - forward);
+        if let Some(copies) = self.copies.take() {
+            gpu.queue.submit([copies.finish()]);
+        }
         // The pixels a unit covers one unit off, at the frame's middle.
         let pixels = r1.truncate().length() * height.max(1) as f64 * 0.5;
+        // What is held at every step follows the frame's height, not its zoom (review RV5,
+        // finding 1: a scope of 4 held the land at every step to 6.5 km); the steps drawn
+        // follow the frame's own projection.
         self.fine_to = Some(fine_to(
             self.spacing as f64,
-            pixels,
+            pixels_at(height.max(1)),
             self.cell_pixels as f64,
         ));
         // A tile takes a slot of the kinds' picture within the tiles' reach and a tile's
@@ -4687,6 +4707,283 @@ mod tests {
             "{counts:?}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A strip of `n` flat tiles of 256 units, its first spawn on the first, opened as the
+    /// test above opens it (every step to 256 units, at all to 768, the world to 512).
+    fn rv5_strip(name: &str, n: i32) -> (std::path::PathBuf, Land, Record) {
+        let tiles = (0..n)
+            .map(|c| {
+                let tile = Tile::from_fn([c, 0], 256, 32, |_, _| 0).unwrap();
+                (tile, TileData::default())
+            })
+            .collect();
+        let source = gm_land::Source {
+            side: 256,
+            spacing: 32,
+            tiles,
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"128 128 40\"\n}\n".into(),
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join(format!("gm-rv5-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let mut land = Land::open_ring(&dir, None, 256.0, 768.0).unwrap();
+        land.stream.reach.collider = 512.0;
+        land.world = land
+            .stream
+            .collider_about(Vec3::new(128.0, 128.0, 40.0))
+            .unwrap();
+        let mut shown = Record::default();
+        for t in &land.mesh.take().unwrap().tiles {
+            shown.held.insert(t.at, t.coarse);
+        }
+        (dir, land, shown)
+    }
+
+    /// Review RV5, finding 2. The zone puts the body far from where the client's world is
+    /// held (an entry anywhere but the land's first spawn, a respawn, a return). There the
+    /// world held is solid; `Land::hold_about`, called where the placement is learnt and
+    /// before the frame's ticks, makes it about the body, and the tick the client predicts
+    /// is the zone's to the bit.
+    #[test]
+    fn a_body_the_zone_places_far_off_has_its_world_made_before_its_ticks() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, nudge_position, player_move};
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        let (dir, mut land, mut shown) = rv5_strip("placed", 80);
+        let zone = LandDir::open(&dir).unwrap().world().unwrap();
+        // The zone's body, standing 15,360 units east of the first spawn, running east.
+        let mut on_zone = PlayerState::new(Vec3::new(60.0 * 256.0 + 128.0, 128.0, 40.0));
+        let idle = MoveInput::default();
+        for _ in 0..60 {
+            player_move(&zone, &MoveVars::QUAKE, &mut on_zone, &idle, 1.0 / 60.0);
+        }
+        assert!(on_zone.on_ground);
+        let run = MoveInput {
+            yaw: 0.0,
+            forward: 1.0,
+            ..Default::default()
+        };
+        for _ in 0..30 {
+            player_move(&zone, &MoveVars::QUAKE, &mut on_zone, &run, 1.0 / 60.0);
+        }
+        let placed = on_zone;
+        // The client's world, held about the first spawn: the place is solid, and the
+        // reconciliation's nudge (gm-net `reconcile`) leaves the body in it.
+        assert_eq!(
+            land.world.point_contents(Hull::Player, placed.origin),
+            Contents::Solid
+        );
+        assert_eq!(
+            nudge_position(&land.world, Hull::Player, placed.origin),
+            placed.origin
+        );
+        // Where the placement is learnt, before the frame's ticks: the world about it.
+        land.hold_about(placed.origin);
+        assert_ne!(
+            land.world.point_contents(Hull::Player, placed.origin),
+            Contents::Solid
+        );
+        let mut predicted = placed;
+        player_move(&zone, &MoveVars::QUAKE, &mut on_zone, &run, 1.0 / 60.0);
+        player_move(
+            &land.world,
+            &MoveVars::QUAKE,
+            &mut predicted,
+            &run,
+            1.0 / 60.0,
+        );
+        assert!(on_zone.origin.x > placed.origin.x + 1.0 && on_zone.on_ground);
+        assert_eq!(
+            (predicted.origin, predicted.velocity),
+            (on_zone.origin, on_zone.velocity)
+        );
+        // And the frame's `tend` after it changes nothing of that.
+        land.tend(&mut shown, placed.origin, 1.0 / 60.0);
+        assert_ne!(
+            land.world.point_contents(Hull::Player, placed.origin),
+            Contents::Solid
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review RV5, finding 3: a tile whose file cannot be read is left out of the world (a
+    /// wall where it lies, said once) and the world about the body is made of the rest;
+    /// it is not asked again every frame, and its neighbours are meshed.
+    #[test]
+    fn a_tile_that_cannot_be_read_is_left_out_and_the_world_made_of_the_rest() {
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        let (dir, mut land, mut shown) = rv5_strip("unread", 24);
+        // A world wider than what an arrival makes now (a quarter of `stream::ARRIVAL`).
+        land.stream.reach.collider = 1536.0;
+        // The tile at column 12 is damaged after the land was opened.
+        std::fs::write(dir.join("tiles/c12_r0.gmlt"), b"not a tile").unwrap();
+        let body = Vec3::new(11.0 * 256.0 + 128.0, 128.0, 40.0);
+        land.tend(&mut shown, body, 1.0 / 60.0);
+        let ok = |x: f32| {
+            land.world
+                .point_contents(Hull::Player, Vec3::new(x, 128.0, 40.0))
+        };
+        assert_ne!(ok(body.x), Contents::Solid);
+        assert_eq!(ok(12.0 * 256.0 + 128.0), Contents::Solid);
+        assert!(land.stream.failed_tiles().contains(&[12, 0]));
+        // Frames on: the world is not asked again and again, and the tile next to the
+        // damaged one is held.
+        let worlds = land.stream.counts.worlds;
+        for _ in 0..30 {
+            land.tend(&mut shown, body, 1.0 / 60.0);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(
+            land.stream.counts.worlds <= worlds + 1,
+            "{}",
+            land.stream.counts.worlds
+        );
+        assert!(shown.held.contains_key(&[11, 0]) && shown.held.contains_key(&[13, 0]));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A frame's record that says where the frame draws its coarsest step from, as
+    /// `Drawn::fine_to` does, and counts what one call of `tend` does.
+    #[derive(Default)]
+    struct Scoped {
+        held: HashMap<[i32; 2], bool>,
+        fine: Option<f64>,
+        coarsened: u32,
+        taken: u32,
+    }
+
+    impl stream::Shown for Scoped {
+        fn take_in(&mut self, mesh: TileMesh) {
+            self.held.insert(mesh.at, mesh.coarse);
+            self.taken += 1;
+        }
+        fn let_go(&mut self, at: [i32; 2]) {
+            self.held.remove(&at);
+        }
+        fn coarsen(&mut self, at: [i32; 2]) {
+            self.held.insert(at, true);
+            self.coarsened += 1;
+        }
+        fn fine_to(&self) -> Option<f64> {
+            self.fine
+        }
+    }
+
+    impl Scoped {
+        fn fine(&self) -> usize {
+            self.held.values().filter(|&&coarse| !coarse).count()
+        }
+    }
+
+    /// `tend` called for a body standing at `body` until nothing has come for a while;
+    /// the seconds it took.
+    fn rv5_settle(land: &mut Land, shown: &mut Scoped, body: Vec3) -> f32 {
+        let began = std::time::Instant::now();
+        let (mut quiet, mut last) = (0, (0, 0));
+        while quiet < 60 && began.elapsed().as_secs() < 60 {
+            land.tend(shown, body, 1.0 / 60.0);
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            let now = (shown.taken, shown.coarsened);
+            quiet = if now == last { quiet + 1 } else { 0 };
+            last = now;
+        }
+        began.elapsed().as_secs_f32() - 0.24
+    }
+
+    /// Review RV5, finding 1. `Reach::fine` follows `Drawn::fine_to`, which follows the
+    /// frame's height (no longer its zoom: a scope of 4 asked every tile within 6.5 km at
+    /// every step). A frame twice as high still holds twice as far; when it comes back, no
+    /// frame coarsens more than `COARSEN_A_FRAME` tiles, and the rest follow frame by
+    /// frame.
+    /// With `GM_RV5_LAND=<a land's directory>` and `GM_RV5_START=x,y` it runs on that land
+    /// at the client's own distances; without, on a square of 41 by 41 tiles of 256 units.
+    #[test]
+    fn a_frame_that_held_further_coarsens_a_few_tiles_a_frame_when_it_comes_back() {
+        let (dir, start, fine, far, made) = match std::env::var("GM_RV5_LAND") {
+            Ok(dir) => {
+                let at: Vec<f32> = std::env::var("GM_RV5_START")
+                    .expect("GM_RV5_START=x,y")
+                    .split(',')
+                    .map(|v| v.parse().unwrap())
+                    .collect();
+                let start = [at[0], at[1], 0.0, 0.0];
+                (
+                    std::path::PathBuf::from(dir),
+                    start,
+                    45_056.0,
+                    FAR * RING,
+                    false,
+                )
+            }
+            Err(_) => {
+                let tiles = (0..41 * 41)
+                    .map(|k| {
+                        let tile = Tile::from_fn([k % 41, k / 41], 256, 32, |_, _| 0).unwrap();
+                        (tile, TileData::default())
+                    })
+                    .collect();
+                let source = gm_land::Source {
+                    side: 256,
+                    spacing: 32,
+                    tiles,
+                    places:
+                        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"5248 5248 40\"\n}\n"
+                            .into(),
+                    ..Default::default()
+                };
+                let dir = std::env::temp_dir().join(format!("gm-rv5-scope-{}", std::process::id()));
+                let _ = std::fs::remove_dir_all(&dir);
+                source.write(&dir).unwrap();
+                // A sixteenth of the client's distances, as the tile is a 32nd of its side.
+                (dir, [5248.0, 5248.0, 0.0, 0.0], 1408.0, 9000.0, true)
+            }
+        };
+        let mut land = Land::open_ring(&dir, Some(start), fine, far).unwrap();
+        let body = Vec3::new(start[0], start[1], 0.0);
+        let mut shown = Scoped {
+            fine: Some(fine as f64),
+            ..Default::default()
+        };
+        for t in &land.mesh.take().unwrap().tiles {
+            shown.held.insert(t.at, t.coarse);
+        }
+        rv5_settle(&mut land, &mut shown, body);
+        let (held, unscoped) = (shown.held.len(), shown.fine());
+        // The frame is twice as high: its reach at every step twice as far.
+        let zoom = 2.0;
+        (shown.fine, shown.taken) = (Some(fine as f64 * zoom), 0);
+        let secs = rv5_settle(&mut land, &mut shown, body);
+        let (scoped, meshed) = (shown.fine(), shown.taken);
+        // It comes back: what one frame does, and then the rest.
+        (shown.fine, shown.coarsened) = (Some(fine as f64), 0);
+        land.tend(&mut shown, body, 1.0 / 60.0);
+        let in_one_frame = shown.coarsened;
+        rv5_settle(&mut land, &mut shown, body);
+        let back = shown.fine();
+        println!(
+            "rv5 scope: {held} tiles held, {unscoped} at every step unscoped; a frame {zoom:.0} times as high: {scoped} at every step, {meshed} meshed again in {secs:.1} s on the two threads; back: {in_one_frame} coarsened in one frame"
+        );
+        if made {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        assert!(scoped > unscoped && meshed > 0, "{scoped} {unscoped}");
+        // Coarsened frame by frame down to what is kept at every step (a tile keeps its
+        // steps two sides past where it came in, so a few more than at the start).
+        let kept = |at: [i32; 2]| {
+            let side = if made { 256.0 } else { 8192.0 };
+            let gap = stream::gap(at, side, body);
+            gap <= fine as f64 + 3.0 * side
+        };
+        let too_far = shown
+            .held
+            .iter()
+            .filter(|(at, coarse)| !**coarse && !kept(**at))
+            .count();
+        assert!(
+            in_one_frame <= 16 && back < scoped && too_far == 0,
+            "the frame that comes back coarsens {in_one_frame}, and {back} are held at every step after ({too_far} too far) for {unscoped}"
+        );
     }
 
     /// WORLD.md 8, the last ring: a tile past the detailed range of the start is meshed at

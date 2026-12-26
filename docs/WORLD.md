@@ -1980,6 +1980,22 @@ holding a step a tile is not drawn at (four steps of every tile was 65 MB of ver
 a tile's kinds for every tile held (17 MB of bytes for nine zones, read only within 512 m);
 the threads' results taken without a budget (a frame would pay for every tile at once).
 
+**Fixed forward after review RV5 (2026-12-26, package K8).** What is held at every step
+follows the frame's height, not its zoom: a scope of 4 asked every tile within 6.5 km at
+every step, and the frame it was let down coarsened 1,218 tiles at once. A frame coarsens
+16 tiles at most, the rest on the frames after, and a frame's copies go in one encoder and
+one submit with the frame. A mesh dropped while its tile is wanted and not held makes the
+next frame plan again (it waited for the body to move 256 units). The near ground's kinds
+have 128 slots, given in slot order: a land whose tile's side is under about 3,000 units
+can run out of them near the eye. The world about a body the zone places far off (an
+entry, a respawn, a return) is made where the placement is learnt, before the frame's
+ticks are predicted (`Land::hold_about`; it was made in the draw's half, a tick late, and
+not at all in a frame whose surface was not acquired), as section 4 says of an arrival. A
+tile whose file cannot be read is left out of the world, a wall where it lies, said once,
+and the world is made of the rest; a neighbour that cannot be read is as the land's edge
+to a tile meshed beside it (one damaged tile stopped every world from being made, with a
+warning every frame, and kept its eight neighbours from being meshed).
+
 **Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
 that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
 instances of the land: the client grows them from the kind of ground under each cell of
