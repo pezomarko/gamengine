@@ -1199,6 +1199,7 @@ impl App {
         match entered {
             Ok(online) => {
                 self.online = Some(online);
+                self.input.use_asked = None;
                 self.session.character = Some(ticket.token.payload.character);
                 // Remembered for a person; a command line that named it leaves no trace.
                 if self.returns_to_screens() {
@@ -2853,10 +2854,8 @@ impl App {
             if input.buttons & buttons::USE != 0
                 && let Some(cell) = gm_core::sim::bar_cell(input.use_slot)
             {
-                let m = &c.mover;
-                let staggered = m.statuses.staggered() || m.statuses.downed();
-                let why = gm_core::sim::item_refusal(m, cell, c.tick, staggered);
-                if why.is_some() || c.own_health >= c.sheet.derived.health {
+                let full = c.own_health >= c.sheet.derived.health;
+                if let Some(why) = Why::of(&c.mover, c.own_alive, full, cell, c.tick) {
                     let note = NotUsed {
                         at: Instant::now(),
                         why,
@@ -3029,6 +3028,7 @@ impl App {
                     rpg.item = Some(n);
                 }
             }
+            rpg.item = input.use_asked.take().or(rpg.item);
             if input.pressed(Style::Rpg, keys::Action::Sit) {
                 rpg.halt();
             }
@@ -3538,16 +3538,16 @@ impl App {
                 (camera, taller),
             );
         }
-        let free = e.flags & gm_net::snapshot::flags::RPG != 0;
+        let (look, free) = facing::other_look(o.client.as_ref(), &e, seen.at);
         let travel = o.client.as_ref().and_then(|c| c.travel(e.id, seen.at));
         let travel = travel.unwrap_or(e.vel);
         let facing = self
             .view
             .facings
             .entry(e.id)
-            .or_insert_with(|| Facing::first(e.yaw, travel, e.anim, free));
+            .or_insert_with(|| Facing::first(look, travel, e.anim, free));
         let stance = facing.stance(e.anim, travel, frame_dt);
-        let yaw = facing.turn(e.yaw, travel, stance, free, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
@@ -4366,9 +4366,7 @@ impl App {
             return camera;
         };
         let build = &c.sheet.build;
-        let locked = c.mover.lock_yaw.is_some();
-        let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, self.sim.yaw);
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish

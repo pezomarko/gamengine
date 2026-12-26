@@ -40,6 +40,101 @@ fn f_is_the_kit_in_every_mode() {
     }
 }
 
+#[test]
+fn use_asked_in_a_window_reaches_the_tick_and_no_key_does() {
+    let rpg = crate::rpg::RpgFrame::default();
+    for (gun, rpg) in [(false, None), (true, None), (false, Some(rpg))] {
+        let held = || {
+            let mut input = Input::default();
+            for key in [
+                KeyCode::KeyW,
+                KeyCode::KeyF,
+                KeyCode::KeyR,
+                KeyCode::KeyX,
+                KeyCode::Digit1,
+                KeyCode::Digit9,
+                KeyCode::Space,
+                KeyCode::ControlLeft,
+                KeyCode::ShiftLeft,
+            ] {
+                input.keys.insert(key);
+                input.just_pressed.insert(key);
+            }
+            input.mouse.extend([MouseButton::Left, MouseButton::Right]);
+            input
+        };
+        let sent = |input: &mut Input| {
+            let f = input.sim_input(0.0, 0.0, 0.0, Some(2), gun, rpg);
+            (f.buttons, f.use_slot, f.ability, f.forward, f.side)
+        };
+        let nothing = (0, 0, 0, 0.0, 0.0);
+        let mut input = held();
+        input.let_go();
+        assert_eq!(sent(&mut input), nothing);
+        for cell in 1..=gm_core::sim::BAR_CELLS as u8 {
+            let mut input = held();
+            input.use_asked = Some(cell);
+            input.let_go();
+            assert_eq!(sent(&mut input), (buttons::USE, cell, 0, 0.0, 0.0));
+            assert_eq!(sent(&mut input), nothing, "asked once, used once");
+        }
+    }
+}
+
+#[test]
+fn use_asked_in_a_fight_waits_for_the_blow_as_the_key_does() {
+    let mut rpg = crate::rpg::Rpg::new();
+    let mut input = Input {
+        use_asked: Some(3),
+        ..Input::default()
+    };
+    App::rpg_keys(&mut rpg, &mut input, &[]);
+    assert_eq!((rpg.item, input.use_asked), (None, Some(3)));
+    let body = crate::rpg::Body {
+        id: 7,
+        origin: glam::Vec3::ZERO,
+        frame: gm_core::vocab::ArchetypeFrame::Colossus,
+        crouched: false,
+        enemy: true,
+    };
+    rpg.keep_on(true);
+    rpg.target = Some(7);
+    rpg.ask(crate::rpg::Act::Primary);
+    assert!(rpg.fights());
+    App::rpg_keys(&mut rpg, &mut input, &[body]);
+    assert_eq!((rpg.item, input.use_asked), (Some(3), None));
+    App::rpg_keys(&mut rpg, &mut input, &[body]);
+    assert_eq!(rpg.item, Some(3), "it still waits for the blow");
+}
+
+#[test]
+fn every_use_that_begins_nothing_has_its_reason() {
+    use gm_core::sim::{ItemRefusal, Mover};
+    let mut ready = Mover::new(glam::Vec3::ZERO, 0.0);
+    ready.mv.on_ground = true;
+    ready.bar[1] = 3;
+    let why = |m: &Mover, alive, full| Why::of(m, alive, full, 1, 100);
+    assert_eq!(why(&ready, true, false), None);
+    assert_eq!(why(&ready, true, true), Some(Why::FullHealth));
+    assert_eq!(why(&ready, false, false), Some(Why::Dead));
+    let mut air = ready;
+    air.mv.on_ground = false;
+    assert_eq!(
+        why(&air, true, true),
+        Some(Why::Body(ItemRefusal::InTheAir))
+    );
+    let mut using = ready;
+    using.use_until = Some(120);
+    assert_eq!(
+        why(&using, true, false),
+        Some(Why::Body(ItemRefusal::Using))
+    );
+    assert_eq!(
+        Why::of(&ready, true, false, 0, 100),
+        Some(Why::Body(ItemRefusal::Empty))
+    );
+}
+
 /// MODES.md 12: Ctrl crouches in every mode; `X` keeps its part in each (the FPS
 /// mode's crouch beside Ctrl, the action mode's guard, nothing in the RPG mode); with
 /// Ctrl held, Space is a jump in the action mode even while the dash is ready.
@@ -171,45 +266,51 @@ fn a_kit_that_is_refused_says_what_is_in_the_way() {
     assert_eq!(kit_note_of(None), None);
     let mut said = std::collections::HashSet::new();
     for (why, stack, word, says) in [
-        (None, "kit", "at full health", "You are at full health."),
+        (Why::Dead, "kit", "dead", "Not while you are dead."),
         (
-            Some(Empty),
+            Why::FullHealth,
+            "kit",
+            "at full health",
+            "You are at full health.",
+        ),
+        (
+            Why::Body(Empty),
             "kit",
             "nothing to use",
             "You have no Bandage left.",
         ),
         (
-            Some(Empty),
+            Why::Body(Empty),
             "",
             "nothing to use",
             "Nothing is set on that key. Drag supplies onto the bar in your inventory.",
         ),
         (
-            Some(InTheAir),
+            Why::Body(InTheAir),
             "kit",
             "not in the air",
             "Not in the air. Land first, then use it.",
         ),
         (
-            Some(Moving),
+            Why::Body(Moving),
             "kit",
             "in a move",
             "Your hands are busy with a move. Use it when the move is over.",
         ),
         (
-            Some(Reloading),
+            Why::Body(Reloading),
             "kit",
             "reloading",
             "You are reloading. Use it when the gun is loaded.",
         ),
         (
-            Some(Using),
+            Why::Body(Using),
             "kit",
             "using one already",
             "You are using one already.",
         ),
         (
-            Some(Staggered),
+            Why::Body(Staggered),
             "kit",
             "staggered",
             "You are staggered. Use it when you stand firm again.",

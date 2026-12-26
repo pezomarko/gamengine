@@ -4243,3 +4243,103 @@ fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
         "{wrong} of {counted} own blows heard without their slash on the frame"
     );
 }
+
+fn off(a: f32, b: f32) -> f32 {
+    ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
+}
+
+#[test]
+fn the_own_classic_guard_let_go_stands_as_it_was_left_however_late_the_zone_is() {
+    use gm_core::sim::GuardState;
+    use gm_core::vocab::Mode;
+    let rate = TickRate::COMBAT;
+    let pack = test_content::pack(rate);
+    let world = BoxWorld::floor();
+    let (enemy, camera) = (90.0, 200.0);
+    let foe = EntityState {
+        pos: quant::quantize_pos3([0.0, 60.0, 24.0]),
+        ..record(TARGET_ID, 3, 0.0, anim::IDLE, 0)
+    };
+    for (preset, pose) in [("ironclad", anim::GUARD), ("blade", anim::PARRY)] {
+        for late in [1, 5, 20, 35] {
+            for target in [0, TARGET_ID] {
+                let build = gm_core::build::Build {
+                    mode: Mode::Rpg,
+                    ..pack.build(preset).unwrap().clone()
+                };
+                let sheet = gm_core::build::Sheet::new(build, &pack, 1);
+                let mut c = ClientState::new(OWN_ID, rate, sheet);
+                c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[foe]))
+                    .unwrap();
+                let mut drawn = Facing::placed(camera);
+                let mut guarded = Vec::new();
+                let mut tail = 0;
+                for i in 0..160 {
+                    let input = Input {
+                        yaw: camera,
+                        buttons: if i < 40 { buttons::GUARD } else { 0 },
+                        target,
+                        ..Input::default()
+                    };
+                    c.local_tick(&world, input);
+                    guarded.push(c.mover.guard != GuardState::None);
+                    c.own_anim = match i >= late && guarded[i - late] {
+                        true => pose,
+                        false => anim::IDLE,
+                    };
+                    let shown = own_anim_of(&c);
+                    let (look, free) = facing::own_look(&c.mover, Mode::Rpg, camera);
+                    let stance = drawn.stance(shown, Vec3::ZERO, rate.dt());
+                    let yaw = drawn.turn(look, Vec3::ZERO, stance, free, rate.dt());
+                    tail += u32::from(shown == pose && !guarded[i]);
+                    assert!(
+                        i < 10 || off(yaw, enemy) < 0.5,
+                        "{preset}, {late} ticks late, tick {i}: drawn at {yaw}"
+                    );
+                }
+                assert!(guarded[5] && !guarded[159]);
+                assert_eq!(tail, late as u32, "the pose outlives the guard");
+            }
+        }
+    }
+}
+
+#[test]
+fn anothers_classic_guard_let_go_stands_as_it_was_left_however_late_the_word_is() {
+    let rate = TickRate::COMBAT;
+    let world = BoxWorld::floor();
+    let (enemy, camera) = (90.0, 200.0);
+    for pose in [anim::GUARD, anim::PARRY] {
+        for gap in [1, 2, 6, 20] {
+            for (mode, stays) in [(flags::RPG, true), (0, false)] {
+                let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+                let told = |yaw: f32, stance: u8| EntityState {
+                    yaw: quant::yaw_to_wire(yaw),
+                    flags: flags::ALIVE | flags::ON_GROUND | mode,
+                    ..record(TARGET_ID, 3, 50.0, stance, 0)
+                };
+                let ticks = (1..=30).chain(30 + gap..80);
+                for tick in ticks {
+                    let body = match tick <= 30 {
+                        true => told(enemy, pose),
+                        false => told(camera, anim::IDLE),
+                    };
+                    c.on_snapshot(&world, &snapshot(&c, tick, Some(100), &[body]))
+                        .unwrap();
+                }
+                let mut drawn = Facing::placed(enemy);
+                let mut most = 0.0f32;
+                for step in 0..280 {
+                    let at = 5.0 + step as f64 * 0.25;
+                    let e = c.others_at(at)[0];
+                    let (look, free) = facing::other_look(Some(&c), &e, at);
+                    let dt = rate.dt() * 0.25;
+                    let stance = drawn.stance(e.anim, Vec3::ZERO, dt);
+                    let yaw = drawn.turn(look, Vec3::ZERO, stance, free, dt);
+                    most = most.max(off(yaw, enemy));
+                }
+                assert_eq!(most < 0.5, stays, "{pose}, {gap} ticks apart: {most}");
+            }
+        }
+    }
+}

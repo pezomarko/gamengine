@@ -15,7 +15,8 @@ are his men; a true Giant is ground to fight on, never a body to fight. Second r
 (`../COSMOLOGY.md` 4). Nemir unsays those three, and Gvozd's proof names the homeland's.
 His seventh, the same day (`../ENEMY.md`): the crown the Lame One holds came from the
 pope's hand, and the Traitor King's curse holds by the dark knowledge the pope gave him.
-No fight changed.
+No fight changed. His note on the current king (`../REALM.md` 3): Gvozd is the spring of
+1097, walked as a dream, and the crown is sent north unworn.
 
 ## How to read an entry
 
@@ -600,10 +601,10 @@ The six great dragons share a build, so that one is learned and five are recogni
 
 ### The Lame One
 `lame_one` · rank VII · the foot of the Pit's Mouth · **For** twelve · act IV: the crown
-- **Where and why.** The lord of the Pit has the crown the traitor took from the pope's hand: the Witness gave it to him. It was not the Witness's to give. The Pit's Mouth is the book's hardest descent, and what is brought up is that crown, for the king to wear to Gvozd.
+- **Where and why.** The lord of the Pit has the crown the traitor took from the pope's hand: the Witness gave it to him. It was not the Witness's to give. The Pit's Mouth is the book's hardest descent, and what is brought up is that crown, for the king to send north, unworn.
 - **The fight.** He is courteous, and everything he says is true. He says each blow before he makes it, in words, and the words are the sign: listen. He can take nothing that was not offered, so he offers. *First*: gifts on the ground, as his prince gave. *Second*: when one of you falls, he offers to stand that one up. Accept, and the fallen stands, and is his. *Third*: the crown itself, now, for one small thing later. Accept, and the fight is over, and the crown goes up with a debt on it. Refuse all three, and he fights in earnest: fire, wind and a stick, at a limp. **The Stick** (he says who → that one guards). **Fire** (he says where → leave it). **The Fall** (he says that he will show you how far it was → the ground goes; stand on the stair).
 - **Roles.** Holder: he strikes whom he names. Menders: let the fallen lie until it is over. Strikers: when he has finished speaking. The twelve agree before the stair to take nothing.
-- **Proves.** The crown is brought up, for everyone: the king wears it to Gvozd. What Zeron's ledger came to is remembered here.
+- **Proves.** The crown is brought up, for everyone: the king sends it north. What Zeron's ledger came to is remembered here.
 - **Drops.** 4 pieces. Standard `core/iron`, `frame/ash`, `catalyst/ember`, `gem/garnet`. Top `core/steel`, `frame/ironwood`, `catalyst/ember`, `gem/opal`. Coin 5.
 - **Stands again.** He was never down. He lets you leave, and he is there for the next twelve with the same offers.
 - **Says.** "I will strike the one nearest the stair. There. I said so." · "Everything I have, somebody gave me. That is the whole of my wickedness." · "You offered me nothing. Then I can take nothing. It is behind me."
@@ -699,12 +700,12 @@ five rooms · rank V each · the five churches, by day · **For** one or a few
 
 ### The battle at Gvozd
 an event · the King's Road and the mountain · **For** everyone sworn · once, on the calendar
-- **Where and why.** The foreign king's host crosses the river in the north, and Petar Svacic rides to meet it at the wooded mountain, as he did. The battle is lost and the king dies. Nothing a player does moves that. What a player decides is what is kept. The foreign host are soldiers and people, and none of them is in the bestiary.
+- **Where and why.** The spring of 1097, walked as the dream at the King's Grave (`../CAMPAIGN.md` 6). The foreign king's host crosses the river in the north, and Petar Svacic rides to meet it at the wooded mountain, as he did. The battle is lost and the king dies. Nothing a player does moves that. What a player decides is what is kept. The foreign host are soldiers and people, and none of them is in the bestiary.
 - **The muster.** At the Watch. What the server did rides with the king: the stones that speak, the dwarves' guns if the dwarves were paid, the Vila's archers if her test was passed, the crown if it was brought up. Each is seen in the line.
 - **The road.** Fog, for the last time. The Lame One walks beside the king for a mile and offers him the day. Everyone hears the king refuse.
 - **The mountain.** Three charges come up the slope (marked lanes, wide as the road → stand in the gaps the trees leave). Between charges: carry the wounded back, hold a standard up, keep the king's flank. Nobody is asked to kill a number of anything.
 - **The king falls.** At the third charge, wherever the players are.
-- **What is kept.** Each character chooses one thing to carry off the mountain, through the rout: the king's body, his banner, a wounded man of the host, or the crown, which goes north to the foreign king because that was the bargain's end. The choice is on the character's books for good, and Pomer afterwards is what the choices add up to.
+- **What is kept.** Each character chooses one thing to carry off the mountain, through the rout: the king's body, his banner, a wounded man of the host, or his last word, the name of the man the people should choose. The choice is on the character's books for good, and Pomer afterwards is what the choices add up to.
 - **Roles.** No holder, no mender, no striker. A line, and who stands next to whom.
 - **The eight bodies.** Six of the eight lines end here or beside it (QUESTS.md). The Soldier covers the man on his left (PM-B18). The Whelp keeps the standard up on his own spear (PM-B30). The Huntress finds a way down that horses cannot follow (PM-B24). The Thief reaches the king's ring before the strippers do (PM-B32). The Elder leaves her book to be copied before she rides (PM-B28). The Brute carries the gravestone up afterwards (PM-B22). None of it moves the end.
 - **Proves.** That the character was there. If enough are sworn the Knot holds, the homeland's strand in the people's own hands, and the next stone cut in the people's letters says so.

@@ -1310,6 +1310,7 @@ impl Zone {
                             bodies: &nearby,
                             team: p.team(),
                             party: p.party,
+                            camera_frames: false,
                         };
                         p.target = input.target;
                         step_mover(
@@ -1356,6 +1357,7 @@ impl Zone {
                         bodies: &nearby,
                         team: p.team(),
                         party: p.party,
+                        camera_frames: true,
                     };
                     p.target = input.target;
                     step_mover(

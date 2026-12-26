@@ -12,7 +12,9 @@ round (2026-12-25): four companions for hire are named, and nine people have a l
 for the quests added since; INDEX.md 11 has the list.
 2026-12-26, Josip's seventh instruction (`../ENEMY.md`): two more things everyone says, the
 four sacks and the pope; the bishop is the pope's man; the abbess's and the abbot's houses
-are of the people's rite; the cross-bearer in the fog is a Templar.
+are of the people's rite; the cross-bearer in the fog is a Templar. His note on the current
+king (`../REALM.md` 3): the king is Marko Kovacevic, and Petar Svacic is the king before
+him, dead at Gvozd; the fourth sack is 1052.
 
 ## How to read an entry
 
@@ -53,14 +55,14 @@ without shame.
 - "With our hands, at the Five Churches. I am not ashamed of it."
 
 **The four sacks.** Four times the pope sent his Templars to the Holy Land, and four times
-they sacked Pomer on the way. The fourth was this winter, and the city is still recovering.
+they sacked Pomer on the way. The fourth was in 1052, and the city is still recovering.
 Nobody softens what was done (`../ENEMY.md`).
 
 - "Four times the pope sent his Templars to the Holy Land. Pomer was on the road."
 - "They were not coming here. We were on their way. That was enough."
 - "They had dragons over the wall, and orcs in chains to dig under it."
 - "They killed. They raped the women. They took the children. Then they rode on."
-- "The fourth time was this winter. Look at the roofs. Count who is missing."
+- "The fourth time was forty-five years ago. Look at the wall. We are still not whole."
 
 **The pope.** He crowned the traitor. His church and his Templars are the enemy, and the
 people's priests pray in the people's tongue. That somebody holds the pope is said in a
@@ -70,24 +72,28 @@ lower voice.
 - "Our priests pray in our tongue, from our letters. The bishop prays in the pope's."
 - "Somebody holds the pope. The first that fell, they say. Nobody has seen him."
 
-**The king.** Petar Svacic, chosen by the kindreds in 1093. (Some books spell it Snacic.)
-Nobody in the world calls him the last of anything.
+**The king.** Marko Kovacevic (*Kovačević*), a blacksmith's son. The people chose him in
+1097, on the word of the king before him, because all Croats have royal blood
+(`../REALM.md` 3). That king was Petar Svacic, who died at Gvozd that spring. (Some books
+spell it Snacic.)
 
-- "Petar Svacic. The kindreds chose him. He is a soldier, and he is ours."
+- "Marko Kovacevic. A smith's son. We chose him ourselves, with one shout."
+- "Every Croat has royal blood. So we took the best of us."
+- "Petar Svacic died at Gvozd. He told us whom to choose, and then he rode."
 
 ## 1. Pomer: the king and the court
 
-### Petar Svacic (*Petar Svačić*) · the king
-- **Where.** The king's hall, and the wall at dusk. He wants every stone speaking before spring, and no pity.
-- **Gives.** No errands. One word at the end of each act to whoever has earned it, and his leave to ride.
-- **Secret.** He has read the charter. He knows the crown in the Pit is the traitor's price, and means to wear it once so that it is spent.
-- **Says.** "I was chosen. Nobody is born to this, whatever the bishop says." · "You swore to the people, not to me. Remember which, in the spring." · "Do not tell me it can be won. Tell me what can be kept."
+### Marko Kovacevic (*Marko Kovačević*) · the king
+- **Where.** The king's hall, and the wall at dusk. A blacksmith's son, chosen by the people in 1097 on the last king's word. He wants every stone speaking before spring, and no pity.
+- **Gives.** No errands. One word at the end of each act to whoever has earned it. A plan, to anybody who brings him a true count.
+- **Secret.** He has read the charter. He knows the crown in the Pit is the traitor's price, and means to send it north unworn, so that it is spent.
+- **Says.** "I was chosen. Nobody is born to this, whatever the bishop says." · "I forged my first sword at seven. It bent. The second did not." · "Tell me what we have, not what we lost. A plan is made of what we have." · "You swore to the people, not to me. So did I. Remember it in the spring."
 
 ### Branigoj · the ban, of the Mogorovici
 - **Where.** The hall, the muster ground. He wants a true count of who will ride, and hates counting.
 - **Gives.** The muster: the king's summons carried to each kindred, and the answers brought back as they were given.
 - **Secret.** He has been offered the banate under the foreign king, in writing. He has not burnt the letter.
-- **Says.** "A ban holds the land when the king is away. I am practising." · "Eleven kindreds will say yes. Ask me how many will come."
+- **Says.** "A ban holds the land when the king is away. I held it forty days, after Gvozd." · "Eleven kindreds said yes. Ask me how many came down the mountain."
 
 ### Domavit · the palace steward, of the Subici
 - **Where.** The counting room. He wants the hall fed until spring, and his kindred whole after it.
@@ -164,8 +170,8 @@ Each kindred has a hall in Pomer, or will. Five of them have a Hand among their 
 their heads do not all know it.
 
 ### Zelimir (*Želimir*) · head of the Svacici
-- **Where.** The king's own kindred's hall: few, proud, poor.
-- **Gives.** The king's kindred's line: small debts of honour, paid in person.
+- **Where.** The last king's kindred's hall: few, proud, poor, and in mourning.
+- **Gives.** The last king's kindred's line: small debts of honour, paid in person.
 - **Says.** "We gave the kingdom a king. It was all we had." · "Poor? We are owed by everybody. That is a kind of wealth."
 
 ### Hvalimir · head of the Subici, zupan of the Quarry Hills
@@ -278,7 +284,7 @@ their heads do not all know it.
 ## 4. Pomer: envoys and strangers
 
 ### Mihajlo · bishop, envoy of the foreign king
-- **Where.** A good house near the hall. He is waiting for the king to die, and is polite about it.
+- **Where.** A good house near the hall. He waited for one king to die, and is waiting again. He is polite about it.
 - **Gives.** Plain answers. His king has a paper with the traitor's seal on it, and means to keep the kingdom's laws.
 - **Says.** "I am in no hurry. That is the whole of my embassy." · "My king is a learned man. He will keep your laws. He has said so in writing." · "I did not write that paper. I only carried it back to where it was signed."
 
@@ -774,9 +780,9 @@ The other four of the seven are hired at the Tavern, for a day at a time (REALM.
 - **Says.** "I do not want to stand again. Find my name. It is in a book of prayers, in a margin." · "Twelve go in. They told us one would be kept. Each of us was sure it was another."
 
 ### Gilem · a Templar lost in the fog
-- **Where.** The King's Road, with a starving horse. A brother-knight of the pope's host, which sacked Pomer this winter on its way to the Holy Sepulchre. His column lost the road.
+- **Where.** The King's Road, with a starving horse. A brother-knight of the pope's host, which crossed the land last winter on its way to the Holy Sepulchre. His column lost the road, and has not found it since.
 - **Gives.** News of his column, and shame. He will pay for bread, which none of his fellows do.
-- **Says.** "They said you were heretics. I have seen your churches. They lied, and we did it." · "Which way is Jerusalem? No. Which way is anywhere?"
+- **Says.** "They said you were heretics. I have seen your churches. They lied to us." · "Which way is Jerusalem? No. Which way is anywhere?"
 
 ### Hrvatin · a man with one hand
 - **Where.** The roadside by the Watch. A farmer of the north road.
