@@ -436,7 +436,7 @@ fn minds(
         let ground =
             move |x: f32, y: f32| w.land().and_then(|l| l.ground_at(x, y)).map(|g| g.height);
         let mut grid = gm_ai::LandGrid::new(land.ground().side(), seeds, Box::new(ground))
-            .expect("a land's tiles are a grid's");
+            .expect("a land's tiles are a grid's: ZoneWorld::load_land refuses one that is not");
         if !world.road_kinds.is_empty() {
             let (w, kinds) = (Arc::clone(world), world.road_kinds.clone());
             grid = grid.with_roads(Box::new(move |x: f32, y: f32| {

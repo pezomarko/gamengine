@@ -1225,6 +1225,10 @@ bit.
   there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
   found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
   tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+- **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
+  review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
+  the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped
+  lands' tiles are 8,192 units.
 - **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
   renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
   all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).
