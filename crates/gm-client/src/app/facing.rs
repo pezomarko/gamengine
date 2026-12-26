@@ -76,6 +76,10 @@ pub(crate) struct Facing {
     sat: Option<f32>,
 }
 
+fn guards(anim: u8) -> bool {
+    matches!(anim, anim::GUARD | anim::PARRY)
+}
+
 /// The short way round from `from` to `to`, in degrees.
 fn between(from: f32, to: f32) -> f32 {
     (to - from + 180.0).rem_euclid(360.0) - 180.0
@@ -153,7 +157,7 @@ impl Facing {
             self.aside = 0.0;
             match way {
                 Some(way) => calm(between(self.yaw, way), dt),
-                None if anim::acts(anim) => quick(between(self.yaw, look), dt),
+                None if anim::acts(anim) || guards(anim) => quick(between(self.yaw, look), dt),
                 None => 0.0,
             }
         } else {
@@ -360,11 +364,6 @@ mod tests {
             90.0,
             0.1
         ));
-        assert!(near(
-            after(90.0, 180.0, still, anim::GUARD, true, 0.25),
-            90.0,
-            0.1
-        ));
         // Never drawn yet: the look, once.
         assert!(near(
             Facing::first(30.0, still, anim::IDLE, true).yaw,
@@ -386,6 +385,12 @@ mod tests {
             0.0,
             0.1
         ));
+        for guard in [anim::GUARD, anim::PARRY] {
+            for travel in [still, back] {
+                let turned = after(90.0, 180.0, travel, guard, true, 0.25);
+                assert!(near(turned, 180.0, 0.1), "{turned}");
+            }
+        }
         // A target-action's turn: the caller passes the mover's yaw and no freedom.
         assert!(near(
             after(90.0, 45.0, still, anim::IDLE, false, 0.25),

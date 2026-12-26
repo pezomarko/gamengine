@@ -1,14 +1,14 @@
 use glam::{Vec2, Vec3};
 
 use super::*;
-use crate::build::{Build, ContentPack};
+use crate::build::{Build, ContentPack, Sheet};
 use crate::collide::{Aabb, BoxWorld};
 use crate::geom::Capsule;
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::sim::test_content::{self, phase2_build};
 use crate::tick::TickRate;
 use crate::trace::Hull;
-use crate::vocab::{ArchetypeFrame, DamageType, EntityId, Status};
+use crate::vocab::{ArchetypeFrame, DamageType, EntityId, Mode, Status};
 
 const REST_Z: f32 = 24.0;
 const RATE: TickRate = TickRate::COMBAT;
@@ -661,6 +661,125 @@ fn parry_negates_staggers_and_ripostes() {
     ));
     run(&mut zone, &world, &[(a, input(0.0, 0.0, 0))], 30);
     assert_eq!(zone.player(a).unwrap().mover.guard, GuardState::None);
+}
+
+fn in_mode(pack: &ContentPack, name: &str, mode: Mode) -> Build {
+    Build {
+        mode,
+        ..pack.build(name).unwrap().clone()
+    }
+}
+
+fn struck_from_behind(guard: Build, picked: bool, driver: Driver) -> (i32, f32) {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let (from, at) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(50.0, 0.0, REST_Z));
+    let mut zone = zone_with(vec![(from, 0.0), (at, 0.0)]);
+    let a = zone.add_player_at(pack.build("blade").unwrap().clone(), 1, from, 0.0);
+    let b = zone.add_body(Sheet::new(guard, &pack, 2), at, 0.0, driver);
+    let hold = Input {
+        target: if picked { a } else { 0 },
+        ..input(0.0, 0.0, buttons::GUARD)
+    };
+    let mut step = |strike: u16| {
+        let swings = (a, input(0.0, 0.0, strike));
+        if driver == Driver::Mind {
+            zone.drive(b, hold);
+            tick(&mut zone, &world, &[swings], 0);
+        } else {
+            tick(&mut zone, &world, &[swings, (b, hold)], 0);
+        }
+    };
+    (0..3).for_each(|_| step(0));
+    (0..13).for_each(|_| step(buttons::PRIMARY));
+    let p = zone.player(b).unwrap();
+    assert_eq!(p.mover.guard, GuardState::Block);
+    (p.max_health() - p.health, p.mover.yaw.rem_euclid(360.0))
+}
+
+#[test]
+fn a_classic_guard_turns_to_the_enemy_and_not_to_the_camera() {
+    let pack = test_content::pack(RATE);
+    let ironclad = |mode| in_mode(&pack, "ironclad", mode);
+    let (by_client, by_mind) = (Driver::Client, Driver::Mind);
+    for picked in [true, false] {
+        let (taken, yaw) = struck_from_behind(ironclad(Mode::Rpg), picked, by_client);
+        assert_eq!(taken, 1, "picked {picked}");
+        assert!((yaw - 180.0).abs() < 0.1, "picked {picked}: {yaw}");
+        let (taken, yaw) = struck_from_behind(ironclad(Mode::Action), picked, by_client);
+        assert_eq!((taken, yaw), (6, 0.0), "Action, picked {picked}");
+        let (taken, yaw) = struck_from_behind(ironclad(Mode::Rpg), picked, by_mind);
+        assert_eq!((taken, yaw), (6, 0.0), "a mind, picked {picked}");
+    }
+}
+
+#[test]
+fn a_classic_parry_turns_to_the_enemy_and_an_action_one_does_not() {
+    for (mode, parries) in [(Mode::Rpg, true), (Mode::Action, false)] {
+        let pack = test_content::pack(RATE);
+        let world = BoxWorld::floor();
+        let (from, stands) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(50.0, 0.0, REST_Z));
+        let mut zone = zone_with(vec![(from, 0.0), (stands, 0.0)]);
+        let a = zone.add_player_at(pack.build("blade").unwrap().clone(), 1, from, 0.0);
+        let b = zone.add_player_at(in_mode(&pack, "blade", mode), 2, stands, 0.0);
+        let still = input(0.0, 0.0, 0);
+        let strike = input(0.0, 0.0, buttons::PRIMARY);
+        let parry = at(a, input(0.0, 0.0, buttons::GUARD));
+        tick(&mut zone, &world, &[(a, strike), (b, at(a, still))], 0);
+        run(&mut zone, &world, &[(a, still), (b, at(a, still))], 2);
+        tick(&mut zone, &world, &[(a, still), (b, parry)], 0);
+        run(&mut zone, &world, &[(a, still), (b, at(a, still))], 12);
+        let parried = zone
+            .events
+            .iter()
+            .any(|e| matches!(e, ZoneEvent::Parried { defender, .. } if *defender == b));
+        assert_eq!(parried, parries, "{mode:?}");
+        run(&mut zone, &world, &[(a, still), (b, at(a, still))], 60);
+        let p = zone.player(b).unwrap();
+        assert_eq!(p.mover.guard, GuardState::None);
+        assert_eq!((p.mover.yaw, p.mover.lock_yaw), (0.0, None), "{mode:?}");
+    }
+}
+
+#[test]
+fn whom_a_classic_guard_turns_to() {
+    let pack = test_content::pack(RATE);
+    let floor = BoxWorld::floor();
+    let mut walled = BoxWorld::floor();
+    walled.push(
+        Vec3::new(-60.0, -200.0, 0.0),
+        Vec3::new(-50.0, 200.0, 200.0),
+    );
+    let (me_at, behind) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(-200.0, 0.0, REST_Z));
+    let (aside, mate_at) = (Vec3::new(0.0, 300.0, REST_Z), Vec3::new(0.0, -36.0, REST_Z));
+    let guards = |world: &BoxWorld, foes: &[Vec3], pick: Option<usize>| {
+        let mut zone = zone_with(vec![(me_at, 45.0); 4]);
+        let mut add = |team, at| {
+            let build = in_mode(&pack, "ironclad", Mode::Rpg);
+            zone.add_player_at(build, team, at, 45.0)
+        };
+        let me = add(1, me_at);
+        let mut others = vec![add(1, mate_at)];
+        others.extend(foes.iter().map(|&at| add(2, at)));
+        let picked = pick.map_or(0, |i| others[i]);
+        let hold = at(picked, input(45.0, 0.0, buttons::GUARD));
+        run(&mut zone, world, &[(me, hold)], 5);
+        assert_eq!(zone.player(me).unwrap().mover.guard, GuardState::Block);
+        zone.player(me).unwrap().mover.yaw.rem_euclid(360.0).round()
+    };
+    let foes = [behind, aside];
+    assert_eq!(guards(&floor, &foes, Some(2)), 90.0, "the one picked");
+    assert_eq!(guards(&floor, &foes, Some(1)), 180.0, "the one picked");
+    assert_eq!(guards(&floor, &foes, None), 180.0, "the nearest");
+    assert_eq!(guards(&floor, &foes, Some(0)), 180.0, "no friend");
+    assert_eq!(guards(&walled, &foes, Some(1)), 90.0, "one it sees");
+    assert_eq!(guards(&walled, &[behind], None), 45.0, "nobody: the view");
+    for deg in 0..360 {
+        let way = (deg as f32).to_radians();
+        let foe = me_at + Vec3::new(way.cos(), way.sin(), 0.0) * 70.0;
+        let faces = guards(&floor, &[foe], Some(1)) % 360.0;
+        assert_eq!(faces, deg as f32, "a foe at {deg} degrees");
+    }
 }
 
 /// The ironclad with the stomp as its second move (BODIES.md 3.6: the staff's, and a

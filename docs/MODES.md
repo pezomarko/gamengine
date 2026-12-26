@@ -352,6 +352,25 @@ beside a target to the left or right (the director's bug). Now a target in sight
 to and led at, at any distance; only an aimed area still asks for its own range to be put
 under the target, else it goes where the body faces.
 
+**The guard faces an enemy** (2026-12-26; a new player held Ctrl at the Sparring Master, who
+walks round his pupil, and read "Face him" at every blow). While a block is held, and from a
+parry's press to the end of its recovery, a player's body in this mode is turned, tick by tick:
+
+1. to the enemy that is picked, when he is in sight or within 128 units (a body that near is
+   always sent, PROTOCOL.md 5, and a companion who steps between must not turn the guard away);
+2. with none picked, or a friend, to the nearest enemy in sight;
+3. with no enemy in sight the camera's way, as an action without a target goes.
+
+The arc of the block and of the parry is measured from there, and everybody sees the body turned
+so. Let go, the body stands as it was left (10.3). The zone and the client's prediction do the
+same (`guard_faces_enemy` in `step_mover`), and only the facing changes: the keys still walk about
+the camera. A taunt's hold comes before it. A mind's frames carry the body's own aim and not a
+camera's, so companions and creatures guard as their minds turn them (`Company::camera_frames`),
+and in the action mode the guard is the player's to aim. Until then the frame's yaw, the camera's,
+was the guard's, while the body was drawn as it was left. Rejected: the way the body is drawn (the
+zone does not know it, and an enemy walks round it); picking the nearest at the press (the next
+key would act on somebody the player never picked).
+
 ### 5.4 On the wire
 
 `InputFrame` grows for every mode (bits are cheap in the ledger, PROTOCOL.md 4): `target:
@@ -684,8 +703,8 @@ Built as section 5 says, with these readings:
   2026-12-24, by itself steeper before a wall: 14.5), the pointer is free, the
   secondary button held turns it; the frames carry the camera's yaw and a level pitch,
   the body faces where it goes (LOOK.md 13.9), or its target while a target-action's
-  turn holds it, and **between actions it stands as it was left**: facing the way it last
-  walked, or the target it last turned to, while the camera orbits (the director,
+  turn holds it, or whom it guards against (5.3), and **between actions it stands as it was
+  left**: facing the way it last walked, or the target it last turned to, while the camera orbits (the director,
   2026-10-08 midday: "char should face direction it last stopped at, or was left at";
   it was drawn at the camera's yaw, swinging round with every drag of the orbit). An
   action without a target fires the camera's way, so the body turns to it for the
