@@ -152,6 +152,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             // What the land wears (CONTENT.md 16) against the world's tiles and the lands'
             // palettes beside the content.
             check_wear(&dir)?;
+            check_cover(&dir)?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(
@@ -349,6 +350,67 @@ fn check_wear(dir: &Path) -> Result<()> {
         "content: {FILE}: the tiles a land wears, of its array's {}: {}",
         gm_content::wear::MAX_TILES,
         counts.join(", ")
+    );
+    Ok(())
+}
+
+/// `cover.toml` in the content directory `dir` (CONTENT.md 17), held to the paints of
+/// every land's palette (`../land/*/palette.csv`) and to the pack's detail models
+/// (`../scenery/scenery.toml`). A content directory without the table passes.
+fn check_cover(dir: &Path) -> Result<()> {
+    use gm_content::cover::{FILE, Table};
+    let path = dir.join(FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let table = Table::parse(&text).map_err(|e| anyhow!("{e}"))?;
+    let assets = dir.parent().unwrap_or(Path::new("."));
+    let mut paints = std::collections::BTreeSet::new();
+    let lands = assets.join("land");
+    for entry in
+        std::fs::read_dir(&lands).with_context(|| format!("reading {}", lands.display()))?
+    {
+        if let Ok(text) = std::fs::read_to_string(entry?.path().join("palette.csv")) {
+            paints.extend(
+                text.lines()
+                    .skip(1)
+                    .filter_map(|l| l.split(',').next())
+                    .map(|k| k.trim().to_string()),
+            );
+        }
+    }
+    let scenery_path = assets.join("scenery/scenery.toml");
+    let scenery: toml::Table = std::fs::read_to_string(&scenery_path)
+        .with_context(|| format!("reading {}", scenery_path.display()))?
+        .parse()
+        .with_context(|| format!("reading {}", scenery_path.display()))?;
+    let detail = |key: &str| {
+        scenery
+            .get(key)
+            .and_then(|m| m.get("tier"))
+            .and_then(|t| t.as_str())
+            == Some("detail")
+    };
+    let bad = table.problems(|k| paints.contains(k), detail);
+    if !bad.is_empty() {
+        bail!(
+            "{}: {} problems:\n  {}",
+            path.display(),
+            bad.len(),
+            bad.join("\n  ")
+        );
+    }
+    println!(
+        "content: {FILE}: {} grounds grow {} detail models of the pack, every kind a paint of the lands' palettes ({})",
+        table.ground.len(),
+        table.models.len(),
+        if table.on {
+            "on"
+        } else {
+            "off: the land strews them"
+        }
     );
     Ok(())
 }

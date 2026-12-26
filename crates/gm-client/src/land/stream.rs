@@ -156,6 +156,8 @@ pub trait Shown {
     fn coarsen(&mut self, at: [i32; 2]);
     /// Where the frame draws its coarsest step from, units, once a frame has been drawn.
     fn fine_to(&self) -> Option<f64>;
+    /// The ground cover grown round the eye this frame (`cover`).
+    fn grown(&mut self, _runs: Vec<super::cover::Grown>) {}
 }
 
 /// What the start took, milliseconds.

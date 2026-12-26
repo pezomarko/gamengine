@@ -130,6 +130,10 @@ pub struct Options {
     /// `--no-scenery`: the map's props are not drawn (LOOK.md 16): what they cost is
     /// measured by difference.
     pub no_scenery: bool,
+    /// `--grown-cover`: on land the client grows the ground cover round the eye
+    /// (CONTENT.md 17) whatever the content's switch says, and the land's own instances
+    /// of those models are not drawn.
+    pub grown_cover: bool,
     /// `--texture-format auto|bc1|etc2|rgba` (MODELS.md 8): the atlas path, forced.
     pub texture_format: crate::render::TextureChoice,
     pub width: u32,
@@ -251,7 +255,7 @@ pub struct Options {
 }
 
 const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]] [--headless --walk FILE]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N] [--maps-dir DIR] [--lands-dir DIR]] \
-[--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
+[--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--grown-cover] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
@@ -303,6 +307,7 @@ impl Default for Options {
             headless: false,
             software: false,
             no_scenery: false,
+            grown_cover: false,
             texture_format: Default::default(),
             width: 1280,
             height: 720,
@@ -459,6 +464,7 @@ fn parse_args() -> Result<Options, String> {
             "--headless" => o.headless = true,
             "--software" => o.software = true,
             "--no-scenery" => o.no_scenery = true,
+            "--grown-cover" => o.grown_cover = true,
             "--texture-format" => {
                 let v = value("--texture-format")?;
                 o.texture_format = crate::render::TextureChoice::parse(&v).ok_or_else(|| {

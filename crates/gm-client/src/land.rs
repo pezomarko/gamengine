@@ -45,6 +45,7 @@ use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
 use crate::world::WorldMesh;
 
+pub mod cover;
 pub mod stream;
 mod trees;
 mod water;
@@ -633,6 +634,9 @@ pub struct Mesh {
     bands: Option<trees::Bands>,
     /// What the land wears (CONTENT.md 16).
     wears: wear::Wears,
+    /// The models the client grows round the eye (`cover`), none where it grows none:
+    /// the land's own instances of them are not drawn.
+    cover: Vec<String>,
 }
 
 /// What opening a land came to, for whoever measures it.
@@ -667,6 +671,10 @@ pub struct Land {
     pub opened: Opened,
     /// Its tiles coming and going about the eye (`tend`).
     pub stream: stream::Stream,
+    /// The keys of its palette's paints, in their order.
+    palette: Vec<String>,
+    /// The ground cover it grows round the eye, where it grows any (CONTENT.md 17).
+    pub cover: Option<cover::Cover>,
 }
 
 impl Land {
@@ -699,6 +707,9 @@ impl Land {
             self.world = world;
         }
         self.opened.tiles = self.stream.held().0;
+        if let Some(cover) = &mut self.cover {
+            shown.grown(cover.grow(&self.world, body));
+        }
     }
 
     /// The land of `land` (the directory `dir`, its manifest read) about where the body
@@ -772,7 +783,15 @@ impl Land {
                 wears.layers = layers;
                 wears
             },
+            cover: Vec::new(),
         };
+        let palette = making
+            .land
+            .manifest
+            .palette
+            .iter()
+            .map(|p| p.key.clone())
+            .collect();
         mesh.tiles.sort_by_key(|m| (m.at[1], m.at[0]));
         let opened = Opened {
             tiles: mesh.tiles.len(),
@@ -811,6 +830,8 @@ impl Land {
             mesh: Some(mesh),
             opened,
             stream,
+            palette,
+            cover: None,
         })
     }
 
@@ -907,6 +928,14 @@ impl Land {
                 crown,
                 heights,
             });
+            // The ground cover grown round the eye (CONTENT.md 17): where the content's
+            // switch or `--grown-cover` says, and the pack's scenery is drawn.
+            let table = cover::table();
+            if mesh.pack.is_some() && (table.on || opts.grown_cover) {
+                let grower = cover::Cover::new(table, &land.palette);
+                mesh.cover.clone_from(&grower.keys);
+                land.cover = Some(grower);
+            }
         }
     }
 
@@ -918,7 +947,7 @@ impl Land {
         let (held, fine) = drawn.held();
         let c = &self.stream.counts;
         format!(
-            "bench: land held={held} held_fine={fine} world_tiles={} taken={} let_go={} coarsened={} worlds={} arrivals={} longest_take_ms={:.1} tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={}",
+            "bench: land held={held} held_fine={fine} world_tiles={} taken={} let_go={} coarsened={} worlds={} arrivals={} longest_take_ms={:.1} tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={} grown_held={} grown_drawn={}",
             self.world.ground().tiles().len(),
             c.taken,
             c.let_go,
@@ -951,7 +980,9 @@ impl Land {
             bands.0,
             bands.1,
             s.triangles,
-            s.draws
+            s.draws,
+            self.cover.as_ref().map_or(0, |c| c.held),
+            s.grown
         )
     }
 
@@ -1962,6 +1993,8 @@ pub struct Seen {
     pub trees: [u32; 2],
     pub trees_looked_at: u32,
     pub tree_draws: u32,
+    /// The things of the ground cover grown round the eye that were drawn.
+    pub grown: u32,
     pub triangles: u32,
     pub draws: u32,
 }
@@ -2008,6 +2041,9 @@ pub struct Drawn {
     solid_draws: Vec<(u32, u32, u32)>,
     /// The trees, where the land has any and the pack their models.
     trees: Option<trees::Trees>,
+    /// The ground cover's models, where the client grows it, and this frame's things.
+    cover: Option<trees::Trees>,
+    grown: Vec<cover::Grown>,
     pub seen: Seen,
 }
 
@@ -2021,6 +2057,10 @@ pub struct OnGpu<'a> {
 impl stream::Shown for OnGpu<'_> {
     fn take_in(&mut self, mesh: TileMesh) {
         self.drawn.take_in(self.gpu, mesh);
+    }
+
+    fn grown(&mut self, runs: Vec<cover::Grown>) {
+        self.drawn.grown = runs;
     }
 
     fn let_go(&mut self, at: [i32; 2]) {
@@ -2619,7 +2659,7 @@ impl Drawn {
 
         // The trees: the models of the land's list from the pack, where the land lists
         // any (its tiles come and go).
-        let trees = match &mesh.pack {
+        let mut trees = match &mesh.pack {
             Some(pack) if !mesh.models.is_empty() => Some(trees::Trees::new(
                 gpu,
                 color_format,
@@ -2629,6 +2669,25 @@ impl Drawn {
                 pack,
                 mesh.bands.unwrap_or(trees::Bands::of(cpu)),
             )),
+            _ => None,
+        };
+        // The ground cover the client grows, from the same pack, its land's instances of
+        // the same models not drawn (CONTENT.md 17).
+        let cover = match &mesh.pack {
+            Some(pack) if !mesh.cover.is_empty() => {
+                if let Some(trees) = &mut trees {
+                    trees.hide(&mesh.cover);
+                }
+                Some(trees::Trees::new(
+                    gpu,
+                    color_format,
+                    &shader,
+                    &block_layout,
+                    &mesh.cover,
+                    pack,
+                    mesh.bands.unwrap_or(trees::Bands::of(cpu)),
+                ))
+            }
             _ => None,
         };
 
@@ -2692,6 +2751,8 @@ impl Drawn {
             ground_draws: Vec::new(),
             solid_draws: Vec::new(),
             trees,
+            cover,
+            grown: Vec::new(),
             seen: Seen::default(),
         };
         // A tile's vertices are let go as soon as they are on their way to the GPU, and the
@@ -3037,6 +3098,16 @@ impl Drawn {
         self.ground_draws
             .sort_by_key(|&(k, past, step)| (past, step, k));
         seen.draws = seen.tiles + self.solid_draws.len() as u32 + 1;
+        if let Some(cover) = &mut self.cover {
+            cover.begin();
+            for run in &self.grown {
+                cover.take_grown(run, anchor, &planes);
+            }
+            cover.finish(gpu);
+            seen.grown = cover.seen.models;
+            seen.triangles += cover.seen.triangles;
+            seen.draws += cover.seen.draws;
+        }
         if let Some(trees) = &mut self.trees {
             trees.finish(gpu);
             seen.trees = [trees.seen.models, trees.seen.crowns];
@@ -3140,6 +3211,9 @@ impl Drawn {
         }
         if let Some(trees) = &self.trees {
             trees.draw(pass, &self.bind);
+        }
+        if let Some(cover) = &self.cover {
+            cover.draw(pass, &self.bind);
         }
     }
 

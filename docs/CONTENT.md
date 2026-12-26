@@ -2765,3 +2765,18 @@ table only the native land reads; it moves there with the land's browser build);
 the land's files (one table serves the pair and the valley, whose palettes share their keys);
 a wear read from the palettes' `tile when dressed` column (prose for people; some rows name
 two tiles).
+
+## 17. The ground cover a client grows (2026-12-26, the client track, K8)
+
+`assets/content/cover.toml` says what grows on a kind of ground round the eye (WORLD.md 8,
+"Ground cover grown round the eye"): the models it grows (the pack's detail scenery, each
+with its scale's range), and for each kind its models' shares of the count, its things a
+square metre at the feet (to `feet_m`, 8 m), at `mid_m` (30 m) and where it is gone. The
+values are the designer's (G5, "Ground cover grown round the eye: what grows where", kept
+outside the repository); the scales are the land's strewn rules' of that day. Read by
+gm-content (`cover`), encoded at build time by gm-client's build script as the wear table
+is, and held by `gm-tools content check` to the lands' palettes and to the pack's scenery
+(a model of tier `detail`). `on` is the switch: false while the land strews the same models
+(the generator's commit takes them out of its rules; then it turns true). Rocks, haystacks,
+vine rows and reeds at a bank stay placed by the land. Rejected: the table in the bundle's
+manifest (as for the wear table, the native land alone reads it).
