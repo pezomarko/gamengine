@@ -189,7 +189,7 @@ enum Job {
 
 enum Done {
     Mesh([i32; 2], Level, Result<TileMesh, String>),
-    World(Vec<[i32; 2]>, Result<LandWorld, String>),
+    World(Vec<[i32; 2]>, Result<Made, String>),
 }
 
 /// The jobs not begun, the first first, and whether the threads are to end.
@@ -244,13 +244,19 @@ impl Raw {
         Ok(Some(tile))
     }
 
-    /// The tile at `at` and those of its eight neighbours the land lists.
+    /// The tile at `at` and those of its eight neighbours the land lists and that can be
+    /// read (a neighbour that cannot is as the land's edge: review RV5, finding 3, it kept
+    /// the tile from ever being meshed; its own failure is said where it is asked).
     fn around(&self, making: &Making, at: [i32; 2]) -> Result<Vec<RawTile>, String> {
         let mut out = Vec::with_capacity(9);
         for dy in -1..=1 {
             for dx in -1..=1 {
-                if let Some(t) = self.get(making, [at[0] + dx, at[1] + dy])? {
-                    out.push(t);
+                let next = [at[0] + dx, at[1] + dy];
+                match self.get(making, next) {
+                    Ok(Some(t)) => out.push(t),
+                    Ok(None) => {}
+                    Err(e) if next == at => return Err(e),
+                    Err(_) => {}
                 }
             }
         }
@@ -258,16 +264,29 @@ impl Raw {
     }
 }
 
-/// The world a body walks on, of the tiles `window` (each read through `get`), the
-/// land's pieces, zones, water and places, told every tile the land lists.
+/// A world made, and the tiles of its window that could not be read (each left out: a
+/// wall at its side, as a tile not held is).
+type Made = (LandWorld, Vec<([i32; 2], String)>);
+
+/// The world a body walks on, of the tiles `window` (each read through `get`; one that
+/// cannot be read is left out, review RV5, finding 3), the land's pieces, zones, water and
+/// places, told every tile the land lists.
 fn world_of(
     making: &Making,
     window: &[[i32; 2]],
     get: impl Fn([i32; 2]) -> Result<Option<RawTile>, String>,
-) -> Result<LandWorld, String> {
+) -> Result<Made, String> {
     let mut tiles = Vec::with_capacity(window.len());
+    let mut unread = Vec::new();
     for &at in window {
-        if let Some(t) = get(at)? {
+        let t = match get(at) {
+            Ok(t) => t,
+            Err(e) => {
+                unread.push((at, e));
+                None
+            }
+        };
+        if let Some(t) = t {
             // The world keeps a tile's ground, its solids and its kinds.
             let data = TileData {
                 solids: t.1.solids.clone(),
@@ -285,7 +304,7 @@ fn world_of(
         waters: manifest.waters.clone(),
         places: making.places.clone(),
     })
-    .map(|w| w.with_listed(making.listed.iter().copied()))
+    .map(|w| (w.with_listed(making.listed.iter().copied()), unread))
     .map_err(|e| format!("the land {}: {e}", making.name))
 }
 
@@ -429,8 +448,19 @@ impl Stream {
         let began = web_time::Instant::now();
         let window = within(&self.making, body, self.reach.collider + self.reach.margin);
         let making = &self.making;
-        let read = read_all(making, &window)?;
-        let world = world_of(making, &window, |at| Ok(read.get(&at).cloned()))?;
+        // Read on every thread; where one tile fails, each is read again alone, and the
+        // one that cannot be is left out (review RV5, finding 3).
+        let read = read_all(making, &window).unwrap_or_default();
+        let (world, unread) = world_of(making, &window, |at| match read.get(&at) {
+            Some(t) => Ok(Some(t.clone())),
+            None if making.lists(at) => making
+                .land
+                .tile(at)
+                .map(|r| Some(Arc::new((r.tile, r.data))))
+                .map_err(|e| format!("the land {}: {e}", making.name)),
+            None => Ok(None),
+        })?;
+        self.unread(unread);
         self.world_holds = window;
         self.world_asked = false;
         self.counts.worlds += 1;
@@ -611,8 +641,9 @@ impl Stream {
                     self.asked.remove(&at);
                     self.failed.insert(at);
                 }
-                Done::World(window, Ok(w)) => {
+                Done::World(window, Ok((w, unread))) => {
                     self.world_asked = false;
+                    self.unread(unread);
                     let has = |at: &[i32; 2]| {
                         window
                             .binary_search_by_key(&(at[1], at[0]), |h| (h[1], h[0]))
@@ -636,6 +667,21 @@ impl Stream {
             self.counts.longest_ms = self.counts.longest_ms.max(spent);
         }
         world
+    }
+
+    /// The tiles that could not be read (left out of the world, not meshed).
+    #[cfg(test)]
+    pub fn failed_tiles(&self) -> &std::collections::HashSet<[i32; 2]> {
+        &self.failed
+    }
+
+    /// Tiles a world was made without, said once each; not asked to be meshed again.
+    fn unread(&mut self, unread: Vec<([i32; 2], String)>) {
+        for (at, e) in unread {
+            if self.failed.insert(at) {
+                log::warn!("{e}; the tile {at:?} is left out, a wall where it lies");
+            }
+        }
     }
 
     /// The world about `body` made now, on this thread, where the world held does not hold

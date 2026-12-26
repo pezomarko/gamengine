@@ -4807,6 +4807,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Review RV5, finding 3: a tile whose file cannot be read is left out of the world (a
+    /// wall where it lies, said once) and the world about the body is made of the rest;
+    /// it is not asked again every frame, and its neighbours are meshed.
+    #[test]
+    fn a_tile_that_cannot_be_read_is_left_out_and_the_world_made_of_the_rest() {
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        let (dir, mut land, mut shown) = rv5_strip("unread", 24);
+        // A world wider than what an arrival makes now (a quarter of `stream::ARRIVAL`).
+        land.stream.reach.collider = 1536.0;
+        // The tile at column 12 is damaged after the land was opened.
+        std::fs::write(dir.join("tiles/c12_r0.gmlt"), b"not a tile").unwrap();
+        let body = Vec3::new(11.0 * 256.0 + 128.0, 128.0, 40.0);
+        land.tend(&mut shown, body, 1.0 / 60.0);
+        let ok = |x: f32| {
+            land.world
+                .point_contents(Hull::Player, Vec3::new(x, 128.0, 40.0))
+        };
+        assert_ne!(ok(body.x), Contents::Solid);
+        assert_eq!(ok(12.0 * 256.0 + 128.0), Contents::Solid);
+        assert!(land.stream.failed_tiles().contains(&[12, 0]));
+        // Frames on: the world is not asked again and again, and the tile next to the
+        // damaged one is held.
+        let worlds = land.stream.counts.worlds;
+        for _ in 0..30 {
+            land.tend(&mut shown, body, 1.0 / 60.0);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(
+            land.stream.counts.worlds <= worlds + 1,
+            "{}",
+            land.stream.counts.worlds
+        );
+        assert!(shown.held.contains_key(&[11, 0]) && shown.held.contains_key(&[13, 0]));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A frame's record that says where the frame draws its coarsest step from, as
     /// `Drawn::fine_to` does, and counts what one call of `tend` does.
     #[derive(Default)]
