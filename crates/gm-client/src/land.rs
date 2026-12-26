@@ -3780,4 +3780,75 @@ mod tests {
             [(0, tile.solid_indices.len() as u32)]
         );
     }
+    /// The solids wear their colours' tiles in the world's own metres (WORLD.md 8): a
+    /// wall's picture runs along it a repeat every so many metres and up it, a roof's along
+    /// its eaves and up its slope; a face's axes are level across it and up it.
+    #[test]
+    fn a_solids_faces_wear_their_tiles_in_the_worlds_metres() {
+        // Across a wall facing east is north and up is up; up a roof is up its slope; a
+        // level face's up is north.
+        let (across, up) = face_axes([1.0, 0.0, 0.0]);
+        assert!((across - DVec3::Y).length() < 1e-9 && (up - DVec3::Z).length() < 1e-9);
+        let (across, up) = face_axes([0.6, 0.0, 0.8]);
+        assert!((across - DVec3::Y).length() < 1e-9);
+        assert!(up.z > 0.0 && up.x < 0.0 && (up.length() - 1.0).abs() < 1e-9);
+        let (across, up) = face_axes([0.0, 0.0, 1.0]);
+        assert!((across - DVec3::X).length() < 1e-9 && (up - DVec3::Y).length() < 1e-9);
+        // A pack that has the house's tiles: its walls wear plaster at 8 m, its roof tiles
+        // at 6 m (the committed table's rows for bo_wall and bo_roof).
+        let entry = |name: &str, span| gm_model::worldpack::Entry {
+            name: name.into(),
+            span,
+            average: [128, 128, 128],
+            files: [gm_model::worldpack::FileRef::default(); 4],
+        };
+        let pack = gm_model::worldpack::Pack {
+            tiles: vec![entry("plaster_warm", 256), entry("roof_tile", 192)],
+            aliases: Vec::new(),
+        };
+        crate::art::set_pack(Some(&pack.encode()));
+        let (dir, land) = small_land("worn");
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::art::set_pack(None);
+        let mesh = land.mesh.as_ref().unwrap();
+        let house = &mesh.tiles[0].solids;
+        // Its first face is a wall of four corners, the second too.
+        for face in [&house[0..4], &house[4..8]] {
+            assert!(
+                face.iter().all(|v| v.paint[3] != wear::NO_LAYER),
+                "{face:?}"
+            );
+            let span = |a: usize| {
+                let (lo, hi) = face.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
+                    (lo.min(v.uv[a]), hi.max(v.uv[a]))
+                });
+                hi - lo
+            };
+            let (low, high) = face.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
+                (lo.min(v.pos[2]), hi.max(v.pos[2]))
+            });
+            let length = face
+                .iter()
+                .flat_map(|a| {
+                    face.iter()
+                        .map(move |b| (a.pos[0] - b.pos[0]).hypot(a.pos[1] - b.pos[1]))
+                })
+                .fold(0.0, f32::max);
+            assert!(
+                (span(0) - length / 256.0).abs() < 1e-3,
+                "{} {}",
+                span(0),
+                length
+            );
+            assert!((span(1) - (high - low) / 256.0).abs() < 1e-3);
+            // The whole repeats under the face's least are taken off.
+            assert!(
+                face.iter()
+                    .all(|v| (0.0..1.0).contains(&v.uv[0].min(v.uv[1])))
+            );
+        }
+        // The roof's corners wear the roof's layer, another than the walls'.
+        let layers: std::collections::BTreeSet<u8> = house.iter().map(|v| v.paint[3]).collect();
+        assert_eq!(layers.len(), 2, "{layers:?}");
+    }
 }

@@ -1850,9 +1850,15 @@ repository: "What the valley wears", G2); the drawing follows them where it says
   in their flat colours, so a mountain at 3 km is layered rock with snow. An adapter that
   is a CPU reads no tile at all (LOOK.md 14.6, the plain way): its ground is the flat
   colours with the same blends and rules, softer at the feet than the cells were.
-- **The solids** go through a pipeline that reads a layer where a vertex names one (a
+- **The solids** wear their colours' tiles, the walls and the roof each their own (the
+  table's `[[solid]]` rows), in the world's own metres: across a face level and up it (a
+  roof along its eaves and up its slope, a level face from above), measured from the land's
+  origin, so a long wall repeats its tile along its length and the stretches of a straight
+  wall continue; the whole repeats under a face's least are taken off before the f32. A
   vertex is 28 bytes: its place on its tile in repeats, and the tint and the layer in its
-  paint); until the solids' part every vertex names none.
+  paint (or its flat colour and no layer: the water, a paint the table does not name). An
+  adapter that is a CPU draws each face in its tile's average times its tint. Not drawn
+  yet: the designer's plinth of dry stone on a cottage's wall.
 - **Drawn near, drawn far** (14): an instance with a reach is drawn within it as its whole
   model and not past it (never as a crown, and no further than the adapter's crown band, a
   CPU's 96 m); a solid with a distance is drawn only when the eye is farther than that from

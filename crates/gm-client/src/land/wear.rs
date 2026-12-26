@@ -253,9 +253,11 @@ impl Wears {
             };
             ground[k].open = rule.open.contains(&p.key);
         }
-        // (The solids wear their paints until their part: the table's rows are not read.)
         for (k, p) in palette.iter().enumerate().take(PAINTS) {
-            (walls[k], roof[k]) = (Worn::paint(p.rgb), Worn::paint(p.rgb));
+            (walls[k], roof[k]) = match table.solid(&p.key) {
+                Some(s) => (resolve(&s.walls, p.rgb), resolve(&s.roof, p.rgb)),
+                None => (Worn::paint(p.rgb), Worn::paint(p.rgb)),
+            };
         }
         let mut taken = |key: &Option<String>| {
             let key = key.as_ref()?;
@@ -455,9 +457,13 @@ mod tests {
         // A paint without a row, and one whose tile the pack lacks: their own colours, flat.
         assert_eq!(w.ground[1], Worn::paint([176, 156, 120]));
         assert_eq!(w.ground[3], Worn::paint([96, 84, 64]));
-        // The solids wear their paints; the meadow is one layer however often it is worn.
-        assert_eq!(w.walls[2], Worn::paint([140, 140, 144]));
-        assert_eq!(w.layers.len(), 2);
+        // A solid's walls and roof; the meadow is one layer however often it is worn; a
+        // tile's span is its repeat when the row says none.
+        assert_eq!((w.walls[2].layer, w.walls[2].repeat), (Some(2), 192.0));
+        assert!(w.walls[2].turn);
+        assert_eq!(w.roof[2].layer, Some(0));
+        assert_eq!(w.walls[0], Worn::paint([112, 140, 72]));
+        assert_eq!(w.layers.len(), 3);
         // Rock and snow by the rule, the land's own snow line; snow is a flat colour.
         assert_eq!(w.rock.unwrap().layer, Some(1));
         assert_eq!(w.snow.unwrap(), Worn::paint([236, 238, 240]));

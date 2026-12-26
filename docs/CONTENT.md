@@ -2621,7 +2621,7 @@ TOML reader (2026-12-26: with the reader linked the client grew by 248,160 bytes
 **Not drawn yet of the designer's table** (each its package): a way in its own frame from
 its per-node distance (the road wears its outer ground, `dirt`, until then); a field's rows
 along the contour; a wood's edge from its weight over 3 by 3 cells (a softer edge stands in);
-a cottage's plinth of dry stone; the stream as a ribbon of the water tile (15.8). Until the solids' part the client reads no `[[solid]]` row.
+a cottage's plinth of dry stone; the stream as a ribbon of the water tile (15.8).
 
 Rejected: the TOML read by the client at run time (the reader's bytes, above); the table in
 the bundle's manifest (a format change and a content version for a
