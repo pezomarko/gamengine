@@ -69,6 +69,8 @@ belongs and is canon.
   age had a vast knowledge. The pope's master alone holds it, and it is why the pope is so
   strong. Pieces of it can still be found, by God's leave. Zvonimir had a little of it
   from the pope.
+- **Dragons and slaves** (`docs/story/ENEMY.md` 1). The Templars pillaged so well because
+  they controlled really mighty dragons, and had a great many orcs as slaves.
 
 ## 2. The story in one page
 
@@ -104,8 +106,9 @@ Behind the traitor stands the hand that crowned him (Josip, 2026-12-26;
 and his Templars. One dark lord whom nobody has seen, the first angel that fell, holds the
 pope as a puppet, with an army of fallen angels behind him: all dark magic and all blood
 magic come from them. Four times the pope sent the Templars to the Holy Land, and four
-times Pomer lay on their road. They pillaged the city and the land, killed, raped the
-women and stole children. That is the big reason the kingdom is losing to foreign powers.
+times Pomer lay on their road. They came with mighty dragons under their control and a
+multitude of orcs as slaves. They pillaged the city and the land, killed, raped the women
+and stole children. That is the big reason the kingdom is losing to foreign powers.
 The fourth sack was this winter, and Pomer is still recovering. The people's own church
 prays in their tongue, from books in their own letters, the Glagolitic. It is the good
 one.

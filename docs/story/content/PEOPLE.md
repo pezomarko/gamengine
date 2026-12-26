@@ -58,6 +58,7 @@ Nobody softens what was done (`../ENEMY.md`).
 
 - "Four times the pope sent his Templars to the Holy Land. Pomer was on the road."
 - "They were not coming here. We were on their way. That was enough."
+- "They had dragons over the wall, and orcs in chains to dig under it."
 - "They killed. They raped the women. They took the children. Then they rode on."
 - "The fourth time was this winter. Look at the roofs. Count who is missing."
 
