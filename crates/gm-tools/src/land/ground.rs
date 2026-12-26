@@ -172,6 +172,13 @@ pub struct Ground {
     /// that come after the pair's read (the valley's terraces and Ridge Wood's shelf).
     pub natural: Vec<f64>,
     pub relieved: Vec<f64>,
+    /// With the six zones (docs/WORLD.md 17): each node's distance from the line of the road
+    /// whose formation holds it (NaN: none) and that road (its index in `six_roads` and 1);
+    /// empty in the pair's and the first build.
+    pub road_at: Vec<f32>,
+    pub road_of: Vec<u8>,
+    /// With the six zones: their roads as formed and the road bridges' decks.
+    pub six_roads: Option<super::six::ground::Roads>,
 }
 
 /// A bank of the formation template (2.3): fill at `fill` run a rise, cut at `cut`.
@@ -332,7 +339,9 @@ fn ring(mut pts: Vec<P>) -> Vec<P> {
 }
 
 impl Ground {
-    pub fn build(inp: &Inputs) -> Result<Ground> {
+    /// The ground with the six zones' rules at their places in W8's order (2.16; the hollow
+    /// fill, last, is the caller's: after the valley's water, `six::ground::fill_hollows`).
+    pub fn build_with(inp: &Inputs, six: Option<&super::six::Six>) -> Result<Ground> {
         let sheet = sheet(inp)?;
         let grid = natural_grid(inp)?;
         let n = sheet.w * sheet.h;
@@ -377,6 +386,10 @@ impl Ground {
         let fade = inp.f64(&["ground", "relief", "wall_fade_m"])?;
         let noise = ValueNoise::new(relief_seed);
         let wall = SegIndex::new(vec![Indexed::new(inp.pts("wall")?, 40.0)]);
+        let edges = match six {
+            Some(_) => Some(super::six::ground::Edges::new(inp)?),
+            None => None,
+        };
         let mut z = natural.clone();
         for j in 0..sheet.h {
             for i in 0..sheet.w {
@@ -389,6 +402,13 @@ impl Ground {
                 let mut r = amp * noise.fractal(xu, yu, period, octaves) as f64 / ONE as f64;
                 if let Some(q) = wall.one(x, y) {
                     r *= (q.d / fade).min(1.0);
+                }
+                // W8 2.2: the relief fades at the water and the gorge, and on low ground.
+                if let (Some(six), Some(ed)) = (six, &edges) {
+                    r *= ed.relief_fade(x, y, zone[k] >= 0);
+                    if zone[k] >= 0 {
+                        r *= super::six::ground::relief_low(six, natural[k])?;
+                    }
                 }
                 z[k] += r;
             }
@@ -420,16 +440,55 @@ impl Ground {
             city,
             natural,
             relieved,
+            road_at: Vec::new(),
+            road_of: Vec::new(),
+            six_roads: None,
         };
         g.pits(inp, face, face_reach, &mut tag)?;
         g.heaps(inp, &mut tag)?;
-        g.roads(inp, banks, &mut tag)?;
+        let Some(six) = six else {
+            g.roads(inp, banks, &mut tag, true)?;
+            g.notch(inp, face, &mut tag)?;
+            g.channel(banks, &mut tag, None)?;
+            g.areas(inp, banks, &mut tag)?;
+            g.main_streets(inp, banks, &mut tag, None)?;
+            g.pad(inp, banks, &mut tag)?;
+            g.tag = tag;
+            return Ok(g);
+        };
+        // The six zones' rules at their places (W8 2.16); the rules read and write the tags
+        // as they go, as the reference's do.
+        use super::six::ground as sg;
+        let ed = edges.ok_or_else(|| anyhow!("the six zones' edges"))?;
+        g.tag = tag;
+        sg::before_roads(&mut g, inp, six)?;
+        let mut tag = std::mem::take(&mut g.tag);
+        // W5's three roads as routes (the pair's kinds and checks read them); every road is
+        // formed by the six zones' template, the nearest winning.
+        g.roads(inp, banks, &mut tag, false)?;
+        g.tag = tag;
+        let rs = sg::roads(inp, six)?;
+        sg::apply_roads(&mut g, inp, six, &rs)?;
+        g.six_roads = Some(rs);
+        let mut tag = std::mem::take(&mut g.tag);
         g.notch(inp, face, &mut tag)?;
-        g.channel(banks, &mut tag);
+        g.tag = tag;
+        sg::edges(&mut g, inp, six, &ed)?;
+        sg::lake_and_tarn(&mut g, inp, six)?;
+        let mut tag = std::mem::take(&mut g.tag);
+        g.channel(banks, &mut tag, Some(six))?;
+        g.tag = tag;
+        sg::apply_channel(&mut g, &sg::stream_model(inp, six)?, sg::tag::STREAM);
+        sg::apply_channel(&mut g, &sg::brook_model(inp, six)?, sg::tag::BROOK);
+        let mut tag = std::mem::take(&mut g.tag);
         g.areas(inp, banks, &mut tag)?;
-        g.main_streets(inp, banks, &mut tag)?;
+        g.tag = tag;
+        sg::levels(&mut g, inp, six)?;
+        let mut tag = std::mem::take(&mut g.tag);
+        g.main_streets(inp, banks, &mut tag, Some(six))?;
         g.pad(inp, banks, &mut tag)?;
         g.tag = tag;
+        sg::gate_pads(&mut g, six)?;
         Ok(g)
     }
 
@@ -568,7 +627,7 @@ impl Ground {
 
     /// The roads of Quarry Hills (2.4): formations level across, profiles of the plan, the
     /// nearest road's template at each node, inside Quarry Hills only.
-    fn roads(&mut self, inp: &Inputs, banks: Banks, tag: &mut [u8]) -> Result<()> {
+    fn roads(&mut self, inp: &Inputs, banks: Banks, tag: &mut [u8], form: bool) -> Result<()> {
         for id in ["road.north", "road.qhE", "road.qhW"] {
             let pts = inp.pts(id)?;
             let s = arcs(&pts);
@@ -586,6 +645,9 @@ impl Ground {
                 half: w / 2.0,
                 formation: w / 2.0 + sh,
             });
+        }
+        if !form {
+            return Ok(());
         }
         let pad_level = inp.f64(&["city", "levels_m", "north_gate_pad", "level_m"])?;
         let pad_y = inp.f64s(&["city", "levels_m", "north_gate_pad", "y_m"])?;
@@ -682,7 +744,20 @@ impl Ground {
 
     /// The river's channel (2.7) all along the lower river: a level bed under each reach,
     /// stone banks up to the quays, the quays inside the City, then the template's banks.
-    fn channel(&mut self, banks: Banks, tag: &mut [u8]) {
+    fn channel(
+        &mut self,
+        banks: Banks,
+        tag: &mut [u8],
+        six: Option<&super::six::Six>,
+    ) -> Result<()> {
+        // W8 2.7: outside the City the river is deep (its bed 2.5 m under each reach), but the
+        // City's reaches (its control points 3 to 10: W13) keep W5's 0.9 m wherever they run;
+        // the channel ends square at its mouth; its banks do not cut a road's formation.
+        let deep = match six {
+            Some(s) => Some(s.f64(&["water", "river_outside", "depth_m"])?),
+            None => None,
+        };
+        let last = self.river.pts.len() - 2;
         let r = &self.river;
         let b = bounds(&r.pts);
         let reach = 60.0;
@@ -694,13 +769,28 @@ impl Ground {
                 set.push((n, x, y));
             },
         );
+        let city_levels: Vec<f64> = r
+            .reaches
+            .iter()
+            .filter(|&&(a, b, _)| a >= 3 && b <= 10)
+            .map(|&(_, _, l)| l)
+            .collect();
+        let road_at = std::mem::take(&mut self.road_at);
         for (n, x, y) in set {
             let Some(q) = r.index.one(x, y) else {
                 continue;
             };
+            if deep.is_some() && q.k == last && q.t >= 1.0 {
+                continue;
+            }
             let qy = r.design_at(&q) + r.freeboard;
-            let bed = r.level(&q) - r.depth;
+            let level = r.level(&q);
             let in_city = self.zone[n] == city;
+            let depth = match deep {
+                Some(d) if !in_city && !city_levels.contains(&level) => d,
+                _ => r.depth,
+            };
+            let bed = level - depth;
             if q.d <= r.half {
                 let wb = r.half - r.bank * (qy - bed);
                 self.z[n] = if q.d <= wb {
@@ -716,6 +806,9 @@ impl Ground {
                 tag[n] = shaped::RIVER;
                 continue;
             }
+            if road_at.get(n).is_some_and(|v| !v.is_nan()) {
+                continue;
+            }
             let e = q.d - r.half - if in_city { r.quay } else { 0.0 };
             if e < 0.0 {
                 continue;
@@ -728,6 +821,8 @@ impl Ground {
                 }
             }
         }
+        self.road_at = road_at;
+        Ok(())
     }
 
     /// The City's level areas (2.5): the Great Square, the markets, the castle's court.
@@ -773,7 +868,18 @@ impl Ground {
     /// The four main streets (2.5): formations level across, each street's profile pulled to
     /// the square's level where its line meets the square (and North Street to the pad's),
     /// not over the river's channel.
-    fn main_streets(&mut self, inp: &Inputs, banks: Banks, tag: &mut [u8]) -> Result<()> {
+    fn main_streets(
+        &mut self,
+        inp: &Inputs,
+        banks: Banks,
+        tag: &mut [u8],
+        six: Option<&super::six::Six>,
+    ) -> Result<()> {
+        // W8 13.2: East, South and West Street are pulled to their gate's pad at the sill.
+        let gates = match six {
+            Some(s) => super::six::ground::gates(s)?,
+            None => Vec::new(),
+        };
         let square = inp.pts("city.square")?;
         let square_level = inp.f64(&["city", "levels_m", "city.square"])?;
         let pad_level = inp.f64(&["city", "levels_m", "north_gate_pad", "level_m"])?;
@@ -814,6 +920,15 @@ impl Ground {
                     .ok_or_else(|| anyhow!("{id} never leaves the square"))?;
                 cps.retain(|c| c.0 > edge);
                 cps.insert(0, (edge, square_level));
+            }
+            if let Some(gt) = gates.iter().find(|g| g.street == id) {
+                let r = gt.pad;
+                let pe = pts
+                    .iter()
+                    .position(|p| p[0] >= r[0] && p[0] <= r[1] && p[1] >= r[2] && p[1] <= r[3])
+                    .map_or(s[s.len() - 1], |k| s[k]);
+                cps.retain(|c| c.0 < pe);
+                cps.push((pe, gt.sill));
             }
             profiles.push(cps);
             self.streets.push(Route {

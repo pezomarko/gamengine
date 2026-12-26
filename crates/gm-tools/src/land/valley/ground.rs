@@ -722,8 +722,15 @@ pub fn ways(inp: &Inputs, v: &Valley, stream: &Stream, levels: &[Level]) -> Resu
 }
 
 /// The valley's rules on the ground the pair's left (W10 2.2's order, the valley's nodes
-/// only, but the shelf and the fill's band).
-pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<ValleyGround> {
+/// only, but the shelf and the fill's band), with a rule of another's run between its water
+/// and its own hollow fill
+/// (the six zones' hollow fill, which comes there in W8's and W10's order, docs/WORLD.md 17).
+pub fn apply_with(
+    g: &mut Ground,
+    inp: &Inputs,
+    v: &Valley,
+    before_fill: &mut dyn FnMut(&mut Ground) -> Result<()>,
+) -> Result<ValleyGround> {
     let mv = inp.zone_index(v.str(&["frame", "zone"])?)? as i8;
     let stream = stream(inp, v).context("the stream")?;
     let levels = levels(v).context("the level areas")?;
@@ -755,6 +762,7 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<ValleyGround> {
     roads(g, inp, &mut vg, None, None)?;
     level_areas(g, inp, v, &mut vg)?;
     channel(g, v, &vg)?;
+    before_fill(g)?;
     fill(g, v, &mut vg)?;
     decks(g, v, mv)?;
     vg.band = (0..n)
@@ -782,7 +790,7 @@ pub struct DeckBox {
 /// The bridges' decks of `boxes.csv`.
 pub fn deck_boxes(v: &Valley) -> Result<Vec<DeckBox>> {
     let mut out = Vec::new();
-    for r in super::super::things::table_in(&v.dir, "boxes.csv")? {
+    for r in v.boxes()? {
         if r.get("walk")? != "deck" {
             continue;
         }

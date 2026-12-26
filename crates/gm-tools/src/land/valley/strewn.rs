@@ -434,7 +434,7 @@ pub fn strew(
             .iter()
             .position(|c| c.key == "bo_field")
             .ok_or_else(|| anyhow!("the palette has no bo_field"))? as u8;
-        for r in super::super::things::table_in(&v.dir, "boxes.csv")? {
+        for r in v.boxes()? {
             if !r.get("thing")?.starts_with("terrace wall")
                 || r.get("from_u")?.trim().is_empty()
                 || r.get("to_u")?.trim().is_empty()
