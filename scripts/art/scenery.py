@@ -2087,6 +2087,87 @@ def infirmary():
     return p
 
 
+def monastery_barn():
+    """The monastery's barn (W10 5.9): 36 by 12 m, one tall storey of dark boards with battens on
+    a plinth of field stone, eaves 7 m and ridge 11 m, a thick thatch; two threshing floors,
+    each with a pair of great doors on +Y (the court's side: placed half round from its box,
+    so +Y is east) and a smaller pair opposite (a cart drives through), a door near each end
+    of +Y, a hay door high in each gable, slits for air in the boards. The origin is the box's
+    middle, the floor 1.3 m over it; stored at a third."""
+    P, L, W = 1.3, 36.0, 12.0
+    p = house(L, W, P, 7.0, 11.0, (BOARDS, dict(tint=(0.86, 0.8, 0.76))), THATCH, slab=0.45, overhang=0.65, verge=0.4,
+              cap=THATCH_CAP, base=0.8)
+    p += boarded(L, W, P + 0.8, P + 7.0, battens=1.2)
+    for x in (-9.0, 9.0):
+        p += double_door('+y', W / 2, along('+y', x), P, 4.4, 5.2)
+        p += double_door('-y', W / 2, along('-y', x), P, 3.6, 4.4)
+    for x in (-16.0, 16.0):
+        p += door('+y', W / 2, along('+y', x), P, 1.1, 2.2)
+    for side in ('+x', '-x'):
+        p += door(side, L / 2, 0.0, P + 7.3, 1.6, 1.6, step=None)
+    # Slits for air, each between two battens (which stand every 1.2 m from the corners).
+    for side in ('+y', '-y'):
+        for x in (-13.8, -4.2, 0.6, 4.2, 13.8):
+            s = along(side, x)
+            p.append(wquad(side, W / 2, s - 0.1, s + 0.1, P + 3.0, P + 4.8, WHITE, d=0.045, tint=GAP))
+    return p
+
+
+def quarry_shelter():
+    """The Old Quarry's shelter (W10 5.6): 6 by 4 m, a hut of dark boards with battens on a low
+    course of field stone, eaves 2.6 m and ridge 3.8 m, thatch; its door on +Y (to the pit), a
+    small barred opening beside it and one in each gable. The origin is the box's middle, the
+    floor 0.5 m over it; at its own size."""
+    bars = dict(bars=True, sill=None)
+    o = [('+y', 'door', along('+y', 1.3), 0.0, 1.0, 1.9, dict(step=None)),
+         ('+y', 'window', along('+y', -1.2), 1.0, 0.7, 0.5, bars),
+         ('+x', 'window', 0.0, 1.0, 0.6, 0.5, bars), ('-x', 'window', 0.0, 1.0, 0.6, 0.5, bars)]
+    p = house(6.0, 4.0, 0.5, 2.6, 3.8, (BOARDS, dict(tint=(0.8, 0.74, 0.7))), THATCH, slab=0.3, overhang=0.45, verge=0.3,
+              cap=(0.35, 0.2, STRAW_BAND, dict(tint=(0.34, 0.3, 0.24))), base=0.4, openings=o)
+    p += boarded(6.0, 4.0, 0.5 + 0.4, 0.5 + 2.6)
+    return p
+
+
+def footbridge():
+    """The footbridge by the east gate (W10 5.7): over the land's deck (16.1 by 2.7 m, its top
+    walked) and its two rails (1.0 m high) a bridge of timber: planks across the deck exactly
+    at the deck's top, its edges and underside, a beam under each side, posts every 2 m with
+    a handrail and a middle rail, two trestles in the stream (two legs, a cap and two braces
+    each) and a sill of field stone under each end in the banks. The origin is the deck's
+    middle 3 m under its top; +X along the deck; stored at half."""
+    Z, L, hw, rail = 3.0, 8.05, 1.345, 1.234
+    old = dict(tint=(0.72, 0.68, 0.64))
+    p = []
+    n = 27
+    for i in range(n):
+        x0, x1 = -L + 2 * L * i / n, -L + 2 * L * (i + 1) / n
+        tone = (1.0, 0.88, 0.96, 0.84, 1.02, 0.92)[i % 6]
+        p.append(faces([[(x0, -hw, Z), (x1, -hw, Z), (x1, hw, Z), (x0, hw, Z)]], WOOD, away=(0, 0, 0),
+                       tint=(0.82 * tone, 0.74 * tone, 0.66 * tone)))
+    p.append(faces([[(-L, s * hw, Z - 0.4), (L, s * hw, Z - 0.4), (L, s * hw, Z), (-L, s * hw, Z)] for s in (1, -1)] +
+                   [[(e * L, -hw, Z - 0.4), (e * L, hw, Z - 0.4), (e * L, hw, Z), (e * L, -hw, Z)] for e in (1, -1)],
+                   WOOD_DARK, away=(0, 0, Z - 0.2)))
+    p.append(faces([[(-L, -hw, Z - 0.4), (L, -hw, Z - 0.4), (L, hw, Z - 0.4), (-L, hw, Z - 0.4)]], WOOD_DARK,
+                   away=(0, 0, Z + 5), tint=(0.62, 0.58, 0.54)))
+    for s in (1, -1):
+        p.append(blk((-L, s * 1.0 - 0.13, Z - 0.75), (L, s * 1.0 + 0.13, Z - 0.4), WOOD_DARK, **old))
+        for k in range(9):
+            x = -8.0 + 2.0 * k
+            p.append(blk((x - 0.07, s * rail - 0.07, Z), (x + 0.07, s * rail + 0.07, Z + 1.05), WOOD_DARK, skip=('-z',)))
+        p.append(blk((-L, s * rail - 0.07, Z + 0.93), (L, s * rail + 0.07, Z + 1.05), WOOD))
+        p.append(blk((-L, s * rail - 0.04, Z + 0.45), (L, s * rail + 0.04, Z + 0.53), WOOD_DARK, skip=('-x', '+x')))
+    for x in (-4.5, 4.5):
+        for y in (-1.05, 1.05):
+            p.append(blk((x - 0.12, y - 0.12, 0.0), (x + 0.12, y + 0.12, Z - 1.0), WOOD_DARK, skip=('-z',), **old))
+        p.append(blk((x - 0.15, -1.35, Z - 1.0), (x + 0.15, 1.35, Z - 0.75), WOOD_DARK, **old))
+        for e in (1, -1):
+            p.append(gbeam((x, e * 1.05, 0.4), (x, -e * 1.05, Z - 1.1), 0.14, WOOD_DARK, d=0.1, **old))
+    for e in (1, -1):
+        x0, x1 = sorted((e * (L - 0.8), e * (L + 0.1)))
+        p.append(blk((x0, -1.55, Z - 1.4), (x1, 1.55, Z - 0.75), FIELDSTONE, skip=('-z',)))
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -2113,6 +2194,11 @@ def valley_houses(model):
     third = dict(house_kw, scale=1.0 / 3.0)
     model('guest_hall', guest_hall(), **third)
     model('infirmary', infirmary(), **third)
+    # The monastery's barn (36 m: at a third), the quarry's shelter (at its own size) and
+    # the footbridge (16 m: at half).
+    model('monastery_barn', monastery_barn(), **third)
+    model('quarry_shelter', quarry_shelter(), origin=(0.0, 0.0, 0.0), fill='near')
+    model('footbridge', footbridge(), **house_kw)
 
 
 def sources_of(m):

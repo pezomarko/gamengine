@@ -1794,7 +1794,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f, 117 since 14.6g);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f, 120 since 14.6g);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2189,7 +2189,8 @@ building would end at seven of its heights, having no far crown.
 
 ### 14.6g The monastery whole: the last buildings that were boxes (2026-12-26, G4)
 
-Five of the valley's buildings still stood as boxes after 14.6f. They are models now, made
+Five of the valley's buildings still stood as boxes after 14.6f: the guest hall, the
+infirmary, the monastery's barn, the quarry's shelter and the footbridge. They are models now, made
 and placed as 14.6f's (their rows in the same table of the land's, kept outside the
 repository: the box stays the collider, painted unseen, the model is drawn), in the
 monastery's family of the porter's lodge: pale plaster, field stone, slate. **The two halls
@@ -2207,13 +2208,19 @@ as wide), so they are softer close by.
 |---|---|---|---|---|
 | `guest_hall` | the guest hall (40 by 14 m) | a storey of field stone (an undercroft where the ground falls) under a string course, a storey of pale plaster, slate, three chimneys; its door from the court in the west gable at the court's level under a small roof, a door to the yard, a cellar door in the east gable | 2,170, 512 | 152,756 / 140,690 |
 | `infirmary` | the infirmary (40 by 14 m) | pale plaster on a course of field stone, buttresses of field stone between tall lower windows, slate, two chimneys; doors to the court (its west gable, at the court's level) and to the yard it shares with the guest hall (placed half round from its box); a tall window and a stone cross at its east end | 2,382, 512 | 160,405 / 150,175 |
+| `monastery_barn` | the monastery's barn (36 by 12 m) | dark boards and battens on field stone under thatch, eaves 7 m; two threshing floors, each with great doors to the court (placed half round from its box) and a smaller pair opposite, hay doors in the gables, slits for air; at a third | 2,954, 512 | 157,893 / 141,018 |
+| `quarry_shelter` | the Old Quarry's shelter (6 by 4 m) | a hut of dark boards and battens on field stone under thatch, its door to the pit, barred openings (at its own size) | 700, 256 | 45,423 / 41,860 |
+| `footbridge` | the footbridge's deck and rails, by the east gate | timber: planks across the deck at its walked top, a beam under each side, posts every 2 m with a handrail and a middle rail, two trestles with braces, sills of field stone in the banks; its origin the deck's middle 3 m under its top; at half | 440, 512 | 122,343 / 98,004 |
 
-Measured (`gm-tools art build` on main merged): the pack 117 models of 128, desktop 6,442,591
-bytes, phone 97 models 5,390,480. No map or land wears them yet. Looked at in the real client
-on the generated land with the table's rows placed as props (the package's pictures): from
-the court each hall shows its west gable and its door at the court's level; from the south-east
-the guest hall's undercroft and cellar door at the ground, and the infirmary's buttresses,
-chapel window and cross; the two yard doors stand at the ground.
+Measured (`gm-tools art build` on main merged): the five are 638,820 bytes on a desktop and
+571,747 on a phone; the pack 120 models of 128, desktop 6,770,968 bytes, phone 100 models
+5,675,275. No map or land wears them yet. Looked at in the real client on the generated land
+with the table's rows placed as props (the package's pictures): from the court each hall shows
+its west gable and its door at the court's level; from the south-east the guest hall's
+undercroft and cellar door at the ground, and the infirmary's buttresses, chapel window and
+cross; the two yard doors stand at the ground; the barn shows its great doors to the court,
+the shelter its door to the pit; the footbridge is a timber bridge from the bank and from its
+end (its trestles stand where the stream's banks are, mostly in them).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

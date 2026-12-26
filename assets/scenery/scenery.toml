@@ -1897,3 +1897,47 @@ mins = [-219, -83, 0]
 maxs = [223, 85, 143]
 blocks = false
 boxes = []
+
+[monastery_barn]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the monastery's barn north-west of the court (W10 5.9) over its box of 1,152 by 384 units: dark boards with battens on field stone under thatch, two pairs of great doors on +Y (placed at the box's yaw + 180, so that they face the court, east) and two smaller pairs on -Y; at scale 3 its floor is 42 units over the origin, its eaves 224 and its ridge 352 over the floor; stored at a third, so placed at 3; collision is the land's box"
+hero = true
+triangles = 2954
+texture = 512
+bytes = 157893
+etc_bytes = 141018
+cutout = false
+mins = [-197, -71, 0]
+maxs = [197, 71, 135]
+blocks = false
+boxes = []
+
+[quarry_shelter]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Old Quarry's shelter (W10 5.6) over its box of 192 by 128 units: dark boards on field stone under thatch, its door on +Y (to the pit); its floor 16 units over the origin, its eaves 83 and its ridge 122 over the floor; at its own size (placed at 1); collision is the land's box"
+triangles = 700
+texture = 256
+bytes = 45423
+etc_bytes = 41860
+cutout = false
+mins = [-108, -79, 0]
+maxs = [108, 79, 144]
+blocks = false
+boxes = []
+
+[footbridge]
+source = ["mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the footbridge by the east gate (W10 5.7) over its deck (515 by 86 units, walked) and its two rails: timber, its planks at the deck's top, posts and rails, two trestles in the stream, sills of field stone in the banks; the origin the deck's middle, +X along it; at scale 2 the planks are 96 units over the origin and the handrail's top 34 over them; stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 440
+texture = 512
+bytes = 122343
+etc_bytes = 98004
+cutout = false
+mins = [-131, -25, 0]
+maxs = [131, 25, 65]
+blocks = false
+boxes = []
