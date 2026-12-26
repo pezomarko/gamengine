@@ -304,7 +304,7 @@ of the list.
 | File | From | Licence |
 |---|---|---|
 | `assets/music/music.gmb` | twenty single notes cut by `scripts/music/bank.py` (the nearest recorded note turned to the pitch, levelled, looped, 16-bit at 22,050 Hz): the harp, bell, big drum and hand drum from 6 files of *Versilian Community Sample Library* (Versilian Studios); the flute, oboe and strings from 15 files of *VS Chamber Orchestra: Community Edition* (Versilian Studios: Sam Gossner, Simon Dalzell); the four choir notes from 19 long tones of *VocalSet: A Singing Voice Dataset 1.1* by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; changed: each tone cut to a held note, re-pitched with the WORLD vocoder, seven voices laid over each other, levelled, looped) | CC0 1.0; the four choir notes (`choir_men_50`, `choir_men_57`, `choir_women_62`, `choir_women_69`) CC BY 4.0 |
-| `assets/music/scores/*.score`, `assets/built/music/*.gms` | ours: composed for this game (package C2, 2026-12-24), the streams written from the scores by `gm-tools music build` | CC-BY-SA 4.0 |
+| `assets/music/scores/*.score`, `assets/built/music/*.gms` | ours: composed for this game (package C2, 2026-12-24; `quarry` and `lake` package MU3, 2026-12-26), the streams written from the scores by `gm-tools music build` | CC-BY-SA 4.0 |
 
 The credit CC BY asks for, wherever the game credits its content: "Choir: built from
 VocalSet: A Singing Voice Dataset by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan

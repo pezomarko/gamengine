@@ -1,0 +1,86 @@
+# Lake Country. Composed 2026-12-26 (package MU3) for gamengine; how it was built is in the
+# composer's notes of that package (MUSIC.md 17). F lydian, 6/8, 144 eighths a minute (a bar
+# is 2.5 s), 32 bars that repeat (80 s) and one bar that closes it when the piece comes to
+# rest.
+#
+#   intro  1-2    the lake and the boat: the strings hold F, C and A from the first tick (the
+#                 valley's piece begins with its harp alone: this one does not), and the harp
+#                 rocks over them, low, up, and a top note left to ring
+#   A      3-18   the tune: a reed over the rocking harp and the held strings, one note a beat
+#                 and then a bar's length. Its question (3-10) falls twice (a third down, a
+#                 step down, the next a step lower), turns up to D and stops on B, the mode's
+#                 own note; its answer (11-18) begins the same, reaches the F above, and lets
+#                 the B fall home to the low F
+#   B     19-22   the water moving: the harp runs in sixteenths (the valley's wheel at twice its
+#                 speed, then the same on G), a high D over it
+#   A3    23-30   the question alone; its B is answered by the harp's F
+#   coda  31-32   the boat alone, which is where bar 1 begins
+#   end    33     heard once, when the piece comes to rest: the harp's F chord rolled upward
+#
+# The basses hold F under every bar: the lake is level. Over it the harmony is F, G and D
+# minor, two bars each. A fight is heard as the danger round (danger-6.score) laid over it on
+# F, C and D (the note under F is E, a semitone from the piece's own F: the round takes D).
+# The round's C sounds in its third and fourth bars: the piece has its B only in bars that are
+# a round's first and second.
+
+piece   lake
+centre  F
+mode    lydian
+metre   6/8
+unit    1/8
+tempo   144
+gain    3
+loop    1 32
+plays   2
+rest    32
+danger  F2 C2 D2
+
+track harp    harp         base    gain  1.5  pan -0.30
+track oboe    oboe         base    gain  0    pan  0.00
+track vln     violins      base    gain  0    pan -0.40
+track vla     violas       base    gain  0    pan  0.20
+track vc      celli        base    gain  0    pan  0.40
+track cb      basses       base    gain  0    pan  0.15
+
+== intro 1
+harp   | p F3:2+ C4 A4:3 | % |
+vla    | pp A3:6~ | A3:6 |
+vc     | pp C3:6~ | C3:6 |
+cb     | pp F2:6~ | F2:6 |
+
+== A 3
+harp   | p F3:2+ C4 A4:3 | % | F3:2+ D4 B4:3 | % | F3:2+ D4 A4:3 | % | F3:2+ D4 B4:3 | % |
+harp   | F3:2+ C4 A4:3 | % | F3:2+ D4 B4:3 | % | F3:2+ D4 A4:3 | % | F3:2+ D4 B4:3 | F3:2+ C4 A4:3 |
+oboe   | mf C5:3 A4:3 | G4:5 r:1 | B4:3 G4:3 | F4:5 r:1 | A4:3 D5:3 | C5:6 | B4:6~ | B4:4 r:2 |
+oboe   | C5:3 A4:3 | G4:5 r:1 | B4:3 G4:3 | F4:5 r:1 | A4:3 F5:3 | D5:6 | B4:3 G4:3 | F4:5 r:1 |
+vla    | p A3:6~ | A3:6 | G3:6~ | G3:6 | A3:6~ | A3:6 | G3:6~ | G3:6 |
+vla    | A3:6~ | A3:6 | G3:6~ | G3:6 | A3:6~ | A3:6 | G3:6 | A3:6 |
+vc     | p C3:6~ | C3:6 | D3:6~ | D3:6 | D3:6~ | D3:6 | D3:6~ | D3:6 |
+vc     | C3:6~ | C3:6 | D3:6~ | D3:6 | D3:6~ | D3:6 | D3:6 | C3:6 |
+cb     | p F2:6~ | F2:6 | F2:6~ | F2:6 | F2:6~ | F2:6 | F2:6~ | F2:6 |
+cb     | F2:6~ | F2:6 | F2:6~ | F2:6 | F2:6~ | F2:6 | F2:6~ | F2:6 |
+
+== B 19
+harp   | pp F3:1/2+ A3:1/2 D4:1/2 F4:1/2 D4:1/2 A3:1/2 F3:1/2 A3:1/2 D4:1/2 F4:1/2 D4:1/2 A3:1/2 | % |
+harp   | G3:1/2+ B3:1/2 D4:1/2 G4:1/2 D4:1/2 B3:1/2 G3:1/2 B3:1/2 D4:1/2 G4:1/2 D4:1/2 B3:1/2 | G3:1/2+ B3:1/2 D4:1/2 G4:1/2 D4:1/2 B3:1/2 G4- D4- B3- |
+vln    | pp D6:6~ | D6:6 | D6:6~ | D6:6 |
+vla    | pp A3:6~ | A3:6 | G3:6~ | G3:6 |
+vc     | pp D3:6~ | D3:6 | D3:6~ | D3:6 |
+cb     | pp F2:6~ | F2:6 | F2:6~ | F2:6 |
+
+== A3 23
+harp   | p F3:2+ C4 A4:3 | % | F3:2+ D4 B4:3 | % | F3:2+ D4 A4:3 | % | F3:2+ D4 B4:3 | % |
+oboe   | mp C5:3 A4:3 | G4:5 r:1 | B4:3 G4:3 | F4:5 r:1 | A4:3 D5:3 | C5:6 | p B4:6~ | B4:4 r:2 |
+vla    | p A3:6~ | A3:6 | G3:6~ | G3:6 | A3:6~ | A3:6 | pp G3:6~ | G3:4 r:2 |
+vc     | p C3:6~ | C3:6 | D3:6~ | D3:6 | D3:6~ | D3:6 | pp D3:6~ | D3:4 r:2 |
+cb     | p F2:6~ | F2:6 | F2:6~ | F2:6 | F2:6~ | F2:6 | pp F2:6~ | F2:6 |
+
+== coda 31
+harp   | p F3:2+ C4 A4:3 | pp F3:2+ C4 A4:3 |
+cb     | pp F2:6~ | F2:6 |
+
+== end 33
+harp   | pp F3+ C4 F4 A4:3 |
+vla    | pp A3:6 |
+vc     | pp C3:6 |
+cb     | pp F2:6 |
