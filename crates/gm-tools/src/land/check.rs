@@ -135,12 +135,12 @@ pub const LAKE: Counts = Counts {
     solids: 3878,
     // The first build's 37,834 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_205,
+    unseen: 46_292,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852,
-        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1,
+        13_433, 9017, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852,
+        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -167,12 +167,12 @@ pub const COUNTRY: Counts = Counts {
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces.
     solids: 3948,
-    unseen: 101_675,
+    unseen: 101_762,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
-        13_433, 64_479, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852,
-        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1,
+        13_433, 64_479, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852,
+        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,
