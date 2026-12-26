@@ -352,6 +352,25 @@ beside a target to the left or right (the director's bug). Now a target in sight
 to and led at, at any distance; only an aimed area still asks for its own range to be put
 under the target, else it goes where the body faces.
 
+**The guard faces an enemy** (2026-12-26; a new player held Ctrl at the Sparring Master, who
+walks round his pupil, and read "Face him" at every blow). While a block is held, and from a
+parry's press to the end of its recovery, a player's body in this mode is turned, tick by tick:
+
+1. to the enemy that is picked, when he is in sight or within 128 units (a body that near is
+   always sent, PROTOCOL.md 5, and a companion who steps between must not turn the guard away);
+2. with none picked, or a friend, to the nearest enemy in sight;
+3. with no enemy in sight the camera's way, as an action without a target goes.
+
+The arc of the block and of the parry is measured from there, and everybody sees the body turned
+so. Let go, the body stands as it was left (10.3). The zone and the client's prediction do the
+same (`guard_faces_enemy` in `step_mover`), and only the facing changes: the keys still walk about
+the camera. A taunt's hold comes before it. A mind's frames carry the body's own aim and not a
+camera's, so companions and creatures guard as their minds turn them (`Company::camera_frames`),
+and in the action mode the guard is the player's to aim. Until then the frame's yaw, the camera's,
+was the guard's, while the body was drawn as it was left. Rejected: the way the body is drawn (the
+zone does not know it, and an enemy walks round it); picking the nearest at the press (the next
+key would act on somebody the player never picked).
+
 ### 5.4 On the wire
 
 `InputFrame` grows for every mode (bits are cheap in the ledger, PROTOCOL.md 4): `target:
@@ -684,8 +703,8 @@ Built as section 5 says, with these readings:
   2026-12-24, by itself steeper before a wall: 14.5), the pointer is free, the
   secondary button held turns it; the frames carry the camera's yaw and a level pitch,
   the body faces where it goes (LOOK.md 13.9), or its target while a target-action's
-  turn holds it, and **between actions it stands as it was left**: facing the way it last
-  walked, or the target it last turned to, while the camera orbits (the director,
+  turn holds it, or whom it guards against (5.3), and **between actions it stands as it was
+  left**: facing the way it last walked, or the target it last turned to, while the camera orbits (the director,
   2026-10-08 midday: "char should face direction it last stopped at, or was left at";
   it was drawn at the camera's yaw, swinging round with every drag of the orbit). An
   action without a target fires the camera's way, so the body turns to it for the
@@ -801,8 +820,13 @@ table's sentences (`said.item_*`, `NotUsed::said`, 2026-12-24): what is in the w
 press again. "Your hands are busy with a move. Use it when the move is over."; "You are
 reloading. ..."; "You are using one already."; "Not in the air. ..."; "You are staggered. ...";
 "You are at full health."; "You have no Bandage left."; for a key with nothing set on it, how
-to set something. (Until that day the four words of the code stood there: `hands busy`, one word
-for a blow, a reload and a use under way.) The kits carried show in
+to set something; "Not while you are dead." (since 2026-12-26). (Until 2026-12-24 the four words
+of the code stood there: `hands busy`, one word for a blow, a reload and a use under way.) While
+the inventory or a stall is open the sentence stands in its window's own line: a toast is not
+drawn under a window (CLIENT.md 4.7). The inventory's **Use** asks the next tick for the cell
+itself (`Input::use_asked`) and presses no key: a window that is up lets go of every key and
+button meant for the game, each frame (`Input::let_go`), and until 2026-12-26 it let go of that
+press too, so Use did nothing. The kits carried show in
 their cell, `×3`, in every mode. No regeneration still (3.1).
 
 ### 11.4 The quartermaster
@@ -1151,6 +1175,18 @@ browser (Shift and Ctrl trade places, WEB.md 3.4), fingers (5.6). Who reads it:
   finger's words in the table below (`bar`, `second`, `tap`) are this document's and the
   log's; a phone's screens say what a finger does in sentences (`ui.fingers`, a lesson's
   `text_touch`), since a key cap with `bar` in it told nobody anything.
+- **A key is bound by its place, and its cap shows what is printed there** (2026-12-26). The
+  hands of a QWERTZ, an AZERTY or a Dvorak keyboard lie where a US keyboard's do, so no
+  binding moves; the letter in the cap, in a lesson and on the Controls page is the one on
+  the player's own key: sitting down is `Y` on a QWERTZ keyboard, the walk `Z Q S D` on an
+  AZERTY one. In a browser the page asks `navigator.keyboard.getLayoutMap()` at the start
+  and each time the window gets the focus back (`gmLayout`, WEB.md 5), and
+  `keys::set_layout` keeps it for `keys::cap_of`, where every cap comes from. The letters'
+  26 places only: digits, Space, Ctrl, the arrows and the mouse are called the same
+  everywhere. The US letter stays where the browser does not say (Firefox, Safari), where
+  the key prints something else than ASCII (a Cyrillic keyboard has the Latin letter on it
+  as well), and in the desktop client: winit 0.30 has no way to ask for the layout. The
+  table below is a US keyboard's.
 - Later: the teaching lines (`{key:name}`, the names of `keys::ACTIONS`) and the creation
   cards.
 
@@ -1376,6 +1412,17 @@ are as 14.1 to 14.4 have them.
   slowly (a time constant of 1.5 s), so that it does not nod through a row of narrow rooms. The
   pitch the player gave is kept, and is what it sinks to. The yaw is the player's alone: no walk
   turns it (what looked so, in the dungeon, was the eye jumping before the walls).
+- **It stays on the body's side of a wall** (2026-12-26, `walled_off`). With the wheel all the way
+  out, six metres into the Yard, the eye passed over the wall behind and stood outside: it had its
+  line to the head and the shoulders, and the wall's top lay over the legs and the lower quarter of
+  the frame. A place is taken now only when no wall stands between the body and the point under the
+  eye, seen level from the crown: what is lower than the crown is none, nor what is narrower than
+  48 u (a post), nor ground one can walk on (a hillside behind who walks down it). The way is the
+  same, steeper, then nearer, then steeper. And the shins are in sight where the first two parts of
+  it can give that; behind what one cannot look over (a fence at the heels) it stays where it was.
+  From every spawn's first ten metres, at 240 and 400: of 5,678 views something stood before the
+  body in 216, now in 24 (narrow pillars, the smithy's low room); a third of the body behind
+  something at the places below, at 400: 803 of 13,752, now 341. The action style's eye is as it was.
 - **A style taken in the zone** (the Build page) brings its own view: the pitch goes to that
   style's own and the eye from its old place to the new one in 0.45 s, out of the head when it
   comes from the FPS style; a drag of the player's ends the first. The target and every order of

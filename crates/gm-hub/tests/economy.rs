@@ -198,6 +198,23 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
     sound(&econ).await;
 }
 
+async fn same_offers_a_version_on(
+    econ: &Economy,
+    trade: i64,
+    who: i64,
+    accepted: i32,
+    mine: (&[i64], i64),
+    theirs: (&[i64], i64),
+) {
+    let seen = econ.trade_view(trade, who).await.unwrap();
+    assert_eq!(seen.version, accepted + 1);
+    for ((coin, accepted, items), (ids, silver)) in [(&seen.mine, mine), (&seen.theirs, theirs)] {
+        assert!(!accepted);
+        assert_eq!(*coin, silver);
+        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), ids);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn trade_commit_verifies_everything_again() {
     let Some(econ) = setup().await else { return };
@@ -231,6 +248,7 @@ async fn trade_commit_verifies_everything_again() {
         Err(EconError::State(_))
     ));
     assert!(has(&econ, b, item).await && !has(&econ, c, item).await);
+    same_offers_a_version_on(&econ, t2, c, v2, (&[], 0), (&[item], 0)).await;
 
     // Coin promised but spent before the commit: nothing moves.
     let t3 = econ.trade_open(a, b).await.unwrap();
@@ -255,6 +273,7 @@ async fn trade_commit_verifies_everything_again() {
     );
     assert!(has(&econ, b, item).await);
     assert_eq!(coin(&econ, a).await, 40);
+    same_offers_a_version_on(&econ, t3, a, v3, (&[], 100), (&[item], 0)).await;
 
     // An item destroyed while on offer leaves the trade and clears the accepts.
     let core = component(&econ, a, "core/iron").await;
@@ -303,6 +322,7 @@ async fn trade_respects_capacity_as_a_net_change() {
     econ.trade_accept(t, a, v).await.unwrap();
     assert_eq!(econ.trade_accept(t, b, v).await, Err(EconError::Full));
     assert!(has(&econ, b, gift).await);
+    same_offers_a_version_on(&econ, t, b, v, (&[gift, extra], 0), (&[], 0)).await;
     sound(&econ).await;
 }
 

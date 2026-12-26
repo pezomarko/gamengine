@@ -426,11 +426,15 @@ sent by **Set coin**. A thing's mark is a sign on its cell and a word in its tip
 The two lines above the buttons say what matters most at the moment: how it ended; that the
 other is not here any more; the hub's answer to the last thing done (which the next version of
 the offer clears, it was about the one before; the answer to one's own change stays through the
-version that change made); that the other changed the offer since it was looked at; how long
-until the offer can be accepted; that one's own accept waits for the other's; else how a thing is
-offered. **Accept**, while off, says the same of itself. When it is over only **Close** is left.
-The window's × and Escape cancel, as **Cancel** does. The window opens over an open chat line
-(which is dropped), and a second word of the same trade does not open it again.
+version that change made, and why an accept was refused stays for as long as the same things and
+the same coin are offered on both sides); that the other changed the offer since it was looked
+at; how long until the offer can be accepted; that one's own accept waits for the other's; else
+how a thing is offered. (2026-12-26: a swap that fails at the commit leaves both offers and makes
+a new version, ECONOMY.md 6, so its own reason, too little coin, no room or a thing that is gone,
+was cleared before anybody read it.) **Accept**, while off, says the same of itself. When it is
+over only **Close** is left. The window's × and Escape cancel, as **Cancel** does. The window
+opens over an open chat line (which is dropped), and a second word of the same trade does not
+open it again.
 
 ### 8.4 Tavern (`tavern`; from the page of people)
 

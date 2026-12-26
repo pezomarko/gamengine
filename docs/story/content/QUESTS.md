@@ -9,6 +9,13 @@ Status (2026-12-24): v0, the content lead's. Nothing is built. The game has no q
 yet; the fields below are what one would need. Second round (2026-12-25): seven quests for
 what had none, the eight bodies' lines taken to four steps, the year's feasts as a ring, and
 the knots that GRAPH.md found, untied. GRAPH.md is the whole of it as tables.
+2026-12-26: the Knot's strands are God, family and homeland, by Josip's word of that day
+(`../COSMOLOGY.md` 4). The close of the people's oath (FC-R3) and GV-R6 say so.
+His seventh, the same day (`../ENEMY.md`): the cross-bearers are the pope's Templars
+(PM-B14, PM-E4, FC-W3), nothing pays in standing with the Latin Church (PM-K6, PM-L5,
+QV-T5), and the bishop is the pope's man (PM-L4, PM-L6). No quest was added or taken out.
+His note on the current king (`../REALM.md` 3): the king who gives a quest in the present
+is Marko; Gvozd is behind the book, and section 10 says how its quests are walked now.
 
 ## How to read an entry
 
@@ -92,7 +99,7 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 
 ### PM-K1 · A debt of honour
 *promise* · Zelimir of the Svacici, their hall · objective "Redeem the pledge the king's kindred left with the smith"
-- **Steps.** The Svacici pawned a belt to the smith before one of them was king. Kresovit will not take coin from the king's kin. Ask what he will take: a place in the Yard for his son. Ask the satnik.
+- **Steps.** The Svacici pawned a belt to the smith before one of them was king. Kresovit will not take coin from the last king's kin. Ask what he will take: a place in the Yard for his son. Ask the satnik.
 - **Teaches.** That debts here are paid in rights. **Proves.** The smith's son drills in the Yard from then on. **Reward.** The Svacici's word: standing, their kindred. **Next.** None.
 - **Said.** "We owe the smith a belt. He will not take our silver. Find out what he will take." · "A boy in the Yard for a belt. We have done worse business."
 
@@ -123,7 +130,7 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 ### PM-K6 · Stone and chisels
 *carry, choose* · Cudomir of the Cudomirici, their hall · objective "Carry the Writer's request to the bishop, and the answer"
 - **Steps.** The Writer wants to cut the people's letters on a stone at the bishop's door. Carry his words, then the bishop's, then the Writer's reply. Each time: carry them exactly, or soften them.
-- **Teaches.** The quarrel of the two liturgies, from both mouths. **Proves.** A stone in two scripts at the church door if the words were carried whole. Softened, both men agree, and nothing is cut. **Reward.** Standing: the Glagolites or the Latin Church. **Next.** PM-L6.
+- **Teaches.** The quarrel of the two churches, from both mouths. **Proves.** A stone in two scripts at the church door if the words were carried whole. Softened, both men agree, and nothing is cut. **Reward.** Standing: the Glagolites, if the stone is cut. **Next.** PM-L6.
 - **Said.** "They have not spoken in four years. You will do their speaking. Mind how." · "Cut. In both. He was angrier than you said, and so he believed me."
 
 ### The two liturgies
@@ -149,20 +156,20 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 ### PM-L4 · A long answer
 *read* · Bishop Majo, the bishop's church · objective "Read what the traitor swore to the legate in 1075"
 - **Steps.** Needs the Latin letters. In the bishop's chest is the oath as the legate took it down. Read it. He was made king by a banner from Rome, swore faith to it, and promised a yearly sum.
-- **Teaches.** That the first foreign lord was a holy one, and that the bishop serves the same. He does not hide it. **Proves.** Knows the oath of 1075. It is law in two later hearings. **Reward.** None. **Next.** PM-E2.
+- **Teaches.** That the first foreign lord was the pope, and that the bishop serves the same. He does not hide it. **Proves.** Knows the oath of 1075. It is law in two later hearings. **Reward.** None. **Next.** PM-E2.
 - **Said.** "Sit. It is a long answer, and I would rather you read it than heard it from me." · "Now you know what I am bishop of. I still say the kingdom is worth one Church."
 
 ### PM-L5 · The archdeacon's question
 *choose* · Archdeacon Gaudencije, the bishop's church · objective "Answer the archdeacon about the Frostweaver's teacher"
 - **Steps.** He asks who taught Janja of the lent squad. Ask her first. Then name her teacher, refuse, or bring Janja to answer for herself.
-- **Teaches.** That the Church watches casters, and why it is not simply wrong to. **Proves.** A choice. Standing moves between the Latin Church and the old faith. **Reward.** None. **Next.** None.
+- **Teaches.** That the pope's church watches casters, and what it does with a name. **Proves.** A choice. Naming her teacher costs standing with the old faith, and buys none anywhere. **Reward.** None. **Next.** None.
 - **Said.** "I ask once, politely. Who taught her? I am the man who will be asked afterwards." · "So. I will write down that you answered, and how."
 
 ### PM-L6 · The feast in two tongues
 *read* · Stas the priest, the side chapel · objective "Read the lesson in the people's letters on the feast day"
 - **Steps.** Needs the people's letters. On a feast of the year, read the lesson aloud in the side chapel, line by line, as he points. If the stone was cut in two scripts (PM-K6), the bishop comes and stands at the back.
 - **Teaches.** Reading aloud under eyes, which act III asks for under worse. **Proves.** A reader the Glagolites trust. **Reward.** Standing: the Glagolites. **Next.** FC-D3.
-- **Said.** "You will understand every word. So will they. That is the point." · "He stood at the back the whole time. He did not leave. I count that."
+- **Said.** "You will understand every word. So will they. That is the point." · "He stood at the back the whole time, counting us. Let him count."
 
 ### PM-L7 · His bell
 *read* · Zdeslav the bell-ringer, the Bell Tower · objective "Carry the oil up the tower and look at the bell"
@@ -193,8 +200,8 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 ### PM-E4 · A bout for a secret
 *fight* · Amik the Norman, the Tavern · objective "Beat the Norman knight in the Arena"
 - **Steps.** He knows when the foreign king means to cross the river, and sells it for more than anyone has. Offer him a bout instead. He fights as his people ride: a marked lane, a turn, a lane.
-- **Teaches.** Stepping out of a charge and striking at the turn. **Proves.** The crossing is planned for when the cross-bearers have passed. The ban is told. **Reward.** His news. **Next.** GV-R1.
-- **Said.** "Silver, or sport. I am short of both. Choose." · "After the pilgrims have gone through. Not before. He is a careful king."
+- **Teaches.** Stepping out of a charge and striking at the turn. **Proves.** The next crossing is planned for when the roads dry. The ban is told. **Reward.** His news. **Next.** GV-R1.
+- **Said.** "Silver, or sport. I am short of both. Choose." · "When the roads dry. Not before. He beat one king of yours. He is in no hurry."
 
 ### PM-E5 · To the man
 *bargain, choose* · Skrip the goblin, the stocks by the north gate · objective "Get the count of the Ridge Camp from the goblin"
@@ -410,8 +417,8 @@ down. The Thief: the day something is done for nothing.
 
 ### PM-B14 · Whelp: the king's horse
 *find* · Dragobor the master of horse, the stables · objective "Bring back the horse that bolted through the north gate"
-- **Steps.** A grey bolts into the fog on the King's Road. Follow the hoof marks. A foreign knight with a cross sewn on has caught it and holds it for the boy. He asks the way to anywhere.
-- **Teaches.** The fog on the road, and who is lost in it. **Proves.** Has met a cross-bearer. **Reward.** A foreign coin. **Next.** PM-B29, FC-W3.
+- **Steps.** A grey bolts into the fog on the King's Road. Follow the hoof marks. A foreign knight with a red cross sewn on has caught it and holds it for the boy. He asks the way to anywhere.
+- **Teaches.** The fog on the road, and who is lost in it. **Proves.** Has met a Templar. **Reward.** A foreign coin. **Next.** PM-B29, FC-W3.
 - **Said.** "The grey is through the gate. Go after her. Do not go past the second stone." · "And who gave you that coin? Keep it. Tell the ban what you saw."
 
 ### PM-B29 · Whelp: word for word
@@ -477,7 +484,7 @@ down. The Thief: the day something is done for nothing.
 - **Said.** "Stand back from the lintel. If it comes down, it comes down on a dwarf first." · "Laid for a meal. Ten thousand years, and it was still putting out cups."
 
 ### PM-F5 · Seal it again
-*choose* · King Petar, the wall at dusk · objective "Tell the king what is under his city"
+*choose* · King Marko, the wall at dusk · objective "Tell the king what is under his city"
 - **Steps.** Tell him. He asks one thing: whether it is better shut. Say yes, and the dwarves wall it and the Writer cuts a line on it. Say no, and it stays open for the diggers and the Venetian's scales.
 - **Teaches.** That nobody asks what they did. Not the king, not the dwarf. **Proves.** A choice, and the server's count of each. **Reward.** Kremen's wedge, either way. **Next.** QV-F1.
 - **Said.** "They were vile, and God buried them. I have a war. Is it better shut?" · "Then that is done. Tell the dwarf I thank him. Tell the monk to count quietly."
@@ -573,7 +580,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 ### QV-T5 · The queen's grant
 *find, read* · a widow of Mlini, the Queen's Island · objective "Find the boundary stone with the old queen's mark"
 - **Steps.** A widow holds a field by the old queen's gift, and the estate's steward says there is no such gift. Read the queen's epitaph on the island: mother of orphans, keeper of widows. Then find her mark on a stone sunk in the field's hedge.
-- **Teaches.** What a boundary stone is for. Why the Faithless pull them. **Proves.** The widow keeps her field. **Reward.** Standing: the Latin Church, whose monks keep the tomb. **Next.** None.
+- **Teaches.** What a boundary stone is for. Why the Faithless pull them. **Proves.** The widow keeps her field. **Reward.** Standing: the Glagolites, whose monks keep the tomb. **Next.** None.
 - **Said.** "The queen gave it to my husband's mother's mother. He says show me. Show him." · "There. Her mark. A hundred years in a hedge and it still holds."
 
 ### QV-T6 · Two and one
@@ -1340,11 +1347,11 @@ the School, the stone.
 - **Teaches.** The living fog's answer. Counting against a false signal. **Proves.** Knows the field by day. Has met Galdot. **Reward.** None. **Next.** FC-W3, FC-D1.
 - **Said.** "A hundred breaths, then the bell. If you hear two bells, one of them is not mine." · "You counted. Most follow the nearer one. We bury what we find of them."
 
-### FC-W3 · Bread for the cross-bearers
-*choose* · Gilem the cross-bearer, the King's Road · objective "Decide what the lost army is told"
-- **Steps.** An army of foreign cross-bearers is lost in the same fog, hungry, and has taken sheep and a farmer's hand. A knight of theirs asks the way and offers to pay. Lead them through to the bell and the south road. Refuse them. Or point them onto the field, at dusk.
-- **Teaches.** The war the traitor called for, come in the flesh, seven years late. They are people. **Proves.** A choice, kept for the character and counted for the server. **Reward.** A foreign coin, or none. **Next.** None.
-- **Said.** "We were told this was a Christian country. We have behaved as if it were not." · "Which way is Jerusalem? No. Which way is anywhere?"
+### FC-W3 · Bread for the Templars
+*choose* · Gilem the Templar, the King's Road · objective "Decide what the lost column is told"
+- **Steps.** A column of the pope's Templars, bound for the Holy Sepulchre, has been lost in the same fog since last winter, hungry, and has taken sheep and a farmer's hand. A knight of theirs asks the way and offers to pay. Lead them out by the bell, onto the road that takes them off the land. Refuse them. Or point them onto the field, at dusk.
+- **Teaches.** The pope's war, which the traitor called the people to, come in the flesh seven years late. They are men, and they are the enemy. **Proves.** A choice, kept for the character and counted for the server. **Reward.** A foreign coin, or none. **Next.** None.
+- **Said.** "They said you were heretics. I have seen your churches. They lied to us." · "Which way is Jerusalem? No. Which way is anywhere?"
 
 ### The five doors, by day
 
@@ -1424,10 +1431,10 @@ the stone.
 - **Said.** "He spoke it to the foreign lords in their tongue. He is still speaking. Stop his mouth." · "All twelve came out. All twelve. Count again. I want to hear it twice."
 
 ### FC-R3 · The people's oath
-*promise, fight* · King Petar, the wall at dusk · objective "Speak the people's oath at Tuga's stone, and put him down"
+*promise, fight* · King Marko, the wall at dusk · objective "Speak the people's oath at Tuga's stone, and put him down"
 - **Steps.** Twelve stand at twelve marks. Each in turn says the oath's five lines on their own weapon, holding the guard through the curse that answers. When twelve have spoken, the name he called the people is off them, and iron bites (the Traitor King, BOSSES.md). At the end all twelve strike on one bell-note.
 - **Teaches.** Guard and word together, which was the Yard's first lesson. **Proves.** Act III. Tuga's stone speaks, the sixth. The curse is answered, not lifted. **Reward.** By his table. **Next.** FC-R4.
-- **Said.** "I cannot go. A king's oath was the one he broke. It must be yours. Go and say it." · "Call us faithless. We kept faith with the land and with each other. You did not."
+- **Said.** "I cannot go. A king's oath was the one he broke. It must be yours. Go and say it." · "Call us faithless. We kept faith with God, family and homeland. You did not."
 
 ### FC-R4 · Once
 *carry* · Zdeslav the bell-ringer, the Bell Tower · objective "Carry water from the well in Pomer to Tuga's stone"
@@ -1443,21 +1450,26 @@ the stone.
 
 ## 10. Act IV: to Gvozd
 
-The King's Road opens on the calendar. Nothing here changes how it ends.
+Gvozd is behind the book since 2026-12-26 (Josip's note on the current king:
+`../CAMPAIGN.md` 6). The crown (GV-C1, GV-C2) and the road north (GV-R1) are the present,
+and King Marko's. The road and the mountain from the muster on (GV-R2 to GV-R6) are the
+spring of 1097, as King Petar rode it: everyone comes late now, and walks the day in the
+dream at the King's Grave (GV-R7). The quests stand in the day's own order, as they were
+written. Re-cutting that order is owed. Nothing here changes how the day ended.
 
 ### The crown
 
 ### GV-C1 · The descent
-*promise, fight* · King Petar, the king's hall · objective "Bring the crown up from the foot of the Pit"
+*promise, fight* · King Marko, the king's hall · objective "Bring the crown up from the foot of the Pit"
 - **Steps.** For twelve. The lord of the Pit has the crown the traitor took from a foreign hand. Go down the Pit's Mouth to its foot. He is courteous, and says each blow before he makes it (the Lame One, BOSSES.md). He makes three offers. Take nothing. Then he may be fought, and the crown is behind him.
 - **Teaches.** An enemy who never lies. **Proves.** The crown is brought up, for everyone. **Reward.** By his table. **Next.** GV-C2.
 - **Said.** "It was never his to give, or the Pit's to keep. Bring it up. Owe nothing for it." · "You offered him nothing. Then he could take nothing. Good. Give it here."
 
 ### GV-C2 · Whose crown
 *hear* · Klaudija, the Lapcani hall · objective "Carry the crown to the traitor's daughter, then to the king"
-- **Steps.** She is the one living person who saw it on his head. She names it, and says what she remembers of the day. Then carry it to the king. He has read the charter. He will wear it once, to Gvozd, so that it is spent.
-- **Teaches.** What the crown is: the bargain's first payment. **Proves.** The king has the crown. **Reward.** None. **Next.** GV-R1.
-- **Said.** "That is it. I held the cushion. It is lighter than it looked on him." · "I will wear it once. Where they can all see what it bought, and what it did not."
+- **Steps.** She is the one living person who saw it on his head. She names it, and says what she remembers of the day. Then carry it to the king. He has read the charter. He will not wear it. He sends it north, to the foreign king, so that it is spent.
+- **Teaches.** What the crown is: the bargain's first payment. **Proves.** The crown goes north, unworn. **Reward.** None. **Next.** GV-R1.
+- **Said.** "That is it. I held the cushion. It is lighter than it looked on him." · "I will not wear it. Send it north. Let them all see what it bought, and what it did not."
 
 ### The road and the mountain
 
@@ -1487,20 +1499,20 @@ The King's Road opens on the calendar. Nothing here changes how it ends.
 
 ### GV-R5 · What is kept
 *choose, carry* · nobody, the slope at Gvozd · objective "Carry one thing off the mountain"
-- **Steps.** In the rout, one thing can be carried. The king's body. His banner. A wounded man of the host. Or the crown, so that it is handed north by the people and not picked out of the mud by a stranger.
+- **Steps.** In the rout, one thing can be carried. The king's body. His banner. A wounded man of the host. Or his last word, the name of the man the people should choose, so that the hall hears it before the rumours do.
 - **Teaches.** What a defeat leaves to choose. **Proves.** A choice, kept for good. Pomer afterwards is what the choices add up to. **Reward.** What was carried. **Next.** GV-R6.
 - **Said.** "Take something. Anything. Do not go down empty." · "You carried that? Then somebody did. Good. Sit. You are bleeding."
 
 ### GV-R6 · Twelve in the hall
 *hear* · Ban Branigoj, the king's hall · objective "Speak once before the council of the twelve kindreds"
-- **Steps.** The heads of the twelve kindreds hold Pomer. They hear every sworn person once, as an oath-helper: what was carried off the mountain, and what should be asked of the foreign king. The Knot holds on two strands if enough are sworn, and the people are the third.
-- **Teaches.** What the people are when there is no king. **Proves.** Spoke at the council. The next book is its terms. **Reward.** A place by right at the law-bench. **Next.** GV-R7.
-- **Said.** "A ban holds the land when the king is away. He is away. Say what you carried." · "Heard, and written. Twelve of us will take it north. On terms. On our terms."
+- **Steps.** The heads of the twelve kindreds hold Pomer. They hear every sworn person once, as an oath-helper: what was carried off the mountain, and what the king said before he rode. Then the ban says the name on the field under the wall, and the people answer with one shout. If enough are sworn the Knot holds: the homeland's strand is in the people's hands now.
+- **Teaches.** What the people are when there is no king. **Proves.** Spoke at the council, and stood on the field when the people chose. **Reward.** A place by right at the law-bench. **Next.** GV-R7.
+- **Said.** "A ban holds the land when the king is away. He is away. Say what you carried." · "Heard, and written. Now come out to the field. The people will say the rest."
 
 ### GV-R7 · The King's Grave
 *find* · Trpislav the shield-bearer, the mountain · objective "Sleep one night at the King's Grave"
-- **Steps.** The mountain has his name now. Those who sleep beside the grave dream the day. Those who came late can walk it there, and choose what they would have carried. In the morning the shield-bearer is still sitting where he was.
-- **Teaches.** The battle happens once on a server, and can be seen again. **Proves.** For one who came late: was there, in the dream. **Reward.** None. **Next.** None.
+- **Steps.** The mountain has his name now. Those who sleep beside the grave dream the day. Everyone comes late now: the day is walked there, and each chooses what they would have carried. In the morning the shield-bearer is still sitting where he was.
+- **Teaches.** The battle happened once, and can be seen again. **Proves.** For one who came late: was there, in the dream. **Reward.** None. **Next.** None.
 - **Said.** "I had the shield and I was on the wrong side of him. Lie down there. You will see." · "You saw it. Then it is still the same. I keep hoping it will be different."
 
 ## 11. The year

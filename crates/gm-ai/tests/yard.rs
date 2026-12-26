@@ -607,6 +607,46 @@ fn an_elder_who_only_guards_passes_the_yard() {
     }
 }
 
+#[test]
+fn a_classic_guard_turns_his_blows_wherever_the_camera_looks() {
+    for camera in [0.0, 90.0, 180.0, 270.0] {
+        for picked in [true, false] {
+            let mut ring = Ring::new(&content(), &[("yard", MASTER)], 1);
+            let him = ring.master("yard");
+            let (build, worn) = newcomer(&ring.pack, "soldier", Mode::Rpg);
+            let sheet = Sheet::wearing(build, worn.clone(), &ring.pack, 1);
+            let at = Vec3::new(-50.0, 0.0, 24.0);
+            let me = ring.zone.add_body(sheet, at, 0.0, Driver::Client);
+            ring.zone.set_worn(me, worn);
+            ring.director.set_passed(me, &["arrival".into()]);
+            let guard = Input {
+                buttons: buttons::GUARD,
+                yaw: camera,
+                target: if picked { him } else { 0 },
+                ..Input::default()
+            };
+            let turned = Lesson::Asks {
+                round: Round::Skill,
+                after: Some(Turned::Blocked),
+            };
+            for t in 1..=30 * common::RATE.hz() {
+                ring.zone.queue_input(me, t, guard, 0);
+                ring.step(&[]);
+                if ring.heard(me).contains(&turned) {
+                    break;
+                }
+            }
+            let heard = ring.heard(me);
+            let missed = heard.iter().any(|l| matches!(l, Lesson::Missed(_)));
+            assert!(!missed, "camera {camera}, picked {picked}: {heard:?}");
+            assert!(
+                heard.contains(&turned),
+                "camera {camera}, picked {picked}: {heard:?}"
+            );
+        }
+    }
+}
+
 /// First things first: before the first blow on a dummy he sends one there, and takes nothing.
 #[test]
 fn who_has_not_struck_a_dummy_is_sent_to_one() {

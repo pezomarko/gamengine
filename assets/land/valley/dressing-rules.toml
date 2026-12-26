@@ -1,0 +1,21 @@
+# The valley's strewn things (W14, 2026-12-25), for the land's generator beside [trees]: each rule a grid of `cell_m`
+# over the valley's bounds, cell (i, j) drawn as the trees are (d = SplitMix64 of seed ^ (i << 32 | j), its four 16-bit
+# parts over 65,536): kept when d2 < chance, at (cell (i + 0.1 + 0.8 d0), cell (j + 0.1 + 0.8 d1)), yaw 360 d3; the model
+# and its scale by a second draw (seed + 1): its d0 picks by the shares in order, its d1 the scale in the model's range.
+# Kept only on the ground `kinds` name (kinds10's, at the cell), within `steep_deg`, on natural ground, the fill or a
+# terrace (but `water_ok`: the banks; `road_ok`: the verges), off every solid and 3 m, every piece's hole and 4 m, every
+# placed thing (dressing.csv) and 2 m, the water and 2 m, a way's formation and 3 m (a verge: off the way's half and
+# 0.6 m), a camp's clearing (not ground cover), and a tree's foot by the rule's largest model's reach at its largest
+# scale and 1.6 m (the largest trunk box reaches 1.4 m from its foot). `detail`: never on a phone.
+# The counts are dressing-strewn.csv.
+
+[dressing]
+rocks_slopes = { seed = 0x52534c4f, cell_m = 18, chance = 0.35, kinds = ["bo_grass", "bo_rough"], steep_deg = [20, 40], models = [ ["crag", 0.15, 0.8, 1.2], ["boulder", 0.35, 0.7, 1.2], ["rock_b", 0.5, 0.8, 1.4] ] }
+rocks_woods = { seed = 0x52574f4f, cell_m = 16, chance = 0.25, kinds = ["bo_forest"], steep_deg = [0, 35], models = [ ["rock_b", 0.4, 0.7, 1.2], ["rock_small", 0.6, 0.8, 1.5] ] }
+rocks_meadows = { seed = 0x524d4541, cell_m = 30, chance = 0.15, kinds = ["bo_grass", "bo_rough"], steep_deg = [0, 20], models = [ ["rock_small", 0.7, 0.8, 1.6], ["rock_b", 0.3, 0.6, 1] ] }
+cover_meadows = { seed = 0x434d4541, cell_m = 7, chance = 0.25, kinds = ["bo_grass", "bo_rough", "bo_garden"], steep_deg = [0, 35], detail = true, models = [ ["grass_tuft", 0.5, 0.8, 1.3], ["grass_tall", 0.25, 0.8, 1.2], ["flowers", 0.25, 0.8, 1.2] ] }
+cover_woods = { seed = 0x43574f4f, cell_m = 9, chance = 0.25, kinds = ["bo_forest"], steep_deg = [0, 35], detail = true, models = [ ["mushrooms", 0.35, 0.8, 1.3], ["grass_tuft", 0.45, 0.7, 1.1], ["pebbles", 0.2, 0.8, 1.2] ] }
+cover_banks = { seed = 0x4342414e, cell_m = 3, chance = 0.5, kinds = ["bo_earthbank"], steep_deg = [0, 40], detail = true, water_ok = true, models = [ ["reeds", 1, 0.8, 1.3] ] }
+cover_verges = { seed = 0x43564552, cell_m = 5, chance = 0.25, kinds = ["bo_verge"], steep_deg = [0, 35], detail = true, road_ok = true, models = [ ["pebbles", 0.5, 0.8, 1.2], ["grass_tuft", 0.5, 0.8, 1.2] ] }
+haystacks_fields = { seed = 0x48464c44, cell_m = 40, chance = 0.3, kinds = ["bo_field"], steep_deg = [0, 20], terrace_k_mod_3 = 2, models = [ ["haystack", 1, 0.85, 1.1] ] }
+vineyards = { seed = 0x56494e45, on = "the terraces whose index k (floor((natural height - base) / step), [terraces]) is 1 mod 3: two in three are crop (bo_field), this third of them vines", rows = "parallel to each terrace wall stretch below them, from 2 m up the terrace every 2.5 m to 14 m, a row every 4.5 m along the stretch (2.5 m from its ends), the row (the model's Y) along the wall; kept where the cell is still that terrace's field, off every solid, a way's formation and 2 m, a tree's foot and 3.6 m", model = "vine_row", scale = 1.0 }
