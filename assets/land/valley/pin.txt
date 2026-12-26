@@ -1,8 +1,8 @@
 # The land as `gm-tools land build` writes it from its inputs (docs/WORLD.md 15): the
 # land's hash, then each file's length and FNV-1a 64. Written by `land build --pin`;
 # `land build --check` and the generator's test rebuild it and compare.
-land 0x410f31e464f1f9d4
-land.gmlm 84425 0x410f31e464f1f9d4
+land 0x7ce386c009207f23
+land.gmlm 84436 0x7ce386c009207f23
 pieces/church.bsp 282248 0xefdc2b8a2a7e6075
 pieces/church.lit 281564 0x0084726ab3a137fc
 pieces/cloister.bsp 208620 0x57de1179406f91fd
@@ -814,7 +814,7 @@ tiles/c10_r-9.gmlt 2853 0x90abac1fcb14adea
 tiles/c10_r0.gmlt 2810 0x9b0582c2dfdf0488
 tiles/c10_r1.gmlt 2891 0x97614ed4b663e99d
 tiles/c10_r10.gmlt 7704 0x86c94d14503740f1
-tiles/c10_r11.gmlt 7513 0xf67d7bddf92c22bc
+tiles/c10_r11.gmlt 7529 0x09ffe7127265a74f
 tiles/c10_r12.gmlt 7795 0x097a7133efd7cefd
 tiles/c10_r13.gmlt 7557 0x7aa91dab30c4ce59
 tiles/c10_r14.gmlt 8786 0x4725b11730141535
@@ -855,7 +855,7 @@ tiles/c11_r1.gmlt 2807 0x14c4d2513d356781
 tiles/c11_r10.gmlt 9527 0x75030926b79e1ce2
 tiles/c11_r11.gmlt 8071 0x4e9837d6d553445f
 tiles/c11_r12.gmlt 8041 0x60825eafc79ed03f
-tiles/c11_r13.gmlt 7578 0x2372fdafacbcee33
+tiles/c11_r13.gmlt 7566 0xe15b00734910cce4
 tiles/c11_r14.gmlt 12407 0x21d02e288e7323fd
 tiles/c11_r15.gmlt 47460 0x7807d30fb71d7f55
 tiles/c11_r16.gmlt 2617 0x65c14b0bec4748c6
@@ -894,7 +894,7 @@ tiles/c12_r1.gmlt 2779 0xb2a08cd1f8d1a9cc
 tiles/c12_r10.gmlt 7856 0x9f1d2112bb7b9977
 tiles/c12_r11.gmlt 9753 0xe21ff942a830723d
 tiles/c12_r12.gmlt 9016 0xc339145dce63a8e4
-tiles/c12_r13.gmlt 7502 0x063d8d12792989f0
+tiles/c12_r13.gmlt 7489 0x6a700a14f1dcb182
 tiles/c12_r14.gmlt 10457 0x50215789a6573126
 tiles/c12_r15.gmlt 46968 0x67682c60327d839f
 tiles/c12_r16.gmlt 2611 0xcea1dac13734dded

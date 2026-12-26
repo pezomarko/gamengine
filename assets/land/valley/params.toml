@@ -215,7 +215,7 @@ church = { piece = "valley/church.csv", axis_y_m = 3594, west_front_x_m = 3216, 
 bell_tower = { at_m = [3322.5, 3582], size_m = [8, 8], shaft_to_m = 30.0, belfry_to_m = 36.0, spire_to_m = 42.0, pier_m = 2.0, mid_pier_m = 1.0, beam_at_m = 33.0, colour = "bo_tower", roof_colour = "bo_slate", bell = { model = "bell", scale = 2, at_m = 31.5 }, why = "W4 4.2: 8 m square, shaft 30 m, a belfry of two openings a face, spire to 42 m: the valley's tallest thing, pale on the dark slope (W4 5.4)" }
 cloister = { piece = "valley/cloister.csv", bounds_m = [2968, 3584, 3032, 3648], centre_m = [3000, 3616], floor_m = 295.0, why = "W4 4.2: 60 m square, ranges 10 m deep, a walk of 4 m round a garth of 32 m" }
 graveyard = { origin_m = [3226, 3552], rows = 3, cols = 8, pitch_m = [6, 4], stone_m = [0.6, 0.2], height_m = 0.9, colour = "bo_bone", why = "W4 4.2: south of the church" }
-herb_garden = { rect_m = [3060, 3380, 3160, 3490], wall = { thickness_m = 0.6, height_m = 1.5 }, gate_m = { side = "west", at_y = 3435, width = 3.0 }, beds = { count = 8, depth_m = 8, walk_m = 4, inset_m = 6, height_m = 0.5, colour = "bo_earthbank" }, colour = "bo_stone", why = "W4 4.2's herb garden (110 m square) at 100 by 110 m in the drawn garden's east part, clear of the court's way to the church; eight raised beds along the contours" }
+herb_garden = { rect_m = [3060, 3380, 3160, 3490], wall = { thickness_m = 0.6, height_m = 1.0, note = "2026-12-26: 1.5 m hid the beds from the gate (G5's V12); 1.0 m over the land's ground at each stretch's middle, a wall a body sees over" }, gate_m = { side = "west", at_y = 3435, width = 3.0 }, beds = { count = 8, depth_m = 8, walk_m = 4, inset_m = 6, height_m = 0.5, colour = "bo_earthbank" }, colour = "bo_stone", why = "W4 4.2's herb garden (110 m square) at 100 by 110 m in the drawn garden's east part, clear of the court's way to the church; eight raised beds along the contours" }
 fishpond_kerb = { width_m = 0.4, height_m = 0.3, colour = "bo_stone" }
 court_well = { at_m = [2950, 3390], radius_m = 1.0, height_m = 0.9, sides = 12, colour = "bo_stone", prop = "well_roof", why = "W6 R6, the court's well" }
 guest_buildings = [                           # W10 5.9: by the gate and west of the court, not in the drawn south-east block, which lies across the Gateway's line to the bell tower (8.1)
@@ -278,7 +278,7 @@ list = [
   { key = "r2",  name = "the Narrows road",         kind = "campfire",  at_m = [2535, 1857] },
   { key = "r3",  name = "the Narrows watch post",   kind = "post fire", post = "narrows" },
   { key = "r4",  name = "the Dungeon Road",         kind = "campfire",  at_m = [2362.5, 3142.5] },
-  { key = "r5",  name = "the abbey path",           kind = "shrine",    at_m = [2790, 2982] },
+  { key = "r5",  name = "the abbey path",           kind = "shrine",    at_m = [2743.2, 3011.6], note = "2026-12-26: W6's (2790, 2982) stood 60 m east of the abbey path once the path moved; now beside it, 5 m east of its line, the niche to the way" },
   { key = "r6",  name = "the monastery's court",    kind = "well",      at_m = [2950, 3390] },
   { key = "r7",  name = "the bridge",               kind = "shrine",    at_m = [3010, 2665] },
   { key = "r8",  name = "the Upper Farm's gate",    kind = "shrine",    at_m = [3778, 2722], was_m = [3720, 2730], note = "W6's point is the upper path's end, 328 m from Orchard Wood's camp once off the path; the farm's other gate, where the orchard path leaves the yard for the wood, keeps the camp within 320 m" },

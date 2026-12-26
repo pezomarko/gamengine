@@ -96,7 +96,7 @@ pub const FIRST: Counts = Counts {
     // gatehouse, watch_tower, dungeon_front, mill_bridge, range_butt, crate_stack, street_arch.
     instances: &[
         13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852, 4,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_079, 5302, 590, 950, 925, 632, 19, 1852, 4,
         4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.

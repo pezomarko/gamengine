@@ -3338,6 +3338,22 @@ the race's east bank, 22 m), V20 (the old quarry, now from the pit's mouth, 60 m
 shrine on the abbey path, 25 m off with the eye 2.7 m over the ground, over the crest that hid
 it): the one hand edit of that table, a table read by people, not by the generator.
 
+**The tables set right by what was seen** (2026-12-26, package G6; the valley looked at as a
+whole that night, a list kept outside the repository, its items 8, 15 and 16). The wayside
+shrine stood 60 m east of the abbey path once the path had moved: the shrine, its pillar and
+roof, its bowl, candle and light, its rest place R5 with its nine spawns and the signpost S5
+move 55 m north-west to the path's east side, the shrine 5 m off the line with its niche to the
+way (yaw 147.7), the post 4 m off it (`dressing.csv`, `boxes.csv`, `entities.map.txt`,
+`spawns.csv`, `signposts.csv`; `[rest_places] r5` records it); V26's eye stands on the path 21 m
+below it. The herb garden's wall stood 1.6 to 1.9 m over the land's ground at its stretches'
+middles and hid the beds from the gate: each of its 70 stretches' top is now 1.0 m over the
+ground at its middle, a wall a body's eye sees over. The tree before the mill in V14 is the
+growth's, which keeps 4 m (the stream's trees) or 8 m off a solid of `boxes.csv`; no row of the
+tables keeps a building's front clear, so V14's eye moves 9 m along the race's bank (17 m from
+the wheel, facing it) and a keep-off by a building's door side is left to the generator.
+Rejected: a solid added before the mill only to push the trees off. The strewn cover gives one
+grass tuft more where the shrine stood (12,079); the pin moves.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
