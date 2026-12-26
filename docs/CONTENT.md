@@ -1796,7 +1796,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 109 since 14.6f);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2116,6 +2116,57 @@ fords the stream), a lean-to (the tents serve both camps), the herb garden's bed
 solids, with ground cover), a dry-stone wall's end and the mill bridge's rails (the land's
 walls and parapets are solids that read as walls; see the landmarks' pictures, the package's
 log); a fire under the tripod in the model (the fire is the map's flame, as `campfire_logs`'s).
+
+### 14.6f The valley's buildings (2026-12-26, G1)
+
+The starting valley's buildings stood as the land's flat-coloured boxes (white walls, a red
+gable) beside its three textured pieces. Each is now a model of the pack standing **over its
+box**: the box stays the land's collider and casts the baked shadow, painted `unseen` (the
+land's palette key for colliders not drawn); the model is what is drawn. So a building's row
+has no boxes and `blocks = false`, and nothing about collision changed. The model's origin is
+the box's middle; +X is the box's `len` (the ridge), +Y the side its door is on; its foot is a
+plinth of field stone under its floor (`plinth`, 0.6 to 1.3 m, under the lowest ground of its
+footprint), so that it stands on a slope as the box does. Which box each model stands over,
+with its height, yaw (the box's, or that turned half round to put the door to the yard or the
+Green) and scale, is a table of the land's kept with its corrected tables outside the
+repository (the buildings), in the dressing's form; its `hides` names the box's solids.
+
+Made by recipe (`valley_houses`): walls, roofs, doors, windows and timbers as faces and
+blocks in the game's axes, textured from the village kit's whole sheets, which repeat across
+their edges (plaster, field stone, clay tiles at a fixed size a metre, so stones and tiles keep
+their size on an 18 m wall), and from bands of the trim sheets (boards, straw), the land's own
+tiles' sources. Thatch is two courses whose straw is shaded band by band down the slope (a
+course every 0.8 m read as boards). All but the byre are hero models over 8 m high, stored at
+half and placed at 2. No code changed.
+
+| Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
+|---|---|---|---|---|
+| `cottage` | houses 1 to 8 (10 by 7 m) | plaster on field stone, red tiles, shutters | 1,206, 512 | 144,417 / 129,663 |
+| `cottage_b` | the same, beside a `cottage` | field stone, a jettied timber frame, darker tiles | 1,742, 512 | 145,657 / 130,127 |
+| `farmhouse` | the farms' houses (12 by 7 m) | field stone, a jettied timber frame, red tiles, two chimneys | 2,342, 512 | 157,251 / 141,618 |
+| `byre` | the farms' byres (10 by 6 m) | field stone under thatch, a stable door (at its own size) | 954, 256 | 52,437 / 51,068 |
+| `barn` | the farms' barns (18 by 9 m) | dark boards and battens on field stone under thatch, great doors | 1,906, 512 | 140,182 / 122,653 |
+| `mill_house` | the mill (12 by 9 m) | field stone, dark boards, thatch; a hoist; the wheel's bearing on -Y (placed half round from its box, the door to the yard) | 1,680, 512 | 142,679 / 125,841 |
+| `gatehouse` | the monastery's gate: both towers, their roofs and the beam | two towers of dressed stone, corbelled cornices, slate pyramids, a segmental arch under the head; its origin the opening's middle | 1,128, 512 | 135,388 / 127,343 |
+| `watch_tower` | the two passes' towers and parapets | dressed stone gone grey, a parapet on corbels, low merlons (the dressing's beacon shows over them from the road), a shut door to the valley; its top the box's top | 724, 512 | 130,412 / 123,048 |
+
+Measured (`gm-tools art build`): desktop 4,635,687 → 5,684,110 bytes (+1,048,423), phone 81 →
+89 models, 3,735,994 → 4,687,355 (+951,361); the pack is 109 models of 128. No map or land
+wears them yet, so no first session's share moves. Looked at in the real client on the valley's
+generated land, the boxes painted unseen and the models placed by the table (the package's
+pictures): a farmstead reads as one from 140 m, two cottages side by side are not copies, a
+front at 5 m has its door, shutters, sills and stone course, and the mill stands with the
+dressing's wheel against its east wall and its door to the yard; the gate reads as two towers
+and an arch from the abbey path (103 m), and the watch towers from their roads (158 and 196 m).
+From 34 m under a tower the beacon's basket is behind the parapet; the flame stands over it.
+
+A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave
+some the colour of the island beside them (the mill's battens took the straw's), so they are 16
+and 8 cm. Bands round a tower's corners are on its Y faces only (blocks of two faces
+overlapping at a corner left faces in one plane). Rejected: the kit's wall, window and roof
+pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack outside a
+gable (a body would walk into it: only the box is solid); thatch from the straw's picture alone
+(it read as golden boards).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
@@ -2500,6 +2551,32 @@ rock as they first came (the lattice).
 slopes (the land renderer's: hand-over notes in W9's report; done 2026-12-26, 16 and
 WORLD.md 8); a harvest grade of `field_crop`; the valley's choice of its 32 layers (16: the
 land's array holds the tiles its table names).
+
+### 15.8 Snow and a stream's water (2026-12-26, G2)
+
+The valley's wear table (LOOK.md 15.5) found two grounds the pack lacked. Plaster
+(`plaster_warm`), roofs (`roof_tile`, `roof_slate`), coursed stone (`stone_wall`, which the
+church and cloister pieces wear) and planks (`wood_plank`) were there already. Both new
+tiles are drawn by `textures.py`, so they need no source. The pack is 49 tiles of 64.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `snow` | 256 | a cool white in soft drifts at three sizes (128, 64, 32 texels), each drift's hollow shaded blue-grey away from the light and its crest lit, a fine grain; flattened over 160 texels, keeping 0.6 | 229 235 244 | `bo_snow` 236 238 240 | none |
+| `water` | 128 | teal water with darker drifts, soft ripples every 24 texels along x in a dark and a light tone, 64 pale glints on their crests; flattened over 64 texels, keeping 0.4; opaque | 61 97 110 | `bo_water` 64 104 132 | ripples along x: laid along the flow |
+
+**Measured.** A tile's four files are 349,552 bytes. The two add 349,552 bytes to the pack on
+a desktop (8,214,472 → 8,564,024, BC1, both levels) and 87,392 on a phone (2,053,712 →
+2,141,104, ETC2, the base chain); the index grows by 309 bytes (7,665 → 7,974) and
+`base.wad` by 108,944 (2,637,292 → 2,746,236, 62 stand-ins). No map wears them yet, so a
+first session's share moves by the index's 309 bytes. **Looked at**: the release client
+drew both on the town lent under names it wears at the same span (the Yard's earth for snow,
+the cobbles for water), offline, headless, 1920x1080: the snow reads as snow, with its
+drifts and blue hollows under the town's lightmap. A mock of a stream 6 m wide, the water
+laid along the flow and lighter where shallow, reads as running water and not as paint.
+
+Rejected: snow with many short wind strokes (it read as scratches); water with hundreds of
+glints (it read as rain on glass); a cut-stone, a plaster or a plank tile of the
+valley's own (the pack's serve, and the church beside the land wears them).
 
 ## 16. What the land wears (2026-12-26, the client track, K3)
 
