@@ -58,6 +58,18 @@ pub struct Things {
 const BARRIER_CLEAR_U: f64 = 96.0;
 const BARRIER_REACH_M: f64 = 12.0;
 
+/// The test edge's gates by a running jump with its climb (2026-12-26, package K4; the tester's
+/// finding TW4: at the West Pass gate a body running up the hump before it carries about 99
+/// u/s of climb into its jump and its feet came within 5.9 units of the leaves' top). A gate's
+/// posts and leaves, and the stretches beside it, stand a body's worth, 32 units, over the
+/// highest feet of a jump at a run (320 u/s, 270 up, gravity 800, the tuck's 14) from any floor
+/// within 40 m, the climb of the floor towards the gate (its slope times the run) added to the
+/// jump.
+const GATE_BODY_U: f64 = 32.0;
+const GATE_JUMP_FROM_M: f64 = 40.0;
+const GATE_NEAR_M: f64 = 12.0 + 4.25;
+const RUN_U_S: f64 = 320.0;
+
 /// The paint the colliders of models are given: a solid painted so is not drawn, its model
 /// is (a trunk under its tree, a sign post, a portcullis's bay).
 pub const UNSEEN: &str = "unseen";
@@ -457,6 +469,68 @@ impl Builder<'_> {
             .map_or(f64::NEG_INFINITY, |h| h.ceil() + BARRIER_CLEAR_U)
     }
 
+    /// The highest feet a running jump with its climb brings over the segment from `a` to `b`
+    /// (metres), from any floor within `GATE_JUMP_FROM_M`, a body's worth over them (units).
+    fn gate_top(&self, a: P, b: P) -> f64 {
+        let s = self.surf.sheet;
+        let r = GATE_JUMP_FROM_M;
+        let (i0, i1) = (
+            ((a[0].min(b[0]) - r - s.x0) / s.step).floor().max(0.0) as usize,
+            ((a[0].max(b[0]) + r - s.x0) / s.step).ceil().max(0.0) as usize,
+        );
+        let (j0, j1) = (
+            ((a[1].min(b[1]) - r - s.y0) / s.step).floor().max(0.0) as usize,
+            ((a[1].max(b[1]) + r - s.y0) / s.step).ceil().max(0.0) as usize,
+        );
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l2 = (d[0] * d[0] + d[1] * d[1]).max(1e-12);
+        let per = 4.0 * s.step * 32.0;
+        let mut best = f64::NEG_INFINITY;
+        for j in j0..j1.min(s.h - 1) {
+            for i in i0..i1.min(s.w - 1) {
+                let n = s.idx(i, j);
+                let h = |k: usize| f64::from(self.surf.q[k]);
+                let (h00, h10, h01, h11) = (h(n), h(n + 1), h(n + s.w), h(n + s.w + 1));
+                for upper in [false, true] {
+                    let (gx, gy, (u, v), top) = if upper {
+                        (
+                            (h11 - h01) / per,
+                            (h01 - h00) / per,
+                            (1.0 / 3.0, 2.0 / 3.0),
+                            h00.max(h11).max(h01),
+                        )
+                    } else {
+                        (
+                            (h10 - h00) / per,
+                            (h11 - h10) / per,
+                            (2.0 / 3.0, 1.0 / 3.0),
+                            h00.max(h11).max(h10),
+                        )
+                    };
+                    if 1.0 / (1.0 + gx * gx + gy * gy).sqrt() < 0.7 {
+                        continue;
+                    }
+                    let m = [s.x(i) + u * s.step, s.y(j) + v * s.step];
+                    let t = (((m[0] - a[0]) * d[0] + (m[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0);
+                    let q = [a[0] + d[0] * t, a[1] + d[1] * t];
+                    let dm = dist(m, q);
+                    if dm > r {
+                        continue;
+                    }
+                    let climb = if dm > 1e-9 {
+                        RUN_U_S * (gx * (q[0] - m[0]) + gy * (q[1] - m[1])).max(0.0) / dm
+                    } else {
+                        0.0
+                    };
+                    let time = (dm * 32.0 - 16.0).max(0.0) / RUN_U_S;
+                    let feet = top / 4.0 + 14.0 + (270.0 + climb) * time - 400.0 * time * time;
+                    best = best.max(feet);
+                }
+            }
+        }
+        (best + GATE_BODY_U).ceil()
+    }
+
     /// The houses (W5 4.5): every row of the plan's, its parts as drawn on one lattice, a
     /// gable on each along its longer side, the eaves its storeys over the ground at its
     /// middle, the foot 32 u under the lowest ground under it.
@@ -850,6 +924,23 @@ impl Builder<'_> {
                 .and_then(|x| x.as_float().or_else(|| x.as_integer().map(|i| i as f64)))
                 .ok_or_else(|| anyhow!("test_edge: no {k}"))
         };
+        // The gates' middles, for the stretches beside them.
+        let gate_at: Vec<P> = gates
+            .iter()
+            .filter_map(|g| {
+                let a = g.get("at_m")?.as_array()?;
+                let f = |v: &toml::Value| v.as_float().or_else(|| v.as_integer().map(|i| i as f64));
+                Some([f(a.first()?)?, f(a.get(1)?)?])
+            })
+            .collect();
+        let near_gate = |pa: P, pb: P| {
+            gate_at.iter().any(|g| {
+                let d = [pb[0] - pa[0], pb[1] - pa[1]];
+                let l2 = (d[0] * d[0] + d[1] * d[1]).max(1e-12);
+                let t = (((g[0] - pa[0]) * d[0] + (g[1] - pa[1]) * d[1]) / l2).clamp(0.0, 1.0);
+                dist(*g, [pa[0] + d[0] * t, pa[1] + d[1] * t]) <= GATE_NEAR_M
+            })
+        };
         for st in &stretches {
             let id = st
                 .get("line")
@@ -903,6 +994,11 @@ impl Builder<'_> {
                             Some(side),
                             half / 32.0,
                         ));
+                        let top = if near_gate(pa, pb) {
+                            top.max(self.gate_top(pa, pb))
+                        } else {
+                            top
+                        };
                         ((lo / 4.0).floor() - 32.0, top)
                     })
                     .collect();
@@ -939,7 +1035,20 @@ impl Builder<'_> {
             // By the barrier's rule against the road as it is formed: the posts' and the
             // leaves' tops over the ground a body walks within 12 m of the gate, the leaves'
             // feet 32 units under the ground under them.
-            let rule = self.barrier_top_from(pa, pb, None, 0.5);
+            let (by_ground, by_jump) = (
+                self.barrier_top_from(pa, pb, None, 0.5),
+                self.gate_top(pa, pb),
+            );
+            let rule = by_ground.max(by_jump);
+            self.out.notes.push(format!(
+                "the test edge's gate on {id} at ({:.0}, {:.0} m): the rule's {by_ground:.0} u, a \
+                 running jump with its climb {:.0} u (its feet) and a body's worth: posts and \
+                 leaves to {:.0} u at the least",
+                at[0],
+                at[1],
+                by_jump - GATE_BODY_U,
+                (gz + 96.0).max(rule)
+            ));
             for side in [-1.0, 1.0] {
                 let post = [at[0] + side * 4.25 * c, at[1] + side * 4.25 * s];
                 let solid = make::block(

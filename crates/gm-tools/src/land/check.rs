@@ -1702,6 +1702,48 @@ fn grades(world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result<()> {
     Ok(())
 }
 
+/// The first build's bridges (docs/WORLD.md 16, 2026-12-26): no ground stands above a deck of
+/// `boxes.csv` (the ground under it sampled every half metre over its footprint), so that none
+/// shows through it.
+pub fn decks(world: &LandWorld, v: &super::valley::Valley, r: &mut Report) -> Result<()> {
+    let decks = super::valley::ground::deck_boxes(v)?;
+    let mut said = Vec::new();
+    for d in &decks {
+        let (sn, c) = d.yaw.sin_cos();
+        let (mut worst, mut at) = (f64::NEG_INFINITY, [0.0; 2]);
+        let n = |h: f64| (2.0 * h).ceil() as i64;
+        for a in -n(d.hl)..=n(d.hl) {
+            for b in -n(d.hw)..=n(d.hw) {
+                let (u, w) = (
+                    (a as f64 / 2.0).clamp(-d.hl, d.hl),
+                    (b as f64 / 2.0).clamp(-d.hw, d.hw),
+                );
+                let p = [d.c[0] + u * c - w * sn, d.c[1] + u * sn + w * c];
+                let Some(g) = world.ground_at((p[0] * 32.0) as f32, (p[1] * 32.0) as f32) else {
+                    continue;
+                };
+                let over = f64::from(g.height) - d.top * 32.0;
+                if over > worst {
+                    (worst, at) = (over, p);
+                }
+            }
+        }
+        if worst > 0.01 {
+            r.fault(format!(
+                "bridges: the ground stands {worst:.1} u above the deck at ({:.1}, {:.1} m)",
+                at[0], at[1]
+            ));
+        }
+        said.push(format!("{:.1} u", -worst));
+    }
+    r.say(format!(
+        "bridges: {} decks, the ground under each at the highest under its top by {}",
+        decks.len(),
+        said.join(" and ")
+    ));
+    Ok(())
+}
+
 /// The first build's dressing (docs/WORLD.md 16, `valley::dressing::check`): no thing of it
 /// inside a solid that is drawn, on a way, in the water or inside another thing.
 pub fn dressing(
@@ -1793,6 +1835,14 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
         let v = super::valley::Valley::load(&inputs.join("../valley"))?;
         let gates = super::valley::open_gateways(&v)?;
         let mut report = check_gated(&view, &inp, &FIRST, &gates);
+        match world(&view) {
+            Ok(w) => {
+                if let Err(e) = decks(&w, &v, &mut report) {
+                    report.fault(format!("bridges: {e:#}"));
+                }
+            }
+            Err(e) => report.fault(format!("bridges: {e}")),
+        }
         let table = crate::scenery::load(scenery)?;
         if let Err(e) = dressing(&view, &inp, &v, &table, &mut report) {
             report.fault(format!("dressing: {e:#}"));

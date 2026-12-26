@@ -2791,6 +2791,24 @@ jumps from: the beck and the joints stay open); every triangle within 12 m, walk
 the wall's line rather than its sides (the check measures from the sides, and 25 of them stood
 60 to 95 units over the ground so measured).
 
+**The test edge's gates over a climbing jump** (2026-12-26, package K4; the tester's finding
+TW4). The ground climbs a hump at about 18 degrees 150 units before the West Pass gate's
+leaves; a body running up it carries about 99 u/s of climb into its jump, and its feet came to
+7,827.1 under the leaves' 7,833: 5.9 units, where WG1's 38 held only on level ground. Now a
+test edge's gate's posts and leaves, and the field wall's stretches within 16.25 m of it, stand
+a body's worth, 32 units, over the highest feet of a jump at a run (320 u/s, 270 up, gravity
+800, the tuck's 14) from any floor within 40 m, the floor's climb towards the gate (its slope
+times the run) added to the jump (`things.rs` `gate_top`; the build says each gate's numbers).
+The West Pass gate: the rule's 7,833, the climbing jump's feet 7,832 by this reckoning (the
+tester's mover measured 7,827.1), its posts and leaves to 7,864: 36.9 units over the tester's
+measured feet, and by the same reckoning a body arriving at 450 u/s (strafe-jumping) peaks at
+about 7,851, under them. The moor road's gate stands by the rule already (6,031 over a jump's
+5,966). In the first build the West Pass's gate of the test edge is left out (the valley's
+gateway is open there), so only the pair's land changes: one tile, the pair's pin taken again.
+Rejected: the climb in every barrier's rule (every pin of both builds would move for a fault
+found at one gate); a faster arrival in `land check`'s shots (its bodies already run onto a
+slope 48 units before they jump; the reckoning above is the margin's measure).
+
 **The grilles and the weirs** (2026-12-25, package WG1; the architect's decision of
 2026-12-24). A weir stood under each water gate's grille: the plan's water gates stand at
 the river's control points 3 and 10, and W5 2.13's weirs fall at those points. At the south
@@ -3184,6 +3202,23 @@ Pass stretch), every grille 32 u or more under its bed.
 8 m before the shut Narrows) with gm-core's own movement on the land read back from its
 files: 1,927 m in 192.8 s at 64 and at 20 ticks a second, its slowest half second 318 and
 317 u/s, never more than 0.5 m off its line, never in anything, no fall.
+
+**The bridges' decks** (2026-12-26, package K4; the designer's finding: at the mill bridge's
+west end the ground stood up through the deck's middle and the road met the deck about half a
+metre low). Last of the valley's rules (`ground.rs` `decks`): every node of the valley under a
+deck of `boxes.csv` (a row whose `walk` is `deck`), or beside it within a cell, is kept a
+quarter metre under its walked top, inside its slab; every node within a cell beyond either
+end, as wide, is at the walked top, so that the way meets the deck level. `land check` refuses
+ground above a deck (sampled every half metre over its footprint). Before the cure it found the
+mill bridge's ground 5.7 units above its deck at its east end (the way's profile there is
+higher than the deck); after it the highest ground under the mill bridge is 3.6 units under its
+top and under the footbridge 2.1; the waters are walked out of as before.
+
+**Three views re-placed** (2026-12-26, package K4; W14 4's finding that they no longer showed
+their subject). `views.csv` takes the designer's eyes for V14 (the mill and its wheel, now from
+the race's east bank, 22 m), V20 (the old quarry, now from the pit's mouth, 60 m) and V26 (the
+shrine on the abbey path, 25 m off with the eye 2.7 m over the ground, over the crest that hid
+it): the one hand edit of that table, a table read by people, not by the generator.
 
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
