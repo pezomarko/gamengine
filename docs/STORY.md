@@ -54,6 +54,14 @@ The Knot of section 4 is plaited of those three now (`docs/story/COSMOLOGY.md` 4
 chapters and the content that named its strands were brought in step the same day, and
 COSMOLOGY.md 8 says what the strands were before.
 
+A seventh came the same day, in three parts. It is quoted in full in `docs/story/ENEMY.md`
+1 and is canon. One dark lord, unknown, holds the pope as a puppet. The pope, his Latin
+church and his Templars are the sworn enemies of the Croats, and the Glagolitic church is
+the good one. The Templars sacked Pomer four times on their way to the Holy Land, the last
+time recently, and that is the big reason the kingdom is losing to foreign powers. And the
+people are Croats: "all mention if Slavs and similar should be replaced with Croats". The
+chapters were brought in step the same day.
+
 ## 2. The story in one page
 
 **Before all of it** (Josip, 2026-12-24; `docs/story/FLOOD.md`). Ten thousand years ago God
@@ -68,20 +76,31 @@ two sisters, and where each of them swore, a stone was set. For four hundred yea
 held the people together: under dukes, then under kings, between an empire in the west and
 an empire in the east, against the horde that had owned the land before them.
 
-Then one of their own kings sold the kingdom. Zvonimir took his crown from a foreign hand
-and swore fealty for it. He had married Jelena, the sister of the foreign king in the
-north, and through her that king's house has its claim to the crown. He swore the people's
-kingdom away, and his own men swore with him and took the gold. He is the traitor of this
-story, and its enemy.
+Then one of their own kings sold the kingdom. Zvonimir took his crown from the pope's
+hand and swore fealty to him for it. He had married Jelena, the sister of the foreign king
+in the north, and through her that king's house has its claim to the crown. He swore the
+people's kingdom away, and his own men swore with him and took the gold. He is the traitor
+of this story, and its enemy.
 
-In 1089 he called the people to a war beyond the sea. Their first covenant, sworn on Saint
-Peter after the baptism, was never to carry war into a foreign land. One oath stood against
-the other, and the people killed him at the assembly, at the Five Churches. They say so
-without shame. Dying, he cursed them: they would never again have a lord of their own
-tongue. That was his last treason, and the homeland's part of the oath broke with him. His
-men could not show their faces again, and since that day the dead of the land do not rest,
-the old enemies come back to what was theirs, and every power that ever wanted the land has
-a claim on it.
+In 1089 he called the people to the pope's war beyond the sea. Their first covenant, sworn
+on Saint Peter after the baptism, was never to carry war into a foreign land. One oath
+stood against the other, and the people killed him at the assembly, at the Five Churches.
+They say so without shame. Dying, he cursed them: they would never again have a lord of
+their own tongue. That was his last treason, and the homeland's part of the oath broke
+with him. His men could not show their faces again, and since that day the dead of the
+land do not rest, the old enemies come back to what was theirs, and every power that ever
+wanted the land has a claim on it.
+
+Behind the traitor stands the hand that crowned him (Josip, 2026-12-26;
+`docs/story/ENEMY.md`). The pope is the enemy of the Croats, and so are his Latin church
+and his Templars. One dark lord whom nobody has seen, the first angel that fell, holds the
+pope as a puppet, with an army of fallen angels behind him: all dark magic and all blood
+magic come from them. Four times the pope sent the Templars to the Holy Land, and four
+times Pomer lay on their road. They pillaged the city and the land, killed, raped the
+women and stole children. That is the big reason the kingdom is losing to foreign powers.
+The fourth sack was this winter, and Pomer is still recovering. The people's own church
+prays in their tongue, from books in their own letters, the Glagolitic. It is the good
+one.
 
 The game begins in the reign of Petar Svačić, king since 1093 and the last king of the
 people's blood, who holds Pomer and little else. (Some books write his name Snačić, and
@@ -112,7 +131,8 @@ The story's own: Zvonimir is the traitor and the enemy, by Josip's word of 2026-
 with him are the director's working-out of it. No source calls him a traitor: what is left
 from his own days is a coronation oath and gifts to churches. Rejected the same day: the
 director's first reading, which was the legend's, of a good king murdered by faithless
-men.)
+men. The pope, the Templars and the four sacks are sorted the same way in
+`docs/story/ENEMY.md` 5.)
 
 ## 3. The laws of the story
 
@@ -123,8 +143,10 @@ men.)
    research dossier (`docs/story/research/`) marks every claim as attested, traditional or
    disputed.
 2. **One friendly people.** Players are humans of the Croatian kingdom, and no other side
-   can be chosen. Every other race is met as an enemy, a boss, or a stranger who has
-   something to ask or to give. People of the kingdom can be enemies too: the Faithless are.
+   can be chosen. They are Croats, and the story never calls them, their gods or their
+   tongue Slavic (Josip, 2026-12-26). Every other race is met as an enemy, a boss, or a
+   stranger who has something to ask or to give. People can be enemies too: the Faithless
+   are, and so are the pope's church and his Templars.
 3. **The whole fantasy, with a local face.** Orcs, goblins, ogres, trolls, the undead,
    demons, dragons, elves, dwarves, griffins, minotaurs, medusas, golems, genies, titans,
    elementals and the rest are all here. Each has a reason to be in this land that comes
@@ -144,8 +166,10 @@ men.)
    everything trades.
 6. **Frank, and of its world** (START.md 1, WORDS.md 3.1). An oathbreaker is one. A dead
    king is dead. Nothing is softened.
-7. **Two faiths, and the story takes neither side.** The people swear by the Cross and the
-   bell, and by the oak and the stone, as they did. Both answer.
+7. **Two faiths are the people's own, and one church is not.** The people swear by the
+   Cross, in their own tongue and letters, and by the oak and the stone, as they did. Both
+   answer, and between those two the story takes no side. The Latin church is the pope's,
+   and the pope is the enemy's (Josip, 2026-12-26; `docs/story/ENEMY.md`).
 8. **Names are data.** Every name here is a row for the words table, in a form its lint
    accepts, and nothing is renamed in the game until Josip says which names he takes.
 
@@ -168,6 +192,9 @@ men.)
   enemy that stands again.
 - **The Tongue.** The curse names a foreign tongue. The people's own tongue, and the letters
   made for it, are therefore worth fighting for: a word written in them holds.
+- **The Fallen.** One dark lord, unknown: the first angel that fell, with an army of fallen
+  angels behind him. All dark magic and all blood magic come from them, and he holds the
+  pope (`docs/story/ENEMY.md`).
 - **The six elements** each have a power behind them, older than the kingdom: fire of the
   hearth and the forge, frost of the winter that is drowned every spring, thorn of the
   green year, thunder of the one above, stone of the one below, wind of the one who scatters.
@@ -183,17 +210,22 @@ the Mudflood (`docs/story/FLOOD.md`).
 | The Coming | c. 600–800 | The Seven lead the people in; war with the horde; the stones; the baptism and the first covenant. | The seven stones; the oldest graves. |
 | The Dukes | c. 800–910 | Between the Franks and the Greeks: Borna and Ljudevit, Mislav, Trpimir, Domagoj, Branimir. | The first churches, the first charters, the first name of the people cut in stone. |
 | The Crown | 910–1058 | Tomislav and the kingdom; the wars with the Magyars and the Bulgars; the quarrel over the liturgy; brothers at war. | The royal towns, the fleet, the councils' wounds. |
-| The Summit | 1058–1089 | Petar Krešimir IV and "our Dalmatian sea"; then Zvonimir, crowned at Solin by a foreign hand, and his bargain. | The best years anyone remembers; then the bell, the crown and the bargain. |
-| The Curse | 1089–1102 | The traitor killed by the people; his curse; the last of the old line dead within two years; Slavonia lost; Petar Svačić chosen in 1093; Gvozd; the pact. | The present. |
+| The Summit | 1058–1089 | Petar Krešimir IV and "our Dalmatian sea"; then Zvonimir, crowned at Solin by the pope's legate, and his bargain. | The best years anyone remembers; then the bell, the crown and the bargain. |
+| The Curse | 1089–1102 | The traitor killed by the people; his curse; the last of the old line dead within two years; Slavonia lost; Petar Svačić chosen in 1093; the fourth sack of Pomer in the winter of 1096; Gvozd; the pact. | The present. |
 
 The dossier has every ruler and war with its sources (`research/01-chronicle.md`). What a
 player can still find of each age is in the lands (`docs/story/LAND.md`) and in the quests.
 
+Across the ages run the four sacks of Pomer by the pope's Templars (Josip, 2026-12-26;
+`docs/story/ENEMY.md`). The fourth is the one in the table. The first three are not dated
+yet.
+
 ## 6. The present: the reign of the last king
 
-The present is the king's last year. It opens in the winter of 1096, when a foreign army
-bound for the Holy Sepulchre crosses the land in fog, and it ends at Gvozd in the spring of
-1097. Petar holds court in Pomer. History seats him
+The present is the king's last year. It opens in the winter of 1096, in the weeks after the
+pope's Templars, bound for the Holy Sepulchre, came through the land for the fourth time
+and sacked Pomer (`docs/story/ENEMY.md`). It ends at Gvozd in the spring of 1097. Petar
+holds court in Pomer, which is still recovering. History seats him
 at Knin; the game seats him in the city of its map, which stands for all the royal towns at
 once (Nin, Knin, Biograd, Solin). The kingdom beyond the five closed ways is half lost: the
 north has a foreign king already, of the house Zvonimir married into.
@@ -219,7 +251,7 @@ real map decides where each land lies, and a name is one row to change.
 
 | Where | Land | What it is | Who is at home there | Stone |
 |---|---|---|---|---|
-| Middle | **Pomer** | The walled royal city: a colony of the old empire inside its sacred furrow, the *pomerium*, found empty by the people and kept. The Bell Tower is Zvonimir's, and nobody rings its bell. | The king, the twelve kindreds, the Church, traders of every people; under it, the Faithless. | Hrvat's, the first |
+| Middle | **Pomer** | The walled royal city: a colony of the old empire inside its sacred furrow, the *pomerium*, found empty by the people and kept. The Bell Tower is Zvonimir's, and nobody rings its bell. The Templars sacked it four times, the last time this winter, and it is still recovering. | The king, the twelve kindreds, the Glagolites, traders of every people; the pope's bishop, in the one church the Templars passed by; under it, the Faithless. | Hrvat's, the first |
 | North | **Quarry Hills** | White stone, terraces, pines. Every stone of Pomer and of the Arena was cut here. | Dwarves and their small kin under the hills; stonecutters above. | Klukas's |
 | North-west | **Perun's Brow** | An oak forest climbing to a bare summit where the lightning lands. | The Green Court: vilas, elves, centaurs, the old faith's last priests; griffins on the cliffs. | Kosenc's |
 | North-east | **Five Churches** | A grey field under the mountain wall, five ruined churches, fog. The King's Road crosses it. | The Traitor King and his dead retinue, who do not rest; the Black School. | Tuga's |
@@ -232,8 +264,9 @@ real map decides where each land lies, and a name is one row to change.
 **The five closed ways**, each a later land: the King's Road north over the Five Churches to
 Gvozd, the Drava and the foreign crown; the High Pass over Perun's Brow to the Frankish
 marches and the old homeland beyond the mountains; the sea-lane west from the Saltmarsh to
-the islands and Venice; the Imperial Road east from Mirine to the towns of the eastern
-emperor; the south sea from the Unsworn Shore to the pirate coast and the Saracen sea.
+the islands, Venice and the pope's Rome; the Imperial Road east from Mirine to the towns of
+the eastern emperor; the south sea from the Unsworn Shore to the pirate coast and the
+Saracen sea.
 
 ## 8. Who lives in the world
 
@@ -243,11 +276,12 @@ smallest to the greatest, its heroes and its place. God made every one of them
 
 | Host | The archetypes in it | Its face in this world |
 |---|---|---|
-| **The Crown's people** | spearmen, archers, swordsmen, horsemen, monks, griffin riders | The kingdom: the king's host, the twelve kindreds, Latin monks and Glagolite priests, the cliff griffins. |
+| **The Crown's people** | spearmen, archers, swordsmen, horsemen, monks, griffin riders | The kingdom: the king's host, the twelve kindreds, the Glagolites' priests and monks, the cliff griffins. |
 | **The Faithless** | renegade men | Zvonimir's men, who swore the kingdom away with him and took the gold, and all who joined them. Faces hidden, black iron and rust: already in the game. |
 | **The Khagan's Horde** | orcs, goblins, wolf riders, ogres, cyclopes, trolls, a behemoth | The Avar horde that held the land before the Coming, remembered as giants. It wants the land back. |
 | **Nav, the Unresting** | skeletons, the walking dead, wights, vampires, werewolves, liches, dread riders, a bone dragon | The land's own dead since the curse, and the masters of the Black School who command them. |
-| **The Pit** | imps, hell-hounds, demons, pit lords, devils | What the Black School called up through the abyss and cannot send back. |
+| **The Pit** | imps, hell-hounds, demons, pit lords, devils | The army of the fallen angels, the source of dark and blood magic. The Black School called them up through the abyss and cannot send them back. |
+| **The pope's host** | camp followers, serjeants, crossbowmen, knights of an order, a legate | The pope's Latin church in the land, and his Templars on the road through it. Men, and the Croats' sworn enemies. |
 | **Dragonkind** | drakes, wyverns, hydras, basilisks, the great dragons | Six great dragons for six elements, and their spawn in the caves; the creditors of every broken oath. |
 | **The Green Court** | elves, fairy queens, centaurs, satyrs, unicorns, winged horses, tree-wardens | The vilas and their people. Older than the kingdom, bound to no one, judging whether men are worth the land. |
 | **The Stonefolk** | dwarves, gnomes, kobolds, golems, gargoyles | The miners and makers under Quarry Hills; the makers of the thunder weapons. |
@@ -257,14 +291,18 @@ smallest to the greatest, its heroes and its place. God made every one of them
 | **The Elements** | six kinds of elemental, sprites, the firebird | The six powers' own servants, where an element runs wild. |
 | **The Tide** | fish-folk, sirens, sea serpents, sea giants, the drowned | Everything the sea sends, and the corsairs who sail on it. |
 
-The enemy of the story is Zvonimir, the Traitor King, and the Faithless are his. No host is
-the one enemy, and none of the others is his: his curse opened the door, and each came
-through it for itself. The Black School wants the Knot undone, the Horde wants its land
-back, the dragons want their due, the Deep and the Tide take what is weak, and the Green
-Court and the Stonefolk have not decided about men. A foreign king waits beyond Gvozd. That
-is the unforgiving ecosystem of PLAN.md 0, as a story.
+The enemy that book one fights is Zvonimir, the Traitor King, and the Faithless are his.
+Behind him is a line of hands (Josip, 2026-12-26; `docs/story/ENEMY.md`). The pope crowned
+him, and the pope's church and his Templars are the Croats' sworn enemies. One dark lord
+whom nobody has seen, the First Fallen, holds the pope. The Pit is that lord's army, and
+the Black School's art comes from it. The other hosts are nobody's servants: the curse
+opened the door, and each came through it for itself. The Black School wants the Knot
+undone, the Horde wants its land back, the dragons want their due, the Deep and the Tide
+take what is weak, and the Green Court and the Stonefolk have not decided about men. A
+foreign king waits beyond Gvozd. That is the unforgiving ecosystem of PLAN.md 0, as a
+story.
 
-The fourteenth host is dead and is ground to walk on: the Buried, the Giants of the Making
+The fifteenth host is dead and is ground to walk on: the Buried, the Giants of the Making
 (`docs/story/HOSTS.md`, `docs/story/FLOOD.md`).
 
 ## 9. What is built, and what it means now
@@ -294,7 +332,8 @@ The fourteenth host is dead and is ground to walk on: the Buried, the Giants of 
 | The foundation | this file | v0, 2026-12-24 |
 | The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24, before the fifth instruction. Its facts stand. Where its game-use notes read Zvonimir as the legend does, or name the king otherwise, section 2 wins. |
 | The Making, the Giants and the Mudflood | `docs/story/FLOOD.md` | v0, 2026-12-24 |
-| The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24; rewritten the same day to the fifth instruction (section 1); the Knot's strands set to the sixth on 2026-12-26 |
+| The enemy: the First Fallen, the pope, his church and his Templars, the four sacks of Pomer | `docs/story/ENEMY.md` | v0, 2026-12-26 |
+| The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24; rewritten the same day to the fifth instruction (section 1); the Knot's strands set to the sixth on 2026-12-26, and all five brought in step with the seventh the same day |
 | Creatures, bosses, people, quests, the quest graph, the first build sheet | `docs/story/content/` (start at `INDEX.md`) | v0, 2026-12-25 |
 
 ## 11. Open with Josip
@@ -309,3 +348,5 @@ Nothing waits for these.
 - **Whether the king is met in person**, and where his hall stands in Pomer.
 - **The Giants.** Whether one still lives under the mud, and whether the game ever shows
   one whole (`docs/story/FLOOD.md` 6).
+- **The enemy.** When the first three sacks were, where the stolen children are, whether
+  the old seven are the enemy too, and the dossier's "Slavs" (`docs/story/ENEMY.md` 7).
