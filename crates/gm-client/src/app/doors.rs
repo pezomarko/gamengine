@@ -136,6 +136,8 @@ impl App {
         };
         let (all, time) = (c.fixtures(), self.clock.started.elapsed().as_secs_f32());
         let (tick, sub) = (at.floor() as u32, at.fract() as f32);
+        // (A scene has its own light: the lock's stood over the key that turned in it.)
+        let calls = !self.screens.moments.watching();
         for (i, p) in all.placed().iter().enumerate() {
             let Some(kind) = pack.fixtures.get(p.kind) else {
                 continue;
@@ -145,6 +147,9 @@ impl App {
             fixtures::stand(kind, p, turn, |model, at| {
                 a.renderer.scenery.thing(&a.gpu, model, at, light);
             });
+            if !calls {
+                continue;
+            }
             let fx = &mut self.scene.fx;
             let ink = fixtures::ink(pack, all, i);
             match (all.is(i), all.state(i)) {
