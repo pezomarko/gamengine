@@ -22,6 +22,8 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 DESKTOP=0
 for a in "$@"; do
   case "$a" in
@@ -83,7 +85,7 @@ stamp() { # log, text, pid
   done
   return 1
 }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 4 # the hub, its page, the town, its page
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \

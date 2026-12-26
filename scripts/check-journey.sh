@@ -37,10 +37,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 # shellcheck source=scripts/words.sh
 . scripts/words.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 # What a zone tells whoever comes back into a fight that goes on, by its key. (A key the
 # table does not have ends the gate here, `set -e`: an empty sentence is in every log.)
 NOT_OVER="$(words_of said.enter_fight_not_over.text)"
-BODIES=soldier,huntress,elder; CASES="dasher runner stands sips tester pair"; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
+BODIES=soldier,huntress,elder; CASES="dasher runner stands sips tester pair"; MODE=(); PORT=""; SEED=1
 usage() { sed -n '2,25p' "$0"; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -59,6 +61,8 @@ IFS=, read -ra BODY <<<"$BODIES"
 for case in $CASES; do
   [[ " dasher runner stands sips tester pair " == *" $case "* ]] || { echo "check-journey: no case $case"; usage; }
 done
+read -ra CASE <<<"$CASES"
+[[ -n "$PORT" ]] || draw_ports PORT $((3 + ${#BODY[@]} + ${#CASE[@]}))
 : "${GM_TEST_DATABASE_URL:?needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
 command -v psql >/dev/null || { echo "check-journey: psql is needed (postgresql-client)"; exit 1; }
 BIN="${BIN:-target/release}"

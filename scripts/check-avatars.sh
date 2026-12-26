@@ -19,6 +19,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $3; exit}' budgets.toml; }
 MIN_FPS="$(budget avatars min_fps)"
 MAX_P99_MS="$(budget avatars max_frame_ms_p99)"
@@ -130,7 +132,7 @@ fi
 # --online
 : "${GM_TEST_DATABASE_URL:?--online needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
 HZ="${HZ:-20}"; STALLS="${STALLS:-12}"; BOT_SECS=60
-hub_port=$((20000 + RANDOM % 20000)); zone_port=$((hub_port + 1))
+draw_ports hub_port 2; zone_port=$((hub_port + 1))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hub_port \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
   --auth-per-minute 100000 --accounts-per-day 100000 > "$tmp/hub.log" 2>&1 &

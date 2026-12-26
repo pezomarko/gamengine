@@ -21,6 +21,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $3; exit}' budgets.toml; }
 LEADERS="${LEADERS:-$(budget companions leaders)}"
 MAX_MIND_US="$(budget companions max_mind_us)"
@@ -144,7 +146,7 @@ if [[ $mode == offline ]]; then
   fi
 
   # One leader, three recruits, a real zone.
-  port=$((20000 + RANDOM % 20000))
+  draw_ports port $((RAIDS + 1)) # one a try, and the load's
   for try in $(seq 1 "$RAIDS"); do
     [[ $try == 1 ]] || { kill "$zone" 2>/dev/null || true; port=$((port + 1)); }
     target/release/gm-server --map "$MAP" --listen 127.0.0.1:$port --cert-out "$tmp/zone-$try.der" \
@@ -188,7 +190,7 @@ fi
 # 2026-12-24 (ECONOMY.md 12) a hire here was 10, of 50. (The tavern's burn, 30 per cent
 # rounded up, is the whole of one silver; the hub's own tests hold it at other prices.)
 PRICE=1
-hub_port=$((20000 + RANDOM % 20000)); zone_port=$((hub_port + 1)); keep_port=$((hub_port + 2))
+draw_ports hub_port 3; zone_port=$((hub_port + 1)); keep_port=$((hub_port + 2))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hub_port \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
   --auth-per-minute 100000 --accounts-per-day 100000 > "$tmp/hub.log" 2>&1 &
