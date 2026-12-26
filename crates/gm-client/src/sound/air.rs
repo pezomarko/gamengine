@@ -461,6 +461,20 @@ impl Air {
         }
     }
 
+    /// A frame with no body in the zone (a join's, a travel's): nobody listens, so nothing is
+    /// wanted. What was held goes out over its line, no thing is heard and no one-shot
+    /// starts; the things' waits do not run, so a forge does not strike the instant the body
+    /// comes in.
+    pub fn frame_out(&mut self, dt: f32) {
+        self.clock += f64::from(dt.max(0.0));
+        self.out.clear();
+        if self.off {
+            return;
+        }
+        self.wants.clear();
+        self.assign();
+    }
+
     /// The bed (AIR.md 9.2): for each bed loop over the kinds that use it, its power, and the
     /// power-weighed pitch and swing; the gust on its own clock; its voices.
     fn bed(&mut self, here: &[(usize, f32)]) {
@@ -717,14 +731,17 @@ pub fn room(kind: &str, band: Option<f32>, min: Vec3, max: Vec3) -> Option<Room>
     })
 }
 
-/// The frame of the air in the sound (`Sound::end_frame`): told the listener and the free
-/// voices, its commands sent, its lines traced.
-pub(super) fn run(sound: &mut super::Sound, frame_dt: f32, listener: Listener) {
+/// The frame of the air in the sound (`Sound::end_frame`): told the listener (none while no
+/// body is in the zone) and the free voices, its commands sent, its lines traced.
+pub(super) fn run(sound: &mut super::Sound, frame_dt: f32, ear: Option<Listener>) {
     #[cfg(not(target_arch = "wasm32"))]
     let free = FREE.load(Ordering::Relaxed) as usize;
     #[cfg(target_arch = "wasm32")]
     let free = sound.web.free_chains();
-    sound.air.frame(frame_dt, listener, free);
+    match ear {
+        Some(listener) => sound.air.frame(frame_dt, listener, free),
+        None => sound.air.frame_out(frame_dt),
+    }
     for i in 0..sound.air.out.len() {
         let c = sound.air.out[i];
         sound.send(c);

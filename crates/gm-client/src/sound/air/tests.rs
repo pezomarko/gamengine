@@ -703,6 +703,60 @@ fn town() -> (Air, Vec3) {
     (air, fire)
 }
 
+/// SOUND.md 3.3: the things of a place sound "from where they stand" to the listener, and
+/// while the own body is not in the zone (a join's frames, a travel's) nobody listens. Such
+/// a frame handed the air a listener at the map's origin, and what stands about the origin
+/// was heard through the screens: in the built town the forge, 803 units off, whose anvil
+/// then stepped to its real level when the body came in (review RV3's F4). Three seconds
+/// of such frames sound nothing; the frame the body is in, the air begins from nothing.
+#[test]
+fn no_air_is_heard_until_the_body_is_in_the_zone() {
+    let (mut air, fire) = town();
+    let (mut blows, mut loops) = (0, 0usize);
+    for _ in 0..180 {
+        air.frame_out(1.0 / 60.0);
+        for c in &air.out {
+            match c {
+                Command::AirCue { .. } => blows += 1,
+                Command::Air(t) if t.patch.is_some() => loops += 1,
+                _ => {}
+            }
+        }
+        assert!(air.log.is_empty(), "no `air-at` line without an ear");
+    }
+    assert_eq!(
+        (blows, loops),
+        (0, 0),
+        "with no body in the zone the air played {blows} one-shots and told {loops} loops"
+    );
+    // The body is in: the bed and the fire beside it are told, each from nothing (a voice
+    // told a patch it does not hold begins at no gain and goes to its own over its line).
+    air.frame(
+        1.0 / 60.0,
+        Listener {
+            pos: fire,
+            yaw: 0.0,
+        },
+        32,
+    );
+    let told = air
+        .out
+        .iter()
+        .filter(|c| matches!(c, Command::Air(t) if t.patch.is_some()))
+        .count();
+    assert!(told >= 3, "the bed and the fire begin: {told} voices told");
+    // Out again (a travel): what was held is told to go out, and nothing else is said.
+    air.frame_out(1.0 / 60.0);
+    assert!(!air.out.is_empty());
+    assert!(
+        air.out
+            .iter()
+            .all(|c| matches!(c, Command::Air(t) if t.patch.is_none())),
+        "{:?}",
+        air.out
+    );
+}
+
 /// A place of the country to come: the kind of air with the most bed voices, and four fires
 /// about the listener (a camp).
 fn camp() -> (Air, Vec3, &'static str) {

@@ -593,6 +593,14 @@ flames and forges.
   (`Sound::air_named`): the valley's `vale` is that kind, `wind` and `murmur,wind` the kinds
   of those names, as on a map. Only the kinds change at a zone's edge (over the voices' 0.1 s
   line); the land places no things and no boxes yet.
+- **No air until the body is in** (2026-12-26, review RV3's F4): a frame with no body in
+  the zone (a join's, a travel's, the front screens') hands the air no listener
+  (`Sound::end_frame_out`), and the air then wants nothing: no bed, no thing, no one-shot,
+  and what was held goes out over its line. Until then such a frame handed it a listener
+  at the map's origin, and the town's forge, 803 units from there, rang through the
+  join's screens. Rejected: the bed alone behind the screens (the map's kinds without the
+  boxes that hold the body: the air of a hall would begin as wind and step when the body
+  came in). The music and the screens' own cues go on in such a frame.
 - **The bed**, once a frame, from the kinds and weights where the listener stands: for each
   bed loop over the kinds `k` that use it with weight `w` and row `[g, p, s]`, its power
   `P = sum w g^2`, its gain `sqrt(P)`, its pitch `exp(sum w g^2 ln p / P)` and its swing

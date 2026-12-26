@@ -519,6 +519,22 @@ impl Sound {
     /// The end of a frame: the cues read this frame start, as the listener hears them,
     /// and what renders by the frame clock advances.
     pub fn end_frame(&mut self, frame_dt: f32, listener: Listener) {
+        self.frame_ends(frame_dt, Some(listener));
+    }
+
+    /// The end of a frame with no body in the zone (a join's frames, a travel's, the front
+    /// screens'): the screens' cues, the music and a dump's clock go on, and the air has no
+    /// ear, so it sounds nothing (SOUND.md 3.3: a listener at the map's origin heard what
+    /// stands about the origin, the town's anvil through the screens; review RV3's F4).
+    pub fn end_frame_out(&mut self, frame_dt: f32) {
+        self.frame_ends(frame_dt, None);
+    }
+
+    fn frame_ends(&mut self, frame_dt: f32, ear: Option<Listener>) {
+        let listener = ear.unwrap_or(Listener {
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+        });
         self.scene.advance(frame_dt);
         // The cap of a frame holds the screen's sounds that started in it too (review T5: a
         // click made a ninth).
@@ -541,7 +557,7 @@ impl Sound {
             #[cfg(target_arch = "wasm32")]
             let _ = cue;
         }
-        air::run(self, frame_dt, listener);
+        air::run(self, frame_dt, ear);
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Dump(d) = &mut self.out {
             self.block = Some((self.frame.0, d.meter.frames.load(Ordering::Relaxed)));
