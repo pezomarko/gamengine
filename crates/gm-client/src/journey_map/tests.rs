@@ -39,6 +39,7 @@ struct Bench {
     map: JourneyMap,
     scene: Scene,
     ways: Vec<Option<Way>>,
+    lost: Vec<Option<Lost>>,
     washing: Option<&'static str>,
     zone: &'static str,
     manifest: Manifest,
@@ -85,6 +86,7 @@ impl Bench {
             map: JourneyMap::on(None),
             scene,
             ways,
+            lost: Vec::new(),
             washing: None,
             zone: "town",
             manifest: manifest(),
@@ -113,6 +115,7 @@ impl Bench {
             hands,
             zone: self.zone,
             ways: &self.ways,
+            lost: &self.lost,
             washing: self.washing,
             manifest: Some(&self.manifest),
         };
@@ -443,6 +446,45 @@ fn where_a_stage_is_is_the_map_s_word() {
     b.zone = "dungeon";
     b.look();
     assert!(b.st.shows("#journey.way says \"No marker leads there yet.\""));
+}
+
+#[test]
+fn a_stage_this_raid_cannot_give_is_told_and_leads_out() {
+    let hall = 3;
+    for size in sizes() {
+        for why in [Gone::WithoutHim, Gone::BeforeHeCame] {
+            for touch in [false, true] {
+                let mut b = Bench::new("soldier", hall);
+                b.size = size;
+                b.zone = "dungeon";
+                b.ways[hall] = Some(Way {
+                    in_map: false,
+                    far: Some(2304.0),
+                });
+                b.lost = vec![None; 7];
+                b.lost[hall] = Some(Lost {
+                    why,
+                    out: "Town".into(),
+                });
+                let mut canvas = canvas(size);
+                b.frame_on(&mut canvas, &UiInput::default(), touch);
+                let what = format!("{why:?} at {size:?}, touch {touch}");
+                let said = |words: &str| {
+                    let text: Vec<_> = b.st.seen.iter().map(|s| s.text.as_str()).collect();
+                    text.join(" ").contains(words)
+                };
+                assert!(said(&order::stage_gone("hall", why)), "{what}");
+                assert!(said("Town \u{b7} 72 m"), "{what}: {}", b.st.dump());
+                assert!(said(order::new_when()), "{what}: {}", b.st.dump());
+                assert!(!said("Kill the cutthroats"), "{what}");
+                assert!(!said("The Hall \u{b7}"), "{what}");
+                tidy_in(&canvas, &b.st, NEED.0, true);
+                assert!(b.st.clipped.is_empty(), "{what}: cut {:?}", b.st.clipped);
+                apart(&b.st, &what);
+                assert_eq!(b.click("journey.way"), MapAction::ShowWay("hall".into()));
+            }
+        }
+    }
 }
 
 /// What a stage gives is these hands' own; what comes after is lit once bound, and leads
