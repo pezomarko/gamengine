@@ -1147,8 +1147,12 @@ mod tests {
         assert_eq!(yard.opened, opens::SECOND);
         assert!(matches!(n.step, Step::Books(_)));
         let lines = n.finish().lines("Nova One");
-        assert!(lines[4].starts_with("stage Nova_One yard: passed=true secs=12 "));
-        assert!(lines[4].contains(" opened=second "), "{}", lines[4]);
+        let yard = lines
+            .iter()
+            .find(|l| l.starts_with("stage Nova_One yard: "));
+        let yard = yard.expect("the Yard's line");
+        assert!(yard.contains(": passed=true secs=12 "), "{yard}");
+        assert!(yard.contains(" opened=second "), "{yard}");
     }
 
     #[test]
