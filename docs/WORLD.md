@@ -930,6 +930,10 @@ same wait at **the rest place nearest to where it fell**, by the distance on the
 - **Only a body that fell is moved** (2026-12-26, review RV2, F1): gm-core tells a living
   body's change of build and a game master's respec as a respawn too, and those stand where
   they are. Until then such a body was stood at the rest place nearest to it.
+- **Only a human's fall is kept** (2026-12-27, review RV6, 9): where a body fell and the rest
+  spot it is saved at are worked out and kept for a human's body alone; a creature or a
+  companion gets up where its mind puts it, and what was kept for one (a trace a spawn, an
+  entry nothing removed) was never read.
 
 **A return to land (2026-12-25, package WS2; docs/HUB.md 3.11).** A character that left the game
 on the land arrives where it stood, facing as it faced (the hub's record: `pos_zone` names the
@@ -1211,11 +1215,20 @@ bit.
   proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
   again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
   pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-27 (review RV6, 6) only the tiles nothing holds count against those 64 MiB:
+  the posts hold theirs for as long as the zone runs, and with some thirty spread camps they
+  alone passed the line, so that nothing unheld was kept and the build at every visit was back,
+  without a word. Rejected: a line once when the held tiles alone pass it (the keep would still
+  be off).
   Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
   flooded at the start, every door open and what is solid of a fixture whatever its state
   (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
   them against the doors as they stood, and a tile flooded while a door was shut had no way
   through it until it was dropped. Latent: no land has a fixture yet.
+  Since 2026-12-27 (review RV6, 8) the zone asks whether a renewal is due before it lists the
+  open solids it floods against (once a second, not every tick), and the renewal reads the
+  bodies of its own tick (the director's view refreshed first): a body that came in that tick
+  was held for a second later.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
@@ -1234,6 +1247,12 @@ bit.
   there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
   found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
   tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+  Since 2026-12-27 (review RV6, 7) the creatures think from another one each tick (the tick
+  modulo their number), so that minds which plan in the same tick, those after a foe who moves,
+  are not the last of the budget every tick; and the zone's report says `held_back` beside
+  `searches` and `gave_up`. A map's minds think in their order, as before. A camp of five whose
+  foe paces behind a wall a way leads round: 217 searches in 10 s, none given up, none held
+  back, before and after (`gm-ai --test land_budget`, the reviewer's).
 - **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
   review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
   the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped
@@ -3634,6 +3653,43 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   five sellers are stood on the Green's stall grid and keep their stalls there. On land a
   keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
   Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
+- **The bot plays the journey on land** (`gm-bot --behaviour journey|home|yard|test` in a zone
+  on a land). A newcomer reads the land's places as it reads a map's (its posts, goals and
+  `first` spawns) and walks the land's tiles as the minds do (at the land's cost of an edge,
+  roads at half), building its own tiles as a way asks for them. A goal farther than 2,048
+  units is walked along a long way planned once, toward a point ten nodes on: from the Yard to
+  the Dungeon's door 1,266 nodes, 926,506 expanded in 2.5 s (release), most of them inside the
+  Yard's walls, where a heuristic that must allow for roads at half the cost is weak. Rejected:
+  the far goal handed to the fighter's navigator (its search stops at 200,000 nodes; from inside
+  the Yard it gave up and the bot ran into the wall for ten minutes) and the coarse graph (every
+  tile of the land flooded first: minutes). Told where to go next (`--travel-to`), on land it
+  walks to that zone's `gm_travel` and asks within 40 units of its middle; on a map it asks
+  where it stands, as before. On land it walks to the rack itself: the valley's `rack` goal
+  stands 144 units from its `gm_rack`, beyond the 120 units a rack reaches (the Town's stands 64
+  off), so a player at the marker is not lent a weapon either: a fault of the valley's tables,
+  left to their package. Run on the journey's stack (release, load about 1): the first blow
+  4.5 s after the arrival, the Yard passed and booked, a sword lent at the rack, the walk from
+  the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
+- **Where a character arrives on the land** (W6 5.1 and its E4). One that comes from a zone
+  behind a door (the hub's record of its place is that zone's: the join now carries the zone a
+  position of another zone belongs to, read from the claim, no change of the wire) stands at
+  that door: the spawns keyed `from:<zone>` (the valley's nine `from:dungeon` in the quarry,
+  facing out), or for a zone whose id is a copy, `from:<its id to the first '-'>`; spread over
+  them as arrivals are; the zone's log says `how="door"`. One with no place of its own here that
+  comes from no door (a character that played elsewhere, or whose place is no place to stand
+  and has no rest place near) arrives where newcomers do, at the land's `first` spawns, the
+  Gateway; until then it stood round the land's first spawn, which in the first build is the
+  pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
+  joins with no hub, a bot on its own, arrives as before. One that left the land comes back
+  where it left, as before (a return, section 5).
+- **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
+  a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
+  from within that door's reach on the ground's plane, the rule the client's prompt reads;
+  elsewhere it says "Walk up to the door of the Dungeon first." (a new row of the words,
+  `said.travel_at_the_door`). On a map, and into a zone the land has no door to (the Arena, until
+  the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
+  Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
+  client is not the rule).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
