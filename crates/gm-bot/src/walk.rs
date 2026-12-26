@@ -125,6 +125,8 @@ pub struct Walker {
     pub ends: u32,
     /// The farthest it was from the way's line.
     pub off: f32,
+    /// The way it last walked: what it faces once it stands at the end.
+    facing: f32,
 }
 
 impl Walker {
@@ -148,6 +150,7 @@ impl Walker {
             since: 0,
             ends: 0,
             off: 0.0,
+            facing: 0.0,
         }
     }
 
@@ -196,7 +199,8 @@ impl Walker {
                 self.ends += 1;
             }
             if !self.patrol {
-                return (0.0, 0.0);
+                // It stands, facing the way it came (not the frame's east).
+                return (self.facing, 0.0);
             }
             // Back the way it came.
             self.way = self.way.reversed();
@@ -234,7 +238,8 @@ impl Walker {
             }
             aim += Vec2::new(go.y, -go.x) * ROUND;
         }
-        (aim.y.atan2(aim.x).to_degrees().rem_euclid(360.0), 1.0)
+        self.facing = aim.y.atan2(aim.x).to_degrees().rem_euclid(360.0);
+        (self.facing, 1.0)
     }
 }
 
@@ -408,7 +413,10 @@ mod tests {
         let (yaw, push) = once.step(Vec3::new(100.0, 5.0, 0.0), &[]);
         assert!((yaw - (360.0 - (5.0f32 / 128.0).atan().to_degrees())).abs() < 0.01);
         assert_eq!(push, 1.0);
-        assert_eq!(once.step(Vec3::new(995.0, 0.0, 0.0), &[]), (0.0, 0.0));
+        // At the end it stands, facing the way it walked (until 2026-12-25 the frame's east).
+        let walked = yaw;
+        let (yaw, push) = once.step(Vec3::new(995.0, 0.0, 0.0), &[]);
+        assert_eq!((yaw, push), (walked, 0.0));
         assert!(once.done());
         let mut back = Walker::new(&way, Vec3::new(100.0, 0.0, 0.0), true, true, 0.0);
         // From the end: walking toward the start, so it faces the way's beginning.

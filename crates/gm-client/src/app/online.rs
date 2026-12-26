@@ -1258,6 +1258,9 @@ impl App {
             return Some(self.here());
         }
         if !self.in_zone() {
+            // (Nobody of the zone before is kept to dissolve in the next.)
+            #[cfg(not(target_arch = "wasm32"))]
+            self.view.edge.clear();
             return Some(self.here());
         }
         if let Some(a) = &mut self.active {
@@ -1325,6 +1328,7 @@ impl App {
                     let to = e.pos - seen.centre;
                     to.y.atan2(to.x).to_degrees()
                 },
+                at: e.pos,
             })
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -1376,6 +1380,7 @@ impl App {
                 statuses: c.mover.statuses.mask(),
                 distance: 0.0,
                 yaw: self.sim.yaw,
+                at: c.mover.mv.origin,
             }),
             others,
             front,
@@ -1385,6 +1390,8 @@ impl App {
                 .active
                 .as_ref()
                 .map_or((0, 0), |a| (a.config.width, a.config.height)),
+            at: Some(c.mover.mv.origin),
+            pitch: self.sim.pitch,
         };
     }
 
@@ -1392,6 +1399,10 @@ impl App {
     /// so is the zone's map. Until then no frame is sent: the zone turns the body by the
     /// frames, and one sent early would lose the way it was placed (CLIENT.md 4.4).
     pub(super) fn in_zone(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.world.pending_land.is_some() {
+            return false;
+        }
         self.world.pending_map.is_none()
             && self
                 .online
@@ -1589,14 +1600,36 @@ impl App {
                     o.map_hash = map_hash;
                     Ok(())
                 }
-                None => {
-                    let why = format!(
-                        "zone runs map {map} with hash {map_hash:016x}; ours is {:016x} and {} does not match (wrong map build)",
-                        o.map_hash,
-                        path.display()
-                    );
-                    Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
-                }
+                None => match crate::land::Land::named(&self.opts.lands_dir, &map) {
+                    // A land of that name (WORLD.md 8): the zone runs on it, if it is the
+                    // zone's. It is opened whole, here, before the zone's first frame.
+                    Some(dir) => {
+                        let cpu = self.active.as_ref().map_or(self.opts.software, |a| {
+                            a.gpu.info.device_type == wgpu::DeviceType::Cpu
+                        });
+                        match crate::land::Land::open_whole(&dir, map_hash, &self.opts, cpu) {
+                            Ok(land) => {
+                                log::info!("zone runs the land {map}; opened {}", dir.display());
+                                self.world.pending_land = Some(land);
+                                o.map_hash = map_hash;
+                                Ok(())
+                            }
+                            Err(e) => {
+                                let why = format!("zone runs the land {map}: {e}");
+                                Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
+                            }
+                        }
+                    }
+                    None => {
+                        let why = format!(
+                            "zone runs map {map} with hash {map_hash:016x}; ours is {:016x}, {} does not match (wrong map build) and {} holds no land of that name",
+                            o.map_hash,
+                            path.display(),
+                            self.opts.lands_dir.display()
+                        );
+                        Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
+                    }
+                },
             }
         }
         #[cfg(target_arch = "wasm32")]
@@ -1626,7 +1659,8 @@ impl App {
             return;
         };
         if let Some(c) = &mut o.client {
-            match c.on_snapshot(&self.bsp, bytes) {
+            // (The map, or the land in its place: the prediction puts the doors in itself.)
+            match c.on_snapshot(ground!(self), bytes) {
                 Ok(()) => {
                     o.last_snapshot = Instant::now();
                     crate::trace::came(c.snapshots().back());
@@ -2629,6 +2663,8 @@ impl App {
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
         let staged = self.screens.moments.staged();
+        // What the body, the camera and the aim meet: the map, or the land in its place
+        // (the zone's own collider, tile for tile: WORLD.md 4).
         let world = &solid!(self);
         // The other bodies, for the RPG mode's orders.
         let o = self.online.as_ref()?;
@@ -2759,8 +2795,9 @@ impl App {
             // What a refused press needs: the statuses and the keys before the tick.
             let (silenced, keys_before) = (c.mover.statuses.silenced(), c.mover.buttons_prev);
             let key_before = std::mem::replace(&mut o.own_ability_key, input.ability);
-            // (The prediction has the doors itself, at the tick of each of its frames.)
-            let datagram = c.local_tick(&self.bsp, input);
+            // (The prediction has the doors itself, at the tick of each of its frames; on
+            // land it runs on the land's collider, the zone's own: WORLD.md 4.)
+            let datagram = c.local_tick(ground!(self), input);
             // The own blow, tested as the zone will test it (FEEL.md 3.6): nothing of the
             // prediction or of what is sent is changed by it.
             let (kinds, pack) = (&o.kinds, o.pack.as_ref());
@@ -3279,12 +3316,47 @@ impl App {
     /// Every other entity at the interpolation time: the bodies with their looks and
     /// their names over them, the bolts and the areas as effects.
     fn others_in_sight(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let first = self.scene.bodies.len();
         for e in seen.others.iter().copied() {
             match e.kind {
                 EntityKind::Player => self.other_body(e, frame_dt, predicted, seen),
                 EntityKind::Projectile => self.other_projectile(e, seen),
                 EntityKind::Area => self.other_area(e),
             }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.edge_of_the_rule(frame_dt, seen, first);
+    }
+
+    /// On land (WORLD.md 6 and 8): the bodies staged from `first` on are those the zone
+    /// sends in this frame. One that is new among them dissolves in; one that was sent
+    /// and is no more is drawn on for a quarter of a second, going on its last way and
+    /// dissolving out (`land::Edge`). On a map nothing of this is done: what is in sight
+    /// there is the map's rooms'.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn edge_of_the_rule(&mut self, frame_dt: f32, seen: &Seen, first: usize) {
+        let Some(a) = self.active.as_mut() else {
+            return;
+        };
+        a.avatars.shown.clear();
+        if self.land.is_none() {
+            self.view.edge.clear();
+            return;
+        }
+        self.view.edge.begin();
+        for body in &self.scene.bodies[first..] {
+            let way = seen.others.iter().find(|e| e.id == body.key);
+            let way = way.map_or(Vec3::ZERO, |e| e.vel);
+            let share = self.view.edge.sent(body.key, (*body, way), frame_dt);
+            if share < 1.0 {
+                a.avatars.shown.insert(body.key, share);
+            }
+        }
+        for (key, (mut body, way), secs, share) in self.view.edge.gone(frame_dt) {
+            body.origin += way * secs;
+            a.avatars.shown.insert(key, share);
+            self.scene.bodies.push(body);
         }
     }
 
@@ -4121,7 +4193,14 @@ impl App {
         }
         self.view.kick = (self.view.kick - frame_dt * 6.0).max(0.0);
         self.view.stride += predicted.own_travel / 64.0;
-        let bsp = &self.bsp;
+        // The hand is lit as the body is: by the map under the eye, or on land by the
+        // sun on level ground and within a piece by the piece's own light (WORLD.md 8).
+        let light = crate::avatars::light_at(&self.bsp, eye);
+        #[cfg(not(target_arch = "wasm32"))]
+        let light = self
+            .land
+            .as_ref()
+            .map_or(light, |land| land.body_light_at(seen.centre));
         let Some(o) = self.online.as_ref() else {
             return (eye, self.sim.yaw, self.sim.pitch);
         };
@@ -4161,7 +4240,7 @@ impl App {
             kick: self.view.kick,
             swing: self.view.swing,
             reload,
-            light: crate::avatars::light_at(bsp, eye),
+            light,
         });
         (
             eye,

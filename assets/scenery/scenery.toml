@@ -961,13 +961,13 @@ source = ["sn:TwistedTree_1"]
 licence = "CC0-1.0"
 place = "the valley's woods (with oak_b and the broadleaves), single trees in pasture, the Green's oak; 15.3 m tall and 11.9 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; drawn from its far crown oak_crown past seven times its height (LOOK.md 16.8)"
 hero = true
-triangles = 2972
+triangles = 2971
 texture = 512
-bytes = 170369
+bytes = 158825
 etc_bytes = 0
 cutout = true
 mins = [-97, -31, 0]
-maxs = [68, 160, 245]
+maxs = [68, 160, 242]
 blocks = true
 boxes = [
   { solid = "shadowed", mins = [-17, -15, 0], maxs = [17, 19, 76] },
@@ -980,11 +980,11 @@ licence = "CC0-1.0"
 place = "the far crown of oak: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3523
-etc_bytes = 3319
+bytes = 3615
+etc_bytes = 3523
 cutout = false
-mins = [-74, -17, 0]
-maxs = [48, 134, 212]
+mins = [-74, -14, 0]
+maxs = [48, 134, 209]
 blocks = false
 boxes = []
 
@@ -995,11 +995,11 @@ place = "the valley's woods, with oak; 14.6 m tall and 10.2 m across at scale 1;
 hero = true
 triangles = 2975
 texture = 512
-bytes = 168194
+bytes = 160861
 etc_bytes = 0
 cutout = true
 mins = [-91, -64, 0]
-maxs = [65, 99, 233]
+maxs = [65, 99, 232]
 blocks = true
 boxes = [
   { solid = "shadowed", mins = [-18, -18, 0], maxs = [14, 12, 71] },
@@ -1012,11 +1012,11 @@ licence = "CC0-1.0"
 place = "the far crown of oak_b: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3755
-etc_bytes = 3594
+bytes = 3714
+etc_bytes = 3672
 cutout = false
 mins = [-78, -51, 0]
-maxs = [53, 78, 229]
+maxs = [53, 78, 228]
 blocks = false
 boxes = []
 
@@ -1024,13 +1024,13 @@ boxes = []
 source = ["sn:CommonTree_4"]
 licence = "CC0-1.0"
 place = "the valley's woods among the oaks; 13.3 m tall, 5.4 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is broadleaf_crown"
-triangles = 1489
+triangles = 1488
 texture = 256
-bytes = 67430
+bytes = 59107
 etc_bytes = 0
 cutout = true
 mins = [-47, -41, 0]
-maxs = [38, 46, 213]
+maxs = [38, 46, 212]
 blocks = true
 boxes = [
   { solid = "shadowed", mins = [-10, -15, 0], maxs = [14, 11, 162] },
@@ -1043,11 +1043,11 @@ licence = "CC0-1.0"
 place = "the far crown of broadleaf: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3480
-etc_bytes = 3120
+bytes = 3531
+etc_bytes = 3217
 cutout = false
 mins = [-37, -29, 0]
-maxs = [27, 38, 204]
+maxs = [27, 38, 203]
 blocks = false
 boxes = []
 
@@ -1055,13 +1055,13 @@ boxes = []
 source = ["sn:CommonTree_2"]
 licence = "CC0-1.0"
 place = "the valley's woods among the oaks, the woods' edge band at a smaller scale; 11.6 m tall, 6.6 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is broadleaf_b_crown"
-triangles = 1485
+triangles = 1484
 texture = 256
-bytes = 69353
+bytes = 59156
 etc_bytes = 0
 cutout = true
 mins = [-45, -53, 0]
-maxs = [59, 54, 186]
+maxs = [59, 54, 184]
 blocks = true
 boxes = [
   { solid = "shadowed", mins = [-13, -13, 0], maxs = [14, 13, 102] },
@@ -1074,11 +1074,11 @@ licence = "CC0-1.0"
 place = "the far crown of broadleaf_b: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3543
-etc_bytes = 3224
+bytes = 3587
+etc_bytes = 3451
 cutout = false
 mins = [-34, -38, 0]
-maxs = [47, 39, 181]
+maxs = [47, 39, 179]
 blocks = false
 boxes = []
 
@@ -1086,13 +1086,13 @@ boxes = []
 source = ["sn:CommonTree_5"]
 licence = "CC0-1.0"
 place = "the orchard's rows and the monastery's garden; 4.6 m tall, 2.8 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is orchard_tree_crown"
-triangles = 1489
+triangles = 1488
 texture = 256
-bytes = 65962
+bytes = 56814
 etc_bytes = 0
 cutout = true
 mins = [-23, -20, 0]
-maxs = [22, 19, 74]
+maxs = [22, 19, 73]
 blocks = true
 boxes = [
   { solid = "shadowed", mins = [-5, -4, 0], maxs = [6, 6, 38] },
@@ -1105,11 +1105,11 @@ licence = "CC0-1.0"
 place = "the far crown of orchard_tree: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3566
-etc_bytes = 3241
+bytes = 3573
+etc_bytes = 3236
 cutout = false
 mins = [-16, -15, 0]
-maxs = [15, 14, 69]
+maxs = [15, 14, 68]
 blocks = false
 boxes = []
 
@@ -1117,13 +1117,13 @@ boxes = []
 source = ["sn:CommonTree_3"]
 licence = "CC0-1.0"
 place = "along the stream, paler than the woods; 11.4 m tall, 5.1 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is alder_crown"
-triangles = 1491
+triangles = 1490
 texture = 256
-bytes = 66102
+bytes = 58866
 etc_bytes = 0
 cutout = true
 mins = [-40, -38, 0]
-maxs = [42, 38, 182]
+maxs = [42, 38, 181]
 blocks = true
 boxes = [
   { solid = "shadowed", mins = [-8, -10, 0], maxs = [11, 10, 78] },
@@ -1136,11 +1136,11 @@ licence = "CC0-1.0"
 place = "the far crown of alder: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3692
-etc_bytes = 3574
+bytes = 3715
+etc_bytes = 3597
 cutout = false
 mins = [-33, -29, 0]
-maxs = [37, 28, 177]
+maxs = [37, 28, 175]
 blocks = false
 boxes = []
 
@@ -1656,5 +1656,127 @@ etc_bytes = 23381
 cutout = false
 mins = [-11, -8, 0]
 maxs = [11, 8, 13]
+blocks = false
+boxes = []
+
+# The valley's buildings (CONTENT.md 14.6f, 2026-12-26): each stands over the land's box of
+# its building, which stays its collider and is not drawn, so a row has no boxes. Ridge along
+# +X (the box's `len`), the door's side +Y; the floor is the plinth's height over the origin.
+[cottage]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Plaster_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a cottage of the Green (houses 1 to 8, W10 5.3) over its box of 320 by 224 units: plaster on field stone, red tiles, its door in the middle of its +Y side; at scale 2 its floor is 26 units over the origin (a plinth for the slope), its eaves 160 and its ridge 256 over the floor; stored at half size, so placed at 2; collision is the land's box (no boxes here)"
+hero = true
+triangles = 1206
+texture = 512
+bytes = 144417
+etc_bytes = 129663
+cutout = false
+mins = [-86, -64, 0]
+maxs = [86, 64, 156]
+blocks = false
+boxes = []
+
+[cottage_b]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Plaster_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Green's second cottage, for the houses beside a `cottage` (W10 5.3), over the same box: field stone below, a timber frame over pale plaster above standing out 8 units over the long sides, darker tiles, its door off the middle of its +Y side; floor, eaves and ridge as the cottage's; stored at half size, so placed at 2; collision is the land's box"
+hero = true
+triangles = 1742
+texture = 512
+bytes = 145657
+etc_bytes = 130127
+cutout = false
+mins = [-86, -68, 0]
+maxs = [86, 68, 154]
+blocks = false
+boxes = []
+
+[farmhouse]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Plaster_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a farm's house (Upper Farm, Lower Farm; W10 5.5) over its box of 384 by 224 units: field stone below, a timber frame over plaster above, red tiles, two chimneys, its door on +Y (the yard); at scale 2 its floor is 19 units over the origin, its eaves 176 and its ridge 288 over the floor; stored at half size, so placed at 2; collision is the land's box"
+hero = true
+triangles = 2342
+texture = 512
+bytes = 157251
+etc_bytes = 141618
+cutout = false
+mins = [-102, -68, 0]
+maxs = [102, 70, 169]
+blocks = false
+boxes = []
+
+[byre]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a farm's byre or stable (W10 5.5) over its box of 320 by 192 units: field stone under thatch, a stable door and a cart's door on +Y (the yard); its floor 19 units over the origin, its eaves 96 and its ridge 176 over the floor; at its own size (placed at 1); collision is the land's box"
+triangles = 954
+texture = 256
+bytes = 52437
+etc_bytes = 51068
+cutout = false
+mins = [-172, -114, 0]
+maxs = [172, 114, 205]
+blocks = false
+boxes = []
+
+[barn]
+source = ["fp:T_Trim_Metal_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a farm's barn (W10 5.5) over its box of 576 by 288 units: dark boards on a plinth of field stone under thatch, great doors on +Y (the yard) and smaller ones on -Y; at scale 2 its floor is 42 units over the origin, its eaves 192 and its ridge 288 over the floor; stored at half size, so placed at 2; collision is the land's box"
+hero = true
+triangles = 1906
+texture = 512
+bytes = 140182
+etc_bytes = 122653
+cutout = false
+mins = [-151, -82, 0]
+maxs = [151, 82, 170]
+blocks = false
+boxes = []
+
+[mill_house]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the mill's house (W10 5.4) over its box of 384 by 288 units: field stone below, dark boards above, thatch, its door on +Y (placed at the box's yaw + 180, so that the door is in the north-west wall and the wheel on -Y, where the axle's bearing is); at scale 2 its floor is 48 units over the origin, its eaves 192 and its ridge 320 over the floor; stored at half size, so placed at 2; collision is the land's box"
+hero = true
+triangles = 1680
+texture = 512
+bytes = 142679
+etc_bytes = 125841
+cutout = false
+mins = [-103, -87, 0]
+maxs = [117, 82, 189]
+blocks = false
+boxes = []
+
+[gatehouse]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the monastery's gate (W10 5.9) over its boxes: two towers of 160 by 160 units 144 either side of the opening's middle (the origin; +X along the wall), their pyramid roofs and the beam over the opening; at scale 2 the floor is 32 units over the origin, the eaves 288, the roofs' points 384 and the arch's crown 160 over the floor; the same from outside and from the court (the leaves are the dressing's); stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 1128
+texture = 512
+bytes = 135388
+etc_bytes = 127343
+cutout = false
+mins = [-118, -46, 0]
+maxs = [118, 46, 217]
+blocks = false
+boxes = []
+
+[watch_tower]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a pass's watch tower (the West Pass, the Narrows; W10 4.2) over its box of 160 by 160 units and its parapet's: at scale 2 its top, where the dressing's beacon stands, is 384 units over the origin (the box's top), the parapet 32 over that and its merlons 11 more; its door on +Y, the valley's side; stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 724
+texture = 512
+bytes = 130412
+etc_bytes = 123048
+cutout = false
+mins = [-45, -45, 0]
+maxs = [45, 47, 214]
 blocks = false
 boxes = []
