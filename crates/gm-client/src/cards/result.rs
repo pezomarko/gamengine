@@ -490,6 +490,10 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
             secs => part::back_in(secs),
         };
         y += line(ui, Ink::Bone, y, &now);
+        // (And what to do about it: when the dungeon is new.)
+        if facts.once {
+            y += line(ui, Ink::Bone, y, gm_words::order::new_when());
+        }
     }
     if let Some(unlock) = &facts.unlock {
         y = rule(ui, r, y);

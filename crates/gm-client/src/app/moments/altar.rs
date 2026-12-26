@@ -87,13 +87,22 @@ impl App {
             .hold(card, cards::Body::Rite(Box::new(facts)));
     }
 
-    /// Why the rite cannot be performed yet: the first stage before it not passed.
+    /// Why the rite cannot be performed yet: the first stage before it not passed. One
+    /// that this raid can no longer give (its room is down and it is not his) is said so:
+    /// "The Warden still lives" sent a player to a Warden who lay dead (2026-12-26).
     fn rite_missing(&self) -> String {
-        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
-        let stage = pack
-            .and_then(|pack| pack.current_stage(self.passed()))
-            .map_or(gm_net::control::WARDEN, |(_, s)| s.key.as_str());
-        gm_words::order::rite_waits(stage)
+        let online = self.online.as_ref();
+        let pack = online.and_then(|o| o.pack.as_ref());
+        let stage = pack.and_then(|pack| pack.current_stage(self.passed()));
+        let gone = online
+            .zip(pack)
+            .zip(stage)
+            .and_then(|((o, pack), (_, s))| o.stage_gone(pack, s));
+        let key = stage.map_or(gm_net::control::WARDEN, |(_, s)| s.key.as_str());
+        match gone {
+            Some(gone) => gm_words::order::rite_gone(key, gone),
+            None => gm_words::order::rite_waits(key),
+        }
     }
 
     /// `FromZone::RiteLate`: the hub is slow and may have performed the rite. The card goes
