@@ -413,10 +413,9 @@ impl Run {
             false => Some(fixture),
         };
         let door = door.map(|d| &all.placed()[d]);
-        let key_model = door.and_then(|d| self.pack.fixtures.get(d.kind));
-        let key_model = key_model
-            .map(|k| k.key_model.clone())
-            .filter(|m| !m.is_empty());
+        let key = door.and_then(|d| self.pack.fixtures.get(d.kind));
+        let key_model = key.map(|k| k.key_model.clone()).filter(|m| !m.is_empty());
+        let key_ink = key.and_then(|k| k.key_ink);
         let word = door.map(|d| match chest {
             true => said::key(&d.key).to_string(),
             false => said::beyond(&d.key).to_string(),
@@ -443,7 +442,7 @@ impl Run {
             trigger: by,
             words: word.into_iter().collect(),
             thing: key_model,
-            ink: None,
+            ink: key_ink,
             set: marks.filter(|m| !m.is_empty()),
             gift,
         })

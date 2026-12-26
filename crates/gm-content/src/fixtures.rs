@@ -45,6 +45,8 @@ struct KindRow {
     #[serde(default)]
     key_model: String,
     #[serde(default)]
+    key_ink: Option<[f32; 3]>,
+    #[serde(default)]
     solid: Vec<[[f32; 3]; 2]>,
     #[serde(default)]
     parts: Vec<PartRow>,
@@ -214,6 +216,7 @@ fn kind(row: &KindRow) -> Result<FixtureKind, ContentError> {
         calm_s: row.calm_s,
         body: row.body.clone(),
         key_model: row.key_model.clone(),
+        key_ink: row.key_ink,
         solid: row.solid.clone(),
         parts,
         states,

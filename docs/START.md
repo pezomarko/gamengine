@@ -199,20 +199,30 @@ CLIENT.md 4.8 the card).**
   choice of weapon.
 
 **The act is a moment (2026-12-25, RITE-2; PLAY-B's B-32: "everything points to this altar from
-the title on, and then it is a button").** Between "Bind this build" and the banner the game
-holds still for three seconds, from the hub's `Bound` on: the windows and the HUD go, two bars
-come, the eye stands beside the altar and draws in, he turns to the altar and kneels (the sitting
-down of SKILLS.md 2, so the squad beside him kneels as it does whenever he sits), the altar's
-fires rise in the colour of his first element, sparks go over from the stone to his hands, and
-the Signature is named, large and alone. Then he stands and the banner says the rest. Every
-client shows its own player's; to others he kneels. It is told and not decided: the build is
-bound before the first of it. **A blow, a death or Escape ends it at once** and the banner comes
-then, so nobody dies in it (the Warden may stand again behind one, section 5); no other key does
-anything meanwhile, so that no key held from before ends it unseen. Where the word came late
-(`RiteLate`) and he has gone from the altar or fights, there is no act and the banner comes
-alone. `crates/gm-client/src/act.rs`; CLIENT.md 4.8, LOOK.md 13.14. *Rejected:* a scene played
-by the zone (a body that cannot act for three seconds by a rule is one that can be killed in
-them); a card with the name on it (one more card is what was wrong with it).
+the title on, and then it is a button"), and since 2026-12-26 a scene the zone plays** (the row
+`rite` of the scenes' table, docs/SCENES.md; the owner, 2026-12-25: "Same at the altar"). Between
+"Bind this build" and the banner the game holds still for three seconds, from the hub's answer
+on: the windows and the HUD go, two bars come, the eye stands beside the altar and draws in, he
+is put 112 units before the altar's stone, off its step, turned to it, and kneels, the altar's
+fires rise in the colour of his first element, the Essence goes over from the stone to his hands
+in 22 threads of light, and the Signature is named, large and alone. Then he stands and the
+banner says the rest. **Whoever of his party stands within 256 units of the stone is a witness**:
+put in ranks beside him, standing, turned to the stone, shown the same scene (his colour, his
+Signature's name); the companions the Dungeon lends stand among them (they sat down with him
+until then, by accident). Nobody else is moved or told anything; to an onlooker he kneels and the
+witnesses stand. It is told and not decided: the build is bound before the first of it, and the
+scene gives nothing and takes nothing. **Nobody in it can be hurt, and a blow that would have
+landed on one of them ends it at once** (docs/SCENES.md 3.3, 3.5: the Warden may stand again
+behind one, section 5); so does a fight that comes into the room. A watcher may look away
+(`Space` or `Esc`, from 0.6 s): his eye and his HUD are his, and the banner comes then; his body
+keeps its place until the scene is over. Where the scene cannot be played (the word came late,
+`RiteLate`, and he has gone from the altar; somebody of the cast fights; another scene holds
+him) there is none and the banner comes alone. `crates/gm-server/src/zone/rite.rs`
+(`rite_scene`), `crates/gm-client/src/app/moments/altar.rs`; CLIENT.md 4.8 and 4.11, LOOK.md
+13.14. *Rejected:* a card with the name on it (one more card is what was wrong with it). *Until
+2026-12-26* the client played it alone (`act.rs`, main a45ea720): a zone's scene was rejected
+then because a body that cannot act for three seconds could be killed in them, which a held
+body cannot be.
 
 **What another weapon would wake is on the card (2026-12-25, B-33).** One chooses among the kinds
 of weapon carried, and most carry one: the card says so ("Your Essence wakes in the weapon you

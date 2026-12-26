@@ -158,6 +158,9 @@ pub struct FixtureKind {
     /// A door: the model of its key (`key_brass`), which a scene shows and the HUD's chip
     /// is baked from; empty: none.
     pub key_model: String,
+    /// The colour its key hands a scene (`ink = "given"`: the light the key rises in, its
+    /// threads); `None`: the scenes' own gold.
+    pub key_ink: Option<[f32; 3]>,
     /// Boxes of its own frame that are solid in every state, `[mins, maxs]`.
     pub solid: Vec<[[f32; 3]; 2]>,
     pub parts: Vec<FixturePart>,
