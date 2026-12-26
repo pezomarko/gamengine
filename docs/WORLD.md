@@ -2081,6 +2081,14 @@ the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, t
 again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
 cover's reach (the same models twice on a meadow, and the cap kept full).
 
+**Grown things rise from the ground (2026-12-26, package K10; review RV6, finding 1).** A
+grown thing came and went at its whole size the frame the density at its distance passed
+its share (668 in one frame within 20 m in 10 s at a run on the old table). Each thing now
+knows the distance it grows to (where the density times a cell's area falls to its share,
+found once when its block is looked at) and rises from the ground over the last 4 m before
+it, sinking past it: nothing appears or goes whole. The things drawn and their count are
+the same, only their size changes, and a frame no longer asks the table's density of each.
+
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
 moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its

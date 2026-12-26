@@ -8,7 +8,9 @@
 //!   land's frame, so a thing stands still and is the same on every machine.
 //! - **It grows** where the hash's share is under the row's density at its distance from
 //!   the eye times the cell's area: the thinning keeps the same things as the eye comes
-//!   and goes, each standing until the density at its distance falls under its share.
+//!   and goes, each standing until the density at its distance falls under its share. It
+//!   rises from the ground over the last `GROW_M` before that distance and sinks into it
+//!   past it (review RV6, finding 1: it came and went at its full size).
 //! - **It keeps off** ground steeper than the table's slope, water over the ground, a kind
 //!   that grows nothing (a way, a bank, a bed) by 1.5 m, and where a body's box would meet
 //!   a solid, a trunk, a rock or a piece (a margin of about half a metre: the land's solids
@@ -41,6 +43,9 @@ const BLOCK_CELLS: i32 = 16;
 const KEEP_OFF: f32 = 1.5;
 /// The most blocks looked at in a frame once the first frame's are.
 const BLOCKS_A_FRAME: usize = 6;
+/// Over how many metres nearer than the distance it grows to a thing rises from the ground
+/// to its whole size (a run covers them in about four tenths of a second).
+const GROW_M: f32 = 4.0;
 
 /// A cell's thing, as it may grow.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,6 +54,9 @@ struct Candidate {
     /// The hash's share: it grows where this is under the density at its distance times a
     /// cell's area.
     share: f32,
+    /// How far from the eye it grows, metres: where the density at its distance times a
+    /// cell's area falls to its share.
+    appears: f32,
     row: u16,
     model: u8,
     scale: f32,
@@ -227,6 +235,7 @@ impl Cover {
                 block.things.push(Candidate {
                     foot: [x, y, ground.height],
                     share,
+                    appears: appears_m(&self.table, g, share / area),
                     row,
                     model,
                     scale: range[0] + (range[1] - range[0]) * unit(hash(i, j, 4)),
@@ -282,7 +291,12 @@ impl Cover {
             let block = self.look(world, b);
             self.blocks.insert(b, block);
         }
-        let area = self.table.cell_m * self.table.cell_m;
+        self.runs(eye)
+    }
+
+    /// The things of the blocks held that grow for an eye at `eye`, by block and model,
+    /// each risen as far as its distance says.
+    fn runs(&mut self, eye: Vec3) -> Vec<Grown> {
         let mut out = Vec::new();
         let mut grown = 0;
         let mut held = 0;
@@ -298,16 +312,17 @@ impl Cover {
             }));
             for c in &block.things {
                 let d = Vec3::from(c.foot).distance(eye) / UNITS_PER_METRE;
-                let row = &self.table.ground[c.row as usize];
-                if c.share >= self.table.density(row, d) * area {
+                if d >= c.appears {
                     continue;
                 }
+                let risen = ((c.appears - d) / GROW_M).min(1.0);
                 let run = &mut out[start + c.model as usize];
                 for a in 0..3 {
                     run.low[a] = run.low[a].min(c.foot[a]);
                     run.high[a] = run.high[a].max(c.foot[a]);
                 }
-                run.things.push(Instance::grown(c.foot, c.scale, c.yaw));
+                run.things
+                    .push(Instance::grown(c.foot, c.scale * risen, c.yaw));
                 grown += 1;
             }
         }
@@ -318,9 +333,83 @@ impl Cover {
     }
 }
 
+/// How far from the eye a thing of `row` whose share is `of_density` (its share over a
+/// cell's area) grows, metres: the distance at which the row's density falls to it (the
+/// density falls with the distance, `Table::density`); 0 where it grows nowhere.
+fn appears_m(table: &Table, row: &gm_content::cover::Ground, of_density: f32) -> f32 {
+    let grows = |d: f32| of_density < table.density(row, d);
+    if !grows(0.0) {
+        return 0.0;
+    }
+    let (mut near, mut far) = (0.0f32, row.gone_m.max(0.0));
+    if grows(far) {
+        return far;
+    }
+    for _ in 0..24 {
+        let mid = 0.5 * (near + far);
+        if grows(mid) {
+            near = mid;
+        } else {
+            far = mid;
+        }
+    }
+    near
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review RV6, finding 1: nothing comes or goes at its whole size. A thing grows to
+    /// the distance where the density falls to its share, and is whole only `GROW_M`
+    /// nearer than that.
+    #[test]
+    fn a_thing_rises_from_the_ground_as_the_eye_comes_and_sinks_as_it_goes() {
+        let t = table();
+        let area = t.cell_m * t.cell_m;
+        for row in &t.ground {
+            for k in 1..40 {
+                let share = row.feet * area * k as f32 / 40.0;
+                let at = appears_m(&t, row, share / area);
+                if at <= 0.0 {
+                    continue;
+                }
+                // Grown nearer than its distance, not past it.
+                assert!(
+                    share < t.density(row, at - 0.01) * area || at < 0.02,
+                    "{} {share}",
+                    row.kind
+                );
+                assert!(
+                    share >= t.density(row, at + 0.01) * area,
+                    "{} {share}",
+                    row.kind
+                );
+            }
+        }
+        let mut cover = Cover::new(t, &["bo_grass".to_string()]);
+        let c = Candidate {
+            foot: [0.0, 0.0, 0.0],
+            share: 0.1,
+            appears: 20.0,
+            row: 0,
+            model: 0,
+            scale: 1.0,
+            yaw: 0.0,
+        };
+        cover.blocks.insert([1000, 1000], Block { things: vec![c] });
+        let scale_at = |cover: &mut Cover, metres: f32| {
+            let runs = cover.runs(Vec3::new(metres * UNITS_PER_METRE, 0.0, 0.0));
+            runs.iter()
+                .flat_map(|r| &r.things)
+                .map(|i| i.scale())
+                .next()
+        };
+        assert_eq!(scale_at(&mut cover, 21.0), None);
+        let s = scale_at(&mut cover, 19.0).unwrap();
+        assert!(s > 0.2 && s < 0.3, "{s}");
+        assert!((scale_at(&mut cover, 15.0).unwrap() - 1.0).abs() < 1e-6);
+    }
 
     #[test]
     fn a_cells_hash_is_the_same_every_time_and_spread_over_its_range() {
