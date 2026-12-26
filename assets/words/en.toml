@@ -2036,6 +2036,13 @@ here = "{place}"
 menu = "{k.menu} Menu"
 chat = "{k.chat} Chat"
 
+# ---------- a scene watched (docs/SCENES.md 6): the way out of it, in the lower bar (a key
+# on a keyboard, a button under a finger), and why one who left does not walk yet ----------
+[scene]
+skip_key = "{k.menu} Skip"
+skip_tap = "Skip"
+held = "The others are still watching."
+
 
 # ====================== teaching ======================
 # Lessons (CLIENT.md 4.10): said once a character, the first time a thing matters, with its
@@ -3172,6 +3179,7 @@ worn = "Back to worn"
 healed = "Full health, stamina and mana. Every cooldown is ready and every effect is gone. The dead stay dead."
 heal_me = "Heal me"
 heal_all = "Heal everyone here"
+scenes = "Play a scene before you, with whoever of your party stands in the room. Every key is a row of the scene table."
 heal_sure = "Heal everyone: sure?"
 start_from = "Start from"
 custom = "Custom"
