@@ -1,5 +1,7 @@
 # The Gate with the lent squad, to the end: the card of a stage's result (CLIENT.md 4.8), and
 # who did what behind its button.
+# (After part 49, also with `--only`: that one puts away the card of the lent squad, which comes
+# once a character and would stand in the way of this fight.)
 
 step log in
 wait screen login
