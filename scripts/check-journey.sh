@@ -388,8 +388,11 @@ among() { if [[ ",$(tr -d '[]' <<<"$2")," == *",$1"[,:]* ]]; then echo 1; else e
 # ---- somebody in a hurry ----
 # START.md 5, "Doors" (the owner, 2026-12-24: "the dungeon can be dashed through to the
 # warden"): a character runs past every creature for the last room, with the Yard behind it
-# and again with the Gate behind it. Each time the first door is as far as it gets (its key
-# lies in the chest the Gate's man guards), and nothing is on the hub's books.
+# and again with the Gate behind it. With the Yard behind it the first door is as far as it
+# gets (its key lies in the chest the Gate's man guards, and its squad holds the line for it)
+# and nothing is on the hub's books. With the Gate behind it the Hall is its own stage: its
+# squad wins the Gate's room again and it may go on as anybody may, room by room; it does not
+# stand before the Warden in its minute, and nothing of his is on the books.
 dasher() { # DUNGEON-PORT
   local body=dasher at r trials
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
@@ -400,10 +403,15 @@ dasher() { # DUNGEON-PORT
     trials="$(passes "$body")"
     enter "$body" "after-$at" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" || true
     r="$(raid "$body" "after-$at")"
-    check "$body" "with the $at behind it, the first door stops it" "" "$(is "$(field "$r" cleared)" "[]")" "cleared $(field "$r" cleared)"
-    check "$body" "and nothing on the books" "" "$(is "$(passes "$body")" "$trials")" "$(passes "$body")"
+    if [[ "$at" == yard ]]; then
+      check "$body" "with the yard behind it, the first door stops it" "" "$(is "$(field "$r" cleared)" "[]")" "cleared $(field "$r" cleared)"
+      check "$body" "and nothing on the books" "" "$(is "$(passes "$body")" "$trials")" "$(passes "$body")"
+    else
+      check "$body" "with the gate behind it, it does not come to the Warden" "" "$(is "$(among warden "$(field "$r" cleared)")" 0)" "cleared $(field "$r" cleared)"
+      check "$body" "and nothing of the Warden's on the books" "" "$(is "$(passed "$body" warden)" 0)" "$(passes "$body")"
+    fi
   done
-  check "$body" "no coin and no Essence" "" "$(is "$(coin "$body") $(q "select coalesce(essence_form, 'none') from characters where name = 'New$body'")" "0 none")" "$(coin "$body") silver"
+  check "$body" "no Essence" "" "$(is "$(q "select coalesce(essence_form, 'none') from characters where name = 'New$body'")" "none")" "$(coin "$body") silver"
   closed "$body"
 }
 

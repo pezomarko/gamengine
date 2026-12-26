@@ -83,8 +83,7 @@ body = "chest_plain"
 solid = [[[-13, -20, 0], [13, 20, 28]]]
 parts = [{ model = "chest_plain_lid", at = [-11.4, 0, 16], hinge = "y" }]
 state.open = { turn = [105], secs = 1.0, ease = "back" }
-press.ready = "chest_warden"
-points = { keyhole = [12.6, 0, 12.1], inside = [0, 0, 1.6] }
+press.ready = "chest"
 points = { keyhole = [12.6, 0, 12.1], inside = [0, 0, 1.6] }
 
 [[kind]]
@@ -94,4 +93,5 @@ body = "chest_warden"
 solid = [[[-13, -20, 0], [13, 20, 28]]]
 parts = [{ model = "chest_warden_lid", at = [-11.4, 0, 16], hinge = "y" }]
 state.open = { turn = [105], secs = 1.0, ease = "back" }
-press.ready = "chest"
+press.ready = "chest_warden"
+points = { keyhole = [12.6, 0, 12.1], inside = [0, 0, 1.6] }
