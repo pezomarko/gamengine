@@ -222,3 +222,35 @@ fn light(text: &str) -> Result<Vec<(String, Air)>> {
     }
     Ok(out)
 }
+
+/// The City's East, South and West Gates (W8 13) as the land's pieces, from their tables
+/// (`east_gate.csv`, ...: the piece generator's form, read by its reader) and their maps built
+/// from them (`maps/<name>.bsp`, `.lit`); a gate whose map is not built is left out.
+pub fn gate_pieces(six: &Six, maps: &Path) -> Result<Vec<gm_land::land::PieceSource>> {
+    let mut out = Vec::new();
+    for name in ["east_gate", "south_gate", "west_gate"] {
+        let path = six.dir.join(format!("{name}.csv"));
+        let text = std::fs::read_to_string(&path)
+            .with_context(|| format!("reading {}", path.display()))?;
+        let t = crate::piece::Table::parse(&text)
+            .with_context(|| format!("reading {}", path.display()))?;
+        let bsp = maps.join(format!("{name}.bsp"));
+        if !bsp.exists() {
+            continue;
+        }
+        let lit = maps.join(format!("{name}.lit"));
+        out.push(gm_land::land::PieceSource {
+            name: t.name.clone(),
+            offset: t.offset,
+            mins: t.mins,
+            maxs: t.maxs,
+            bsp: std::fs::read(&bsp).with_context(|| format!("reading {}", bsp.display()))?,
+            lit: if lit.exists() {
+                Some(std::fs::read(&lit).with_context(|| format!("reading {}", lit.display()))?)
+            } else {
+                None
+            },
+        });
+    }
+    Ok(out)
+}

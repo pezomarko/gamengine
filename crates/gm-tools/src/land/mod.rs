@@ -520,6 +520,13 @@ fn assemble(
     if let Some(v) = &valley {
         pieces.extend(valley::pieces(v, maps)?);
     }
+    // The City's East, South and West Gates as their pieces (W8 13), once their maps are built.
+    let mut gates_pieced = false;
+    if let Some(s) = &six {
+        let g = six::gate_pieces(s, maps)?;
+        gates_pieced = g.len() == 3;
+        pieces.extend(g);
+    }
     let mut tiles = Vec::new();
     for at in heights::tiles(&sheet) {
         let (i0, j0) = heights::tile_nodes(&sheet, at);
@@ -625,6 +632,7 @@ fn assemble(
     }
     let paints = Paints::new(&inputs);
     let mut b = Builder {
+        gates_pieced,
         inp: &inputs,
         g: &ground,
         surf: Surface::new(&ground.sheet, &heights),
@@ -655,7 +663,7 @@ fn assemble(
     if let Some(s) = &six {
         let made = six::things::solids(&inputs, s).context("what stands on the six zones")?;
         let n = made.len();
-        let (mut theirs, out) = six::things::places(&inputs, s)?;
+        let (mut theirs, out) = six::things::places(&inputs, s, gates_pieced)?;
         let moved = six::things::clear_goals(&mut theirs, &made);
         if !moved.is_empty() {
             b.out

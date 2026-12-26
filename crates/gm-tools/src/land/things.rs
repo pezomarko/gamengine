@@ -215,6 +215,10 @@ fn to_units(p: &[P]) -> Vec<[f64; 2]> {
 
 /// The builder: the inputs, the ground and the paints.
 pub struct Builder<'a> {
+    /// Whether the City's East, South and West Gates stand as their pieces (the six zones'
+    /// builds, W8 13): their shut boxes go and the wall runs into their towers as the North
+    /// Gate's.
+    pub gates_pieced: bool,
     pub inp: &'a Inputs,
     pub g: &'a Ground,
     pub surf: Surface<'a>,
@@ -303,7 +307,7 @@ impl Builder<'_> {
             )?[0];
             // 2 m inside the tower: the North Gate's (the piece's) reaches 16 m from the
             // middle, a shut gate's 18 m (12 m out, 12 m long).
-            let into = if g["name"] == "North Gate" {
+            let into = if g["name"] == "North Gate" || self.gates_pieced {
                 16.0 - 2.0
             } else {
                 12.0 + 6.0 - 2.0
@@ -429,6 +433,7 @@ impl Builder<'_> {
             let kind = match r.get("kind")? {
                 "wall" | "parapet" => continue,
                 "tower" | "corner tower" => "tower",
+                "gate tower" | "gate block" | "gate panel" if self.gates_pieced => continue,
                 "gate tower" | "gate block" | "gate panel" => "shut gate",
                 "water gate tower" | "water gate arch" => "water gate",
                 other => bail!("wall.csv: a box of kind {other}"),

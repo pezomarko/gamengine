@@ -3491,3 +3491,20 @@ the City 2, each outer zone 1 (its arrival point's four spawns). The pins: the f
 0x64e0f0964d193979, `lake` 0xa225ff78ec465e09, `country` 0x453cbdfb7ce755b4; `land check` green
 on the first build and the country. Rejected: rest places of a design of their own in the six
 zones (a campfire, a shrine: the dressing's, which this package does not do).
+
+**The City's East, South and West Gates** (2026-12-26, the same package; W8 13). Each is W5's
+North Gate turned (the designer's `east-gate.csv`, `south-gate.csv`, `west-gate.csv`, W13's
+without stubs), a piece of the land as the valley's are: its table in the piece generator's form
+(`east_gate.csv`, ...), written from the designer's by a rule and nothing else (the brushes as
+they are, the block's underside named `(bottom)`; the torches' fire as the North Gate's, light
+220, colour 255 170 90, size 1; a spawn on the passage's floor, which `map check` asks of every
+map), `map gen-piece` into `assets/maps/src/<name>.map`, compiled by the pinned compiler into
+`assets/maps/built/` (95 to 99 KB of map, 116 to 121 KB of light each; `map check` ok). In the
+builds of the six zones the land holes the cells under them and carries their records, the
+pair's twelve shut boxes go, the wall runs into their towers to 14 m from their axes as at the
+North Gate, and their areas and goals are the land's places. The streets and the roads meet
+their pads at the sills (26, 12, 24 m: the ground's rules above). The four corner towers are the
+pair's (`wall.csv`). `budgets.toml` lists the three maps with the North Gate's among the maps
+no first session loads. Measured: `land check` green on the country (pins: `country`
+0x9abef06c420b9b99, `lake` 0x24bf63a633d865b7, 1,497 files each); no barrier shot crosses the
+City's line, and a body walks through each gate.
