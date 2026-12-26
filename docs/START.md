@@ -773,8 +773,16 @@ arriving (somebody was struck in his first).
   untouched: the hub writes no pass out of its turn.
   - **A raid** is one life of the dungeon, from the moment it is made new to the next. Its doors,
     chests and keys are the zone's and nobody's: everybody inside is of the raid, whatever party he
-    is in (the dungeon is one shared zone; what its door in the Town does while a raid is inside
-    is the owner's to decide and is not built).
+    is in. **The dungeon is one shared zone, and that is the owner's call** (2026-12-26, asked what
+    a second party meets at the door while a raid is inside): "second party or a guest, meets the
+    halfway done dungeon, can continue with, can get PvPed and killed, all is good. If person comes
+    to finished dungeon, before the reset, still good, will get teleported back out when timer
+    hits. Maybe even better, dungeon enterance could or should be temp disabled if dungeon is
+    finished and is resetting timer is counting. Unlocked after reset and respawn of everything."
+    So whoever comes later joins the raid as it stands (its open doors, its open chests, its
+    key), a fight between players there is part of the game, and the Town's door is shut only
+    while the clock counts after the last fight. Rejected by this: one raid behind a shut door, a
+    dungeon for each party, a handful of dungeons behind one door.
   - **Four doors and four chests**, placed by the map (`gm_fixture`, BUILDING.md "The vocabulary";
     the dungeon's generator derives them from its rooms and stairs) and described by the content
     (`assets/content/fixtures.toml`: a kind's parts, states, what is solid, what `E` starts;
@@ -896,9 +904,11 @@ arriving (somebody was struck in his first).
     (an hour) begins to close as if its Warden had fallen; each is said `warn_s` (60 s) before. (A
     client sends a frame every tick whoever sits before it: the measure is that the frame is the
     same as the last, `Session::plays`. The dead are not counted: they can do nothing.)
-  - Not built with this: what a second party meets at the Town's
-    door while a raid is inside (the owner's): strangers inside are one raid, and one party's clock
-    takes the other home with it.
+  - **Strangers inside are one raid, and one party's clock takes the other home with it**: as the
+    owner wants it (his call of 2026-12-26, above). What follows from it and is left as it is: a
+    chest's and a door's scene begin only out of a fight, so whoever fights a raid at its chest
+    keeps it shut for as long as he fights (measured with sixteen leaders in the Gate's room: the
+    chest ready at 5 s and not open at 60 s); the raid's answer is to win that fight.
 - **In order** (decided 2026-12-24 on the owner's word; it replaces "the passes are free of
   order", decided that morning). The owner, after playing main 7222bbe: "The dungeon can be dashed
   through to the warden, especially when some other NPCs are dead upon entering, it unlocks
