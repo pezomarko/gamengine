@@ -1795,3 +1795,18 @@ mins = [-117, -32, 0]
 maxs = [117, 38, 185]
 blocks = false
 boxes = []
+
+[mill_bridge]
+source = ["mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor"]
+licence = "CC0-1.0"
+place = "the mill bridge (W10 5.7) over its deck of 633 by 166 units and its two parapets: +X along the deck, the origin the deck's middle 96 units under its top at scale 2, so that its paving is the deck's walked top and its parapets 35 units over it; a flat arch of 448 units under the deck, springing 77 units under its top, its abutments 96 down into the banks; stored at half size, so placed at 2; collision is the land's deck and parapets"
+hero = true
+triangles = 202
+texture = 512
+bytes = 123554
+etc_bytes = 117660
+cutout = false
+mins = [-160, -44, 0]
+maxs = [160, 44, 66]
+blocks = false
+boxes = []

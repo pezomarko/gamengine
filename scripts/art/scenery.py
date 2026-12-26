@@ -1829,6 +1829,50 @@ def dungeon_front():
     return p
 
 
+def mill_bridge():
+    """The mill bridge at the pond's head (W10 5.7): over the land's deck (19.8 by 5.2 m, its top
+    walked) and its two parapets (0.6 m thick, 1.1 m high) a bridge of dressed stone: the deck
+    paved with field stone exactly at the deck's top, the parapets under a coping, a course
+    along the deck's sides, and under it a flat segmental arch of 14 m with a ring of
+    voussoirs, springing at the water and rising to the deck's underside, its abutments going
+    down into the banks. The origin is the deck's middle 3 m under its top."""
+    Z, L, hw, pin = 3.0, 9.9, 2.61, 2.02
+    p = [faces([[(-L, -pin, Z), (L, -pin, Z), (L, pin, Z), (-L, pin, Z)]], FIELDSTONE, away=(0, 0, 0), tint=(1.1, 1.06, 1.0))]
+    for e in (1, -1):
+        y0, y1 = sorted((e * pin, e * hw))
+        p.append(blk((-L, y0, Z), (L, y1, Z + 0.95), DRESSED, skip=('-z', '+z')))
+        p.append(blk((-L - 0.05, y0 - 0.05, Z + 0.95), (L + 0.05, y1 + 0.05, Z + 1.12), STONE, skip=()))
+        yc0, yc1 = sorted((e * hw, e * (hw + 0.1)))
+        p.append(blk((-L - 0.05, yc0, Z - 0.3), (L + 0.05, yc1, Z), STONE))
+    # The arch: its underside, the faces either side filled up to the deck, the abutments.
+    c, crown, spring = 7.0, Z - 1.0, Z - 2.4
+    r = crown - spring
+    R = (c * c + r * r) / (2 * r)
+    zc, a0 = crown - R, math.asin(c / R)
+    n = 12
+    pts = [(R * math.sin(-a0 + 2 * a0 * i / n), zc + R * math.cos(-a0 + 2 * a0 * i / n)) for i in range(n + 1)]
+    p.append(faces([[(pts[i][0], -hw, pts[i][1]), (pts[i + 1][0], -hw, pts[i + 1][1]), (pts[i + 1][0], hw, pts[i + 1][1]),
+                     (pts[i][0], hw, pts[i][1])] for i in range(n)], DRESSED, away=(0, 0, Z + 30)))
+    for e in (1, -1):
+        y = e * hw
+        p.append(faces([[(pts[i][0], y, pts[i][1]), (pts[i + 1][0], y, pts[i + 1][1]), (pts[i + 1][0], y, Z), (pts[i][0], y, Z)]
+                        for i in range(n)] +
+                       [[(-L, y, 0.0), (-c, y, 0.0), (-c, y, Z), (-L, y, Z)], [(c, y, 0.0), (L, y, 0.0), (L, y, Z), (c, y, Z)]],
+                       DRESSED, away=(0, 0, 1.0)))
+        rk = R + 0.5
+        p.append(faces([[(pts[i][0], y + e * 0.05, pts[i][1]), (pts[i + 1][0], y + e * 0.05, pts[i + 1][1]),
+                         (rk * math.sin(-a0 + 2 * a0 * (i + 1) / n), y + e * 0.05, zc + rk * math.cos(-a0 + 2 * a0 * (i + 1) / n)),
+                         (rk * math.sin(-a0 + 2 * a0 * i / n), y + e * 0.05, zc + rk * math.cos(-a0 + 2 * a0 * i / n))]
+                        for i in range(n)], ASHLAR, away=(0, 0, 1.0), tint=(1.06, 1.03, 0.98)))
+    # The abutments' inner faces under the springs, and the bridge's ends.
+    for e in (1, -1):
+        p.append(faces([[(e * c, -hw, 0.0), (e * c, hw, 0.0), (e * c, hw, spring), (e * c, -hw, spring)]], DRESSED,
+                       away=(e * 9.0, 0, 0)))
+    p.append(faces([[(e * L, -hw, 0.0), (e * L, hw, 0.0), (e * L, hw, Z), (e * L, -hw, Z)] for e in (1, -1)],
+                   DRESSED, away=(0, 0, 1.0)))
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -1843,6 +1887,7 @@ def valley_houses(model):
     model('gatehouse', gatehouse(), **house_kw)
     model('watch_tower', watch_tower(), **house_kw)
     model('dungeon_front', dungeon_front(), **house_kw)
+    model('mill_bridge', mill_bridge(), **house_kw)
 
 
 def sources_of(m):
