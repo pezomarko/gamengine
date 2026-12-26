@@ -161,6 +161,11 @@ run() { # build name, query flag
     || { echo "FAIL: the zone has no WebTransport session named browser"; status=1; }
   check_min "$(( $(f snapshots) / SECS ))" "$(budget web min_snapshots_per_s)" "$build snapshots per second"
   check_max "$(f unexplained)" "$(( SECS / 10 + 1 ))" "$build unexplained corrections (netcode budget: one per 10 s)"
+  # Neither a blow given nor one taken is a fighter that never got to the fight, and no fault
+  # of the browser's: said, with where it stood, before the two lines it turns red.
+  if [[ "$(z damage_dealt)" == 0 && "$(z damage_taken)" == 0 ]]; then
+    echo "MET NOBODY: $build's fighter ended at $(echo "$done_line" | sed -n 's/.* pos=\([-0-9,]*\).*/\1/p'), looking $(f yaw), health $(f health): where it got stuck is the page's fight script's (fight_input)"
+  fi
   check_min "$(z damage_dealt)" 1 "$build damage dealt by the browser client"
   check_min "$(z damage_taken)" 1 "$build damage taken by the browser client"
   check_max "$(( $(z udp_tx_bytes) / SECS ))" "$MAX_BPS" "$build zone -> browser UDP bytes/s"
