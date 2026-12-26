@@ -1280,7 +1280,9 @@ venomers chase to 385 of their tether of 384; the sentinel (722) and the cutthro
 kits have Dash). 2026-12-26, on main's fights (merged): the east cutthroat dashed twice a second
 apart and slid to 416 units of its leash of 400 before it walked back (the sentinel 740), so the
 test allows a dash's slide, 64 units, past the leash. Rejected: stopping a dash at the leash,
-a change to the fighter that maps share. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
+a change to the fighter that maps share. Since 2026-12-26 (review RV2) the test asserts what the
+land needs, that the sentinel and the cutthroats stay on the ground their posts hold (the leash
+and the chase's margin, 256 units); how far a dash slides is the maps' fighter's. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
 its mark; the same shot across a hill 300 units high, the two at its feet, ends in the hill, as
 the line of sight does: a mind's sight and a bolt ask the land's collider as a map's ask the
 map's.
