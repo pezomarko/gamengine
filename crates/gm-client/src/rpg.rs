@@ -15,7 +15,7 @@ use gm_nav::{NavGrid, Navigator};
 
 mod fight;
 use fight::Field;
-pub use fight::{Sides, Word, harms};
+pub use fight::{Sides, Word};
 
 /// What the pointer is over in the RPG mode (MODES.md 5.5), which picks the cursor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -813,5 +813,89 @@ mod tests {
         assert_eq!(rpg.target, Some(7));
         assert_eq!(rpg.act, Some((Act::Active(other), 7)));
         assert_eq!(rpg.cast, None);
+    }
+
+    #[test]
+    fn the_click_a_waiting_cast_orders_is_where_it_goes_and_what_it_hits() {
+        use crate::teach::{Click, How};
+        use gm_core::build::{Sheet, Worn};
+        use gm_core::sim::test_content;
+        use gm_core::tick::TickRate;
+        use gm_core::vocab::{Origin, Shape, Verb};
+        let rate = TickRate::COMBAT;
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let content = gm_content::load_dir(std::path::Path::new(dir), rate).expect("the content");
+        let bare = test_content::pack(rate);
+        let build = bare.build("shaman").unwrap().clone();
+        let mut sheet = Sheet::wearing(build, Worn::NONE, &bare, 1);
+        let slot = Rpg::slot_of(&sheet.kit, Act::Active(1)).expect("an active") as usize;
+        let world = BoxWorld::floor();
+        let foe = dummy(7, 2000.0, 0.0);
+        let from = Vec3::new(1800.0, 0.0, 300.0);
+        let mut rpg = Rpg::new();
+        for def in &content.abilities {
+            let key = &def.key;
+            sheet.kit.abilities[slot] = def.ability.clone();
+            let click = How::of(&def.ability).click();
+            rpg.halt();
+            rpg.clear_target();
+            rpg.wait_for_click(Act::Active(1));
+            let (to, on) = match click {
+                Click::Ground => (Vec3::new(2000.0, 0.0, 0.0), None),
+                Click::Enemy | Click::Friend => (foe.centre(), Some(&foe)),
+            };
+            rpg.press_on(&world, from, (to - from).normalize(), on);
+            let spot = rpg.placed.map_or(foe.origin, |(_, at)| at);
+            let reach = if def.ability.range > 0.0 {
+                def.ability.range
+            } else {
+                64.0
+            };
+            let start = Vec3::new(spot.x - reach - 20.0, 0.0, 28.0);
+            let mut mover = Mover::new(start, 0.0);
+            let mut tick = 0;
+            let pressed = loop {
+                let hands = Hands::default();
+                let f = rpg.frame(&world, &sheet, &mover, &[foe], hands, 0.0, tick, rate.hz());
+                if f.ability != 0 {
+                    break f;
+                }
+                assert!(mover.mv.origin.x < 2000.0, "{key}: never pressed");
+                mover.mv.origin.x += 4.0;
+                tick += 1;
+            };
+            let away = (spot - mover.mv.origin).truncate().length();
+            assert!(
+                tick > 0 && away <= reach * 0.95,
+                "{key}: pressed {away} away"
+            );
+            assert_eq!(pressed.target, on.map_or(0, |b| b.id), "{key}");
+            if click != Click::Ground {
+                continue;
+            }
+            assert!(rpg.aim_from(mover.eye()).is_some(), "{key}: aimed there");
+            for step in &def.ability.steps {
+                let hits = match &step.verb {
+                    Verb::AreaEffect(area) if area.harmful() => {
+                        let wide = match area.shape {
+                            Shape::Sphere { radius } | Shape::Cylinder { radius, .. } => radius,
+                            Shape::Cone { length, .. } => length,
+                            Shape::Box { half_extents } => half_extents[0],
+                        };
+                        let there = match area.origin {
+                            Origin::Aim { range } => range - away,
+                            _ => wide - away,
+                        };
+                        wide > 0.0 && there >= 0.0
+                    }
+                    Verb::MeleeArc(arc) => arc.arc_deg >= 360.0,
+                    _ => true,
+                };
+                assert!(
+                    hits,
+                    "{key}: who stands at the click is not hit from {away}"
+                );
+            }
+        }
     }
 }
