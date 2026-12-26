@@ -99,6 +99,7 @@ const ALL: Offers = Offers {
     style: keys::Style::Action,
     platform: Platform::Native,
     dash: false,
+    restyle: None,
 };
 
 /// A menu on a frame of its own, and what its last frame put on the record.
@@ -588,6 +589,56 @@ fn the_lock_has_a_box_on_the_controls_of_the_third_person() {
                 assert!(!b.set.target_lock, "{at}");
                 // The action style's Tab is on the page; the Classic style's was.
                 assert!(b.st.seen.iter().any(|s| s.text == "Tab"), "{at}");
+            }
+        }
+    }
+}
+
+/// CLIENT.md 4.5 (the owner, 2026-12-26): the Controls page has the control style's own
+/// switch where a character can be asked to change it: the three styles, the one played
+/// picked, the page whole at every size in every style on every platform; a click on
+/// another asks for it; while it cannot be changed the reason stands in its place; and
+/// where nobody can be asked there is neither.
+#[test]
+fn the_controls_page_switches_the_control_style() {
+    let platforms = [Platform::Native, Platform::Browser, Platform::Touch];
+    for size in SIZES {
+        for style in keys::Style::ALL {
+            for platform in platforms {
+                let mut b = Bench::new();
+                b.size = size;
+                b.menu.page = Page::Keys;
+                b.offers = Offers {
+                    style,
+                    platform,
+                    restyle: Some(None),
+                    ..ALL
+                };
+                b.idle(None);
+                let at = format!("{style:?} {platform:?} at {size:?}");
+                b.tidy(&at);
+                for other in keys::Style::ALL {
+                    let id = format!("keys.style.{}", other.name());
+                    let seg = b.st.find_id(&id).unwrap_or_else(|| panic!("{at}: no {id}"));
+                    assert_eq!(seg.picked, other == style, "{at}: {id}");
+                    assert_eq!(seg.text, style_name(other), "{at}");
+                }
+                let other = keys::Style::ALL.into_iter().find(|s| *s != style).unwrap();
+                let id = format!("keys.style.{}", other.name());
+                assert_eq!(b.click(&id, None), MenuAction::Style(other), "{at}");
+                // A click on the one played asks for nothing.
+                let id = format!("keys.style.{}", style.name());
+                assert_eq!(b.click(&id, None), MenuAction::None, "{at}");
+                // Not now: the reason, whole, and no switch.
+                let why = w(W::UiControlsStyleBound);
+                b.offers.restyle = Some(Some(why));
+                b.idle(None);
+                b.tidy(&format!("{at}, bound"));
+                assert!(b.st.shows(why) && !b.has(&id), "{at}");
+                // Nobody to ask: neither.
+                b.offers.restyle = None;
+                b.idle(None);
+                assert!(!b.st.shows(why) && !b.has(&id), "{at}");
             }
         }
     }

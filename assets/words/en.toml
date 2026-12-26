@@ -3328,6 +3328,7 @@ weapon_in_hand = "Take in hand: weapon, second move, knife"
 target = "Walk there; pick an enemy, then strike it"
 next_target = "Pick the next enemy in sight"
 lock = "Lock on the enemy in front, if switched on"   # MODES.md 16: the action style's Tab
+style_bound = "The Rite bound your control style."   # the Controls page: why the style's switch is not there (MATRIX.md 25)
 lock_box = "Tab locks on an enemy: the view stays on it"   # the page's own box (Settings::target_lock)
 turn_camera = "Turn the camera"
 zoom = "Zoom"

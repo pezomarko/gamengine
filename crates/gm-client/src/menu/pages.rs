@@ -640,6 +640,7 @@ mod tests {
                         style: keys::Style::Action,
                         platform: keys::Platform::Native,
                         dash: false,
+                        restyle: None,
                     };
                     menu.settings(&mut ui, offers, &mut settings);
                     ui.end();

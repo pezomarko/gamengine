@@ -779,6 +779,7 @@ impl App {
             MenuAction::Leave => self.leave_zone(""),
             MenuAction::Quit => event_loop.exit(),
             MenuAction::Changed => self.apply_settings(),
+            MenuAction::Style(style) => self.ask_style(style),
             // The tap that pressed the button is a gesture the browser still honours.
             MenuAction::PageFullscreen => {
                 #[cfg(target_arch = "wasm32")]
@@ -1637,6 +1638,34 @@ impl App {
     /// The menu when it is open and nothing is over it. (Without one, in the game, the
     /// corner's plate and the prompt at the thing in reach are the notices' lanes:
     /// `notice_lanes`.)
+    /// Whether the Controls page may offer another control style (`Offers::restyle`).
+    fn restyle(&self) -> Option<Option<&'static str>> {
+        let o = self.online.as_ref()?;
+        o.client.as_ref()?;
+        if self.session.hub.is_none() || self.session.character.is_none() {
+            return None;
+        }
+        let bound = o.hud.journey.as_ref().is_some_and(|j| j.bound);
+        Some(match bound {
+            true => Some(w(W::UiControlsStyleBound)),
+            false => o.build_link.why_off(Instant::now()),
+        })
+    }
+
+    /// The Controls page asked for another control style: the build as it is shown, in
+    /// that style, goes the way a change in my character's window goes (`character_act`
+    /// sends it when the zone will take it).
+    fn ask_style(&mut self, style: keys::Style) {
+        let Some(o) = &mut self.online else { return };
+        let Some(c) = &o.client else { return };
+        let build = &c.sheet.build;
+        let mut to = o.build_link.shown(build);
+        if to.mode != style {
+            to.mode = style;
+            o.build_link.change(to, build);
+        }
+    }
+
     pub(super) fn menu_screen<C: ui::Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -1659,6 +1688,10 @@ impl App {
                 .filter_map(|slot| kit.abilities.get(*slot as usize))
                 .any(crate::keys::dodges)
         });
+        // The control style's switch on the Controls page: where a character of the hub's
+        // is played, and why not now (MATRIX.md 25: bound by the rite, in a fight, an
+        // answer waited for).
+        let restyle = self.restyle();
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1687,6 +1720,7 @@ impl App {
                     style,
                     platform,
                     dash,
+                    restyle,
                 };
                 let place = crate::menu::Place {
                     here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),

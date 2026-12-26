@@ -654,6 +654,17 @@ The HUD as before, and:
   game it closes to the game. Where the menu cannot open (before the game, over a card, in the
   chat's line) it does nothing. (Until 2026-12-23 it was one list
   of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
+  **The style's own switch** (2026-12-26; Josip: "In menu,controls should be able to
+  switch control style. When out of combat"): at the foot of the page, beside the lock's
+  box (MODES.md 16) where the page has two columns and under it in one, the three styles
+  side by side with the one played picked (`keys.style.<style>`). A click on another asks
+  the zone for the build as it is in that style, the way my character's window asks
+  (`BuildLink::change`, MATRIX.md 25): the keys, the camera and the hands follow when the
+  zone has taken it. Where it cannot be changed the reason stands in its place: in a
+  fight ("out of combat" is the ten seconds of MATRIX.md 25), while an answer is waited
+  for, and after the rite, which binds the style with the rest of the build ("The Rite
+  bound your control style."). Where nobody can be asked (an offline walk, a zone without
+  a hub) there is neither.
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
   3.2, arranged by drag) and **E** the stall the body stands at (ITEMS.md 6): screens like
