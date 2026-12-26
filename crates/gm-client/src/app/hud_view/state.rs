@@ -16,6 +16,10 @@ pub(crate) struct HudState {
     pub fresh: Option<(u8, Instant)>,
     /// The body the own hand last hit, or that last hit the own body, and when.
     pub fought: Option<(u32, Instant)>,
+    /// The harmful statuses the own hand may have put on the bodies it hit, each until
+    /// when (`kit_puts`): the time the plate of the one fought says of a status that the
+    /// zone says the body has.
+    pub put: Vec<(u32, gm_core::vocab::Status, Instant)>,
     /// The own part in the fight that is on, as the zone last said it (`FromZone::Part`);
     /// `None` while no stage's rule applies to a fight of this body's.
     pub part: Option<gm_net::control::TakingPart>,
@@ -152,6 +156,16 @@ impl App {
             o.hud.struck |= amount > 0 && is_dummy(o, target);
             if !missed {
                 o.hud.fought = Some((target, Instant::now()));
+                // What this blow may have put on it, and until when; what is long over
+                // is forgotten.
+                let now = Instant::now();
+                let kit = o.client.as_ref().map(|c| &c.sheet.kit);
+                for (status, ticks) in kit.map(kit_puts).unwrap_or_default() {
+                    let lasts = std::time::Duration::from_millis(o.rate.ticks_to_ms(ticks) as u64);
+                    o.hud.put.retain(|(on, s, _)| (*on, *s) != (target, status));
+                    o.hud.put.push((target, status, now + lasts));
+                }
+                o.hud.put.retain(|(.., until)| *until > now);
             }
         } else if target == me && attacker != 0 && attacker != me {
             // The one the own hand is at keeps its plate while it is fought.

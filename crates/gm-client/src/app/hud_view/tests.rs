@@ -115,6 +115,20 @@ fn fight() -> HudFacts {
             elements: vec![Element::Ground],
             weak: vec![Element::Water, Element::Grass],
             shrugs: vec![Element::Electric],
+            // What ails it (LOOK.md 3.4): one the own hand put there, with its time, and
+            // one of somebody else's, whose time nobody told.
+            harms: vec![
+                HarmFacts {
+                    name: "Burning".to_string(),
+                    left: Some("4 s".to_string()),
+                    line: "Fire damage every second.".to_string(),
+                },
+                HarmFacts {
+                    name: "Chilled".to_string(),
+                    left: None,
+                    line: "Slower with each layer; the third freezes it.".to_string(),
+                },
+            ],
         }),
         tracker: Some(TrackerFacts {
             title: "The Gate".to_string(),
@@ -1385,6 +1399,91 @@ fn a_townsman_chosen_is_told_and_not_weighed() {
             rect_of(&state, "hud.tracker")
         ));
     }
+}
+
+/// LOOK.md 3.4 (the owner, 2026-12-26): what ails the one fought stands under its health,
+/// each status by its name with the time left of one the own hand put there and what it
+/// does in a few words, inside the plate at every size; fingers, under whose plate the
+/// banner hangs, have none of it; and the plate of one that ails nothing is as it was.
+#[test]
+fn the_plate_of_the_one_fought_tells_what_ails_it() {
+    for size in SIZES {
+        let touch = size == (1560.0, 720.0);
+        let (_, state, _) = draw(size, &fight(), touch);
+        let plate = rect_of(&state, "hud.target");
+        let at = format!("{}x{}", size.0, size.1);
+        let row = |text: &str| state.seen.iter().find(|s| s.text == text);
+        assert_eq!(row("Burning 4 s").is_some(), !touch, "{at}");
+        assert_eq!(row("Chilled").is_some(), !touch, "{at}");
+        let mut healthy = fight();
+        healthy.target.as_mut().unwrap().harms.clear();
+        let (_, without, _) = draw(size, &healthy, touch);
+        let bare = rect_of(&without, "hud.target");
+        if touch {
+            assert_eq!(plate, bare, "{at}");
+            continue;
+        }
+        assert!(plate.h > bare.h, "{at}: {plate:?} against {bare:?}");
+        for text in ["Burning 4 s", "Chilled"] {
+            let r = row(text).unwrap().rect;
+            let inside = r.x >= plate.x && r.x + r.w <= plate.x + plate.w;
+            assert!(
+                inside && r.y + r.h <= plate.y + plate.h,
+                "{at}: {text} {r:?}"
+            );
+        }
+        assert!(state.shows("Fire damage every second."), "{at}");
+    }
+}
+
+/// LOOK.md 3.4: what the own hand may have put on a body is every harmful status a move
+/// of the kit puts on whom it strikes, for the longest any move does; and what ails a foe
+/// is what the zone says it has, harmful, with the time left of what the own hand put.
+#[test]
+fn what_ails_a_foe_is_what_the_zone_says_and_the_time_is_the_own_hand_s() {
+    use gm_core::vocab::Status;
+    let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::COMBAT);
+    let mut all: Vec<(Status, u32)> = Vec::new();
+    for preset in &pack.builds {
+        let sheet = gm_core::build::Sheet::new(preset.build.clone(), &pack, 1);
+        for (status, ticks) in kit_puts(&sheet.kit) {
+            assert!(
+                !status.is_boon() && ticks > 0,
+                "{}: {status:?}",
+                preset.name
+            );
+            all.push((status, ticks));
+        }
+    }
+    assert!(all.iter().any(|(s, _)| *s == Status::Chill), "{all:?}");
+    let now = web_time::Instant::now();
+    let later = |secs: u64| now + std::time::Duration::from_secs(secs);
+    let bit = |s: Status| 1u32 << s.index();
+    let put = [
+        (7, Status::Burn, later(4)),
+        (7, Status::Slow, later(9)),
+        (8, Status::Chill, later(2)),
+    ];
+    // The body has a burn of the own hand's, a chill of somebody's, and a boon.
+    let mask = bit(Status::Burn) | bit(Status::Chill) | bit(Status::Haste);
+    let harms = harms_of(7, mask, &put, now);
+    let said: Vec<(&str, Option<&str>)> = harms
+        .iter()
+        .map(|h| (h.name.as_str(), h.left.as_deref()))
+        .collect();
+    assert_eq!(said, [("Burning", Some("5 s")), ("Chilled", None)]);
+    assert!(
+        harms
+            .iter()
+            .all(|h| !h.line.is_empty() && !h.line.contains("You"))
+    );
+    // Its time over, the status is told while the zone says it is there, without a time.
+    let harms = harms_of(7, mask, &put, later(30));
+    assert_eq!(harms[0].left, None);
+    // Never more than three, and nothing of a body that ails nothing.
+    let many = Status::ALL.into_iter().fold(0, |m, s| m | bit(s));
+    assert_eq!(harms_of(7, many, &put, now).len(), HARMS_SHOWN);
+    assert!(harms_of(7, bit(Status::Haste), &put, now).is_empty());
 }
 
 /// LOOK.md 3.7: nothing that follows the world lies under a plate that stands still: a

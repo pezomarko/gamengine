@@ -3323,6 +3323,7 @@ impl App {
                 side,
                 health: e.health,
                 aspects,
+                status: e.status,
             })
         });
     }
