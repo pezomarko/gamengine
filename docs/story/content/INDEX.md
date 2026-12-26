@@ -20,23 +20,23 @@ Section 13 is what the third round made: a build sheet for every land.
 
 | File | What | Entries | Words | Game strings |
 |---|---|---|---|---|
-| BESTIARY.md | creatures, by host | 166 | 26,400 | 331 |
+| BESTIARY.md | creatures, by host | 166 | 26,700 | 331 |
 | BOSSES.md | bosses and events, by land | 55 | 18,500 | 134 |
 | PEOPLE.md | people to talk to, by place | 128 | 11,300 | 277 |
 | QUESTS.md | quests, in chains, by land | 225 | 33,900 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
 | SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |
-| SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 77 rows | 15,200 | 358, by key |
+| SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 78 rows | 15,400 | 362, by key |
 | SLICE-SALTMARSH.md | The Saltmarsh, whole, as rows to type | 59 rows | 12,200 | 289, by key |
-| SLICE-MIRINE.md | Mirine, whole, as rows to type | 56 rows | 12,200 | 257, by key |
+| SLICE-MIRINE.md | Mirine, whole, as rows to type | 55 rows | 12,100 | 253, by key |
 | SLICE-PERUNS-BROW.md | Perun's Brow, whole, as rows to type | 79 rows | 15,300 | 362, by key |
 | SLICE-UNSWORN-SHORE.md | The Unsworn Shore, whole, as rows to type | 58 rows | 12,600 | 276, by key |
-| SLICE-PONOR.md | The Ponor, whole, as rows to type | 68 rows | 14,700 | 330, by key |
+| SLICE-PONOR.md | The Ponor, whole, as rows to type | 68 rows | 14,800 | 330, by key |
 | SLICE-FIVE-CHURCHES.md | The Five Churches, whole, as rows to type | 48 rows | 10,900 | 250, by key |
 | SLICE-POMER.md | Pomer, whole, as rows to type | 73 rows | 13,100 | 383, by key |
 | SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,800 | 86, by key |
 | SLICE-THE-YEAR.md | The year, whole, as rows to type | 8 rows | 4,400 | 54, by key |
-| SLICE-QUEENS-VALE-REST.md | The rest of Queen's Vale, whole, as rows to type | 29 rows | 9,000 | 170, by key |
+| SLICE-QUEENS-VALE-REST.md | The rest of Queen's Vale, whole, as rows to type | 29 rows | 9,300 | 170, by key |
 | INDEX.md | this | | | none |
 
 Every game string of the first four (1,418 of them) is in straight double quotes and has
@@ -519,12 +519,22 @@ The third round's, from writing the sheets:
     catalyst. Is one table for six right?
 29. 52 rows on the sheets have no entry in BESTIARY.md. Most are second bodies of one
     creature (a claw, a tail, a foot), a named one of a kind, or a person's body for one
-    fight. Should each have an entry, or is the sheet's row enough?
+    fight. Eight people's rows have none in PEOPLE.md: most are givers QUESTS.md has by
+    trade and not by name. Should each have an entry, or is the sheet's row enough? (Section
+    13 lists them.)
 30. The Ring of the Horde has nine banks, and the Causeway must have thirty-six stones for
     US-F2 to be counted. Are those the map's numbers?
 31. The built row `sentinel` is posted on no built map, and the town map has four
     `yard_master` where the story names three masters. The Pomer sheet posts two sentinels
     at the Hall's doors and three masters. Is that the dungeon and the Yard as meant?
+32. The man who should stand on a Soldier's left has no name in QUESTS.md, which says only
+    that he has one. SLICE-QUEENS-VALE-REST.md calls him Stojan. Is the name welcome?
+33. On Buga's day the Vale's first sheet has men who come to pull up the stone, and
+    QUESTS.md has the hail. The second sheet keeps both: the men first, the hail after. Is
+    that the day?
+34. The year's sheet posts seven vilas on the water meadow at midsummer, to be watched and
+    never fought, and gives the eighth mask a person's row so that speaking to it can be the
+    thing not to do. Is a row the right form for a body that is only ever looked at?
 
 ## 8. What was added for the Mudflood
 
@@ -719,8 +729,8 @@ Vala), the restless's other answer and the rime's post (the year), the kam's pos
 - **The engine's own tools were not run.** The rows and strings were checked by a port of
   the loader's rules and of the lint, since no tool is built in this tree and nothing under
   `assets/` was to be changed. `gm-tools words check` on a copy would be the real test.
-- **The words table.** Twelve lands' strings are rows now, on the sheets: 3,083 of them.
-  None is in `assets/words/en.toml`.
+- **The words table.** The strings of twelve sheets are rows now: 3,083 of them. None is in
+  `assets/words/en.toml`.
 - **Every quest is on a sheet.** All 225, each once.
 - **129 things rows cannot say** (the sheets' section 10; section 13 has the list). Until
   the first three exist there is nobody to ask and nothing to prove. Many of the rest are
@@ -748,9 +758,9 @@ changed elsewhere.
 | Sheet | Places | Kinds posted | Creature rows | Bosses | Ability rows | People rows | Quests | New rules | Strings | Bodies at posts |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SLICE-QUEENS-VALE.md | 10 | 12 | 13 | 2 | 11 | 18 | 18 | 18 | 268 | 56 at 17 |
-| SLICE-QUARRY-HILLS.md | 20 | 36 | 33 | 5 | 11 | 12 | 21 | 20 | 358 | 106 at 35 |
+| SLICE-QUARRY-HILLS.md | 20 | 38 | 34 | 5 | 11 | 12 | 21 | 20 | 362 | 111 at 36 |
 | SLICE-SALTMARSH.md | 16 | 27 | 25 | 5 | 4 | 11 | 19 | 12 | 289 | 121 at 31 |
-| SLICE-MIRINE.md | 14 | 29 | 23 | 6 | 9 | 9 | 15 | 14 | 257 | 134 at 36 |
+| SLICE-MIRINE.md | 14 | 29 | 22 | 6 | 9 | 9 | 15 | 14 | 253 | 134 at 36 |
 | SLICE-PERUNS-BROW.md | 16 | 51 | 37 | 8 | 7 | 12 | 23 | 8 | 362 | 157 at 44 |
 | SLICE-UNSWORN-SHORE.md | 19 | 27 | 18 | 6 | 11 | 9 | 20 | 11 | 276 | 70 at 25 |
 | SLICE-PONOR.md | 21 | 36 | 29 | 11 | 8 | 11 | 20 | 7 | 330 | 203 at 37 |
@@ -758,15 +768,16 @@ changed elsewhere.
 | SLICE-POMER.md | 20 | 11 | 2 | 2 | 3 | 28 | 40 | 8 | 383 | 24 at 12 |
 | SLICE-GVOZD.md | 7 | 8 | 2 | 1 | 0 | 1 | 13 | 6 | 86 | 51 at 4 |
 | SLICE-THE-YEAR.md | 7 | 7 | 1 | 0 | 0 | 1 | 6 | 9 | 54 | 28 at 6 |
-| SLICE-QUEENS-VALE-REST.md | 18 | 26 | 7 | 2 | 4 | 8 | 10 | 7 | 170 | 51 at 22 |
-| **All** | **187** | | **205** | **55** | **72** | **129** | **225** | **129** | **3,083** | **1078 at 280** |
+| SLICE-QUEENS-VALE-REST.md | 18 | 27 | 7 | 2 | 4 | 8 | 10 | 7 | 170 | 52 at 23 |
+| **All** | **187** | | **205** | **55** | **72** | **129** | **225** | **129** | **3,083** | **1084 at 282** |
 
 A kind posted on two sheets counts on both, and its row is on the first. The Vale's line is
 the second round's sheet, which is its smallest set. Of BESTIARY.md's 166 creatures, 166 are
 on a sheet: as a row, as a built row, or under other keys (the three tuduns by name, the
-drake by element, a vila as Ildina, the Dead Host and the Ninety-nine as posts of other
-kinds). 52 rows more have no entry there. Of PEOPLE.md's 128, 128 have a row or are built.
-Of the 225 quests, 225 are on a sheet. Of the 55 fights, 55.
+drake by element, the Vila of the Brow as a person and a test, Trnovita's fight as
+`thorn_dragon`, the Dead Host and the Ninety-nine as posts of other kinds). 52 rows more
+have no entry there. Of PEOPLE.md's 128, 128 have a row or are built. Of the 225 quests, 225
+are on a sheet. Of the 55 fights, 55.
 
 ### What the round changed in the other files
 
@@ -802,6 +813,12 @@ Of the 225 quests, 225 are on a sheet. Of the 55 fights, 55.
   three cutthroats, two venomers, the Warden. BESTIARY.md's posts were brought in step.
 - **The city is talk.** Thirty-six of Pomer's forty quests have no fight. A word carried and
   a choice kept are most of what it needs.
+- **One who talks and fights is two rows.** Ratimir and `robber_chief`, the miller and the
+  Seal, Trnovita and `thorn_dragon`. A row is a person or an enemy. A body that can be both
+  waits for the rule that it does not strike first.
+- **A day is not a land.** Gvozd and the six feasts have three creature rows and two people
+  of their own, and fifteen rules. What they need is a calendar, and a world that keeps what
+  was done on a day.
 
 ### The rules, by the sheet that first needs each
 
@@ -844,6 +861,51 @@ without it, in its sheet's section 10. A later sheet that needs one says where.
 - **SLICE-QUEENS-VALE-REST.md** (7). A furrow; A sickness that passes; A knock; A trail
   read; Asked again; Rows that are counted; Help at the half.
 
+### The rules that most sheets need
+
+A rule is counted for a sheet when the sheet's section 10 names it, as new or as needed
+there too. 46 of the 129 are needed on one sheet only, 37 on two and eleven on three. These
+35 are needed on four or more, and are the order to build in: each line is worth more lands
+than the one below it.
+
+| Rule | First on | Sheets | Which |
+|---|---|---|---|
+| The quest table | SLICE-QUEENS-VALE.md | 12 | all |
+| A deed on the books | SLICE-QUEENS-VALE.md | 12 | all |
+| People who talk | SLICE-QUEENS-VALE.md | 12 | all |
+| A choice kept | SLICE-QUEENS-VALE.md | 12 | all |
+| A thing carried | SLICE-QUEENS-VALE.md | 12 | all |
+| Night, or a step | SLICE-QUEENS-VALE.md | 12 | all |
+| A count to hold through | SLICE-QUARRY-HILLS.md | 10 | Quarry Hills, Saltmarsh, Mirine, the Brow, the Shore, the Ponor, Five Churches, Pomer, Gvozd, the year |
+| Enemies that yield | SLICE-QUEENS-VALE.md | 9 | the Vale, Quarry Hills, Saltmarsh, Mirine, the Brow, the Shore, the Ponor, the year, the Vale's rest |
+| A reading | SLICE-QUEENS-VALE.md | 8 | the Vale, Saltmarsh, Mirine, the Brow, the Ponor, Five Churches, Pomer, the Vale's rest |
+| `rises` | SLICE-QUEENS-VALE.md | 8 | the Vale, Quarry Hills, Saltmarsh, Mirine, the Shore, the Ponor, Five Churches, the Vale's rest |
+| Blows that do not count | SLICE-QUARRY-HILLS.md | 8 | Quarry Hills, Saltmarsh, Mirine, the Brow, the Shore, Five Churches, Pomer, the Vale's rest |
+| `call` | SLICE-QUEENS-VALE.md | 7 | the Vale, Quarry Hills, Saltmarsh, Mirine, the Brow, the Ponor, Five Churches |
+| Lamps | SLICE-QUEENS-VALE.md | 7 | the Vale, Saltmarsh, Mirine, the Brow, the Shore, the Ponor, Five Churches |
+| One who does not strike first | SLICE-QUEENS-VALE.md | 7 | the Vale, Quarry Hills, Saltmarsh, Mirine, the Brow, the year, the Vale's rest |
+| A spot a boss walks to | SLICE-QUARRY-HILLS.md | 7 | Quarry Hills, Saltmarsh, Mirine, the Brow, the Shore, the Ponor, Pomer |
+| A hand unseen | SLICE-SALTMARSH.md | 7 | Saltmarsh, Mirine, the Brow, the Shore, the Ponor, Pomer, Gvozd |
+| One that follows a light | SLICE-QUEENS-VALE.md | 6 | the Vale, Quarry Hills, Saltmarsh, the Brow, the Ponor, Gvozd |
+| Men who stand with you | SLICE-SALTMARSH.md | 6 | Saltmarsh, the Brow, Five Churches, Pomer, Gvozd, the Vale's rest |
+| A count the server keeps | SLICE-MIRINE.md | 6 | Mirine, the Brow, the Ponor, Five Churches, Pomer, Gvozd |
+| A hand that may not strike | SLICE-PERUNS-BROW.md | 6 | the Brow, the Shore, the Ponor, Five Churches, the year, the Vale's rest |
+| Two bodies that part | SLICE-QUARRY-HILLS.md | 5 | Quarry Hills, the Brow, the Ponor, Five Churches, Pomer |
+| A perch | SLICE-QUARRY-HILLS.md | 5 | Quarry Hills, Saltmarsh, the Shore, the Ponor, the Vale's rest |
+| Ground that does something | SLICE-QUARRY-HILLS.md | 5 | Quarry Hills, Saltmarsh, Mirine, the Ponor, Five Churches |
+| A room that turns | SLICE-QUARRY-HILLS.md | 5 | Quarry Hills, the Brow, the Ponor, Five Churches, the Vale's rest |
+| A word to an enemy | SLICE-MIRINE.md | 5 | Mirine, the Brow, the Shore, the Ponor, the Vale's rest |
+| A ride | SLICE-MIRINE.md | 5 | Mirine, the Brow, the Shore, Pomer, the Vale's rest |
+| One that is followed | SLICE-PERUNS-BROW.md | 5 | the Brow, Five Churches, Pomer, the year, the Vale's rest |
+| `mends` | SLICE-QUARRY-HILLS.md | 4 | Quarry Hills, the Brow, the Ponor, the Vale's rest |
+| A cart that is walked | SLICE-QUARRY-HILLS.md | 4 | Quarry Hills, Saltmarsh, Mirine, the Vale's rest |
+| A line said before a blow | SLICE-QUARRY-HILLS.md | 4 | Quarry Hills, the Ponor, Five Churches, Pomer |
+| A table paid without a death | SLICE-SALTMARSH.md | 4 | Saltmarsh, Mirine, the Brow, the Shore |
+| Captives | SLICE-SALTMARSH.md | 4 | Saltmarsh, Mirine, the year, the Vale's rest |
+| A thing that ends a watch | SLICE-SALTMARSH.md | 4 | Saltmarsh, the Ponor, Five Churches, the Vale's rest |
+| Weather | SLICE-PERUNS-BROW.md | 4 | the Brow, Five Churches, the year, the Vale's rest |
+| A day of the year | SLICE-POMER.md | 4 | Pomer, Gvozd, the year, the Vale's rest |
+
 ### The ability rows, by sheet
 
 - **SLICE-QUEENS-VALE.md** (11). `bite`, `claw`, `claw_2`, `claw_3`, `howl`, `horn_call`,
@@ -878,4 +940,35 @@ material is new.
 `shadow_water`, `shadow_grass`, `shadow_electric`, `shadow_ground`, `shadow_air`,
 `amik_bout`, `stripper`, `thorn_dragon`, `thorn_dragon_claw`, `thorn_dragon_tail`,
 `ala_cloud`.
+
+### People rows with no entry in PEOPLE.md
+
+`dargan` (BOSSES.md 3, the Outcasts), `old_salter` (QUESTS.md, SM-T5), `salt_carter`
+(QUESTS.md, SM-T6), `vila_of_gvozd` (QUESTS.md, PM-B24), `eighth_mask` (QUESTS.md, YR-1),
+`widow` (QUESTS.md, QV-T5), `miners_child` (QUESTS.md, QV-T6), `stojan` (QUESTS.md, PM-B2).
+Each is somebody QUESTS.md or BOSSES.md has and PEOPLE.md has not, and the sheet that needs
+them to speak wrote the row. The place named is where each was found.
+
+### The whole, read back
+
+After the last sheet every TOML block was read back out of the twelve published sheets, 115
+blocks, and the union was checked as one set of tables against the tree's own: 205 creature
+rows and 129 people, 72 ability rows, 225 quest rows, 187 places, 282 posts with 1,084
+bodies, and 3,083 strings under their keys. No key is there twice. Every ability a body
+holds exists, sits in a slot it may sit in, and has its element on the body. Every model
+named is built, and every piece of loot is in `items.toml`. Every giver is a person, every
+quest's place a place, and every need and opening a quest. Every posted kind has a row,
+every row that is not a person is posted somewhere, and every row has its words. No finding.
+
+One thing it found is by design, and every sheet says it now. `opens` is a quest's own Next
+line and holds nothing shut. In the whole graph a quest opens another 230 times, and 90 of
+those are no need of the other; of 176 needs, 36 are of a quest whose Next does not name the
+one that needs it. And the Vale's first sheet keeps its eighteen rows to the slice, so ten
+of them are narrower than the whole game's: SLICE-QUEENS-VALE-REST.md 8.4 has those ten.
+
+The posts were then read against BESTIARY.md's Post lines, both ways. Two posts it names
+were on no sheet and are there now: the paymaster on the Ridge road (SLICE-QUARRY-HILLS.md)
+and the one who knocks, at his door in Mlini (SLICE-QUEENS-VALE-REST.md). Seventeen times a
+kind stood in a land its Post line did not name. Each was its quest's own, so the sheets
+stand, and fifteen Post lines name those lands now.
 

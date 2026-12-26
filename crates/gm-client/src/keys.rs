@@ -91,6 +91,8 @@ pub enum Action {
     #[cfg(not(target_arch = "wasm32"))]
     OpenGm,
     Menu,
+    /// The menu's page of the keys: where a player looks for help.
+    Controls,
     Chat,
     /// Report the player looked at (ANTICHEAT.md 5).
     Report,
@@ -98,7 +100,8 @@ pub enum Action {
     StallClose,
     /// A developer's: travel to the zone named on the command line.
     Travel,
-    /// A developer's: respec to the pack's build 1 to 4.
+    /// The arena's: one of the pack's builds, 1 to 4, worn at the next respawn there and for
+    /// that visit; nowhere else (`App::respec_hotkeys`).
     Preset(u8),
     /// A developer's: the other viewport, outside a zone.
     Viewport,
@@ -290,6 +293,7 @@ pub const TABLE: &[Bind] = &[
     key(Action::OpenGm, ALL, N, KeyCode::KeyG),
     key(Action::Menu, ALL, KB, KeyCode::Escape),
     bind(Action::Menu, ALL, T, Input::Button(Button::Menu)),
+    key(Action::Controls, ALL, KB, KeyCode::F1),
     // People.
     key(Action::Chat, ALL, KB, KeyCode::Enter),
     key(Action::Chat, ALL, KB, KeyCode::NumpadEnter),
@@ -298,7 +302,8 @@ pub const TABLE: &[Bind] = &[
     key(Action::StallClose, ALL, KB, KeyCode::KeyN),
     // A developer's.
     key(Action::Travel, ALL, KB, KeyCode::KeyT),
-    key(Action::Preset(1), ALL, KB, KeyCode::F1),
+    // (The first was F1's until 2026-12-25: F1 is the controls everywhere.)
+    key(Action::Preset(1), ALL, KB, KeyCode::F5),
     key(Action::Preset(2), ALL, KB, KeyCode::F2),
     key(Action::Preset(3), ALL, KB, KeyCode::F3),
     key(Action::Preset(4), ALL, KB, KeyCode::F4),
@@ -341,9 +346,24 @@ pub fn does(input: Input, action: Action, style: Style, platform: Platform) -> b
 }
 
 /// The short label a key cap shows for `action` ("Shift", "LMB", "F"); empty where
-/// nothing does it.
+/// nothing does it, and **under fingers always**: a phone has no keys, and `bar` or `second`
+/// drawn as one is a word that says nothing (PLAY-C, C-22, C-26). What a finger does is a
+/// sentence's to say (`ui.fingers`, a row's `text_touch`).
 pub fn cap(action: Action, style: Style, platform: Platform) -> &'static str {
-    first(action, style, platform).map_or("", |input| cap_in(input, style))
+    match platform {
+        Platform::Touch => "",
+        _ => first(action, style, platform).map_or("", |input| cap_in(input, style)),
+    }
+}
+
+/// Whether a move is a dodge, which the action style has on the jump's key while it is ready
+/// (`Action::Dodge`): a dash one cannot be hit in (MODES.md 4.4).
+pub fn dodges(ability: &gm_core::vocab::Ability) -> bool {
+    use gm_core::vocab::{MoveKind, Verb};
+    matches!(
+        ability.steps.first().map(|s| &s.verb),
+        Some(Verb::MoveSelf(m)) if matches!(m.kind, MoveKind::Dash { .. }) && m.iframes > 0
+    )
 }
 
 /// The label of one control in a style: the second button on the glass is the sights of
@@ -355,7 +375,8 @@ pub fn cap_in(input: Input, style: Style) -> &'static str {
     }
 }
 
-/// The label of one control. Every cap the game prints is in this one table.
+/// The label of one control. Every cap the game prints is in this one table; the names of a
+/// finger's controls are the log's and docs/MODES.md 13's, never a screen's (`cap`).
 pub const fn cap_of(input: Input) -> &'static str {
     match input {
         Input::Key(code) => key_cap(code),
@@ -419,6 +440,7 @@ const fn key_cap(code: KeyCode) -> &'static str {
         KeyCode::F2 => "F2",
         KeyCode::F3 => "F3",
         KeyCode::F4 => "F4",
+        KeyCode::F5 => "F5",
         KeyCode::F9 => "F9",
         KeyCode::ShiftLeft | KeyCode::ShiftRight => "Shift",
         KeyCode::ControlLeft | KeyCode::ControlRight => "Ctrl",
@@ -435,11 +457,34 @@ const fn key_cap(code: KeyCode) -> &'static str {
     }
 }
 
+/// The caps of the two keys every screen answers to: the screens' own, not the game's.
+pub const ENTER: &str = cap_of(Input::Key(KeyCode::Enter));
+pub const ESCAPE: &str = cap_of(Input::Key(KeyCode::Escape));
+
+/// The name on the cap of a key a hand pressed: the letter or digit it types, where it types
+/// one (what is printed on it, whatever the layout: a German keyboard's Z is the Y's place
+/// here), else by its place. `None` for Shift and Ctrl alone, which are held for another key,
+/// and for a key no cap of the game names.
+pub fn pressed_cap(code: Option<KeyCode>, typed: Option<&str>) -> Option<String> {
+    let mut typed = typed.unwrap_or_default().chars();
+    if let (Some(c), None) = (typed.next(), typed.next())
+        && c.is_ascii_alphanumeric()
+    {
+        return Some(c.to_ascii_uppercase().to_string());
+    }
+    match code? {
+        KeyCode::ShiftLeft | KeyCode::ShiftRight => None,
+        KeyCode::ControlLeft | KeyCode::ControlRight => None,
+        code => Some(key_cap(code).to_string()).filter(|cap| cap != "?"),
+    }
+}
+
 /// The key of the screens (`ui::Key`) an action presses when its key is pressed in the
 /// game: what it opens.
 pub const fn screen_key(action: Action) -> Option<Key> {
     match action {
         Action::Menu => Some(Key::Escape),
+        Action::Controls => Some(Key::Controls),
         Action::Chat => Some(Key::Enter),
         Action::Use => Some(Key::Use),
         Action::NextTarget => Some(Key::Tab),
@@ -500,6 +545,7 @@ pub const ACTIONS: &[(Action, &str)] = &[
     #[cfg(not(target_arch = "wasm32"))]
     (Action::OpenGm, "gm"),
     (Action::Menu, "menu"),
+    (Action::Controls, "controls"),
     (Action::Chat, "chat"),
     (Action::Report, "report"),
     (Action::StallOpen, "stall_open"),
@@ -579,13 +625,14 @@ pub const PAGE: &[Row] = &[
     row(Group::Move, A | F, &[Action::Look], "look and aim"),
     row(Group::Move, R, &[Action::Look], "turn the camera"),
     row(Group::Move, R, &[Action::Zoom], "camera nearer or farther"),
-    row(Group::Move, ALL, &[Action::Jump], "jump"),
+    // (One key is one line: what the action style's Space does is the body's to say.)
     row(
         Group::Move,
         A,
-        &[Action::Dodge],
-        "dodge, with the dash ready",
+        &[Action::Jump, Action::Dodge],
+        "jump, or dodge with the dash ready",
     ),
+    row(Group::Move, R | F, &[Action::Jump], "jump"),
     row(
         Group::Move,
         ALL,
@@ -685,6 +732,7 @@ pub const PAGE: &[Row] = &[
         "the game master's page",
     ),
     row(Group::Windows, ALL, &[Action::Menu], "this menu"),
+    row(Group::Windows, ALL, &[Action::Controls], "this page"),
     row(Group::People, ALL, &[Action::Chat], "say something"),
     row(
         Group::People,

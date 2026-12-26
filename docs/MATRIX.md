@@ -251,6 +251,7 @@ The initial set of VOCABULARY.md 5.4 with resolved semantics. `m` is the magnitu
 | Knockdown | on the ground (MODES.md 4.5): interrupts; no activation, guard or movement; hits land in full | Refresh |
 | Launched | as Knockdown, with a lift of `m` u/s straight up when it lands | Refresh |
 | Taunt | the body is turned to the slot's source (who applied it) and held there, tick by tick, while the source is on its wire; the view turns with the body on the client; a mind under it fights the source (gm-ai, gm-bot). Lands on enemies only (an ally in the roar is untouched). v5, section 16 | Refresh |
+| Venom | m Grass damage per second and stack (bypass ARMOR), 1 pulse/s. It **lingers** (`Status::lingers`): the row's time is ten minutes, no lent or hired companion's cleanse takes it off, and it goes at a shrine, by a person's own cleanse, or with the body (START.md 5, the Antechamber). 2026-12-25; until then the venomers' thorn was a Bleed of 12 s, which a screen called "Bleeding" | Refresh, stacks to 2 |
 
 **Diminishing returns on controls** (MODES.md 4.5, `gm_core::sim::CONTROL_WINDOW_MS`):
 Knockdown, Launched, an explicit Root and Taunt are controls, each its own kind. The second of a kind within ten
@@ -880,7 +881,8 @@ The plan is docs/SKILLS.md; each step adds its numbers here.
   Silence 8 s in 128 u; 35 s, MP), Healing Spring (wand: Regen 4 and a cleanse a pulse for
   10 s; 40 s, MP). A rearm keeps the cooldown of whatever stays in the kit.
 - **Step 5, the ladder.** The sparring master: 30 HP, a 1-point Drill after a 700 ms
-  windup. The dungeon's steps: the shield-bearer (160 HP; mace, Shield Bash, Shield wall),
+  windup (until 2026-12-25: he teaches in three rounds since and has no health to beat,
+  START.md 5). The dungeon's steps: the shield-bearer (160 HP; mace, Shield Bash, Shield wall),
   three cutthroats (60 HP; dagger, Throwing Knife, Dash; leashed at 400, so the pack holds
   its hall: at 800 a body that walked back down the passage never left the fight), two
   venomers (50 HP; Venom Thorn: 2 and a bleed of 1 a second for 12 s, three deep). The

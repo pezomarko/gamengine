@@ -23,6 +23,7 @@ use tracing::{debug, info};
 
 use crate::brain::{Behaviour, Brain, View, counter_pick, dominant_enemy_aspects};
 use crate::journey::Newcomer;
+use crate::lure::Lure;
 use crate::raid::{Raid, flood};
 use crate::stroll::Stroll;
 use crate::walk::{Walker, Wanderer, Way};
@@ -152,6 +153,8 @@ pub struct BotReport {
     /// once; and every word of the zone's about creatures on their way back.
     pub held_at: Vec<String>,
     pub returning: Vec<Option<gm_net::control::Returning>>,
+    /// What one that ran from its fight saw (`Behaviour::Lure`).
+    pub lure: Option<crate::lure::LureReport>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -163,6 +166,8 @@ pub struct BotReport {
     /// Bodies the zone announced as creatures, and the most seen with their health.
     pub creatures_announced: usize,
     pub creature_health_seen: usize,
+    /// The state of every door and chest of the map as it left (START.md 5, "Doors").
+    pub fixtures: Vec<u8>,
     /// A newcomer's stages in this zone (`Behaviour::Journey`).
     pub journey: Option<crate::journey::JourneyReport>,
     /// A walk along a way of a land (`Behaviour::Walk`).
@@ -324,11 +329,15 @@ struct BotRun {
     say: Option<(String, u32)>,
     current_build: String,
     client: ClientState,
+    /// The zone has said the states of the map's doors and chests.
+    fixtures_told: bool,
     brain: Brain,
     aimer: crate::aim::Aimer,
     reported: bool,
     /// A raid leader thinks with `gm_ai` instead: the nav grid is flooded here, once.
     raid: Option<Raid>,
+    /// One that runs from its fight: beside the raid, from its first word of its journey on.
+    lure: Option<Lure>,
     /// The places of the rooms shut to it, in the order of the prediction's walls; and the
     /// ticks it has stood before one of them on end.
     wards: Vec<String>,
@@ -420,11 +429,13 @@ impl BotRun {
                         | Behaviour::Raid
                         | Behaviour::Yard
                         | Behaviour::Journey
+                        | Behaviour::Home
                         | Behaviour::Test
                         | Behaviour::Dash
                         | Behaviour::First
                         | Behaviour::Stands
                         | Behaviour::Sips
+                        | Behaviour::Lure
                 ))
         {
             anyhow::bail!(
@@ -451,30 +462,43 @@ impl BotRun {
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
-        let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test)
-            .then_some(map)
-            .flatten()
-            .map(|map| {
-                let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
-                n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
-                // (One with nothing left to do here is gone before its first snapshot.)
-                n.report.came_as = crate::tester::word_of(&own);
-                n.report.left_as.clone_from(&n.report.came_as);
-                n
-            });
+        let new = matches!(
+            cfg.behaviour,
+            Behaviour::Journey | Behaviour::Home | Behaviour::Test | Behaviour::Yard
+        );
+        let newcomer = new.then_some(map).flatten().map(|map| {
+            let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+            n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
+            if cfg.behaviour == Behaviour::Yard {
+                n.pass_the_rack();
+            }
+            n.stays = cfg.behaviour == Behaviour::Home;
+            // (One with nothing left to do here is gone before its first snapshot.)
+            n.report.came_as = crate::tester::word_of(&own);
+            n.report.left_as.clone_from(&n.report.came_as);
+            n
+        });
         info!(name = %cfg.name, entity, hz, team, "bot joined");
         let say = cfg
             .say
             .as_ref()
             .map(|(line, secs)| (line.clone(), ((secs * hz as f32).round() as u32).max(1)));
         let current_build = build_name(&pack, &own);
-        let client = ClientState::new(entity, rate, Sheet::wearing(own, worn.clone(), &pack, team));
+        let mut client =
+            ClientState::new(entity, rate, Sheet::wearing(own, worn.clone(), &pack, team));
+        // The map's doors and chests (START.md 5, "Doors"): the prediction's walls, and the
+        // raider's errands; the zone says their states.
+        if let Some(map) = map {
+            let placed = gm_bsp::fixtures::placed(&map.fixtures(), &pack.fixtures);
+            client.set_fixtures(gm_core::fixture::Fixtures::new(placed, &pack.fixtures));
+        }
         let mut brain = Brain::new(cfg.seed, cfg.behaviour);
         brain.hz = rate.hz();
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
         let raid = match (cfg.behaviour, map) {
-            (Behaviour::Raid, Some(map)) => Some(Raid::new(map, cfg.seed)),
-            (Behaviour::Yard, Some(map)) => Some(Raid::of(map, cfg.seed, Some("yard"))),
+            (Behaviour::Raid | Behaviour::Lure, Some(map)) => {
+                Some(Raid::new(map, &pack.fixtures, cfg.seed))
+            }
             (
                 Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips,
                 Some(map),
@@ -489,7 +513,7 @@ impl BotRun {
                     Behaviour::Dash => fights.next_back(),
                     _ => fights.next(),
                 };
-                let mut raid = Raid::of(map, cfg.seed, one);
+                let mut raid = Raid::of(map, &pack.fixtures, cfg.seed, one);
                 if matches!(cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
                     // (It orders its squad in: that is no part of a fight, and a squad left
                     // to itself waits for its commander's first blow, COMPANIONS.md 9.2.)
@@ -521,7 +545,7 @@ impl BotRun {
             .map(|map| Stroll::new(map, &pack, cfg.seed));
         let way = stall_tile
             .and(map)
-            .map(|map| (flood(map), Default::default()));
+            .map(|map| (flood(map, &pack.fixtures), Default::default()));
         let wanderer = world
             .land()
             .filter(|_| cfg.behaviour == Behaviour::Wander)
@@ -554,10 +578,12 @@ impl BotRun {
             say,
             current_build,
             client,
+            fixtures_told: false,
             brain,
             aimer,
             reported: false,
             raid,
+            lure: None,
             wards: Vec::new(),
             held: 0,
             raid_done_at: None,
@@ -626,8 +652,19 @@ impl BotRun {
         if self.cfg.behaviour == Behaviour::Dash && self.held >= 5 * self.rate.hz() {
             return Flow::Stop;
         }
-        if self.newcomer.as_ref().is_some_and(|n| n.done()) {
+        if self.newcomer.as_ref().is_some_and(Newcomer::leaves) {
             return self.move_on().await;
+        }
+        let arrived = self.ticks >= 3 * self.rate.hz();
+        if self.cfg.behaviour == Behaviour::Lure && self.lure.is_none() && arrived {
+            return Flow::Stop;
+        }
+        // At a door it asks as a player's `E` does; the ticket ends the run here.
+        if let Some(to) = self.lure.as_ref().and_then(Lure::asks)
+            && self.ticks.is_multiple_of(3 * self.rate.hz())
+        {
+            info!(name = %self.cfg.name, %to, "at the door, asking to travel");
+            let _ = control::send(&mut self.send, &FromClient::Travel(to.to_string())).await;
         }
         Flow::Go
     }
@@ -663,7 +700,12 @@ impl BotRun {
             if let (Some((nav, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
                 let hz = self.rate.hz();
-                let steer = navigator.steer(nav, self.world.collision(), me, goal, 12.0, tick, hz);
+                let shut = self.client.fixtures().solids_at(self.client.zone_tick());
+                let walled = gm_core::fixture::FixtureWorld {
+                    base: self.world.collision(),
+                    solids: &shut,
+                };
+                let steer = navigator.steer(nav, &walled, me, goal, 12.0, tick, hz);
                 self.brain.toward = Some(steer.toward);
             }
             // (Before the first snapshot the body is still at the origin.)
@@ -696,6 +738,17 @@ impl BotRun {
                 .count(),
         );
         let map = self.world.map().expect("a raid is on a map");
+        if self.cfg.behaviour == Behaviour::Lure {
+            // (Where nothing is shut to it, or nothing left to fight, it only stands.)
+            let Some(lure) = self.lure.as_mut() else {
+                return Input::default();
+            };
+            let own = lure.think(&self.client, others, map, raid);
+            self.report.lure = Some(lure.report);
+            if let Some(input) = own {
+                return input;
+            }
+        }
         let (input, order) = raid.think(&self.client, others, map, &self.pack, self.team);
         if let Some(order) = order {
             // (A raid also washes: that is a word to the zone, and no order.)
@@ -1005,6 +1058,23 @@ impl BotRun {
             }
             // Where the character stands on its journey (START.md 5): said in the log, so
             // that a stack's log shows the hub's reading reached a client.
+            FromZone::Fixtures(all) => {
+                let all: Vec<gm_core::fixture::Now> = all.iter().map(crate::raid::now).collect();
+                self.client.on_fixtures(&all);
+                self.fixtures_told = true;
+                // (The runner's line is a door: known once the zone has said their states.)
+                if self.cfg.behaviour == Behaviour::Lure
+                    && self.lure.is_none()
+                    && let (Some(raid), Some(map)) = (self.raid.as_mut(), self.world.map())
+                {
+                    let fixtures = self.client.fixtures();
+                    self.lure = Lure::new(map, &self.map_name, &self.pack, raid, fixtures);
+                }
+            }
+            FromZone::Fixture { index, now } => {
+                self.client
+                    .on_fixture(index as usize, crate::raid::now(&now));
+            }
             FromZone::Journey(journey) => {
                 info!(
                     entity = self.entity,
@@ -1023,6 +1093,15 @@ impl BotRun {
                 self.wards = order.wards.iter().map(|(_, place)| place.clone()).collect();
                 if let Some(raid) = self.raid_mut() {
                     raid.order = order;
+                }
+                if self.cfg.behaviour == Behaviour::Lure
+                    && self.lure.is_none()
+                    && let (Some(raid), Some(map)) = (self.raid.as_mut(), self.world.map())
+                {
+                    let fixtures = self.client.fixtures();
+                    if fixtures.is_empty() || self.fixtures_told {
+                        self.lure = Lure::new(map, &self.map_name, &self.pack, raid, fixtures);
+                    }
                 }
             }
             FromZone::Returning(news) => {
@@ -1067,6 +1146,13 @@ impl BotRun {
             } => return self.on_travel_ticket(zone, addr, cert_der, token, web),
             FromZone::TravelRefused(reason) => {
                 info!(name = %self.cfg.name, "travel refused: {reason}");
+                // (Who stood at a door has its answer.)
+                if self.lure.is_some() {
+                    self.raid_done_at.get_or_insert(self.ticks);
+                }
+                if self.report.heard.len() < 32 {
+                    self.report.heard.push((0, reason));
+                }
             }
             FromZone::Kick(reason) => {
                 info!(name = %self.cfg.name, "kicked: {reason}");
@@ -1085,6 +1171,15 @@ impl BotRun {
             FromZone::Party(names) => {
                 info!(name = %self.cfg.name, party = %names.join(","), "party");
                 self.report.party = names;
+            }
+            // A scene (docs/SCENES.md 4.6): a bot does not watch. It leaves the watching at
+            // once, so that a scene with nobody but bots in it is over the next tick and a
+            // gate's raid is not a scene longer for every chest and door. While one that
+            // others watch holds its body, its prediction holds too (the own record's flag).
+            FromZone::Scene(start) => {
+                info!(name = %self.cfg.name, scene = start.id, "a scene: left at once");
+                let leave = FromClient::SceneLeave { id: start.id };
+                let _ = control::send(&mut self.send, &leave).await;
             }
             FromZone::Invited { from } => {
                 info!(name = %self.cfg.name, %from, "invited");
@@ -1160,6 +1255,9 @@ impl BotRun {
                 info!(name = %self.cfg.name, encounter = %name, ?state, "encounter");
                 if let Some(raid) = self.raid_mut() {
                     raid.news(&name, state);
+                }
+                if let (Some(lure), EncounterState::Engaged) = (self.lure.as_mut(), state) {
+                    lure.engaged(&name, self.client.tick);
                 }
                 match state {
                     EncounterState::Cleared { secs } => self.report.cleared.push((name, secs)),
@@ -1386,6 +1484,8 @@ impl BotRun {
         self.report.snapshots_arrived = stats.frame_rx.datagram;
         self.report.rtt_ms = self.conn.rtt().as_secs_f64() * 1000.0;
         self.report.final_health = self.client.own_health;
+        let fixtures = self.client.fixtures().now().iter();
+        self.report.fixtures = fixtures.map(|f| f.state).collect();
         self.report.final_build = self.current_build;
         self.report.stalls_seen = self.stalls_seen.len();
         self.report.own_model = self.own_model;

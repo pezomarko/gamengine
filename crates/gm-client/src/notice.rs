@@ -23,7 +23,7 @@ mod layout;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use draw::{Frame, Piece, cap_width, drop_in, pieces};
+pub(crate) use draw::{Frame, Piece, cap_width, drop_in, pieces, walk};
 pub(crate) use layout::HudLayout;
 
 /// How long a banner stays, one that only names a place, and one that tells of a new
@@ -34,6 +34,8 @@ pub(crate) const UNLOCK_SECS: f32 = 8.0;
 /// How long a lesson stays when nothing ends it.
 pub(crate) const TEACH_SECS: f32 = 20.0;
 pub(crate) const TOAST_SECS: f32 = 5.0;
+/// The answer to a press of the bar: read in a glance.
+const ANSWER_SECS: f32 = 2.5;
 /// Toasts on screen at once, and banners that wait behind the one that is up.
 pub(crate) const TOAST_LINES: usize = 3;
 pub(crate) const BANNERS_WAITING: usize = 4;
@@ -43,6 +45,7 @@ const WAITING: usize = 8;
 /// An everyday notice. A higher number goes first among those that wait.
 pub(crate) const NORMAL: u8 = 100;
 /// The cards, in the order the plan gives them: the rite over death over a trial's result.
+pub(crate) const CARD_SQUAD: u8 = 50;
 pub(crate) const CARD_RESULT: u8 = 100;
 pub(crate) const CARD_DEATH: u8 = 150;
 pub(crate) const CARD_RITE: u8 = 200;
@@ -127,6 +130,8 @@ pub(crate) struct Prompt {
     pub action: Action,
     pub name: String,
     pub does: String,
+    /// Why the key would do nothing now: the prompt is dim, and this is said under it.
+    pub why_not: Option<String>,
 }
 
 /// A banner (mockup 07). Only `name` is needed; every other part is drawn when it is set.
@@ -211,7 +216,14 @@ struct Entry {
     left: f32,
     /// How often it was said while it was there.
     count: u32,
+    /// Seconds it may still be held back (its lane not drawn, a card over it) before it is
+    /// old news: the zone's own lines, which are of the moment and in the log already.
+    keeps: Option<f32>,
 }
+
+/// How long a line of the zone's may wait to be shown. ("The Dungeon closes in 10 s." stood
+/// behind a card and was read in the Town, 2026-12-26.)
+const KEEPS: f32 = 4.0;
 
 #[derive(Default)]
 struct Queue {
@@ -228,6 +240,8 @@ pub(crate) struct Notices {
     said: Vec<String>,
     /// The lesson that ran out its time: not shown again while it is still asked for.
     spent: Option<String>,
+    /// The answer to a press of the bar that did nothing, and its seconds left.
+    answer: Option<(String, f32)>,
     /// When the lanes were last drawn, in the frames' own seconds.
     last: Option<f32>,
     /// The zone whose name was last said on arrival.
@@ -282,6 +296,7 @@ impl Notices {
             notice,
             serial: self.serial,
             count: 1,
+            keeps: None,
         };
         self.said.extend(said);
         let q = &mut self.lanes[lane as usize];
@@ -342,6 +357,11 @@ impl Notices {
         let logged = self.said.len();
         self.toast(id, tone, text);
         self.said.truncate(logged);
+        let q = self.queue(Lane::Toast);
+        let there = q.shown.iter_mut().chain(&mut q.waiting);
+        for e in there.filter(|e| e.notice.id == id) {
+            e.keeps = Some(KEEPS);
+        }
     }
 
     /// A banner for five seconds (a place's name: `place`; a new skill's: `unlock`).
@@ -375,13 +395,21 @@ impl Notices {
         });
     }
 
-    /// The body stands in `zone` (said every frame it does): a zone newly come to is
-    /// named in a banner, once.
-    pub(crate) fn arrive(&mut self, zone: &str) {
+    /// The body stands in `zone` (said every frame it does), at `place` of it (the zone
+    /// itself where it is at no place of the journey's): a zone newly come to is named in a
+    /// banner, once, by the place one stands at.
+    pub(crate) fn arrive(&mut self, zone: &str, place: &str) {
         if !zone.is_empty() && self.here != zone {
             self.here = zone.to_string();
-            self.place(zone);
+            self.place(place);
         }
+    }
+
+    /// The first time in a `zone` that has more to say than its name: in place of that.
+    pub(crate) fn arrive_told(&mut self, zone: &str, banner: Banner) {
+        self.here = zone.to_string();
+        self.withdraw(&format!("place.{zone}"));
+        self.unlock(&format!("arrive.{zone}"), banner);
     }
 
     /// The thing in reach this frame, or none: said every frame by who knows what is in
@@ -421,6 +449,18 @@ impl Notices {
             ttl: TEACH_SECS,
             payload: Payload::Teach(text),
         });
+    }
+
+    /// A key of the bar did nothing, and why: a line over the bar for its two seconds, where
+    /// the eyes are. The next press's takes its place; a lesson stands behind it and its
+    /// clock with it. (Not a toast: those hang at the frame's edge, and a phone has none.)
+    pub(crate) fn answer_press(&mut self, text: impl Into<String>) {
+        self.answer = Some((text.into(), ANSWER_SECS));
+    }
+
+    /// The line over the bar that answers a press.
+    pub(crate) fn answered(&self) -> Option<&str> {
+        self.answer.as_ref().map(|(text, _)| text.as_str())
     }
 
     /// Whether the lesson of that id was up for all its twenty seconds.
@@ -481,6 +521,7 @@ impl Notices {
             q.waiting.clear();
         }
         self.spent = None;
+        self.answer = None;
         self.here.clear();
     }
 
@@ -504,6 +545,16 @@ impl Notices {
     pub(crate) fn tick(&mut self, dt: f32, runs: impl Fn(Lane) -> bool) {
         for lane in Lane::ALL {
             if !runs(lane) {
+                let q = &mut self.lanes[lane as usize];
+                let held = |e: &mut Entry| match &mut e.keeps {
+                    Some(left) => {
+                        *left -= dt;
+                        *left > 0.0
+                    }
+                    None => true,
+                };
+                q.shown.retain_mut(held);
+                q.waiting.retain_mut(held);
                 continue;
             }
             let q = &mut self.lanes[lane as usize];

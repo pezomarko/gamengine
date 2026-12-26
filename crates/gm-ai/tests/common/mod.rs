@@ -3,14 +3,19 @@
 //! director. No network, no clock: five minutes of fighting take a fraction of a second.
 #![allow(dead_code)]
 
+pub mod rooms;
+
+use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use glam::Vec3;
 use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
 use gm_ai::view::ZoneView;
-use gm_ai::{BodyKind, Mate, Raider, Request, objectives};
+use gm_ai::{BodyKind, Doing, Mate, Raider, Request, encounter_base, objectives};
 use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
+use gm_core::fixture::{FixtureIs, FixtureWorld, Fixtures, Motion, chest};
 use gm_core::sim::{Driver, Input, Spawn, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
 use gm_core::trace::CollisionWorld;
@@ -21,16 +26,23 @@ pub const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/con
 pub const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 pub const RATE: TickRate = TickRate::COMBAT;
 
+/// The game's content; `GM_CONTENT_DIR`: another directory's, to measure other numbers by.
 pub fn content() -> ContentPack {
-    gm_content::load_dir(Path::new(CONTENT), RATE).expect("content")
+    let dir = std::env::var("GM_CONTENT_DIR").unwrap_or_else(|_| CONTENT.into());
+    gm_content::load_dir(Path::new(&dir), RATE).expect("content")
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Outcome {
+    /// Ticks of the commander's companions, all of them; in his body; in a fight; and in a
+    /// fight between him and his eye. And how often one ran into him, and he into one.
+    pub courtesy: [u32; 6],
     /// The humans, the commander first.
     pub humans: Vec<EntityId>,
     /// Parties on the ledger of the last encounter while it was engaged, at most.
     pub parties: usize,
+    /// The fixtures opened, in order, by their keys, with the second each was pressed at.
+    pub opened: Vec<(String, f32)>,
     /// Encounters cleared, in order, with the seconds each took.
     pub cleared: Vec<(String, u32)>,
     pub resets: u32,
@@ -84,6 +96,8 @@ impl Outcome {
 
 pub struct Setup<'a> {
     pub world: &'a dyn CollisionWorld,
+    /// The map's doors and chests (START.md 5, "Doors"); none: a map without them.
+    pub fixtures: &'a [gm_bsp::FixturePost],
     /// The map's name: trials name the map they belong to.
     pub map: &'a str,
     pub spawn: Vec3,
@@ -117,6 +131,10 @@ pub struct Setup<'a> {
     /// It looks on for this long at every post it meets (`Raider::late_ms`).
     pub late_ms: u32,
 }
+
+/// How long a raider that was told "your mate is not at the door" waits for him before it
+/// presses again and goes on without him (`gm_ai::raider::DOOR_AGAIN_MS`, a little under it).
+const DOOR_AGAIN_S: f32 = 7.5;
 
 /// A second human: its build, its squad, and whether it is of the first one's party.
 #[derive(Clone, Copy)]
@@ -164,6 +182,43 @@ pub fn starter(pack: &ContentPack, key: &str, passed: &[String]) -> (Build, Worn
     let mut worn = gm_content::worn::worn_of(&looks, pack, &build, &templates);
     worn.locked = locked_after(pack, passed);
     (build, worn)
+}
+
+/// The journey's rooms on the map called `map`, as the zone tells the director of them; none
+/// for a map that is not built.
+pub fn rooms_of(map: &str, pack: &ContentPack) -> Vec<gm_bsp::Room> {
+    static OF: Mutex<BTreeMap<String, Vec<gm_bsp::Room>>> = Mutex::new(BTreeMap::new());
+    let mut of = OF.lock().unwrap();
+    let rooms = of.entry(map.to_string()).or_insert_with(|| {
+        let bsp = gm_bsp::Bsp::load(&Path::new(MAPS).join(format!("{map}.bsp")));
+        bsp.map_or_else(|_| Vec::new(), |bsp| bsp.rooms(pack, map))
+    });
+    rooms.clone()
+}
+
+/// The director told of a map's rooms.
+pub fn set_rooms(director: &mut Director, zone: &mut Zone, rooms: &[gm_bsp::Room]) {
+    let of_it = rooms.iter().map(|r| gm_ai::Room {
+        encounter: r.encounter.clone(),
+        boxes: r.boxes.clone(),
+    });
+    director.set_rooms(zone, of_it.collect());
+}
+
+/// What the order says of a human that has passed `passed`, told to the director as the
+/// zone tells it (gm-server `keep_order`).
+pub fn set_order(
+    director: &mut Director,
+    zone: &mut Zone,
+    rooms: &[gm_bsp::Room],
+    human: EntityId,
+    passed: &[String],
+) {
+    let pack = zone.content.clone();
+    let shut = gm_bsp::shut_rooms(rooms, &pack, passed, false);
+    let shut = shut.iter().fold(0, |bits, (room, _)| bits | 1 << room);
+    let needs = gm_bsp::rooms::needed_room(rooms, &pack, passed);
+    director.set_order(zone, human, shut, needs.map_or(0, |room| 1 << room));
 }
 
 /// The commander is a body the harness drives with the raider brain: it walks to each
@@ -227,18 +282,49 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             &[Some("kit".to_string())],
         );
     }
+    // The map's doors and chests, as the zone keeps them (gm-server `zone/fixtures.rs`): a
+    // chest is ready when its room is cleared (at once where nobody guards it), `E` opens
+    // it, and then the door its key is for. The ways are planned with every door open.
+    let kinds = pack.fixtures.clone();
+    let mut doors = Fixtures::new(gm_bsp::fixtures::placed(setup.fixtures, &kinds), &kinds);
+    for i in 0..doors.len() {
+        let fight = &doors.placed()[i].encounter;
+        let guarded = setup
+            .posts
+            .iter()
+            .any(|p| encounter_base(&p.encounter) == fight);
+        if doors.is(i) == Some(FixtureIs::Chest) && !guarded {
+            doors.set(i, chest::READY, Motion::NONE, 0);
+        }
+    }
+    let (base, open) = (world, doors.solids_ways());
+    let ways = FixtureWorld {
+        base,
+        solids: &open,
+    };
+    let world: &dyn CollisionWorld = &ways;
+    let (mut pressed, mut won): (Vec<(EntityId, usize)>, Vec<String>) = (Vec::new(), Vec::new());
+    // Who pressed first at which door while a mate was elsewhere, and when (the zone's one
+    // wait at a door, `zone/fixtures.rs`; a bot presses again when its mate is in the room,
+    // or after `DOOR_AGAIN_S`).
+    let mut waited: Vec<(EntityId, usize, f32)> = Vec::new();
     let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
     // The measure of the holding rule tries other windows (COMPANIONS.md 11).
     let ms = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
     if let (Some(gap), Some(sustain)) = (ms("GM_HOLD_GAP_MS"), ms("GM_HOLD_SUSTAIN_MS")) {
         director.hold_ms = (gap, sustain);
     }
+    let rooms = rooms_of(setup.map, &pack);
+    set_rooms(&mut director, &mut zone, &rooms);
     // (A new character's journey is known to the zone; a preset has none, unless both of
     // two people are to be new to the dungeon.)
     let both_new = setup.ally.is_some_and(|a| a.new);
     if worn.is_some() || both_new {
         director.set_passed(commander, &passed);
     }
+    // (No room is shut to one body and nothing is called back, as in the zone of a map
+    // with doors: START.md 5, "Doors". A pass counts in its turn alone, as the hub writes
+    // it: below.)
     for (i, name) in squad.iter().enumerate() {
         let id = director.add_companion(
             &mut zone,
@@ -277,13 +363,25 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     raider.split = setup.split;
     raider.shrines = setup.shrines.clone();
     raider.silent = setup.silent;
+    raider.careless = std::env::var("GM_CARELESS").is_ok();
     raider.late_ms = setup.late_ms;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
-        let build = pack.build(ally.commander).expect(ally.commander).clone();
-        let sheet = Sheet::new(build, &pack, 1);
+        let (sheet, worn) = match ally.commander.strip_prefix("body:") {
+            Some(key) => {
+                let (build, worn) = starter(&pack, key, &passed);
+                (Sheet::wearing(build, worn.clone(), &pack, 1), Some(worn))
+            }
+            None => {
+                let build = pack.build(ally.commander).expect(ally.commander);
+                (Sheet::new(build.clone(), &pack, 1), None)
+            }
+        };
         let at = zone.spot_near(world, spawn, gm_core::trace::Hull::Player);
         let second = zone.add_body(sheet.clone(), at, setup.yaw, Driver::Mind);
+        if let Some(worn) = worn {
+            zone.set_worn(second, worn);
+        }
         for (i, name) in ally.squad.iter().enumerate() {
             let spec = CompanionSpec {
                 name: format!("ally-{name}-{i}"),
@@ -308,6 +406,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         raider.fights = setup.fights || setup.manner != gm_ai::Manner::Leads;
         raider.stands = setup.stands;
         raider.split = setup.split;
+        raider.silent = setup.silent;
         if ally.new {
             raider.shrines = setup.shrines.clone();
             director.set_passed(second, &passed);
@@ -326,6 +425,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     let hz = RATE.hz();
     let mut done_at: Option<u32> = None;
     let mut live: Option<Standing> = None;
+    let mut in_him = std::collections::HashSet::new();
     for t in 0..max_secs * hz {
         let now = t as f32 / hz as f32;
         let kind = |id: EntityId| match director.kind_of(id) {
@@ -333,8 +433,12 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             _ => None,
         };
         view.refresh(&zone, &kind);
+        // What is solid of the fixtures now is in everybody's world this tick.
+        let walled = doors.world(base);
+        let world: &dyn CollisionWorld = &walled;
         for (leader, raider) in leaders.iter_mut() {
             let leader = *leader;
+            raider.errand = gm_ai::raider::errand(&doors, zone.tick);
             let alive = zone.player(leader).is_some_and(|p| p.alive);
             let input = if !alive {
                 Input::default()
@@ -366,11 +470,12 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     Some(Request::Wash) => {
                         let body = zone.player_mut(leader).expect("the leader");
                         let took = body.mover.statuses.cleanse();
-                        let waited = director.washed(&zone, leader, took);
+                        let waited = director.washed(&mut zone, leader);
                         if verbose {
                             println!("[{now:6.1}s] {leader} washes: took {took}, waited {waited}");
                         }
                     }
+                    Some(Request::Use(fixture)) => pressed.push((leader, fixture)),
                     None => {}
                 }
                 input
@@ -381,6 +486,36 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         director.pre_step(&mut zone, world);
         spent += t0.elapsed();
         zone.step(world);
+        // How its squad minds him (COMPANIONS.md 4.1): in him, or in his picture in a fight.
+        let him = zone
+            .player(commander)
+            .map(|p| (p.alive, p.mover.mv, p.mover.yaw));
+        if let Some((true, mv, yaw)) = him {
+            let at = mv.origin;
+            for m in director.squad(commander).iter() {
+                let Some(p) = zone.player(m.id).filter(|p| p.alive) else {
+                    continue;
+                };
+                let off = p.mover.mv.origin - at;
+                let (f, r) = gm_core::movement::yaw_vectors(yaw);
+                let (ahead, right) = (off.dot(f), off.dot(r));
+                let level = off.z.abs() < 48.0;
+                let fights = matches!(m.mind.doing(), Doing::Fight(_) | Doing::Heal(_));
+                out.courtesy[0] += 1;
+                let inside = level && off.truncate().abs().max_element() < 30.0;
+                out.courtesy[1] += inside as u32;
+                if inside && in_him.insert(m.id) {
+                    let to = off.truncate().normalize_or_zero();
+                    let (its, his) = (p.mover.mv.velocity.truncate(), mv.velocity.truncate());
+                    out.courtesy[if -its.dot(to) > his.dot(to) { 4 } else { 5 }] += 1;
+                } else if !level || off.truncate().abs().max_element() > 40.0 {
+                    in_him.remove(&m.id);
+                }
+                out.courtesy[2] += fights as u32;
+                let seen = ahead < 0.0 && gm_ai::companion::in_the_way(ahead, right);
+                out.courtesy[3] += (fights && level && seen) as u32;
+            }
+        }
         let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
         for ev in &events {
             match ev {
@@ -446,7 +581,10 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                         println!("[{now:6.1}s] encounter {name}: {state:?}");
                     }
                     match state {
-                        EncounterState::Cleared { secs } => out.cleared.push((name, secs)),
+                        EncounterState::Cleared { secs } => {
+                            won.push(name.clone());
+                            out.cleared.push((name, secs));
+                        }
                         EncounterState::Reset => {
                             out.resets += 1;
                             if name == last.encounter {
@@ -482,7 +620,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                             now_passed = true;
                         }
                         // A stage passed opens its cell, as the hub's reading would.
+                        // (The books' order: a stage won before the one before it is refused.)
+                        let stage = pack.stages.iter().position(|s| s.trial == key);
+                        let early = stage.is_some_and(|i| pack.shut_by(i, &passed).is_some());
                         if verdict.is_ok()
+                            && !early
                             && let Some(worn) = &worn
                             && !passed.contains(&key)
                         {
@@ -561,6 +703,98 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 squad_hp.join(" ")
             );
         }
+        // The fixtures: a room that was won makes its chest ready; a press opens a ready
+        // chest, and a door the raid holds the key of, by the kind's own motion.
+        for name in won.drain(..) {
+            let chest = (0..doors.len()).find(|i| {
+                doors.is(*i) == Some(FixtureIs::Chest)
+                    && doors.placed()[*i].encounter == encounter_base(&name)
+            });
+            if let Some(chest) = chest {
+                doors.set(chest, chest::READY, Motion::NONE, zone.tick);
+            }
+        }
+        for (by, fixture) in pressed.drain(..) {
+            let ready = match doors.is(fixture) {
+                Some(FixtureIs::Chest) => doors.state(fixture) == Some(chest::READY),
+                Some(FixtureIs::Door) => doors.key_held(fixture, zone.tick),
+                None => false,
+            };
+            // A door waits once for a mate of the presser's party who is alive and not in
+            // its room.
+            let room = rooms
+                .iter()
+                .find(|r| r.place == doors.placed()[fixture].room);
+            let inside = |id: EntityId| {
+                let at = zone.player(id).map(|p| p.mover.mv.origin);
+                at.zip(room)
+                    .is_none_or(|(at, r)| r.boxes.iter().any(|b| b.contains(at)))
+            };
+            let party = zone.player(by).map(|p| p.party);
+            let away = leaders.iter().any(|(mate, _)| {
+                let body = zone.player(*mate).filter(|p| p.alive);
+                *mate != by && body.is_some_and(|p| Some(p.party) == party) && !inside(*mate)
+            });
+            if ready && away && doors.is(fixture) == Some(FixtureIs::Door) {
+                let first = waited
+                    .iter()
+                    .find(|(who, at, _)| (*who, *at) == (by, fixture));
+                match first {
+                    None => {
+                        waited.push((by, fixture, now));
+                        continue;
+                    }
+                    Some((_, _, since)) if now - since < DOOR_AGAIN_S => continue,
+                    Some(_) => {}
+                }
+            }
+            let (Some(is), true) = (doors.is(fixture), ready) else {
+                continue;
+            };
+            let into = kinds.get(doors.placed()[fixture].kind);
+            let into = into.and_then(|k| k.states.get(is.open() as usize));
+            let motion = into.map_or(Motion::NONE, |s| Motion {
+                ticks: (s.secs * hz as f32) as u16,
+                ease: s.ease,
+            });
+            doors.set(fixture, is.open(), motion, zone.tick);
+            out.opened.push((doors.placed()[fixture].key.clone(), now));
+            // The door's scene (docs/SCENES.md): the presser's party, those of it who are
+            // alive and in the door's room, and the squads they command, are put before the
+            // sill, the people in a row and each one's squad behind him. So the next room's
+            // fight begins for all of them together.
+            if is == FixtureIs::Door {
+                let cast: Vec<EntityId> = leaders
+                    .iter()
+                    .map(|(id, _)| *id)
+                    .filter(|id| {
+                        let body = zone.player(*id).filter(|p| p.alive);
+                        body.is_some_and(|p| Some(p.party) == party) && inside(*id)
+                    })
+                    .collect();
+                let (door, up) = (&doors.placed()[fixture], Vec3::Z * 24.0);
+                for (row, id) in cast.iter().enumerate() {
+                    let aside = (row as f32 - (cast.len() as f32 - 1.0) * 0.5) * 48.0;
+                    zone.put_at(
+                        *id,
+                        door.to_map(Vec3::new(-48.0, aside, 0.0)) + up,
+                        door.yaw,
+                    );
+                    let squad: Vec<EntityId> = director.squad(*id).iter().map(|m| m.id).collect();
+                    for (behind, mate) in squad.into_iter().enumerate() {
+                        let back = -96.0 - 40.0 * behind as f32;
+                        let at = door.to_map(Vec3::new(back, aside, 0.0)) + up;
+                        if zone.player(mate).is_some_and(|p| p.alive) {
+                            zone.put_at(mate, at, door.yaw);
+                        }
+                    }
+                }
+            }
+            if verbose {
+                println!("[{now:6.1}s] {} opens", doors.placed()[fixture].key);
+            }
+        }
+        doors.step(zone.tick);
         let boss_lives = zone.player(boss).is_some_and(|p| p.alive);
         for (leader, raider) in &leaders {
             if raider.done() && boss_lives && !out.left_early.iter().any(|(id, _)| id == leader) {
@@ -607,4 +841,21 @@ pub fn report(label: &str, o: &Outcome) {
         o.minds,
         o.minds_us
     );
+}
+
+/// A venomer's thorn in `who`, by the content's own row: one dose of what only a shrine takes off.
+pub fn poison(zone: &mut Zone, who: EntityId, by: EntityId) {
+    use gm_core::vocab::{Trigger, Verb};
+    let pack = content();
+    let thorn = pack.abilities.iter().find(|a| a.key == "venom_thorn");
+    let venom = thorn.unwrap().ability.steps.iter().find_map(|step| {
+        let Verb::Projectile(p) = &step.verb else {
+            return None;
+        };
+        p.on_hit.iter().find_map(|t| match t {
+            Trigger::Status(st) => Some(*st),
+            _ => None,
+        })
+    });
+    zone.apply_status(who, by, &venom.expect("the thorn's venom"));
 }

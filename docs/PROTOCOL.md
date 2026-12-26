@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v44 (the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v53 (the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -455,7 +455,21 @@ companions do not collide, either way** (`Player::commander` in the zone); every
 collides with both, and so do two companions of one squad. A client knows its own by `Squad`
 (section 8), which it is told already, and leaves them out of the boxes it predicts against
 (`ClientState::set_squad`): no wire change. A client of before that date is corrected as it walks
-into one. Hitboxes for damage are the archetype capsules
+into one.
+
+**A shut door is a wall to the prediction at the ticks it is one to the zone** (2026-12-26;
+START.md 5, "Doors"; `ClientState::fixtures`). A `Fixture` is told as its motion begins and says
+when it is over (`since + over`), so the client knows the tick a door goes before it goes. It
+takes the own frame `k` to run at the zone's tick `newest + (k - last_input_tick)` of the newest
+snapshot, a frame a tick, and asks for each frame, the replayed ones too, what is solid at that
+tick (`Fixtures::solids_at`). Held by a test with a zone 0, 5 and 12 ticks away each way: a body
+that runs into a shut door and on through it is corrected 0 times, and passes in the same frame
+on both sides. On a stage with 80 ms each way: 0 corrections against the shut door; walking
+through as it opens 0 or 1 explained one in three runs, as through a door already open. A change
+of state with no motion is known half a round trip late (one correction of three frames): the
+zone opens nothing so.
+
+Hitboxes for damage are the archetype capsules
 (VOCABULARY.md 3). Projectiles are swept as spheres against the world (point hull) and against
 capsules.
 
@@ -1249,7 +1263,7 @@ Appended to `FromZone`:
 |---|---|
 | `Journey(Journey)` | after `Content` at a join (to a character of a hub), and whenever a reading of the hub changes it |
 | `Unlocked { stage, cell, ability }` | a stage's pass opened `cell` (bits of `gm_core::build::opens`: second 1, spell 4, signature 8, arena 16); `ability` is what now sits in it, an index into the pack (`None`: the weapon in hand and the body's element bring nothing there). The key is the client's to name |
-| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `helpers` (at most 5: `name`, `companion`, `damage`, `healing` per mille), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
+| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `side` (the candidate, then at most 29 others: `name`, `companion`, `did` in points of health; v46, `helpers` before), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
 | `Death(Death)` | to the one who died: `killer` (0 the world), `by` (`Delivery`: melee, projectile, area, over time), `dtype`, `heavy`, `advice` (`Advice`: none, use a kit, guard, dodge the heavy blow, step out, cleanse, close in), `kits_left` |
 | `Moment { kind, other }` | to the two bodies of a moment: `Parried`, `WasParried`, `GuardBroke`, `BrokeGuard`, `Staggered` |
 | `Practice(Result<Option<PracticeState>, String>)` | the own practice state (`weapon`, `off`, `form`, `rack`: what the rack in reach lends), or why not |
@@ -1297,6 +1311,7 @@ section 50; the hub's messages: HUB.md 3.9, `HUB_VERSION` 32;
   | `bound` | the rite was performed | the card of the bound: nothing to confirm |
   | `build` | the build the rite fixes: the hub's copy | this, not the client's own copy of the build |
   | `forms` | the weapons a `Bind` may name (`item`, `template`, `form`: an ability key, `in_hand`), the one in hand first; in the inventory, not for sale, not offered in a trade, and one the build's control style can hold | the choice of weapon and the form each wakes; empty with `essence` none: only "bind without an Essence" |
+  | `others` | since v45: the forms that are not in `forms`, each once, with the first weapon of the content that has it and that the style's hands take (`template`, `form`) | what another weapon would wake; named by no `Bind` |
   | `in_hand_takes_none` | the weapon in hand takes no form, or the hand is empty | that one may bind without an Essence and wake it later at an altar |
   | `essence` | the form of an Essence that is awake already | bound: the form it has. Unbound (it woke at the Warden's fall before 2026-12-24's bind): it is kept, `forms` is empty, and the bind is `Bind { item: None }` |
 
@@ -1380,10 +1395,9 @@ to the client of the character they are about, and to nobody else.
   never as a share: the rule is "you took part". The sentences are `gm_words::part`'s since
   v41 (section 47): what counts, by `role`, until the player has a part, that it counts
   after, and why a fight that was won did not pass. `last_blow`: its own hand felled the last creature of the
-  encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
-  other bodies of its party on the ledger (companions, and the people of its party), the
-  most damage first, five at most, each with its share of the party's damage and of the
-  party's credited healing; other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
+  encounter to fall. `party_deaths`: deaths among it and its companions. `side` (`helpers`
+  until v46, section 52): itself, then the other bodies of its party on the ledger (companions,
+  and the people of its party), the most work first; other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
   pass, less what found no room (kits over the stack's cap, shot with no firearm in
   hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
   the first condition that failed (`OwnShare { have, need }` for a step whose candidate
@@ -1420,6 +1434,7 @@ client alone; what the body holds is told to everybody as ever (`Look`).
 | The client | The zone, in this order | `PracticeState` |
 |---|---|---|
 | `Begin`, inside a practice ground | `Worn` (the kit with `locked` 0: every cell; none if it was open already), `Practice(Ok(Some))` | `weapon` and `off` empty, `form` none, `rack`: what the rack in reach lends this body's hands now (weapons first, then the off-hand pieces), empty away from a rack |
+| `Look`, inside a practice ground (v47, section 53) | `Rack(Ok(things))`; no `Practice` | the state stands: nothing begins |
 | `Begin` again | `Practice(Ok(Some))` | the state as it is: how a client asks what the rack lends |
 | `Take { weapon, off }` at a rack (begins the practice if it has not begun) | `Worn` (the weapon's Attack, Second move, Weapon skill; `stamina_blows` 100), `Look` to everybody, `Practice(Ok(Some))` | `weapon`, `off` as asked (empty: the own in that hand), `rack` |
 | `Take { "", "" }`, anywhere in the ground | `Worn`, `Look`, `Practice(Ok(Some))` | both empty: the own again, still practising |
@@ -1595,3 +1610,212 @@ no message told them:
   card stayed up with "Not yet" on it, and pressing that would have been answered, some seconds
   later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
   a line of the zone alone (the card would wait on, with every button off and no word why).
+
+## 51. Changes in v45 (what other weapons wake, 2026-12-25)
+
+`PROTOCOL_VERSION` 45, `HUB_VERSION` 33 (START.md 3.2; the card is the hub's, section 44).
+
+- **`RiteCard::others`**, after `forms`: `Vec<RiteOther { template, form }>`. What the Essence
+  would become in the kinds of weapon the character does not carry, so that one can know before
+  one binds that another weapon wakes another Signature. The hub fills it by the rule that
+  judges a `Bind` (the model's form, the hands of the build's style); a client says it and asks
+  for nothing by it. Empty when an Essence is awake.
+- *Rejected:* the table in the content pack or in the client's bundle (each client would then
+  repeat the hands' rule to leave out what its style cannot hold); every template of a form (ten
+  forms are eighteen weapons: the first of the content stands for its kind).
+
+## 52. Changes in v46 (who did what, 2026-12-25)
+
+`PROTOCOL_VERSION` 46 (START.md 5; CLIENT.md 4.8).
+
+- **`TrialResult::side: Vec<OfSide>` in place of `helpers`.** `OfSide { name, companion, did }`,
+  the candidate first, then everybody of its party on the ledger by their work, the most first
+  (`gm_core::encounter::Ledger::side`; `MAX_SIDE` 30: a full party, each with all the
+  companions one can lead).
+- **`Did { damage, guarded, healed, helped }`** in points of health: the four kinds a body's work
+  is counted in (`PartMix`'s, section 46), so a row's numbers add up to its work and the rows'
+  works to the whole that `own_part` is a part of. `helpers` gave the others alone, each by a
+  share of the damage and one of the healing: a client could not say what the player himself had
+  done, nor what a tank had.
+- **`TrialResult::own_side`**, after `party_deaths`: the health the candidate's own blows took
+  off its own side in the fight. It is told and never counted.
+- *Rejected:* the parts per mille on the wire (they can be made of the points, and the points
+  not of them); a fifth message for the page (it is the verdict's own detail).
+
+## 53. Changes in v47 (what hangs on a practice rack, 2026-12-25)
+
+`PROTOCOL_VERSION` 47 (START.md 3.3, CLIENT.md 4.5.3; the practice's exchange is in section 44).
+
+- **`PracticeAsk::Look`**, appended: what hangs on the racks in reach? Nothing begins by it and
+  no kit changes. It is refused where a `Take` would be refused whatever it named: outside a
+  practice ground, away from a rack, dead or on the way, in a fight with something that fights
+  back.
+- **`FromZone::Rack(Result<Vec<RackThing>, String>)`**, appended: the answer, always. A
+  `RackThing` is `template` (the key `Take` names), `left` (it goes into the left hand), `both`
+  (it takes both hands), `no` (`None`: `Take` gives it; `RackNo::Style`: the control style's hands
+  do not hold it; `RackNo::BothHands`: it is for the left hand and what is in the right takes
+  both) and `brings`: `attack`, `second`, `guard`, `skill` (by the body's element), `signature` (the form
+  an Essence would wake in it), each an index into the pack's abilities or `None`. What the hands
+  can take comes first, weapons before the pieces for the left hand, then the rest. What `brings`
+  says is what the kit is after the `Take` (and `Form(true)`): both are `gm_content::worn::worn_of`.
+- `control::is_rack(classname, model)`: which entities of a map are weapon racks, for the zone
+  that lends and the client that offers. A `gm_rack`, or a `gm_prop` of the models `rack_long` and
+  `weapon_stand` (START.md 3.3).
+
+*Why not the list of `PracticeState::rack`:* it names only what the hands hold now, so a client
+could show neither what another control style would hold nor why it is not offered; it comes only
+with a practice begun, which opens every cell and marks the fights of who does no more than read;
+and a client cannot say what a weapon brings, because it is told no item content (section 32's
+rule). *Rejected:* the relation of weapon and ability in the client's bundle (a second copy of
+`worn_of`'s rule, element, style and off hand with it).
+
+## 54. Changes in v48 (the stairs teach what the Warden asks, 2026-12-25)
+
+`PROTOCOL_VERSION` 48 (START.md 5, "The stairs teach what the Warden asks").
+
+- **`Doing::Holds(id)`, `Doing::Spent`, `Doing::Rests`**, appended (`SquadEntry::doing`): the squad
+  holds the line against that creature until its commander has taken part; its healer has no MP
+  to heal with while a fight is on; she sits to get some back. Until now she went on saying
+  `Heal(id)` for as long as somebody was wounded.
+- **`Acts`** (blows of its own that landed, blows it took while it held the fight, heals that were
+  needed; and how many of each make the stage its own, 0: no number will), in `TakingPart` and
+  in `TrialResult`: the second way to a stage beside the share (`TrialDef::acts`).
+- **`TrialResult::own_side`** (section 52) is counted now (`Entry::wounded`); it was always 0.
+- **`role` 4** in `TakingPart` and `TrialResult`: a tank whose weapon leaves it no guard.
+- **`Wash`** says what is, and not what might be asked: `Owed` only while there is venom on the
+  body, `Done` once it was washed off, `NotAsked` where none ever was.
+- **`Death::bandages`**: the bandages this body has used are given back where it gets up.
+- The pack's `TrialDef` gains `hold_s`, `squad_harm` and `acts`, the status `venom` (20) is new, and
+  a pack of v47 does not decode.
+- The hub's `ZoneEconOp::Risen` (HUB.md, `HUB_VERSION` 34).
+
+## 55. Changes in v49 (the Yard's teacher, 2026-12-25)
+
+`PROTOCOL_VERSION` 49 (START.md 5, "The Sparring Master teaches").
+
+- **`FromZone::Teaches { by, lesson }`**, appended: what the teacher `by` says to this body. A
+  `Lesson` is a fact and no sentence: the client has the words (`[master]` of the words table), by
+  the guard and the skill its body has and the keys of its hands. `Strike { practice }`, `Turn`
+  and `Skill { after }` ask for the round's thing (`after`: how the blow of the round before was
+  turned) and stand until it is done; `Yields` and `BreaksOff` end the fight; `NotYet`, `Busy`,
+  `Rests` and `Outside` say why a blow did nothing (one of each in five seconds at most). `Early`,
+  `Late`, `Striking` and `Aside` are why the own guard did not turn his blow, and are drawn over
+  the own head.
+- **`TakingPart` gains `round: Option<Round>`** at its end: which of how many, what it asks for
+  (`gm_core::trial::Round`), and the blows of the round of striking, done and asked for. `None` in
+  every other fight.
+- The content pack's `TrialDef` has four fields more (`creature`, `rounds`, `blows`, `knee_s`) and
+  its `CreatureDef` one (`spares`), and the pack is on the wire.
+- *Rejected:* his sentences sent as chat lines (the zone does not know the keys, and a line of the
+  chat is not over anybody's head); a client that works "Early" out by itself (its own guard it
+  predicts, but which of his blows it met is the zone's to say).
+
+## 56. Changes in v50 (getting up is seen, 2026-12-25)
+
+`PROTOCOL_VERSION` 50 (LOOK.md 13.15).
+
+- `anim` 17 is **`RISE`**: a body getting up from where it sat, for the `STAND_MS` that takes. Until
+  v50 the zone said `SIT` through it. By every rule it is seated still (`sim::anim::sits`): the own
+  prediction, the creatures' eyes and the squads read both alike.
+- `anim` 18 is `KNEEL`. **No zone sends it**: it is the client's name for one who sits before an
+  altar (LOOK.md 13.14), and a number kept for a scene that says so.
+- No field is new and no length changes; a replay of an older build has neither and plays as it did.
+- *Rejected:* `IDLE` for the time of getting up (no new number, but a client that takes it at its
+  word lets a body walk that the zone still holds down).
+
+## 57. Changes in v51 (scenes, and the dungeon's doors, 2026-12-26)
+
+`PROTOCOL_VERSION` 51 (SCENES.md 4; START.md 5, "Doors"). One number for the scenes' core and
+for what the dungeon's packages fill: the core carries the dungeon's messages as types.
+
+- **`FromZone::Scene(Start)`**, appended: a scene begins, to each player of its cast, at the
+  zone's call. `gm_core::scene::Start`: `id` (the zone's running number), `row` (the row's place
+  in the pack's scenes; the `again` row when that is played) and `set` (which of its sets of
+  marks), `t0` (the server tick of the staging, a `lead` after the call), `frame` (the anchor's:
+  origin, yaw, scale, as floats), `fixture` (the anchor fixture's place among the map's) or
+  `body` (the body it is about), `cast` (a `Seat` a body: its id, what it is of the cast, its
+  mark and slot, the place the zone puts it at and its facing; mark 255: it kept its own place),
+  `words` (what fills `{0}`, `{1}` of the row's sentences: at most 3), `thing` (a model's key;
+  empty: none), `ink` (the opener's first element, or 255), `given` (a colour the starter hands
+  the scene). Nobody else is told of a scene.
+- **`FromZone::SceneEnd { id, why }`**: it is over; `why` is `Done` (its time), `AllLeft` (nobody
+  watched), `Danger`, `Cut` (the zone's), `Empty` (no cast left).
+- **`FromClient::SceneLeave { id }`**: the player leaves the watching. Not answered.
+- **`GmOp::Scene { key }`**, appended (GM.md 2).
+- **The snapshot's flags are 12 bits** (were 10): bit 10 **`PLACED`**, a parity that flips each
+  time the zone puts the body somewhere else: between two records whose bits differ a client
+  does not glide the body (7.3). Bit 11 **`STAGED`**: a scene holds the body: no target, no aim
+  to judge; on the own record: the prediction holds, runs no frame and sends neutral ones that
+  look the way the zone turned the body (7.2); a stance on such a record seats nobody.
+  `gm-replay`'s `SNAPSHOT_CODEC` is 2: a replay of an older build is not read.
+- **`anim` 18, `KNEEL`, is sent** for a body a scene holds in that stance (v50 kept the number).
+- **The content pack has `scenes`** (`gm_core::scene::SceneDef`, SCENES.md 2), and the pack is on
+  the wire: the six rows are 4,583 bytes of the `Content`, which is 15,782 bytes at 20 Hz with
+  them (15,940 at 64 Hz), of the 65,535 a message holds (measured with the pack of content 70).
+- **For the dungeon** (filled by its own packages; nothing sends or reads them yet):
+  `FromClient::Use { fixture }` (`E` at a fixture, by its place among the map's `gm_fixture`s);
+  `FromZone::Fixtures(Vec<FixtureNow>)` (all of them, to an arrival and when the dungeon is made
+  new); `FromZone::Fixture { index, now }` (one changed); `FromZone::Closing(Option<u32>)` (the
+  dungeon closes in so many milliseconds); `FixtureNow { state, since, over, ease }`: the state
+  a fixture is in or on its way to, the zone tick the change began at, how many ticks its parts
+  take, how they ease. A door is a wall until `since + over`.
+- *Rejected:* an onlooker told of a scene (he sees what the world shows: bodies on their
+  seats, their stances, the fixture move); a flag set for the one tick of a put (a body whose
+  distance band leaves that tick out would glide: a parity); the cast's places quantised as a
+  snapshot's are (a scene is told once; the zone puts a body exactly where the message says);
+  a message of its own for the hold (the own record says it, and says it to a bot too).
+
+## 58. Changes in v52 (where a scene's words stand; the rite is a scene, 2026-12-26)
+
+`PROTOCOL_VERSION` 52 (SCENES.md 2.3, 3.7).
+
+- **A `words` beat has `high`** (`gm_core::scene::BeatKind::Words { key, style, secs, high }`,
+  a float, appended): where a name's line stands, as a share of the screen's height from the
+  top; 0.73 where the row says nothing. The rows are in the content pack and the pack is on
+  the wire, so a client of v51 would misread the `Content`: one number. Nothing else of a
+  scene's messages changed. (The six rows as made final are 4,234 bytes in the wire's coding,
+  `gm-tools scene-pack`; they were 4,584 by the same tool: three mirrored sets of marks went.)
+- **The rite is shown by a scene, and its word comes first.** After a bind the hub performed
+  the zone sends, in this order: `Scene` (the row `rite`, when the scene can be played: 3.7),
+  `Bound { form }`, then what the reading brings as before (`Journey`, `Worn`, `Unlocked`).
+  A client that watches a scene as `Bound` comes keeps the banner and the lit cell for the
+  scene's `gift`; one that watches none tells them at once. `Start::words` is the Signature's
+  name as the zone's words table has it, or "You are bound". No message is new.
+- *Rejected:* a flag on `Bound` that says "a scene follows" (the order says it, and a `Scene`
+  that is lost on the way costs a banner told a moment early, nothing else).
+
+## 59. Changes in v53 (the dungeon's doors and chests, 2026-12-26)
+
+`PROTOCOL_VERSION` 53 (START.md 5, "Doors"). Section 57's five messages were carried inert
+since v51; this is what the dungeon's side fills them with. The number moves for what is new
+on the wire: the content pack has the fixtures' kinds and the raids' numbers
+(`ContentPack::{fixtures, raids}`) and a trial has `beside`, so a client of v52 would misread
+the `Content`; and a game master has `GmOp::Fixture`.
+
+- **`FromZone::Fixtures(Vec<FixtureNow>)`**: every `gm_fixture` of the map as it is now, in the
+  map's order (a fixture's place there is its number everywhere): to an arrival, right after its
+  session exists and before it steps, and to everybody when a dungeon is made new. A map without
+  fixtures sends none.
+- **`FromZone::Fixture { index, now }`**: one changed. `FixtureNow { state, since, over, ease }`:
+  the state by its number among its kind's (`gm_core::fixture::FixtureIs::states`: a door `shut`,
+  `open`; a chest `guarded`, `ready`, `open`), the zone's tick it was set at, the ticks its parts
+  take to get there, and how (`gm_core::scene::Ease` as a number). **A door is a wall while
+  `tick < since + over`** and none from then on, in the zone's world and in every client's: both
+  build the same boxes from the same four numbers (`gm_core::fixture::Fixtures`), so the
+  prediction walks into a shut door and through an open one with no correction (measured by the
+  client's builder with a zone up to 190 ms away; one correction where `over` is 0, so a press
+  always carries its kind's own motion).
+- **`FromClient::Use { fixture }`**: `E` at one. The zone answers a refusal with a line
+  (`gm_words::fixture`), as an altar does; a press that is taken is answered by the `Fixture`
+  everybody gets. Limited as the other presses are (`net.rs`).
+- **`GmOp::Fixture { fixture, state }`** (appended): a game master puts a fixture in a state at
+  once, whatever its rules.
+- **`Content`**: the pack has `fixtures: Vec<FixtureKind>` (a kind's parts, their places and axes,
+  how far each has moved in each state, the boxes that are solid, the scene a press starts, its
+  key's model and colour, the points a scene aims at) and `raids: Vec<RaidDef>`, after `scenes`; a `TrialDef` has `beside`.
+- **`FromZone::Returning`** is never sent on a map with fixtures (nothing returns in a raid); the
+  variant stands until a number moves for another reason. `TrialResult::back` is `None` there.
+- **`FromZone::Closing`** is not sent yet (the raid's clock is the next package's).
+- The raid's key has no message: it is "the chest whose key is for a door is open, and the door
+  is shut" (`Fixtures::key_held`), which every client reads from the states.
+

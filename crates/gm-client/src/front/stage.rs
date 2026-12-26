@@ -5,12 +5,13 @@
 //! that leads on. Creation's first step and the account's characters are this one layout.
 //! (It took the place of `showcase.rs`'s selector on 2026-12-24.)
 
-use gm_core::build::{BodyDef, ContentPack, Slot};
+use gm_core::build::{AbilityDef, BodyDef, ContentPack, Slot};
 use gm_core::vocab::{ArchetypeFrame, Mode};
 use gm_hub_proto::protocol::PLACES;
 use gm_model::manifest::Manifest;
 use gm_words::{W, find, say, w};
 
+use super::CreateStep;
 use crate::ui::{Canvas, IconState, Ink, Rect, Style, Ui};
 
 /// The frame's margin and the gap between its parts, in dots.
@@ -196,12 +197,47 @@ pub fn thing<C: Canvas>(
     );
     let x = r.x + side + 6.0 * s;
     let room = Rect::new(x, r.y, (r.x + r.w - x).max(0.0), r.h);
-    let mut used = para(ui, Style::Text, Ink::Bone, room, name);
-    if let Some(line) = line.filter(|l| !l.is_empty()) {
+    let line = line.filter(|l| !l.is_empty());
+    // A name alone stands in the middle of its picture's height.
+    let alone = line.is_none() && ui.measure(Style::Text, name) <= room.w;
+    let drop = if alone {
+        crate::notice::drop_in(ui, Style::Text, side)
+    } else {
+        0.0
+    };
+    let y = room.y + drop;
+    let mut used = drop + para(ui, Style::Text, Ink::Bone, Rect { y, ..room }, name);
+    if let Some(line) = line {
         let under = Rect::new(room.x, room.y + used, room.w, 0.0);
         used += para(ui, Style::Small, Ink::Dim, under, line);
     }
     used.max(side) + 3.0 * s
+}
+
+/// The mark at the end of a row that answers when it is pressed: a question in a box; the
+/// box alone lit while the answer is out.
+pub fn question<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, open: bool) {
+    let s = ui.scale;
+    let words = w(W::UiCreateBodyAbout);
+    ui.canvas.layer(crate::ui::LAYER_PLATES);
+    let edge = if open {
+        crate::ui::palette::INK_RED
+    } else {
+        crate::ui::palette::PAPER_EDGE
+    };
+    for line in [
+        Rect::new(r.x, r.y, r.w, s),
+        Rect::new(r.x, r.y + r.h - s, r.w, s),
+        Rect::new(r.x, r.y, s, r.h),
+        Rect::new(r.x + r.w - s, r.y, s, r.h),
+    ] {
+        ui.canvas.rect(line.x, line.y, line.w, line.h, edge);
+    }
+    ui.canvas.layer(crate::ui::LAYER_INK);
+    let x = r.x + (r.w - ui.measure(Style::Text, words)) * 0.5;
+    let y = r.y + (r.h - ui.line_of(Style::Text)) * 0.5 + 2.0 * s;
+    let ink = if open { Ink::Gold } else { Ink::Dim };
+    ui.text(Style::Text, ink, x.round(), y.round(), words);
 }
 
 /// A sum of coin as a row of `thing`s is laid out: the skin's coin (12 dots, at its own
@@ -228,12 +264,14 @@ pub fn coin<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, piece: &str, words: &str) ->
         );
     }
     let x = r.x + side + 6.0 * s;
-    let room = Rect::new(x, r.y, (r.x + r.w - x).max(0.0), 0.0);
-    para(ui, Style::Text, Ink::Bone, room, words).max(side) + 3.0 * s
+    let drop = crate::notice::drop_in(ui, Style::Text, side);
+    let room = Rect::new(x, r.y + drop, (r.x + r.w - x).max(0.0), 0.0);
+    (drop + para(ui, Style::Text, Ink::Bone, room, words)).max(side) + 3.0 * s
 }
 
 /// The steps of creation in the middle of the strip at the top: done, here, to come.
-pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) {
+/// Returns the done one that was pressed: the way back to it.
+pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) -> Option<CreateStep> {
     let s = ui.scale;
     let words = [
         w(W::UiCreateBodyTitle),
@@ -250,7 +288,8 @@ pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) {
         + 2.0 * 2.0 * s;
     let wide = need.min(top.w);
     let at_rect = Rect::new((top.x + (top.w - wide) * 0.5).round(), top.y, wide, top.h);
-    ui.steps(&crate::id!("create.steps"), at_rect, &words, at);
+    ui.steps(&crate::id!("create.steps"), at_rect, &words, at)
+        .map(|step| [CreateStep::Body, CreateStep::Style, CreateStep::Name][step])
 }
 
 /// How many of five pips a body's floor lights (leads/ui.md 3.3): 3 is one, 4 two, 5 and
@@ -371,23 +410,32 @@ const KIT: &str = "kit";
 impl Looks<'_> {
     /// Whether a weapon is one the hands of First Person take (GEAR.md 5.1), as the hub
     /// judges it (`economy::fits`): its model is one a firearm holds, or a blow that
-    /// shoots (a staff is: the bolts are cast with one). Without the bundle, whether the
-    /// ability of the weapon's own name shoots.
+    /// shoots (a staff is: the bolts are cast with one).
     pub fn shoots(&self, pack: &ContentPack, template: &str) -> bool {
+        self.holds(pack, template, |a| {
+            a.ability.firearm.is_some() || (a.slot == Slot::Primary && a.ability.shoots())
+        })
+    }
+
+    /// Whether a weapon has a scope to look through (MODES.md 3.2): a gun, and not every one.
+    pub fn scoped(&self, pack: &ContentPack, template: &str) -> bool {
+        self.holds(pack, template, |a| {
+            a.ability.firearm.as_ref().is_some_and(|f| f.scope > 1)
+        })
+    }
+
+    /// Whether a weapon's model holds an ability that `is`. Without the bundle, whether the
+    /// ability of the weapon's own name is one.
+    fn holds(&self, pack: &ContentPack, template: &str, is: impl Fn(&AbilityDef) -> bool) -> bool {
         let Some(m) = self.0 else {
-            return pack
-                .abilities
-                .iter()
-                .any(|a| a.key == template && a.ability.shoots());
+            return pack.abilities.iter().any(|a| a.key == template && is(a));
         };
         let model = m
             .template(template)
             .and_then(|t| t.model.as_deref())
             .unwrap_or(template);
-        pack.abilities.iter().any(|a| {
-            let shooter =
-                a.ability.firearm.is_some() || (a.slot == Slot::Primary && a.ability.shoots());
-            shooter && m.ability(&a.key).and_then(|e| e.prop.as_deref()) == Some(model)
-        })
+        pack.abilities
+            .iter()
+            .any(|a| is(a) && m.ability(&a.key).and_then(|e| e.prop.as_deref()) == Some(model))
     }
 }
