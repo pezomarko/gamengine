@@ -2932,6 +2932,8 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `walk-loop-valley.csv` | the loop through the valley, for the walk | `1462d724…ef66e220` |
 | `views.csv` | 37 standard views | `5df177f0…c4fcaa4e` |
 | `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
+| `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26) | `dbe224b3…64e4959f` |
+| `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26) | `38ef4418…f1a49fbc` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
 **The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
@@ -3108,6 +3110,42 @@ collider (the cut blocks stand 0.5 m off their boxes, the crane's post is 20 uni
 box was 32: a body should meet the thing); a collider from a row's box where its model has
 none (a seat a body walks over).
 
+**The strewn things (2026-12-26, package K4; W14's rules).** `dressing-rules.toml` is the
+valley's `[dressing]` (read beside `params.toml`, a key of both refused): rocks on the slopes,
+in the woods and on the meadows, the ground cover of the meadows, the woods, the banks and the
+verges, haystacks in the fields, every rule as the designer's `dressing14.mjs` runs it on the
+trees' draw (`land/valley/strewn.rs`), and vines in rows up every third terrace; what the rules
+say in words (3 m off a solid, 4 m off a piece, 2 m off a placed thing and the water, a way's
+formation and 3 m, the vines' spacing) is a constant beside the rule, named so, and the vines'
+words are held to (a change in them is refused). A thing's foot is the lowest ground under its
+model's bounds (a rock sinks into a slope's high side, as a trunk); a rock's or a haystack's
+boxes that stop a body are unseen solids as the placed things' are (724), and near a closing
+barrier their tops count in the barrier's rule (nothing more is raised). Then the land's own
+facts, in the order of what stands (rocks, haystacks, vines) before the ground cover: a thing
+whose footprint meets one kept before it, stands in a weir's sill (the sills are not in the
+designer's table, so nothing keeps 3 m off them) or in the water as the land holds it (its
+contours, where the rules ask the nodes) is left out, by the check's own tests, so that the
+land passes the check. **A strewn thing's reach** (14): the ground cover within 60 m, what
+stands within 400 m, the distances the designer's renderer drew them to in W14's pictures;
+until the client honours `near`, it draws every model without a crown to its crown band's end
+(2.4 km). Measured: with the designer's trees (40 a hectare) and no sills the rules draw
+29,006 things, the table's count, four of them other things than the table's (each traced:
+two of the woods' cover 0.3 and 1.2 mm past the rule's 2.2375 m from a tree and a rock of the
+woods 2.2 mm inside its 2.5 m, the designer having measured from trees rounded to the
+centimetre; a rock of the slopes on a cell 19.97 degrees steep, under the rule's 20, the
+designer's ground there differing). On the land (150 a hectare) they draw 28,390, 616 fewer: the
+woods' cover and rocks 588, kept off the understorey's feet, 27 vines and the one rock of the
+slopes; 68 are left out
+by the land's facts (38 met by a thing before them, 25 in a sill, 5 in the water): 28,322
+strewn things, 61,895 instances in the valley of the 65,536 a zone may place by rule. The
+check (above) finds none of them at fault. **The frame** of the meadow view V06 on the
+integrated GPU (Radeon of the Ryzen 9 9950X, `WGPU_POWER_PREF=low`, 1920 by 1080, 299
+frames of the headless bench turning 20 degrees a second, the client not honouring `near`;
+load 12 to 18): 12.1 and 12.4 ms at the median before the strewn things, 17.6 and 17.6 ms
+after, turn about; 9.1 million triangles a frame before, 14.9 million after. Rejected: the
+rules' 3 m about the sills (half the banks' reeds go); the rocks kept as the designer had them
+and the cover over them dropped by the check alone (the land would fail it).
+
 **Places.** The valley's 375 but one: the goal `to:lake_country`, 8 m beyond the shut Narrows in
 a zone the first build does not have, waits for the package that builds Lake Country. A rest
 place's spawn whose body meets a solid as the land is built (six by the campfires' benches;
@@ -3147,7 +3185,8 @@ bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,6
 bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
 trees and their trunks are most of them. With the dressing's placed things (2026-12-26):
 41,005 solids (3,866 drawn as themselves), 47,658 instances, 494 places, 7,258,025 bytes, the
-pin 0x49d0d55d431a1c7e.
+pin 0x49d0d55d431a1c7e; with its strewn things too: 41,729 solids, 75,980 instances, 7,632,689
+bytes, the pin 0xddd4ad507222f30f.
 
 **Where the land differs from the tables** (each by the land as built): the six barriers the
 rule raises (above); the 96 weirs' sills (not in the table); the two spawns moved out of

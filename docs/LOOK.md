@@ -2344,6 +2344,29 @@ from above (smeared down the faces); one tile a kind with no second sample (a la
 the raised camera); quarry floors in dry stone (a wall's courses on a floor: scree is
 used).
 
+### 15.6 What the country wears (2026-12-26, G3)
+
+The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six
+outer zones name (a working document kept outside the repository, with its page and
+pictures). A zone differs by a few kinds and by its air, not by a set of tiles of its own:
+63 rows, 37 the valley's unchanged, 12 of the 22 new ones on a tile the valley already wears.
+
+- **The whole country wears 31 tiles**, one under a map's 32 (`max_zone_textures`), so one
+  array can hold the land a 5 km view crosses. Four are new: `heather` (High Moor),
+  `marsh` (Salt Marsh), `reeds` (the lake's and the tarn's beds), `chalk` (Sea Cliffs'
+  faces). The rest reuse what is there: the moor's rough is the valley's, the downs the
+  meadow made pale and yellow, the hills it made grey-green, peat the mud made black.
+- **The steep rule's tile is the kind's under it**: chalk on Sea Cliffs' faces (its cells
+  `bo_chalk`), rock made paler on a quarry's cut faces, rock elsewhere.
+- **Sand is wet low down** (darker and cooler under 0.5 m over the sea), so the tidal flats
+  read as a shore and not as a yard; **the sea** is the stream's water at 16 m, light over
+  the wading strip.
+- **The Standing Stones and the Dead Oak** (`bo_bone`) wear pale rock, not coursed stone.
+
+Rejected: a tile for every kind the palettes name (the peat, the beck's stones, the downs,
+the hills are tints of the valley's; each new tile is 175 KB on a desktop); coals on the
+charcoal hearths (fire in their gaps: the hearths are cold); a sand of its own for the flats.
+
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
 The maps have stood their props since the town and the dungeon were built to their plans

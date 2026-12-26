@@ -261,12 +261,12 @@ pictures and carry the same licences.
 | `metal_iron.png` | *Rusty Metal 02*, by Rob Tuytel (Poly Haven) (`polyhaven-rusty-metal-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
 | `field_soil.png`, `field_crop.png` | *Farm Soil*, by Amal Kumar (Poly Haven) (`polyhaven-farm-soil`): the 1k diffuse photograph, painted over, furrows drawn (and over the crop's, its rows) | CC0 1.0 |
 | `earth_road.png` | *Stony Dirt Path*, by eye-candy.xyz (Poly Haven) (`polyhaven-stony-dirt-path`): the 1k diffuse photograph, painted over, two ruts and a grassy crown drawn | CC0 1.0 |
-| `mud.png` | *Brown Mud*, by Rob Tuytel (Poly Haven) (`polyhaven-brown-mud`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `mud.png`, `marsh.png` | *Brown Mud*, by Rob Tuytel (Poly Haven) (`polyhaven-brown-mud`): the 1k diffuse photograph, painted over (and greyed under the marsh's mats, creeks and pans, drawn) | CC0 1.0 |
 | `forest_floor.png` | *Forest Leaves 02*, by Rob Tuytel (Poly Haven) (`polyhaven-forest-leaves-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
-| `rock.png` | *Rock Face*, by Greg Zaal and Dario Barresi (Poly Haven) (`polyhaven-rock-face`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `rock.png`, `chalk.png` | *Rock Face*, by Greg Zaal and Dario Barresi (Poly Haven) (`polyhaven-rock-face`): the 1k diffuse photograph, painted over (and made cream white under the chalk's beds and flints, drawn) | CC0 1.0 |
 | `scree.png` | *Rocky Trail*, by Amal Kumar (Poly Haven) (`polyhaven-rocky-trail`): the 1k diffuse photograph, painted over | CC0 1.0 |
 | `gravel.png` | *River Small Rocks*, by Rob Tuytel and Rico Cilliers (Poly Haven) (`polyhaven-river-small-rocks`): the 1k diffuse photograph, painted over | CC0 1.0 |
-| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png`, `grass.png`, `meadow.png`, `snow.png`, `water.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
+| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png`, `grass.png`, `meadow.png`, `snow.png`, `water.png`, `heather.png`, `reeds.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
 
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 
