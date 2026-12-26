@@ -694,7 +694,8 @@ site whose `config.json` says `"dev": true`** a link may also carry the rest of 
 flags: `connect=https://host:port&cert=<hex>` (a zone directly, without a hub), a login
 (`user`, `password`, `character`, `register`, `zone`), `name`, `build`, `team`, `seconds`, `report`
 (a line of statistics a second), `script=fight` (a scripted player: it walks at the nearest
-enemy and attacks, side-stepping a wall it stands against), `travel-to` / `travel-after`, `cache-mb`, `vram-mb`, and `ui-script` (the
+enemy and attacks, side-stepping a wall it stands against, twice as long each time a step led
+back to it: until 2026-12-26 it went to and fro behind its own base's wall, 1 night in 60), `travel-to` / `travel-after`, `cache-mb`, `vram-mb`, and `ui-script` (the
 text of a script that clicks through the screens, CLIENT.md 9). On a real site a
 link with `connect` would walk a visitor's client into a stranger's zone, one with `script`
 or `travel-to` would play their character for them once they log in, one with `cache-mb`
@@ -765,7 +766,8 @@ scene changes with the art, and a `.lit` of another build stopped the page).
    running the page with `script=fight` for 40 s, once per build. Passes when the build drew
    through the API it is for, the zone saw a WebTransport session, the client counted at
    least 55 snapshots a second, had no more unexplained corrections than the netcode budget
-   allows, dealt and took damage (the zone's "session at leave" line), stayed inside `[net]`
+   allows, dealt and took damage (the zone's "session at leave" line; with neither, the gate says
+   MET NOBODY and where the fighter stood), stayed inside `[net]`
    in both directions as the zone's QUIC statistics count UDP bytes, inside the memory and
    first-frame budgets, and held the frame rate. `--software` runs Chromium on SwiftShader
    (what CI has) and reports the frame rate without gating it. (Chrome 159 gives WebGL2 on
