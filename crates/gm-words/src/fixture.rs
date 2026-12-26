@@ -106,7 +106,13 @@ pub fn under_way(rooms: &[&str]) -> String {
         .iter()
         .map(|r| crate::order::the(r).to_string())
         .collect();
-    let rooms = crate::joined(&names, W::ListAnd);
+    // (`the Gate, the Hall and the Antechamber`: the table's word between the last two.)
+    let rooms = match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => {
+            crate::joined(&[rest.join(", "), last.clone()], W::ListAnd)
+        }
+        _ => names.concat(),
+    };
     say(W::SaidRaidUnderWayText, &[("place", rooms.as_str().into())])
 }
 
@@ -150,12 +156,23 @@ mod tests {
     fn the_raids_sentences_name_their_rooms_and_people() {
         assert_eq!(
             not_yours("gate"),
-            "This fight will not count for you, and pays you nothing: The Gate comes first."
+            "This fight will not count for you and pays you nothing: The Gate comes first, in a \
+             new Dungeon."
         );
         assert_eq!(
             under_way(&["gate", "hall"]),
-            "A raid is under way: the Gate and the Hall already won. They stand again when the \
-             Dungeon is empty."
+            "A raid is under way: the Gate and the Hall already down. The Dungeon is new when \
+             everybody has left it."
+        );
+        assert_eq!(
+            under_way(&["gate", "hall", "antechamber", "warden"]),
+            "A raid is under way: the Gate, the Hall, the Antechamber and the Warden's Chamber \
+             already down. The Dungeon is new when everybody has left it."
+        );
+        assert_eq!(
+            under_way(&["gate"]),
+            "A raid is under way: the Gate already down. The Dungeon is new when everybody has \
+             left it."
         );
         assert_eq!(
             wait("Ana"),

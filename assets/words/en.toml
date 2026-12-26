@@ -2339,7 +2339,7 @@ why_not_there = "Your squad won this before you were in it."
 why_too_little = "Your squad did the work while you stood by."
 why_carried = "Your squad carried this one."                   # he did something, and less than is asked
 back_in = "They stand again in {secs}."
-back_new = "They stand again when the Dungeon is made new."    # in a raid nothing stands up while raiders are inside
+back_new = "This raid cannot give it any more."            # in a raid nothing stands up while raiders are inside; `said.dungeon_new_when` follows it
 back_now = "They stand there again."
 # The Antechamber's lesson, while venom is on him.
 wash = "Their venom does not pass. Wash it off at the shrine."
@@ -3644,9 +3644,21 @@ text = "Not now."                                                 # E while a sc
 [said.chest_shared_early]
 text = "{name} is gone: what {place} holds is shared out now."   # a chest's drop goes out before it is opened, because one it owes leaves; {place}: `the Warden's chest`
 [said.raid_not_yours]
-text = "This fight will not count for you, and pays you nothing: {stage} comes first."   # as a later room's fight becomes his
+text = "This fight will not count for you and pays you nothing: {stage} comes first, in a new Dungeon."   # as a later room's fight becomes his
 [said.raid_under_way]
-text = "A raid is under way: {place} already won. They stand again when the Dungeon is empty."   # to an arrival; {place}: `the Gate and the Hall`
+text = "A raid is under way: {place} already down. The Dungeon is new when everybody has left it."   # to an arrival; {place}: `the Gate and the Hall`
+# A stage this raid can no longer give (START.md 5, "Doors": its room is down and the stage is not
+# his; nothing stands up in a raid). {stage}: the stage's name, `The Warden`, `The Hall`.
+[said.stage_gone]
+text = "{stage} fell without your part. This raid cannot give you this stage."   # the tracker's task, in place of `Kill the Warden.`
+[said.stage_gone_before]
+text = "{stage} fell before you came. This raid cannot give you this stage."     # the same for a guest in a half-done dungeon
+[said.dungeon_new_when]
+text = "The Dungeon is new when everybody has left it, or when its clock runs out after the Warden."   # the tracker's note under it
+[said.rite_stage_gone]
+text = "{stage} fell without your part. The Rite waits for you in a new Dungeon."   # the altar, in place of `The Warden still lives`
+[said.rite_stage_gone_before]
+text = "{stage} fell before you came. The Rite waits for you in a new Dungeon."
 [said.raid_over]
 text = "{who} is down. {place} closes in {time}, and everybody is taken to {to}."   # the raid's last fight is won (gm-words raid.rs says these)
 [said.raid_old]

@@ -457,7 +457,11 @@ impl HudFacts {
             Some(_) => None,
             None => after::now(o, pack),
         };
+        // His stage's room is down in this raid and the stage is not his: it is fought once a
+        // raid, so he is told that and sent to the way out, not to a room with nobody in it.
+        let gone = stage.and_then(|(_, s)| Some((o.stage_gone(pack, s)?, s)));
         let goal = match (stage, on) {
+            (Some(_), _) if gone.is_some() => doors::way_out(seen.marks, c.mover.mv.origin),
             (Some((_, s)), _) => goal_of(o, c, s, seen.marks),
             (None, Some(after::On::To(row))) => {
                 after::goal(row, &o.zone_name, c.mover.mv.origin, seen.marks)
@@ -468,7 +472,7 @@ impl HudFacts {
         let washes =
             |s: &gm_core::build::StageDef| o.hud.part_of(&s.trial).is_some_and(|part| part.over);
         let doors = c.fixtures();
-        let step = (!stage.is_some_and(|(_, s)| washes(s)))
+        let step = (gone.is_none() && !stage.is_some_and(|(_, s)| washes(s)))
             .then(|| {
                 let here = |s: &gm_core::build::StageDef| s.zone == o.zone_name;
                 let fought = |room: &str| pack.stages.iter().position(|s| s.key == room && here(s));
@@ -501,17 +505,11 @@ impl HudFacts {
                     let far = (goal.dist > HERE_UNITS).then_some(goal.dist);
                     t.place = Some((goal.name.clone(), far));
                 }
-                // His stage's room was won and is not his: it is fought once a raid.
-                let fight = stage.and_then(|(_, s)| pack.trials.iter().find(|t| t.key == s.trial));
-                let hz = c.rate.hz();
-                if step.is_none()
-                    && fight.is_some_and(|f| {
-                        f.map == o.zone_name
-                            && o.hud.part_of(&f.key).is_none()
-                            && doors::won_without_him(doors, c.zone_tick(), &f.encounter, hz)
-                    })
-                {
-                    t.notes.push(w(W::StagecardBackNew).to_string());
+                // What is true of a stage this raid cannot give, and what to do about it.
+                if let Some((gone, s)) = gone {
+                    t.task = gm_words::order::stage_gone(&s.key, gone);
+                    t.share = None;
+                    t.notes.push(gm_words::order::new_when().to_string());
                 }
                 t.keys = o.hud.keys.facts(doors, pack);
                 t.notes.extend(o.hud.closes.map(doors::closes_in));

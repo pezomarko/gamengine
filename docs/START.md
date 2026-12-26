@@ -858,6 +858,24 @@ arriving (somebody was struck in his first).
     brushes a chest or a post of the Warden's door put a body against its corner for good. A shut
     door is not in it: a way through one ends at its wall. Minds steer against the walls their
     bodies meet (the bots build them from what the zone told them).
+  - **A stage this raid can no longer give is told truly** (2026-12-26, after the tenth deploy:
+    the Warden fell to a squad whose commander had no part in it, and the altar said "The Warden
+    still lives" and the tracker "Kill the Warden." beside his body). For every fought stage of
+    the dungeon: when its room is down in this raid and the stage is not the character's, the
+    client reads it from the states the zone told (the chest its creatures guarded is no longer
+    `guarded`, no part of that fight is this body's, and either it was down when he came or it
+    has been for five seconds, by when a pass is written; the wash of the Antechamber is a part
+    that stands, so who owes it is sent to the shrine as before). Then the tracker's task is
+    "The Warden fell without your part. This raid cannot give you this stage." (or "... fell
+    before you came ...": a guest in a dungeon half done), its note "The Dungeon is new when
+    everybody has left it, or when its clock runs out after the Warden.", and its mark in the
+    world stands on the way out, not on a room with nobody in it; the altar says "The Warden fell
+    without your part. The Rite waits for you in a new Dungeon."; the result card of a fight that
+    did not pass ends "This raid cannot give it any more." and that same note; the zone
+    says to one who is behind, as a later fight begins, "... {stage} comes first, in a new
+    Dungeon.", and to an arrival "A raid is under way: the Gate and the Hall already down. The
+    Dungeon is new when everybody has left it." Sentences of the words table
+    (`gm_words::order::{stage_gone, new_when, rite_gone}`); the hub's books are untouched.
   - Rejected: calling a room back once for who missed it (the owner's "no standing up"); a pass
     written early that counts later; the books' order relaxed inside a raid; a door before the Gate
     (no guard, so no chest and no key to teach with); the Gate's portcullis as a door (it stands

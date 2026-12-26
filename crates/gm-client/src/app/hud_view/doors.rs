@@ -1,5 +1,6 @@
 use super::*;
 use gm_core::fixture::{FixtureIs, Fixtures, chest, door};
+use gm_words::order::Gone;
 use gm_words::{W, fixture as said, num, say};
 use std::time::Duration;
 
@@ -72,17 +73,45 @@ impl Step {
     }
 }
 
-/// The fight of `encounter` is won in this raid, and has been for five seconds (the pass of
-/// one who took part is written by then): who still has it before him waits for a dungeon
-/// made new.
-pub(super) fn won_without_him(all: &Fixtures, tick: u32, encounter: &str, second: u32) -> bool {
+/// Whether this raid can still give the fight of `encounter`, read from the chest its
+/// creatures guard: it is won in this raid, so who still has it before him waits for a
+/// dungeon made new. Won before he came (`came`: the zone's tick this client first knew),
+/// or five seconds ago and more: the pass of one who took part is written by then.
+pub(super) fn gone(
+    all: &Fixtures,
+    tick: u32,
+    encounter: &str,
+    second: u32,
+    came: Option<u32>,
+) -> Option<Gone> {
     let its =
         |i: &usize| all.is(*i) == Some(FixtureIs::Chest) && all.placed()[*i].encounter == encounter;
-    let Some(chest) = (0..all.len()).find(its) else {
-        return false;
-    };
+    let chest = (0..all.len()).find(its)?;
     let now = all.now()[chest];
-    now.state != chest::GUARDED && gm_core::sim::tick_delta(tick, now.since) > 5 * second as i32
+    if now.state == chest::GUARDED {
+        return None;
+    }
+    let since = |tick: u32| gm_core::sim::tick_delta(tick, now.since);
+    if came.is_some_and(|came| since(came) >= 0) {
+        return Some(Gone::BeforeHeCame);
+    }
+    (since(tick) > 5 * second as i32).then_some(Gone::WithoutHim)
+}
+
+/// Where the tracker sends one whose stage this raid cannot give: the way out of the place
+/// (the map's first goal to another zone), by that zone's name.
+pub(super) fn way_out(marks: &HudMarks, me: Vec3) -> Option<GoalFacts> {
+    let (goal, zone) = marks
+        .goals
+        .iter()
+        .find_map(|g| Some((g, g.key.strip_prefix("to:")?)))?;
+    Some(GoalFacts {
+        at: goal.origin,
+        name: gm_words::find("place", zone, "name")
+            .unwrap_or(zone)
+            .to_string(),
+        dist: (goal.origin - me).length(),
+    })
 }
 
 /// How long the chip of a key is lit as it lands, and how long it takes to go.
@@ -139,10 +168,32 @@ pub(super) fn closes_in(at: Instant) -> String {
 }
 
 impl Online {
-    /// Before the HUD's facts are read: which keys the raid holds.
+    /// Why this raid can no longer give a stage of the journey (START.md 5, "Doors"), if
+    /// it cannot: the stage is fought on this map, its room is down, and no part of that
+    /// fight is this body's (the zone tells one while the fight is on, and while its wash
+    /// is owed: the Antechamber's is still to be had at the shrine).
+    pub(crate) fn stage_gone(
+        &self,
+        pack: &ContentPack,
+        stage: &gm_core::build::StageDef,
+    ) -> Option<Gone> {
+        let c = self.client.as_ref()?;
+        let fight = pack.trials.iter().find(|t| t.key == stage.trial)?;
+        if fight.map != self.zone_name || self.hud.part_of(&fight.key).is_some() {
+            return None;
+        }
+        let (all, tick) = (c.fixtures(), c.zone_tick());
+        gone(all, tick, &fight.encounter, c.rate.hz(), self.hud.came)
+    }
+
+    /// Before the HUD's facts are read: which keys the raid holds, and since which of the
+    /// zone's ticks this client knows the place.
     pub(in crate::app) fn hud_keys(&mut self) {
         let o = self;
         let Some(c) = &o.client else { return };
+        if c.synced() {
+            o.hud.came.get_or_insert(c.zone_tick());
+        }
         let (all, tick) = (c.fixtures(), c.zone_tick());
         let held = (0..all.len()).filter(|&i| crate::fixtures::to_unlock(all, i, tick));
         let held: Vec<usize> = held.collect();
@@ -226,12 +277,41 @@ mod tests {
     #[test]
     fn a_room_won_is_told_to_who_has_it_before_him_still() {
         let mut all = two_rooms();
-        let won = |all: &Fixtures, tick| won_without_him(all, tick, "", 64);
-        assert!(!won(&all, 1000));
+        // (He came at the zone's tick 500.)
+        let won = |all: &Fixtures, tick| gone(all, tick, "", 64, Some(500));
+        assert_eq!(won(&all, 1000), None);
         all.set(0, chest::READY, Motion::NONE, 1000);
-        assert!(!won(&all, 1100), "the pass is on its way");
-        assert!(won(&all, 1400));
-        assert!(!won_without_him(&all, 1400, "nobody", 64));
+        assert_eq!(won(&all, 1100), None, "the pass is on its way");
+        assert_eq!(won(&all, 1400), Some(Gone::WithoutHim));
+        // Opened, it is as much down as ready.
+        all.set(0, chest::OPEN, Motion::NONE, 1500);
+        assert_eq!(won(&all, 2000), Some(Gone::WithoutHim));
+        assert_eq!(gone(&all, 1400, "nobody", 64, Some(500)), None);
+        // A guest who came after it fell is told so, and at once; one whose coming is not
+        // known yet is told nothing false.
+        assert_eq!(
+            gone(&all, 1510, "", 64, Some(1505)),
+            Some(Gone::BeforeHeCame)
+        );
+        assert_eq!(gone(&all, 1510, "", 64, None), None);
+    }
+
+    #[test]
+    fn the_way_out_is_the_map_s_goal_to_another_zone() {
+        let goal = |key: &str, x: f32| gm_bsp::Goal {
+            key: key.into(),
+            origin: Vec3::new(x, 0.0, 0.0),
+        };
+        let marks = HudMarks {
+            goals: vec![goal("warden", 900.0), goal("to:town", -2000.0)],
+            ..HudMarks::default()
+        };
+        let out = way_out(&marks, Vec3::new(1000.0, 0.0, 0.0)).unwrap();
+        assert_eq!(
+            (out.at.x, out.name.as_str(), out.dist),
+            (-2000.0, "Town", 3000.0)
+        );
+        assert!(way_out(&HudMarks::default(), Vec3::ZERO).is_none());
     }
 
     #[test]

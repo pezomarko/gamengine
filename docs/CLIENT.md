@@ -897,6 +897,19 @@ guards still stand.", "Locked. Its key lies in the Gate's chest."; one function 
 `gm_words::fixture`). `E` is sent all the same and the zone answers. What only the zone knows (a
 blow two seconds ago, a mate who is not at the door) is its line in a toast.
 
+**A stage its raid can no longer give** (2026-12-26; START.md 5, "Doors"; `Online::stage_gone`,
+`hud_view/doors.rs`). When the room of the stage the tracker is on is down in this raid and the
+stage is not the character's (the chest its creatures guarded is no longer `guarded`, the zone
+tells no part of that fight, and it was down when this client first knew the place or has been
+for five seconds), the tracker's task says so in place of what the stage asks ("The Warden fell
+without your part. This raid cannot give you this stage."; "... fell before you came ..." for a
+guest), its note says when the dungeon is new, no door is named as a step, and its mark in the
+world and at the frame's edge is the way out (the map's goal `to:<zone>`). The altar's refusal
+(`App::rite_missing`) says the same of the stage that is missing ("... The Rite waits for you in
+a new Dungeon."), and the result card of a fight that did not pass ends with "This raid cannot
+give it any more." and that note. Until 2026-12-26 the tracker went on saying "Kill the Warden."
+beside his body and the altar "The Warden still lives".
+
 ### 4.6 Settings
 
 A window (2026-12-24). *Volume*: 0 to 100% in steps of ten between a minus and a plus,

@@ -44,6 +44,46 @@ pub fn rite_waits(stage: &str) -> String {
     say(W::SaidRiteNotReadyText, &[("stage", name.as_str().into())])
 }
 
+/// Why this raid can no longer give a stage (START.md 5, "Doors"): its room is down, the
+/// stage is not his, and nothing stands up while raiders are inside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gone {
+    /// He was in the dungeon when it fell: the squad won it before he was in the fight, or
+    /// did the work while he stood by.
+    WithoutHim,
+    /// It was down when he came in: a guest in a dungeon half done.
+    BeforeHeCame,
+}
+
+fn stage_name(stage: &str) -> &str {
+    find("stage", stage, "name").unwrap_or(stage)
+}
+
+/// The tracker's task at a stage this raid can no longer give, by the stage's key, in place
+/// of what the stage asks (`Kill the Warden.`).
+pub fn stage_gone(stage: &str, gone: Gone) -> String {
+    let words = match gone {
+        Gone::WithoutHim => W::SaidStageGoneText,
+        Gone::BeforeHeCame => W::SaidStageGoneBeforeText,
+    };
+    say(words, &[("stage", stage_name(stage).into())])
+}
+
+/// What to do about it: when the dungeon is new. The tracker's note under that task.
+pub fn new_when() -> &'static str {
+    w(W::SaidDungeonNewWhenText)
+}
+
+/// The altar, to one whose next stage this raid can no longer give: in place of
+/// [`rite_waits`], which would send him to a fight that is not there.
+pub fn rite_gone(stage: &str, gone: Gone) -> String {
+    let words = match gone {
+        Gone::WithoutHim => W::SaidRiteStageGoneText,
+        Gone::BeforeHeCame => W::SaidRiteStageGoneBeforeText,
+    };
+    say(words, &[("stage", stage_name(stage).into())])
+}
+
 /// A room's creatures are on their way back: for whoever is told (`who` empty), or for
 /// somebody else. `bare`: they would have carried something, and do not.
 pub fn returns(room: &str, who: &str, bare: bool) -> String {
@@ -124,6 +164,30 @@ mod tests {
         assert_eq!(
             rite_waits("warden"),
             "The Warden still lives. The Rite is for those who killed it."
+        );
+        // A stage its raid can no longer give: what is true, and what to do.
+        assert_eq!(
+            stage_gone("warden", Gone::WithoutHim),
+            "The Warden fell without your part. This raid cannot give you this stage."
+        );
+        assert_eq!(
+            stage_gone("antechamber", Gone::BeforeHeCame),
+            "The Antechamber fell before you came. This raid cannot give you this stage."
+        );
+        assert_eq!(
+            new_when(),
+            "The Dungeon is new when everybody has left it, or when its clock runs out after the \
+             Warden."
+        );
+        assert_eq!(
+            [
+                rite_gone("warden", Gone::WithoutHim),
+                rite_gone("hall", Gone::BeforeHeCame)
+            ],
+            [
+                "The Warden fell without your part. The Rite waits for you in a new Dungeon.",
+                "The Hall fell before you came. The Rite waits for you in a new Dungeon."
+            ]
         );
         assert_eq!(
             returns("hall", "", false),
