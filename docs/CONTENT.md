@@ -1794,7 +1794,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 106 since 14.6f);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2101,6 +2101,46 @@ fords the stream), a lean-to (the tents serve both camps), the herb garden's bed
 solids, with ground cover), a dry-stone wall's end and the mill bridge's rails (the land's
 walls and parapets are solids that read as walls; see the landmarks' pictures, the package's
 log); a fire under the tripod in the model (the fire is the map's flame, as `campfire_logs`'s).
+
+### 14.6f The valley's buildings (2026-12-26, G1)
+
+The starting valley's buildings stood as the land's flat-coloured boxes (white walls, a red
+gable) beside its three textured pieces. Each is now a model of the pack standing **over its
+box**: the box stays the land's collider and casts the baked shadow, painted `unseen` (the
+land's palette key for colliders not drawn); the model is what is drawn. So a building's row
+has no boxes and `blocks = false`, and nothing about collision changed. The model's origin is
+the box's middle; +X is the box's `len` (the ridge), +Y the side its door is on; its foot is a
+plinth of field stone under its floor (`plinth`, 0.6 to 1.3 m, under the lowest ground of its
+footprint), so that it stands on a slope as the box does. Which box each model stands over,
+with its height, yaw (the box's, or that turned half round to put the door to the yard or the
+Green) and scale, is a table of the land's kept with its corrected tables outside the
+repository (the buildings), in the dressing's form; its `hides` names the box's solids.
+
+Made by recipe (`valley_houses`): walls, roofs, doors, windows and timbers as faces and
+blocks in the game's axes, textured from the village kit's whole sheets, which repeat across
+their edges (plaster, field stone, clay tiles at a fixed size a metre, so stones and tiles keep
+their size on an 18 m wall), and from bands of the trim sheets (boards, straw), the land's own
+tiles' sources. Thatch is two courses whose straw is shaded band by band down the slope (a
+course every 0.8 m read as boards). All but the byre are hero models over 8 m high, stored at
+half and placed at 2. No code changed.
+
+| Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
+|---|---|---|---|---|
+| `cottage` | houses 1 to 8 (10 by 7 m) | plaster on field stone, red tiles, shutters | 1,206, 512 | 144,417 / 129,663 |
+| `cottage_b` | the same, beside a `cottage` | field stone, a jettied timber frame, darker tiles | 1,742, 512 | 145,657 / 130,127 |
+| `farmhouse` | the farms' houses (12 by 7 m) | field stone, a jettied timber frame, red tiles, two chimneys | 2,342, 512 | 157,251 / 141,618 |
+| `byre` | the farms' byres (10 by 6 m) | field stone under thatch, a stable door (at its own size) | 954, 256 | 52,432 / 50,657 |
+| `barn` | the farms' barns (18 by 9 m) | dark boards and battens on field stone under thatch, great doors | 1,906, 512 | 139,630 / 121,412 |
+
+Measured (`gm-tools art build`): desktop 4,635,687 → 5,275,074 bytes (+639,387), phone 81 → 86
+models, 3,735,994 → 4,309,471 (+573,477); the pack is 106 models of 128. No map or land wears
+them yet, so no first session's share moves. Looked at in the real client on the valley's
+generated land, the boxes painted unseen and the models placed by the table (the package's
+pictures): a farmstead reads as one from 140 m, two cottages side by side are not copies, and a
+front at 5 m has its door, shutters, sills and stone course. Rejected: the kit's wall, window
+and roof pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack
+outside a gable (a body would walk into it: only the box is solid); thatch from the straw's
+picture alone (it read as golden boards).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

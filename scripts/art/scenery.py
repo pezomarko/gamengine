@@ -482,6 +482,7 @@ def recipes():
     model('bo_tree', bo_tree(), **blocked)
     valley_growth(model)
     valley_things(model)
+    valley_houses(model)
     # A far crown is made from its tree's .glb: its sources are the tree's, and it needs to
     # know which of the tree's atlas is leaves.
     for m in r.values():
@@ -1014,6 +1015,573 @@ def valley_things(model):
                       kit('sn:Pebble_Square_6', centre=True, scale=0.6, turn=(0, 0, 200), move=(0.1, -0.4, 0.0))],
           texture=128, **near)
     model('mushrooms', kit('sn:Mushroom_Common', scale=0.85), texture=128, **near)
+
+
+# The valley's buildings (docs/CONTENT.md 14.6f, 2026-12-26, G1): the Green's cottages, the
+# farms' houses, byres and barns, the mill's house, the monastery's gatehouse and the passes'
+# watch tower, each standing over the land's box of its building, which stays its collider
+# and is no longer drawn. Made in the game's axes (+X along the ridge, which is the box's
+# `len`; +Y the model's left, the side its door is on; +Z up; metres) and turned into
+# Blender's by `_b`. A model's foot is a plinth under its floor, so that it stands on the
+# land's slopes: the floor is `plinth` metres over the origin.
+#
+# Whole sheets of the village kit repeat across their edges: a face takes the picture at the
+# size given here (metres the whole picture stands for), its coordinates running on past 1,
+# so that stones and tiles keep their size on a wall of 18 m.
+PLASTER = ('mv:T_Plaster_BaseColor.png', 3.0)
+FIELDSTONE = ('mv:T_UnevenBrick_BaseColor.png', 2.4)
+DRESSED = ('mv:T_Brick_BaseColor.png', 4.5)
+PANTILES = ('mv:T_RoundTiles_BaseColor.png', 3.0)
+# Bands of the trim sheets run their sheet's whole width and repeat along it: the rows y0..y1,
+# the metres the sheet's width stands for along the band, and the band's width across. A face
+# wider than that is cut into bands (`_banded`). The straw's strokes run down a roof's slope,
+# its binding across it; the boards' grain runs up a wall.
+STRAW_BAND = ('fp:T_Trim_Props_BaseColor.png', 0.008, 0.082, 1.4, 0.45)
+BOARDS = ('mv:T_WoodTrim_BaseColor.png', 0.33, 0.6, 3.0, 0.9)
+GLASS, GAP, SOOT = flat(30, 34, 40), flat(24, 20, 16), flat(20, 18, 17)
+# The straw graded to the land's `thatch` tile (138 114 66 at its mean): weathered, not new.
+THATCH_TINT = (0.47, 0.41, 0.33)
+STRAW_TONES = (1.0, 0.86, 1.1, 0.93, 0.8, 1.04, 0.9, 1.14, 0.84)
+# Shutters' paints.
+SAGE, BLUE, OXBLOOD = flat(104, 122, 100), flat(84, 100, 120), flat(122, 60, 48)
+SLATE = dict(tint=(0.56, 0.6, 0.66), hsv=(0.5, 0.12, 0.85))
+
+
+def _b(p):
+    """A point of the game's axes (+X the front, +Y the left, +Z up) in Blender's."""
+    return (p[1], -p[0], p[2])
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _unit(a):
+    n = math.sqrt(_dot(a, a)) or 1.0
+    return tuple(x / n for x in a)
+
+
+def _normal(pts):
+    """A flat face's normal by Newell's sum: its corners run counter-clockwise round it."""
+    n = [0.0, 0.0, 0.0]
+    for i, p in enumerate(pts):
+        q = pts[(i + 1) % len(pts)]
+        n[0] += (p[1] - q[1]) * (p[2] + q[2])
+        n[1] += (p[2] - q[2]) * (p[0] + q[0])
+        n[2] += (p[0] - q[0]) * (p[1] + q[1])
+    return _unit(n)
+
+
+def _axes(n):
+    """A face's picture axes: across it level, and up it (up the slope of a roof)."""
+    if abs(n[2]) > 0.95:
+        return (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+    u = _unit((-n[1], n[0], 0.0))
+    return u, (n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
+
+
+def _uv(pts, sheet, n):
+    u, v = _axes(n)
+    pu, pv = [_dot(p, u) for p in pts], [_dot(p, v) for p in pts]
+    if len(sheet) == 2:
+        return [(a / sheet[1], -b / sheet[1]) for a, b in zip(pu, pv)]
+    if len(sheet) == 5:
+        _, y0, y1, along, across = sheet
+        lo = min(pu)
+        return [(b / along, y0 + (y1 - y0) * min(1.0, (a - lo) / across)) for a, b in zip(pu, pv)]
+    # A rectangle of a sheet, as `box` lays it: the face's long side along the rectangle's,
+    # stretched over all of it when the face is larger than the metres it stands for.
+    _, (x0, y0, x1, y1), (long_m, short_m) = sheet
+    a, b = (max(pu) - min(pu)) or 1e-6, (max(pv) - min(pv)) or 1e-6
+    w, h = x1 - x0, y1 - y0
+    fl, fs = min(1.0, max(a, b) / long_m), min(1.0, min(a, b) / short_m)
+    out = []
+    for qu, qv in zip(pu, pv):
+        s, t = (qu - min(pu)) / a, (max(pv) - qv) / b
+        along, cross = (s, t) if a >= b else (t, s)
+        out.append((x0 + along * fl * w, y0 + cross * fs * h) if w >= h else (x0 + cross * fs * w, y0 + along * fl * h))
+    return out
+
+
+def faces(polys, sheet, away=None, **kw):
+    """Flat faces of one sheet, each a list of corners in the game's axes; with `away`, a
+    point each face's front is turned from (its corners reversed if they run the other way)."""
+    verts, fs, uvs = [], [], []
+    for pts in polys:
+        n = _normal(pts)
+        if away is not None:
+            mid = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+            if _dot(n, [mid[k] - away[k] for k in range(3)]) < 0:
+                pts, n = pts[::-1], tuple(-c for c in n)
+        fs.append(tuple(range(len(verts), len(verts) + len(pts))))
+        verts += [_b(p) for p in pts]
+        uvs.append(_uv(pts, sheet, n))
+    return dict(verts=verts, faces=fs, uvs=uvs, tex=sheet[0], **kw)
+
+
+def _banded(quad, width):
+    """A quad (a0, a1, b1, b0: a0..a1 across, a0..b0 along) cut across into bands no wider
+    than `width`, so that a band of a trim sheet covers each."""
+    a0, a1, b1, b0 = quad
+    n = max(1, math.ceil(math.dist(a0, a1) / width - 1e-6))
+    lerp = (lambda p, q, t: tuple(p[k] + (q[k] - p[k]) * t for k in range(3)))
+    return [[lerp(a0, a1, i / n), lerp(a0, a1, (i + 1) / n), lerp(b0, b1, (i + 1) / n), lerp(b0, b1, i / n)]
+            for i in range(n)]
+
+
+BOX_SIDES = ('-z', '+z', '+x', '+y', '-x', '-y')
+
+
+def blk(lo, hi, sheet, skip=(), **kw):
+    """An axis-aligned block in the game's axes, the faces `skip` names left out (a block on a
+    wall has no back)."""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    sides = {'-z': [(x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)],
+             '+z': [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
+             '+x': [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)],
+             '-x': [(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)],
+             '+y': [(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)],
+             '-y': [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)]}
+    return faces([sides[k] for k in BOX_SIDES if k not in skip], sheet, **kw)
+
+
+def gbeam(a, b, w, sheet, d=None, **kw):
+    """`beam` between two points of the game's axes."""
+    return beam(_b(a), _b(b), w, sheet, d=d, **kw)
+
+
+# A wall's own frame: s along it to the right of one who faces it from outside, d out of it,
+# z up; `half` is the wall's distance from the middle.
+BACK = {'+y': '-y', '-y': '+y', '+x': '-x', '-x': '+x'}
+
+
+def wpt(side, half, s, d, z):
+    return {'+y': (-s, half + d, z), '-y': (s, -half - d, z), '+x': (half + d, s, z), '-x': (-half - d, -s, z)}[side]
+
+
+def wquad(side, half, s0, s1, z0, z1, sheet, d=0.0, **kw):
+    """A face on a wall from s0 to s1 and z0 to z1, d out of it (cut into bands for a trim)."""
+    q = [wpt(side, half, s0, d, z0), wpt(side, half, s1, d, z0), wpt(side, half, s1, d, z1), wpt(side, half, s0, d, z1)]
+    return faces(_banded(q, sheet[4]) if len(sheet) == 5 else [q], sheet, **kw)
+
+
+def wblk(side, half, s0, s1, d0, d1, z0, z1, sheet, **kw):
+    """A block standing out of a wall, from d0 to d1 off it; its back left out."""
+    a, b = wpt(side, half, s0, d0, z0), wpt(side, half, s1, d1, z1)
+    return blk(tuple(map(min, a, b)), tuple(map(max, a, b)), sheet, skip=(BACK[side],) + tuple(kw.pop('skip', ())), **kw)
+
+
+def window(side, half, s, z, w, h, frame=WOOD_DARK, shutters=None, sill=STONE, bars=False):
+    """A window on a wall, its foot z: a frame standing out of the wall, the glass in it, a
+    cross of glazing bars (or upright bars for a byre's opening), a stone sill, and shutters
+    folded back against the wall either side when `shutters` is a tint."""
+    f = 0.08
+    p = [wblk(side, half, s - w / 2 - f, s + w / 2 + f, 0.0, 0.07, z - f, z + h + f, frame),
+         wquad(side, half, s - w / 2, s + w / 2, z, z + h, WHITE, d=0.075, tint=GAP if bars else GLASS)]
+    if bars:
+        for k in range(1, 4):
+            x = s - w / 2 + w * k / 4
+            p.append(wblk(side, half, x - 0.025, x + 0.025, 0.075, 0.1, z, z + h, frame))
+    else:
+        p.append(wblk(side, half, s - 0.025, s + 0.025, 0.075, 0.1, z, z + h, frame))
+        p.append(wblk(side, half, s - w / 2, s + w / 2, 0.075, 0.1, z + h * 0.58 - 0.025, z + h * 0.58 + 0.025, frame))
+    if sill:
+        p.append(wblk(side, half, s - w / 2 - f - 0.06, s + w / 2 + f + 0.06, 0.0, 0.15, z - f - 0.07, z - f, sill))
+    if shutters:
+        # Painted boards: a flat paint, a ledge across each.
+        for k in (-1, 1):
+            x0 = s + k * (w / 2 + f)
+            x1 = x0 + k * w / 2
+            p.append(wblk(side, half, min(x0, x1), max(x0, x1), 0.0, 0.04, z, z + h, WHITE, tint=shutters))
+            for zz in (0.18, h - 0.26):
+                p.append(wblk(side, half, min(x0, x1) + 0.03, max(x0, x1) - 0.03, 0.04, 0.06, z + zz, z + zz + 0.08, WHITE,
+                              tint=tuple(c * 0.7 for c in shutters)))
+    return p
+
+
+def door(side, half, s, z, w, h, frame=WOOD_DARK, leaf=WOOD, tint=(0.62, 0.5, 0.42), step=STONE, split=False):
+    """A door: two jambs and a lintel standing out of the wall, a leaf of four planks set back
+    between them with two iron straps (a stable door: an upper and a lower leaf), a step."""
+    f = 0.12
+    p = [wblk(side, half, s - w / 2 - f, s - w / 2, 0.0, 0.1, z, z + h, frame),
+         wblk(side, half, s + w / 2, s + w / 2 + f, 0.0, 0.1, z, z + h, frame),
+         wblk(side, half, s - w / 2 - f, s + w / 2 + f, 0.0, 0.11, z + h, z + h + 0.16, frame)]
+    shades = (1.0, 0.9, 0.96, 0.86, 1.0, 0.92)
+    n = max(3, round(w / 0.3))
+    for k in range(n):
+        x0 = s - w / 2 + w * k / n
+        p.append(wblk(side, half, x0, x0 + w / n, 0.0, 0.05, z, z + h, leaf, tint=tuple(c * shades[k % 6] for c in tint)))
+    for zz in ((0.35, h * 0.47, h * 0.53, h - 0.45) if split else (0.4, h - 0.45)):
+        p.append(wblk(side, half, s - w / 2 + 0.05, s + w / 2 - 0.05, 0.05, 0.07, z + zz, z + zz + 0.07, IRON, tint=IRON_DARK))
+    if split:
+        p.append(wblk(side, half, s - w / 2, s + w / 2, 0.05, 0.12, z + h * 0.49, z + h * 0.53, frame))
+    if step:
+        p.append(wblk(side, half, s - w / 2 - 0.2, s + w / 2 + 0.2, 0.0, 0.42, z - 0.35, z + 0.12, step))
+    return p
+
+
+def _straw(quads, sheet, **kw):
+    """Thatch: quads (a foot's two corners, then the head's: a0, a1, b1, b0), each showing the
+    straw band from its foot to its head (the strokes up the slope), facing up."""
+    _, y0, y1, _, _ = sheet
+    verts, fs, uvs = [], [], []
+    for q in quads:
+        uv = [(0.95, y0), (0.95, y1), (0.35, y1), (0.35, y0)]
+        if _normal(q)[2] < 0:
+            q, uv = q[::-1], uv[::-1]
+        fs.append(tuple(range(len(verts), len(verts) + 4)))
+        verts += [_b(c) for c in q]
+        uvs.append(uv)
+    return dict(verts=verts, faces=fs, uvs=uvs, tex=sheet[0], **kw)
+
+
+def _pitch(hw, rise, t):
+    """The slope k of a roof slab of thickness t whose underside rests on wall plates `hw` out
+    from the ridge's line and whose top reaches `rise` over the plates at the ridge."""
+    k = rise / hw
+    for _ in range(30):
+        k = (rise - t * math.sqrt(1.0 + k * k)) / hw
+    return k
+
+
+def gable_roof(L, hw, ze, zr, roof, t, o, v, cap=None):
+    """A pitched roof along X over walls `hw` out from the ridge's line: two slabs (their tops
+    of tiles or straw, their eaves' edge, the overhangs' undersides and the verges' edges),
+    a ridge cap. The underside inside the walls is not made (nobody sees it); the gables'
+    walls close it. Returns the parts and the underside's height at y = 0."""
+    k = _pitch(hw, zr - ze, t)
+    th = t * math.sqrt(1.0 + k * k)
+    ye, x0, x1 = hw + o, -L / 2 - v, L / 2 + v
+    zu = (lambda y: ze + (hw - abs(y)) * k)
+    zt = (lambda y: zu(y) + th)
+    sheet, kw = roof
+    straw = len(sheet) == 5
+    edge, ekw = (sheet, kw) if straw else (WOOD_DARK, {})
+    # Thatch is laid in two courses, the upper's foot standing `lip` proud of the lower; its
+    # straw runs up each course from its foot (the band's clean part, its binding left out),
+    # and each band down the slope is a shade of its own, so that the roof reads as straw in
+    # bundles and not as boards (a course every 0.8 m read as boards).
+    n = 2 if straw else 1
+    lip = 0.07 if straw else 0.0
+    ys = [ye, ye * 0.45, 0.0] if straw else [ye, 0.0]
+    p = []
+    for s in (1, -1):
+        if straw:
+            for i in range(n):
+                foot, head = ys[i], ys[i + 1]
+                quad = [(x0, s * foot, zt(foot) + lip), (x1, s * foot, zt(foot) + lip), (x1, s * head, zt(head)),
+                        (x0, s * head, zt(head))]
+                for j, band in enumerate(_banded(quad, sheet[4])):
+                    tone = STRAW_TONES[(7 * j + 3 * i + (s > 0)) % len(STRAW_TONES)]
+                    p.append(_straw([band], sheet, **dict(kw, tint=tuple(c * tone for c in kw['tint']))))
+                if i:
+                    p.append(faces(_banded([(x0, s * foot, zt(foot)), (x1, s * foot, zt(foot)), (x1, s * foot, zt(foot) + lip),
+                                            (x0, s * foot, zt(foot) + lip)], 0.7), edge, away=(0, 0, ze), **ekw))
+        else:
+            top = [(x0, s * ye, zt(ye)), (x1, s * ye, zt(ye)), (x1, 0.0, zr), (x0, 0.0, zr)]
+            p.append(faces([top], sheet, away=(0, 0, -100), **kw))
+        p.append(faces(_banded([(x0, s * ye, zu(ye)), (x1, s * ye, zu(ye)), (x1, s * ye, zt(ye) + lip),
+                                (x0, s * ye, zt(ye) + lip)], 0.7), edge, away=(0, 0, ze), **ekw))
+        under = [[(x0, s * hw, ze), (x1, s * hw, ze), (x1, s * ye, zu(ye)), (x0, s * ye, zu(ye))]]
+        for e in (-1, 1):
+            xa, xb = e * L / 2, e * (L / 2 + v)
+            under.append([(xa, 0.0, zu(0)), (xb, 0.0, zu(0)), (xb, s * hw, ze), (xa, s * hw, ze)])
+            p.append(faces([[(xb, s * ys[i + 1], zu(ys[i + 1])), (xb, s * ys[i], zu(ys[i])), (xb, s * ys[i], zt(ys[i]) + lip),
+                             (xb, s * ys[i + 1], zt(ys[i + 1]))] for i in range(n)], edge, away=(0, 0, zr - 2), **ekw))
+        p.append(faces(under, WOOD_DARK, away=(0, 0, zr + 100), tint=(0.75, 0.72, 0.7)))
+    if cap:
+        # A cap along the ridge: two slanted faces meeting over it, closed at the ends.
+        c, h, csheet, ckw = cap
+        a, b = zr - c * k + 0.02, zr + h
+        for s in (1, -1):
+            q = [(x0 - 0.05, s * c, a), (x1 + 0.05, s * c, a), (x1 + 0.05, 0.0, b), (x0 - 0.05, 0.0, b)]
+            p.append(faces(_banded(q, csheet[4]) if len(csheet) == 5 else [q], csheet, away=(0, 0, zr - 1), **ckw))
+        p.append(faces([[(e * (x1 + 0.05), -c, a), (e * (x1 + 0.05), c, a), (e * (x1 + 0.05), 0.0, b)] for e in (-1, 1)],
+                       csheet, away=(0, 0, zr - 1), **ckw))
+    return p, zu(0)
+
+
+def house(L, W, plinth, eaves, ridge, walls, roof, upper=None, split=None, jetty=0.0, base=0.5, slab=0.2,
+          overhang=0.45, verge=0.3, cap=None, openings=(), chimneys=(), frame=None):
+    """A building of one or two storeys under a pitched roof along X, L by W at its walls, its
+    floor `plinth` over the origin, its eaves and ridge `eaves` and `ridge` over the floor.
+    `walls` is the sheet and grade of its walls (the lower storey's, to `split` over the floor,
+    when `upper` is given: the upper storey's, standing `jetty` out over the long sides);
+    plastered walls stand on a course of field stone `base` over the floor, down to the
+    plinth's foot. `openings` are windows and doors (side, kind, along, foot, width, height,
+    options); `chimneys` (x, y, w, d, top over the floor) rise through the roof; `frame` (a
+    tint) puts the upper storey's timbers on it: posts, rails and braces."""
+    P, E, R = plinth, plinth + eaves, plinth + ridge
+    Z = P + split if upper else E
+    hw = W / 2 + (jetty if upper else 0.0)
+    p = []
+    lower_sheet, lower_kw = walls
+    stone_lower = lower_sheet is FIELDSTONE or lower_sheet is DRESSED
+
+    def storey(z0, z1, sheet, kw, wy):
+        for side, half, span in (('+y', wy, L / 2), ('-y', wy, L / 2), ('+x', L / 2, wy), ('-x', L / 2, wy)):
+            p.append(wquad(side, half, -span, span, z0, z1, sheet, **kw))
+
+    if stone_lower:
+        storey(0.0, Z, lower_sheet, lower_kw, W / 2)
+    else:
+        storey(P + base, Z, lower_sheet, lower_kw, W / 2)
+        # The course of field stone, a hand proud of the wall, and its top.
+        storey(0.0, P + base, FIELDSTONE, {}, W / 2 + 0.04)
+        q = 0.04
+        p.append(faces([[(-L / 2 - q, -W / 2 - q, P + base), (L / 2 + q, -W / 2 - q, P + base), (L / 2, -W / 2, P + base),
+                         (-L / 2, -W / 2, P + base)],
+                        [(L / 2 + q, W / 2 + q, P + base), (-L / 2 - q, W / 2 + q, P + base), (-L / 2, W / 2, P + base),
+                         (L / 2, W / 2, P + base)],
+                        [(L / 2 + q, -W / 2 - q, P + base), (L / 2 + q, W / 2 + q, P + base), (L / 2, W / 2, P + base),
+                         (L / 2, -W / 2, P + base)],
+                        [(-L / 2 - q, W / 2 + q, P + base), (-L / 2 - q, -W / 2 - q, P + base), (-L / 2, -W / 2, P + base),
+                         (-L / 2, W / 2, P + base)]], STONE, away=(0, 0, -100)))
+    up_sheet, up_kw = upper if upper else walls
+    if upper:
+        storey(Z, E, up_sheet, up_kw, hw)
+        if jetty:
+            # The jetty: the upper storey's floor standing out over the long sides on joists.
+            for s in (1, -1):
+                p.append(faces([[(-L / 2, s * W / 2, Z), (L / 2, s * W / 2, Z), (L / 2, s * hw, Z), (-L / 2, s * hw, Z)]],
+                               WOOD_DARK, away=(0, 0, Z + 10), tint=(0.8, 0.78, 0.76)))
+                n = int(L / 0.6)
+                for i in range(n + 1):
+                    x = -L / 2 + 0.15 + (L - 0.3) * i / n
+                    p.append(blk((x - 0.07, min(s * W / 2, s * hw), Z - 0.18), (x + 0.07, max(s * W / 2, s * hw), Z), WOOD_DARK,
+                                 skip=('+z', '+y' if s < 0 else '-y')))
+    roof_parts, zu0 = gable_roof(L, hw, E, R, roof, slab, overhang, verge, cap)
+    p += roof_parts
+    # The gables, up to the roof's underside.
+    p.append(faces([[(e * L / 2, -e * hw, E), (e * L / 2, e * hw, E), (e * L / 2, 0.0, zu0)] for e in (1, -1)]
+                   if len(up_sheet) != 5 else
+                   [band for e in (1, -1) for band in _gable_bands(e * L / 2, hw, E, zu0, up_sheet[4])],
+                   up_sheet, away=(0, 0, E), **up_kw))
+    if frame:
+        p += timbers(L, hw, Z, E, zu0, frame, [o[:3] + (P + o[3],) + o[4:] for o in openings])
+    for c in chimneys:
+        x, y, w, d, top = c
+        p.append(blk((x - w / 2, y - d / 2, E - 0.5), (x + w / 2, y + d / 2, P + top - 0.15), FIELDSTONE, skip=('-z',)))
+        p.append(blk((x - w / 2 - 0.08, y - d / 2 - 0.08, P + top - 0.15), (x + w / 2 + 0.08, y + d / 2 + 0.08, P + top), STONE))
+        p.append(faces([[(x - w / 2 + 0.1, y - d / 2 + 0.1, P + top + 0.005), (x + w / 2 - 0.1, y - d / 2 + 0.1, P + top + 0.005),
+                         (x + w / 2 - 0.1, y + d / 2 - 0.1, P + top + 0.005), (x - w / 2 + 0.1, y + d / 2 - 0.1, P + top + 0.005)]],
+                       WHITE, away=(0, 0, -100), tint=SOOT))
+    for o in openings:
+        side, kind, s, z, w, h = o[:6]
+        opt = o[6] if len(o) > 6 else {}
+        half = (hw if P + z >= Z else W / 2) if side in ('+y', '-y') else L / 2
+        if kind == 'door':
+            p += door(side, half, s, P + z, w, h, **opt)
+        else:
+            p += window(side, half, s, P + z, w, h, **opt)
+    return p
+
+
+def _gable_bands(x, hw, ze, zu0, width):
+    """A gable's triangle cut into upright bands no wider than `width`, meeting at its peak."""
+    n = max(1, math.ceil(hw / width - 1e-6))
+    zt = (lambda y: ze + (zu0 - ze) * (1.0 - abs(y) / hw))
+    out = []
+    for i in range(n):
+        for s in (1, -1):
+            ya, yb = s * hw * i / n, s * hw * (i + 1) / n
+            out.append([(x, ya, ze), (x, yb, ze), (x, yb, zt(yb)), (x, ya, zt(ya))])
+    return out
+
+
+def timbers(L, hw, z0, z1, zu0, tint, openings):
+    """A timber frame on an upper storey's plaster: a sill beam and a wall plate, posts at the
+    corners, beside the windows and between, a rail at the windows' feet, braces from the
+    corner posts; on each gable a king post and two struts. Every timber stands 5 cm proud.
+    `openings` give their feet as heights over the origin here."""
+    p, d, t = [], 0.05, 0.13
+    wood = dict(tint=tint)
+    for side, half, span in (('+y', hw, L / 2), ('-y', hw, L / 2), ('+x', L / 2, hw), ('-x', L / 2, hw)):
+        p.append(wblk(side, half, -span, span, 0.0, d, z0, z0 + 0.2, WOOD_DARK, **wood))
+        p.append(wblk(side, half, -span, span, 0.0, d, z1 - 0.18, z1, WOOD_DARK, **wood))
+        wins = [o for o in openings if o[0] == side and o[1] == 'window' and o[3] >= z0]
+        posts = {-span + t / 2, span - t / 2}
+        for o in wins:
+            posts |= {o[2] - o[4] / 2 - 0.08 - t / 2, o[2] + o[4] / 2 + 0.08 + t / 2}
+        # Posts between, no more than 1.4 m apart, where no window is.
+        edges = sorted(posts)
+        for a, b in zip(edges, edges[1:]):
+            gap = b - a
+            inside = any(a > o[2] - o[4] / 2 - 0.3 and b < o[2] + o[4] / 2 + 0.3 for o in wins)
+            if gap > 1.6 and not inside:
+                n = math.ceil(gap / 1.4)
+                posts |= {a + gap * k / n for k in range(1, n)}
+        for x in sorted(posts):
+            p.append(wblk(side, half, x - t / 2, x + t / 2, 0.0, d, z0 + 0.2, z1 - 0.18, WOOD_DARK, **wood))
+        rail = (z0 + z1) / 2 if not wins else min(o[3] for o in wins) - 0.25
+        p.append(wblk(side, half, -span, span, 0.0, d * 0.8, rail - 0.07, rail + 0.07, WOOD_DARK, **wood))
+        for e in (-1, 1):
+            # A brace from the corner post's foot up to the plate, a metre and a half in.
+            a = wpt(side, half, e * (span - t), d / 2, z0 + 0.2)
+            b = wpt(side, half, e * (span - 1.5), d / 2, z1 - 0.18)
+            if not any(abs(o[2] - e * (span - 0.8)) < o[4] / 2 + 0.9 for o in wins):
+                p.append(gbeam(a, b, 0.12, WOOD_DARK, d=d, **wood))
+    for e in (1, -1):
+        side = '+x' if e > 0 else '-x'
+        p.append(wblk(side, L / 2, -t / 2, t / 2, 0.0, d, z1, zu0 - 0.1, WOOD_DARK, **wood))
+        for s in (1, -1):
+            a = wpt(side, L / 2, s * hw * 0.62, d / 2, z1)
+            b = wpt(side, L / 2, s * 0.1, d / 2, z1 + (zu0 - z1) * 0.7)
+            p.append(gbeam(a, b, 0.12, WOOD_DARK, d=d, **wood))
+    return p
+
+
+def boarded(L, W, z0, z1, battens=0.9):
+    """Battens over the joints of a boarded wall's bands, every `battens` metres along each
+    side (a board wall of one band a face reads as one plank)."""
+    p = []
+    for side, half, span in (('+y', W / 2, L / 2), ('-y', W / 2, L / 2), ('+x', L / 2, W / 2), ('-x', L / 2, W / 2)):
+        n = max(1, math.ceil(2 * span / battens - 1e-6))
+        for k in range(1, n):
+            x = -span + 2 * span * k / n
+            p.append(wblk(side, half, x - 0.05, x + 0.05, 0.0, 0.035, z0, z1, WOOD_DARK, skip=('-z', '+z')))
+    return p
+
+
+TILES_RED = (PANTILES, {})
+TILES_DARK = (PANTILES, dict(tint=(0.72, 0.6, 0.56), hsv=(0.5, 0.85, 0.95)))
+TILES_WARM = (PANTILES, dict(tint=(1.0, 0.92, 0.82)))
+THATCH = (STRAW_BAND, dict(tint=THATCH_TINT))
+TILE_CAP = (0.26, 0.17, PANTILES, dict(tint=(0.6, 0.5, 0.48)))
+THATCH_CAP = (0.5, 0.28, STRAW_BAND, dict(tint=(0.34, 0.3, 0.24)))
+
+
+def cottage():
+    """A cottage of the Green (W10 5.3): 10 by 7 m, two storeys of warm plaster on a course of
+    field stone, eaves at 5 m and ridge at 8 m, red clay tiles; the door in the middle of its
+    front between two windows, three windows over them, shutters of a sage green, a chimney
+    near the west gable."""
+    w = dict(shutters=SAGE)
+    o = [('+y', 'door', 0.0, 0.0, 1.1, 2.2),
+         ('+y', 'window', -2.8, 0.9, 0.9, 1.1, w), ('+y', 'window', 2.8, 0.9, 0.9, 1.1, w),
+         ('+y', 'window', -2.8, 3.3, 0.8, 1.0, w), ('+y', 'window', 0.0, 3.3, 0.8, 1.0, w),
+         ('+y', 'window', 2.8, 3.3, 0.8, 1.0, w),
+         ('-y', 'window', -2.4, 0.9, 0.9, 1.1, w), ('-y', 'window', 2.4, 0.9, 0.9, 1.1), ('-y', 'window', 0.0, 3.3, 0.8, 1.0, w),
+         ('+x', 'window', 0.0, 3.4, 0.7, 0.9), ('+x', 'window', 1.3, 0.9, 0.8, 1.0, w), ('-x', 'window', 0.0, 3.4, 0.7, 0.9)]
+    p = house(10.0, 7.0, 0.8, 5.0, 8.0, (PLASTER, {}), TILES_RED, cap=TILE_CAP, openings=o,
+              chimneys=[(-3.4, -0.7, 0.8, 0.7, 8.9)])
+    # A beam across the front and back at the upper floor, as the house's storeys are told.
+    for side in ('+y', '-y'):
+        p.append(wblk(side, 3.5, -5.0, 5.0, 0.0, 0.06, 0.8 + 2.85, 0.8 + 3.0, WOOD_DARK))
+    return p
+
+
+def cottage_b():
+    """The Green's second cottage, so that two side by side are not copies: the same box, its
+    ground storey of field stone to 2.7 m, an upper storey of pale plaster in a dark timber
+    frame standing a hand out over the long sides (the door off the middle under it), darker
+    tiles, shutters of a dull red, a chimney near the east gable."""
+    w = dict(shutters=OXBLOOD)
+    o = [('+y', 'door', -2.6, 0.0, 1.1, 2.2), ('+y', 'window', 0.4, 0.9, 1.3, 1.1, w), ('+y', 'window', 3.0, 0.9, 0.8, 1.1, w),
+         ('+y', 'window', -2.6, 3.3, 0.8, 1.0), ('+y', 'window', 0.6, 3.3, 0.8, 1.0), ('+y', 'window', 3.0, 3.3, 0.8, 1.0),
+         ('-y', 'window', 1.8, 0.9, 0.9, 1.1, w), ('-y', 'window', -1.6, 3.3, 0.8, 1.0),
+         ('+x', 'window', -1.2, 0.9, 0.8, 1.0, w), ('-x', 'window', 0.0, 3.4, 0.7, 0.9)]
+    p = house(10.0, 7.0, 0.8, 5.0, 8.0, (FIELDSTONE, {}), TILES_DARK, upper=(PLASTER, dict(hsv=(0.5, 0.75, 1.08))),
+              split=2.7, jetty=0.25, cap=TILE_CAP, openings=o, chimneys=[(3.3, 0.6, 0.8, 0.7, 8.8)],
+              frame=(0.55, 0.5, 0.48))
+    return p
+
+
+def hood(side, half, s, z, w, out=0.75, rise=0.3, tiles=TILES_RED):
+    """A small roof of tiles over a door: a slab leaning out from the wall, its edges, two
+    brackets under it."""
+    sheet, kw = tiles
+    top = [wpt(side, half, s + w / 2, 0.0, z + rise), wpt(side, half, s - w / 2, 0.0, z + rise),
+           wpt(side, half, s - w / 2, out, z), wpt(side, half, s + w / 2, out, z)]
+    low = [(x, y, zz - 0.08) for x, y, zz in top]
+    p = [faces([top], sheet, away=wpt(side, half, s, -2.0, z - 2.0), **kw),
+         faces([low], WOOD_DARK, away=wpt(side, half, s, 2.0, z + 3.0)),
+         faces([[low[2], low[3], top[3], top[2]], [low[1], low[2], top[2], top[1]], [low[3], low[0], top[0], top[3]]],
+               WOOD_DARK, away=wpt(side, half, s, 0.0, z))]
+    for e in (-1, 1):
+        x = s + e * (w / 2 - 0.12)
+        p.append(gbeam(wpt(side, half, x, 0.03, z - 0.5), wpt(side, half, x, out - 0.12, z - 0.06), 0.08, WOOD_DARK))
+    return p
+
+
+def farmhouse():
+    """A farm's house (W10 5.5): 12 by 7 m, eaves 5.5 m and ridge 9 m, its ground storey of field
+    stone, its upper storey a timber frame over warm plaster standing out over the long sides,
+    red tiles, two chimneys; the door in the middle of the yard's side under a small roof."""
+    w = dict(shutters=BLUE)
+    o = [('+y', 'door', 0.0, 0.0, 1.2, 2.2), ('+y', 'window', -3.6, 0.9, 1.0, 1.2, w), ('+y', 'window', -1.8, 0.9, 0.9, 1.2, w),
+         ('+y', 'window', 2.0, 0.9, 1.0, 1.2, w), ('+y', 'window', 4.0, 0.9, 0.9, 1.2, w),
+         ('+y', 'window', -4.0, 3.7, 0.9, 1.1), ('+y', 'window', -1.4, 3.7, 0.9, 1.1), ('+y', 'window', 1.4, 3.7, 0.9, 1.1),
+         ('+y', 'window', 4.0, 3.7, 0.9, 1.1),
+         ('-y', 'window', -3.0, 0.9, 0.9, 1.2, w), ('-y', 'window', 2.6, 0.9, 0.9, 1.2, w), ('-y', 'window', -2.0, 3.7, 0.9, 1.1),
+         ('-y', 'window', 2.0, 3.7, 0.9, 1.1),
+         ('+x', 'window', 0.0, 3.8, 0.8, 1.0), ('+x', 'window', 0.0, 0.9, 0.9, 1.1, w), ('-x', 'window', 0.0, 3.8, 0.8, 1.0)]
+    p = house(12.0, 7.0, 0.6, 5.5, 9.0, (FIELDSTONE, dict(tint=(1.02, 0.98, 0.92))), TILES_WARM, upper=(PLASTER, {}),
+              split=3.0, jetty=0.3, cap=TILE_CAP, openings=o,
+              chimneys=[(-4.6, 0.6, 0.9, 0.8, 9.9), (4.4, -0.7, 0.8, 0.7, 9.6)], frame=(0.5, 0.45, 0.42))
+    p += hood('+y', 3.5, 0.0, 0.6 + 2.4, 1.9, out=0.85, tiles=TILES_WARM)
+    return p
+
+
+def byre():
+    """A farm's byre or stable (W10 5.5): 10 by 6 m, eaves 3 m and ridge 5.5 m, field stone under
+    a thick thatch; a stable door of two leaves and a cart's wider door on the yard's side, small
+    barred openings, a loft door in the east gable."""
+    o = [('+y', 'door', -2.4, 0.0, 1.3, 2.1, dict(split=True)), ('+y', 'door', 2.2, 0.0, 2.2, 2.3, dict(step=None)),
+         ('+y', 'window', 0.0, 1.3, 0.7, 0.5, dict(bars=True, sill=None)),
+         ('-y', 'window', -2.5, 1.3, 0.7, 0.5, dict(bars=True, sill=None)), ('-y', 'window', 2.5, 1.3, 0.7, 0.5, dict(bars=True, sill=None)),
+         ('+x', 'door', 0.0, 3.0, 1.0, 1.2, dict(step=None)), ('-x', 'window', 0.0, 1.3, 0.7, 0.5, dict(bars=True, sill=None))]
+    return house(10.0, 6.0, 0.6, 3.0, 5.5, (FIELDSTONE, dict(tint=(1.04, 0.98, 0.9))), THATCH, slab=0.4, overhang=0.55,
+                 verge=0.3, cap=THATCH_CAP, openings=o)
+
+
+def barn():
+    """A farm's barn (W10 5.5): 18 by 9 m, eaves 6 m and ridge 9 m, upright boards of dark timber
+    with battens on a plinth of field stone, a thick thatch; great double doors in the middle of
+    the yard's side (a cart drives through), a smaller pair opposite, a door to the side and a
+    hay door high in each gable."""
+    P, plinth_top = 1.3, 1.3 + 0.8
+    p = house(18.0, 9.0, P, 6.0, 9.0, (BOARDS, dict(tint=(0.86, 0.8, 0.76))), THATCH, slab=0.42, overhang=0.6, verge=0.35,
+              cap=THATCH_CAP, base=0.8)
+    # The plinth: field stone to 0.8 m over the floor, under the boards (house() put plastered
+    # walls' stone course there; boards stand on it the same way).
+    p += boarded(18.0, 9.0, plinth_top, P + 6.0)
+    for side, s, w, h in (('+y', 0.0, 4.2, 4.6), ('-y', 0.0, 3.4, 4.0)):
+        p += double_door(side, 4.5, s, P, w, h)
+    p += door('+y', 4.5, 6.2, P + 0.0, 1.1, 2.2)
+    p += door('+y', 4.5, -6.2, P + 0.0, 1.1, 2.2)
+    for side in ('+x', '-x'):
+        p += door(side, 9.0, 0.0, P + 6.3, 1.4, 1.5, step=None)
+    return p
+
+
+def double_door(side, half, s, z, w, h):
+    """A barn's great door: a frame, two leaves of planks with ledges and a brace each, standing
+    shut over the opening."""
+    f = 0.18
+    p = [wblk(side, half, s - w / 2 - f, s - w / 2, 0.0, 0.12, z, z + h, WOOD_DARK),
+         wblk(side, half, s + w / 2, s + w / 2 + f, 0.0, 0.12, z, z + h, WOOD_DARK),
+         wblk(side, half, s - w / 2 - f, s + w / 2 + f, 0.0, 0.13, z + h, z + h + 0.25, WOOD_DARK)]
+    for e in (-1, 1):
+        a, b = (s - w / 2, s) if e < 0 else (s, s + w / 2)
+        p.append(wquad(side, half, a, b, z + 0.05, z + h, BOARDS, d=0.06, tint=(0.78, 0.66, 0.54)))
+        for zz in (0.5, h / 2, h - 0.6):
+            p.append(wblk(side, half, a + 0.08, b - 0.08, 0.06, 0.11, z + zz, z + zz + 0.16, WOOD_DARK))
+        p.append(gbeam(wpt(side, half, a + 0.15, 0.085, z + 0.6), wpt(side, half, b - 0.15, 0.085, z + h / 2), 0.13, WOOD_DARK,
+                       d=0.05))
+    return p
+
+
+def valley_houses(model):
+    """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
+    (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
+    each but the byre is over 8 m high and stored at half (placed at 2)."""
+    house_kw = dict(origin=(0.0, 0.0, 0.0), fill='near', triangles=3000, texture=512, hero=True, scale=0.5)
+    model('cottage', cottage(), **house_kw)
+    model('cottage_b', cottage_b(), **house_kw)
+    model('farmhouse', farmhouse(), **house_kw)
+    model('byre', byre(), origin=(0.0, 0.0, 0.0), fill='near')
+    model('barn', barn(), **house_kw)
 
 
 def sources_of(m):
