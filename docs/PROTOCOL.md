@@ -1750,8 +1750,8 @@ for what the dungeon's packages fill: the core carries the dungeon's messages as
   `gm-replay`'s `SNAPSHOT_CODEC` is 2: a replay of an older build is not read.
 - **`anim` 18, `KNEEL`, is sent** for a body a scene holds in that stance (v50 kept the number).
 - **The content pack has `scenes`** (`gm_core::scene::SceneDef`, SCENES.md 2), and the pack is on
-  the wire: six rows are about 6 KB of the `Content`, which was 11,198 bytes at 20 Hz before
-  them, of the 65,535 a message holds.
+  the wire: the six rows are 4,583 bytes of the `Content`, which is 15,782 bytes at 20 Hz with
+  them (15,940 at 64 Hz), of the 65,535 a message holds (measured with the pack of content 70).
 - **For the dungeon** (filled by its own packages; nothing sends or reads them yet):
   `FromClient::Use { fixture }` (`E` at a fixture, by its place among the map's `gm_fixture`s);
   `FromZone::Fixtures(Vec<FixtureNow>)` (all of them, to an arrival and when the dungeon is made
