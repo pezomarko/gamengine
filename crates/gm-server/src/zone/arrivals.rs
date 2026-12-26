@@ -128,7 +128,7 @@ impl Run {
         }
         // (Its party's reading is kept the same way, by `parties`.)
         self.parties.left(character, Instant::now());
-        self.director.human_left(&mut self.zone, old);
+        self.human_gone(old, None);
         self.zone.remove_player(old);
         if let Some(s) = self.sessions.remove(&old) {
             s.kick(w(W::SaidKickedTakenText), 4);
@@ -327,6 +327,7 @@ impl Run {
         // The states of the map's doors and chests (START.md 5, "Doors"), before the body's
         // first step: its prediction walks against the same walls as the zone's mover.
         self.tell_fixtures(id);
+        self.owes_again(id);
     }
 
     /// The squad (COMPANIONS.md 3.2): hired avatars first, then the zone's recruits for
@@ -458,7 +459,7 @@ impl Run {
             if self.director.engaged(id) {
                 self.left_fights.insert(character, id);
             }
-            self.director.human_left(&mut self.zone, id);
+            self.human_gone(id, None);
             self.zone.remove_player(id);
             if let Some(s) = self.sessions.remove(&id) {
                 s.kick(w(W::SaidKickedElsewhereText), 0);
@@ -601,7 +602,7 @@ impl Run {
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
         self.fell.remove(&id);
-        self.director.human_left(&mut self.zone, id);
+        self.human_gone(id, leaving_character);
         let body = self.zone.remove_player(id);
         if body.is_some() {
             depart(

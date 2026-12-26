@@ -53,6 +53,12 @@ assets/content/
   journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   scenes.toml                 the scenes (SCENES.md 2, 2026-12-26): a row a staged moment the zone plays:
                               its marks, its eye's stands, its timeline of beats; in the pack a zone sends
+  fixtures.toml               the kinds of fixture a map places (START.md 5, "Doors", 2026-12-26): a door or a
+                              chest; its models (`assets/fixtures/models.toml` has their sizes), its parts with
+                              their hinges, what of it is solid, how it moves into each state, the scene `E`
+                              starts in a state, the points a scene aims at; in the pack a zone sends
+  raid.toml                   a raid's numbers by map (START.md 5): which encounter ends it, the seconds until
+                              it closes and when that is said, how long an empty dungeon waits; in the pack
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
@@ -695,6 +701,12 @@ manifest in the tree); since 2026-12-24 every ability's `sound` names a set of `
 the table has the six verbs' sets, and every set's beats, fields, patches, places and numbers
 are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
 (`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
+
+`check` also holds the fixtures to what else names them (`gm-tools/src/kinds.rs`, 2026-12-26):
+every kind's body, parts and key are models of `assets/fixtures/models.toml`; a door's opening
+is the one its leaves were made for, and its leaves hang where the model's hinge is; every
+`gm_fixture` of a built map names a kind of the pack, a chest's `encounter` has posts on that
+map and its `opens` is a door of it; a raid's `ends` is an encounter of its map.
 
 ### 5.2 `build`
 
