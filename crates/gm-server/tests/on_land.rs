@@ -301,7 +301,11 @@ async fn on_land_a_client_is_sent_nobody_beyond_the_far_radius() {
     let land = gm_bot::Land::new(world.land().unwrap().clone());
     let cfg = gm_server::ZoneConfig {
         arrive_at: vec!["west".into(), "square".into()],
-        sky: gm_server::sky::OpenSky { k: 96, far: 3000.0 },
+        sky: gm_server::sky::OpenSky {
+            k: 96,
+            far: 3000.0,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let (bots, zone) = on_land(

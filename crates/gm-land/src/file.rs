@@ -35,6 +35,16 @@
 //!   model, an index of the land's models (u8), its origin in the land's frame (3 i32,
 //!   quarter units), its yaw in tenths of a degree (u16, under 3,600) and its scale in
 //!   thousandths (u16, not 0). What of it stops a body (a trunk) is a solid in `SOLD`.
+//! - `shel` (not needed: the drawing, since 2026-12-25): a wood's far canopy shell over the
+//!   tile's blocks of 64 m, the blocks the drawing's trees go by, so that a block's shell is
+//!   drawn exactly when the block's trees are not (docs/WORLD.md 16): a count (u32), then each
+//!   block's: its column and row within the tile (2 u8, from the south-west), its paint, an
+//!   index of the land's palette (u8), which of its 8 by 8 cells of 8 m the shell covers (u64,
+//!   row by row from the south-west, the lowest bit first), and its top at every corner of
+//!   those cells, 9 by 9 (81 i32, quarter units in the land's frame, row by row from the
+//!   south-west; a corner of no covered cell holds 0). Along the covered cells' outline the
+//!   shell has a skirt down to the ground less 1 m, which the drawing makes from the tile's
+//!   ground.
 
 use thiserror::Error;
 
@@ -73,6 +83,12 @@ pub const KINDS: [u8; 4] = *b"kind";
 pub const LOOKS: [u8; 4] = *b"look";
 /// The scenery placed by rule on the tile (not needed).
 pub const INSTANCES: [u8; 4] = *b"inst";
+/// The far canopy shells (not needed).
+pub const SHELLS: [u8; 4] = *b"shel";
+/// A shell's block: 64 m, of 8 by 8 cells of 8 m, and so 9 by 9 corners.
+pub const SHELL_BLOCK_U: u32 = 2048;
+pub const SHELL_CELLS: usize = 8;
+pub const SHELL_CORNERS: usize = (SHELL_CELLS + 1) * (SHELL_CELLS + 1);
 /// The bytes of one instance in `inst`.
 const INSTANCE_BYTES: usize = 17;
 /// miniz_oxide's level: a tile is written once and fetched many times.
@@ -140,6 +156,28 @@ pub enum FileError {
     Instance(usize),
     #[error("Section inst is cut short, or holds bytes after its last instance.")]
     InstancesCut,
+    #[error(
+        "Shell {0} of the tile is of a block outside the tile, or holds a top at other than \
+         its 81 corners."
+    )]
+    Shell(usize),
+    #[error("Section shel is cut short, or holds bytes after its last shell.")]
+    ShellsCut,
+}
+
+/// A wood's far canopy shell over one block of 64 m of a tile (`shel`, docs/WORLD.md 16).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Shell {
+    /// The block's column and row within the tile, from the south-west.
+    pub block: [u8; 2],
+    /// Its paint: an index of the land's palette.
+    pub paint: u8,
+    /// Which of the block's 8 by 8 cells of 8 m it covers, row by row from the south-west, the
+    /// lowest bit first.
+    pub cells: u64,
+    /// Its top at every corner of the block's cells, 9 by 9, row by row from the south-west,
+    /// in quarter units in the land's frame (0 at a corner of no covered cell).
+    pub top: Vec<i32>,
 }
 
 /// A model placed by rule (a tree of a wood): what the drawing needs of it. What of it stops
@@ -179,6 +217,8 @@ pub struct TileData {
     pub kinds: Vec<u8>,
     /// The scenery placed by rule whose origin stands on the tile (`Instance::on`).
     pub instances: Vec<Instance>,
+    /// The far canopy shells over the tile's blocks of 64 m.
+    pub shells: Vec<Shell>,
 }
 
 /// A solid's paints: indices of the land's palette.
@@ -249,6 +289,19 @@ pub fn write_with(tile: &Tile, data: &TileData) -> Result<Vec<u8>, FileError> {
         }
         section(&mut body, INSTANCES, &bytes);
     }
+    if !data.shells.is_empty() {
+        let mut bytes = Vec::with_capacity(4 + (11 + 4 * SHELL_CORNERS) * data.shells.len());
+        bytes.extend_from_slice(&(data.shells.len() as u32).to_le_bytes());
+        for s in &data.shells {
+            bytes.extend_from_slice(&s.block);
+            bytes.push(s.paint);
+            bytes.extend_from_slice(&s.cells.to_le_bytes());
+            for v in &s.top {
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        section(&mut body, SHELLS, &bytes);
+    }
     // What no reader would read is not written.
     let (said, most) = (
         u32::try_from(body.len()).unwrap_or(u32::MAX),
@@ -305,6 +358,14 @@ fn check_data(tile: &Tile, data: &TileData) -> Result<(), FileError> {
     {
         return Err(FileError::Instance(k));
     }
+    let blocks = tile.side() / SHELL_BLOCK_U;
+    if let Some(k) = data.shells.iter().position(|s| {
+        u32::from(s.block[0]) >= blocks
+            || u32::from(s.block[1]) >= blocks
+            || s.top.len() != SHELL_CORNERS
+    }) {
+        return Err(FileError::Shell(k));
+    }
     Ok(())
 }
 
@@ -350,6 +411,7 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     }
     let (mut heights, mut holes, mut skipped) = (None, None, Vec::new());
     let (mut solids, mut kinds, mut looks, mut instances) = (None, None, None, None);
+    let mut shells = None;
     let mut k = 0;
     while k < body.len() {
         let Some(head) = body.get(k..k + 8) else {
@@ -381,6 +443,7 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
             KINDS => &mut kinds,
             LOOKS => &mut looks,
             INSTANCES => &mut instances,
+            SHELLS => &mut shells,
             t if t[0].is_ascii_uppercase() => return Err(FileError::Needed(name(t))),
             t => {
                 skipped.push(t);
@@ -423,6 +486,9 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     }
     if let Some(bytes) = instances {
         data.instances = decode_instances(bytes)?;
+    }
+    if let Some(bytes) = shells {
+        data.shells = decode_shells(bytes)?;
     }
     check_data(&tile, &data)?;
     Ok(Read {
@@ -569,6 +635,29 @@ fn decode_instances(bytes: &[u8]) -> Result<Vec<Instance>, FileError> {
         .collect())
 }
 
+fn decode_shells(bytes: &[u8]) -> Result<Vec<Shell>, FileError> {
+    let one = 11 + 4 * SHELL_CORNERS;
+    let count = bytes
+        .get(..4)
+        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+        .ok_or(FileError::ShellsCut)?;
+    if count.checked_mul(one) != Some(bytes.len() - 4) {
+        return Err(FileError::ShellsCut);
+    }
+    Ok(bytes[4..]
+        .chunks(one)
+        .map(|c| Shell {
+            block: [c[0], c[1]],
+            paint: c[2],
+            cells: u64::from_le_bytes([c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10]]),
+            top: c[11..]
+                .chunks(4)
+                .map(|v| i32::from_le_bytes([v[0], v[1], v[2], v[3]]))
+                .collect(),
+        })
+        .collect())
+}
+
 fn section(body: &mut Vec<u8>, tag: [u8; 4], bytes: &[u8]) {
     body.extend_from_slice(&tag);
     body.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
@@ -672,6 +761,59 @@ mod tests {
     fn is_sentence(e: &FileError) -> bool {
         let s = e.to_string();
         s.starts_with(char::is_uppercase) && s.ends_with('.')
+    }
+
+    #[test]
+    fn a_tile_s_canopy_shells_are_read_back_and_an_older_reader_passes_them_over() {
+        // `shel` (docs/WORLD.md 16): shells over the tile's blocks of 64 m come back as they
+        // were written; a tile without shells writes the bytes it always did; a shell of a
+        // block outside the tile, or of other than 81 corners, is refused; and a tile whose
+        // shells this build did not know would be skipped by name (a tag in small letters).
+        let tile = hills([2, -3]);
+        let shell = |b: [u8; 2]| Shell {
+            block: b,
+            paint: 7,
+            cells: 0x00ff_00ff_00ff_00ff,
+            top: (0..SHELL_CORNERS as i32).map(|k| 4 * 200 + k).collect(),
+        };
+        let data = TileData {
+            shells: vec![shell([0, 0]), shell([3, 2])],
+            ..TileData::default()
+        };
+        let bytes = write_with(&tile, &data).unwrap();
+        let back = read(&bytes).unwrap();
+        assert_eq!(back.data.shells, data.shells);
+        assert!(back.skipped.is_empty());
+        assert_eq!(
+            write_with(&tile, &TileData::default()).unwrap(),
+            write(&tile),
+            "no shell, the same bytes"
+        );
+        for bad in [
+            shell([4, 0]),
+            Shell {
+                top: vec![0; 80],
+                ..shell([1, 1])
+            },
+        ] {
+            let e = write_with(
+                &tile,
+                &TileData {
+                    shells: vec![bad],
+                    ..TileData::default()
+                },
+            )
+            .unwrap_err();
+            assert_eq!(e, FileError::Shell(0));
+            assert!(is_sentence(&e), "{e}");
+        }
+        // A reader that knew no `shel` would pass over it: a small-letter section it does not
+        // know is skipped (the same rule, a tag of its own).
+        let other = sections(
+            &tile,
+            &[(HEIGHTS, heights_of(&tile)), (*b"shem", vec![1, 2, 3])],
+        );
+        assert_eq!(read(&other).unwrap().skipped, vec![*b"shem"]);
     }
 
     #[test]

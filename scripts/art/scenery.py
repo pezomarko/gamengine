@@ -567,23 +567,31 @@ def valley_growth(model):
         model(key + '_crown', [], crown=dict(tree=key, lumps=4, rings=2, n=4, cone=0.86, percentile=95, trunk=4,
                                              size=size, gain=gain),
               texture=64, origin=(0.0, 0.0, 0.0), ao=0.0, two_sided=False, island_margin=0.08)
+    # The broad trees' bark is welded before it is collapsed (2026-12-26, G2): the kit's bark
+    # is split at every hard edge (TwistedTree_1: 12,768 of its 17,202 edges open, 286
+    # welded), so a collapse to a quarter of it shrank each face alone and a trunk seen close
+    # was a tangle of dark shards (the land's views V05, V31, V32). The pine keeps nine tenths
+    # of its bark and was whole; it is left as it was.
+    broad = dict(weld=True)
     # The oaks: the kit's big twisted trees (16 to 17 m), their autumn red turned to a deep
     # summer green, half their cards (they fit no class with all), a hero's 3,000 triangles.
     # Scale 1 is 0.9 of the kit's: 15 m and 14.5 m.
     tw = ('Leaves_TwistedTree', 'Bark_TwistedTree')
     grown('oak', tree('sn:TwistedTree_1', *tw, (0.786, 0.83, 0.236), bark_tint=None, bark_hsv=None),
-          tw[0], 0.45, (0.926, 0.788), cards=0.5, triangles=3000, texture=512, hero=True)
+          tw[0], 0.45, (0.926, 0.788), cards=0.5, triangles=3000, texture=512, hero=True, **broad)
     grown('oak_b', tree('sn:TwistedTree_3', *tw, (0.775, 0.83, 0.264), bark_tint=None, bark_hsv=None),
-          tw[0], 0.45, (1.045, 0.772), cards=0.5, triangles=3000, texture=512, hero=True)
+          tw[0], 0.45, (1.045, 0.772), cards=0.5, triangles=3000, texture=512, hero=True, **broad)
     nt = ('Leaves_NormalTree', 'Bark_NormalTree')
     # The broadleaves among the oaks: 13 m and 11.5 m at scale 1 (1.4 and 1.5 of the kit's).
-    grown('broadleaf', tree('sn:CommonTree_4', *nt, (0.535, 0.81, 0.46)), nt[0], 0.7, (0.982, 0.716))
-    grown('broadleaf_b', tree('sn:CommonTree_2', *nt, (0.535, 0.83, 0.42)), nt[0], 0.75, (1.005, 0.816), cards=0.4)
+    grown('broadleaf', tree('sn:CommonTree_4', *nt, (0.535, 0.81, 0.46)), nt[0], 0.7, (0.982, 0.716), **broad)
+    grown('broadleaf_b', tree('sn:CommonTree_2', *nt, (0.535, 0.83, 0.42)), nt[0], 0.75, (1.005, 0.816), cards=0.4,
+          **broad)
     # The orchard's and the garden's fruit tree: 4.6 m at scale 1 (0.65 of the kit's).
-    grown('orchard_tree', tree('sn:CommonTree_5', *nt, (0.524, 0.84, 0.62)), nt[0], 0.325, (1.014, 0.793), cards=0.6)
+    grown('orchard_tree', tree('sn:CommonTree_5', *nt, (0.524, 0.84, 0.62)), nt[0], 0.325, (1.014, 0.793), cards=0.6,
+          **broad)
     # The stream's alder, paler and greyer than the woods so that the stream's line reads
     # from afar: 11.3 m at scale 1.
-    grown('alder', tree('sn:CommonTree_3', *nt, (0.513, 0.69, 0.85)), nt[0], 0.6, (1.02, 0.722), cards=0.5)
+    grown('alder', tree('sn:CommonTree_3', *nt, (0.513, 0.69, 0.85)), nt[0], 0.6, (1.02, 0.722), cards=0.5, **broad)
     # The slopes' third pine (with pine_a and pine_b, whose needles it keeps): 14.3 m, a
     # hero for its bark.
     grown('pine_c', tree('sn:Pine_4', 'Leaves_Pine', 'Bark_NormalTree', (0.5, 1.0, 1.0)), 'Leaves_Pine', 0.7,

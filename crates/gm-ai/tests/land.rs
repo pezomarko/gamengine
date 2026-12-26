@@ -43,6 +43,7 @@ fn chase(world: &LandWorld, side: u32, post: Vec3, start: Vec2, away: Vec2, leas
         world,
         ground: &ground,
         places: &places,
+        roads: None,
     };
     // A mind on land walks by the land's cost of an edge.
     let nav = TiledNav {

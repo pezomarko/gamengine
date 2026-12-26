@@ -2,8 +2,10 @@
 //! ground and the solids standing on it drawn under the eye's zone's sky and fog, and the
 //! world a body walks on. `--land DIR` in place of `--map`; a browser build holds none of it.
 //!
-//! - **What is read**: every tile whose square lies within the far plane of the start,
-//!   once, at the start (WORLD.md 8: loading by the eye's place is a package of its own).
+//! - **What is read**: every tile, once, at the start, for the world a body walks on;
+//!   those whose squares lie within the far plane of the start are meshed and drawn
+//!   (WORLD.md 8: loading by the eye's place is a package of its own). A zone's land is
+//!   meshed whole.
 //! - **The ground** is a mesh a tile, at four steps: every node, every second, fourth and
 //!   eighth, each step with vertices of its own (the mean paint of the cells a coarse cell
 //!   covers, the normals of the coarse surface) and an index buffer all tiles share. A step
@@ -63,8 +65,35 @@ const SKIRT_MARGIN: f32 = 8.0;
 /// How far a tree may reach past its tile's square and over its ground, units: the
 /// tallest model at the largest scale a file holds stands well within it.
 const TREE_REACH: f64 = 4096.0;
+/// The most cells a tile's side may have to be drawn: a step's corners and its skirts'
+/// are named by a u16 (`step_indices`), (n + 1)² + 4 (n + 1) of them, which 254 cells pass
+/// (review RV1, finding 6: they were taken to 255 and drawn wrong).
+const MAX_CELLS: u32 = 253;
 /// The paint of what has none: a tile without kinds, a solid without a look.
 const NO_PAINT: [u8; 3] = [150, 150, 150];
+/// How far inside a zone's line a body stands before it is in that zone for what the
+/// game says (`zone_said`), units: four metres.
+const ZONE_EDGE: f64 = 128.0;
+
+/// The zone a body at `(x, y)` is in for what the game says of it (WORLD.md 2.4: its name
+/// in a banner on entering, the corner's line): the key of the zone that holds the point,
+/// once the point is `ZONE_EDGE` units inside that zone's line. Nearer a line than that,
+/// or outside every zone, the body is where it `was`, if that is a zone of this land: a
+/// body that stands on a line or walks along it is in one zone, and a zone's name is
+/// said once on entering. With no zone to have been in, the one that holds the point;
+/// `None` outside every zone.
+pub fn zone_said<'a>(
+    zones: &'a [gm_land::regions::Zone],
+    x: f32,
+    y: f32,
+    was: &str,
+) -> Option<&'a str> {
+    let was = zones.iter().find(|z| z.key == was);
+    match gm_land::regions::zone_at(zones, x, y) {
+        Some(at) if at.distance >= ZONE_EDGE || was.is_none() => Some(&zones[at.zone].key),
+        _ => was.map(|z| z.key.as_str()),
+    }
+}
 
 /// The world's one sun and its dome as they light a face nothing shades (WORLD.md 8): what
 /// `light` bakes from the same keys on a piece (`_sunlight`, `_sunlight2`, `light` and their
@@ -236,6 +265,102 @@ fn blend(parts: &[(f64, &Air)]) -> Air {
     }
 }
 
+/// The air's sound of the zone `key` (SOUND.md 3), as the zone's air names it: the
+/// `gm_ambience` a map's worldspawn has (`wind`, `murmur,wind`). What is heard while a body
+/// stands in that zone; `None` where the zone names none, or is none of these.
+pub fn zone_ambience<'a>(zones: &'a [gm_land::regions::Zone], key: &str) -> Option<&'a str> {
+    let zone = zones.iter().find(|z| z.key == key)?;
+    let named = zone.air.iter().find(|(k, _)| k == "gm_ambience")?;
+    Some(named.1.as_str())
+}
+
+/// How long a body takes to dissolve in when the zone first sends it, and out when the
+/// zone lets it go, seconds.
+const DISSOLVE_SECS: f32 = 0.25;
+
+/// The other bodies of a zone on land at the edge of what the zone sends (WORLD.md 6 and
+/// 8). Under an open sky a client is sent the nearest bodies within a radius; one that
+/// comes into that or goes out of it would stand there, or be gone, from one frame to the
+/// next. Here each body has a share of itself that is drawn: it rises to the whole over
+/// `DISSOLVE_SECS` from the frame the body is first sent, and falls to nothing as fast
+/// once the body is sent no more, while what was last kept of it (`T`: its drawing, its
+/// way) is still handed back; a body sent again while it dissolves goes on from the share
+/// it has. What the zone sends is not changed: a body is not kept longer than its
+/// dissolve, and a pop becomes a dissolve, no more.
+#[derive(Clone, Debug)]
+pub struct Edge<T> {
+    stays: HashMap<u32, Stay<T>>,
+    frame: u64,
+}
+
+#[derive(Clone, Debug)]
+struct Stay<T> {
+    share: f32,
+    kept: T,
+    /// The frame it was last sent in, and the seconds since.
+    seen: u64,
+    gone_for: f32,
+}
+
+impl<T> Default for Edge<T> {
+    fn default() -> Edge<T> {
+        Edge {
+            stays: HashMap::new(),
+            frame: 0,
+        }
+    }
+}
+
+impl<T: Clone> Edge<T> {
+    /// A frame of the zone begins.
+    pub fn begin(&mut self) {
+        self.frame += 1;
+    }
+
+    /// Nobody is kept: the zone was left, or is not a land's.
+    pub fn clear(&mut self) {
+        self.stays.clear();
+    }
+
+    /// The body `key` is sent in this frame, `dt` seconds after the last: what is kept
+    /// of it, and the share of it that is drawn.
+    pub fn sent(&mut self, key: u32, kept: T, dt: f32) -> f32 {
+        let stay = self.stays.entry(key).or_insert_with(|| Stay {
+            share: 0.0,
+            kept: kept.clone(),
+            seen: 0,
+            gone_for: 0.0,
+        });
+        stay.share = (stay.share + dt / DISSOLVE_SECS).min(1.0);
+        stay.kept = kept;
+        stay.seen = self.frame;
+        stay.gone_for = 0.0;
+        stay.share
+    }
+
+    /// The bodies that were sent and are not in this frame: for each what was kept of
+    /// it, the seconds since it was last sent and the share of it still drawn. One whose
+    /// share has come to nothing is forgotten.
+    pub fn gone(&mut self, dt: f32) -> Vec<(u32, T, f32, f32)> {
+        let frame = self.frame;
+        let mut out = Vec::new();
+        self.stays.retain(|&key, stay| {
+            if stay.seen == frame {
+                return true;
+            }
+            stay.share -= dt / DISSOLVE_SECS;
+            stay.gone_for += dt;
+            if stay.share <= 0.0 {
+                return false;
+            }
+            out.push((key, stay.kept.clone(), stay.gone_for, stay.share));
+            true
+        });
+        out.sort_by_key(|g| g.0);
+        out
+    }
+}
+
 /// A corner of a tile's ground at one step (land.wgsl `GroundIn`): 12 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -331,6 +456,9 @@ pub struct Land {
     pub world: LandWorld,
     /// The land's hash, as a map's (WORLD.md 14).
     pub hash: u64,
+    /// How far it is drawn, units: the far plane of its frames (`Depth::land`). A land
+    /// opened about a start holds its tiles as far as this; one opened whole holds all.
+    pub far: f32,
     places: Vec<Entity>,
     pub airs: Airs,
     pub mesh: Option<Mesh>,
@@ -338,14 +466,21 @@ pub struct Land {
 }
 
 impl Land {
-    /// The land in `dir`, as far as `far` units about where the body starts: at `start`,
-    /// else at the land's first spawn.
+    /// The land in `dir`: its world whole, and its meshes as far as `far` units about
+    /// where the body starts: at `start`, else at the land's first spawn.
     pub fn open(dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
-        let began = web_time::Instant::now();
         let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
-        if land.manifest.side / land.manifest.spacing.max(1) > 255 {
+        Land::read(&land, dir, start, far)
+    }
+
+    /// The tiles of `land` (the directory `dir`, its manifest read) read and the world
+    /// made of them all; those whose squares come within `far` units of where the body
+    /// starts meshed.
+    fn read(land: &LandDir, dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
+        let began = web_time::Instant::now();
+        if land.manifest.side / land.manifest.spacing.max(1) > MAX_CELLS {
             return Err(format!(
-                "--land {}: a tile of {} cells a side cannot be drawn (255 at most).",
+                "--land {}: a tile of {} cells a side cannot be drawn ({MAX_CELLS} at most).",
                 dir.display(),
                 land.manifest.side / land.manifest.spacing.max(1)
             )
@@ -359,24 +494,21 @@ impl Land {
             Some([x, y, ..]) => [x, y],
             None => gm_bsp::player_start_in(&places).map_or([0.0; 2], |(at, _)| [at.x, at.y]),
         };
-        // Every tile whose square comes within the far plane of the start.
+        // Every tile is read, for the world a body walks on: where the land ends is the
+        // land's to say and not the far plane's (WORLD.md 4). The tiles that are drawn are
+        // those whose squares come within the far plane of the start.
         let side = land.manifest.side as f64;
-        let wanted: Vec<[i32; 2]> = land
-            .manifest
-            .tiles
-            .iter()
-            .map(|t| t.at)
-            .filter(|at| {
-                let gap = |a: usize| {
-                    let low = at[a] as f64 * side;
-                    (low - from[a] as f64)
-                        .max(from[a] as f64 - (low + side))
-                        .max(0.0)
-                };
-                gap(0).hypot(gap(1)) <= far as f64
-            })
-            .collect();
-        if wanted.is_empty() {
+        let within = |at: [i32; 2]| {
+            let gap = |a: usize| {
+                let low = at[a] as f64 * side;
+                (low - from[a] as f64)
+                    .max(from[a] as f64 - (low + side))
+                    .max(0.0)
+            };
+            gap(0).hypot(gap(1)) <= far as f64
+        };
+        let wanted: Vec<[i32; 2]> = land.manifest.tiles.iter().map(|t| t.at).collect();
+        if !wanted.iter().any(|&at| within(at)) {
             return Err(format!(
                 "--land {}: no tile of the land lies within {far} units of the start {from:?}",
                 dir.display()
@@ -392,7 +524,6 @@ impl Land {
                 let jobs: Vec<_> = wanted
                     .chunks(share)
                     .map(|chunk| {
-                        let land = &land;
                         scope.spawn(move || {
                             chunk
                                 .iter()
@@ -421,8 +552,16 @@ impl Land {
             .iter()
             .map(|p| (p.key.clone(), p.rgb))
             .collect();
+        // (Where all of the land is drawn nothing is copied.)
+        let drawn: Vec<(Tile, TileData)> = if tiles.iter().all(|(t, _)| within(t.at())) {
+            Vec::new()
+        } else {
+            let near = tiles.iter().filter(|(t, _)| within(t.at()));
+            near.cloned().collect()
+        };
+        let drawn = if drawn.is_empty() { &tiles } else { &drawn };
         let mut mesh = Mesh::build(
-            &tiles,
+            drawn,
             &palette,
             unseen,
             (&land.manifest.waters, &paints),
@@ -440,7 +579,7 @@ impl Land {
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("--land {}: {e}", dir.display()))?;
         let opened = Opened {
-            tiles: tiles.len(),
+            tiles: drawn.len(),
             tiles_of_land: land.manifest.tiles.len(),
             solids_drawn: mesh.solids_drawn(),
             water_triangles: mesh.tiles.iter().map(|t| t.water_triangles).sum(),
@@ -458,13 +597,17 @@ impl Land {
             waters: land.manifest.waters.clone(),
             places: places.clone(),
         })
-        .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        .map_err(|e| format!("--land {}: {e}", dir.display()))?
+        // The world is told the tiles the land lists (WORLD.md 4): it holds them all
+        // today, and a world that one day holds fewer stops a body at the side of a tile
+        // that has not come, as at a wall, where it would walk off the land's end.
+        .with_listed(land.manifest.tiles.iter().map(|t| t.at));
         let opened = Opened {
             world_ms: making.elapsed().as_secs_f32() * 1000.0,
             ..opened
         };
         log::info!(
-            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
+            "land {}: {} of {} tiles within {far} units of the start are drawn (the world a body walks on holds them all), {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
             dir.display(),
             opened.tiles,
             opened.tiles_of_land,
@@ -481,6 +624,7 @@ impl Land {
             airs: Airs::of(world.zones()),
             world,
             hash: land.hash,
+            far,
             places,
             mesh: Some(mesh),
             opened,
@@ -494,6 +638,53 @@ impl Land {
         let far = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
         Depth::land(far);
         let mut land = Land::open(dir, opts.start, Depth::of_world().far())?;
+        land.dress(opts);
+        Ok(land)
+    }
+
+    /// Where the land a zone names is, if this machine has one of that name: the
+    /// directory `<lands>/<name>`, found as a map's file is found under the maps'
+    /// directory (WORLD.md 8).
+    pub fn named(lands: &Path, name: &str) -> Option<std::path::PathBuf> {
+        let dir = lands.join(name);
+        dir.join(gm_land::land::MANIFEST).is_file().then_some(dir)
+    }
+
+    /// The land a zone runs on, whole (WORLD.md 5 and 8): every tile read and meshed,
+    /// wherever the zone puts the body, and drawn as far as the adapter draws a land
+    /// (`--land-far` in its place). `hash` is the zone's, from its `Welcome`: a directory
+    /// whose land is another is refused, with a sentence that names both, before a tile
+    /// is read. The world's depth is not touched here: the frame that takes the land
+    /// says it (`App::switch_land`).
+    pub fn open_whole(
+        dir: &Path,
+        hash: u64,
+        opts: &crate::Options,
+        cpu: bool,
+    ) -> Result<Land, Error> {
+        let found =
+            LandDir::open(dir).map_err(|e| format!("the land in {}: {e}", dir.display()))?;
+        if found.hash != hash {
+            return Err(format!(
+                "the zone's land has the hash {hash:016x} and the land in {} has {:016x}: another build of the land",
+                dir.display(),
+                found.hash
+            )
+            .into());
+        }
+        let mut land = Land::read(&found, dir, None, f32::INFINITY)?;
+        land.far = opts
+            .land_far
+            .unwrap_or(if cpu { FAR_CPU } else { FAR })
+            .max(crate::render::NEAR * 2.0);
+        land.dress(opts);
+        Ok(land)
+    }
+
+    /// What the command line says of how a land is drawn: where its trees' models are,
+    /// and their bands.
+    fn dress(&mut self, opts: &crate::Options) {
+        let land = self;
         if let Some(mesh) = &mut land.mesh {
             // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
             // draws none of them, as it draws no prop.
@@ -509,7 +700,6 @@ impl Land {
                 heights,
             });
         }
-        Ok(land)
     }
 
     /// What a run on the land says of it at its end: what was opened, and what the last
@@ -636,6 +826,16 @@ impl Land {
     /// neither falls nor walks.
     pub fn free_start(&self, at: Vec3) -> Vec3 {
         use gm_core::trace::{CollisionWorld, Contents, Hull};
+        // A start under the ground (a height read off a plan, a guess) is brought up to
+        // the ground first, whatever its depth: lifted by quarter units alone, one more
+        // than 64 units under stayed in the ground for good.
+        let standing = Hull::Player.mins().z.abs();
+        let at = match self.world.ground_at(at.x, at.y) {
+            Some(ground) if at.z < ground.height + standing => {
+                Vec3::new(at.x, at.y, ground.height + standing)
+            }
+            _ => at,
+        };
         (0..256)
             .map(|k| at + Vec3::Z * (k as f32 * 0.25))
             .find(|&p| self.world.point_contents(Hull::Player, p) != Contents::Solid)
@@ -1331,6 +1531,15 @@ fn piece_view(view_proj: Mat4, place: &PiecePlace, far: f32, density: f32) -> Op
     Some((own.as_mat4(), density as f32))
 }
 
+/// How many indices a tile's ground is drawn with at `step`: its own list's where it has
+/// holes (`own`), else the steps' shared list's. None where every cell of that step is a
+/// hole: the tile's ground is not drawn there, for an empty list cannot be bound (review
+/// RV1, finding 2: wgpu panics, "buffer slice can not be empty").
+fn ground_indices(own: Option<&[u32; STEPS]>, shared: &[u32; STEPS], step: usize) -> Option<u32> {
+    let count = own.map_or(shared[step], |own| own[step]);
+    (count > 0).then_some(count)
+}
+
 /// The step a tile's ground is drawn at, `distance` units from the eye: the first whose
 /// cells cover `cell_pixels` pixels there, `pixels` being those a unit covers one unit off.
 fn step_at(distance: f64, spacing: f64, pixels: f64, cell_pixels: f64) -> usize {
@@ -1661,6 +1870,7 @@ impl Drawn {
         if let Some(trees) = &mut self.trees {
             trees.begin();
         }
+        let shared = self.steps.each_ref().map(|s| s.1);
         for (k, tile) in self.tiles.iter().enumerate() {
             let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
             let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
@@ -1673,13 +1883,13 @@ impl Drawn {
                     pixels,
                     self.cell_pixels as f64,
                 );
-                self.ground_draws.push((k as u32, step as u8));
-                seen.tiles += 1;
-                seen.by_step[step] += 1;
-                seen.triangles += match &tile.holed {
-                    Some(own) => own[step].1,
-                    None => self.steps[step].1,
-                } / 3;
+                let own = tile.holed.as_ref().map(|own| own.each_ref().map(|l| l.1));
+                if let Some(count) = ground_indices(own.as_ref(), &shared, step) {
+                    self.ground_draws.push((k as u32, step as u8));
+                    seen.tiles += 1;
+                    seen.by_step[step] += 1;
+                    seen.triangles += count / 3;
+                }
             }
             if let Some(solids) = &tile.solids {
                 let low = corner + Vec3::from(solids.low).as_dvec3();
@@ -1968,6 +2178,128 @@ mod tests {
     }
 
     #[test]
+    fn a_zones_name_is_said_once_a_body_stands_inside_its_line() {
+        // Two zones that share the line x = 0.
+        let zones = [
+            zone(
+                "quarry_hills",
+                &[[-64000, 0], [0, 0], [0, 64000], [-64000, 64000]],
+                "0.00001",
+            ),
+            zone(
+                "city",
+                &[[0, 0], [64000, 0], [64000, 64000], [0, 64000]],
+                "0.00003",
+            ),
+        ];
+        let said = |x: f32, was: &str| zone_said(&zones, x, 32000.0, was);
+        // A body put down anywhere in a zone is in it at once, on the line's very edge
+        // too, whatever place it came from.
+        assert_eq!(said(-5000.0, ""), Some("quarry_hills"));
+        assert_eq!(said(-1.0, "town"), Some("quarry_hills"));
+        assert_eq!(said(0.0, ""), Some("city"));
+        // Walking east across the line: still the hills until four metres inside the
+        // City, then the City; and back the same way.
+        let mut here = "quarry_hills".to_string();
+        let mut entered = Vec::new();
+        for step in -100..=100 {
+            let x = step as f32 * 4.0;
+            let now = said(x, &here).unwrap().to_string();
+            if now != here {
+                entered.push((x, now.clone()));
+                here = now;
+            }
+        }
+        assert_eq!(entered, [(128.0, "city".to_string())]);
+        // A body that walks along the line, a step to either side of it, stays where it
+        // is: no name is said again.
+        for k in 0..200 {
+            let x = if k % 2 == 0 { -40.0 } else { 90.0 };
+            assert_eq!(said(x, "city"), Some("city"));
+            assert_eq!(said(x, "quarry_hills"), Some("quarry_hills"));
+        }
+        assert_eq!(said(-128.0, "city"), Some("quarry_hills"));
+        // Outside every zone the body is where it was; with nowhere to have been, nowhere.
+        assert_eq!(said(-70000.0, "quarry_hills"), Some("quarry_hills"));
+        assert_eq!(said(-70000.0, ""), None);
+        assert_eq!(zone_said(&[], 0.0, 0.0, "city"), None);
+        // A zone's air names what is heard in it, as a map's worldspawn does.
+        let mut zones = zones;
+        zones[1]
+            .air
+            .push(("gm_ambience".to_string(), "murmur,wind".to_string()));
+        assert_eq!(zone_ambience(&zones, "city"), Some("murmur,wind"));
+        assert_eq!(zone_ambience(&zones, "quarry_hills"), None);
+        assert_eq!(zone_ambience(&zones, "town"), None);
+    }
+
+    #[test]
+    fn a_body_at_the_edge_of_what_the_zone_sends_dissolves_in_and_out() {
+        let mut edge: Edge<&str> = Edge::default();
+        let dt = 1.0 / 64.0;
+        // First sent: a sixteenth of it in the first frame, all of it a quarter of a
+        // second on, and all of it from then on.
+        edge.begin();
+        assert_eq!(edge.sent(7, "at the gate", dt), 1.0 / 16.0);
+        assert!(edge.gone(dt).is_empty());
+        let mut share = 0.0;
+        for _ in 0..15 {
+            edge.begin();
+            share = edge.sent(7, "on the road", dt);
+            assert!(edge.gone(dt).is_empty());
+        }
+        assert_eq!(share, 1.0);
+        edge.begin();
+        assert_eq!(edge.sent(7, "by the well", dt), 1.0);
+        // Sent no more: what was last kept of it is handed back for a quarter of a
+        // second, less of it in every frame, and then it is forgotten.
+        let mut shares = Vec::new();
+        for frame in 1..=20 {
+            edge.begin();
+            let gone = edge.gone(dt);
+            if let [(key, kept, secs, share)] = gone[..] {
+                assert_eq!((key, kept), (7, "by the well"));
+                assert!((secs - frame as f32 * dt).abs() < 1e-6);
+                shares.push(share);
+            } else {
+                assert!(gone.is_empty());
+            }
+        }
+        assert_eq!(shares.len(), 15);
+        assert!(shares.windows(2).all(|w| w[1] < w[0]) && shares[0] == 15.0 / 16.0);
+        // A body that comes and goes with every snapshot (two about as far as each other
+        // changing rank) is never whole and never pops: its share goes up and down by a
+        // frame's worth, from where it was.
+        let mut edge: Edge<u8> = Edge::default();
+        let mut last = 0.0;
+        for frame in 0..64 {
+            edge.begin();
+            let share = if frame % 8 < 4 {
+                edge.sent(9, 0, dt)
+            } else {
+                edge.gone(dt).first().map_or(0.0, |g| g.3)
+            };
+            assert!(
+                (share - last).abs() <= 1.0 / 16.0 + 1e-6,
+                "{frame}: {last} {share}"
+            );
+            last = share;
+        }
+        // Two bodies let go in one frame come back in the order of their keys; nobody is
+        // kept once the zone is left.
+        let mut edge: Edge<u8> = Edge::default();
+        edge.begin();
+        edge.sent(5, 0, 1.0);
+        edge.sent(3, 0, 1.0);
+        edge.begin();
+        let keys: Vec<u32> = edge.gone(dt).iter().map(|g| g.0).collect();
+        assert_eq!(keys, [3, 5]);
+        edge.clear();
+        edge.begin();
+        assert!(edge.gone(dt).is_empty());
+    }
+
+    #[test]
     fn level_ground_in_the_sun_is_lit_as_light_bakes_a_pieces_floor() {
         let z = zone("city", &[[0, 0], [1, 0], [0, 1]], "0.00001");
         let light = Light::of(&z.worldspawn()).unwrap();
@@ -2159,6 +2491,11 @@ mod tests {
             land.free_start(rest + Vec3::Z * 40.0),
             rest + Vec3::Z * 40.0
         );
+        // A start far under the ground is brought up to it, whatever the depth: 40, 500
+        // and 9,000 units under all stand where the start at the ground's height stands.
+        for under in [40.0, 500.0, 9000.0] {
+            assert_eq!(land.free_start(rest - Vec3::Z * under), freed, "{under}");
+        }
         assert!(land.airs.at(512.0, 512.0).sky.is_some());
         assert!(land.body_light()[0] > 0.8);
         // Opened too far from every tile, a land is refused with a sentence.
@@ -2170,6 +2507,147 @@ mod tests {
                 .to_string()
                 .contains("no tile of the land")
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_body_walks_past_what_is_drawn_on_a_world_that_is_whole() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        let (dir, whole) = small_land("past");
+        assert_eq!(whole.opened.tiles, 2);
+        // Opened 300 units about a start in the west tile: the west tile alone is meshed
+        // and drawn; the world a body walks on holds both, whatever is drawn.
+        let land = Land::open(&dir, Some([100.0, 512.0, 200.0, 0.0]), 300.0).unwrap();
+        assert_eq!((land.opened.tiles, land.opened.tiles_of_land), (1, 2));
+        assert_eq!(land.mesh.as_ref().map(|m| m.tiles.len()), Some(1));
+        let walk = |world: &LandWorld, from: Vec3, yaw: f32| {
+            let mut body = PlayerState::new(from);
+            let input = MoveInput {
+                yaw,
+                forward: 1.0,
+                ..Default::default()
+            };
+            // Four seconds at 320 units a second: 1,280 units if nothing stops it.
+            for _ in 0..64 * 4 {
+                player_move(world, &MoveVars::QUAKE, &mut body, &input, 1.0 / 64.0);
+            }
+            body
+        };
+        // East, past the far plane and over the tile that is not drawn: the body walks on,
+        // on the ground, to the bit where it walks on the land opened whole. (It fell for
+        // ever there while the world held only what was drawn.)
+        let from = Vec3::new(700.0, 512.0, 100.0);
+        let (east, on) = (walk(&land.world, from, 0.0), walk(&whole.world, from, 0.0));
+        assert!(east.origin.x > 1800.0 && east.on_ground, "{east:?}");
+        assert_eq!(east.origin.to_array(), on.origin.to_array());
+        // West, where the land lists no tile, is the land's end, as it was.
+        let west = walk(&land.world, Vec3::new(300.0, 512.0, 100.0), 180.0);
+        assert!(west.origin.x < -16.0 && !west.on_ground, "{west:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_zones_land_is_found_by_its_name_and_opened_whole_if_it_is_the_zones() {
+        let (dir, about) = small_land("zones");
+        let lands = dir.parent().unwrap();
+        let name = dir.file_name().unwrap().to_str().unwrap();
+        // Found by its name under the lands' directory, as a map's file is under the
+        // maps'; a name with no land there is not.
+        assert_eq!(Land::named(lands, name).as_deref(), Some(dir.as_path()));
+        assert_eq!(Land::named(lands, "no-such-land"), None);
+        // The zone's hash is this land's: it is opened whole, wherever its start is, and
+        // drawn as far as the adapter draws a land.
+        let opts = crate::Options::default();
+        let land = Land::open_whole(&dir, about.hash, &opts, false).unwrap();
+        assert_eq!((land.opened.tiles, land.opened.tiles_of_land), (2, 2));
+        assert_eq!((land.hash, land.far), (about.hash, FAR));
+        assert!(land.mesh.as_ref().is_some_and(|m| m.tiles.len() == 2));
+        let cpu = Land::open_whole(&dir, about.hash, &opts, true).unwrap();
+        assert_eq!(cpu.far, FAR_CPU);
+        let asked = crate::Options {
+            land_far: Some(20_000.0),
+            ..crate::Options::default()
+        };
+        let near = Land::open_whole(&dir, about.hash, &asked, false).unwrap();
+        assert_eq!((near.far, near.opened.tiles), (20_000.0, 2));
+        // A land of that name that is another build is refused before a tile is read,
+        // in a sentence that names both hashes.
+        let other = Land::open_whole(&dir, about.hash ^ 1, &opts, false)
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(
+            other.contains("another build of the land")
+                && other.contains(&format!("{:016x}", about.hash))
+                && other.contains(&format!("{:016x}", about.hash ^ 1)),
+            "{other}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_land_opened_whole_is_the_zones_own_collider_to_the_bit() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        let (dir, about) = small_land("bits");
+        let land = Land::open_whole(&dir, about.hash, &crate::Options::default(), false).unwrap();
+        // What a zone makes of the same directory (gm-server's `ZoneWorld::load_land`).
+        let zone = LandDir::open(&dir).unwrap().world().unwrap();
+        let bits = |t: gm_core::trace::Trace| {
+            (
+                t.fraction.to_bits(),
+                t.end.to_array().map(f32::to_bits),
+                t.plane_normal.to_array().map(f32::to_bits),
+                t.plane_dist.to_bits(),
+                t.start_solid,
+                t.all_solid,
+            )
+        };
+        // Sweeps of a body and of a point: down onto the ground, level through the house
+        // on the tiles' shared edge and the tower, slanting off the land's end.
+        let (mut swept, mut stopped) = (0, 0);
+        for i in 0..42 {
+            for j in 0..21 {
+                let from = Vec3::new(i as f32 * 49.7 + 3.3, j as f32 * 48.9 + 1.7, 260.0);
+                let ends = [
+                    from - Vec3::Z * 400.0,
+                    from + Vec3::new(700.0, 90.0, -120.0),
+                    from + Vec3::new(-900.0, -400.0, -200.0),
+                ];
+                for to in ends {
+                    for hull in [Hull::Player, Hull::Point] {
+                        let (ours, theirs) =
+                            (land.world.trace(hull, from, to), zone.trace(hull, from, to));
+                        assert_eq!(bits(ours), bits(theirs), "{hull:?} {from} to {to}");
+                        swept += 1;
+                        stopped += (ours.fraction < 1.0) as u32;
+                    }
+                }
+            }
+        }
+        assert!(swept == 5292 && stopped > 2000, "{stopped} of {swept}");
+        // A body walked by the zone's own movement over both tiles, round the tower and
+        // into the house's wall: the same place and speed on both, every tick.
+        let mut bodies = [PlayerState::new(Vec3::new(200.0, 300.0, 120.0)); 2];
+        for tick in 0..64 * 8 {
+            let input = MoveInput {
+                yaw: (tick / 96) as f32 * 37.0,
+                forward: 1.0,
+                jump: tick % 160 == 0,
+                ..Default::default()
+            };
+            player_move(
+                &land.world,
+                &MoveVars::QUAKE,
+                &mut bodies[0],
+                &input,
+                1.0 / 64.0,
+            );
+            player_move(&zone, &MoveVars::QUAKE, &mut bodies[1], &input, 1.0 / 64.0);
+            let place =
+                |b: &PlayerState| (b.origin.to_array().map(f32::to_bits), b.velocity.to_array());
+            assert_eq!(place(&bodies[0]), place(&bodies[1]), "tick {tick}");
+        }
+        assert!(bodies[0].origin.distance(Vec3::new(200.0, 300.0, 120.0)) > 300.0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2430,5 +2908,205 @@ mod tests {
             ),
             0.0
         );
+    }
+
+    /// The Classic style's click on a land's own collider, through
+    /// the view-projection a land's frame has (`render::reversed`: `Depth::Land`). A row
+    /// of 24 level tiles of 8,192 units, so that the land is longer than the far plane,
+    /// as the pair is. A body stands 600 units in front of an eye that
+    /// looks down at it; the pointer is in the frame's middle, on the body, and then on
+    /// the ground beside it.
+    #[test]
+    fn on_land_a_click_picks_the_body_under_the_pointer_and_walks_to_the_ground() {
+        use crate::rpg::{Body, Rpg};
+        let tiles = (0..24)
+            .map(|i| {
+                (
+                    Tile::flat([i, 0], 8192, 128, 0).unwrap(),
+                    TileData::default(),
+                )
+            })
+            .collect();
+        let world = LandWorld::from_parts(Parts {
+            tiles,
+            pieces: Vec::new(),
+            zones: Vec::new(),
+            waters: Vec::new(),
+            places: Vec::new(),
+        })
+        .unwrap();
+        let size = (1920.0f32, 1080.0f32);
+        let eye = Vec3::new(1000.0, 4096.0, 300.0);
+        let body = Body {
+            id: 7,
+            origin: Vec3::new(1600.0, 4096.0, 24.0),
+            frame: gm_core::vocab::ArchetypeFrame::Striker,
+            crouched: false,
+            enemy: true,
+        };
+        let towards = (body.capsule().center() - eye).normalize();
+        let vp = glam::camera::rh::proj::directx::perspective(
+            75f32.to_radians(),
+            size.0 / size.1,
+            FAR,
+            crate::render::NEAR,
+        ) * glam::camera::rh::view::look_to_mat4(eye, towards, Vec3::Z);
+        let mid = (size.0 * 0.5, size.1 * 0.5);
+        let (from, dir) = Rpg::ray(vp, size, mid).unwrap();
+        let picked = Rpg::pick(&world, from, dir, &[body]).map(|b| b.id);
+        let mut rpg = Rpg::new();
+        rpg.on_land = true;
+        let (from, dir) = Rpg::ray(vp, size, (mid.0 + 300.0, mid.1 + 100.0)).unwrap();
+        rpg.press_on(&world, from, dir, None);
+        println!(
+            "on land: picked {picked:?}; the click on the ground 600 units off is a walk to {:?}, {:.0} units from the body's place",
+            rpg.walk,
+            rpg.walk.map_or(f32::NAN, |g| g.distance(body.origin)),
+        );
+        assert_eq!(picked, Some(7), "the body under the pointer");
+        assert!(
+            rpg.walk.is_some_and(|g| g.distance(body.origin) < 1200.0),
+            "a click on the ground beside the body is a walk to {:?}",
+            rpg.walk
+        );
+    }
+
+    /// A land of two tiles of 64 cells, the west one level ground and every cell of the
+    /// east one a hole (a piece as large as a tile stands there); its start in the west.
+    fn holed_land() -> gm_land::Source {
+        let west = Tile::flat([0, 0], 8192, 128, 0).unwrap();
+        let mut east = Tile::flat([1, 0], 8192, 128, 0).unwrap();
+        for j in 0..64 {
+            for i in 0..64 {
+                east.set_hole(i, j, true);
+            }
+        }
+        gm_land::Source {
+            side: 8192,
+            spacing: 128,
+            tiles: vec![(west, TileData::default()), (east, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [16384, 0], [16384, 8192], [0, 8192]],
+                "0.00001",
+            )],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"4096 4096 200\"\n}\n"
+                .into(),
+            ..Default::default()
+        }
+    }
+
+    /// Review RV1, finding 2: a tile whose every cell is a hole has empty lists of its own
+    /// at every step, and a frame does not draw its ground at any (binding an empty list
+    /// ended the client the moment the tile came into view).
+    #[test]
+    fn a_tile_that_is_all_hole_is_drawn_at_no_step() {
+        let dir = std::env::temp_dir().join(format!("gm-client-land-holed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        holed_land().write(&dir).unwrap();
+        let land = Land::open(&dir, None, FAR).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let mesh = land.mesh.as_ref().unwrap();
+        let shared: [u32; STEPS] = std::array::from_fn(|step| {
+            let m = 64 >> step;
+            step_indices(m, |_, _| false).len() as u32
+        });
+        let counts = |at: [i32; 2]| {
+            let tile = mesh.tiles.iter().find(|t| t.at == at).unwrap();
+            let own = tile
+                .holed
+                .as_ref()
+                .map(|own| own.each_ref().map(|l| l.len() as u32));
+            (0..STEPS)
+                .map(|step| ground_indices(own.as_ref(), &shared, step))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(counts([1, 0]), [None; STEPS]);
+        assert_eq!(
+            counts([0, 0]),
+            shared.map(Some).to_vec(),
+            "the level tile is drawn at every step"
+        );
+    }
+
+    /// The same land written where `GM_HOLED_LAND` says, for a run of the client itself:
+    /// `gm-client --offline --headless --land $GM_HOLED_LAND --start 4096,4096,200,0 ..`
+    /// looks east at the tile that is all hole.
+    #[test]
+    #[ignore = "writes a land for a run of the client"]
+    fn write_the_land_with_a_tile_that_is_all_hole() {
+        let dir = std::path::PathBuf::from(std::env::var("GM_HOLED_LAND").expect("GM_HOLED_LAND"));
+        let _ = std::fs::remove_dir_all(&dir);
+        holed_land().write(&dir).unwrap();
+    }
+
+    /// Review RV1, finding 6: a step's corners and skirts are named by a u16, so a grid of
+    /// more than 253 cells a side is refused with a sentence, not drawn wrong.
+    #[test]
+    fn a_grid_finer_than_its_corners_can_be_named_is_refused() {
+        let corners = |n: u32| (n + 1) * (n + 1) + 4 * (n + 1);
+        assert!(corners(MAX_CELLS) <= 65_536 && corners(MAX_CELLS + 1) > 65_536);
+        let indices = step_indices(MAX_CELLS, |_, _| false);
+        assert_eq!(
+            indices.iter().map(|&v| v as u32).max(),
+            Some(corners(MAX_CELLS) - 1)
+        );
+        let dir = std::env::temp_dir().join(format!("gm-client-land-fine-{}", std::process::id()));
+        for (cells, refused) in [(MAX_CELLS, false), (MAX_CELLS + 1, true)] {
+            let _ = std::fs::remove_dir_all(&dir);
+            gm_land::Source {
+                side: cells * 4,
+                spacing: 4,
+                tiles: vec![(
+                    Tile::flat([0, 0], cells * 4, 4, 0).unwrap(),
+                    TileData::default(),
+                )],
+                places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"8 8 200\"\n}\n"
+                    .into(),
+                ..Default::default()
+            }
+            .write(&dir)
+            .unwrap();
+            let opened = Land::open(&dir, None, FAR);
+            assert_eq!(opened.is_err(), refused, "{cells} cells");
+            if refused {
+                let said = opened.err().unwrap().to_string();
+                assert!(said.contains("253 at most"), "{said}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review RV1, finding 5: a land whose lake's outline is the square of two thousand
+    /// million units each way (gm-land writes it, reads it and answers for it) is opened,
+    /// its water cut to the tiles held, and nothing panics.
+    #[test]
+    fn a_land_whose_water_reaches_to_the_ends_of_i32_is_opened() {
+        let far = 2_000_000_000;
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-wide-water-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: [[0, 0], [1, 0]]
+                .map(|at| (Tile::flat(at, 1024, 128, 400).unwrap(), TileData::default()))
+                .to_vec(),
+            waters: vec![gm_land::regions::Water {
+                key: "lake".into(),
+                level: 200 * 4,
+                outline: vec![[-far, -far], [far, -far], [far, far], [-far, far]],
+            }],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 512 300\"\n}\n"
+                .into(),
+            ..Default::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        // Each tile's square is two triangles' parts at the lake's level.
+        assert!(land.opened.water_triangles >= 2, "{:?}", land.opened);
+        assert!(land.world.water_at(10.0, 10.0).is_some());
     }
 }

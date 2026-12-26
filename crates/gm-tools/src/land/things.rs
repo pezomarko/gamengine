@@ -41,6 +41,8 @@ pub struct Things {
     pub instances: Vec<Instance>,
     /// The models the instances index.
     pub models: Vec<String>,
+    /// What the builder measured, to be said (the first build's barriers).
+    pub notes: Vec<String>,
 }
 
 /// A barrier's rule (the architect's, 2026-12-24; docs/WORLD.md 15): its top at least 96
@@ -86,17 +88,17 @@ impl Paints {
 }
 
 /// One row of a designer's table, by its columns.
-struct Row(BTreeMap<String, String>);
+pub struct Row(BTreeMap<String, String>);
 
 impl Row {
-    fn get(&self, k: &str) -> Result<&str> {
+    pub fn get(&self, k: &str) -> Result<&str> {
         self.0
             .get(k)
             .map(String::as_str)
             .ok_or_else(|| anyhow!("no column {k}"))
     }
 
-    fn num(&self, k: &str) -> Result<f64> {
+    pub fn num(&self, k: &str) -> Result<f64> {
         self.get(k)?
             .trim()
             .parse::<f64>()
@@ -106,7 +108,12 @@ impl Row {
 
 /// A table of the designer's: comma-separated, a header row, no quoted commas.
 fn table(inp: &Inputs, name: &str) -> Result<Vec<Row>> {
-    let path = inp.dir.join(name);
+    table_in(&inp.dir, name)
+}
+
+/// A table of the designer's in a directory.
+pub fn table_in(dir: &std::path::Path, name: &str) -> Result<Vec<Row>> {
+    let path = dir.join(name);
     let text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let mut lines = text.lines();
@@ -191,7 +198,7 @@ pub struct Builder<'a> {
 }
 
 impl Builder<'_> {
-    fn put(&mut self, kind: &'static str, solid: Solid, walls: &str, roof: &str) -> Result<()> {
+    pub fn put(&mut self, kind: &'static str, solid: Solid, walls: &str, roof: &str) -> Result<()> {
         let look = self.paints.look(walls, roof)?;
         self.out.solids.push(Placed { solid, look, kind });
         Ok(())
@@ -806,8 +813,13 @@ impl Builder<'_> {
 
     /// The test's edge (W5 1.3): a field wall in stretches of at most 16 m along the border
     /// stretches a body can reach, 32 u thick, from 32 u under the lowest ground to 80 u
-    /// over the highest under each, mitred; and two shut gates where roads meet it.
-    pub fn test_edge(&mut self) -> Result<()> {
+    /// over the highest under each, mitred; and two shut gates where roads meet it. A
+    /// stretch or a gate on `skip`'s line within its lengths is left out (in the first build
+    /// the valley's West Pass wall and gateway stand in place of W5's: W10 1.2, 4.5).
+    pub fn test_edge(&mut self, skip: Option<(&str, f64, f64)>) -> Result<()> {
+        let skipped = |line: &str, a: f64, b: f64| {
+            skip.is_some_and(|(l, from, to)| l == line && a >= from && b <= to)
+        };
         let inp = self.inp;
         let chord = inp.f64(&["test_edge", "chord_m"])?;
         let half = inp.f64(&["test_edge", "thickness_u"])? / 2.0;
@@ -834,6 +846,9 @@ impl Builder<'_> {
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("a stretch's line"))?;
             let (s0, s1) = (num(st, "from_m")?, num(st, "to_m")?);
+            if skipped(id, s0, s1) {
+                continue;
+            }
             // The road gates on this stretch cut it, the gap's width either side.
             let mut cuts: Vec<f64> = gates
                 .iter()
@@ -901,6 +916,9 @@ impl Builder<'_> {
                 .and_then(|a| Some([f(a.first()?)?, f(a.get(1)?)?]))
                 .ok_or_else(|| anyhow!("a gate's at_m"))?;
             let sv = num(g, "line_s_m")?;
+            if skipped(id, sv, sv) {
+                continue;
+            }
             let pl = inp.pts(id)?;
             let ss = arcs(&pl);
             let (pa, pb) = (point_at(&pl, &ss, sv - gap), point_at(&pl, &ss, sv + gap));

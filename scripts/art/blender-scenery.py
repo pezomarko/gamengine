@@ -319,9 +319,11 @@ def thin_cards(o, shared, share):
     return len(cards), kept
 
 
-def decimate(o, budget, shared):
+def decimate(o, budget, shared, weld=False):
     """Collapse to the budget. Faces of a shared material (leaf cards) are left whole: they
-    are set aside as an object of their own while the rest is collapsed."""
+    are set aside as an object of their own while the rest is collapsed. `weld`: the rest's
+    corners that share a place are first made one point (a kit tree's bark comes split at
+    every hard edge, so that a collapse could only shrink each face alone, into shards)."""
     me = o.data
     if triangles(me) <= budget:
         return o
@@ -335,6 +337,13 @@ def decimate(o, budget, shared):
         bpy.ops.object.mode_set(mode='OBJECT')
         aside = next(x for x in bpy.data.objects if x not in before)
     fixed = triangles(aside.data) if aside else 0
+    if weld:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
     only(o)
     for _ in range(6):
         n = triangles(o.data)
@@ -635,7 +644,7 @@ def make(model, kits, out_dir):
     if model.get('cards') is not None:
         had, kept = thin_cards(o, shared, model['cards'])
         log('CARDS %s kept %d of %d (%.3f)' % (key, kept, had, model['cards']))
-    o = decimate(o, model['triangles'], shared)
+    o = decimate(o, model['triangles'], shared, bool(model.get('weld')))
     stand(o, model)
     unwrap(o, model, shared)
     image = atlas(scene, o, model, shared)

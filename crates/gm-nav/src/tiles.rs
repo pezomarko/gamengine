@@ -23,6 +23,7 @@
 //! ([`Tiles::drop_unused`]); a [`Hold`] keeps the tiles around a post or a body.
 
 use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use glam::{Vec2, Vec3};
@@ -85,17 +86,34 @@ pub struct NavTile {
     seeds: (u32, u32),
     /// The nodes found from the tile's entries (the last ones the flood found).
     entered: u32,
+    /// Bit `k`: node `k` stands on a road's ground ([`Land::roads`]); empty on a land with
+    /// none.
+    road: Vec<u8>,
 }
 
 /// What tiles are built from: the world a body walks in, the ground's height under a point
-/// (every cell of a tile is sought there for a floor), and the places known to be stood on
-/// (spawns, posts), which seed the tiles they are in.
+/// (every cell of a tile is sought there for a floor), the places known to be stood on
+/// (spawns, posts), which seed the tiles they are in, and where the ground is a road's.
 #[derive(Clone, Copy)]
 pub struct Land<'a> {
     pub world: &'a dyn CollisionWorld,
     pub ground: &'a dyn Fn(f32, f32) -> Option<f32>,
     pub places: &'a [Vec3],
+    /// Whether the ground at a point is of a road's kind ([`ROAD_KINDS`]): a way pays
+    /// [`ROAD_COST`] of a step between two nodes on such ground. `None`: the land has no roads
+    /// (a test's land), and every step costs its length.
+    pub roads: Option<&'a dyn Fn(f32, f32) -> bool>,
 }
+
+/// The ground's kinds that are a road's, by their key in the land's palette (docs/WORLD.md 7,
+/// "Roads"): the ways' formations and their shoulders, the City's streets and lanes, and the
+/// valley's gravel walks.
+pub const ROAD_KINDS: [&str; 5] = ["bo_road", "bo_verge", "bo_paving", "bo_lane", "bo_gravel"];
+
+/// What a step between two nodes on a road's ground costs, of its length: a long way keeps to
+/// a road where one goes its way (docs/WORLD.md 7, "Roads", measured on the designer's walk
+/// and a hundred ways of the pair).
+pub const ROAD_COST: f32 = 0.5;
 
 /// A link while a tile is flooded.
 #[derive(Clone, Copy)]
@@ -269,6 +287,20 @@ impl NavTile {
         let entered = (f.pos.len() - before) as u32;
         let mut tile = NavTile::pack(at, cells, f, seeds);
         tile.entered = entered;
+        if let Some(on) = land.roads {
+            // A node on the ground (not a roof, a bridge or a piece's floor over it) whose
+            // ground is a road's.
+            let mut road = vec![0u8; tile.len().div_ceil(8)];
+            for k in 0..tile.len() as u32 {
+                let p = tile.pos(k);
+                let grounded =
+                    (land.ground)(p.x, p.y).is_some_and(|g| (p.z - (g + STAND)).abs() < LAYER);
+                if grounded && on(p.x, p.y) {
+                    road[k as usize / 8] |= 1 << (k % 8);
+                }
+            }
+            tile.road = road;
+        }
         tile
     }
 
@@ -307,6 +339,7 @@ impl NavTile {
             cut: f.cut,
             seeds,
             entered: 0,
+            road: Vec::new(),
         };
         for (k, &o) in order.iter().enumerate() {
             let o = o as usize;
@@ -341,6 +374,13 @@ impl NavTile {
             tile.links.push(links);
         }
         tile
+    }
+
+    /// Whether node `k` stands on a road's ground.
+    pub fn is_road(&self, k: u32) -> bool {
+        self.road
+            .get(k as usize / 8)
+            .is_some_and(|b| b & (1 << (k % 8)) != 0)
     }
 
     pub fn at(&self) -> [i32; 2] {
@@ -386,6 +426,7 @@ impl NavTile {
             + self.links.capacity() * 8
             + self.drops.capacity()
             + self.exits.capacity() * std::mem::size_of::<Exit>()
+            + self.road.capacity()
     }
 
     /// The global cell of node `k`.
@@ -411,8 +452,27 @@ impl NavTile {
     /// The floors of a global cell in the tile.
     fn floors(&self, c: (i32, i32)) -> std::ops::Range<u32> {
         match self.local(c) {
-            Some(l) => self.first[l]..self.first[l + 1],
-            None => 0..0,
+            Some(l) if !self.first.is_empty() => self.first[l]..self.first[l + 1],
+            _ => 0..0,
+        }
+    }
+
+    /// A tile nobody holds, read by a store that does not build ([`Tiles::set_builds`]):
+    /// no floor, no link, no exit.
+    fn unheld(at: [i32; 2], cells: u32) -> NavTile {
+        NavTile {
+            at,
+            cells,
+            first: Vec::new(),
+            z: Vec::new(),
+            cell: Vec::new(),
+            links: Vec::new(),
+            drops: Vec::new(),
+            exits: Vec::new(),
+            cut: false,
+            seeds: (0, 0),
+            entered: 0,
+            road: Vec::new(),
         }
     }
 
@@ -507,6 +567,8 @@ impl std::error::Error for TilesError {}
 pub struct Tiles {
     cells: u32,
     state: Mutex<State>,
+    /// Whether a tile asked for and not held is built ([`Tiles::set_builds`]).
+    builds: AtomicBool,
 }
 
 #[derive(Debug, Default)]
@@ -529,6 +591,8 @@ pub struct Stats {
     pub dropped: usize,
     /// The most bytes of tiles held at once.
     pub peak_bytes: usize,
+    /// Tiles asked for while the store did not build, and read as without a floor.
+    pub unheld: usize,
 }
 
 /// The eight tiles around a tile.
@@ -560,7 +624,17 @@ impl Tiles {
         Ok(Tiles {
             cells,
             state: Mutex::new(State::default()),
+            builds: AtomicBool::new(true),
         })
+    }
+
+    /// Whether a tile that is asked for and not held is built now (the default) or read as
+    /// one without a floor, and counted ([`Stats::unheld`]): a zone's minds think while their
+    /// store does not build, so that no search of theirs floods a tile inside a tick (a tile
+    /// of the pair takes a fifth of a second); the zone builds what they need when it renews
+    /// their holds (docs/WORLD.md 7, "Minds on land").
+    pub fn set_builds(&self, on: bool) {
+        self.builds.store(on, Ordering::Relaxed);
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -588,10 +662,15 @@ impl Tiles {
         self.tile_of_cell(cell_of(p))
     }
 
-    /// The tile at `at`, held or built now and kept.
+    /// The tile at `at`, held or built now and kept; while the store does not build, a tile
+    /// that is not held is one without a floor, and is not kept.
     pub fn get(&self, land: &Land, at: [i32; 2]) -> Arc<NavTile> {
         if let Some(t) = self.held(at) {
             return t;
+        }
+        if !self.builds.load(Ordering::Relaxed) {
+            self.state().stats.unheld += 1;
+            return Arc::new(NavTile::unheld(at, self.cells));
         }
         let mut asked = None;
         let mut work = vec![at];
@@ -658,19 +737,52 @@ impl Tiles {
         self.state().held.get(&at).cloned()
     }
 
-    /// Every tile within `radius` of `around`, built where they are not held, kept for as long
-    /// as the hold lives.
-    pub fn hold(&self, land: &Land, around: Vec3, radius: f32) -> Hold {
+    /// The tiles within `radius` of `around` (the square of them), row by row.
+    fn within(&self, around: Vec3, radius: f32) -> impl Iterator<Item = [i32; 2]> + use<> {
         let side = self.side();
         let lo = ((around.truncate() - Vec2::splat(radius)) / side).floor();
         let hi = ((around.truncate() + Vec2::splat(radius)) / side).floor();
+        let (c0, c1) = (lo.x as i32, hi.x as i32);
+        (lo.y as i32..=hi.y as i32).flat_map(move |row| (c0..=c1).map(move |c| [c, row]))
+    }
+
+    /// Every tile within `radius` of `around`, built where they are not held, kept for as long
+    /// as the hold lives.
+    pub fn hold(&self, land: &Land, around: Vec3, radius: f32) -> Hold {
+        let tiles = self
+            .within(around, radius)
+            .map(|at| self.get(land, at))
+            .collect();
+        Hold { tiles }
+    }
+
+    /// The tiles within `radius` of `around`, kept for as long as the hold lives: those that
+    /// are held, and of the others at most `builds`, built now, the nearest to `around` first;
+    /// how many were built, and how many are left unheld. (A zone that may not stall for long
+    /// holds a body's tiles over a few calls.)
+    pub fn hold_some(
+        &self,
+        land: &Land,
+        around: Vec3,
+        radius: f32,
+        builds: usize,
+    ) -> (Hold, usize, usize) {
+        let side = self.side();
+        let mut missing: Vec<(f32, [i32; 2])> = Vec::new();
         let mut tiles = Vec::new();
-        for row in lo.y as i32..=hi.y as i32 {
-            for column in lo.x as i32..=hi.x as i32 {
-                tiles.push(self.get(land, [column, row]));
+        for at in self.within(around, radius) {
+            match self.held(at) {
+                Some(t) => tiles.push(t),
+                None => {
+                    let mid = Vec2::new(at[0] as f32 + 0.5, at[1] as f32 + 0.5) * side;
+                    missing.push(((mid - around.truncate()).length(), at));
+                }
             }
         }
-        Hold { tiles }
+        missing.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let built = missing.len().min(builds);
+        tiles.extend(missing[..built].iter().map(|&(_, at)| self.get(land, at)));
+        (Hold { tiles }, built, missing.len() - built)
     }
 
     /// Drop every tile that nothing but the store holds; how many were dropped. (The entries
@@ -741,6 +853,11 @@ impl Seen<'_> {
         let at = self.nav.tiles.tile_of_cell(c);
         let index = self.tile(at).find(c, z)?;
         Some(Node { tile: at, index })
+    }
+
+    /// Whether node `n` stands on a road's ground.
+    fn is_road(&mut self, n: Node) -> bool {
+        self.tile(n.tile).is_road(n.index)
     }
 
     /// Whether node `n` is at an edge: a link of it is missing (a wall, a face, a rise) or a
@@ -843,10 +960,14 @@ impl<'a> TiledNav<'a> {
             return Search::Way(vec![seen.pos(from)]);
         }
         let goal = seen.pos(to);
+        // On a land with roads a step may cost less than its length: the estimate is scaled
+        // so that it never says more than a way along roads would cost.
+        let roads = self.land.roads.is_some();
+        let scale = if roads { ROAD_COST } else { 1.0 };
         let h = |p: Vec3| {
             let d = (p - goal).abs();
             let (lo, hi) = (d.x.min(d.y), d.x.max(d.y));
-            hi + lo * 0.41421354 + d.z
+            (hi + lo * 0.41421354 + d.z) * scale
         };
         let mut cost: HashMap<Node, (f32, Option<Node>)> = HashMap::new();
         let mut open = BinaryHeap::new();
@@ -879,6 +1000,9 @@ impl<'a> TiledNav<'a> {
                 };
                 let there = seen.pos(next);
                 let mut step = (there - here).length();
+                if roads && seen.is_road(n) && seen.is_road(next) {
+                    step *= ROAD_COST;
+                }
                 if drop {
                     // A drop is a commitment: take it only when it saves a real detour.
                     step += 96.0;
@@ -926,11 +1050,25 @@ impl<'a> TiledNav<'a> {
     /// The way between two points (snapped to their nearest nodes), ending at `to` itself. A
     /// body off the grid starts from the floor it comes down to ([`TiledNav::floor_under`]).
     pub fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
-        let a = self.nearest(from).or_else(|| self.floor_under(from))?;
-        let b = self.nearest(to)?;
-        let mut path = self.search(a, b).way()?;
-        path.push(to);
-        Some(path)
+        self.path_between_capped(from, to, MAX_EXPANSIONS).way()
+    }
+
+    /// [`TiledNav::path_between`] with a search of at most `max_expansions` nodes: the way, no
+    /// way (an end has no floor near it, or the search ran out of places), or gave up.
+    pub fn path_between_capped(&self, from: Vec3, to: Vec3, max_expansions: usize) -> Search {
+        let (Some(a), Some(b)) = (
+            self.nearest(from).or_else(|| self.floor_under(from)),
+            self.nearest(to),
+        ) else {
+            return Search::NoWay;
+        };
+        match self.search_capped(a, b, max_expansions) {
+            Search::Way(mut path) => {
+                path.push(to);
+                Search::Way(path)
+            }
+            other => other,
+        }
     }
 
     /// Whether `to` can be walked to from `from` at all: a search, up to its cap.
