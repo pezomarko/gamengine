@@ -276,6 +276,8 @@ impl App {
             self.sim.yaw = self.view.bench_yaw0 + BENCH_CROWD_SWING_DEG * (t * 0.7).sin();
         } else if bench {
             self.sim.yaw += BENCH_YAW_DEG_PER_S * frame_dt;
+        } else if self.lock_frame(frame_dt) {
+            // Locked on (MODES.md 16): the view is held on the enemy, not turned by hand.
         } else if (self.pointer.grabbed || self.pointer.fingers.turning() || self.pointer.dragged)
             && !up
         {
@@ -299,7 +301,8 @@ impl App {
         // has no speed of the hand's.
         crate::keys::set_keyboard_only(self.settings.keyboard_only);
         let (right, down) = self.input.arrows();
-        if self.settings.keyboard_only && !up && !bench && (right, down) != (0.0, 0.0) {
+        let held = self.view.lock.on.is_some();
+        if self.settings.keyboard_only && !up && !bench && !held && (right, down) != (0.0, 0.0) {
             let turn = ARROWS_DEG_PER_S * frame_dt / self.view.zoom.max(1.0);
             let tilt = if self.settings.invert { -turn } else { turn };
             self.sim.yaw -= right * turn;

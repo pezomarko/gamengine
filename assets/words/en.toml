@@ -3325,6 +3325,8 @@ scope = "Scope, or a closer look"
 weapon_in_hand = "Take in hand: weapon, second move, knife"
 target = "Walk there; pick an enemy, then strike it"
 next_target = "Pick the next enemy in sight"
+lock = "Lock on the enemy in front, if switched on"   # MODES.md 16: the action style's Tab
+lock_box = "Tab locks on an enemy: the view stays on it"   # the page's own box (Settings::target_lock)
 turn_camera = "Turn the camera"
 zoom = "Zoom"
 use = "Use what you stand at"
@@ -3425,6 +3427,7 @@ full = "{n} skills are the most. Take one out first."
 
 # ---------- the HUD (hud_view.rs) ----------
 [ui.hud]
+lock_none = "No enemy in front to lock on."   # MODES.md 16: Tab found nobody
 objective = "{do}"
 objective_key = "{k.journey}"
 target_health = "{n} / {max}"

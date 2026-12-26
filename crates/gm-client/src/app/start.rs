@@ -163,6 +163,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             own_drawn: 1.0,
             pitch: 0.0,
             tilt_to: None,
+            lock: Default::default(),
             thinned: HashMap::new(),
             zoom: 1.0,
             bench_yaw0: sim.yaw,
