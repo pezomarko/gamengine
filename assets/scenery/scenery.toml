@@ -1735,3 +1735,18 @@ mins = [-151, -82, 0]
 maxs = [151, 82, 170]
 blocks = false
 boxes = []
+
+[mill_house]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the mill's house (W10 5.4) over its box of 384 by 288 units: field stone below, dark boards above, thatch, its door on +Y (placed at the box's yaw + 180, so that the door is in the north-west wall and the wheel on -Y, where the axle's bearing is); at scale 2 its floor is 48 units over the origin, its eaves 192 and its ridge 320 over the floor; stored at half size, so placed at 2; collision is the land's box"
+hero = true
+triangles = 1680
+texture = 512
+bytes = 142679
+etc_bytes = 125841
+cutout = false
+mins = [-103, -87, 0]
+maxs = [117, 82, 189]
+blocks = false
+boxes = []

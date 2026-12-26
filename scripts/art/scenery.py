@@ -1574,6 +1574,38 @@ def double_door(side, half, s, z, w, h):
     return p
 
 
+def mill_house():
+    """The mill's house (W10 5.4): 12 by 9 m, eaves 6 m and ridge 10 m, a storey of field stone
+    and over it a storey of dark boards with battens, a thick thatch; its door on +Y (the
+    yard: the house's north-west wall, placed half round from its box), small windows, a loft
+    door in the east gable under a hoist beam with its rope; on -Y, where the wheel turns in
+    the race, the axle's bearing and the axle's end through the wall."""
+    P, E = 1.5, 6.0
+    bars = dict(bars=True, sill=None)
+    o = [('+y', 'door', -1.5, 0.0, 1.6, 2.3), ('+y', 'window', 2.4, 1.0, 0.8, 0.8, bars), ('+y', 'window', -4.2, 1.0, 0.8, 0.8, bars),
+         ('+y', 'window', -1.5, 3.9, 0.9, 1.0), ('+y', 'window', 2.8, 3.9, 0.9, 1.0),
+         ('-y', 'window', -3.6, 1.2, 0.7, 0.7, bars), ('-y', 'window', 3.6, 3.9, 0.9, 1.0), ('-y', 'window', -2.4, 3.9, 0.9, 1.0),
+         ('-x', 'window', 0.0, 1.1, 0.8, 0.8, bars), ('-x', 'window', 0.0, 4.2, 0.9, 1.0), ('+x', 'window', -2.4, 1.1, 0.8, 0.8, bars),
+         ('+x', 'door', 0.0, 6.3, 1.2, 1.4, dict(step=None))]
+    p = house(12.0, 9.0, P, E, 10.0, (FIELDSTONE, dict(tint=(0.98, 0.95, 0.92))), THATCH, upper=(BOARDS, dict(tint=(0.8, 0.74, 0.7))),
+              split=3.0, slab=0.45, overhang=0.6, verge=0.35, cap=THATCH_CAP, openings=o)
+    p += boarded(12.0, 9.0, P + 3.0, P + E)
+    # A beam under the boards, where the timber storey stands on the stone one.
+    for side, half, span in (('+y', 4.5, 6.0), ('-y', 4.5, 6.0), ('+x', 6.0, 4.5), ('-x', 6.0, 4.5)):
+        p.append(wblk(side, half, -span, span, 0.0, 0.08, P + 2.86, P + 3.06, WOOD_DARK))
+    # The hoist: a beam out of the east gable over the loft door, a rope and a hook.
+    z = P + 8.5
+    p.append(blk((5.2, -0.12, z - 0.12), (7.3, 0.12, z + 0.12), WOOD_DARK))
+    p.append(gbeam((6.0, 0.0, z - 0.12), (5.9, 0.0, z - 1.0), 0.1, WOOD_DARK))
+    p.append(rod(_b((7.1, 0.0, z - 0.12)), _b((7.1, 0.0, P + 6.0)), 0.02, ROPE, n=4))
+    p.append(blk((7.04, -0.06, P + 5.82), (7.16, 0.06, P + 6.0), IRON, tint=IRON_DARK))
+    # The wheel's side: a stone bearing on the wall and the axle's end through it.
+    axle = P + 0.28
+    p.append(wblk('-y', 4.5, -0.45, 0.45, 0.0, 0.35, axle - 0.5, axle + 0.35, STONE))
+    p.append(rod(_b((0.0, -4.5, axle)), _b((0.0, -5.4, axle)), 0.12, IRON, n=8, tint=IRON_DARK))
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -1584,6 +1616,7 @@ def valley_houses(model):
     model('farmhouse', farmhouse(), **house_kw)
     model('byre', byre(), origin=(0.0, 0.0, 0.0), fill='near')
     model('barn', barn(), **house_kw)
+    model('mill_house', mill_house(), **house_kw)
 
 
 def sources_of(m):
