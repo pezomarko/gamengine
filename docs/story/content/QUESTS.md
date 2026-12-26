@@ -9,6 +9,8 @@ Status (2026-12-24): v0, the content lead's. Nothing is built. The game has no q
 yet; the fields below are what one would need. Second round (2026-12-25): seven quests for
 what had none, the eight bodies' lines taken to four steps, the year's feasts as a ring, and
 the knots that GRAPH.md found, untied. GRAPH.md is the whole of it as tables.
+2026-12-26: the Knot's strands are God, family and homeland, by Josip's word of that day
+(`../COSMOLOGY.md` 4). The close of the people's oath (FC-R3) and GV-R6 say so.
 
 ## How to read an entry
 
@@ -1427,7 +1429,7 @@ the stone.
 *promise, fight* · King Petar, the wall at dusk · objective "Speak the people's oath at Tuga's stone, and put him down"
 - **Steps.** Twelve stand at twelve marks. Each in turn says the oath's five lines on their own weapon, holding the guard through the curse that answers. When twelve have spoken, the name he called the people is off them, and iron bites (the Traitor King, BOSSES.md). At the end all twelve strike on one bell-note.
 - **Teaches.** Guard and word together, which was the Yard's first lesson. **Proves.** Act III. Tuga's stone speaks, the sixth. The curse is answered, not lifted. **Reward.** By his table. **Next.** FC-R4.
-- **Said.** "I cannot go. A king's oath was the one he broke. It must be yours. Go and say it." · "Call us faithless. We kept faith with the land and with each other. You did not."
+- **Said.** "I cannot go. A king's oath was the one he broke. It must be yours. Go and say it." · "Call us faithless. We kept faith with God, family and homeland. You did not."
 
 ### FC-R4 · Once
 *carry* · Zdeslav the bell-ringer, the Bell Tower · objective "Carry water from the well in Pomer to Tuga's stone"
@@ -1493,7 +1495,7 @@ The King's Road opens on the calendar. Nothing here changes how it ends.
 
 ### GV-R6 · Twelve in the hall
 *hear* · Ban Branigoj, the king's hall · objective "Speak once before the council of the twelve kindreds"
-- **Steps.** The heads of the twelve kindreds hold Pomer. They hear every sworn person once, as an oath-helper: what was carried off the mountain, and what should be asked of the foreign king. The Knot holds on two strands if enough are sworn, and the people are the third.
+- **Steps.** The heads of the twelve kindreds hold Pomer. They hear every sworn person once, as an oath-helper: what was carried off the mountain, and what should be asked of the foreign king. If enough are sworn the Knot holds: the homeland's strand is in the people's hands now.
 - **Teaches.** What the people are when there is no king. **Proves.** Spoke at the council. The next book is its terms. **Reward.** A place by right at the law-bench. **Next.** GV-R7.
 - **Said.** "A ban holds the land when the king is away. He is away. Say what you carried." · "Heard, and written. Twelve of us will take it north. On terms. On our terms."
 
