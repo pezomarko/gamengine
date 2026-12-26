@@ -266,7 +266,7 @@ pictures and carry the same licences.
 | `rock.png` | *Rock Face*, by Greg Zaal and Dario Barresi (Poly Haven) (`polyhaven-rock-face`): the 1k diffuse photograph, painted over | CC0 1.0 |
 | `scree.png` | *Rocky Trail*, by Amal Kumar (Poly Haven) (`polyhaven-rocky-trail`): the 1k diffuse photograph, painted over | CC0 1.0 |
 | `gravel.png` | *River Small Rocks*, by Rob Tuytel and Rico Cilliers (Poly Haven) (`polyhaven-river-small-rocks`): the 1k diffuse photograph, painted over | CC0 1.0 |
-| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png`, `grass.png`, `meadow.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
+| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png`, `grass.png`, `meadow.png`, `snow.png`, `water.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
 
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 

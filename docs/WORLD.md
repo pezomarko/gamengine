@@ -1367,7 +1367,10 @@ the browser builds, a zone server on land.
   coarse cell covers and the normals of the coarse surface, so that a road far off fades
   and does not break into dashes. A cell's paint is its south-west corner's, taken by the
   whole triangle. One index buffer a step is shared by every tile; a tile with holes has
-  its own, without the cells a piece stands in. A step is taken where its cells cover 8
+  its own, without the cells a piece stands in, and at a step where every cell is a hole
+  nothing of its ground is drawn (2026-12-26, the review: an empty list was bound and
+  ended the client). A tile of more than 253 cells a side is refused with a sentence: a
+  step's corners and its skirts' are named by a u16. A step is taken where its cells cover 8
   pixels (`--land-cell`): at 1080 lines every node to 352 m, every second to 704 m, every
   fourth to 1,408 m. Round every step hangs a skirt as deep as the tile's edges ever stand
   off the straight lines a coarser step draws there, so two tiles at different steps show
@@ -1494,7 +1497,8 @@ nothing of gm-land changed).** What the first walk met and did not see.
   as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
   No leaf's sight is used: a piece is drawn whole when its bounds are in view.
 - **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
-  (the lake has 843 corners); a tile draws the part of each triangle within its square
+  (the lake has 843 corners; its areas in i128 since 2026-12-26, the review: an outline at
+  the ends of i32 panicked a debug client and was cut inside out by a release one); a tile draws the part of each triangle within its square
   where its ground dips under the body's level, as part of its solid mesh: flat at the
   level, facing up, in the palette's `bo_<key>` (the key up to its first dot: `bo_sea`) or
   else `bo_water`, lit as level ground is, drawn after the ground and tested against the
@@ -1629,7 +1633,10 @@ plays on a map: the game, not a viewer, is on the land.
   by what stands between, what muffles a sound, the own bolts' flight, the Classic
   style's picks and sight. The Classic style's walk to a click goes straight at its goal
   on land: its grid is a flood from where the body stands, which on a land is the whole
-  land (section 7's tiles are not used by that walk yet). A click's ray begins at the end
+  land (section 7's tiles are not used by that walk yet); it is given up once the body has
+  stood a second short of its goal, as a map's walk is where no way leads on, and the
+  player is told so of an action (2026-12-26, the review: it pressed on a wall until the
+  next click). A click's ray begins at the end
   of the depth's range nearer the eye (2026-12-26, the review: on land, whose range runs
   the other way, it began on the far plane and looked back, so a click picked nothing and
   walked nowhere); a map's ray is the same to the bit.
@@ -2448,6 +2455,24 @@ drawn exactly when the block's trees are not. A tile without shells is written t
 always was (`land build pair --check` holds), and a shell of a block outside its tile or of
 other than 81 corners is refused with a sentence (`FileError::Shell`; a section cut short,
 `ShellsCut`).
+
+**Drawn near, drawn far (2026-12-26, package K4; the orchestrator's decision of that day).** A
+building placed as an instance has no far crown and would vanish beyond seven of its heights,
+so it is drawn as its model near and as its box far. Two sections of a tile's file, both in
+small letters (an older reader passes over them; a tile without them is written to the bytes
+it always was): `away`, each solid's distance in metres beyond which alone it is drawn, in the
+order of `SOLD` (u16 each: 0 at every distance, as a solid without one; 65,535, `file::NEVER`,
+never: a collider only); and `near`, each instance's reach in metres, in the order of `inst`
+(u16 each: 0 its model's own rule, a tree's bands; else it is drawn only within it). Each is
+written only when one of the tile's is not 0, and reads back as none when every one is. In
+`gm_land`: `TileData::beyond_m` and `TileData::within_m` (none, or one a solid or an
+instance; `beyond(k)`, `within(k)` give 0 for none) and `Source::beyond_m`, `Source::within_m`
+(the land's own solids' and instances', carried into each tile's file with them); a count
+that is not the solids' or the instances' is refused with a sentence (`FileError::Away`,
+`Near`; `LandError::Away`, `Near`). The collider reads neither: a box drawn only far still
+stops a body near. Rejected: the distance a field of `Look` and the reach one of `Instance`
+(every literal of them in the other crates would change); a flag in `SOLD` (a needed section:
+an older reader refuses a solid's flag it does not know, and with it the tile).
 Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
 rest; each is a brush entity's worth of text); a table of models in every tile (the same
 keys in hundreds of files); the trunks left to the drawing's table (the zone would need the
@@ -2906,6 +2931,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `trees.csv` | the trees by rule and model, counted at 40 a hectare, for the test | `5480b27e…b05335a5` |
 | `walk-loop-valley.csv` | the loop through the valley, for the walk | `1462d724…ef66e220` |
 | `views.csv` | 37 standard views | `5df177f0…c4fcaa4e` |
+| `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
 **The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
@@ -3051,10 +3077,42 @@ written yet: in the first build they would be new sections of the pair's tiles, 
 wait for the package of the pair's corrected tables. The
 client does not draw the shells yet: its drawing's package.
 
+**The dressing (2026-12-26, package K4; study W14's table).** `dressing.csv` row for row: an
+instance of its scenery model at its place, yaw and scale, its foot at the row's height (71
+instances of 17 models, listed after the trees' in the order of their first row). What a row
+replaces is no longer drawn. The 14 props it names (ten benches, four shrines' bowls) go from
+the places, with their colliders. Of the 39 solids of `boxes.csv` it names, 38 go; the
+Narrows' shut gate, a closing barrier, stays as its four leaves' collider, painted `unseen`
+(the barrier's rule is the generator's floor whatever is drawn over it, so the box may stand
+unseen over the leaves' 144 units). A thing stops a body by its model's boxes that are not
+shadow only, scaled and turned, solids painted `unseen` (clip where the box is), as a prop's
+colliders, reaching 32 units under the lowest ground under them where it stands on the
+ground: 47 boxes; a seat, a trough, the bees and the tripod have none (the designer's rows: a
+body walks over a seat). Near a closing barrier their tops count in the barrier's rule as
+the solids' do (nothing more is raised). The four shrines' flames and lights move to their
+candles' wicks and the two beacons' to their baskets' tops, each light 16 units over its flame
+as before. The format did not change for it: a collider that is not drawn was already a solid
+painted `unseen` (15). **The check** (`land check` on the first build; `--scenery` the table):
+every instance that is not a tree's, by its model's footprint (its boxes that stop a body,
+else its boxes, else its bounds) sampled every 0.25 m as the designer's `dressingcheck.mjs`
+samples it, against the drawn solids (drawn in by 2 units: what touches is not inside), the
+valley's ways (nothing within a way's half width, nothing but ground cover on its formation),
+the water (over the ground by more than 5 cm) and every other thing (instances, a tree by its
+trunk's box, props; drawn in by 3 units, within 6 units and overlapping by a unit in height);
+let off as that check lets off by design: the wheel and the sluice in the race, the reeds at
+the water's edge, a gate's leaves on their way, the pot over its fire, a well's kerb under
+its roof. Measured on the first build: the 71 things, none at fault, in the check's 9.6 s;
+planted (a test), a boulder in the mill's house, one on a way, one in the mill pond and a
+second shrine on the first are each found. Rejected: every replaced box kept as an unseen
+collider (the cut blocks stand 0.5 m off their boxes, the crane's post is 20 units where its
+box was 32: a body should meet the thing); a collider from a row's box where its model has
+none (a seat a body walks over).
+
 **Places.** The valley's 375 but one: the goal `to:lake_country`, 8 m beyond the shut Narrows in
 a zone the first build does not have, waits for the package that builds Lake Country. A rest
-place's spawn whose body meets a solid as the land is built (six by the campfires' benches)
-moves out along its ray to the first clear place (`[rest_places] spawns`'s rule). Their names
+place's spawn whose body meets a solid as the land is built (six by the campfires' benches;
+two since the dressing's seats took the benches' places, 2026-12-26) moves out along its ray
+to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
 
@@ -3087,11 +3145,13 @@ the build 4.1 s; 1,491 files, 7,192,258 bytes; 41,006 solids (3,905 drawn as the
 tiles a node every 16 m of which lies in the zone, packed): Quarry Hills 167 tiles 1,050,320
 bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,676 raw), the
 bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
-trees and their trunks are most of them.
+trees and their trunks are most of them. With the dressing's placed things (2026-12-26):
+41,005 solids (3,866 drawn as themselves), 47,658 instances, 494 places, 7,258,025 bytes, the
+pin 0x49d0d55d431a1c7e.
 
 **Where the land differs from the tables** (each by the land as built): the six barriers the
-rule raises (above); the 96 weirs' sills (not in the table); the six spawns moved off the
-benches; the goal beyond the Narrows left out; two trees by the tiles' half units and the
+rule raises (above); the 96 weirs' sills (not in the table); the two spawns moved out of
+solids; the 38 solids and 14 props the dressing replaces; the goal beyond the Narrows left out; two trees by the tiles' half units and the
 reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
 check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
 nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).

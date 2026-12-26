@@ -2311,6 +2311,39 @@ raised camera in the windowed client:
 - **On the software GPU and in a browser today** the tiles are 256 a side: softer at the
   feet, the same from three metres.
 
+### 15.5 What the land wears (2026-12-26, G2)
+
+The starting valley's ground and solids are flat colours until a package draws them with
+tiles. What each kind and each solid's paint wears is a table, "what wears what" (the wear
+table, a working document kept outside the repository, with its page and pictures). Its
+numbers were chosen on pictures, not guessed. A software mock drew the pack's own tiles
+(mips, an 8x anisotropic footprint, the land's light and fog, FOV 75) on the first build's
+real heights and kinds from the standard views, and on made-up scenes. Its flat-colour
+version matched the client's captures. What holds:
+
+- **Ground repeats every 8 m** (gravel and paving every 6 m), with a second sample of the
+  same tile at 42 m as a light multiplier (61 m for rock, 90 m for snow). At 6 m the
+  meadow's rows showed in the distance; at 12 m its strokes were coarse at the feet. The
+  second sample breaks the 8 m lattice seen from the raised camera.
+- **Rock comes from steepness, snow from height**, both with noise: rock from 34 to 42
+  degrees, projected on three planes, banded every 20 m of height (the valley's walls are 48
+  to 60 degrees and were one grey sheet); snow from 830 to 890 m, none on faces steeper
+  than about 50 degrees. That ends the comb-edged snow line.
+- **Areas meet through their nodes**: each node's kind interpolated across the 4 m cell,
+  then height-blended with noise at 3 m. **A way cannot be drawn from 4 m nodes**: it needs
+  the per-node distance of WORLD.md 16.
+- **Solids keep the spans the town and the pieces use** (coursed stone, roofs and thatch 6 m,
+  plaster 8 m), so that a land wall and the church beside it agree. Two exceptions:
+  - dry stone at 3 m: at 6 m one course was 2 m high;
+  - planks at 2 m, upright: at 4 m a board was 1 m wide.
+- **Two tiles were missing**: snow and a stream's water (CONTENT.md 15.8). Plaster, roofs,
+  coursed stone and planks were already in the pack.
+
+Rejected: rock and snow from the generator's cells (a 4 m staircase at every line); rock
+from above (smeared down the faces); one tile a kind with no second sample (a lattice from
+the raised camera); quarry floors in dry stone (a wall's courses on a floor: scree is
+used).
+
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
 The maps have stood their props since the town and the dungeon were built to their plans
