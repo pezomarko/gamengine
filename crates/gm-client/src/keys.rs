@@ -5,6 +5,8 @@
 //! the game. A player's own bindings are not built: they would be rows laid over `TABLE`
 //! behind `binds`, which every question here goes through.
 
+use std::cell::Cell;
+
 use gm_core::vocab::Mode;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
@@ -377,7 +379,7 @@ pub fn cap_in(input: Input, style: Style) -> &'static str {
 
 /// The label of one control. Every cap the game prints is in this one table; the names of a
 /// finger's controls are the log's and docs/MODES.md 13's, never a screen's (`cap`).
-pub const fn cap_of(input: Input) -> &'static str {
+pub fn cap_of(input: Input) -> &'static str {
     match input {
         Input::Key(code) => key_cap(code),
         Input::Mouse(MouseButton::Left) => "LMB",
@@ -404,7 +406,57 @@ pub const fn cap_of(input: Input) -> &'static str {
     }
 }
 
-const fn key_cap(code: KeyCode) -> &'static str {
+const LETTERS: [KeyCode; 26] = [
+    KeyCode::KeyA,
+    KeyCode::KeyB,
+    KeyCode::KeyC,
+    KeyCode::KeyD,
+    KeyCode::KeyE,
+    KeyCode::KeyF,
+    KeyCode::KeyG,
+    KeyCode::KeyH,
+    KeyCode::KeyI,
+    KeyCode::KeyJ,
+    KeyCode::KeyK,
+    KeyCode::KeyL,
+    KeyCode::KeyM,
+    KeyCode::KeyN,
+    KeyCode::KeyO,
+    KeyCode::KeyP,
+    KeyCode::KeyQ,
+    KeyCode::KeyR,
+    KeyCode::KeyS,
+    KeyCode::KeyT,
+    KeyCode::KeyU,
+    KeyCode::KeyV,
+    KeyCode::KeyW,
+    KeyCode::KeyX,
+    KeyCode::KeyY,
+    KeyCode::KeyZ,
+];
+
+thread_local! {
+    static LAYOUT: Cell<[Option<&'static str>; 26]> = const { Cell::new([None; 26]) };
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub fn set_layout(letters: &str) {
+    const PRINTED: &str = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~";
+    let mut layout = [None; 26];
+    for (place, c) in layout.iter_mut().zip(letters.chars()) {
+        *place = PRINTED
+            .find(c.to_ascii_uppercase())
+            .map(|i| &PRINTED[i..i + 1]);
+    }
+    LAYOUT.set(layout);
+}
+
+fn key_cap(code: KeyCode) -> &'static str {
+    let place = LETTERS.iter().position(|c| *c == code);
+    place.and_then(|i| LAYOUT.get()[i]).unwrap_or(us_cap(code))
+}
+
+const fn us_cap(code: KeyCode) -> &'static str {
     match code {
         KeyCode::KeyA => "A",
         KeyCode::KeyB => "B",
@@ -458,8 +510,8 @@ const fn key_cap(code: KeyCode) -> &'static str {
 }
 
 /// The caps of the two keys every screen answers to: the screens' own, not the game's.
-pub const ENTER: &str = cap_of(Input::Key(KeyCode::Enter));
-pub const ESCAPE: &str = cap_of(Input::Key(KeyCode::Escape));
+pub const ENTER: &str = us_cap(KeyCode::Enter);
+pub const ESCAPE: &str = us_cap(KeyCode::Escape);
 
 /// The name on the cap of a key a hand pressed: the letter or digit it types, where it types
 /// one (what is printed on it, whatever the layout: a German keyboard's Z is the Y's place

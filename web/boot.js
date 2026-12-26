@@ -314,6 +314,22 @@ addEventListener("beforeunload", (e) => {
   if (running && front.hidden && !query.has("script") && !query.has("ui-script")) e.preventDefault();
 });
 
+async function readLayout() {
+  try {
+    const layout = await navigator.keyboard.getLayoutMap();
+    globalThis.gmLayout = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => {
+      const printed = layout.get("Key" + letter) || letter;
+      return [...printed].length === 1 ? printed : letter;
+    }).join("");
+  } catch {
+    return;
+  }
+}
+if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+  readLayout();
+  addEventListener("focus", readLayout);
+}
+
 // A phone's keyboard (docs/WEB.md 3.6). The browser shows one only for a field of its own,
 // and the canvas has text fields of the client's (a new character's name). So the client
 // says which of its fields has the keys and what it holds (`field`, `no-field`) and where

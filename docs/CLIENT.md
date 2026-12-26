@@ -268,7 +268,8 @@ redesigned screens are made of, on top of the widgets above:
     `ui.keycap_for(x, y, action, style, platform)`, `ui.keycap_in_game` in the notices' lanes.
 
   A press arrives by the name on the cap (`UiInput::caps`; `keys::pressed_cap`: the letter
-  the key types, where it types one, so what is printed on it, whatever the layout). Enter is
+  the key types, where it types one, so what is printed on it, whatever the layout; in a
+  browser the cap shows that letter too, MODES.md 13). Enter is
   the button's that Tab went to before it is the lead's. **While a text field has the keyboard
   a letter is the field's**, and then no button has one drawn on it. Under a finger nothing
   has: it has no keys. The word of a cap comes
