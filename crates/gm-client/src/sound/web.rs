@@ -274,13 +274,20 @@ impl Audio {
                     .told(t, g.map(|g| (&g.context, &g.master, &g.buffers[..])));
                 true
             }
+            // Everything out over the mixer's `STOP_SECS`, as natively (review RV3's F9:
+            // cut at once it was a step): each chain as a `Stop` takes it out, its `ended`
+            // freeing it. (A chain a `Stop` is already taking out has no `loud` left.)
             Command::Quiet => {
-                self.air.quiet();
+                self.air.quiet(self.graph.as_ref().map(|g| &g.context));
                 if let Some(g) = &mut self.graph {
+                    let now = g.context.current_time();
+                    let secs = super::mixer::STOP_SECS as f64;
                     for chain in g.chains.iter_mut() {
-                        if let Some(s) = chain.source.take() {
-                            let _ = AudioScheduledSourceNode::stop(&s);
+                        if let (Some(s), true) = (&chain.source, chain.loud > 0.0) {
+                            ramp_from(&chain.gain.gain(), now, chain.loud, 0.0, secs);
+                            let _ = AudioScheduledSourceNode::stop_with_when(s, now + secs);
                         }
+                        chain.voice = 0;
                         chain.loud = 0.0;
                     }
                 }
@@ -303,6 +310,9 @@ impl Audio {
                         if let Some(s) = &chain.source {
                             ramp_from(&chain.gain.gain(), now, chain.loud, 0.0, secs);
                             let _ = AudioScheduledSourceNode::stop_with_when(s, now + secs);
+                            // (On its way out: the first to be taken, and a `Quiet` does
+                            // not ramp it again from its start's gain.)
+                            chain.loud = 0.0;
                         }
                         chain.voice = 0;
                     }

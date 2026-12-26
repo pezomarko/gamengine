@@ -69,7 +69,8 @@ pub enum Command {
     },
     /// The master gain.
     Master(f32),
-    /// Stop every voice and air voice at once (a zone left).
+    /// Every voice and air voice out over `STOP_SECS` (a zone left): none of them sounds
+    /// after it.
     Quiet,
     /// The music's own (MUSIC.md 7 to 11: `music.rs`).
     Music(super::music::Order),
@@ -285,8 +286,15 @@ impl Mixer {
                 }
             }
             Command::Quiet => {
-                self.voices = [SILENT; VOICES];
-                self.air.quiet();
+                // (Over a `Stop`'s few milliseconds: everything cut at once was a step of
+                // the whole sum, a click at every zone left. Review RV3's F9.)
+                let fall = 1.0 / (STOP_SECS * self.out_rate).max(1.0);
+                for v in self.voices.iter_mut() {
+                    if v.cue.is_some() && v.fall == 0.0 {
+                        v.fall = fall;
+                    }
+                }
+                self.air.quiet((STOP_SECS * self.out_rate) as u32);
                 self.music.apply(super::music::Order::Quiet);
             }
             Command::Music(o) => self.music.apply(o),
@@ -709,10 +717,64 @@ mod tests {
         assert_eq!(soft(-0.7), -0.7);
         assert!(soft(1.0) > 0.75 && soft(1.0) < CLIP);
         assert!(soft(10.0) < CLIP && soft(10.0) > soft(1.0));
+        // (A zone left: out over `STOP_SECS`, and nothing after.)
         q.send(Command::Quiet);
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0);
+        m.render(&q, &mut out);
         assert_eq!(rms(&out), 0.0);
+    }
+
+    /// SOUND.md 4: a zone left takes the air and the voices out over `STOP_SECS`, not at
+    /// once. Cut at once, the sum stepped from where it stood to nothing: 1,556 of 32,767
+    /// on a kept run's second zone change, a click at every travel (review RV3's F9).
+    /// Here the drone (a tone, loud) and a long cue sound, and the zone is left at twenty
+    /// different instants: across each, no step is larger than the sound's own before it
+    /// and the fade's slope, and after the fade there is nothing.
+    #[test]
+    fn a_zone_left_fades_the_air_and_the_voices_over_a_few_milliseconds() {
+        let rate = 44_100;
+        let fade = (STOP_SECS * rate as f32).ceil() as usize;
+        let step = |out: &[f32]| {
+            out.chunks_exact(2)
+                .zip(out.chunks_exact(2).skip(1))
+                .map(|(a, b)| (b[0] - a[0]).abs().max((b[1] - a[1]).abs()))
+                .fold(0.0_f32, f32::max)
+        };
+        let mut worst = 0.0_f32;
+        for k in 0..20 {
+            let (mut m, q) = mixer(rate);
+            q.send(air(0, Some(Cue::Drone), 0.9));
+            q.send(Command::Cue {
+                cue: Cue::Burst,
+                left: 0.6,
+                right: 0.6,
+                pitch: 0.5,
+                id: 7,
+            });
+            // The air's line (0.1 s) is over and the cue still sounds.
+            let mut before = vec![0.0_f32; 2 * (6_000 + 137 * k)];
+            m.render(&q, &mut before);
+            assert_eq!((m.playing(), m.air.sounding()), (1, 1));
+            q.send(Command::Quiet);
+            let mut after = vec![0.0_f32; 2 * (fade + 2)];
+            m.render(&q, &mut after);
+            let last = &before[before.len() - 2 * 2_205..];
+            let peak = last.iter().fold(0.0_f32, |p, v| p.max(v.abs()));
+            assert!(peak > 0.05, "something sounds before the zone is left");
+            let joint = [&last[last.len() - 2..], &after[..]].concat();
+            let across = step(&joint);
+            worst = worst.max(across);
+            assert!(
+                across <= step(last) + 2.0 * peak / fade as f32,
+                "left at {k}: a step of {across} across the quiet, {} before it, the sum at {peak}",
+                step(last)
+            );
+            let mut then = vec![0.0_f32; 2 * 512];
+            m.render(&q, &mut then);
+            assert_eq!((m.playing(), m.air.sounding(), rms(&then)), (0, 0, 0.0));
+        }
+        println!("the largest step across a zone left: {worst}");
     }
 
     /// SOUND.md 4: nothing that is not a number reaches the sum. Nothing in the client makes

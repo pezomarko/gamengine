@@ -32,12 +32,14 @@ struct Nodes {
 impl Nodes {
     /// Out over the line, then stopped, and its nodes let go of each other.
     fn go(self, context: &AudioContext) {
+        self.out(context, f64::from(RAMP_SECS));
+    }
+
+    /// Out over `secs`, then stopped, and its nodes let go of each other.
+    fn out(self, context: &AudioContext, secs: f64) {
         let now = context.current_time();
-        move_param(&self.gain.gain(), now, 0.0, f64::from(RAMP_SECS));
-        let _ = AudioScheduledSourceNode::stop_with_when(
-            &self.source,
-            now + f64::from(RAMP_SECS) + 0.05,
-        );
+        move_param(&self.gain.gain(), now, 0.0, secs);
+        let _ = AudioScheduledSourceNode::stop_with_when(&self.source, now + secs + 0.05);
         self.let_go_when_ended();
     }
 
@@ -93,12 +95,18 @@ impl Voices {
         }
     }
 
-    /// A zone left: every voice stops at once.
-    pub fn quiet(&mut self) {
+    /// A zone left: every voice out over the mixer's `STOP_SECS` (at once without a
+    /// context to time it by), as natively.
+    pub fn quiet(&mut self, context: Option<&AudioContext>) {
         self.told = [None; SLOTS];
         for n in self.nodes.iter_mut().filter_map(Option::take) {
-            let _ = AudioScheduledSourceNode::stop(&n.source);
-            n.let_go_when_ended();
+            match context {
+                Some(c) => n.out(c, f64::from(super::mixer::STOP_SECS)),
+                None => {
+                    let _ = AudioScheduledSourceNode::stop(&n.source);
+                    n.let_go_when_ended();
+                }
+            }
         }
     }
 

@@ -117,9 +117,13 @@ impl Voices {
         }
     }
 
-    /// A zone left: every air voice empty at once.
-    pub fn quiet(&mut self) {
-        self.slots = [EMPTY; SLOTS];
+    /// A zone left: every air voice out over `ramp` samples (the mixer's `STOP_SECS`), then
+    /// empty.
+    pub fn quiet(&mut self, ramp: u32) {
+        for v in self.slots.iter_mut().filter(|v| v.patch.is_some()) {
+            let pitch = v.now[0];
+            v.aim([pitch, 0.0, 0.0], ramp.max(1));
+        }
     }
 
     /// Add the air into interleaved stereo `out`, a voice at a time.
@@ -376,14 +380,15 @@ impl Air {
         self.place(&fires, &forges, rooms);
     }
 
-    /// A zone left: the place is forgotten; the mixer's `Quiet` empties the voices at once.
+    /// A zone left: the place is forgotten; the mixer's `Quiet` takes the voices out over
+    /// its `STOP_SECS`, and a voice is taken again only once it is quiet.
     pub fn quiet(&mut self) {
         self.kinds.clear();
         self.rooms.clear();
         self.things.clear();
         self.holds = [None; SLOTS];
         self.told = [None; SLOTS];
-        self.free_at = [0.0; SLOTS];
+        self.free_at = [self.clock + f64::from(super::mixer::STOP_SECS) + 0.05; SLOTS];
     }
 
     /// The kinds of air where `at` is, with their weights (AIR.md 5): the map's, each whole;

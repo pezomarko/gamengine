@@ -546,7 +546,12 @@ up to a band's interval apart from its strike.
   one-shots are cues that yield. Until 2026-12-25 it was a loop or two per map in two loop
   slots, faded over a second at a change.
 - **A zone left** (`Sound::quiet`): every voice stops, the air stops, nothing is read
-  across it; the next zone's first samples read no transition.
+  across it; the next zone's first samples read no transition. The voices and the air go
+  out over a stop's 8 ms, natively and in a browser (since 2026-12-26, review RV3's F9:
+  cut at once, the sum stepped from where it stood to nothing, 1,556 of 32,767 on a kept
+  run, a click at every travel; rejected: the air's own 0.1 s line for the air, since a
+  stop's time is already the cues' and one time serves all that a zone left cuts); the
+  music fades over its second (MUSIC.md 7.7).
 
 ### 3.1 Where it is heard from
 
@@ -634,8 +639,8 @@ flames and forges.
   takes a voice. A fight of sixteen bodies wants 21 voices at its 99th percentile (the
   Sorceress kit's count), so the air's cues stop exactly when a fight is loud.
 - **A change of place** comes over the air voices' own line (0.1 s): at a welcome the map's
-  kinds come in, a zone left empties every air voice at once (`Quiet`), a voice let go is taken
-  again only once it has gone quiet.
+  kinds come in, a zone left takes every air voice out over 8 ms (`Quiet`, 3), a voice let go
+  or left is taken again only once it has gone quiet.
 - **Muting the game mutes the air** (it is under the master); it has no setting of its own.
 
 **What a place names** (`gm-bsp/src/air.rs`; BUILDING.md's vocabulary):
