@@ -1708,7 +1708,8 @@ target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
 
 `--land DIR` takes the place of `--map` and means `--offline`; `--start` is the body's
 origin, and without it the body stands at the land's first spawn. `--land-far UNITS` draws
-the land so far (160,000 on a GPU, 48,000 on an adapter that is a CPU) and `--land-cell
+the land so far (160,000 on a GPU, 48,000 on an adapter that is a CPU; the frames' far
+plane, and on a GPU a last coarse ring of tiles, go 1.8 times as far: WORLD.md 8) and `--land-cell
 PIXELS` takes a coarser step of the ground once a cell covers fewer pixels than that (8):
 what each costs is measured by difference. `--land-trees MODEL,CROWN[,HEIGHTS]` sets how
 far a tree is drawn as its model and how far as its crown, in units, and how many of its

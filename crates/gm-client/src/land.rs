@@ -54,6 +54,11 @@ mod wear;
 pub const FAR: f32 = 160_000.0;
 /// And on an adapter that is a CPU (WORLD.md 8, measured there).
 pub const FAR_CPU: f32 = 96_000.0;
+/// The frames' far plane is this many times the range the land is drawn in detail to,
+/// and on a GPU the land is drawn on to it, a last ring of its coarsest step fogged into
+/// the horizon (WORLD.md 8; the review's finding 3, the architect's decision of
+/// 2026-12-26): no edge of it stands against the sky, and turning the head cuts nothing.
+pub const RING: f32 = 1.8;
 /// The share of the far plane's distance from which the fog closes on its own colour.
 const CLOSING: f32 = 0.8;
 /// The stretch of ground across a zone's line over which the air becomes the next zone's
@@ -485,6 +490,8 @@ struct TileMesh {
     /// Its cells' kinds with a ring of its neighbours' round them, (cells + 2) a side,
     /// row by row from the south-west (a kind of no tile held: the nearest of its own).
     kinds: Vec<u8>,
+    /// A tile of the last ring: meshed and drawn at its coarsest step alone.
+    coarse: bool,
 }
 
 /// A land's meshes, until the renderer takes them.
@@ -524,8 +531,9 @@ pub struct Land {
     pub world: LandWorld,
     /// The land's hash, as a map's (WORLD.md 14).
     pub hash: u64,
-    /// How far it is drawn, units: the far plane of its frames (`Depth::land`). A land
-    /// opened about a start holds its tiles as far as this; one opened whole holds all.
+    /// The far plane of its frames, units (`Depth::land`): `RING` times the range it is
+    /// drawn in detail to. A land opened about a start holds its tiles as far as it is
+    /// drawn; one opened whole holds all.
     pub far: f32,
     places: Vec<Entity>,
     pub airs: Airs,
@@ -537,14 +545,30 @@ impl Land {
     /// The land in `dir`: its world whole, and its meshes as far as `far` units about
     /// where the body starts: at `start`, else at the land's first spawn.
     pub fn open(dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
+        Land::open_ring(dir, start, far, far)
+    }
+
+    /// The same, the tiles past `detail` units of the start meshed at their coarsest step
+    /// alone: the last ring, which is drawn at no other (WORLD.md 8).
+    pub fn open_ring(
+        dir: &Path,
+        start: Option<[f32; 4]>,
+        detail: f32,
+        far: f32,
+    ) -> Result<Land, Error> {
         let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
-        Land::read(&land, dir, start, far)
+        Land::read(&land, dir, start, (detail, far))
     }
 
     /// The tiles of `land` (the directory `dir`, its manifest read) read and the world
     /// made of them all; those whose squares come within `far` units of where the body
-    /// starts meshed.
-    fn read(land: &LandDir, dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
+    /// starts meshed, at their coarsest step alone past `detail`.
+    fn read(
+        land: &LandDir,
+        dir: &Path,
+        start: Option<[f32; 4]>,
+        (detail, far): (f32, f32),
+    ) -> Result<Land, Error> {
         let began = web_time::Instant::now();
         if land.manifest.side / land.manifest.spacing.max(1) > MAX_CELLS {
             return Err(format!(
@@ -566,15 +590,16 @@ impl Land {
         // land's to say and not the far plane's (WORLD.md 4). The tiles that are drawn are
         // those whose squares come within the far plane of the start.
         let side = land.manifest.side as f64;
-        let within = |at: [i32; 2]| {
+        let gap_of = |at: [i32; 2]| {
             let gap = |a: usize| {
                 let low = at[a] as f64 * side;
                 (low - from[a] as f64)
                     .max(from[a] as f64 - (low + side))
                     .max(0.0)
             };
-            gap(0).hypot(gap(1)) <= far as f64
+            gap(0).hypot(gap(1))
         };
+        let within = |at: [i32; 2]| gap_of(at) <= far as f64;
         let wanted: Vec<[i32; 2]> = land.manifest.tiles.iter().map(|t| t.at).collect();
         if !wanted.iter().any(|&at| within(at)) {
             return Err(format!(
@@ -634,12 +659,17 @@ impl Land {
             near.cloned().collect()
         };
         let drawn = if drawn.is_empty() { &tiles } else { &drawn };
+        let coarse: std::collections::HashSet<[i32; 2]> = drawn
+            .iter()
+            .map(|(t, _)| t.at())
+            .filter(|&at| gap_of(at) > detail as f64)
+            .collect();
         let mut mesh = Mesh::build(
             drawn,
             wears,
             unseen,
             (&land.manifest.waters, &paints),
-            threads,
+            (threads, &coarse),
         );
         mesh.models = land.manifest.models.clone();
         let mesh_ms = meshing.elapsed().as_secs_f32() * 1000.0;
@@ -709,12 +739,18 @@ impl Land {
     /// (`--land-far` in its place): the world's depth is land's from here on, so this
     /// comes before the renderer.
     pub fn open_for(dir: &Path, opts: &crate::Options, cpu: bool) -> Result<Land, Error> {
-        let far = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
-        Depth::land(far);
+        let detail = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
+        Depth::land(detail * RING);
         // The pack's index is read for what the land wears, from where the client reads
         // a map's tiles.
         crate::art::set_root(&crate::install_root().join(&opts.assets));
-        let mut land = Land::open(dir, opts.start, Depth::of_world().far())?;
+        // (An adapter that is a CPU draws no ring: its tiles as far as it draws.)
+        let mut land = if cpu {
+            Land::open(dir, opts.start, detail)?
+        } else {
+            Land::open_ring(dir, opts.start, detail, Depth::of_world().far())?
+        };
+        land.far = Depth::of_world().far();
         land.dress(opts);
         Ok(land)
     }
@@ -750,11 +786,12 @@ impl Land {
             .into());
         }
         crate::art::set_root(&crate::install_root().join(&opts.assets));
-        let mut land = Land::read(&found, dir, None, f32::INFINITY)?;
+        let mut land = Land::read(&found, dir, None, (f32::INFINITY, f32::INFINITY))?;
         land.far = opts
             .land_far
             .unwrap_or(if cpu { FAR_CPU } else { FAR })
-            .max(crate::render::NEAR * 2.0);
+            .max(crate::render::NEAR * 2.0)
+            * RING;
         land.dress(opts);
         Ok(land)
     }
@@ -1170,7 +1207,7 @@ impl Mesh {
         wears: wear::Wears,
         unseen: Option<usize>,
         (waters, paints): (&[gm_land::regions::Water], &[(String, [u8; 3])]),
-        threads: usize,
+        (threads, coarse): (usize, &std::collections::HashSet<[i32; 2]>),
     ) -> Mesh {
         let (side, spacing) = (tiles[0].0.side(), tiles[0].0.spacing());
         let heights = Heights {
@@ -1211,7 +1248,8 @@ impl Mesh {
                             .iter()
                             .map(|(tile, data)| {
                                 let around = (heights, kinds, held.as_slice(), feet);
-                                TileMesh::build(tile, data, around, wears, unseen, wet)
+                                let coarse = coarse.contains(&tile.at());
+                                TileMesh::build(tile, data, around, (wears, coarse), unseen, wet)
                             })
                             .collect::<Vec<_>>()
                     })
@@ -1254,7 +1292,7 @@ impl TileMesh {
         tile: &Tile,
         data: &TileData,
         (heights, kinds, held, feet): (&Heights<'_>, &Kinds<'_>, &[[i32; 2]], &Feet),
-        wears: &wear::Wears,
+        (wears, coarse): (&wear::Wears, bool),
         unseen: Option<usize>,
         wet: &water::Wet,
     ) -> TileMesh {
@@ -1351,6 +1389,10 @@ impl TileMesh {
             };
             let m = n / k;
             first[step] = ground.len() as u32;
+            // A tile of the last ring is drawn at its coarsest step alone.
+            if coarse && step + 1 < STEPS {
+                continue;
+            }
             // A cell of this step is a hole when half of the cells it covers are.
             for b in 0..m {
                 for a in 0..m {
@@ -1655,6 +1697,7 @@ impl TileMesh {
             falls: wet.falls.get(&tile.at()).map_or(0, Vec::len),
             grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances, &data.within_m),
             kinds: kind_block,
+            coarse,
         }
     }
 }
@@ -1740,6 +1783,8 @@ struct TileGpu {
     solids: Option<SolidsGpu>,
     /// Its trees, as the file placed them: a frame takes them a block at a time.
     grove: trees::Grove,
+    /// A tile of the last ring: drawn at its coarsest step alone.
+    coarse: bool,
 }
 
 /// What a frame drew of the land.
@@ -2064,6 +2109,18 @@ impl Drawn {
     ) -> Drawn {
         let device = &gpu.device;
         let depth = Depth::of_world();
+        // How far the land is drawn: on a GPU on to the far plane, less a tile's diagonal
+        // so that no tile drawn reaches past it (the last ring, at the coarsest step its
+        // distance takes); on an adapter that is a CPU its detailed range alone.
+        let far = {
+            let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
+            let ring = far - mesh.side as f32 * std::f32::consts::SQRT_2;
+            if cpu {
+                far / RING
+            } else {
+                ring.max(far / RING)
+            }
+        };
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("land"),
             source: wgpu::ShaderSource::Wgsl(include_str!("land.wgsl").into()),
@@ -2432,6 +2489,7 @@ impl Drawn {
                     high: t.solid_bounds.1,
                 }),
                 grove: t.grove,
+                coarse: t.coarse,
             })
             .collect();
         Drawn {
@@ -2542,12 +2600,16 @@ impl Drawn {
             let high = corner + DVec3::new(self.side, self.side, tile.high as f64);
             let distance = gap(eye, low, high);
             if distance <= far && in_view(&planes, low, high) {
-                let step = step_at(
-                    distance,
-                    self.spacing as f64,
-                    pixels,
-                    self.cell_pixels as f64,
-                );
+                let step = if tile.coarse {
+                    STEPS - 1
+                } else {
+                    step_at(
+                        distance,
+                        self.spacing as f64,
+                        pixels,
+                        self.cell_pixels as f64,
+                    )
+                };
                 let own = tile.holed.as_ref().map(|own| own.each_ref().map(|l| l.1));
                 if let Some(count) = ground_indices(own.as_ref(), &shared, step) {
                     let past = distance > self.tiles_reach;
@@ -3258,16 +3320,16 @@ mod tests {
         let opts = crate::Options::default();
         let land = Land::open_whole(&dir, about.hash, &opts, false).unwrap();
         assert_eq!((land.opened.tiles, land.opened.tiles_of_land), (2, 2));
-        assert_eq!((land.hash, land.far), (about.hash, FAR));
+        assert_eq!((land.hash, land.far), (about.hash, FAR * RING));
         assert!(land.mesh.as_ref().is_some_and(|m| m.tiles.len() == 2));
         let cpu = Land::open_whole(&dir, about.hash, &opts, true).unwrap();
-        assert_eq!(cpu.far, FAR_CPU);
+        assert_eq!(cpu.far, FAR_CPU * RING);
         let asked = crate::Options {
             land_far: Some(20_000.0),
             ..crate::Options::default()
         };
         let near = Land::open_whole(&dir, about.hash, &asked, false).unwrap();
-        assert_eq!((near.far, near.opened.tiles), (20_000.0, 2));
+        assert_eq!((near.far, near.opened.tiles), (20_000.0 * RING, 2));
         // A land of that name that is another build is refused before a tile is read,
         // in a sentence that names both hashes.
         let other = Land::open_whole(&dir, about.hash ^ 1, &opts, false)
@@ -3948,5 +4010,22 @@ mod tests {
         // The roof's corners wear the roof's layer, another than the walls'.
         let layers: std::collections::BTreeSet<u8> = house.iter().map(|v| v.paint[3]).collect();
         assert_eq!(layers.len(), 2, "{layers:?}");
+    }
+
+    /// WORLD.md 8, the last ring: a tile past the detailed range of the start is meshed at
+    /// its coarsest step alone, and a frame draws it at no other.
+    #[test]
+    fn a_tile_of_the_last_ring_is_meshed_at_its_coarsest_step_alone() {
+        let (dir, _) = small_land("ring");
+        // The start is the spawn at (512, 512): the west tile within 100 units, the east
+        // one 512 off.
+        let land = Land::open_ring(&dir, None, 100.0, 4096.0).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let mesh = land.mesh.as_ref().unwrap();
+        let (west, east) = (&mesh.tiles[0], &mesh.tiles[1]);
+        assert!(!west.coarse && east.coarse);
+        assert_eq!(west.first, [0, 117, 117 + 45, 117 + 45 + 21]);
+        // Eight cells a side at a step of eight: one cell, four corners and the skirts'.
+        assert_eq!((east.first, east.ground.len()), ([0; STEPS], 4 + 4 * 2));
     }
 }
