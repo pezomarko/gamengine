@@ -684,7 +684,14 @@ at its own rate and format (`f32` or `i16`; anything else plays silently), askin
 **512-frame buffer** (11.6 ms at 44.1 kHz) and taking the device's own when refused;
 the callback renders exactly the frames it is handed, in blocks of a fixed scratch of
 8,192, as stereo spread over the device's channels (the rest get nothing); its meter
-scales what it measured to 512 frames. It renders from:
+scales what it measured to 512 frames. **A device of one channel gets both ears** (since
+2026-12-27, review RV3's F8): the two ears' sum at 0.707, so that a sound in the middle is
+what it was told, through the soft clip again, so that two ears at the ceiling stay under
+it. Until then it got the left ear alone: on a headset in call mode or a speakerphone what
+was to the right was 16 dB down (the wind's second voice) or silent (a hit hard right).
+Rejected: the two ears' mean (a sound in the middle 3 dB down, one hard to a side 6); the
+sum at 0.707 with no clip (two ears at the ceiling, 0.86 each, are 1.22 as one channel).
+It renders from:
 
 - **32 voices**, a fixed array: a patch, a cursor (fractional samples), a step (the
   patch's rate over the device's, times the pitch, clamped to 0.25–4), a gain for each
