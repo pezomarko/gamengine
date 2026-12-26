@@ -49,7 +49,8 @@ browser, from the page's `config.json` (WEB.md 5).
 | a hub, a user and a password, no character | logs in by itself, then shows the characters (4.2): from there a person chooses |
 | a hub, a user, a password and a character | **autopilot**: logs in (registers with `--register`), creates the character if it is new and a build is named, enters the zone named (or the default, 7), plays; a refusal anywhere ends the program with the reason, as before |
 | `--connect ADDR` | joins that zone directly, as before; ends when the connection ends |
-| `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline`, `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS`, `--land-cell PIXELS` and `--land-trees MODEL,CROWN[,HEIGHTS]` are for measuring; a land's pieces, water and trees are drawn (WORLD.md 8), `--no-scenery` leaves the trees out with the props; headless, the body falls from its start until it stands |
+| a zone that runs on a land (the native client, 2026-12-25; docs/WORLD.md 8) | nothing is asked of whoever starts the client: the zone's welcome names its land and gives the land's hash, the client finds a directory of that name under `--lands-dir DIR` (by default `target/land` beside the build), as it finds a map's file under `--maps-dir`, holds the land whole and plays on it as on a map: the own body predicted on the land's collider, the other bodies, the fight's effects and cues, the HUD; a banner and the corner's line say the land's zone the body stands in (4.7). A land of that name with another hash is another build of it: a person is taken back to the characters and reads the old copy's sentence, a run nobody sits at ends, and the log names both hashes |
+| `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline` (and is refused together with `--connect` or `--hub`: a zone's land is found by its name), `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS`, `--land-cell PIXELS` and `--land-trees MODEL,CROWN[,HEIGHTS]` are for measuring; a land's pieces, water and trees are drawn (WORLD.md 8), `--no-scenery` leaves the trees out with the props; headless, the body falls from its start until it stands |
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
 | no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit**. No other first page offers the walk (2026-12-25: a page that had a hub did, and a visitor stood in a dark room without a word). The walk says what it is for as long as it lasts, where a lesson stands in the game (`ui.offline.walk`, `notice::walk`), and its menu has **Back to the title** (`menu.title`); a run of a command line's or a script's has neither |
 
@@ -93,7 +94,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
 | `sheet_view.rs` | my character's window in the app (4.5.1): what it is shown of the zone's body, its keys, and the asks of a change of build sent to the zone |
 | `looks.rs` | what a body holds and wears, as slots of the renderer (LOOK.md 6) |
-| `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch |
+| `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch, and natively the switch to a land and back to a map (`switch_land`, WORLD.md 8) |
 | `screens.rs` | opening and acting on the screens, the settings kept, the UI script, the page (a browser) |
 | `report.rs` | the `--report` line |
 
@@ -1067,7 +1068,10 @@ party and a request to trade (`said.party_invited`, `said.trade_asks`: chat line
 literal `P` until now), the game master's grant, a stage passed again, a role's trial. A
 banner: the name of where one newly comes to (the place of the journey one stands at, by the
 map's `gm_area`: a new character reads "The Yard"; else the zone's), the first blow, a skill
-unlocked. A card: a
+unlocked. On land (2026-12-25, WORLD.md 8) the zone that is named is the land's own, the
+one the body stands in, and not the process that runs the land: its name is said when the
+body has walked four metres past the zone's line, once on entering (on the line it is
+where it was), and the corner's line and `game.zone` say the same place. A card: a
 stage's result, the own death, the rite (4.8). The prompt: the shrine,
 the forge, the smith, a signpost or a door (4.6), a stall (`use.*`, `person.*`), a
 campfire with the key that sits. **An encounter's state is not said at all** (`yard:
@@ -1658,6 +1662,8 @@ go to gm_rack 70              a walk straight at the nearest thing of that class
                               `gm_fixture:door_hall`: the one of that key (`look at` takes both too)
 hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z 0-9,
                               and Mouse1 Mouse2 (in the RPG mode a click where the pointer is)
+towards -2208 80448 20        the view kept turned at that place of the world (x and y, in units) until the
+                              own body is within 48 units of it; given up on after 20 s (30 when left out)
 step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,
                               and said by a failure (`ui-script line 41 (step "the inventory"): ...`)
 ```
@@ -1760,7 +1766,20 @@ is not rested before), so that a press or a burst follows the game's moment at o
 wait that gives up says where its body stood (its stance, its statuses, how far) and the
 bodies drawn. Natively `dump` also says the own body (`dump own STANCE statuses=...
 bolts=N tick=T`) and every body drawn (`dump body ID "NAME" STANCE statuses=... 208u`,
-`front` after the one in front).
+`front` after the one in front), and since 2026-12-25 where each stands, to a hundredth of
+a unit: `dump place own X Y Z` (the own body's origin as predicted) and `dump place ID X Y
+Z` (where the frame drew that body): what two clients say of each other can be laid side
+by side.
+
+**`towards X Y`** (2026-12-25, the walk on land of docs/WORLD.md 8) is a walker's eye on a
+landmark: every frame the view's yaw is turned at the place from where the own body stands
+(the prediction's origin in a zone, the local walk's offline; the pitch stays as the last
+`look` left it), until the body is within 48 units of it. Between `press W` and `release W`
+a list of such lines is a walk from place to place that keeps to its line whatever a frame
+takes: a walk of `look` and `sleep` drifts by the frames each line rests (two a line: 70
+units a leg at 25 frames a second), which 130 legs of a walk of 2.5 km do not forgive. A
+body that does not get there (a wall, a wrong place) ends the script in words that say
+where it stood and how far off.
 
 **No key of the game goes up unread** (2026-12-24): a key a `hold` or a `press` put down is
 let go only once a step of the game has read it (a tick of the zone's prediction, a step

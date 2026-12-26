@@ -821,6 +821,25 @@ What it found at the collider's edges, and what each fix makes true:
   field of `Parts` for the list (every maker of a `Parts` would have to name it: the zone,
   the tools and the client make theirs field by field).
 
+**The client's world (2026-12-25, package WL5).** The native client's world holds every
+tile of its land, in a zone and offline, whatever it draws (the architect's, 2026-12-25,
+after the tester's walk: where the land ends is the land's to say and not the far
+plane's; the pair's world is 27 MB; until tiles are loaded by the eye's place). Before,
+the offline client held the tiles within the far plane of its start and a body that
+walked past them fell for ever (the tester: 260 m before the South Bridge on the software
+GPU, z to -69,073 and falling). The client's world is also told its land's tiles
+(`Land::open`, `gm-client/src/land.rs`): a world that holds them all answers as one told
+nothing, and one that one day holds fewer stops a body at the side of a tile that has
+not come. So the client's collider is the zone's own, made of the same files in the same
+order. A test of the client's holds the two to the same bits over 5,292 sweeps of a body
+and a point (down onto the ground, level through a house on two tiles' shared edge and a
+tower, slanting off the land's end; 2,000 and more stopped) and over 512 ticks of
+gm-core's movement with jumps and turns; another opens a land of two tiles about a start
+in one, finds one tile meshed and walks a body over the other to the bit where it walks
+on the land opened whole. The walk of section 8 is the measurement on the pair: 2,484 m
+from the fork of the roads through the gate's piece to the Great Square, 16,950 snapshots
+of the zone, no correction.
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process
@@ -1321,19 +1340,27 @@ tiles' `inst`) came with package WL4b (below). Not built yet, each a package of 
 baked shadows, loading and letting go of tiles as the eye moves, the far canopy of a wood,
 the browser builds, a zone server on land.
 
-- **What is read**: every tile whose square lies within the far plane of the start, once,
-  at the start, and with them the world a body walks on (`LandWorld::from_parts`). A body
-  that walks further than that from its start comes to the end of what is held. A start
+- **What is read**: every tile, once, at the start, for the world a body walks on
+  (`LandWorld::from_parts`; since 2026-12-25, section 4: until then only the tiles that
+  were drawn, and a body fell off their end). Meshed and drawn are the tiles whose squares
+  lie within the far plane of the start: a body that walks further than that from its
+  start walks on, on ground that is not drawn (from the fork a GPU's 5 km is all of the
+  pair's roads; the software GPU's 3 km ends 260 m before the South Bridge). In a zone the
+  whole land is meshed (below). A start
   given at the ground's own height (a view's eye less its height, a spawn) is in the
   ground by a rounding wherever it slopes, and a body that starts in the ground neither
   falls nor walks (the fork of the roads and North Street halfway were such): the start is
-  raised by quarter units until the standing body is clear (`Land::free_start`).
+  raised by quarter units until the standing body is clear (`Land::free_start`), and one
+  given under the ground is brought up to the ground first, however deep (since
+  2026-12-25: more than 40 units under, it stayed in the ground for good).
 - **The depth and the far plane are the world's own** (`render::Depth`): a map keeps near
   at 0, far at 1 and 8,192 units, to the bit; land is drawn with the range reversed (near
   at 1, greater is nearer, cleared to 0) and a far plane of 160,000 units on a GPU and
   96,000 on an adapter that is a CPU. Every pipeline that tests the depth of a frame, the
-  clears and the projection ask it; it is said once, before the renderer is made, as
-  `--air` is, so one run draws one kind of world.
+  clears and the projection ask it; it is said before the renderer is made, as `--air`
+  is, and since 2026-12-25 again whenever the world's kind changes in a run (a zone on
+  land entered from a map, or the other way: below), when the pipelines that ask it are
+  made again.
 - **The ground** is one vertex buffer a tile holding four steps (every node, every second,
   fourth and eighth), each step with vertices of its own: 12 bytes each (the height in the
   tile's steps, the node, the normal's x and y, the paint), the mean paint of the cells a
@@ -1567,6 +1594,200 @@ the river's banks run on into the sea as a ring. *Trees*: no shadow under them, 
 wood's floor is evenly lit; the placeholders are one dark green and nearly black against
 the sun; past 2.4 km a wood is its floor; on the software GPU a wood ends 96 m off.
 
+**As built: the land a zone runs on (2026-12-25, package WL5: `crates/gm-client/src/land.rs`,
+`render.rs`, `characters.rs`, `scenery.rs`, `app/window.rs`, `app/online.rs`,
+`scripts/dev/land.sh online`; nothing of gm-land, gm-core, gm-net or the servers
+changed).** A client that a zone on land welcomes opens that land and plays on it as it
+plays on a map: the game, not a viewer, is on the land.
+
+- **The switch is the zone's welcome.** It names the zone's world and gives its hash
+  (section 5: a land's name is its directory's, its hash its manifest's). A name with a
+  map's file of that hash under `--maps-dir` is a map, as before, and on a map nothing
+  changes. Otherwise the client looks for a directory of that name under `--lands-dir` (by
+  default `target/land` beside the build, where `land build pair --out target/land/pair`
+  puts the pair), as a map's file is found. A land found there whose hash is the zone's is
+  opened; one whose hash is another is another build of the land and is not played on:
+  the player is taken back to the characters and reads the old copy's sentence, as for a
+  map of another build, and the log names both hashes. The hash is compared on the
+  manifest, before a tile is read. No flag says "land": `--land DIR` stays the offline
+  walk and is refused together with `--connect` or `--hub`.
+- **The whole land is held** (the architect, 2026-12-25: a native client holds all of a
+  land for now): every tile read and meshed when the welcome comes, before the zone's
+  first frame, as a map is loaded then; the frame that takes it lasts as long as that
+  takes (below). It is drawn as far as the adapter draws a land, wherever the body walks.
+- **The depth turns with the world.** A client starts on a map (the title scene, the test
+  room) and its renderer is made for a map's depth. When a land takes a map's place, or a
+  map a land's (a travel between zones, the title scene after a zone is left), the
+  pipelines that write or test a frame's depth are made again for the new depth
+  (`Renderer::set_depth`: the world's own three, the bodies' two, the props' two) and
+  nothing else is: the bodies' models, the props and the HUD's atlas stay on the GPU.
+  Run through a hub: the title scene, the Town, the land, the Town, the land, the
+  characters over the title scene and the land again, each drawn right.
+- **The prediction runs on the land's collider** (section 4), and so does every other
+  trace of the online frame, through the one world the body stands on: the
+  reconciliation and its replay, the third person's camera and its re-aim, a name hidden
+  by what stands between, what muffles a sound, the own bolts' flight, the Classic
+  style's picks and sight. The Classic style's walk to a click goes straight at its goal
+  on land: its grid is a flood from where the body stands, which on a land is the whole
+  land (section 7's tiles are not used by that walk yet). A click's ray begins at the end
+  of the depth's range nearer the eye (2026-12-26, the review: on land, whose range runs
+  the other way, it began on the far plane and looked back, so a click picked nothing and
+  walked nowhere); a map's ray is the same to the bit.
+- **The other bodies** come and go as the zone sends them (section 6) and are drawn as on
+  a map, with their names, rings, effects and cues. They are lit by where the own body
+  stands (level ground's light in the open, a piece's own within one): one light a frame
+  for every body. A signpost's words are hidden by the land between, as a body's name is.
+  **At the edge of section 6's rule a body dissolves**: each other body has a share of
+  itself that is drawn (the bodies' veil; `land::Edge`), which rises to the whole over a
+  quarter of a second from the frame the zone first sends it and falls as fast once a
+  snapshot leaves it out, while the body is drawn on along its last way; one sent again
+  while it dissolves goes on from the share it has. Until this it stood there whole, or
+  was gone, from one frame to the next (measured below). What the zone sends is not
+  changed, and on a map nothing of this is done.
+- **A land's zone says its name** in the banner's lane when the body walks into it
+  (CLIENT.md 4.7), once on entering: a body is in a zone for this once it stands four
+  metres inside the zone's line and on the line it is where it was (`land::zone_said`),
+  so walking along a line says nothing twice. The corner's line and the record's
+  `game.zone` say the same place, from the words table's `place.<key>`. Never a card,
+  never a pause. (The banner does not fade in: it is the lane's own, three seconds.)
+  From the same frame the air's sound is the zone's (`gm_ambience` of its air, as a map's
+  worldspawn names it): the wind in Quarry Hills, the murmur and the wind in the City.
+- **`scripts/dev/land.sh online`** starts a zone alone on the pair, a few bots and the
+  client on it, muted; where the checkout has the play stack on land it starts that
+  (docs/BUILDING.md "Land").
+
+**Measured (2026-12-25, release build of 6f9b20b0: the last package with `world/nav-on-land`
+9ff513bc and `world/zone-on-land` 60876c83 merged in; the zone and its bots on the same
+machine over UDP on loopback, the client in a window on a stage's own display; Ryzen 9
+9950X shared with fourteen other agents, the load said with each number).**
+*Opening the pair whole*: 1,482 tiles, 112.8 MB of vertices; read in 9 to 39 ms, meshed in
+122 to 393 ms, the world made in 20 to 61 ms (the spread is the machine's load); peak RSS
+in a window 416 MiB on the GTX 1070 Ti and 552 to 578 MiB on the software GPU (offline
+about a start, in a window, 375 MiB there with 478 tiles): over every line of the client's
+memory, as the land about a start was, until tiles are loaded by the eye's place. A run
+that opened the land three times (through the hub: land, Town, land, title scene, land)
+peaked at 749 MiB on the software GPU; where that memory stays was not looked into.
+*The walk* (a UI script of 136 places, `towards`, CLIENT.md 9.1): a client and thirty
+walking bots on one zone; the client from the fork of the roads down the North Road,
+through the gate's passage and down North Street to the Great Square, 79,483 units (2,484
+m) in 258 s of walking, 0 corrections in 16,950 snapshots and none unexplained; 22 of the
+bots were seen, the nearest 400 units off, twelve drawn at once at the most. Again for
+the pictures on the GTX: 79,607 units, 0 corrections in 17,321 snapshots. To and fro
+through the gate among eight wanderers: 4 corrections, none unexplained, 2.7 units at the
+most (a body walked into). *Two clients* outside the gate, walked towards each other and
+stood 198 units apart: each drew the other within 0.11 units of where that body's own
+prediction had it (the wire's quarter of a unit), with no correction on either side.
+*A fight* at the West Pass (the zone not `--wild`, so that the bot is of the other team): a
+dagger's blow on a bot that stands (its number over the bot, the bot's ring and wind-up
+drawn), a knife thrown over open ground that flies its 300 units and is gone, one thrown
+up the slope south of the pass that ends on the slope 235 units off, 0.185 s after it left
+the hand (`own-bolt-end` at the place the land's collider stops it); the cues in a WAV of
+the frame clock and its trace, never played.
+*The frame on the software GPU*, 1280x720, against 40 ms and the longest frame against 50
+ms. The walk, the load rising from 12 to 44: the median of the seconds' mean frames 15.6
+ms (the hills 13.5, the gate 20.7, North Street 17.1, the Great Square 11.8); the longest
+frame 81 ms, and 25 of 260 seconds had one over 50 ms, in every stretch of the walk; at the
+gate the longest 58.1 ms, at the zone's line, which runs through the gatehouse, 53.9. To
+and fro through the gate and over the line, eight crossings a run of 44 s, turn about
+offline (the land alone), in a zone alone and in a zone with eight wanderers at the gate
+(nine bodies drawn), two sittings of two rounds, the first at load 21 to 47 and the second
+at 13 to 22. For each run: the median of the seconds' mean frames; the seconds' longest
+frames, their median and the worst; the same for the seconds that ended within 320 units
+of the line; ms:
+
+| Run | First sitting | Second sitting |
+|---|---|---|
+| offline, first round | 12.9; 18.3 and 66.0; by the line 19.7 and 66.0 | 13.7; 17.9 and 41.1; 19.5 and 24.4 |
+| offline, second round | 23.5; 100.2 and 210.9; 114.0 and 201.1 | 10.4; 13.1 and 75.2; 14.4 and 25.5 |
+| in a zone alone, first | 12.5; 17.5 and 238.0; 18.9 and 238.0 | 12.8; 16.1 and 72.4; 17.1 and 72.4 |
+| in a zone alone, second | 11.7; 15.7 and 428.6; 17.0 and 184.0 | 10.0; 12.9 and 29.0; 13.0 and 17.4 |
+| with eight wanderers, first | 24.8; 34.6 and 259.9; 39.1 and 195.2 | 14.6; 19.0 and 46.9; 18.9 and 31.3 |
+| with eight wanderers, second | 14.1; 17.5 and 28.6; 18.4 and 24.4 | 15.8; 26.6 and 223.0; 25.3 and 223.0 |
+
+In eleven of the twelve runs the seconds by the line had a longest frame of 13 to 39 ms at
+the median, inside the 50 ms; single frames of 66 to 430 ms came in seven of the twelve,
+offline as in a zone, by the line and away from it. They are the machine's (a test of
+another seat on seventeen cores, compilers): the land alone, with no zone, had them, and
+two runs with the zone, its nine bodies and eight crossings of the line had none (their
+longest frames 28.6 and 46.9 ms, 24.4 and 31.3 by the line). Being in a zone costs the frame
+nothing this measurement can tell from the load; nine bodies at the gate cost one to two
+milliseconds. Headless and offline at the walk's places on the tip (load 13; 600 frames at
+1920x1080, 120 at 1280x720 on the software GPU): the integrated GPU 1.37 to 1.58 ms at the
+median (99th 4.2 to 8.1, the longest 13.4 at the line), the GTX 0.42 to 0.48 (99th 3.3 to
+4.0), the software GPU 9.7 to 12.2 (99th 15.3 to 17.7, the longest 17.8
+at the line). **A GPU's frame in a zone was not measured**: a stage's display (Xvfb) has
+no DRI3, so the integrated GPU cannot present there, and the GTX presents by copying each
+frame out, 36 to 40 ms whatever is drawn; a window on the owner's own display was not
+opened.
+*The edge of the zone's rule* (a zone told to send the nearest four, fourteen wanderers
+about the Great Square, a client that stands; what was drawn read every 0.4 s for 103 s):
+four or five bodies drawn; 23 came into the picture and 23 went out of it, 1,146 to 1,836
+units off; a stay lasted from one reading to 129 (the median 8, about three seconds). So
+a body at the rule's edge popped in and out, and two bodies about as far as each other
+change places as often as they pass each other in rank. The client draws what it is sent:
+it makes the pop a dissolve (above; in bursts of a client's frames, a second client that
+came to the gate and left the zone: the body's drawn pixels go 558, 632, 709 ... 1,117
+over nine frames as it comes and 713, 667, 582 ... 91, 0 over sixteen as it goes; its
+name's plate still comes and goes at once); it cannot make a body stay. What cures the
+coming and going is a margin in the rule itself (taken within the rule, let go only a
+little beyond it), which is the zone's.
+*What holds the memory* (the tester's walk peaked at 351 MiB on the GTX and 366 MiB on the
+software GPU in a window, over `[art]`'s desktop 320 MiB; taken apart headless and offline
+at the fork, the peak by difference, the GTX at 1920x1080 and the software GPU at
+1280x720): the client on a map before any land, 157 and 222 MiB; the land's world, whole,
+its pipelines and its piece, some 30 to 55 MiB; the drawn tiles' vertices, four steps of
+every tile within the far plane whatever step is drawn, which on a GPU are the driver's
+(23 MiB for 64 MB of them, and 42 more at the start while the meshes are on both sides)
+and on the software GPU the process's at two and a half times their size (197 MiB for
+79 MB: every tile has buffers of its own); the trees, 15 MiB; all of the pair drawn, 284
+and 508 MiB. What would bring it under the line is holding only the steps a tile can be
+drawn at from where the eye is: loading by the eye's place.
+
+**What it lacks to the eye** (looked at on the walk's eleven pictures at 1920x1080 on the
+GTX, the two clients' four, the fight's bursts and the hub's seven; the package's, kept
+outside the repository). What the land lacked before it lacks in a zone (no shadow, the
+seam of light and stone at the piece, flat kinds). **The sky's bands** (the tester's
+walk: rings round the sun and bands across the sky in a window on a GPU, the stored
+pixels a step apart): a land's sky fills half the frame and rises slowly, so a step of
+the screen's eight bits is a band tens of pixels wide; the grain taken over from the
+map's sky was added before the sun's glow and the horizon's haze, which were therefore
+not grained, and its noise, a sine of the pixel's place, has lost its last digits a
+thousand pixels in. The land's sky is now grained once, as the screen stores it, after
+haze and glow, by a little over a step, with a noise that is even at every pixel: of the
+means of 24 pixels across the glow, 40 and 51 in a hundred sat within a tenth of a whole
+step in the tester's pictures and 37 and 29 in this build before, where a fifth would by
+chance; 21 and 15 after. The map's sky keeps its grain (its pictures are the same bytes),
+and on an adapter that is a CPU neither sky has any, by the plain air's rule (LOOK.md
+14.6): bands ten pixels wide there, on land as on today's maps.
+
+New with the zone: a body that arrives at the North Gate's spawns stands a metre from a
+tower's wall and looks at it (the spawns are at x 192 either side of the road, the passage
+is at 0); a name's plate at 50 m is larger than the body under it; every body is lit as
+the own one is, so a body in the passage seen from the road is as bright as the road; a
+pale upright stripe on the steep mountain face south of the West Pass, where two tiles
+drawn at different steps meet; the hub's zone of the land has no words yet (`country` is
+read in the travel list and under "Last seen").
+
+**For the packages that follow.** *Loading by the eye's place*: `Land::open_whole` and
+`App::switch_land` are where a land is taken whole today; the world must hold the tile a
+body stands in before the body is placed (section 4), which the first snapshot's place
+gives; `zone_said` needs only the manifest's zones; the name's banner, the corner and the
+light ask the own body's place a frame. *A browser*: the welcome's path is native today
+(`#[cfg]`): a page would fetch the manifest by the land's name as it fetches a map,
+compare its hash and then fetch tiles; the depth's turn (`set_depth`) is native too and a
+browser build makes its pipelines once, as before.
+
+Rejected: a flag or a second binary for land (the welcome is the switch); the renderer and
+the bodies' models made again at the switch (every model, prop and atlas the content
+handed out would have to be handed out again: the pipelines alone hold the depth); both
+depths' pipelines made at the start (twice the pipelines of every run for a change most
+runs never make); the land's depth for maps too (section 8, above: their pictures are the
+same bytes only with their own); a land opened in the background while the map stays up
+(the land is read in a third of a second: a map is loaded in the frame of its welcome
+too); the land's name said by the process's zone name (one process is the whole country:
+section 5); a banner at every crossing of a line (a body on a line would be told its place
+at every step).
+
 Rejected: one mesh for the whole land (12 million triangles); the kinds as a texture over
 the land sampled by pixel (it keeps a road crisp at any distance and is what the ground's
 tiles will want; it costs a sample a pixel on the software GPU and an atlas the streaming
@@ -1607,13 +1828,13 @@ the machine and its load.
 | What | How | Result |
 |---|---|---|
 | Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; seven with the gate, the water and the trees, WL4b; not yet turn about with the town, nor on a phone) |
-| The longest frame at a zone's line and through the gate | the same, walking | the walk through the gate: section 8 (WL4b; its frames are not timed apart); the line is crossed in a walk only once tiles load as the eye moves |
-| Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 |
+| The longest frame at a zone's line and through the gate | the same, walking | in a zone, the software GPU at 1280x720, to and fro over the line: 13 to 39 ms at the median of the seconds by the line in eleven of twelve runs, single frames of 66 to 430 ms in seven of them, offline as in a zone (the machine's load; section 8, WL5). Headless at the line: 13.4 ms on the integrated GPU, 17.8 on the software GPU. Not measured: a GPU's frame in a zone, in a window |
+| Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 (about a start, offline; in a zone, the whole pair held: 416 MiB on the GTX, 552 to 578 MiB on the software GPU, WL5) |
 | Bytes: a tile, a zone, a first walk | raw and packed | |
 | Collision: native against wasm | a million sweeps hashed in both | |
 | Collision: far from the origin | the same sweeps moved by 144,000 units | |
-| Corrections on land | four bots, ten minutes, native and browser | |
-| Seams between land, boxes and a piece | a walker's stops a kilometre | |
+| Corrections on land | four bots, ten minutes, native and browser | the client's: a walk of 2,484 m among thirty walking bots, 0 in 16,950 snapshots; 4 and 34 to and fro through the gate among eight wanderers, none unexplained (section 8, WL5). The bots': below. A browser's: not run |
+| Seams between land, boxes and a piece | a walker's stops a kilometre | the client's walk of 2,484 m over the hills, through the gate's piece and down the street: no stop and no correction (the slowest second 176 units, while a picture was written; section 8, WL5) |
 | Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s (0.6 ms of it the areas of its ends and the search over the graph, the rest the floods of the three tiles of its ends; log 32), walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
 | Minds on land | `cargo test -p gm-ai --test minds_on_land`; `cargo test -p gm-server --test minds_on_land`; `scripts/check-land-camps.sh` (`CASE=fight`, `CASE=awake`) on the pair with development posts (WN2, logs 14 to 19, branch `world/minds-on-land` on `main` 5a0e3f04) | A test land's camp of five answers as one (pulled one, the four others turn eight ticks later), each keeps its leash, a reset stands them on their posts; a bolt crosses open ground, a hill stops one. Over real UDP a bot of the Soldier's kit pulls a camp and fights it (74 blows in 40 s). On the pair: one camp and one bot, the tick 42 us at the median and 132 at the 99th, 46.7 MB; 64 creatures awake with 16 bots, 0.45 ms and 9.5 ms (the snapshot pass's wall time), the minds 129 us a tick, 7.1 KB a second a player, 63.7 MB, no search given up of 592. 64 creatures at sixteen camps hold 4 tiles round the square (4.6 MB) or 27 spread over Quarry Hills (32.8 MB, 8.2 s at the start). Ryzen 9 9950X, load 9 to 31 (section 7) |
 | Roads | `gm-tools land nav DIR` with and without its part `noroads` (WN2, log 18) | The designer's walk 14 m off the roads at most (642 without), 0 m more than 20 m off (3,007), 4,266 m in 425.7 s (the roads' 4,254 m in 425.4 s); the hundred ways all found and walked, 11% longer, 36% on roads (section 7, "Roads") |
@@ -2007,6 +2228,7 @@ that every zone's inputs share.
      record (the next package).
   4. **The visibility table**: in the square 4% of the sent are behind something, on the roads
      none: build it on a measurement of the City's lanes, which this package did not make.
+
 - 2026-12-25, review RW2 of package WS1, and its cures (team World, coder seat; the architect's
   answers of 02:06). **F1, the datagram's cap**: a dropped record was reckoned to free 6 bytes,
   what a changed one does; one the client never had is written whole (16 to 19 bytes) and is
@@ -2109,6 +2331,29 @@ that every zone's inputs share.
   camps before it serves); (3) tiles built off the tick's thread before squads come to land (a
   commander's hold is four tiles, a fifth of a second each, at a renewal); (4) the road's cost of
   0.5 kept, to be measured again on the valley's ways.
+
+- 2026-12-25, package WL5, the client in a zone on land (team World, coder seat: the land in
+  the client). Built as 8 says ("the land a zone runs on") and measured there; section 4
+  says what the client's world is told. Chosen by the coder: `--lands-dir` and its default
+  `target/land`; the old copy's sentence for a land of another build (the words table has
+  no sentence of its own for it); the depth turned by making the pipelines again, both
+  ways; four metres inside a zone's line before its name is said, and the air's sound
+  with it; the Classic style's walk straight at its goal on land; two lines for a UI
+  script (`towards X Y`, `dump place`: CLIENT.md 9.1). Open, for the architect:
+  1. **Memory** (8): the whole pair held is 416 MiB of peak RSS on a GPU in a window and
+     552 to 578 MiB on the software GPU, over every line of the client's memory, until
+     tiles are loaded by the eye's place.
+  2. **A GPU's frame in a zone was not measured** (8): a stage's display cannot show what
+     a GPU draws at the pace it draws it. Wanted: a run on a real display, or a way to run
+     the online frame without a window.
+  3. **The edge of section 6's rule** (8): a body pops in and out at it, as often as two
+     bodies change rank. Proposed: a margin in the zone's rule (a body let go only a
+     little beyond where it is taken); the client's part, a dissolve in and out, is
+     described and not built.
+  4. **Words**: the hub's zone of the land has none (`country` is read as it is), and a
+     land of another build is told with the old copy's sentence.
+  5. **Arrival at the North Gate** faces a tower's wall a metre off (the land's spawns):
+     for the land's designer.
 
 ## 14. The land on disk
 
