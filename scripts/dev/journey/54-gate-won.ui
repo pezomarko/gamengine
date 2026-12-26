@@ -56,8 +56,11 @@ sleep 1.5
 @fps sleep 0.35
 @action end
 @fps end
-# (The Classic style's: six shots from afar. Its fight goes on by itself: Escape lets it go.)
-@rpg repeat 6
+# (The Classic style's: three shots from afar, and Escape lets the fight go,
+# which else goes on by itself. Ten in a row turn him on her, and she
+# fell twice of two; three alone were once 3% of the fight, and a tenth makes it hers: three
+# more follow when the squad has him.)
+@rpg repeat 3
 @rpg go to "Shield-bearer" 300
 @rpg hold 1 0.12
 @rpg sleep 1.1
@@ -74,11 +77,25 @@ sleep 1
 @fps sleep 4
 @rpg hold S 2.4
 @rpg sleep 4
+@rpg repeat 4
+@rpg hold A 1.2
+@rpg hold D 1.2
+@rpg end
+@rpg key Tab
+@rpg repeat 3
+@rpg go to "Shield-bearer" 300
+@rpg hold 1 0.12
+@rpg sleep 1.1
+@rpg end
+@rpg key Escape
+@rpg wait frames 2
+@rpg hold S 1.2
 key F
 sleep 1
 @action hold X 9
 @fps sleep 9
-@rpg sleep 9
+# (With a bow the fight has taken 54 s and more: the squad's blows are most of it.)
+@rpg sleep 18
 
 step the card
 wait screen result
