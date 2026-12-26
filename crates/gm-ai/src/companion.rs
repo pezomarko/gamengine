@@ -3,6 +3,7 @@
 
 use glam::{Vec2, Vec3};
 use gm_core::build::Sheet;
+use gm_core::collide::Aabb;
 use gm_core::movement::yaw_vectors;
 use gm_core::sim::{Input, anim, tick_delta};
 use gm_core::tick::Tick;
@@ -23,8 +24,8 @@ pub const SIGHT: f32 = 1400.0;
 pub const HOLD_RADIUS: f32 = 96.0;
 /// An `Attack` target unseen for this long is given up.
 pub const LOST_MS: u32 = 5000;
-/// Targets are chosen again this often, in ticks.
-const PICK_EVERY: Tick = 8;
+/// Targets are chosen again this often, in ticks, and so is a follower's place.
+pub(crate) const PICK_EVERY: Tick = 8;
 /// The distance a shooting kit keeps.
 pub(crate) const RANGE: f32 = 380.0;
 /// How long the others wait for the squad's heavy to get onto a target before they go in
@@ -89,6 +90,9 @@ pub struct Squad<'a> {
     pub on_him: &'a [EntityId],
     /// The places by the commander the others of the squad have taken ([`Companion::place`]).
     pub taken: &'a [u8],
+    /// It may look for its place in this frame, if it is time to: so many of a zone's
+    /// companions do in one tick (`director::LOOKS`), and the others in the next.
+    pub may_look: bool,
 }
 
 /// The places by a commander, `(ahead, right)` of him in units, by the way he faces: the
@@ -243,7 +247,9 @@ fn between_walls(world: &dyn CollisionWorld, at: Vec3, width: f32) -> bool {
     (0..4).any(|i| {
         let (dir, _) = yaw_vectors(i as f32 * 45.0);
         let free = |to: Vec3| world.trace(Hull::Point, at, at + to * width).fraction;
-        free(dir) + free(-dir) < 1.0
+        // (All of the width free on the one side: whatever is on the other is far enough.)
+        let there = free(dir);
+        there < 1.0 && there + free(-dir) < 1.0
     })
 }
 
@@ -264,6 +270,32 @@ fn shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
                 world.trace(Hull::Point, at, by).fraction >= 1.0 && between_walls(world, by, NARROW)
             })
         })
+}
+
+/// What a follower has found out about the places by a commander who stands: whether a body
+/// that rests there [`shuts_a_way`]. It is the dearest question it has (up to 224 sweeps
+/// beside a wall), it is asked eight times a second, and the answer hangs on the spot and the
+/// walls alone. So it is kept a place, for as long as the place is on the same spot to the bit
+/// (he has not moved, and his squad has turned after him) and no door has opened or shut.
+#[derive(Default)]
+struct Ways {
+    fixtures: Vec<Aabb>,
+    known: [Option<(Vec3, bool)>; PLACES.len()],
+}
+
+impl Ways {
+    /// [`shuts_a_way`] of place `i`, which is at `at`.
+    fn shut(&mut self, world: &dyn CollisionWorld, i: u8, at: Vec3) -> bool {
+        if self.fixtures != world.fixtures() {
+            self.fixtures = world.fixtures().to_vec();
+            self.known = Default::default();
+        }
+        let known = &mut self.known[i as usize];
+        match *known {
+            Some((spot, shuts)) if spot == at => shuts,
+            _ => known.insert((at, shuts_a_way(world, at))).1,
+        }
+    }
 }
 
 /// The nearest living body of `ids`, within a companion's sight.
@@ -290,6 +322,9 @@ pub struct Companion {
     /// there is a spot to go to: a squad at rest asks once, and looks for a spot once.
     shuts: Option<(Vec3, bool)>,
     next_place: Tick,
+    /// It looked for its place in the last frame ([`Companion::looked`]).
+    looked: bool,
+    ways: Ways,
     /// On its way there, or going beside him; and, once there, the way it looks.
     going: bool,
     beside: bool,
@@ -328,6 +363,8 @@ impl Companion {
             aside: None,
             shuts: None,
             next_place: 0,
+            looked: false,
+            ways: Ways::default(),
             going: false,
             beside: false,
             clear: false,
@@ -432,10 +469,16 @@ impl Companion {
         self.place
     }
 
+    /// Whether its last frame was one in which it looked for its place: the dearest a follower
+    /// has ([`Squad::may_look`]).
+    pub fn looked(&self) -> bool {
+        self.looked
+    }
+
     /// Where to stand by the commander: where it is, while that is near enough and in
     /// nobody's way; else the nearest of [`PLACES`] that can be stood on, out of the
     /// doorways if any is. A tank takes the one ahead.
-    fn choose_place(&self, s: &Senses<'_>, c: &Body, taken: &[u8]) -> Option<u8> {
+    fn choose_place(&mut self, s: &Senses<'_>, c: &Body, taken: &[u8]) -> Option<u8> {
         let me = s.pos();
         let marches = self.marches();
         let (ahead, right) = seen_from(c, me);
@@ -449,11 +492,12 @@ impl Companion {
         {
             return None;
         }
-        let cost = |i: u8| -> Option<f32> {
+        let (place, tank, ways) = (self.place, self.role == Role::Tank, &mut self.ways);
+        let mut cost = |i: u8| -> Option<f32> {
             let at = place_of(s.nav, c, i)?;
             // (Its own place stays its own when one of the squad crosses it, and on the march
             // whoever does: they walk too.)
-            let own = self.place == Some(i);
+            let own = place == Some(i);
             let free = !taken.contains(&i)
                 && !s.bodies.iter().any(|b| {
                     b.alive
@@ -462,7 +506,7 @@ impl Companion {
                         && b.id != c.id
                         && (b.pos - at).truncate().length() < 40.0
                 });
-            if !free || !straight_to(s, c, at) || stood && shuts_a_way(s.world, at) {
+            if !free || !straight_to(s, c, at) || stood && ways.shut(s.world, i, at) {
                 return None;
             }
             let mut cost = (at - me).truncate().length();
@@ -472,13 +516,13 @@ impl Companion {
             if i as usize >= IN_THE_OPEN {
                 cost += 1_000.0;
             }
-            cost += match (self.role == Role::Tank, i == 0) {
+            cost += match (tank, i == 0) {
                 (true, false) => 200.0,
                 (false, true) => 60.0,
                 _ => 0.0,
             };
             // No dithering between two as good.
-            if self.place == Some(i) {
+            if own {
                 cost -= 60.0;
             }
             Some(cost)
@@ -488,7 +532,7 @@ impl Companion {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, i)| i)
             // Nowhere (he is in the air, or on a ledge): on to where it was going.
-            .or(self.place)
+            .or(place)
     }
 
     /// Where to rest when it would shut a narrow way where it is and no place by its
@@ -560,7 +604,7 @@ impl Companion {
     }
 
     /// One frame of following with nobody to fight.
-    fn follow(&mut self, s: &Senses<'_>, commander: &Body, taken: &[u8]) -> Input {
+    fn follow(&mut self, s: &Senses<'_>, commander: &Body, squad: &Squad<'_>) -> Input {
         // Its place is by the way the squad has turned, what it looks at by the way he has.
         let c = &Body {
             yaw: self.squad_faces(s, commander),
@@ -572,9 +616,10 @@ impl Companion {
             self.stood = s.tick.wrapping_sub(s.hz); // (who sits has stopped)
         }
         self.lead += (c.vel.truncate() - self.lead) * (1.0 - (-s.dt() / LEAD_SECS).exp());
-        if tick_delta(s.tick, self.next_place) >= 0 {
+        if squad.may_look && tick_delta(s.tick, self.next_place) >= 0 {
+            self.looked = true;
             self.next_place = s.tick.wrapping_add(PICK_EVERY);
-            self.place = self.choose_place(s, c, taken);
+            self.place = self.choose_place(s, c, squad.taken);
             let rests = c.vel.truncate().length() < 10.0 && self.place.is_none();
             self.aside = rests.then(|| self.step_aside(s)).flatten();
             self.clear = self
@@ -655,6 +700,7 @@ impl Companion {
 
     /// One frame.
     pub fn think(&mut self, s: &Senses<'_>, squad: &Squad<'_>) -> Input {
+        self.looked = false;
         self.fighter.courtesy.to = squad.commander.map(|c| c.id);
         let me = s.pos();
         let party = s.party;
@@ -915,7 +961,7 @@ impl Companion {
                 }
             }
             (None, _, _) => match squad.commander {
-                Some(c) => self.follow(s, c, squad.taken),
+                Some(c) => self.follow(s, c, squad),
                 None => self.fighter.idle(s, None),
             },
         }
@@ -927,6 +973,7 @@ mod tests {
     use super::*;
     use crate::view::ZoneView;
     use gm_core::collide::BoxWorld;
+    use gm_core::fixture::FixtureWorld;
     use gm_core::sim::{Zone, buttons, test_content};
     use gm_core::tick::TickRate;
 
@@ -964,6 +1011,17 @@ mod tests {
         yaw: f32,
         starts: [Vec3; 3],
     ) -> Vec<(Vec3, (f32, f32))> {
+        squad_round_told(world, at, yaw, starts, &|_| ())
+    }
+
+    /// The same, and `told` of every tick when it is over.
+    fn squad_round_told(
+        world: &dyn CollisionWorld,
+        at: Vec3,
+        yaw: f32,
+        starts: [Vec3; 3],
+        told: &dyn Fn(u32),
+    ) -> Vec<(Vec3, (f32, f32))> {
         let rate = TickRate::COMBAT;
         let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
         let build = zone.content.build("blade").unwrap().clone();
@@ -1000,11 +1058,13 @@ mod tests {
                         held: &[],
                         on_him: &[],
                         taken: &taken,
+                        may_look: true,
                     },
                 );
                 zone.queue_input(*id, t, input, 0);
             }
             zone.step(world);
+            told(t);
         }
         let view = ZoneView::of(&zone, &|_| None);
         let c = view.bodies.iter().find(|b| b.id == leader).unwrap();
@@ -1100,6 +1160,92 @@ mod tests {
         assert_eq!(mind.step_aside(&s), None);
         assert_eq!(mind.shuts, Some((s.pos(), false)), "it has its answer");
         assert_eq!(mind.step_aside(&s), None);
+    }
+
+    /// A world that counts what it is asked.
+    struct Asked<'a> {
+        world: FixtureWorld<'a, BoxWorld>,
+        sweeps: std::cell::Cell<usize>,
+    }
+
+    impl CollisionWorld for Asked<'_> {
+        fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> gm_core::trace::Trace {
+            self.sweeps.set(self.sweeps.get() + 1);
+            self.world.trace(hull, start, end)
+        }
+
+        fn fixtures(&self) -> &[Aabb] {
+            self.world.fixtures()
+        }
+    }
+
+    /// Whether a place by a commander who stands shuts a way is asked of the walls once, and
+    /// again when the place moves or a door opens or shuts (2026-12-26: a raid that stood at a
+    /// door asked it of every place eight times a second).
+    #[test]
+    fn whether_a_place_shuts_a_way_is_asked_once() {
+        // A wall along y = 0, and a door's leaf that stands out from it, 100 from the next.
+        let mut world = BoxWorld::floor();
+        world.push(Vec3::new(-2000.0, 0.0, 0.0), Vec3::new(2000.0, 32.0, 200.0));
+        let leaf = [Aabb::new(
+            Vec3::new(-200.0, -132.0, 0.0),
+            Vec3::new(200.0, -100.0, 200.0),
+        )];
+        let round = |solids| Asked {
+            world: FixtureWorld {
+                base: &world,
+                solids,
+            },
+            sweeps: Default::default(),
+        };
+        let (open, shut) = (round(&[]), round(&leaf));
+        let at = Vec3::new(0.0, -50.0, 24.0);
+        let mut ways = Ways::default();
+        assert!(!ways.shut(&open, 3, at));
+        let first = open.sweeps.get();
+        assert!(first > 50, "{first} sweeps");
+        for _ in 0..100 {
+            assert!(!ways.shut(&open, 3, at));
+        }
+        assert_eq!(open.sweeps.get(), first, "it has its answer");
+        // Another place is another question, and so is the same one a hair further on.
+        assert!(!ways.shut(&open, 4, at) && open.sweeps.get() == 2 * first);
+        assert!(!ways.shut(&open, 3, at + Vec3::X * 0.01) && open.sweeps.get() > 2 * first);
+        // The leaf is there: it is asked anew, once, and so when it is gone again.
+        assert!(ways.shut(&shut, 3, at));
+        let once = shut.sweeps.get();
+        assert!(once > 0 && ways.shut(&shut, 3, at) && shut.sweeps.get() == once);
+        assert!(!ways.shut(&open, 3, at));
+    }
+
+    /// A squad at rest beside a wall costs next to nothing: what each of the three asks of the
+    /// walls in a second in which nobody moves.
+    #[test]
+    fn a_squad_round_one_who_stands_asks_little() {
+        let mut world = BoxWorld::floor();
+        world.push(
+            Vec3::new(-2000.0, 60.0, 0.0),
+            Vec3::new(2000.0, 92.0, 200.0),
+        );
+        let asked = Asked {
+            world: FixtureWorld {
+                base: &world,
+                solids: &[],
+            },
+            sweeps: Default::default(),
+        };
+        let at = Vec3::new(0.0, 0.0, 24.0);
+        let per_second = std::cell::RefCell::new(Vec::new());
+        let starts = [90.0, -90.0, -140.0].map(|x| at + Vec3::X * x);
+        squad_round_told(&asked, at, 0.0, starts, &|t| {
+            if t % 64 == 0 {
+                per_second.borrow_mut().push(asked.sweeps.replace(0));
+            }
+        });
+        // (6256 with every place asked of the walls each time; what is left is the four bodies'
+        // own steps and the lines to the places.)
+        let last = per_second.into_inner().pop().unwrap();
+        assert!(last < 1000, "{last} sweeps in the last second");
     }
 
     /// The Antechamber's shrine stands in an alcove, 224 by 128, with a way in 92 wide, and
@@ -1202,6 +1348,7 @@ mod tests {
                     held: &[],
                     on_him: &[],
                     taken: &taken,
+                    may_look: true,
                 };
                 let input = mind.think(&s, &squad);
                 zone.queue_input(*id, t, input, 0);
@@ -1323,6 +1470,7 @@ mod tests {
                 held: &[],
                 on_him: &[],
                 taken: &[],
+                may_look: true,
             };
             let input = mind.think(&s, &squad);
             zone.queue_input(me, t, input, 0);
@@ -1390,6 +1538,7 @@ mod tests {
                 held,
                 on_him: &[],
                 taken,
+                may_look: true,
             };
             mind.think(&s, &squad);
             mind.doing()
@@ -1428,6 +1577,7 @@ mod tests {
                 held: &[],
                 on_him: &[],
                 taken: &[],
+                may_look: true,
             };
             mind.think(&s, &squad);
             mind.doing()

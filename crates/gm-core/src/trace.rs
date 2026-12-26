@@ -6,6 +6,8 @@
 
 use glam::Vec3;
 
+use crate::collide::Aabb;
+
 /// Collision hulls. Discriminants are the Quake BSP hull indices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(u8)]
@@ -151,6 +153,14 @@ pub trait CollisionWorld {
     fn slide_steps_off(&self) -> bool {
         false
     }
+
+    /// The boxes of this world that are not in it for good: a shut door's, a chest's
+    /// (START.md 5, "Doors"). Whoever keeps the answer of a sweep keeps it no longer than
+    /// these stay as they are. None unless a world says otherwise; one that wraps another
+    /// answers as the other does. (The bodies are another matter: they are nobody's walls.)
+    fn fixtures(&self) -> &[Aabb] {
+        &[]
+    }
 }
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for &W {
@@ -160,5 +170,9 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for &W {
 
     fn slide_steps_off(&self) -> bool {
         (**self).slide_steps_off()
+    }
+
+    fn fixtures(&self) -> &[Aabb] {
+        (**self).fixtures()
     }
 }

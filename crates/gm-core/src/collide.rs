@@ -258,6 +258,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for Composite<'_, W> {
     fn slide_steps_off(&self) -> bool {
         self.world.slide_steps_off()
     }
+
+    fn fixtures(&self) -> &[Aabb] {
+        self.world.fixtures()
+    }
 }
 
 /// Side of a [`BodyGrid`] cell: a few bodies wide.
@@ -429,6 +433,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
 
     fn slide_steps_off(&self) -> bool {
         self.world.slide_steps_off()
+    }
+
+    fn fixtures(&self) -> &[Aabb] {
+        self.world.fixtures()
     }
 }
 

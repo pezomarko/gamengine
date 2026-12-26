@@ -18,7 +18,7 @@ use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::trial::{Failure, Standing, judge, owes_the_wash};
 use gm_core::vocab::{EntityId, Status};
 
-use crate::companion::{ARRIVALS, Companion, Order, Squad, beside};
+use crate::companion::{ARRIVALS, Companion, Order, PICK_EVERY, Squad, beside};
 use crate::creature::Creature;
 use crate::kit::Role;
 use crate::nav::NavGrid;
@@ -51,6 +51,12 @@ pub const BOSS_FACED: f32 = 900.0;
 const BOSS_UPON_US: f32 = 350.0;
 /// Between the wash at the shrine and the stage's card (START.md 5): he sees the venom go.
 pub const WASHED_MS: u32 = 1000;
+/// So many of a zone's companions look for their places in one tick, and the others in the
+/// next (more where there are more than eight times as many: an eighth of them, so that
+/// everybody's turn comes round). One look is some hundreds of sweeps in a narrow place, and
+/// companions that came together looked together for ever after: all 48 of sixteen leaders in
+/// one tick took the zone 13 to 14 ms of its 15.6 (2026-12-26). Two squads are never held up.
+const LOOKS: usize = 6;
 /// Orders a commander may give per second (COMPANIONS.md 5.3).
 pub const ORDERS_PER_S: u8 = 8;
 /// A `MoveTo` point may be this far from its commander, and this far from a standable cell.
@@ -1134,6 +1140,9 @@ impl Director {
             events,
             ..
         } = self;
+        let companions: usize = squads.values().map(Vec::len).sum();
+        let looks = LOOKS.max(companions.div_ceil(PICK_EVERY as usize));
+        let mut looked = 0;
         for (&commander, members) in squads.iter_mut() {
             let party = zone.player(commander).map_or(commander, |p| p.party);
             let commander_body = view.bodies.iter().find(|b| b.id == commander && b.alive);
@@ -1220,8 +1229,10 @@ impl Director {
                         held: &held,
                         on_him: &on_him,
                         taken: &taken,
+                        may_look: looked < looks,
                     },
                 );
+                looked += m.mind.looked() as usize;
                 places[i] = m.mind.place();
                 frames.push((m.id, input));
                 // An order that ended by itself (its target fell, or was lost) is news to
