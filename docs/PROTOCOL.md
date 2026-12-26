@@ -1812,7 +1812,7 @@ the `Content`; and a game master has `GmOp::Fixture`.
   once, whatever its rules.
 - **`Content`**: the pack has `fixtures: Vec<FixtureKind>` (a kind's parts, their places and axes,
   how far each has moved in each state, the boxes that are solid, the scene a press starts, its
-  key's model) and `raids: Vec<RaidDef>`, after `scenes`; a `TrialDef` has `beside`.
+  key's model and colour, the points a scene aims at) and `raids: Vec<RaidDef>`, after `scenes`; a `TrialDef` has `beside`.
 - **`FromZone::Returning`** is never sent on a map with fixtures (nothing returns in a raid); the
   variant stands until a number moves for another reason. `TrialResult::back` is `None` there.
 - **`FromZone::Closing`** is not sent yet (the raid's clock is the next package's).

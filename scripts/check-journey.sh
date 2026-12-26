@@ -417,14 +417,17 @@ among() { if [[ ",$(tr -d '[]' <<<"$2")," == *",$1"[,:]* ]]; then echo 1; else e
 # squad wins the Gate's room again and it may go on as anybody may, room by room; it does not
 # stand before the Warden in its minute, and nothing of his is on the books.
 dasher() { # DUNGEON-PORT
-  local body=dasher at r trials
+  local body=dasher at r trials secs
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
   dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   made "$body" soldier "$body" || { closed "$body"; return; }
   for at in yard gate; do
     stands_at "$body" "$at"
     trials="$(passes "$body")"
-    enter "$body" "after-$at" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" || true
+    # (With the Yard behind it its squad holds for thirty seconds and then wins the Gate without
+    # it, in half a minute more: it is gone before that, having stood at the door long enough.)
+    secs=60; [[ "$at" == yard ]] && secs=40
+    enter "$body" "after-$at" --zone "dungeon-$body" --secs "$secs" --behaviour dash --seed "$SEED" || true
     r="$(raid "$body" "after-$at")"
     if [[ "$at" == yard ]]; then
       check "$body" "with the yard behind it, the first door stops it" "" "$(is "$(field "$r" cleared)" "[]")" "cleared $(field "$r" cleared)"

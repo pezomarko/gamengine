@@ -104,7 +104,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
+plain() { sed 's/\x1b\[[0-9;]*m//g' "$@"; }
 show() { echo "--- the end of $(basename "$1"):"; plain "$1" 2>/dev/null | tail -"${2:-12}" || true; }
 started() { # pid, name, log
   if ! kill -0 "$1" 2>/dev/null; then show "$3"; echo "FAIL: $2 did not start"; exit 1; fi
@@ -141,7 +141,7 @@ target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((
 town_pid=$!; pids+=("$town_pid")
 RECRUITS=ironclad,mender,frostweaver
 target/release/gm-server --map assets/maps/built/dungeon.bsp --listen 127.0.0.1:$((hp + 4)) --cert-out "$tmp/dungeon.der" \
-  "${link[@]}" --zone-id dungeon --zone-secret "$tmp" --squads --recruits "$RECRUITS" --arrive-at-entry \
+  "${link[@]}" --zone-id dungeon --zone-secret "$tmp" --squads --recruits "$RECRUITS" --arrive-at-entry --raid-empty-secs 0 \
   --report-secs 5 > "$tmp/dungeon.log" 2>&1 &
 dungeon_pid=$!; pids+=("$dungeon_pid")
 for log in town dungeon; do
@@ -230,7 +230,7 @@ else
   # A raid or two (START.md 5, "Doors": who is behind his party). Nothing stands up in a
   # raid, so one of the two who had no part in a room (the other's squad won it in nine
   # seconds) has the rest of that raid for nothing; beside his mate he has it in the next,
-  # in a dungeon made new: here, its zone ended and started. Both must have the four by then.
+  # in the same zone, which is made new when both have left it. Both must have the four by then.
   # A list with what comes twice named once, where it came first.
   once() { tr -d '[]' | tr ',' '\n' | awk 'NF && !seen[$0]++' | paste -sd, - | sed 's/.*/[&]/'; }
   raids_of() { plain "$tmp"/"$1"-dungeon-[0-9].log | /usr/bin/grep -a '^raid ' || true; }
@@ -241,13 +241,8 @@ else
   for try in 1 2; do
     if [[ $try == 2 ]]; then
       echo "one of the two missed a room (ana $(passed_in_all ana), bojan $(passed_in_all bojan)): a second raid, in a dungeon made new"
-      kill "$dungeon_pid" 2>/dev/null || true; wait "$dungeon_pid" 2>/dev/null || true
-      sleep 1
-      target/release/gm-server --map assets/maps/built/dungeon.bsp --listen 127.0.0.1:$((hp + 4)) --cert-out "$tmp/dungeon.der" \
-        "${link[@]}" --zone-id dungeon --zone-secret "$tmp" --squads --recruits "$RECRUITS" --arrive-at-entry \
-        --report-secs 5 > "$tmp/dungeon-2.log" 2>&1 &
-      dungeon_pid=$!; pids+=("$dungeon_pid")
-      shown "$tmp/dungeon-2.log" "zone running" $dungeon_pid 15 || { show "$tmp/dungeon-2.log"; echo "FAIL: the dungeon did not come up again"; exit 1; }
+      # (Both have left it, and nobody's place is kept there: new by itself.)
+      shown "$tmp/dungeon.log" "nobody is here: the dungeon is made new" $dungeon_pid 15 || { show "$tmp/dungeon.log"; echo "FAIL: the dungeon was not made new when both had left"; exit 1; }
     fi
     "${bojan[@]}" --zone dungeon --secs 420 --behaviour raid --sociable > "$tmp/bojan-dungeon-$try.log" 2>&1 &
     bojan_pid=$!; pids+=("$bojan_pid")
