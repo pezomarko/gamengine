@@ -18,6 +18,9 @@ use super::super::things::table_in;
 use super::super::valley::things::{Footprint, Made, solids_of};
 use super::Six;
 
+/// The longest box the land stands as one solid (units): a longer row is cut.
+const MAX_LEN_U: f64 = 4096.0;
+
 /// What a row of the table is, for the counts.
 fn kind_of(thing: &str, _part: &str) -> &'static str {
     match thing {
@@ -75,8 +78,27 @@ pub fn solids(inp: &Inputs, six: &Six) -> Result<Vec<(Made, Footprint)>> {
     let mut keep = Vec::new();
     for r in rows {
         let p = [r.num("cx")? / 32.0, r.num("cy")? / 32.0];
-        if six.opens(zone_of(inp, p)?) {
+        if !six.opens(zone_of(inp, p)?) {
+            continue;
+        }
+        // A box longer than a solid holds (its corners within 8,192 units of its origin: the
+        // Broken Bridge's and the Sea Bridge's parapets, 428 and 738 m) is cut into equal
+        // lengths of at most 4,096 units along its yaw, end to end.
+        let len = r.num("len")?;
+        let n = (len / MAX_LEN_U).ceil().max(1.0);
+        if n <= 1.0 || r.get("solid")? != "box" {
             keep.push(r);
+            continue;
+        }
+        let (c, yaw) = ([r.num("cx")?, r.num("cy")?], r.num("yaw")?.to_radians());
+        let piece = len / n;
+        for k in 0..n as usize {
+            let off = -len / 2.0 + piece * (k as f64 + 0.5);
+            keep.push(
+                r.with("cx", format!("{}", (c[0] + off * yaw.cos()).round()))
+                    .with("cy", format!("{}", (c[1] + off * yaw.sin()).round()))
+                    .with("len", format!("{}", piece.round())),
+            );
         }
     }
     solids_of(&keep, &kind_of, &closing, &|_, _, z0, z1| Ok((z0, z1)))
@@ -99,8 +121,10 @@ pub fn places(inp: &Inputs, six: &Six) -> Result<(Vec<Entity>, Vec<String>)> {
                 .find(|(id, _)| inp.zone(id).is_ok_and(|z| in_poly(z, p[0], p[1])))
                 .map(|(id, _)| *id)
         });
+        // The gates' areas and goals come with the gates' pieces (W8 13).
+        let gate = e.get("key").is_some_and(|k| k.ends_with("_gate"));
         match inside {
-            Some(Some(z)) if six.opens(z) => kept.push(e),
+            Some(Some(z)) if six.opens(z) && !gate => kept.push(e),
             _ => left.push(format!(
                 "{} {}",
                 e.classname(),
@@ -109,4 +133,56 @@ pub fn places(inp: &Inputs, six: &Six) -> Result<(Vec<Entity>, Vec<String>)> {
         }
     }
     Ok((kept, left))
+}
+
+/// A goal of the table inside a solid of it (the Salt Works' at the house's middle) moves out
+/// of the box square to its nearer long side, 2 m beyond it, where a body reaches it; what
+/// moved, said.
+pub fn clear_goals(places: &mut [Entity], made: &[(Made, Footprint)]) -> Vec<String> {
+    let mut said = Vec::new();
+    for e in places.iter_mut() {
+        if e.classname() != "gm_goal" {
+            continue;
+        }
+        let Some(o) = e.origin() else { continue };
+        let p = [f64::from(o.x) / 32.0, f64::from(o.y) / 32.0];
+        for (_, fp) in made {
+            let d = [p[0] - fp.c[0], p[1] - fp.c[1]];
+            let (u, v) = (
+                d[0] * fp.cos + d[1] * fp.sin,
+                -d[0] * fp.sin + d[1] * fp.cos,
+            );
+            if u.abs() >= fp.hl || v.abs() >= fp.hw {
+                continue;
+            }
+            let (nu, nv) = if fp.hl - u.abs() < fp.hw - v.abs() {
+                ((fp.hl + 2.0).copysign(if u == 0.0 { 1.0 } else { u }), v)
+            } else {
+                (u, (fp.hw + 2.0).copysign(if v == 0.0 { -1.0 } else { v }))
+            };
+            let q = [
+                fp.c[0] + nu * fp.cos - nv * fp.sin,
+                fp.c[1] + nu * fp.sin + nv * fp.cos,
+            ];
+            let text = format!(
+                "{} {} {}",
+                (q[0] * 32.0).round(),
+                (q[1] * 32.0).round(),
+                o.z
+            );
+            for kv in &mut e.props {
+                if kv.0 == "origin" {
+                    kv.1 = text.clone();
+                }
+            }
+            said.push(format!(
+                "{} moved out of a solid to ({:.0}, {:.0} m)",
+                e.get("key").unwrap_or("a goal"),
+                q[0],
+                q[1]
+            ));
+            break;
+        }
+    }
+    said
 }

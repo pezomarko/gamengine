@@ -3513,8 +3513,44 @@ behind a wall of its own (a wall to throw away with the next zone); every zone l
 country's borders are open by design: W8 10).
 
 **Measured** (release, 2026-12-26, load about 10): the build `lake` 8.0 s, 1,491 files,
-6,974,184 bytes, the pin 0xaa2137a50b120961 (0xa197f38616c927cb with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
+6,974,184 bytes, the pin 0xaa2137a50b120961 (0x6774597d987492f1 with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
 triangles reached in the zones, 2,854,957 closed under deep water, 253 places where a body walks,
-1,840 sides of 678 solids, no shot out of the land or across a closed line. Lake Country stands
+1,840 sides of 678 solids, no shot out of the land or across a closed line (the pin after the
+goals' rule below, 0x6774597d987492f1). Lake Country stands
 24 solids of the table (the Ferry House, its mast, yard, flag, jetties, posts and boats; the East
 Tunnel's piers, lintel, rockfall and dark; the Beacon road's bridge) and 31 places.
+
+**The country** (2026-12-26, the same package's second part). `land build country` opens all
+six; the test's edge goes, all of it (W8 1.3: the beck's, the moor road gate's and the
+north-east corner's rows); the City's East, South and West Gates stand shut as the pair's
+boxes until their pieces (W8 13; their areas and goals come with them). Two rules of the
+land's own: a box longer than a solid holds (its corners within 8,192 units of its origin) is
+cut into equal lengths of at most 128 m along its yaw (the Broken Bridge's and the Sea Bridge's
+parapets, 428 and 738 m); a goal of the table inside a solid of it moves out square to the
+box's nearer side, 2 m beyond it (the Dead Oak's, the Ferry House's, the Salt Works', the
+Lighthouse's, the Beacon's: W8 set them at the landmarks' middles). **The check** on the
+country: outside every zone the flood goes on where W8 15.1 lets a body stand (a deck, the
+wading strip, within 48 m of a zone's line under the edge's faces) and finds a way out anywhere
+else; a barrier's shots are fired at the City's wall and the valley's edge only (the world's
+edge is falls into deep water and the mountains' slope, which the flood judges; the outer zones
+meet over open borders), and a body that goes past the world's edge falls on until it stands:
+into deep water it is carried back, dry it is out. Measured (release, load about 10): the build
+9.0 s, 1,491 files, 7,020,373 bytes on disk, 395 MB at its peak, the pin 0xa9a8670c740f05b3; `land
+check` green in 30.1 s (313 MB): 7,023,899 triangles reached in the nine zones, 14,053 outside
+them where a body may stand, none elsewhere; 311 places where a body walks from Quarry Hills'
+fork (every zone's arrival among them: each reaches every other on foot); 1,865 sides of 501
+solids, no shot across the City's or the valley's line; every water's reached bed walked out
+of. Not yet: the trees by rule (W8 4.5 to 9.5: 63,825, the Old Forest's 47,594; the drawing's
+package measures them), the gates, the rest places.
+
+**The country's three numbers** (release, 2026-12-26 21:55, load 10 to 13, Ryzen 9 9950X): the
+build 9.0 s and 7,020,373 bytes (1,491 files); one zone process holding it (`gm-server --land`,
+no players, 17 s in) resident 63.2 MB, the land loaded at 45.1 MB; by zone, what stands, what is
+placed by rule and the places: Quarry Hills 13,751 solids, 13,433 instances, 28 places; the
+City 2,533, 652, 67; Monastery Valley 24,926, 61,919, 353; High Moor 81, 0, 15; Old Forest 103,
+0, 21; Lake Country 138, 0, 52; Salt Marsh 3, 0, 14; River Mouth 142, 0, 48; Sea Cliffs 7, 0,
+17; outside every zone 153 solids (the gorge's crags, the ways out's decks). Against the lines:
+instances 65,536 a zone by rule (W4; the valley's 61,919 the most), the country's places in one
+list (55 areas of `MAX_AREAS` 64, 78 signs of 256, 29 goals of 64, 197 props of 1,024 posts),
+no line for solids; `budgets.toml`'s `max_zone_scenery_instances` 400 is read by no gate and
+passed by the valley, not by the six zones (none yet). `land build` prints the counts by zone.

@@ -623,6 +623,11 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
             on_top = true;
         }
         match stand(g.lines, g.flood, q) {
+            // Deep water carries a body back (W8 2.4): a fall into it is no way out. In a build
+            // of the country a body past the world's edge falls on (the gorge's and the cliffs'
+            // faces are falls, not walls: W13) until it stands; out only where it stands dry.
+            Stand::Out(_) if g.flood.is_deep(q.x, q.y) => return End::Held,
+            Stand::Out(_) if g.flood.crossings.is_some() && !m.mv.on_ground => {}
             Stand::Out(by) => return End::Out(by, q),
             Stand::Past(by) => match away.as_mut() {
                 None => {

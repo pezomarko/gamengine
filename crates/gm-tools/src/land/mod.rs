@@ -214,6 +214,42 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             for n in &built.things.notes {
                 println!("land build {name}: {n}");
             }
+            // By zone (the zone that holds a thing's origin): what stands and what is placed.
+            let mut by: Vec<(String, usize, usize, usize)> = built
+                .source
+                .zones
+                .iter()
+                .map(|z| (z.key.clone(), 0, 0, 0))
+                .chain([("outside".to_string(), 0, 0, 0)])
+                .collect();
+            let zone_of = |x: f32, y: f32| {
+                built
+                    .source
+                    .zones
+                    .iter()
+                    .position(|z| z.holds(x, y))
+                    .unwrap_or(built.source.zones.len())
+            };
+            for s in &built.source.solids {
+                let k = zone_of(s.at[0] as f32, s.at[1] as f32);
+                by[k].1 += 1;
+            }
+            for i in &built.source.instances {
+                let k = zone_of(i.at[0] as f32 / 4.0, i.at[1] as f32 / 4.0);
+                by[k].2 += 1;
+            }
+            for e in &built.places {
+                if let Some(o) = e.origin() {
+                    by[zone_of(o.x, o.y)].3 += 1;
+                }
+            }
+            println!(
+                "land build {name}: by zone, solids, instances, places: {}",
+                by.iter()
+                    .map(|(k, a, b, c)| format!("{k} {a}, {b}, {c}"))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            );
             if let Some(out) = out {
                 for (path, b) in &files {
                     let full = out.join(path);
@@ -619,10 +655,16 @@ fn assemble(
     if let Some(s) = &six {
         let made = six::things::solids(&inputs, s).context("what stands on the six zones")?;
         let n = made.len();
+        let (mut theirs, out) = six::things::places(&inputs, s)?;
+        let moved = six::things::clear_goals(&mut theirs, &made);
+        if !moved.is_empty() {
+            b.out
+                .notes
+                .push(format!("the six zones' goals: {}", moved.join("; ")));
+        }
         for (m, _) in made {
             b.put(m.kind, m.solid, &m.walls, &m.roof)?;
         }
-        let (theirs, out) = six::things::places(&inputs, s)?;
         b.out.notes.push(format!(
             "the six zones ({}): {n} solids of their table, {} places; {} places of the zones \
              not built, left out",
