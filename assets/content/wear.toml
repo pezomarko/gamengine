@@ -68,13 +68,13 @@ soft = 0.06
 [[ground]]
 kind = "bo_quarry"
 tile = "scree"
-metres = 8.0
+metres = 5.0
 tint = [1.3, 1.3, 1.3]
 
 [[ground]]
 kind = "bo_scree"
 tile = "scree"
-metres = 8.0
+metres = 5.0
 
 # A way wears earth_road in its own frame (the ruts along it) from its per-node distance,
 # which the land does not carry yet: until then the road's outer ground, from above.
@@ -87,18 +87,20 @@ metres = 8.0
 kind = "bo_verge"
 tile = "meadow"
 metres = 8.0
-tint = [1.45, 1.08, 1.6]
+tint = [1.2, 1.05, 1.2]
 macro_m = 42.0
 
 [[ground]]
 kind = "bo_yard"
 tile = "dirt"
 metres = 8.0
+tint = [1.05, 1.0, 0.9]
+macro_m = 42.0
 
 [[ground]]
 kind = "bo_gravel"
 tile = "gravel"
-metres = 6.0
+metres = 3.0
 
 [[ground]]
 kind = "bo_paving"
@@ -108,7 +110,7 @@ metres = 6.0
 [[ground]]
 kind = "bo_riverbed"
 tile = "gravel"
-metres = 6.0
+metres = 3.0
 tint = [0.8, 0.8, 0.8]
 
 [[ground]]
@@ -281,7 +283,8 @@ roof = { tile = "roof_tile", metres = 6.0, tint = [1.2, 0.8, 0.7] }
 # Open ground is meadow below 370 to 430 m and rough above, by the height with 30 m of
 # noise; the generator's rock and snow cells are open ground too, and rock and snow are
 # laid over every kind by steepness and height: rock from 34 to 42 degrees (5 degrees of
-# noise), with bands every 20 m of height; snow from 830 to 890 m (40 m of noise), off the
+# noise), its light banded over 120 m of height (G5: at 20 m the walls read as a contour map);
+# snow from 830 to 890 m (40 m of noise), off the
 # faces steeper than 46 to 56 degrees.
 [rule]
 open = ["bo_grass", "bo_rough", "bo_rock", "bo_snow"]
@@ -294,7 +297,7 @@ rock = "bo_rock"
 rock_from_deg = 34.0
 rock_over_deg = 8.0
 rock_noise_deg = 5.0
-strata_m = 20.0
+strata_m = 120.0
 snow = "bo_snow"
 snow_from_m = 830.0
 snow_over_m = 60.0
