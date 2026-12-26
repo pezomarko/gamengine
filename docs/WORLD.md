@@ -1910,6 +1910,10 @@ know its triangle); a layer of weights a kind (as many textures as kinds); the f
 textured (it repeats and costs, and the mips make it its mean anyway); the noise by hashes
 in the shader (above).
 
+**For the land's browser package** (the review RV4, F5): the kinds are read with
+`textureGather`, which WebGL2 has not: that build reads the four cells with four loads (what
+the first build did, a few hundredths of a millisecond more), or gathers on WebGPU alone.
+
 ## 9. Budgets (to be proposed with their measurements)
 
 A `[land]` section of `budgets.toml`: bytes a tile and a zone, committed and downloaded;
@@ -2569,7 +2573,10 @@ that is not the solids' or the instances' is refused with a sentence (`FileError
 `Near`; `LandError::Away`, `Near`). The collider reads neither: a box drawn only far still
 stops a body near. Rejected: the distance a field of `Look` and the reach one of `Instance`
 (every literal of them in the other crates would change); a flag in `SOLD` (a needed section:
-an older reader refuses a solid's flag it does not know, and with it the tile).
+an older reader refuses a solid's flag it does not know, and with it the tile). The client
+measures each box of a building to its own middle (2026-12-26, the review RV4), so a building
+of several boxes changes box by box at its distance: one point a building is for, when the
+format is next touched.
 Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
 rest; each is a brush entity's worth of text); a table of models in every tile (the same
 keys in hundreds of files); the trunks left to the drawing's table (the zone would need the
