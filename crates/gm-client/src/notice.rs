@@ -130,6 +130,8 @@ pub(crate) struct Prompt {
     pub action: Action,
     pub name: String,
     pub does: String,
+    /// Why the key would do nothing now: the prompt is dim, and this is said under it.
+    pub why_not: Option<String>,
 }
 
 /// A banner (mockup 07). Only `name` is needed; every other part is drawn when it is set.
@@ -214,7 +216,14 @@ struct Entry {
     left: f32,
     /// How often it was said while it was there.
     count: u32,
+    /// Seconds it may still be held back (its lane not drawn, a card over it) before it is
+    /// old news: the zone's own lines, which are of the moment and in the log already.
+    keeps: Option<f32>,
 }
+
+/// How long a line of the zone's may wait to be shown. ("The Dungeon closes in 10 s." stood
+/// behind a card and was read in the Town, 2026-12-26.)
+const KEEPS: f32 = 4.0;
 
 #[derive(Default)]
 struct Queue {
@@ -287,6 +296,7 @@ impl Notices {
             notice,
             serial: self.serial,
             count: 1,
+            keeps: None,
         };
         self.said.extend(said);
         let q = &mut self.lanes[lane as usize];
@@ -347,6 +357,11 @@ impl Notices {
         let logged = self.said.len();
         self.toast(id, tone, text);
         self.said.truncate(logged);
+        let q = self.queue(Lane::Toast);
+        let there = q.shown.iter_mut().chain(&mut q.waiting);
+        for e in there.filter(|e| e.notice.id == id) {
+            e.keeps = Some(KEEPS);
+        }
     }
 
     /// A banner for five seconds (a place's name: `place`; a new skill's: `unlock`).
@@ -530,6 +545,16 @@ impl Notices {
     pub(crate) fn tick(&mut self, dt: f32, runs: impl Fn(Lane) -> bool) {
         for lane in Lane::ALL {
             if !runs(lane) {
+                let q = &mut self.lanes[lane as usize];
+                let held = |e: &mut Entry| match &mut e.keeps {
+                    Some(left) => {
+                        *left -= dt;
+                        *left > 0.0
+                    }
+                    None => true,
+                };
+                q.shown.retain_mut(held);
+                q.waiting.retain_mut(held);
                 continue;
             }
             let q = &mut self.lanes[lane as usize];

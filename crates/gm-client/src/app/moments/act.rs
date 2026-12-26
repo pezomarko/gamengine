@@ -54,7 +54,7 @@ impl App {
         let first = c.sheet.build.aspects.iter().next();
         let ink = first.map_or(PLAIN, |e| crate::avatars::ASPECT_COLOURS[e as usize]);
         let place = Place::of(man, point, self.stones().into_iter());
-        let shot = act::shot(solid!(self), &place, &near);
+        let shot = act::shot(&solid!(self), &place, &near);
         log::info!(
             "the rite is played: {name:?} at {:?}, {shot:?}",
             place.stone

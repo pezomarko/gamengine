@@ -503,6 +503,8 @@ enum IconSource {
     Portrait(gm_core::vocab::ArchetypeFrame, [f32; 3]),
     /// Baked from the official avatar of a frame in an armour class, by `<frame>_<armour>`.
     Avatar(String),
+    /// Baked from the model of a door's key (CONTENT.md 14.8).
+    Key(Box<gm_model::Model>),
     /// Baked from an armour's overlay (CONTENT.md 3.3), by `<model>_<frame>`.
     Overlay(String),
 }
@@ -1196,6 +1198,13 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     // They are art, fetched after the atlas. What a client must draw before that stays in
     // the atlas: the kinds' glyphs, the elements, and what is baked from a model.
     let mut sheet: std::collections::BTreeSet<String> = Default::default();
+    // The keys of the dungeon's doors, as the HUD shows them (START.md 5, "Doors"): by the
+    // model's key, `fixture/<key>`.
+    for (key, model) in crate::fixtures::keys(&dir.join("../fixtures"))? {
+        let key = format!("fixture/{key}");
+        sheet.insert(key.clone());
+        icons.insert(key, IconSource::Key(Box::new(model)));
+    }
     for t in &looks.templates {
         let owner = format!("template {}", t.key);
         let icon = match &t.icon {
@@ -1545,6 +1554,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                 }
                 IconSource::Prop(model) => gm_ingest::raster::icon(&props[model], side),
                 IconSource::Overlay(name) => gm_ingest::raster::icon(&overlays[name], side),
+                IconSource::Key(model) => gm_ingest::raster::icon_of_key(model, side),
                 IconSource::Portrait(..) | IconSource::Avatar(..) => {
                     gm_ingest::raster::portrait(&portraits[key], side)
                 }

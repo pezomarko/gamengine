@@ -324,23 +324,19 @@ pub(super) fn rpg_bodies_of(c: &ClientState, my_team: u8) -> Vec<crate::rpg::Bod
         .collect()
 }
 
-/// Whose side the bodies are on and which stand in a room that is shut: what the fight that
-/// goes on by itself must know of them (MODES.md 5.7).
+/// Whose side the bodies are on: what the fight that goes on by itself must know of them
+/// (MODES.md 5.7).
 pub(super) fn rpg_sides_of(o: &Online) -> crate::rpg::Sides {
     let mut sides = crate::rpg::Sides::default();
     let Some(c) = &o.client else {
         return sides;
     };
-    let rooms = &o.hud.order.shut;
     for e in c.others_at(c.render_tick(0.0)) {
         let SpawnInfo::Player { team, .. } = e.spawn else {
             continue;
         };
         if side_of(o, e.id, team) != BodySide::Foe {
             sides.others.push(e.id);
-        }
-        if rooms.iter().any(|room| room.edge.contains(e.pos)) {
-            sides.shut.push(e.id);
         }
     }
     sides

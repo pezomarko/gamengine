@@ -57,6 +57,7 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
     for note in &t.notes {
         y += 3.0 * s + lines_of(ui, Style::Small, room, note) * small - 2.0 * s;
     }
+    y += t.keys.len() as f32 * (KEY_ROW + 4.0) * s;
     if let Some(share) = &t.share {
         let row = if share.bar.is_some() { 12.0 + 1.0 } else { 0.0 };
         y += (3.0 + row) * s + lines_of(ui, Style::Small, room, &share.line) * small - 2.0 * s;
@@ -139,6 +140,13 @@ fn tracker_body<C: ui::Canvas>(
     for note in &t.notes {
         y = lines(ui, Style::Small, Ink::Bad, (x, y + 3.0 * s), room, note);
     }
+    for (i, key) in t.keys.iter().enumerate() {
+        y += 3.0 * s;
+        let chip = Rect::new(x, y, room, KEY_ROW * s);
+        tracker_key(ui, chip, key);
+        saw(ui, Id::n("hud.tracker.key", i + 1), &key.name, chip);
+        y += (KEY_ROW + 1.0) * s;
+    }
     if let Some(share) = &t.share {
         y += 3.0 * s;
         y = tracker_share(ui, (x, y), room, share);
@@ -190,6 +198,32 @@ fn lines<C: ui::Canvas>(
         ui.text(style, ink, x, y + i as f32 * line, l);
     }
     y + wrapped.len() as f32 * line - 2.0 * ui.scale
+}
+
+/// How high the chip of a raid's key is, in dots: its picture is a square of it.
+const KEY_ROW: f32 = 24.0;
+
+/// A key the raid holds: its picture, its name, and whose it is. It lands in gold.
+fn tracker_key<C: ui::Canvas>(ui: &mut Ui<'_, C>, row: Rect, key: &KeyFacts) {
+    let s = ui.scale;
+    let [r, g, b, _] = ui::palette::GOLD;
+    if key.fresh > 0.0 {
+        ui.canvas
+            .rect(row.x, row.y, row.w, row.h, [r, g, b, 0.55 * key.fresh]);
+    }
+    let tint = [1.0, 1.0, 1.0, key.there];
+    let pictured = ui.canvas.icon(row.x, row.y, row.h, &key.icon, tint);
+    let x = row.x + if pictured { row.h + 5.0 * s } else { 0.0 };
+    let (name, whose) = match key.there < 1.0 {
+        true => (Ink::Off, Ink::Off),
+        false => (Ink::Bone, Ink::Dim),
+    };
+    text_mid(ui, Style::Text, name, x, (row.y, 13.0 * s), &key.name);
+    let raids = w(W::UiHudRaidsKey);
+    if x + ui.measure(Style::Small, raids) <= row.x + row.w {
+        let under = (row.y + 13.0 * s, 11.0 * s);
+        text_mid(ui, Style::Small, whose, x, under, raids);
+    }
 }
 
 /// The own part of the fight: once it counts, its number and a bar of it; and the sentence

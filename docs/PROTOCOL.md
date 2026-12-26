@@ -455,7 +455,21 @@ companions do not collide, either way** (`Player::commander` in the zone); every
 collides with both, and so do two companions of one squad. A client knows its own by `Squad`
 (section 8), which it is told already, and leaves them out of the boxes it predicts against
 (`ClientState::set_squad`): no wire change. A client of before that date is corrected as it walks
-into one. Hitboxes for damage are the archetype capsules
+into one.
+
+**A shut door is a wall to the prediction at the ticks it is one to the zone** (2026-12-26;
+START.md 5, "Doors"; `ClientState::fixtures`). A `Fixture` is told as its motion begins and says
+when it is over (`since + over`), so the client knows the tick a door goes before it goes. It
+takes the own frame `k` to run at the zone's tick `newest + (k - last_input_tick)` of the newest
+snapshot, a frame a tick, and asks for each frame, the replayed ones too, what is solid at that
+tick (`Fixtures::solids_at`). Held by a test with a zone 0, 5 and 12 ticks away each way: a body
+that runs into a shut door and on through it is corrected 0 times, and passes in the same frame
+on both sides. On a stage with 80 ms each way: 0 corrections against the shut door; walking
+through as it opens 0 or 1 explained one in three runs, as through a door already open. A change
+of state with no motion is known half a round trip late (one correction of three frames): the
+zone opens nothing so.
+
+Hitboxes for damage are the archetype capsules
 (VOCABULARY.md 3). Projectiles are swept as spheres against the world (point hull) and against
 capsules.
 

@@ -545,18 +545,25 @@ when the venom goes, a ring of that light climbs the body and what was in him go
 green and then clear, for the second the zone keeps the stage's card back. Drawn of what a
 fire and a blast are drawn of (`fx.rs`), every frame, kept nowhere.
 
-**What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
-task, in the red ink, a line each while it is true: in the room of its own stage while that room's
-enemies are on their way back for it, "Its enemies are back in 4 s.", counted down here from the
-zone's one word (`Returning`); within 3 m of a room that is shut to this character, "The Hall is
-shut to you until the Gate is yours.". One who ran through the empty room to its door reads both. Both are said once as a toast as well: the first when
-the body comes up against the edge, the second when it begins ("The Hall is empty. Its enemies come
-back for you."; to the others in the room "The enemies of the Hall come back for Ana.").
-**The edge itself is drawn** (`fx::ward`): a pale blue sheet on the faces of the shut room's box
-the body stands before, from 8 m off, brightest where the body would meet it, 6 m to either side
-and 4 m up, faintly moving. It is depth-tested, so of a box as wide as its room only the opening
-shows. Nobody else sees it. Rejected: the wall unseen (the owner's first question would be what
-stopped him); a door model (the map's, and one state for everybody).
+**What stands in the way** (2026-12-26; START.md 5, "Doors"; `hud_view/doors.rs`). While a shut
+door lies before the room of one's own stage, that door is the task and the mark of the way
+stands on it: "The door to the Hall is locked. Its key lies in the Gate's chest." while that
+room's guards stand; "Open the chest." with the mark on the chest once they are down; "Open the
+door to the Hall." once the raid holds the key. Which door it is follows from the journey (the
+first shut one whose room is an earlier stage's), not from the map. One whose journey is walked
+is shown the two that can be done and is sent to no fight. The washing of the venom goes before
+all of it.
+
+**The raid's key** is a chip under the task: its picture (24 dots; `fixture/key_brass`,
+`fixture/key_skull`, baked from the models: CONTENT.md 5.3), its name, and "the raid's". It
+lands in gold for half a second, on the first frame the HUD is drawn with it (after a scene, for
+who watched one), and goes over a third of a second with its door. Under it, in the red ink, the
+clock from the Warden's fall: "The Dungeon closes in 2:41."
+
+**Until 2026-12-25** a room was shut to one body, and its edge was drawn to him alone as a pale
+sheet (`fx::ward`) with "The Hall is shut to you until the Gate is yours." under the task. The
+owner asked for real doors in its place; the sheet has no caller and goes with the rest of that
+line.
 
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
@@ -2634,6 +2641,26 @@ their pixels and the switch was a tree's branches turning into a crown; and insi
 the designer's pine the integrated GPU took 3.28 ms with it against 2.49 at seven heights,
 as the land's drawing measured); a fade between the two (blending, or a dither through
 `discard`, which the middle band is there to avoid).
+
+### 16.9 Doors and chests (2026-12-26)
+
+`gm-client/src/fixtures.rs` and `app/doors.rs`. A `gm_fixture` (START.md 5, "Doors") is drawn by
+the scenery's own pipeline: a rigid model a body and a part, at any matrix
+(`Scenery::thing(model, matrix, light)`), one draw a model whatever stands how. The kind's row
+says the parts and where each hangs; how far each is open is `gm_core::fixture::Fixtures::part`
+at the tick the frame shows, so everybody sees one lid at one angle, and a client that arrives
+later sees it at rest. A fixture's light is the map's about its foot, read once, as a prop's.
+The scenes' player puts a key in the air by the same call.
+
+**A state is told by light and by the leaves, not by a second model** (the designer's boards). A
+chest that may be opened has a standing light over its lid (10 wide, 96 high, breathing over two
+seconds, three glints rising in it), gold, the Warden's blood red; the lock of a door whose key
+the raid holds shines once a second in the key's colour. Both are drawn from the states alone,
+of `FxMesh`'s wall and glint. A guarded chest and an open one have none.
+
+**Rejected**: a light of the fixture's own in the room (the map's light is baked); a door that
+hides the room behind it from the potentially visible set (the leaves hide it by their depth;
+what it would save is not measured).
 
 ## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
 

@@ -52,6 +52,9 @@ pub(crate) struct Facts {
     /// Not passed: when its keepers stand there again, in the frames' own seconds, by the
     /// zone's word (`TrialResult::back`); none: they stood there already.
     pub back: Option<f32>,
+    /// Not passed, in a place that is made new when it is empty (START.md 5, "Doors"): a
+    /// room is fought once until then.
+    pub once: bool,
     /// What the pass opened (told a moment after the verdict).
     pub unlock: Option<super::unlock::Facts>,
     /// What it leads to, for a pass that opens no cell and pays nothing: a sentence.
@@ -257,6 +260,10 @@ impl Facts {
             }
         }
         self.back = r.back.map(|secs| now + secs as f32);
+        let map = (pack.trials.iter())
+            .find(|t| t.key == r.key)
+            .map(|t| &t.map);
+        self.once = r.back.is_none() && pack.raids.iter().any(|raid| Some(&raid.map) == map);
     }
 
     /// Seconds until its keepers stand there again, counted down while the card is read.
@@ -384,7 +391,8 @@ fn buttons<C: Canvas>(
 ) -> CardAction {
     let off = unarmed(armed);
     let go = id!("result.go");
-    let words = if !facts.passed && facts.back_in(f.time) <= SOON_SECS {
+    let soon = !facts.once && facts.back_in(f.time) <= SOON_SECS;
+    let words = if !facts.passed && soon {
         W::StagecardAgain
     } else {
         W::StagecardGoOn
@@ -477,6 +485,7 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
             y += line(ui, Ink::Bone, y, how);
         }
         let now = match facts.back_in(f.time) {
+            _ if facts.once => w(W::StagecardBackNew).to_string(),
             0 => w(W::StagecardBackNow).to_string(),
             secs => part::back_in(secs),
         };
