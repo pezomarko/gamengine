@@ -2235,16 +2235,29 @@ Cliffs clear and bright.
 - **The sun's direction is the country's** (WORLD.md 2.4: the pieces are baked with it);
   what differs by zone is the sun's strength and colour, the dome's and the least light.
   The valley and the City keep the bake's numbers, so their pieces and the land agree.
-- **The land's light by zone needs the client**: today the land has one light and the zones
-  blend only the fog, the sky and the sun's disc. Each zone's light blended by the same
-  weights is a client package of its own.
+- **The land's light is the zone's (as built 2026-12-26, package K8).** Each zone's sun,
+  dome and least light (`_sunlight*`, `light`, `_minlight_color`) are worked out as the
+  one light was (`land.rs` `Light::of`), the direction the world's, and blended at the eye
+  by the air's weights (`Airs::light_at`); the bounce follows from the blend. The ground,
+  the solids, the water and the trees take it from the land's block; a body on land takes
+  it at its feet, and on a piece the piece's lightmap as before. A zone that says no light
+  takes the world's. A baked piece keeps its bake: the North Gate's Quarry Hills air still
+  carries the bake's numbers (the pair's generator has not written its row), so nothing
+  moves there; the West Gate is still a box, so its piece's step against the land, a fifth
+  darker 159 m outside it (K07), is to be seen when the piece comes.
 - **The change runs over 400 m**, from 200 m before a line to 200 m past it (as the client
   blends the air now), 256 m across the City's wall; the ground changes where its kinds are
-  drawn, not at the line.
+  drawn, not at the line. As built (K8): a zone's band is its air's `gm_air_band` in metres,
+  400 where it says none; about a point the band of a zone is the narrower of its own and
+  that of the zone holding the point, so a 256 m band holds on both sides of the wall and
+  every weight is a half on the line. The City's air does not say 256 yet: a line of the
+  pair's generator.
 
 Rejected: a sun's direction by zone (the bake); a fog start (at these densities the fog is
 about a twentieth at 100 m, and a start of 200 m read the same); height fog for now; a longer
-band at Old Forest's lines (its trees stand 12 to 500 m off them).
+band at Old Forest's lines (its trees stand 12 to 500 m off them). Rejected in K8: the light
+blended per pixel by where a thing stands (a second blend in every shader for a change
+the eye walks through in 41 s), and the City's band by its key in the client.
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 

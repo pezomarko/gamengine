@@ -199,10 +199,24 @@ impl Light {
     }
 }
 
-/// The zones' lines and airs, and the world's light.
+/// A zone's line, air, light and band, as the land's drawing blends them.
+#[derive(Clone, Debug)]
+struct ZoneAir {
+    outline: Vec<[i32; 2]>,
+    air: Air,
+    /// Its own light; the world's where its air says none.
+    light: Light,
+    /// The stretch across its line over which its air and light become the next zone's,
+    /// units (`gm_air_band`, metres; `BAND` where it says none).
+    band: f64,
+}
+
+/// The zones' lines, airs and lights, and the world's light.
 #[derive(Clone, Debug)]
 pub struct Airs {
-    zones: Vec<(Vec<[i32; 2]>, Air)>,
+    zones: Vec<ZoneAir>,
+    /// The first zone's light that has one: the sun's direction of every zone, and the
+    /// light of a land with no zone.
     pub light: Light,
 }
 
@@ -215,35 +229,113 @@ impl Airs {
         let zones = zones
             .iter()
             .map(|z| {
-                let air = gm_bsp::atmosphere::atmosphere_in(&[z.worldspawn()]);
-                (z.outline.clone(), Air::of(&air))
+                let spawn = z.worldspawn();
+                let air = gm_bsp::atmosphere::atmosphere_in(std::slice::from_ref(&spawn));
+                // The sun's direction is the country's (WORLD.md 2.4): the pieces are baked
+                // with it; a zone has its own strength and colours.
+                let own = Light::of(&spawn).map_or(light, |l| Light {
+                    towards: light.towards,
+                    ..l
+                });
+                let band = spawn
+                    .f32("gm_air_band")
+                    .filter(|m| *m > 0.0)
+                    .map_or(BAND, |m| m as f64 * 32.0);
+                ZoneAir {
+                    outline: z.outline.clone(),
+                    air: Air::of(&air),
+                    light: own,
+                    band,
+                }
             })
             .collect();
         Airs { zones, light }
     }
 
-    /// The air over `(x, y)` (WORLD.md 2.4): the zone's the point is in; within the band
-    /// about a line, a blend with the zone across it by the distance from the line, half
-    /// and half on the line itself; outside every zone, the nearest zone's.
+    /// The zones that make the air over `(x, y)` and their weights (WORLD.md 2.4): the
+    /// zone's the point is in; within the band about a line, the zone across it too, by
+    /// the distance from the line, half and half on the line itself; outside every zone,
+    /// the nearest zone alone. A zone's band about the point is the narrower of its own
+    /// and the band of the zone that holds the point, so the City's 256 m hold on both
+    /// sides of its wall (LOOK.md 14.9); on a line every weight is a half whatever the
+    /// band, so the air is the same from either side.
+    fn parts(&self, x: f32, y: f32) -> Vec<(f64, &ZoneAir)> {
+        let signed: Vec<f64> = self
+            .zones
+            .iter()
+            .map(|z| {
+                let d = distance(&z.outline, x, y);
+                if inside(&z.outline, x, y) { -d } else { d }
+            })
+            .collect();
+        let holder = signed
+            .iter()
+            .zip(&self.zones)
+            .find(|(s, _)| **s < 0.0)
+            .map(|(_, z)| z.band);
+        let mut parts: Vec<(f64, &ZoneAir)> = self
+            .zones
+            .iter()
+            .zip(&signed)
+            .filter_map(|(z, &s)| {
+                let band = holder.map_or(z.band, |h| z.band.min(h));
+                let weight = (0.5 - s / band).clamp(0.0, 1.0);
+                (weight > 0.0).then_some((weight, z))
+            })
+            .collect();
+        if parts.is_empty()
+            && let Some((_, z)) = signed
+                .iter()
+                .zip(&self.zones)
+                .min_by(|a, b| a.0.total_cmp(b.0))
+        {
+            parts.push((1.0, z));
+        }
+        parts
+    }
+
+    /// The air over `(x, y)`: the zones' of `parts`, blended by their weights.
     pub fn at(&self, x: f32, y: f32) -> Air {
-        let mut nearest: Option<(f64, &Air)> = None;
-        let mut parts: Vec<(f64, &Air)> = Vec::new();
-        for (outline, air) in &self.zones {
-            let d = distance(outline, x, y);
-            let signed = if inside(outline, x, y) { -d } else { d };
-            if nearest.is_none_or(|(n, _)| signed < n) {
-                nearest = Some((signed, air));
-            }
-            let weight = (0.5 - signed / BAND).clamp(0.0, 1.0);
-            if weight > 0.0 {
-                parts.push((weight, air));
-            }
+        let parts: Vec<(f64, &Air)> = self
+            .parts(x, y)
+            .into_iter()
+            .map(|(w, z)| (w, &z.air))
+            .collect();
+        match parts.len() {
+            0 => Air::NONE,
+            1 => *parts[0].1,
+            _ => blend(&parts),
         }
-        match (parts.is_empty(), nearest) {
-            (false, _) => blend(&parts),
-            (true, Some((_, air))) => *air,
-            (true, None) => Air::NONE,
+    }
+
+    /// The light over `(x, y)` (LOOK.md 14.9): the zones' of `parts` by the same weights,
+    /// the sun's, the dome's and the least light's strength and colour each; the bounce
+    /// follows from them; the direction is the world's.
+    pub fn light_at(&self, x: f32, y: f32) -> Light {
+        let parts = self.parts(x, y);
+        let total: f64 = parts.iter().map(|(w, _)| w).sum();
+        if parts.is_empty() || total <= 0.0 {
+            return self.light;
         }
+        let mean = |of: &dyn Fn(&Light) -> [f32; 3]| -> [f32; 3] {
+            let mut sum = [0f64; 3];
+            for (w, z) in &parts {
+                let c = of(&z.light);
+                for k in 0..3 {
+                    sum[k] += w * c[k] as f64;
+                }
+            }
+            sum.map(|c| (c / total) as f32)
+        };
+        let mut light = Light {
+            towards: self.light.towards,
+            sun: mean(&|l| l.sun),
+            dome: mean(&|l| l.dome),
+            least: mean(&|l| l.least),
+            bounce: [0.0; 3],
+        };
+        light.bounce = light.on(Vec3::Z).map(|c| c * BOUNCE);
+        light
     }
 }
 
@@ -942,7 +1034,10 @@ impl Land {
                 return crate::avatars::light_at(&piece.bsp, own);
             }
         }
-        self.body_light()
+        self.airs
+            .light_at(origin.x, origin.y)
+            .on(Vec3::Z)
+            .map(|c| c.clamp(0.35, 1.6))
     }
 
     /// Where a body that starts at `at` stands: there, or as little above it as frees it.
@@ -2816,6 +2911,8 @@ impl Drawn {
             (eye.x / self.side).floor() * self.side,
             (eye.y / self.side).floor() * self.side,
         ];
+        // The eye's zone's light, blended across a line as its air is (LOOK.md 14.9).
+        let light = self.airs.light_at(eye.x as f32, eye.y as f32);
         let rel = vp * DMat4::from_translation(DVec3::new(anchor[0], anchor[1], 0.0));
         let back = rel.inverse();
         let eye = {
@@ -2952,7 +3049,6 @@ impl Drawn {
 
         let v4 = |c: [f32; 3], w: f32| [c[0], c[1], c[2], w];
         let dir = |v: DVec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
-        let light = &self.airs.light;
         let (zenith, horizon) = air.sky.unwrap_or((air.fog_color, air.fog_color));
         let (_, disc) = air.sun.unwrap_or((Vec3::Z, [0.0; 3]));
         let block = Block {
@@ -3220,6 +3316,65 @@ mod tests {
         // The sky and the sun are the zones' too.
         let here = airs.at(-32000.0, 32000.0);
         assert!(here.sky.is_some() && here.sun.is_some());
+    }
+
+    #[test]
+    fn each_zone_has_its_light_blended_across_the_line_by_the_airs_weights() {
+        let west = zone(
+            "west",
+            &[[-64000, 0], [0, 0], [0, 64000], [-64000, 64000]],
+            "0.00001",
+        );
+        let mut east = zone(
+            "east",
+            &[[0, 0], [64000, 0], [64000, 64000], [0, 64000]],
+            "0.00003",
+        );
+        // The east is dim and green, and turns its sun elsewhere, which is not followed.
+        let set = |z: &mut Zone, k: &str, v: &str| {
+            z.air.retain(|(a, _)| a != k);
+            z.air.push((k.into(), v.into()));
+        };
+        set(&mut east, "_sunlight", "130");
+        set(&mut east, "_sunlight_color", "230 232 190");
+        set(&mut east, "light", "26");
+        set(&mut east, "_sunlight_mangle", "90 -60 0");
+        let airs = Airs::of(&[west.clone(), east.clone()]);
+        let (w, e) = (
+            airs.light_at(-32000.0, 32000.0),
+            airs.light_at(32000.0, 32000.0),
+        );
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-5;
+        assert_eq!(w, airs.light);
+        assert!(near(e.sun[0], 230.0 / 255.0 * 130.0 / 255.0), "{e:?}");
+        assert!(near(e.least[0], 52.0 * 170.0 / 255.0 / 255.0), "{e:?}");
+        assert_eq!(e.towards, w.towards);
+        // On the line half of each; 100 m inside the west, three parts of its own.
+        let line = airs.light_at(0.0, 32000.0);
+        assert!(near(line.sun[1], (w.sun[1] + e.sun[1]) / 2.0), "{line:?}");
+        let inside = airs.light_at(-3200.0, 32000.0);
+        assert!(near(inside.least[2], 0.75 * w.least[2] + 0.25 * e.least[2]));
+        let unbounced = Light {
+            bounce: [0.0; 3],
+            ..inside
+        };
+        assert!(near(inside.bounce[0], unbounced.on(Vec3::Z)[0] * BOUNCE));
+        // A zone whose band is 256 m (the City's wall) holds it on both sides of the line:
+        // 128 m inside the east, and 128 m inside the west, nothing of the other is left.
+        set(&mut east, "gm_air_band", "256");
+        let airs = Airs::of(&[west.clone(), east]);
+        assert_eq!(airs.light_at(4096.0, 32000.0), e);
+        assert_eq!(airs.light_at(-4096.0, 32000.0), w);
+        let line = airs.light_at(0.0, 32000.0);
+        assert!(near(line.sun[1], (w.sun[1] + e.sun[1]) / 2.0), "{line:?}");
+        // A zone that says no light takes the world's.
+        let plain = Zone {
+            key: "plain".into(),
+            outline: vec![[0, 0], [64000, 0], [64000, 64000], [0, 64000]],
+            air: vec![("gm_fog_density".into(), "0.00002".into())],
+        };
+        let airs = Airs::of(&[west, plain]);
+        assert_eq!(airs.light_at(32000.0, 32000.0).sun, airs.light.sun);
     }
 
     #[test]

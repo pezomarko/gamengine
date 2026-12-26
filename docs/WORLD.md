@@ -330,7 +330,9 @@ whose outline holds a point and the point's distance from that zone's line. Whet
 point is inside is decided exactly (the point taken to 1/256 of a unit, each crossing of
 the outline by the sign of a product of whole numbers), so a point on the line two zones
 share is in one of them only, the same on every machine; the distance is f64. A blend of
-two zones' air across the band is the drawing's to make, from the distance.
+two zones' air across the band is the drawing's to make, from the distance. Since
+2026-12-26 (package K8, LOOK.md 14.9) the land's light is blended so too, by the same
+weights, and a zone's air may say its band (`gm_air_band`, metres; 400 where it says none).
 
 ### 2.5 Places
 
