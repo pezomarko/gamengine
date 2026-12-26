@@ -2035,6 +2035,13 @@ and the world is made of the rest; a neighbour that cannot be read is as the lan
 to a tile meshed beside it (one damaged tile stopped every world from being made, with a
 warning every frame, and kept its eight neighbours from being meshed).
 
+**A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
+from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
+only its top showed, a blue notch (the Spring's 30 m fall, V35). Its foot now stands out
+from the edge as far as a straight sheet down to the lower water must to clear the ground
+under it, a quarter, a half and three quarters down (the nearest of none, half and all the
+way to where that water was found, and 64 and 128 units past it); a weir's stays upright.
+
 **Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
 that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
 instances of the land: the client grows them from the kind of ground under each cell of
