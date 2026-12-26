@@ -1941,3 +1941,18 @@ mins = [-131, -25, 0]
 maxs = [131, 25, 65]
 blocks = false
 boxes = []
+
+[bell_tower]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the monastery's bell tower east of the church (W10 5.9) over its eleven boxes: the shaft of 256 by 256 units, the belfry's four corner and four middle piers, the beam and the spire; pale dressed stone, two openings a face in the belfry, slate; the origin the shaft's middle, its door on -X (to the church); at scale 6 the floor is 32 units over the origin, the shaft's top 960 over the floor, the belfry's 1,152 and the spire's point 1,344; stored at a sixth, so placed at 6; collision is the land's boxes"
+hero = true
+triangles = 550
+texture = 512
+bytes = 127673
+etc_bytes = 122911
+cutout = false
+mins = [-24, -24, 0]
+maxs = [24, 24, 233]
+blocks = false
+boxes = []

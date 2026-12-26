@@ -2168,6 +2168,41 @@ def footbridge():
     return p
 
 
+def bell_tower():
+    """The monastery's bell tower east of the church (W10 5.9): a shaft 8 by 8 m of pale dressed
+    stone to 30 m over its floor, on a plinth, with string courses, slits and a door to the
+    church (-X); a belfry to 36 m of corner piers (2 m) and a middle pier (1 m) on each face,
+    so two openings a face, under a cornice; the beam across it at 33 m that the land's bell
+    hangs from; a spire of slate to 42 m. The origin is the shaft's middle, the floor 1 m over
+    it; stored at a sixth (43 m high: a model reaches at most 256 units from its origin)."""
+    P, h, top = 1.0, 4.0, 31.0
+    stone = (DRESSED, dict(tint=(1.06, 1.04, 1.0), hsv=(0.5, 0.7, 1.12)))
+    p = tower(h, top, P, ('+y', '-y', '+x', '-x'),
+              slits=[(s, 0.0, z, 1.4) for s in ('+y', '-y', '+x') for z in (9.0, 17.0)] + [('-x', 0.0, 17.0, 1.4)],
+              door_side='-x', stone=stone)
+    for z in (P + 14.0, P + 23.0):
+        p += string_course(2 * h, 2 * h, z)
+    # The belfry's floor (the shaft's top), its piers and the cornice over them.
+    p.append(faces([[(-h, -h, top), (h, -h, top), (h, h, top), (-h, h, top)]], STONE, away=(0, 0, top - 5)))
+    # A corner pier 2 m square at each corner, a middle pier 1 m wide and 2 m deep on each face
+    # (as the land's boxes), so that no two blocks share a face.
+    for ex in (-1, 1):
+        for ey in (-1, 1):
+            x0, x1 = sorted((ex * (h - 2.0), ex * h))
+            y0, y1 = sorted((ey * (h - 2.0), ey * h))
+            p.append(blk((x0, y0, top), (x1, y1, top + 6.0), stone[0], skip=('-z', '+z'), **stone[1]))
+    for side in ('+y', '-y', '+x', '-x'):
+        a, b = wpt(side, h, -0.5, -2.0, top), wpt(side, h, 0.5, 0.0, top + 6.0)
+        p.append(blk(tuple(map(min, a, b)), tuple(map(max, a, b)), stone[0], skip=('-z', '+z'), **stone[1]))
+        e = 0.25 if side in ('+y', '-y') else 0.0
+        p.append(wblk(side, h, -h - e, h + e, 0.0, 0.25, top + 5.6, top + 6.0, STONE))
+    p.append(faces([[(-h, -h, top + 5.99), (-h, h, top + 5.99), (h, h, top + 5.99), (h, -h, top + 5.99)]], STONE,
+                   away=(0, 0, top + 10)))
+    p.append(blk((-2.0, -0.2, top + 3.0), (2.0, 0.2, top + 3.4), WOOD_DARK))
+    p += pyramid(h, top + 6.0, top + 12.0, MONK_SLATE)
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -2199,6 +2234,8 @@ def valley_houses(model):
     model('monastery_barn', monastery_barn(), **third)
     model('quarry_shelter', quarry_shelter(), origin=(0.0, 0.0, 0.0), fill='near')
     model('footbridge', footbridge(), **house_kw)
+    # The bell tower, 43 m from its foot to its spire's point: at a sixth.
+    model('bell_tower', bell_tower(), **dict(house_kw, scale=1.0 / 6.0))
 
 
 def sources_of(m):
