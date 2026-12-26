@@ -3520,7 +3520,12 @@ its trunk, the trunk's box a solid, unseen), in the zones a build opens. Measure
 Cliffs 5,790) against W8 16's 63,825 (two more in the forest, one fewer in Lake Country, one
 more on the downs: the reference's boxes and rounding); every zone within its 65,536. The
 country's build 11.2 s, 10,086,475 bytes (3.1 MB more), the pin 0x70a308c3189730df; `lake`
-0x0a9e95fb5d831991; `land check` green on both (the country in 23.5 s).
+0x0a9e95fb5d831991; `land check` green on both (the country in 23.5 s). **The frame** of the Old
+Forest's arrival view (F01) on the integrated GPU (Radeon of the Ryzen 9 9950X, RADV,
+`WGPU_POWER_PREF=low`, 1920 by 1080, the headless bench's 299 frames; the client that holds the
+land by where the eye is, `world/land-by-the-eye` at a84c0349; load 8 to 9), turn about: without
+the woods 2.24 and 2.27 ms at the median, with them 3.07 and 3.09 ms (p99 2.40 and 2.52 against
+3.70 and 4.13); the trees' triangles drawn 420,000 a frame.
 
 **The pair's air** (2026-12-26, the orchestrator's inputs: the client blends each zone's own light
 across a line). The City's and Quarry Hills' `[air]` carry their rows of G3's `light.csv` (the
