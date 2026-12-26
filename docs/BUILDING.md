@@ -388,6 +388,14 @@ with the line near its top it was 300 readings of 300, 7 and 16 of 300 with it f
 Write `grep -q LINE < <(log)`; `scripts/check-scripts.sh` (the fast lane's lint job) names whoever
 does not.
 
+**A script asks before it takes a port (2026-12-26).** Whatever listens takes its ports with
+`draw_ports NAME [N]` of `scripts/ports.sh`: the first of N in a row between 20000 and 32000
+which `ss -Hltun` does not name and the run has not drawn already. Until then every gate took
+`20000 + RANDOM % 20000` and asked nobody: 36 of 100 draws fell at 32768 and above, where the
+system lends ports to outgoing connections, and a gate ended with "Address already in use".
+`check-scripts.sh` names a script that draws one by chance; its self-test draws 200 times among
+twelve ports of which another program holds four.
+
 ## Avatar models and the town (Phase 6)
 
 `docs/MODELS.md` is the contract. A creator's loop needs no hub:
@@ -773,6 +781,7 @@ scripts/check-sound.sh                # the patches, the mixer and the cues as t
 scripts/check-look.sh                 # the content checked and the committed bundle reproduced byte for byte, props and icons as tests, the armed crowd's draw cost (--gate-fps: on the real GPU)
 scripts/check-look.sh --desktop       # also the windowed client: the inventory as a grid, the sword dragged onto its slot and worn, the tooltip, the hotbar read from --report (needs a database)
 scripts/check-look.sh --browser       # the same in the WebGPU build, and its wasm against the cap
+scripts/check-scenes.sh               # every scene filmed on the bench with one, two and five players, and the marks against the walls (SCENES.md 7; needs Pillow, no display and no database)
 scripts/check-sound.sh --browser      # also both browser builds: the audio context running after a click, cues started, the same patch bytes as native (--software: no GPU)
 ```
 
