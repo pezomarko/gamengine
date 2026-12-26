@@ -281,7 +281,12 @@ fight is the player's, the director's call of 2026-10-08.)
 
 ### 5.2 Target
 
-A left click on a body, `Tab` the nearest visible enemy not yet cycled, `Esc` clears. The
+A left click on a body, `Tab` the nearest visible enemy not yet cycled, `Esc` clears. **An
+enemy** is one of another side (4.2), and never one the content calls `npc` (the smith): the
+guard, the magnet, `Tab`, the lock (16), a homing bolt (17), a finger beside a body and a taunt
+all go by `Company::is_enemy`'s rule.
+The zone keeps such a body `unhurt`; the client knows it from the roster's kinds and the pack,
+and tells its prediction (`ClientState::set_unhurt`). The
 target frame on the HUD (name, build's frame, health as a bar: a targeted stranger's
 health goes on the wire to the one who targets it, as a creature's does for everybody,
 COMPANIONS.md 8.1). A target is lost when it dies, leaves the zone or has not been seen
@@ -550,7 +555,8 @@ Built as sections 2 and 4 say, with these readings:
   solids, so the line ends where the body's own box begins).
   The zone reads friend and foe by team and party; the client, which is not told
   parties, reads everyone on another team as an enemy and, in the wild, everyone: a
-  swing predicted toward an ally there is corrected by the zone's reading.
+  swing predicted toward an ally there is corrected by the zone's reading. Neither turns it
+  to one that nothing hurts (5.2).
 - **The dodge** is the dash's `iframes_ms = 150` (already in the vocabulary) with
   `cancel = "recovery"`; Space plays the kit's dash while it is ready, else jumps.
 - **Knockdown and Launched** are statuses 14 and 15: no action, guard or movement; the
@@ -1707,8 +1713,8 @@ nothing else: no second move, no skill, no area.
    16,384 units: whom the sight was on. In the third person the body's look is the one
    through the middle of the frame (4.1), so this is the body under the dot.
 
-Nobody of the own side is followed, and with nobody to follow the bolt flies as it always
-did.
+Nobody of the own side is followed, nor one that nothing hurts (5.2), and with nobody to
+follow the bolt flies as it always did.
 
 **How it flies.** Each tick its velocity turns toward the middle of whom it follows by at
 most 240 degrees a second, the short way round, its pace kept (`gm_core::sim::home`); it

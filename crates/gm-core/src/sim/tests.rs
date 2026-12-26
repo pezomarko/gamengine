@@ -298,6 +298,35 @@ fn a_homing_bolt_follows_the_enemy_the_sight_was_on() {
 }
 
 #[test]
+fn a_homing_bolt_does_not_follow_one_that_nothing_hurts() {
+    let pack = test_content::pack(RATE);
+    let (here, far) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(1500.0, 0.0, REST_Z));
+    for (unhurt, named) in [(true, false), (true, true), (false, false), (false, true)] {
+        let world = BoxWorld::floor();
+        let mut zone = zone_with(vec![(here, 0.0), (far, 180.0)]);
+        let me = zone.add_player_at(bolt_build(&pack, "crossbow"), 1, here, 0.0);
+        let smith = Sheet::creature(pack.creature("smith").unwrap().1, &pack, TEAM_WILD);
+        let smith = zone.add_body(smith, far, 180.0, Driver::Mind);
+        zone.set_unhurt(smith, unhurt);
+        zone.set_homing(me, true);
+        let mut press = Input {
+            target: if named { smith } else { 0 },
+            ..input(0.0, 0.0, buttons::PRIMARY)
+        };
+        for _ in 0..64 {
+            tick(&mut zone, &world, &[(me, press)], 0);
+            press.buttons = 0;
+            if !zone.projectiles().is_empty() {
+                break;
+            }
+        }
+        let bolt = zone.projectiles().first().expect("a bolt in the air");
+        let follows = (!unhurt).then_some(smith);
+        assert_eq!(bolt.homing, follows, "unhurt {unhurt}, named {named}");
+    }
+}
+
+#[test]
 fn dash_moves_fast_and_costs_st() {
     let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
     let a = ids[0];
@@ -2820,6 +2849,50 @@ fn the_magnet_turns_a_swing_toward_the_nearest_enemy_but_not_an_ally() {
         } else {
             assert!((yaw - 70.0).abs() < 1e-3, "left alone: {yaw}");
         }
+    }
+}
+
+#[test]
+fn one_that_nothing_hurts_is_nobody_s_enemy() {
+    let pack = test_content::pack(RATE);
+    let (me_at, smith_at) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(48.0, 0.0, REST_Z));
+    for unhurt in [true, false] {
+        let met = |build: Build, press: Input| {
+            let mut zone = zone_with(vec![(me_at, 70.0), (smith_at, 180.0)]);
+            let me = zone.add_player_at(build, 1, me_at, 70.0);
+            let smith = Sheet::creature(pack.creature("smith").unwrap().1, &pack, TEAM_WILD);
+            let smith = zone.add_body(smith, smith_at, 180.0, Driver::Mind);
+            zone.set_unhurt(smith, unhurt);
+            run(&mut zone, &BoxWorld::floor(), &[(me, press)], 13);
+            (zone, me, smith)
+        };
+        let faces = |build: Build, press: Input| {
+            let (zone, me, _) = met(build, press);
+            zone.player(me).unwrap().mover.yaw.round()
+        };
+        let guard = input(70.0, 0.0, buttons::GUARD);
+        let strike = input(70.0, 0.0, buttons::PRIMARY);
+        let held = in_mode(&pack, "ironclad", Mode::Rpg);
+        let (turned, pulled) = if unhurt { (70.0, 70.0) } else { (0.0, 40.0) };
+        assert_eq!(faces(held, guard), turned, "the guard, unhurt {unhurt}");
+        assert_eq!(
+            faces(phase2_build(&pack), strike),
+            pulled,
+            "unhurt {unhurt}"
+        );
+        let (mut zone, me, smith) = met(phase2_build(&pack), input(70.0, 0.0, 0));
+        let taunt = crate::vocab::ApplyStatus {
+            status: Status::Taunt,
+            duration: 64,
+            magnitude: 1.0,
+            max_stacks: 1,
+            stacking: crate::vocab::StackRule::Refresh,
+            target: crate::vocab::StatusTarget::Hit,
+            dispellable: true,
+        };
+        zone.apply_status(smith, me, &taunt);
+        let mover = &zone.player(smith).unwrap().mover;
+        assert_eq!(mover.statuses.has(Status::Taunt), !unhurt);
     }
 }
 
