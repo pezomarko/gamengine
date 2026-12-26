@@ -1191,6 +1191,9 @@ bit.
   creature knows that is farther off is not held for it: where its tiles are not held a search
   towards it finds no floor at its end and ends at once, and the creature, leashed, goes no
   farther than its tether whichever way.
+  Since 2026-12-26 (review RV2, F3) a tile counts as held while a hold keeps an earlier build
+  of it (`Tiles::drop_idle`): a post's tile built again for a late entry was dropped from the
+  store, and the post's creatures had no floor to plan on.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no

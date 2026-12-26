@@ -24,7 +24,7 @@
 
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use glam::{Vec2, Vec3};
 use gm_core::trace::{CollisionWorld, Hull};
@@ -578,6 +578,11 @@ struct State {
     /// ground may not (a floor off the ground, or one its flood was seen to miss). Kept when
     /// the tiles are dropped, so that every later build of the tile has them.
     entries: HashMap<[i32; 2], Vec<Vec3>>,
+    /// The earlier builds of a tile built again for an entry: a hold that took the tile before
+    /// keeps that build, and the tile counts as held while it does ([`Tiles::drop_idle`]).
+    superseded: HashMap<[i32; 2], Vec<Weak<NavTile>>>,
+    /// How many calls of [`Tiles::drop_idle`] in a row found a tile held by nobody.
+    idle: HashMap<[i32; 2], u32>,
     stats: Stats,
 }
 
@@ -696,7 +701,12 @@ impl Tiles {
             let tile = if k == at {
                 st.held.entry(k).or_insert(built).clone()
             } else {
-                st.held.insert(k, built.clone());
+                if let Some(earlier) = st.held.insert(k, built.clone()) {
+                    st.superseded
+                        .entry(k)
+                        .or_default()
+                        .push(Arc::downgrade(&earlier));
+                }
                 built
             };
             if k == at {
@@ -794,6 +804,47 @@ impl Tiles {
         let dropped = before - st.held.len();
         st.stats.dropped += dropped;
         dropped
+    }
+
+    /// Drop the tiles that nobody but the store has held at more than `keep` calls of this in
+    /// a row, and, while the tiles held come to more than `bytes`, those nobody holds now, the
+    /// longest unheld first; how many were dropped. A tile counts as held while a hold keeps
+    /// an earlier build of it (it was built again for an entry since: review RV2, F3). A zone
+    /// calls it once a renewal, so that a tile built for a body that comes back within `keep`
+    /// renewals is found, not built again (F4).
+    pub fn drop_idle(&self, keep: u32, bytes: usize) -> usize {
+        let mut guard = self.state();
+        let st = &mut *guard;
+        st.superseded.retain(|_, w| {
+            w.retain(|w| w.strong_count() > 0);
+            !w.is_empty()
+        });
+        let mut unheld: Vec<([i32; 2], u32)> = Vec::new();
+        for (at, t) in &st.held {
+            if Arc::strong_count(t) > 1 || st.superseded.contains_key(at) {
+                st.idle.remove(at);
+            } else {
+                let n = st.idle.entry(*at).or_insert(0);
+                *n += 1;
+                unheld.push((*at, *n));
+            }
+        }
+        // The longest unheld first (ties by place, so that the same calls drop the same).
+        unheld.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut total: usize = st.held.values().map(|t| t.bytes()).sum();
+        let mut gone = 0;
+        for (at, n) in unheld {
+            if n <= keep && total <= bytes {
+                break;
+            }
+            if let Some(t) = st.held.remove(&at) {
+                total -= t.bytes();
+                gone += 1;
+            }
+            st.idle.remove(&at);
+        }
+        st.stats.dropped += gone;
+        gone
     }
 
     /// How many tiles are held, and their bytes.

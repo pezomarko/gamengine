@@ -229,7 +229,8 @@ impl LandGrid {
         }
         self.near = holds;
         self.stats.built_renewing += BUILDS_A_RENEWAL - budget;
-        self.tiles.drop_unused();
+        // A tile a hold keeps an earlier build of stays (review RV2, F3).
+        self.tiles.drop_idle(0, 0);
         self.stats.renewals += 1;
         self.stats.bodies_held = bodies.len() - waiting;
         self.stats.bodies_waiting = waiting;
