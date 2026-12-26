@@ -82,6 +82,11 @@ pub struct Options {
     /// (WORLD.md 8).
     #[cfg(not(target_arch = "wasm32"))]
     pub land_trees: Option<[f32; 3]>,
+    /// `--walk FILE`: headless on a land, the body walks the places the file names one
+    /// after the other at a run, a frame a sixtieth of a second, and the run says its
+    /// longest frames and the process's peak memory (WORLD.md 8, the land held by the eye).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub walk: Option<PathBuf>,
     pub palette: PathBuf,
     /// Zone address; `None` plays offline against the local simulation.
     pub connect: Option<std::net::SocketAddr>,
@@ -245,7 +250,7 @@ pub struct Options {
     pub scene: Option<scene::bench::Ask>,
 }
 
-const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N] [--maps-dir DIR] [--lands-dir DIR]] \
+const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]] [--headless --walk FILE]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N] [--maps-dir DIR] [--lands-dir DIR]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
@@ -270,6 +275,8 @@ impl Default for Options {
             land_cell: None,
             #[cfg(not(target_arch = "wasm32"))]
             land_trees: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            walk: None,
             map_named: false,
             title_scene: false,
             palette: PathBuf::from("assets/textures/palette.lmp"),
@@ -426,6 +433,7 @@ fn parse_args() -> Result<Options, String> {
             "--zone" => o.zone = value("--zone")?,
             "--maps-dir" => o.maps_dir = PathBuf::from(value("--maps-dir")?),
             "--lands-dir" => o.lands_dir = PathBuf::from(value("--lands-dir")?),
+            "--walk" => o.walk = Some(PathBuf::from(value("--walk")?)),
             "--bench" => {
                 o.bench_frames = Some(
                     value("--bench")?
