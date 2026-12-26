@@ -19,7 +19,8 @@ director is the ear, and judges from files (13.3, 13.5).
 ## 1. Principles
 
 1. **A sequencer in the game plays notes on a small bank of recorded single notes.** A
-   piece is a stream of a few kilobytes (the first set's nine are 6,885 bytes); the bank is
+   piece is a stream of a few kilobytes (the first set's nine are 6,885 bytes; eleven, with
+   the two lands' pieces of 2026-12-26, are 9,545: 17); the bank is
    fetched once (1,950,828 bytes). Rejected: music as audio files (0.59 MB a minute, 4.7 MB
    for the first set, a decoder natively, streaming, 35 MB a piece decoded in a browser);
    the game's own synthesiser alone (no asset bytes, and far from orchestral).
@@ -297,7 +298,8 @@ a volume of 1 (`gm_model::music::voice`'s tests):
 2. **The pool: 32 voices** (decided 2026-12-24; 28 is the fallback if the mixer's block
    says 32 are too many). What the set needs at once, at the most, on the bank: the valley
    20, with its choir 24, with the round 25, with both **29**; the title 18; the City 22,
-   with the round 24; the dungeon 7, with the round 11; the round alone 5; a sting on top of
+   with the round 24; Quarry Hills 12, with the round 16; Lake Country 20, with the round
+   25 (17); the dungeon 7, with the round 11; the round alone 5; a sting on top of
    whatever plays: `unlock` 6, `trial` 11, `death` 5. At a change of place the old piece
    only fades and the new one starts with its first bars.
 3. **When no voice is free**, the new note takes the voice whose **present level is
@@ -328,11 +330,12 @@ A piece is one stream of kind 0; 11 says which piece a place has. The reader doe
 1. **It begins at its first tick**, at full level (no fade in: every piece is written to
    begin), when its place becomes the place.
 2. It plays what stands before its loop once, then **its loop `plays` times**, then what
-   stands after it (**its close**: one bar in the valley and the City; nothing in the
+   stands after it (**its close**: one bar in the valley, the City, Quarry Hills and Lake
+   Country; nothing in the
    title, which ends on its toll, and the dungeon, which thins to the air). Voices sounding
    at the stream's end ring on and are let go as they would be.
 3. Then **it rests** `rest` bars at the tempo of its head (the valley 36 bars, 90 s; the City
-   28, 93 s; the dungeon 24, 80 s; the title 6, 33 s): the air alone, no layer and no round.
+   28, 93 s; Quarry Hills 28, 93 s; Lake Country 32, 80 s; the dungeon 24, 80 s; the title 6, 33 s): the air alone, no layer and no round.
    Then it begins again from tick 0. The numbers are the stream's head's (decided
    2026-12-24: as composed, as long as one pass).
 4. **While an encounter is engaged the piece does not come to rest**: at its loop's end it
@@ -399,7 +402,8 @@ is engaged (`FromZone::Encounter { state: Engaged }`), out when it is `Cleared` 
   pitches becomes the piece's of the same place (centre for centre, fifth for fifth, the
   note under the centre for the note under the centre); any other moves by the difference of
   the centres. The drums (9 and 13) keep their pitch. The round's D2, A2, C2 become D2, A2,
-  C2 over the valley; G2, D2, F2 over the City; A2, E2, G2 over the dungeon.
+  C2 over the valley; G2, D2, F2 over the City; A2, E2, G2 over the dungeon and over Quarry
+  Hills; F2, C2, D2 over Lake Country (17.3).
 - **In**: from the piece's first bar line at least the read-ahead (150 ms) away, at full
   level. At the same bar line the piece's `base` and `holy` layers go **3 dB down over
   half a second**.
@@ -650,7 +654,7 @@ holy place yet): their rules are held by the player's tests (`sound::music::test
    sting ducks the piece 9 dB and gives it back; a change of place frees the old voices
    within 3 s; with the sound gate's fight running, no effect's voice is ever taken by the
    music (the client's package).
-6. The sizes: the streams (6,885 bytes), the bank (1,950,828 bytes, `budgets.toml`
+6. The sizes: the streams (9,545 bytes since 2026-12-26, the first nine 6,885), the bank (1,950,828 bytes, `budgets.toml`
    `[sound] max_music_bank_bytes`, 2 MiB: its own line, outside a first session's files).
 
 ## 15. The player (decided 2026-12-25, package M2)
@@ -721,3 +725,88 @@ What the client's package found open, as built (`gm-client/src/sound/music.rs`):
 Built from the composer's page; where the page, its model and the code disagreed, 13.3 says
 which is right by the page. Found by building it: a round read by itself started no note (its
 tracks are on the danger layer, out until engaged): a layer read alone is in at once (11).
+
+## 17. The two lands between the valley and the City (2026-12-26, package MU3)
+
+Every way from the valley to the City leads through Quarry Hills or through Lake Country,
+and both had the air alone (11: "a place without music of its own does not borrow
+another's"). Each has a piece of its own now, composed from nothing as the first set was:
+`assets/music/scores/quarry.score` and `lake.score`. How each theme was built bar by bar,
+and what the checks by counting said and changed, is the composer's page of this package,
+kept outside the repository ("The two lands between the valley and the City: how each piece
+was built").
+
+### 17.1 What each is
+
+| | Quarry Hills (`quarry`) | Lake Country (`lake`) |
+|---|---|---|
+| Mode, metre | A aeolian, four-four | F lydian, six-eight |
+| Loop | 28 bars, 93.3 s, and a bar's close | 32 bars, 80 s, and a bar's close |
+| The tune | a flute, A4 to F5: each bar a third up and a step up, long, short, long, the next a step higher; the third reaches F, the fourth gives it back | a reed, F4 to F5: a third down and a step down, a note a beat and then a bar's length, the next a step lower; the question stops on B, the answer lets it fall to F |
+| Under it | the lute: a bare fifth, a quarter at a time; a hand drum's two taps; violas on A, violins on E | the harp: three plucks a bar; the basses hold F under every bar; celli and violas sway with the chords (F, G, D minor, two bars each) |
+| The ground | A, G, D, then E the first time and A the second: it moves by leap | F throughout: it does not move |
+| Its middle | the strings hold C, then G; the City's bell, its G, twice, very soft; the flute says its last fall slowly | the harp runs in sixteenths on D minor and on G; a high D |
+| Notes, bytes | 246; 1,381 | 218; 1,279 |
+
+Both are written on the first bank's notes: the bank is as it was.
+
+### 17.2 Why a walker does not take one for another
+
+The border's rule (7.6) puts five seconds between two pieces. Each land between has its
+walk from one neighbour, its voice from the other, and its mode from neither, so at every
+border the mode changes and at least one other thing with it:
+
+| Border | Mode | Metre | The tune's voice | What moves under it |
+|---|---|---|---|---|
+| valley to Quarry Hills | D dorian to A aeolian | six to four | flute to flute, lower | the harp's wheel to the lute's bare fifths and the taps |
+| Quarry Hills to the City | A aeolian to G mixolydian | four, kept | flute to reed | bare fifths in quarters to whole chords in eighths, and the bell near |
+| valley to Lake Country | D dorian to F lydian | six, kept | flute to reed | six even eighths a bar to three plucks over a bass that never moves |
+| Lake Country to the City | F lydian to G mixolydian | six to four | reed to reed: from a note a beat to a tune in eighths | the rocking harp to the plucked ground and the bell |
+
+A piece's first sound is its own too (7.1: every piece is written to begin): the valley's
+harp alone; the City's bell; Quarry Hills' lute and two taps; Lake Country's held strings
+under its harp. The four share what the set shares: the seven natural notes, 144 eighths a
+minute, and one figure of three notes, which the valley says as it is, the City upside
+down, Quarry Hills backwards and Lake Country backwards and upside down.
+
+### 17.3 The round over each
+
+`quarry` names A2, E2, G2 (the dungeon's three) for `danger-8`. `lake` names F2, C2, D2
+for `danger-6`: the fifth under the centre, and D for the note under the centre, which is E
+and a semitone from the piece's own held F. The round's fifth sounds in its third and
+fourth bars, and it is a semitone from each piece's dark note (E from the quarry's F, C
+from the lake's B): the quarry has its F only in bars 5 and 13, the lake its B only in bars
+that are a round's first or second. That is why both begin with two bars and not four.
+
+### 17.4 Measured (2026-12-26)
+
+The loop's second pass of `gm-tools music render --passes 2` at 44,100 Hz, as 13.3 (the same
+measure gives the valley -20.84 LUFS and the City -20.60). Each piece's own gain is the half
+decibel that puts its loop nearest its two neighbours' (their mean -20.72), inside 14.4's
+1 dB of -20:
+
+| Loop | Its gain | LUFS | Peak, dBFS | With the round: LUFS; peak | Voices at once (with the round) |
+|---|---|---|---|---|---|
+| `quarry` | +2 dB | -20.91 | -8.2 | -20.21; -3.5 | 12 (16) |
+| `lake` | +3 dB | -20.53 | -9.5 | -19.59; -4.0 | 20 (25) |
+
+Not compared with a model: none was run for these two (13.3's was the first set's).
+Nobody has heard them: the renders for the director's ear are the package's.
+
+### 17.5 Rejected
+
+- **Quarry Hills in G mixolydian in four with the lute and the reed** (the composer's own
+  plan of 2026-12-24): the City's mode, metre, ground and voice five seconds before the
+  City's piece. E phrygian (both of the scale's semitones on its own drone: the harshest
+  piece of the set at a newcomer's first step out of the valley). D dorian in four (no
+  change of colour at the valley's border).
+- **Lake Country's tune in the flute** (the same plan): with the valley's voice, metre and
+  harp it is the valley's piece in another key.
+- **An E in Lake Country, and a B over its held C**: the mode's two semitones both touch
+  its drone, so the piece has no E and its fifth moves to D under every B. The B over the
+  held F, a tritone, is the mode's own sound and stays.
+- **The quarry's tune in two quarters and a half note**: its first three notes so are a
+  rock riff's. **The lake's answer down the five-note scale from D**: six notes of a
+  pastoral tune for a flute and a reed in six-eight that everybody knows. Both composed
+  out; the longest run either piece now shares with a tune of the screen's list is five
+  notes (the mark is seven).
