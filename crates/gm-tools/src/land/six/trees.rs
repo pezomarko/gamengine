@@ -19,9 +19,8 @@ use super::Six;
 use super::ground::{lake_path, tag};
 use super::water::Levels;
 
-/// A tree of a rule: its rule, zone, place, scale and yaw.
+/// A tree of a rule: its zone, place, scale and yaw.
 pub struct Tree {
-    pub rule: &'static str,
     pub zone: &'static str,
     pub at: P,
     pub scale: f64,
@@ -176,7 +175,7 @@ pub fn trees(
         if !in_poly(&w0, x, y) || zone_at(x, y) != "of" || clearing || !keep(x, y, 14.0) {
             continue;
         }
-        push("old_forest", "of", [x, y], 1.3 + 0.4 * c, 360.0 * d);
+        push("of", [x, y], 1.3 + 0.4 * c, 360.0 * d);
     }
     let sd = seed("forest_fringe")?;
     for (i, j) in grid(&w0, 16.0) {
@@ -192,13 +191,7 @@ pub fn trees(
         if !in_poly(&w0, x, y) || (z != "hm" && z != "sm") || !keep(x, y, 6.0) {
             continue;
         }
-        push(
-            "forest_fringe",
-            z,
-            [x, y],
-            1.0 + 0.4 * d,
-            360.0 * ((a + b) % 1.0),
-        );
+        push(z, [x, y], 1.0 + 0.4 * d, 360.0 * ((a + b) % 1.0));
     }
     // The woods of Lake Country, River Mouth and Sea Cliffs.
     let sd = seed("woods")?;
@@ -213,7 +206,7 @@ pub fn trees(
             if !in_poly(&wd, x, y) || !keep(x, y, 6.0) {
                 continue;
             }
-            push("woods", zone_at(x, y), [x, y], 1.0 + 0.4 * c, 360.0 * d);
+            push(zone_at(x, y), [x, y], 1.0 + 0.4 * c, 360.0 * d);
         }
     }
     // The wooded rise's belt.
@@ -236,7 +229,6 @@ pub fn trees(
                 continue;
             }
             push(
-                "rise_belt",
                 zone_at(x, y),
                 [x, y],
                 1.0 + 0.3 * d,
