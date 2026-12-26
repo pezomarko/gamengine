@@ -306,7 +306,10 @@ Zone flags: `--squads` lets companions in with their commanders (a town does not
 tutorial only); a map that posts creatures (`gm_creature`) is a wild zone, and `--wild` makes
 any map one; `--arrive-at-entry` starts every arrival at the map's spawns instead of where
 the character logged out (dungeons); `--requires trial,trial` (with `--hub`) lets in only
-characters that have passed one of those trials.
+characters that have passed one of those trials. A map with a row in `assets/content/raid.toml`
+(the dungeon) is made new when it is empty (START.md 5, "Doors"); `--raid-empty-secs 0` keeps no
+lost raider's place there: for a gate whose bots end their sessions and come again for a new
+dungeon.
 
 Hired avatars need a hub. An owner lists a character and goes offline; a leader hires from
 the tavern and enters:
