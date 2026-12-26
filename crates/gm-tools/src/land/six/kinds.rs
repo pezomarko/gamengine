@@ -26,6 +26,9 @@ const COAST_M: f64 = 40.0;
 const BEACH_UNDER_M: f64 = 3.0;
 /// A reed bed: a shore's cell within 60 m of a drawn reed mark.
 const REEDS_M: f64 = 60.0;
+/// Chalk: a steep face within 300 m of the cliffs' line (the cliffs and the cove; the look's
+/// review of 2026-12-26: the east mountains' foot in Sea Cliffs is rock, not chalk).
+const CHALK_M: f64 = 300.0;
 /// The wooded rise's belt: within 30 m of `border.lc_sc`.
 const RISE_M: f64 = 30.0;
 
@@ -58,6 +61,7 @@ pub struct SixKinds {
     coast: SegIndex,
     reeds: Vec<P>,
     rise: SegIndex,
+    cliffs: SegIndex,
     path: SegIndex,
     clearing: ([f64; 2], [f64; 2]),
     hearths: Vec<(P, f64)>,
@@ -131,6 +135,10 @@ impl SixKinds {
             coast: SegIndex::new(vec![Indexed::new(inp.pts("coast")?, COAST_M)]),
             reeds,
             rise: SegIndex::new(vec![Indexed::new(inp.pts("border.lc_sc")?, RISE_M)]),
+            cliffs: SegIndex::new(vec![Indexed::new(
+                inp.pts(six.str(&["cliffs", "line"])?)?,
+                CHALK_M,
+            )]),
             path: {
                 let p = lake_path(six)?;
                 let half = six.f64(&["roads", "path", "width_m"])? / 2.0;
@@ -232,7 +240,8 @@ impl SixKinds {
             return self.key("bo_snow");
         }
         if steep > ROCK_DEG {
-            return self.key(if zone == sc { "bo_chalk" } else { "bo_rock" });
+            let chalk = !self.cliffs.query(x, y).is_empty();
+            return self.key(if chalk { "bo_chalk" } else { "bo_rock" });
         }
         if t == tag::COVE
             || t == tag::SHORE

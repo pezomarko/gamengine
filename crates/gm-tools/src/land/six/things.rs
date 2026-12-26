@@ -106,7 +106,7 @@ pub fn solids(inp: &Inputs, six: &Six) -> Result<Vec<(Made, Footprint)>> {
 
 /// The table's places in the zones the build opens, and those left out (in another zone, or
 /// in the City: the gates' areas come with their pieces).
-pub fn places(inp: &Inputs, six: &Six) -> Result<(Vec<Entity>, Vec<String>)> {
+pub fn places(inp: &Inputs, six: &Six, gates: bool) -> Result<(Vec<Entity>, Vec<String>)> {
     let path = six.dir.join("entities.map.txt");
     let text =
         std::fs::read_to_string(&path).map_err(|e| anyhow!("reading {}: {e}", path.display()))?;
@@ -124,6 +124,7 @@ pub fn places(inp: &Inputs, six: &Six) -> Result<(Vec<Entity>, Vec<String>)> {
         // The gates' areas and goals come with the gates' pieces (W8 13).
         let gate = e.get("key").is_some_and(|k| k.ends_with("_gate"));
         match inside {
+            _ if gate && gates => kept.push(e),
             Some(Some(z)) if six.opens(z) && !gate => kept.push(e),
             _ => left.push(format!(
                 "{} {}",

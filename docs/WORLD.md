@@ -3554,3 +3554,69 @@ instances 65,536 a zone by rule (W4; the valley's 61,919 the most), the country'
 list (55 areas of `MAX_AREAS` 64, 78 signs of 256, 29 goals of 64, 197 props of 1,024 posts),
 no line for solids; `budgets.toml`'s `max_zone_scenery_instances` 400 is read by no gate and
 passed by the valley, not by the six zones (none yet). `land build` prints the counts by zone.
+
+**Rest places in every zone** (2026-12-26, the same package). A body gets up at the rest place
+nearest in a straight line (W6 5.1; `gm-server` `rest_places_in`): once one spawn of a land
+names a rest place (the valley's), a spawn that names none is no rest place, so in the first
+build the pair's spawns were none and a body that fell in the City got up in the valley. In
+every build with the valley each zone none of whose spawns names a rest place has its spawns
+(not a newcomer's, not a door's arrivals) made rest places, a group of those within 48 m of one
+another each, keyed by the zone and its number: Quarry Hills 4 (the fork's and W5's others),
+the City 2, each outer zone 1 (its arrival point's four spawns). The pins: the first build
+0x64e0f0964d193979, `lake` 0xa225ff78ec465e09, `country` 0x453cbdfb7ce755b4; `land check` green
+on the first build and the country. Rejected: rest places of a design of their own in the six
+zones (a campfire, a shrine: the dressing's, which this package does not do).
+
+**The City's East, South and West Gates** (2026-12-26, the same package; W8 13). Each is W5's
+North Gate turned (the designer's `east-gate.csv`, `south-gate.csv`, `west-gate.csv`, W13's
+without stubs), a piece of the land as the valley's are: its table in the piece generator's form
+(`east_gate.csv`, ...), written from the designer's by a rule and nothing else (the brushes as
+they are, the block's underside named `(bottom)`; the torches' fire as the North Gate's, light
+220, colour 255 170 90, size 1; a spawn on the passage's floor, which `map check` asks of every
+map), `map gen-piece` into `assets/maps/src/<name>.map`, compiled by the pinned compiler into
+`assets/maps/built/` (95 to 99 KB of map, 116 to 121 KB of light each; `map check` ok). In the
+builds of the six zones the land holes the cells under them and carries their records, the
+pair's twelve shut boxes go, the wall runs into their towers to 14 m from their axes as at the
+North Gate, and their areas and goals are the land's places. The streets and the roads meet
+their pads at the sills (26, 12, 24 m: the ground's rules above). The four corner towers are the
+pair's (`wall.csv`). `budgets.toml` lists the three maps with the North Gate's among the maps
+no first session loads. Measured: `land check` green on the country (pins: `country`
+0x9abef06c420b9b99, `lake` 0x24bf63a633d865b7, 1,497 files each); no barrier shot crosses the
+City's line, and a body walks through each gate.
+
+**The woods by rule** (2026-12-26, the same package; the orchestrator's decision of that day: a
+forest without trees is not blocked out). W8 4.5 to 9.5's `[scatter]` rules, its reference's
+`trees8.mjs` rule for rule (`land/six/trees.rs`): the Old Forest's wood on a jittered grid of
+12 m, its fringe in High Moor and Salt Marsh, the woods of Lake Country, River Mouth and Sea
+Cliffs, the wooded rise's belt; each tree the placeholder broadleaf `bo_tree`, stood as the
+pair's trees are (an instance at twice the rule's scale, its origin at the lowest ground under
+its trunk, the trunk's box a solid, unseen), in the zones a build opens. Measured: 63,827 trees
+(High Moor 77, Old Forest 47,596, Lake Country 8,365, Salt Marsh 88, River Mouth 1,911, Sea
+Cliffs 5,790) against W8 16's 63,825 (two more in the forest, one fewer in Lake Country, one
+more on the downs: the reference's boxes and rounding); every zone within its 65,536. The
+country's build 11.2 s, 10,086,475 bytes (3.1 MB more), the pin 0x70a308c3189730df; `lake`
+0x0a9e95fb5d831991; `land check` green on both (the country in 23.5 s). **The frame** of the Old
+Forest's arrival view (F01) on the integrated GPU (Radeon of the Ryzen 9 9950X, RADV,
+`WGPU_POWER_PREF=low`, 1920 by 1080, the headless bench's 299 frames; the client that holds the
+land by where the eye is, `world/land-by-the-eye` at a84c0349; load 8 to 9), turn about: without
+the woods 2.24 and 2.27 ms at the median, with them 3.07 and 3.09 ms (p99 2.40 and 2.52 against
+3.70 and 4.13); the trees' triangles drawn 420,000 a frame.
+
+**The pair's air** (2026-12-26, the orchestrator's inputs: the client blends each zone's own light
+across a line). The City's and Quarry Hills' `[air]` carry their rows of G3's `light.csv` (the
+sun's strength and colour, the dome, the least light; Quarry Hills' had still the bake's), and
+the City's says `gm_air_band = 256` (metres over which the air and the light change across its
+wall; a zone that says none has 400). A zone's own keys win over the one sun's: the bake's are
+added only where the zone's air has none. Pins: the pair 0xb8910b0dc05a5d92, the first build
+0x82d2a512ae58c2f2, `lake` 0xa0879e54529d86a2, `country` 0x6922f6dcc265b09b.
+
+**The look's review** (2026-12-26, a designer's walk of the country in the real client; the
+generator's share). Chalk is a steep face within 300 m of the cliffs' line (the cliffs and the
+cove), rock elsewhere: the east mountains' foot inside Sea Cliffs was chalk by the old rule
+("every cell of Sea Cliffs steeper than 40 degrees"), white patches under a grey mountain; the
+cove's walls, partly outside the zone's line, were rock and are chalk. The tarn's water is
+written (its body at 290 m over its outline; `land check` walks 365 reached triangles of its
+bed under that level out of it): that it is not drawn is the client's to look at. The timber
+panel a walker met going out through the East, South and West Gates was the pair's shut gate
+boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
+0x8010eb0429e8105a.
