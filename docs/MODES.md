@@ -1156,6 +1156,18 @@ browser (Shift and Ctrl trade places, WEB.md 3.4), fingers (5.6). Who reads it:
   finger's words in the table below (`bar`, `second`, `tap`) are this document's and the
   log's; a phone's screens say what a finger does in sentences (`ui.fingers`, a lesson's
   `text_touch`), since a key cap with `bar` in it told nobody anything.
+- **A key is bound by its place, and its cap shows what is printed there** (2026-12-26). The
+  hands of a QWERTZ, an AZERTY or a Dvorak keyboard lie where a US keyboard's do, so no
+  binding moves; the letter in the cap, in a lesson and on the Controls page is the one on
+  the player's own key: sitting down is `Y` on a QWERTZ keyboard, the walk `Z Q S D` on an
+  AZERTY one. In a browser the page asks `navigator.keyboard.getLayoutMap()` at the start
+  and each time the window gets the focus back (`gmLayout`, WEB.md 5), and
+  `keys::set_layout` keeps it for `keys::cap_of`, where every cap comes from. The letters'
+  26 places only: digits, Space, Ctrl, the arrows and the mouse are called the same
+  everywhere. The US letter stays where the browser does not say (Firefox, Safari), where
+  the key prints something else than ASCII (a Cyrillic keyboard has the Latin letter on it
+  as well), and in the desktop client: winit 0.30 has no way to ask for the layout. The
+  table below is a US keyboard's.
 - Later: the teaching lines (`{key:name}`, the names of `keys::ACTIONS`) and the creation
   cards.
 

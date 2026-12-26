@@ -135,6 +135,107 @@ fn a_cap_is_the_first_key_of_the_action_there_and_a_finger_has_none() {
     }
 }
 
+const QWERTZ: &str = "abcdefghijklmnopqrstuvwxzy";
+const AZERTY: &str = "qbcdefghijkl,noparstuvzxyw";
+const DVORAK: &str = "axje.uidchtnmbrl'poygk,qf;";
+const RUSSIAN: &str = "фисвуапршолдьтщзйкыегмцчня";
+
+fn on_layout<T>(letters: &str, f: impl FnOnce() -> T) -> T {
+    set_layout(letters);
+    let out = f();
+    set_layout("");
+    out
+}
+
+#[test]
+fn a_letter_s_cap_is_what_stands_on_the_player_s_own_key() {
+    use Platform::Browser;
+    let sit = "Sit: {k.sit}. Walk: {k.move}. Crouch: {k.crouch}. Strike: {k.attack}.";
+    for (letters, walk, sits, uses, says) in [
+        (
+            "",
+            "W A S D",
+            "Z or Insert",
+            "E",
+            "Sit: Z. Walk: W A S D. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            QWERTZ,
+            "W A S D",
+            "Y or Insert",
+            "E",
+            "Sit: Y. Walk: W A S D. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            AZERTY,
+            "Z Q S D",
+            "W or Insert",
+            "E",
+            "Sit: W. Walk: Z Q S D. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            DVORAK,
+            ", A O E",
+            "; or Insert",
+            ".",
+            "Sit: ;. Walk: , A O E. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            RUSSIAN,
+            "W A S D",
+            "Z or Insert",
+            "E",
+            "Sit: Z. Walk: W A S D. Crouch: Shift. Strike: 1.",
+        ),
+    ] {
+        on_layout(letters, || {
+            let lines = page(Style::Rpg, Browser, false);
+            assert_eq!(line(&lines, "walk"), Some(walk), "{letters}");
+            assert!(lines.iter().any(|l| l.keys == sits), "{letters}: {sits}");
+            assert_eq!(cap(Action::Use, Style::Rpg, Browser), uses);
+            assert_eq!(cap(Action::Attack, Style::Rpg, Browser), "1");
+            assert_eq!(cap(Action::Menu, Style::Rpg, Browser), "Esc");
+            assert_eq!(crate::words::caps(sit, Style::Rpg, Browser), says);
+        });
+    }
+    assert_eq!(cap(Action::Sit, Style::Rpg, Browser), "Z", "put back");
+}
+
+#[test]
+fn the_key_with_the_drawn_cap_on_it_is_the_key_that_is_heard() {
+    for letters in ["", QWERTZ, AZERTY, DVORAK, RUSSIAN] {
+        let typed: Vec<String> = letters.chars().map(String::from).collect();
+        on_layout(letters, || {
+            for bind in TABLE {
+                let Input::Key(code) = bind.input else {
+                    continue;
+                };
+                let types = LETTERS
+                    .iter()
+                    .position(|c| *c == code)
+                    .and_then(|i| typed.get(i))
+                    .map(String::as_str);
+                let Some(heard) = pressed_cap(Some(code), types) else {
+                    continue;
+                };
+                assert_eq!(heard, cap_of(bind.input), "{letters}: {code:?}");
+            }
+            for action in [
+                Action::OpenBag,
+                Action::OpenGear,
+                Action::OpenCharacter,
+                Action::OpenSkills,
+                Action::OpenPeople,
+                Action::OpenJourney,
+                Action::Use,
+            ] {
+                let key = screen_key(action).expect("a screen's key");
+                assert_eq!(key.cap(), cap(action, Style::Rpg, Platform::Browser));
+            }
+        });
+    }
+}
+
 /// What opens what (leads/ui.md Q4): `C`, `O` and `K` my character's window on a tab
 /// each, `I` the inventory, `J` the journey's map, `P` the people.
 #[test]

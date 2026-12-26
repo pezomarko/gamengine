@@ -834,6 +834,9 @@ impl App {
                 front.page_login(email, password, register);
             }
         }
+        if let Some(letters) = crate::web::take_layout() {
+            keys::set_layout(&letters);
+        }
         self.page_keyboard();
         // The pointer: Escape gives it back to the browser and never reaches the page, so
         // losing it is what Escape is here: the menu opens, or the chat line is dropped.
