@@ -210,7 +210,7 @@ if [[ $mode == offline ]]; then
   # And how far the crowd came: the Gate's chest holds the key to the Hall, so while it is shut
   # nobody is past the first room, and the tick below is that room's alone. Said, not judged: a
   # chest's scene begins only out of a fight, and a crowd in one room may never stand still
-  # (with 16 leaders it was never opened in a minute, five runs of five, 2026-12-26).
+  # (with 16 leaders it was never opened in a minute, six runs of six, nor with four, once: 2026-12-26).
   chest_seen "$tmp/load.log"
   worst_rx="$(echo "$lines" | sed -n 's/.* rx_bytes_per_s=\([0-9]*\).*/\1/p' | sort -g | tail -1)"
   atmost "$worst_rx" "$MAX_BPS" "bytes/s down of the worst leader among $LEADERS"
