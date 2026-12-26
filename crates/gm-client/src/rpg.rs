@@ -93,6 +93,9 @@ const PICK_REACH: f32 = 4096.0;
 const ARRIVE: f32 = 24.0;
 /// A walker slower than this has something before it.
 const STUCK_SPEED: f32 = 60.0;
+/// A straight walk (on a land) whose body has stood this long short of its goal is given
+/// up, as a map's walk is when no way leads on, seconds.
+const STOOD_SECS: f32 = 1.0;
 
 #[derive(Default)]
 pub struct Rpg {
@@ -141,6 +144,8 @@ pub struct Rpg {
     /// (it would be the whole land's), and a walk goes straight at its goal.
     #[cfg(not(target_arch = "wasm32"))]
     pub on_land: bool,
+    /// On a straight walk: the goal and the tick from which the body has stood short of it.
+    stood: Option<(Vec3, u32)>,
     pub dist: f32,
 }
 
@@ -586,10 +591,23 @@ impl Rpg {
         #[cfg(target_arch = "wasm32")]
         let straight = false;
         let steer = if straight {
+            // Until the land's navigation serves this walk, a body that stands short of its
+            // goal for a second (a wall before it) gives the walk up, as a map's walk is
+            // given up where no way leads on (review RV1, finding 4).
+            let stands = f.mover.mv.ground_speed() < STUCK_SPEED;
+            self.stood = match self.stood {
+                Some((g, since)) if stands && g == goal => Some((g, since)),
+                _ if stands => Some((goal, tick)),
+                _ => None,
+            };
+            let stood = self.stood.is_some_and(|(_, since)| {
+                tick.wrapping_sub(since) as f32 >= STOOD_SECS * f.hz as f32
+            });
+            let arrived = (goal - pos).truncate().length() <= ARRIVE;
             gm_nav::Steer {
                 toward: goal,
-                arrived: (goal - pos).truncate().length() <= ARRIVE,
-                blocked: false,
+                arrived,
+                blocked: stood && !arrived,
             }
         } else {
             let nav = self
