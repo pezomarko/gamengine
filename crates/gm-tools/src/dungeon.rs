@@ -1224,6 +1224,9 @@ pub fn generate() -> String {
         "not this file.",
     ]);
     m.worldspawn("dungeon", &BAKE, &AIR);
+    m.world_key("gm_music", "dungeon");
+    // Its air (SOUND.md 3.3): today's drone.
+    m.world_key("gm_ambience", "drone");
     let things = Things::read();
     rock(&mut m);
     stairs(&mut m);

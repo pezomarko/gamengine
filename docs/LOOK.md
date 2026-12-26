@@ -1268,7 +1268,8 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 Colours: the own swing warm white, a friend's blue, anybody else's orange-red.
 
 **When the zone's words are shown** (2026-12-24, FEEL.md 3.5). What the zone says of a blow
-or a healing is kept with the newest snapshot tick at its arrival and shown, spark, light
+or a healing is kept with the zone's tick as reckoned at its arrival (FEEL.md 3.5, since
+2026-12-25) and shown, spark, light
 and number together, by the first frame whose render tick has reached that tick, a blow
 of another's hand no sooner than its striker's drawn strike: on the drawn blow, once. The
 own hand's is shown as its word comes, a bolt's when the drawn bolt gets there (13.8). A
@@ -2222,6 +2223,29 @@ the land is, in instances of 20 bytes, and in bands by distance: the model, then
 crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
 they cost: WORLD.md 8).
 
+### 14.9 Each zone's air (2026-12-26, G3)
+
+The nine zones' sky, fog and light are a table (the light table, a working document kept
+outside the repository, with its page and one mock picture a zone), in the keys a zone's
+air already carries (WORLD.md 2.4). Chosen so that nine lands read as nine and neighbours as
+neighbours: the valley as it is, the City and Quarry Hills warm, High Moor grey and flat, Old
+Forest dim and green, Lake Country blue and misty, Salt Marsh hazy, River Mouth golden, Sea
+Cliffs clear and bright.
+
+- **The sun's direction is the country's** (WORLD.md 2.4: the pieces are baked with it);
+  what differs by zone is the sun's strength and colour, the dome's and the least light.
+  The valley and the City keep the bake's numbers, so their pieces and the land agree.
+- **The land's light by zone needs the client**: today the land has one light and the zones
+  blend only the fog, the sky and the sun's disc. Each zone's light blended by the same
+  weights is a client package of its own.
+- **The change runs over 400 m**, from 200 m before a line to 200 m past it (as the client
+  blends the air now), 256 m across the City's wall; the ground changes where its kinds are
+  drawn, not at the line.
+
+Rejected: a sun's direction by zone (the bake); a fog start (at these densities the fog is
+about a twentieth at 100 m, and a start of 200 m read the same); height fog for now; a longer
+band at Old Forest's lines (its trees stand 12 to 500 m off them).
+
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
 The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what
@@ -2359,9 +2383,11 @@ pictures). A zone differs by a few kinds and by its air, not by a set of tiles o
   array can hold the land a 5 km view crosses. Four are new: `heather` (High Moor),
   `marsh` (Salt Marsh), `reeds` (the lake's and the tarn's beds), `chalk` (Sea Cliffs'
   faces). The rest reuse what is there: the moor's rough is the valley's, the downs the
-  meadow made pale and yellow, the hills it made grey-green, peat the mud made black.
+  meadow made pale and yellow, the hills it made grey-green, peat the mud made dark brown.
 - **The steep rule's tile is the kind's under it**: chalk on Sea Cliffs' faces (its cells
-  `bo_chalk`), rock made paler on a quarry's cut faces, rock elsewhere.
+  `bo_chalk`), rock made paler on a quarry's cut faces, rock elsewhere; a kind cut by hand
+  or water (peat, the beck's bed, a ditch, a channel's bank or bed) keeps its own tile when
+  steep (the mock drew the peat cuts' 1.2 m faces as crags).
 - **Sand is wet low down** (darker and cooler under 0.5 m over the sea), so the tidal flats
   read as a shore and not as a yard; **the sea** is the stream's water at 16 m, light over
   the wading strip.

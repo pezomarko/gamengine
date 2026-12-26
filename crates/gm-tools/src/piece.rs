@@ -1196,7 +1196,7 @@ mod tests {
                 64
             )
         );
-        assert_eq!((t.brushes.len(), t.things.len()), (140, 22));
+        assert_eq!((t.brushes.len(), t.things.len()), (158, 58));
         let t = table("smithy");
         assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "smithy"));
         assert_eq!(
@@ -1271,16 +1271,20 @@ mod tests {
     #[test]
     fn the_church_holds_its_altar_its_candles_and_its_benches() {
         let text = generate(&table("church")).unwrap();
-        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 4);
-        assert_eq!(text.matches("\"size\" \"0.5\"").count(), 4);
+        // Four candles and twelve wall lanterns (2026-12-26), each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 16);
+        assert_eq!(text.matches("\"size\" \"0.5\"").count(), 16);
         assert_eq!(
             text.matches("\"light\" \"80\"\n\"_color\" \"255 200 140\"")
                 .count(),
             4
         );
+        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 12);
         assert_eq!(text.matches("\"model\" \"bench\"").count(), 12);
         for want in [
             "\"origin\" \"2544 0 56\"\n\"model\" \"altar_cloth\"\n\"angle\" \"180\"",
+            // A candle's flame at its wick on the cloth (the cloth's recipe, turned 180).
+            "\"classname\" \"gm_flame\"\n\"origin\" \"2553.6 -10.6 67.4\"",
             " altar_stone 0 0 0 1 1",
             "\"classname\" \"gm_spawn\"\n\"origin\" \"256 0 24\"",
         ] {
@@ -1595,6 +1599,16 @@ mod tests {
             [2560.0, 0.0, 300.0],
         ];
         let t = read(table("church")).unwrap().table;
+        // The apse's six windows (2026-12-26, facets 2 to 7, 192..352 over the floor): each
+        // facet's own row, whole under its window, bounds it.
+        for k in 2..=7 {
+            let facet = t
+                .brushes
+                .iter()
+                .find(|b| b.name == format!("apse wall {k}"));
+            let (lo, hi) = facet.expect("the apse's facet").shape.bounds();
+            plugs.push([lo[0], hi[0], lo[1], hi[1], 192.0, 352.0]);
+        }
         let path = leak(&t, &plugs, [-100.0, -650.0, 300.0], &rooms);
         assert!(
             path.is_none(),

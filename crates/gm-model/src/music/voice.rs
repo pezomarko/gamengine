@@ -183,14 +183,25 @@ impl Voice {
     pub fn render(&mut self, bank: &Bank, out: &mut [f32], declick_fall: f32) {
         let note = &bank.notes[self.spec.note];
         let wrap = note.looped.map(|(a, b)| (f64::from(b), f64::from(b - a)));
+        // (`sample`'s arithmetic, the note's samples and its loop looked up once a block: the
+        // same bits, `gm-tools music render`'s fingerprint unchanged.)
+        let x = bank.of(self.spec.note);
+        let join = note.looped.map(|(a, b)| (b as usize - 1, a as usize));
         for frame in out.chunks_exact_mut(2) {
             if !self.active {
                 return;
             }
-            let Some(s) = self.sample(bank) else {
+            let i = self.cursor as usize;
+            let j = match join {
+                Some((last, first)) if i == last => first,
+                _ => i + 1,
+            };
+            if j >= x.len() {
                 self.active = false;
                 return;
-            };
+            }
+            let frac = (self.cursor - i as f64) as f32;
+            let s = sample_value(x[i]) * (1.0 - frac) + sample_value(x[j]) * frac;
             if let Some(h) = self.spec.hold
                 && self.age >= h
             {
@@ -217,6 +228,16 @@ impl Voice {
     /// Samples it has put out.
     pub fn age(&self) -> u64 {
         self.age
+    }
+
+    /// Let it go now, if it is held and not let go yet (MUSIC.md 9: an older sting's held
+    /// voices); a ringing voice rings on.
+    pub fn let_go(&mut self) {
+        if let Some(h) = self.spec.hold
+            && self.age < h
+        {
+            self.spec.hold = Some(self.age);
+        }
     }
 }
 

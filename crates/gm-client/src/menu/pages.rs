@@ -392,11 +392,15 @@ fn settings_body<C: Canvas>(
     let gap = if ui.touch { 4.0 } else { 5.0 };
     let mut col = Column::new(area, gap * s);
     let mut changed = false;
+    // The sound's volume and the music's own (MUSIC.md 10.2) share a row, and their two boxes
+    // the row below it: the music adds no height to the page, which under fingers is as high
+    // as it may be (2026-12-26).
+    let halves = ui::Row::new(col.take(h), 8.0 * s).split(2);
     let volume = settings.volume.min(100) as i32;
     let said = say(W::UiSettingsVolumeValue, &[("n", volume.into())]);
     let step = number_row(
         ui,
-        col.take(h),
+        halves[0],
         &id!("settings.volume"),
         W::UiSettingsVolume,
         &said,
@@ -412,11 +416,37 @@ fn settings_body<C: Canvas>(
         settings.volume = next.clamp(0, 100) as u8;
         changed = true;
     }
+    let music = settings.music.min(100) as i32;
+    let said = say(W::UiSettingsVolumeValue, &[("n", music.into())]);
+    let step = number_row(
+        ui,
+        halves[1],
+        &id!("settings.music"),
+        W::UiSettingsMusic,
+        &said,
+        (music == 0, music == 100),
+    );
+    if step != 0 {
+        let next = if step > 0 {
+            (music / 10 + 1) * 10
+        } else {
+            (music + 9) / 10 * 10 - 10
+        };
+        settings.music = next.clamp(0, 100) as u8;
+        changed = true;
+    }
+    let boxes = ui::Row::new(col.take(h), 8.0 * s).split(2);
     changed |= ui.checkbox(
         id!("settings.no_sound"),
-        col.take(h),
+        boxes[0],
         w(W::UiSettingsMute),
         &mut settings.mute,
+    );
+    changed |= ui.checkbox(
+        id!("settings.no_music"),
+        boxes[1],
+        w(W::UiSettingsNoMusic),
+        &mut settings.no_music,
     );
     rule(ui, col.take(5.0 * s));
     let speed = speed_of(settings.sensitivity);

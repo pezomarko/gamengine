@@ -212,7 +212,8 @@ impl Content {
     pub async fn fetch(assets: &str) -> Content {
         let base = format!("{assets}/{DIR}");
         let get = |name: &str| {
-            let url = format!("{base}/{name}");
+            // (Under the build's stamp: a cached manifest of another build is another format.)
+            let url = crate::web::stamped(&format!("{base}/{name}"));
             async move {
                 match crate::web::fetch_bytes(&url).await {
                     Ok(bytes) => bytes,

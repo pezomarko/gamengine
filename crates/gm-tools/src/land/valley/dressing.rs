@@ -57,8 +57,14 @@ pub struct Row {
     /// Whether it stands on the ground (not on a tower's top, a gate's floor or a race's bed).
     pub on_ground: bool,
     pub replaces: Vec<Replaced>,
+    /// The solids it hides (a building's: they stay, drawn only far), by name.
+    pub hides: Vec<String>,
     pub light: Option<Light>,
 }
+
+/// A building's reach (the orchestrator's decision of 2026-12-26): its model is drawn within
+/// 256 m, the boxes it hides only beyond, unless its row says otherwise (no row does yet).
+pub const BUILDING_REACH_M: u16 = 256;
 
 /// A line of a table with quoted cells (a quote in a quoted cell doubled).
 fn cells(line: &str) -> Vec<String> {
@@ -144,22 +150,52 @@ fn light(text: &str) -> Result<Option<Light>> {
 
 /// The rows of the valley's `dressing.csv`.
 pub fn rows(v: &Valley) -> Result<Vec<Row>> {
-    let path = v.dir.join("dressing.csv");
+    read(v, "dressing.csv", "replaces")
+}
+
+/// The rows of the valley's `buildings.csv` (the houses' table, 2026-12-26): as `dressing.csv`'s
+/// but for `hides`, each part of the row's thing ("walls at 75583 71810") a solid of
+/// `boxes.csv` that stays, the building's collider, drawn only beyond its model's reach.
+pub fn buildings(v: &Valley) -> Result<Vec<Row>> {
+    read(v, "buildings.csv", "hides")
+}
+
+/// `hides`: the row's thing's parts, each ending in its place, joined by "; " (a part may hold
+/// a "; " of its own: "front; pier at 72384 110464"), as solids' names.
+fn hides(thing: &str, text: &str) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for tok in text.split("; ").filter(|t| !t.trim().is_empty()) {
+        if !cur.is_empty() {
+            cur.push_str("; ");
+        }
+        cur.push_str(tok);
+        if ends_at(&cur).is_some() {
+            out.push(format!("{thing}: {cur}"));
+            cur.clear();
+        }
+    }
+    if !cur.is_empty() {
+        bail!("{cur:?} says no place");
+    }
+    Ok(out)
+}
+
+/// A table of things placed by hand: `dressing.csv` (`what` its `replaces`) or
+/// `buildings.csv` (its `hides`).
+fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
+    let path = v.dir.join(name);
     let text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let mut lines = text.lines();
-    let head = cells(
-        lines
-            .next()
-            .ok_or_else(|| anyhow!("dressing.csv is empty"))?,
-    );
-    let col = |k: &str| {
+    let head = cells(lines.next().ok_or_else(|| anyhow!("{name} is empty"))?);
+    let k = |c: &str| {
         head.iter()
-            .position(|h| h == k)
-            .ok_or_else(|| anyhow!("dressing.csv has no column {k}"))
+            .position(|h| h == c)
+            .ok_or_else(|| anyhow!("{name} has no column {c}"))
     };
-    let k = |name: &str| col(name);
-    let (model, x, y, z, yaw, scale, on, rep, li) = (
+    let (thing, model, x, y, z, yaw, scale, on, rep, li) = (
+        k("thing")?,
         k("model")?,
         k("x_u")?,
         k("y_u")?,
@@ -167,7 +203,7 @@ pub fn rows(v: &Valley) -> Result<Vec<Row>> {
         k("yaw_deg")?,
         k("scale")?,
         k("stands_on")?,
-        k("replaces")?,
+        k(what)?,
         k("light")?,
     );
     let mut out = Vec::new();
@@ -178,16 +214,18 @@ pub fn rows(v: &Valley) -> Result<Vec<Row>> {
         let line = n + 2;
         let c = cells(l);
         if c.len() != head.len() {
-            bail!(
-                "dressing.csv line {line} has {} cells of {}",
-                c.len(),
-                head.len()
-            );
+            bail!("{name} line {line} has {} cells of {}", c.len(), head.len());
         }
         let num = |k: usize| -> Result<f64> {
             c[k].trim()
                 .parse::<f64>()
-                .with_context(|| format!("dressing.csv line {line}, column {}", head[k]))
+                .with_context(|| format!("{name} line {line}, column {}", head[k]))
+        };
+        let at = || format!("{name} line {line}");
+        let (replaced, hidden) = if what == "hides" {
+            (Vec::new(), hides(&c[thing], &c[rep]).with_context(at)?)
+        } else {
+            (replaces(&c[rep]).with_context(at)?, Vec::new())
         };
         out.push(Row {
             line,
@@ -196,11 +234,38 @@ pub fn rows(v: &Valley) -> Result<Vec<Row>> {
             yaw: num(yaw)?,
             scale: num(scale)?,
             on_ground: c[on].starts_with("ground"),
-            replaces: replaces(&c[rep]).with_context(|| format!("dressing.csv line {line}"))?,
-            light: light(&c[li]).with_context(|| format!("dressing.csv line {line}"))?,
+            replaces: replaced,
+            hides: hidden,
+            light: light(&c[li]).with_context(at)?,
         });
     }
     Ok(out)
+}
+
+/// Which of the table's solids the buildings' rows hide (each stays, drawn only beyond its
+/// model's reach); a name the table does not have is refused.
+pub fn hiding(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<bool>> {
+    let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (k, (m, _)) in table.iter().enumerate() {
+        for n in &m.names {
+            by_name.entry(n.as_str()).or_default().push(k);
+        }
+    }
+    let mut hidden = vec![false; table.len()];
+    for row in rows {
+        for name in &row.hides {
+            let found = by_name.get(name.as_str()).ok_or_else(|| {
+                anyhow!(
+                    "buildings.csv line {}: it hides {name:?}, which boxes.csv does not have",
+                    row.line
+                )
+            })?;
+            for &k in found {
+                hidden[k] = true;
+            }
+        }
+    }
+    Ok(hidden)
 }
 
 /// Which of the table's solids the rows replace, and which rows replace a solid that closes
@@ -583,8 +648,12 @@ pub struct Seen<'a> {
     pub models: &'a [String],
     pub instances: Vec<Instance>,
     pub props: Vec<&'a Entity>,
-    /// The solids that are drawn as themselves, each once.
+    /// The solids that are drawn as themselves, each once (a building's boxes among them,
+    /// drawn far: they are what a thing beside a building is judged against).
     pub drawn: Vec<Solid>,
+    /// The buildings' models (`buildings.csv`): a building is its boxes to the check, so its
+    /// instance is neither judged nor another thing.
+    pub houses: Vec<String>,
     pub world: &'a gm_land::LandWorld,
 }
 
@@ -641,6 +710,9 @@ pub fn check(
             f64::from(i.scale) / 1000.0,
         );
         whose.push(key.clone());
+        if seen.houses.contains(key) {
+            continue;
+        }
         if let Some((boxes, rule_scale)) = trunks(key, s) {
             for p in samples(&boxes, at, yaw, rule_scale, 0.0) {
                 others.add(p, k);
