@@ -1015,7 +1015,7 @@ scripts/dev/scene.sh chest --rows my-draft.toml --map town --at area:square:90 -
 | `--hands touch` | the way out as a phone draws it (a button), at a phone's scale |
 | `--leave SECS` | he leaves the watching so long after the call: his own camera from then on, and the film's line says `AllLeft` |
 | `--words 'A\|B'`, `--thing MODEL`, `--ink 0..5` | what the starter hands the scene: its `{0}` and `{1}`, the model of a `thing = "given"`, the opener's element |
-| `--points 'keyhole=-4,9,42;inside=0,0,14'` | the anchor's model's named points in the anchor's frame, until a fixture's own drawing says them |
+| `--points 'keyhole=-4,9,42;inside=0,0,14'` | the anchor's named points in its frame, in place of its kind's own (`points` of `fixtures.toml`) |
 | `--rows FILE` | a `scenes.toml` played in place of the game's: a draft |
 | `--size WxH`, `--step SECS`, `--fps N` | 1920x1080; the sheet's frames 0.25 s apart; the film 30 a second (`--fps 0`: the sheet alone) |
 | `--out DIR`, `--bin DIR`, `--keep` | where (`target/scenes`); whose binaries (`target/release`, else `target/debug`); keep the film's frames |
@@ -1040,8 +1040,8 @@ shot's stands the eye took, `own eyes` when none saw the scene.)
 
 What the bench is not: the zone. Who is held, what a scene gives, how it ends under danger
 are the runner's tests (`gm-server`). What it does not draw: the map's own fires and
-waters, props in hands, names; and a fixture's model (the chest, the leaves, the key) is a
-point of light until the fixtures' drawing is in the client.
+waters, props in hands, names. The map's doors and chests are drawn, and the one the scene is
+about moves as the row says.
 
 **The live film** is how a scene looks over a real connection:
 
@@ -1064,7 +1064,8 @@ at 2.84`). About 90 s a film on the reference machine under load (two characters
 clients on the software GPU at 15 to 22 frames a second).
 
 A client reads no content (its zone sends it the pack), so the bench is handed the rows by
-`gm-tools scene-pack --out FILE` (the pack's scenes in the wire's coding), which
+`gm-tools scene-pack --out FILE` (the pack's scenes in the wire's coding, and the fixtures'
+kinds in `FILE.kinds`), which
 `scene.sh` runs first.
 
 Measured (2026-12-26, a quiet six-core machine, software GPU, 1920x1080): the rite's film
