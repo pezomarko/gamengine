@@ -149,6 +149,8 @@ pub fn generate() -> String {
     // The valley's piece: the town is where the valley's first half hour is played until the
     // valley takes it over (MUSIC.md 11).
     m.world_key("gm_music", "valley");
+    // Its air (SOUND.md 3.3): today's crowd and wind, as the town has always sounded.
+    m.world_key("gm_ambience", "murmur,wind");
     shell(&mut m);
     ground(&mut m);
     houses::build(&mut m);

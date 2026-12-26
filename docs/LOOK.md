@@ -1268,7 +1268,8 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 Colours: the own swing warm white, a friend's blue, anybody else's orange-red.
 
 **When the zone's words are shown** (2026-12-24, FEEL.md 3.5). What the zone says of a blow
-or a healing is kept with the newest snapshot tick at its arrival and shown, spark, light
+or a healing is kept with the zone's tick as reckoned at its arrival (FEEL.md 3.5, since
+2026-12-25) and shown, spark, light
 and number together, by the first frame whose render tick has reached that tick, a blow
 of another's hand no sooner than its striker's drawn strike: on the drawn blow, once. The
 own hand's is shown as its word comes, a bolt's when the drawn bolt gets there (13.8). A

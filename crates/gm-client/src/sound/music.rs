@@ -1086,7 +1086,6 @@ impl Player {
     }
 
     /// Voices sounding now.
-    #[cfg(test)]
     pub fn sounding(&self) -> usize {
         self.pool.sounding()
     }

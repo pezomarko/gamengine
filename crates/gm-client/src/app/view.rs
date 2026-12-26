@@ -128,14 +128,6 @@ pub(super) fn visible_from(bsp: &Bsp, leaves: &[usize]) -> Vec<u32> {
     out
 }
 
-/// What a map says its air is (SOUND.md 3): the worldspawn's `gm_ambience`, when it has one.
-pub(super) fn ambience_of(bsp: &Bsp) -> Option<&str> {
-    bsp.entities
-        .iter()
-        .find(|e| e.classname() == "worldspawn")
-        .and_then(|e| e.get("gm_ambience"))
-}
-
 /// A map's name as a zone may send it: letters, digits, `_` and `-`, at most 64. It is joined
 /// to a directory natively and put into a URL in a browser.
 pub(super) fn valid_map_name(name: &str) -> bool {

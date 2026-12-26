@@ -8,8 +8,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use wasm_bindgen::JsCast;
-use wasm_bindgen::closure::Closure;
 use web_sys::{
     AudioBuffer, AudioBufferSourceNode, AudioContext, AudioScheduledSourceNode, GainNode,
 };
@@ -113,7 +111,7 @@ impl WebMusic {
             match got {
                 Some(Ok(set)) => {
                     self.asking = false;
-                    self.graph = Graph::new(context.clone(), master, keep(set), &mut self.orders)
+                    self.graph = Graph::new(context.clone(), master, set, &mut self.orders)
                 }
                 Some(Err(e)) => {
                     self.asking = false;
@@ -176,10 +174,12 @@ impl WebMusic {
 }
 
 impl Graph {
+    /// The bank's notes become the browser's buffers, and then its samples are let go (WEB.md
+    /// 4.2): the ledger reads only what was measured of each note.
     fn new(
         context: AudioContext,
         master: &GainNode,
-        set: &'static Set,
+        mut set: Set,
         orders: &mut Vec<Order>,
     ) -> Option<Graph> {
         let mut buffers = Vec::with_capacity(set.bank.notes.len());
@@ -198,6 +198,8 @@ impl Graph {
             b.copy_to_channel(&scratch, 0).ok()?;
             buffers.push(b);
         }
+        set.bank.let_go_samples();
+        let set = keep(set);
         let mut buses = Vec::with_capacity(BUSES);
         for _ in 0..BUSES {
             let g = context.create_gain().ok()?;
@@ -409,13 +411,13 @@ impl Graph {
             }
             None => at + rings,
         };
-        // Its nodes let go of each other when it has ended (the closure frees itself).
+        // Its nodes let go of each other when it has ended (the closure frees itself, and is
+        // called once though the event may come twice: `web::on_ended`).
         let (g, p) = (gain.clone(), panner.clone());
-        let ended = Closure::once_into_js(move || {
+        super::web::on_ended(&source, move || {
             let _ = g.disconnect();
             let _ = p.disconnect();
         });
-        AudioScheduledSourceNode::set_onended(&source, Some(ended.unchecked_ref()));
         Some(Voice {
             source,
             gain,
