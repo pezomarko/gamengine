@@ -5,7 +5,7 @@
 # found where it left when it comes back. Without this script the stack is play.sh's (the
 # Town, the Dungeon, the Arena), untouched.
 #
-#   scripts/dev/land-stack.sh start [--slot S] [--land DIR] [--fresh] [--people N] [--arrive-at PLACES]
+#   scripts/dev/land-stack.sh start [--slot S] [--land DIR] [--fresh] [--people N] [--arrive-at PLACES] [--journey]
 #   scripts/dev/land-stack.sh stop [--slot S]
 #   scripts/dev/land-stack.sh status [--slot S]
 #   scripts/dev/land-stack.sh people [--slot S] [--people N]    (again) the walkers and the idlers
@@ -26,6 +26,15 @@
 # GM_PLAY_BIN and GM_PLAY_ROOT move them as they move play.sh's; GM_LAND_ZONE names the zone
 # (default `country`).
 #
+# --journey (docs/WORLD.md 16, "The journey on land"): the first build (the pair and Monastery
+# Valley) played as the journey's Town, beside today's Town: the zone's id is `town` (GM_LAND_ZONE
+# names another) and so is its map's name, the land's directory's (a trial's `map` is read
+# against it: target/land/town, a link to target/land/first, built when missing; --land DIR names
+# another directory called `town`), with the Dungeon and the Arena beside it as map zones,
+# started as play.sh starts them. A new character arrives at the Gateway, among the valley's
+# people (its places); --people N > 0 brings play.sh's five sellers to the Green's stall grid
+# (any N; 0: nobody). The stack remembers it was started so: status, people and bot know.
+#
 # The files are play.sh's (pids, bots, hub.der, zone-secret, bots-password, settings.toml,
 # log/): `play.sh stop`, `play.sh hub ...` and `play.sh psql ...` work on this stack too.
 set -u
@@ -33,12 +42,13 @@ R="${GM_PLAY_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 PLAY="$R/scripts/dev/play.sh"
 
 cmd="${1:-}"; [[ -n "$cmd" ]] && shift
-SLOT=""; LAND=""; FRESH=0; PEOPLE=4; ARRIVE=""; REST=()
+SLOT=""; LAND=""; FRESH=0; PEOPLE=4; ARRIVE=""; REST=(); JOURNEY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --slot) SLOT="${2:?--slot needs a number}"; shift ;;
     --land) LAND="${2:?--land needs a directory}"; shift ;;
     --fresh) FRESH=1 ;;
+    --journey) JOURNEY=1 ;;
     --people) PEOPLE="${2:?--people needs a number}"; shift ;;
     --arrive-at) ARRIVE="${2:?--arrive-at needs places}"; shift ;;
     --) shift; REST=("$@"); break ;;
@@ -61,7 +71,10 @@ D="${GM_PLAY_DIR:-$HOME/.local/share/gamengine/land}"
 P="${GM_PLAY_PORT:-24520}"
 PGPORT="${GM_PLAY_PG:-54331}"
 B="${GM_PLAY_BIN:-$R/target/release}"
-ZONE="${GM_LAND_ZONE:-country}"
+# (A stack started with --journey is one still for the commands that follow; a start
+# without it is not.)
+[[ "$cmd" != start && -f "$D/journey" ]] && JOURNEY=1
+if [[ "$JOURNEY" == 1 ]]; then ZONE="${GM_LAND_ZONE:-town}"; else ZONE="${GM_LAND_ZONE:-country}"; fi
 export GM_PLAY_DIR="$D" GM_PLAY_PORT="$P" GM_PLAY_PG="$PGPORT" GM_PLAY_BIN="$B" GM_PLAY_ROOT="$R"
 # (The database's place, its socket and its address are play.sh's, so that play.sh's stop,
 # hub and psql find them.)
@@ -90,9 +103,27 @@ mine() {
 }
 hub_up() { [[ -f "$D/pids" ]] && mine "$(head -1 "$D/pids")"; }
 land_dir() { # the land this stack plays: named now, or the one it was started with
+  # (`pwd` and not `pwd -P`: the journey's land is a link whose name is the map's.)
   if [[ -n "$LAND" ]]; then (cd "$LAND" 2>/dev/null && pwd) || echo "$LAND"
+  elif [[ "$JOURNEY" == 1 && "$cmd" == start ]]; then echo "$R/target/land/town"
   elif [[ -s "$D/land" ]]; then cat "$D/land"
   else echo "$R/target/land/pair"; fi
+}
+# The journey's land (--journey): a directory called `town`, the name its zone's map goes by;
+# by default target/land/town, a link to the first build beside it, built when missing.
+journey_land() { # LAND-DIR
+  local land=$1
+  [[ "$(basename "$land")" == town ]] || { echo "land-stack: --journey plays a land whose directory is called town (the map name the Town's trials are read against), not $land"; exit 2; }
+  [[ -n "$LAND" ]] && return 0
+  local first; first="$(dirname "$land")/first"
+  if [[ ! -s "$first/land.gmlm" ]]; then
+    [[ -x "$B/gm-tools" ]] || { echo "no land in $first, and no $B/gm-tools to build one: cargo build --release -p gm-tools"; exit 1; }
+    echo "building the first build's land into $first (about 6 s)"
+    mkdir -p "$(dirname "$first")"
+    "$B/gm-tools" land build first --out "$first" >"$D/log/land-build.log" 2>&1 || { tail -5 "$D/log/land-build.log"; exit 1; }
+  fi
+  [[ -L "$land" || ! -e "$land" ]] || { echo "land-stack: $land is there and is no link: --land it, or move it"; exit 1; }
+  ln -sfn first "$land"
 }
 
 start_pg() {
@@ -152,12 +183,111 @@ mark_bots() { # GM-BOT ARGS...
   for i in $(seq 0 $((n - 1))); do accounts+="${user//\{i\}/$(printf %03d "$i")},"; done
   GM_BOT_PASSWORD="$(secret bots-password)" "$B/gm-hub" --database-url "$URL" --bot-accounts "$accounts" >>"$D/log/bots.log" 2>&1
 }
-BOT=(--hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built")
+BOT=(--hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built" --content "$R/assets/content")
+
+# A map zone beside the land (--journey), as play.sh starts its zones.
+map_zone() { # ID PORT EXTRA...
+  local id=$1 port=$2; shift 2
+  GM_ZONE_SECRET="$(secret zone-secret)" "$B/gm-server" --map "$R/assets/maps/built/$id.bsp" \
+    --listen "127.0.0.1:$port" --cert-out "$D/$id.der" --hub "$HUB" --hub-cert "$D/hub.der" \
+    --zone-id "$id" --report-secs 30 --web-listen "127.0.0.1:$((port + 1))" \
+    --tuning "$D/tuning.toml" "$@" >"$D/log/$id.log" 2>&1 &
+  echo $! >>"$D/pids"
+}
+
+# The journey's sellers (--journey): play.sh's five, by its names of a fresh database and the
+# looks they are drawn with (`look=Name`).
+SELLERS=("keeper=Weapon Seller Mara" "quartermaster=Supplier Jure" "armourer=Armour Seller Marta"
+  "weaponsmith=Weapon Seller Stipe" "outfitter=Fine Goods Lucija")
+# Their stock is play.sh's: the keeper's twelve weapons (a plain and a fine of each preset's)
+# and the quartermaster's lots as it hands them; the three equipment sellers' lists read from it.
+KEEPER_STOCK=("sword core/iron,frame/oak" "sword core/dragonbone,frame/whalebone,catalyst/ember,gem/opal"
+  "dagger core/iron,frame/oak" "dagger core/dragonbone,frame/ash,catalyst/umbra,gem/opal"
+  "greatsword core/iron,frame/oak" "greatsword core/dragonbone,frame/whalebone,catalyst/basalt,gem/opal"
+  "staff core/iron,frame/ash" "staff core/dragonbone,frame/whalebone,catalyst/rime,gem/opal"
+  "hammer core/iron,frame/oak" "hammer core/dragonbone,frame/whalebone,catalyst/umbra,gem/opal"
+  "musket core/iron,frame/oak" "musket core/dragonbone,frame/whalebone,gem/opal")
+lot() { awk -v id="\"$1\"" '$1 == "id" { t = $3 } t == id && $1 == "lot" { print $3; exit }' "$R/assets/content/items.toml"; }
+# The Green's stall tiles, `x,y,z` a line (40 units over the grid), in the order a keeper counts
+# them (rows, and the columns in each): the valley's market, from its places' table.
+green_tiles() {
+  python3 -I - "$R/assets/land/valley/entities.map.txt" <<'EOF'
+import re, sys
+for body in re.findall(r'\{([^{}]*)\}', open(sys.argv[1]).read()):
+    kv = dict(re.findall(r'"([^"]+)" "([^"]*)"', body))
+    if kv.get('classname') != 'gm_stall_grid':
+        continue
+    x, y, z = map(float, kv['origin'].split())
+    pitch = float(kv.get('pitch', '0'))
+    for row in range(int(kv['rows'])):
+        for col in range(int(kv['cols'])):
+            print(f'{x + col * pitch:.0f},{y + row * pitch:.0f},{z + 40:.0f}')
+EOF
+}
+# What a seller holds of a template (all: an empty one), at its stall or carried.
+held() { # NAME [TEMPLATE]
+  psql_db -Atc "select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
+    or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$1'${2:+ and i.template = '$2'}" 2>/dev/null || echo 1
+}
+hand() { "$B/gm-hub" --database-url "$URL" --grant-item "$@" >>"$D/log/grants.log" 2>&1; }
+# One seller: made, stood on its tile before it first plays (from the Gateway its way to the
+# market would cross the Yard's rings), its bot keeping a stall on the first free tile from
+# there; handed play.sh's stock when it lacks it.
+seller_on_green() { # LOG NAME X,Y,Z
+  local log=$1 name=$2 at=$3 n
+  local who=(--bots 1 --user "$log@bots.test" --register --character "$name" --builds ironclad --zone "" --land "$(land_dir)")
+  mark_bots "${who[@]}" || { echo "$log: not made a bot's account ($D/log/bots.log)"; return 1; }
+  if pgrep -f -- "--hub $HUB .*--character $name " >/dev/null; then echo "$name is on the Green already"; else
+    GM_BOT_PASSWORD="$(secret bots-password)" "$B/gm-bot" "${BOT[@]}" "${who[@]}" --secs 0 >"$D/log/$log-reg.log" 2>&1
+    for n in 1 2 3 4 5; do
+      "$B/gm-hub" --database-url "$URL" --place "$name" "$ZONE" "$at" 180 >>"$D/log/places.log" 2>&1 && break
+      sleep 0.2
+    done
+    GM_BOT_PASSWORD="$(secret bots-password)" "$B/gm-bot" "${BOT[@]}" "${who[@]}" --stalls 1 --sell-at ladder \
+      --secs 82800 --behaviour stroll >"$D/log/$log.log" 2>&1 &
+    echo $! >>"$D/bots"
+    for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/$log.log" 2>/dev/null && break; sleep 0.2; done
+  fi
+  local item
+  case "$log" in
+    keeper) [[ "$(held "$name")" == 0 ]] && for item in "${KEEPER_STOCK[@]}"; do hand "$name" $item; done ;;
+    quartermaster)
+      # (Three rounds, one stack of each kind a round, each listed before the next: two stacks
+      # of one kind in one inventory merge into one.)
+      if [[ "$(held "$name")" == 0 ]]; then
+        for _ in 1 2 3; do
+          for item in kit ball pistol_round carbine_round; do hand "$name" "$item" "$(lot "$item")"; done
+          for _ in $(seq 1 50); do
+            [[ "$(psql_db -Atc "select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
+              where h.kind = 'character' and c.name = '$name'" 2>/dev/null || echo 1)" == 0 ]] && break
+            sleep 0.2
+          done
+        done
+      fi ;;
+    *)
+      local stock=()
+      eval "$(sed -n "/^${log^^}_STOCK=(/,/)\$/p" "$PLAY")"
+      eval "stock=(\"\${${log^^}_STOCK[@]}\")"
+      for item in "${stock[@]}"; do [[ "$(held "$name" "${item%% *}")" == 0 ]] && hand "$name" $item; done ;;
+  esac
+  return 0
+}
+sellers_on_green() {
+  local tiles=() i who
+  mapfile -t tiles < <(green_tiles)
+  [[ ${#tiles[@]} -gt 0 ]] || { echo "land-stack: no stall grid in the valley's places"; return 1; }
+  for i in "${!SELLERS[@]}"; do
+    who="${SELLERS[$i]}"
+    seller_on_green "${who%%=*}" "${who#*=}" "${tiles[$((i % ${#tiles[@]}))]}"
+  done
+  echo "${#SELLERS[@]} sellers on the Green's stall grid (logs: $D/log/keeper.log, ...)"
+}
 
 start() {
   need; cd "$R" || exit 1
   if hub_up; then echo "already running ($0 status${SLOT:+ --slot $SLOT})"; exit 0; fi
   local land; land="$(land_dir)"
+  if [[ "$JOURNEY" == 1 ]]; then journey_land "$land"; : >"$D/journey"; else rm -f "$D/journey"; fi
   if [[ ! -s "$land/land.gmlm" ]]; then
     [[ -x "$B/gm-tools" ]] || { echo "no land in $land, and no $B/gm-tools to build one: cargo build --release -p gm-tools, or --land DIR"; exit 1; }
     echo "building the pair's land into $land (about 8 s)"
@@ -176,25 +306,51 @@ start() {
   for _ in $(seq 1 100); do [[ -s "$D/hub.der" && -s "$D/hub-web.json" ]] && break; sleep 0.1; done
   [[ -s "$D/hub.der" ]] || { tail -5 "$D/log/hub.log"; echo "the hub did not come up"; "$PLAY" stop; exit 1; }
   local arrive=(); [[ -n "$ARRIVE" ]] && arrive=(--arrive-at "$ARRIVE")
+  # The journey's traders are drawn as traders, by their names (play.sh's, of a fresh database).
+  local looks=()
+  if [[ "$JOURNEY" == 1 ]]; then
+    local who
+    for who in "${SELLERS[@]}"; do looks+=(--keeper-look "${who#*=}=${who%%=*}"); done
+  fi
   # The country in one process (WORLD.md 5): a wild zone (every human of one team, as the
   # town is not), the land read once.
   GM_ZONE_SECRET="$(secret zone-secret)" "$B/gm-server" --land "$land" "${arrive[@]}" --wild \
     --listen "127.0.0.1:$((P + 2))" --cert-out "$D/$ZONE.der" --hub "$HUB" --hub-cert "$D/hub.der" \
     --zone-id "$ZONE" --report-secs 30 --max-players 256 --web-listen "127.0.0.1:$((P + 3))" \
-    --tuning "$D/tuning.toml" >"$D/log/$ZONE.log" 2>&1 &
+    --tuning "$D/tuning.toml" "${looks[@]}" >"$D/log/$ZONE.log" 2>&1 &
   echo $! >>"$D/pids"
+  local zones=("$ZONE")
+  if [[ "$JOURNEY" == 1 ]]; then
+    # The Arena and the Dungeon beside it, as play.sh starts them (their doors read from it,
+    # as scripts/check-journey.sh reads them): the Arena for the bound, the Dungeon for whoever
+    # has beaten the Yard's master, its lent squad, its arrivals at its entry.
+    local arena_door dungeon_door
+    arena_door="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
+    dungeon_door="$(sed -n 's/^ *zone dungeon .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
+    [[ -n "$arena_door" && -n "$dungeon_door" ]] || { echo "land-stack: no 'zone arena|dungeon ... --requires' in $PLAY"; "$PLAY" stop; exit 1; }
+    map_zone arena $((P + 4)) --replay-dir "$D/replays" --requires "$arena_door"
+    map_zone dungeon $((P + 6)) --requires "$dungeon_door" --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
+    zones+=(arena dungeon)
+  fi
+  local z up
   for _ in $(seq 1 300); do
-    [[ -s "$D/$ZONE.der" ]] && /usr/bin/grep -aq "zone running" "$D/log/$ZONE.log" 2>/dev/null && break
+    up=0
+    for z in "${zones[@]}"; do
+      [[ -s "$D/$z.der" ]] && /usr/bin/grep -aq "zone running" "$D/log/$z.log" 2>/dev/null && up=$((up + 1))
+    done
+    [[ $up == "${#zones[@]}" ]] && break
     sleep 0.1
   done
-  /usr/bin/grep -aq "zone running" "$D/log/$ZONE.log" 2>/dev/null || { tail -5 "$D/log/$ZONE.log"; echo "the zone on land did not come up"; "$PLAY" stop; exit 1; }
+  for z in "${zones[@]}"; do
+    /usr/bin/grep -aq "zone running" "$D/log/$z.log" 2>/dev/null || { tail -5 "$D/log/$z.log"; echo "the zone $z did not come up"; "$PLAY" stop; exit 1; }
+  done
   # The client's settings name this stack's hub (the other lines are whoever plays').
   { printf 'hub = "%s"\nhub_cert = "%s"\n' "$HUB" "$D/hub.der"
     [[ ! -f "$D/settings.toml" ]] || /usr/bin/grep -v -E '^[[:space:]]*(hub|hub_cert)[[:space:]]*=' "$D/settings.toml" || true
   } >"$D/settings.toml.new" && mv "$D/settings.toml.new" "$D/settings.toml"
   people
   cat <<EOF
-hub $HUB (cert $D/hub.der); zone $ZONE on the land $land (the map name its Welcome gives: $(basename "$land")); logs in $D/log
+hub $HUB (cert $D/hub.der); zone $ZONE on the land $land (the map name its Welcome gives: $(basename "$land"))$([[ "$JOURNEY" == 1 ]] && echo ", the arena and the dungeon beside it"); logs in $D/log
 settings: $D/settings.toml
   status:  $0 status${SLOT:+ --slot $SLOT}
   a bot:   $0 bot${SLOT:+ --slot $SLOT} -- --user you@bots.test --register --character Name --builds blade --zone "" --behaviour wander --secs 60
@@ -211,6 +367,7 @@ people() {
   need; hub_up || { echo "start the stack first"; exit 1; }
   [[ "$PEOPLE" =~ ^[0-9]+$ ]] || { echo "land-stack: --people N"; exit 2; }
   [[ "$PEOPLE" -gt 0 ]] || return 0
+  if [[ "$JOURNEY" == 1 ]]; then sellers_on_green; return; fi
   mkdir -p "$D/ways"; ways "$D/ways" || return 1
   # (Names fit their bodies: play.sh's women's presets are frostweaver and shade.)
   run_people walkers --user 'walker-{i}@bots.test' --character 'Walker{i}' \
@@ -239,7 +396,10 @@ status() {
   pg_up && echo "postgres: up ($PGPORT)" || echo "postgres: down"
   if hub_up; then
     echo "hub: up ($HUB); zone $ZONE on $(land_dir)"
-    printf '%-8s %s\n' "$ZONE" "$(/usr/bin/grep -a 'zone report' "$D/log/$ZONE.log" | tail -1 | sed 's/\x1b\[[0-9;]*m//g; s/.*zone report //')"
+    local z zones=("$ZONE"); [[ "$JOURNEY" == 1 ]] && zones+=(arena dungeon)
+    for z in "${zones[@]}"; do
+      printf '%-8s %s\n' "$z" "$(/usr/bin/grep -a 'zone report' "$D/log/$z.log" | tail -1 | sed 's/\x1b\[[0-9;]*m//g; s/.*zone report //')"
+    done
     echo "people: $(while read -r p; do mine "$p" && echo x; done <"$D/bots" 2>/dev/null | wc -l) bot processes"
   else echo "hub: down"; fi
 }

@@ -3582,6 +3582,24 @@ reference's rounding; the understorey at 150 a hectare where the table carries 4
 check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
 nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).
 
+**The journey on land** (2026-12-26, package K9; study W6 1, 5, 7 and 8, its nine decisions
+taken as it recommends). The newcomer's first half hour played in the valley, beside today's
+Town, which keeps working on `main` untouched until the switch-over: the switch is which stack is
+started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the words).
+- **The stack** (`scripts/dev/land-stack.sh start --journey`, BUILDING.md). The first build is
+  served under the zone id the journey names, `town`, and under the map name `town`: a trial's
+  `map` is read against the zone's map name (the hub's `zones.rs`, the zone's own), and a land's
+  map name is its directory's, so the stack serves `target/land/town`, a link to the first
+  build. W6's D8 (keep the id `town`) taken for the map name too; rejected: a flag for a land's
+  map name (a second name for one directory, and the client finds a land by the name its zone
+  gives), and the trials' `map` changed (rows the Town plays by). The Dungeon and the Arena stand
+  beside it as map zones, started with play.sh's doors. A new character arrives at the
+  Gateway's eight `first` spawns; the valley's people are its places (22 creatures stand: the
+  masters, the dummies, the smith, the two camps; the Captain waits for his row); play.sh's
+  five sellers are stood on the Green's stall grid and keep their stalls there. On land a
+  keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
+  Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
+
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
 **What it is (the architect's answers to W8 of 2026-12-24 and Josip's order of 2026-12-26).**
