@@ -9,6 +9,8 @@
 #   scripts/dev/scene.sh rite --map town
 #   scripts/dev/scene.sh chest --map dungeon --at area:hall:180 --cast 5 --squads 3
 #   scripts/dev/scene.sh door --at 1200,-640,-448,90 --cast 2 --style fp --leave 1.0
+#   scripts/dev/scene.sh --live rite --slot S   the row played by a zone on a stage and filmed:
+#                                               scripts/dev/scene-live.sh says how
 #
 #   --map NAME        a map of assets/maps/built (town)
 #   --at ANCHOR       X,Y,Z,YAW | altar | area:KEY[:YAW]   (a row about a post: the altar)
@@ -35,8 +37,9 @@
 # Exit 0 only if every film was made, every frame is a picture, and every line says so.
 set -uo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"
+[[ "${1:-}" == --live ]] && { shift; exec "$R/scripts/dev/scene-live.sh" "$@"; }
 die() { echo "scene.sh: $*" >&2; exit 2; }
-usage() { sed -n '2,36p' "$0"; exit 2; }
+usage() { sed -n '2,38p' "$0"; exit 2; }
 
 KEY=""; MAP=town; AT=""; CASTS=""; SQUADS=""; SET=""; STYLE=""; LEAVE=""; WORDS=""; THING=""; INK=""
 SIZE=1920x1080; STEP=0.25; FPS=30; OUT="$R/target/scenes"; BIN=""; KEEP=0; POINTS=""; ROWS=""; HANDS=""

@@ -1039,10 +1039,29 @@ by the anchor's entity, the first that seats the players here. `stand N`: which 
 shot's stands the eye took, `own eyes` when none saw the scene.)
 
 What the bench is not: the zone. Who is held, what a scene gives, how it ends under danger
-are the runner's tests (`gm-server`); how a scene looks over a real connection is the live
-film (a stage, `gm` on an account, the GM page's `scene KEY`). What it does not draw: the
-map's own fires and waters, props in hands, names; and a fixture's model (the chest, the
-leaves, the key) is a point of light until the fixtures' drawing is in the client.
+are the runner's tests (`gm-server`). What it does not draw: the map's own fires and
+waters, props in hands, names; and a fixture's model (the chest, the leaves, the key) is a
+point of light until the fixtures' drawing is in the client.
+
+**The live film** is how a scene looks over a real connection:
+
+```sh
+scripts/dev/scene.sh --live rite --slot S                              # the Town's largest room, Action
+scripts/dev/scene.sh --live chest --slot S --zone dungeon --area threshold --mode fps
+scripts/dev/scene.sh --live rite --slot S --off 200,-160               # beside the middle (the Town's well stands in it)
+```
+
+It brings the slot's stage up if it is not (`stage.sh`, this checkout's `target/release`
+servers and client), makes two new characters and a party of them in a room of the zone
+(by the room's key), makes the first a game master, and has him press the GM page's button
+for the row (Body tab, `gm.scene.KEY`: the zone plays the row before his body with whoever
+of his party stands in the room: `GmOp::Scene`). The slot's display is filmed at thirty a
+second and the scene cut out of it by its bars: `film.mp4`, `sheet.jpg`, `frames/`. The
+second client, behind the first's window, leaves the watching after 0.6 s and keeps its
+own pictures (`b-0-watching` to `b-4-after`); both clients' logs say what the zone told
+them (`scene 3 (rite) begins at -0.35: 2 in the cast`, `left the watching`, `is over: Done
+at 2.84`). About 90 s a film on the reference machine under load (two characters made, two
+clients on the software GPU at 15 to 22 frames a second).
 
 A client reads no content (its zone sends it the pack), so the bench is handed the rows by
 `gm-tools scene-pack --out FILE` (the pack's scenes in the wire's coding), which
