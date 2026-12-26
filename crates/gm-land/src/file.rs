@@ -45,6 +45,15 @@
 //!   south-west; a corner of no covered cell holds 0). Along the covered cells' outline the
 //!   shell has a skirt down to the ground less 1 m, which the drawing makes from the tile's
 //!   ground.
+//! - `away` (not needed: the drawing, since 2026-12-26; written only when a solid of the tile
+//!   has one that is not 0): each solid's distance in metres beyond which alone it is drawn,
+//!   in the order of `SOLD` (u16 each): 0 drawn at every distance (as a solid without one),
+//!   [`NEVER`] never drawn (a collider only). A box that a building's model stands over is
+//!   drawn only beyond the model's reach, where the model is not (docs/WORLD.md 14).
+//! - `near` (not needed: the drawing, since 2026-12-26; written only when an instance of the
+//!   tile has one that is not 0): each instance's reach in metres, in the order of `inst`
+//!   (u16 each): 0 the model's own rule (a tree's bands), else the instance is drawn only
+//!   within it.
 
 use thiserror::Error;
 
@@ -85,6 +94,12 @@ pub const LOOKS: [u8; 4] = *b"look";
 pub const INSTANCES: [u8; 4] = *b"inst";
 /// The far canopy shells (not needed).
 pub const SHELLS: [u8; 4] = *b"shel";
+/// Each solid's distance beyond which alone it is drawn (not needed).
+pub const AWAY: [u8; 4] = *b"away";
+/// Each instance's reach (not needed).
+pub const NEAR: [u8; 4] = *b"near";
+/// A solid's distance of `away` that it is never drawn within: a collider only.
+pub const NEVER: u16 = u16::MAX;
 /// A shell's block: 64 m, of 8 by 8 cells of 8 m, and so 9 by 9 corners.
 pub const SHELL_BLOCK_U: u32 = 2048;
 pub const SHELL_CELLS: usize = 8;
@@ -163,6 +178,15 @@ pub enum FileError {
     Shell(usize),
     #[error("Section shel is cut short, or holds bytes after its last shell.")]
     ShellsCut,
+    #[error(
+        "The tile holds {solids} solids but distances to be drawn beyond for {got}: none of \
+         them, or one each."
+    )]
+    Away { solids: usize, got: usize },
+    #[error(
+        "The tile holds {instances} instances but reaches for {got}: none of them, or one each."
+    )]
+    Near { instances: usize, got: usize },
 }
 
 /// A wood's far canopy shell over one block of 64 m of a tile (`shel`, docs/WORLD.md 16).
@@ -219,6 +243,27 @@ pub struct TileData {
     pub instances: Vec<Instance>,
     /// The far canopy shells over the tile's blocks of 64 m.
     pub shells: Vec<Shell>,
+    /// Each solid's distance in metres beyond which alone it is drawn, in the order of
+    /// `solids`: none (every one drawn at every distance), or one each; 0 drawn at every
+    /// distance, [`NEVER`] never drawn (a collider only). Read back as none when every one is
+    /// 0.
+    pub beyond_m: Vec<u16>,
+    /// Each instance's reach in metres, in the order of `instances`: none, or one each; 0 the
+    /// model's own rule, else the instance is drawn only within it. Read back as none when
+    /// every one is 0.
+    pub within_m: Vec<u16>,
+}
+
+impl TileData {
+    /// The distance in metres beyond which alone solid `k` is drawn (0: at every distance).
+    pub fn beyond(&self, k: usize) -> u16 {
+        self.beyond_m.get(k).copied().unwrap_or(0)
+    }
+
+    /// The reach in metres of instance `k` (0: its model's own rule).
+    pub fn within(&self, k: usize) -> u16 {
+        self.within_m.get(k).copied().unwrap_or(0)
+    }
 }
 
 /// A solid's paints: indices of the land's palette.
@@ -302,6 +347,12 @@ pub fn write_with(tile: &Tile, data: &TileData) -> Result<Vec<u8>, FileError> {
         }
         section(&mut body, SHELLS, &bytes);
     }
+    for (tag, list) in [(AWAY, &data.beyond_m), (NEAR, &data.within_m)] {
+        if list.iter().any(|&m| m != 0) {
+            let bytes: Vec<u8> = list.iter().flat_map(|m| m.to_le_bytes()).collect();
+            section(&mut body, tag, &bytes);
+        }
+    }
     // What no reader would read is not written.
     let (said, most) = (
         u32::try_from(body.len()).unwrap_or(u32::MAX),
@@ -349,6 +400,18 @@ fn check_data(tile: &Tile, data: &TileData) -> Result<(), FileError> {
             cells: tile.cells(),
             got: data.kinds.len(),
             want: cells,
+        });
+    }
+    if !data.beyond_m.is_empty() && data.beyond_m.len() != data.solids.len() {
+        return Err(FileError::Away {
+            solids: data.solids.len(),
+            got: data.beyond_m.len(),
+        });
+    }
+    if !data.within_m.is_empty() && data.within_m.len() != data.instances.len() {
+        return Err(FileError::Near {
+            instances: data.instances.len(),
+            got: data.within_m.len(),
         });
     }
     if let Some(k) = data
@@ -411,7 +474,7 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     }
     let (mut heights, mut holes, mut skipped) = (None, None, Vec::new());
     let (mut solids, mut kinds, mut looks, mut instances) = (None, None, None, None);
-    let mut shells = None;
+    let (mut shells, mut away, mut near) = (None, None, None);
     let mut k = 0;
     while k < body.len() {
         let Some(head) = body.get(k..k + 8) else {
@@ -444,6 +507,8 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
             LOOKS => &mut looks,
             INSTANCES => &mut instances,
             SHELLS => &mut shells,
+            AWAY => &mut away,
+            NEAR => &mut near,
             t if t[0].is_ascii_uppercase() => return Err(FileError::Needed(name(t))),
             t => {
                 skipped.push(t);
@@ -489,6 +554,37 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     }
     if let Some(bytes) = shells {
         data.shells = decode_shells(bytes)?;
+    }
+    let metres = |bytes: &[u8]| -> Vec<u16> {
+        bytes
+            .chunks(2)
+            .map(|p| u16::from_le_bytes([p[0], p.get(1).copied().unwrap_or(0)]))
+            .collect()
+    };
+    if let Some(bytes) = away {
+        if bytes.len() % 2 != 0 {
+            return Err(FileError::Away {
+                solids: data.solids.len(),
+                got: bytes.len() / 2,
+            });
+        }
+        data.beyond_m = metres(bytes);
+    }
+    if let Some(bytes) = near {
+        if bytes.len() % 2 != 0 {
+            return Err(FileError::Near {
+                instances: data.instances.len(),
+                got: bytes.len() / 2,
+            });
+        }
+        data.within_m = metres(bytes);
+    }
+    // Every one 0 is none (as it is written).
+    if data.beyond_m.iter().all(|&m| m == 0) {
+        data.beyond_m.clear();
+    }
+    if data.within_m.iter().all(|&m| m == 0) {
+        data.within_m.clear();
     }
     check_data(&tile, &data)?;
     Ok(Read {
@@ -814,6 +910,124 @@ mod tests {
             &[(HEIGHTS, heights_of(&tile)), (*b"shem", vec![1, 2, 3])],
         );
         assert_eq!(read(&other).unwrap().skipped, vec![*b"shem"]);
+    }
+
+    #[test]
+    fn a_solid_s_distance_and_an_instance_s_reach_are_read_back_and_older_lands_unchanged() {
+        // `away` and `near` (docs/WORLD.md 14, 2026-12-26): a building's box drawn only beyond
+        // its model's reach, a collider never drawn, a building's model drawn within 256 m:
+        // read back as written; every one 0 (or none) writes the bytes a tile always had and
+        // reads back as none; a count that is not the solids' or the instances' is refused
+        // with a sentence; and a reader that did not know them passes them over (a tag in
+        // small letters).
+        let tile = hills([1, 1]);
+        let [x0, y0] = tile.corner().map(|c| c as i32 * 4);
+        let c = tile.corner();
+        let block = |dx: i32| Solid {
+            at: [c[0] as i32 + 100 + dx, c[1] as i32 + 100, 300],
+            corners: vec![[-40, -40], [40, -40], [40, 40], [-40, 40]],
+            base: 0,
+            top: 400,
+            roof: Roof::Flat,
+            clip: false,
+        };
+        let house = Instance {
+            model: 2,
+            at: [x0 + 400, y0 + 400, 1200],
+            yaw: 900,
+            scale: 1000,
+        };
+        let data = TileData {
+            solids: vec![block(0), block(200), block(400)],
+            beyond_m: vec![256, 0, NEVER],
+            instances: vec![house, Instance { model: 0, ..house }],
+            within_m: vec![256, 0],
+            ..TileData::default()
+        };
+        let bytes = write_with(&tile, &data).unwrap();
+        let back = read(&bytes).unwrap();
+        assert_eq!(back.data, data);
+        assert!(back.skipped.is_empty());
+        assert_eq!(
+            (
+                back.data.beyond(0),
+                back.data.beyond(1),
+                back.data.beyond(2)
+            ),
+            (256, 0, NEVER)
+        );
+        assert_eq!((back.data.within(0), back.data.within(1)), (256, 0));
+        let plain = TileData {
+            beyond_m: Vec::new(),
+            within_m: Vec::new(),
+            ..data.clone()
+        };
+        let zeros = TileData {
+            beyond_m: vec![0; 3],
+            within_m: vec![0; 2],
+            ..data.clone()
+        };
+        assert_eq!(
+            write_with(&tile, &zeros).unwrap(),
+            write_with(&tile, &plain).unwrap()
+        );
+        assert_eq!(
+            read(&write_with(&tile, &zeros).unwrap()).unwrap().data,
+            plain
+        );
+        for (bad, want) in [
+            (
+                TileData {
+                    beyond_m: vec![1, 2],
+                    ..data.clone()
+                },
+                FileError::Away { solids: 3, got: 2 },
+            ),
+            (
+                TileData {
+                    within_m: vec![1, 2, 3],
+                    ..data.clone()
+                },
+                FileError::Near {
+                    instances: 2,
+                    got: 3,
+                },
+            ),
+        ] {
+            let e = write_with(&tile, &bad).unwrap_err();
+            assert_eq!(e, want);
+            assert!(is_sentence(&e), "{e}");
+        }
+        // Damaged: an odd length, a count off by one.
+        let body = inflate(&bytes);
+        for tag in [AWAY, NEAR] {
+            let at = body.windows(4).position(|w| w == tag).unwrap();
+            let len = u32::from_le_bytes(body[at + 4..at + 8].try_into().unwrap()) as usize;
+            for cut in [len - 1, len - 2] {
+                let mut b = body[..at].to_vec();
+                section(&mut b, tag, &body[at + 8..at + 8 + cut]);
+                b.extend_from_slice(&body[at + 8 + len..]);
+                let mut f = bytes[..HEADER_BYTES].to_vec();
+                f[24..28].copy_from_slice(&(b.len() as u32).to_le_bytes());
+                f.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&b, LEVEL));
+                let e = read(&f).unwrap_err();
+                assert!(
+                    matches!(e, FileError::Away { .. } | FileError::Near { .. }),
+                    "{e}"
+                );
+                assert!(is_sentence(&e), "{e}");
+            }
+        }
+        // An older reader: the same sections under tags it does not know, skipped.
+        let other = sections(
+            &tile,
+            &[
+                (HEIGHTS, heights_of(&tile)),
+                (*b"awaz", vec![1, 0]),
+                (*b"neaz", vec![1, 0]),
+            ],
+        );
+        assert_eq!(read(&other).unwrap().skipped, vec![*b"awaz", *b"neaz"]);
     }
 
     #[test]

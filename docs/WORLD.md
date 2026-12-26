@@ -1900,6 +1900,24 @@ drawn exactly when the block's trees are not. A tile without shells is written t
 always was (`land build pair --check` holds), and a shell of a block outside its tile or of
 other than 81 corners is refused with a sentence (`FileError::Shell`; a section cut short,
 `ShellsCut`).
+
+**Drawn near, drawn far (2026-12-26, package K4; the orchestrator's decision of that day).** A
+building placed as an instance has no far crown and would vanish beyond seven of its heights,
+so it is drawn as its model near and as its box far. Two sections of a tile's file, both in
+small letters (an older reader passes over them; a tile without them is written to the bytes
+it always was): `away`, each solid's distance in metres beyond which alone it is drawn, in the
+order of `SOLD` (u16 each: 0 at every distance, as a solid without one; 65,535, `file::NEVER`,
+never: a collider only); and `near`, each instance's reach in metres, in the order of `inst`
+(u16 each: 0 its model's own rule, a tree's bands; else it is drawn only within it). Each is
+written only when one of the tile's is not 0, and reads back as none when every one is. In
+`gm_land`: `TileData::beyond_m` and `TileData::within_m` (none, or one a solid or an
+instance; `beyond(k)`, `within(k)` give 0 for none) and `Source::beyond_m`, `Source::within_m`
+(the land's own solids' and instances', carried into each tile's file with them); a count
+that is not the solids' or the instances' is refused with a sentence (`FileError::Away`,
+`Near`; `LandError::Away`, `Near`). The collider reads neither: a box drawn only far still
+stops a body near. Rejected: the distance a field of `Look` and the reach one of `Instance`
+(every literal of them in the other crates would change); a flag in `SOLD` (a needed section:
+an older reader refuses a solid's flag it does not know, and with it the tile).
 Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
 rest; each is a brush entity's worth of text); a table of models in every tile (the same
 keys in hundreds of files); the trunks left to the drawing's table (the zone would need the

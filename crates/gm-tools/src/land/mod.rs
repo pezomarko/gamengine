@@ -518,7 +518,9 @@ fn assemble(
         tiles,
         solids: things.solids.iter().map(|p| p.solid.clone()).collect(),
         looks: things.solids.iter().map(|p| p.look).collect(),
+        beyond_m: Vec::new(),
         instances: things.instances.clone(),
+        within_m: Vec::new(),
         models: things.models.clone(),
         zones: zones(&inputs, valley.as_ref())?,
         waters: {
