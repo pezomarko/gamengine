@@ -167,6 +167,11 @@ pub struct Fall {
     pub b: [f32; 2],
     pub top: f32,
     pub foot: f32,
+    /// How far its foot stands out from its edge, units, towards the lower water: as far
+    /// as a straight sheet from the edge needs to stand clear of the ground under it (a
+    /// fall down a sloping cliff hung straight down inside the rock, and only its top
+    /// showed at the lip as a notch, LOOK list item 13).
+    pub out: [f32; 2],
     pub paint: [u8; 3],
 }
 
@@ -281,7 +286,7 @@ impl Wet {
             // beyond the edge and stands over the ground there. (The sea's outline
             // holds all the land: under a shore it is no water.)
             let bodies = &self.bodies;
-            let foot = FEET.iter().find_map(|&d| {
+            let found = FEET.iter().find_map(|&d| {
                 let at = out(d);
                 let bed = ground(at[0], at[1])?;
                 waters
@@ -299,13 +304,28 @@ impl Wet {
                     })
                     .map(|(j, _)| bodies[j].level)
                     .reduce(f32::max)
+                    .map(|foot| (d, foot))
             });
-            let Some(foot) = foot else { continue };
+            let Some((d, foot)) = found else { continue };
+            // The nearest of these that a straight sheet from the edge down to the foot
+            // clears the ground under, a quarter, a half and three quarters down.
+            let clears = |o: f64| {
+                [0.25, 0.5, 0.75].iter().all(|&t| {
+                    let at = out(o * t);
+                    let sheet = level + (foot - level) * t as f32;
+                    ground(at[0], at[1]).is_none_or(|g| g < sheet - 2.0)
+                })
+            };
+            let o = [0.0, d * 0.5, d, d + 64.0, d + 128.0]
+                .into_iter()
+                .find(|&o| clears(o))
+                .unwrap_or(d + 128.0);
             falls.push(Fall {
                 a: [p[0] as f32, p[1] as f32],
                 b: [q[0] as f32, q[1] as f32],
                 top: level,
                 foot,
+                out: [(dy / length * o) as f32, (-dx / length * o) as f32],
                 paint: bodies[k].paint,
             });
         }
@@ -524,10 +544,31 @@ mod tests {
                 b: [1000.0, 400.0],
                 top: 80.0,
                 foot: 30.0,
+                out: [0.0, 0.0],
                 paint: [64, 104, 132],
             }
         );
         assert!(wet.falls.contains_key(&[0, 0]));
+        // Over a cliff that slopes out under the edge (a unit down for two out, to 29),
+        // the sheet's foot stands out as far as it must to clear it: where the lower
+        // water was found, 128 units out (it hung inside the rock, a notch at the lip).
+        let cliff = |x: f64, y: f64| -> Option<f32> {
+            if (1000.0..=2000.0).contains(&x) && (0.0..=400.0).contains(&y) {
+                Some((80.0 - (x - 1000.0) * 0.5).max(29.0) as f32)
+            } else {
+                ground(x, y)
+            }
+        };
+        let upper = water("upper", 320, &[[0, 0], [1000, 0], [1000, 400], [0, 400]]);
+        let lower = water(
+            "lower",
+            120,
+            &[[1000, 0], [2000, 0], [2000, 400], [1000, 400]],
+        );
+        let over = Wet::of(&[upper, lower], &palette, 8192, cliff);
+        let falls: Vec<&Fall> = over.falls.values().flatten().collect();
+        assert_eq!(falls.len(), 1, "{falls:?}");
+        assert_eq!(falls[0].out, [128.0, 0.0]);
         // A palette without the names: the paint that stands in.
         let bare = Wet::of(
             &[water("lake", 8, &[[0, 0], [9, 0], [0, 9]])],

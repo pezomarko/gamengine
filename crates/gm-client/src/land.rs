@@ -1850,10 +1850,11 @@ impl TileMesh {
                 0,
                 0,
             ];
+            let o = fall.out;
             flat(
                 &[
-                    [a[0], a[1], fall.foot],
-                    [b[0], b[1], fall.foot],
+                    [a[0] + o[0], a[1] + o[1], fall.foot],
+                    [b[0] + o[0], b[1] + o[1], fall.foot],
                     [b[0], b[1], fall.top],
                     [a[0], a[1], fall.top],
                 ],
