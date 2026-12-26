@@ -752,13 +752,19 @@ const LESSONS: &[Lesson] = &[
         |_, _, _| true,
         |_, d, _| d.hands.turned >= LOOK_DEGREES,
         |f, _| {
-            let first = if f.held {
-                W::TeachLookText
-            } else {
-                W::TeachLookTextFree
+            // The keyboard alone turns with the arrows in every style (MODES.md 13.1).
+            let alone = crate::keys::keyboard_only();
+            let first = match (alone, f.held) {
+                (true, _) => W::TeachLookTextKeys,
+                (false, true) => W::TeachLookText,
+                (false, false) => W::TeachLookTextFree,
             };
             Rows::of(first)
-                .classic(W::TeachLookTextClassic)
+                .classic(if alone {
+                    W::TeachLookTextKeys
+                } else {
+                    W::TeachLookTextClassic
+                })
                 .touch(W::TeachLookTextTouch)
                 .touch_classic(W::TeachLookTextTouchClassic)
         },
