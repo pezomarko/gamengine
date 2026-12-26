@@ -1102,3 +1102,43 @@ fn a_file_s_sections_may_inflate_to_a_small_multiple_of_what_is_real() {
     long.zones[0].outline = (0..600_000).map(|k| [k, k % 7]).collect();
     assert!(matches!(long.to_bytes(), Err(LandError::BodyLength(_))));
 }
+
+#[test]
+fn a_land_s_own_distances_and_reaches_reach_the_files_of_its_tiles() {
+    // `away` and `near` (docs/WORLD.md 14, 2026-12-26) through the writer: a box the land
+    // gives drawn only beyond 256 m and an instance within 256 m reach the files of the
+    // tiles that carry them, after the tile's own solids (drawn at every distance), even on a
+    // tile with no instance of its own; an instance whose reach is 0 writes none; a land
+    // that gives none is written to the bytes it always was.
+    let plain = source().files().unwrap();
+    let mut src = source();
+    src.models = vec!["house".into()];
+    let at = |x: i32, y: i32| file::Instance {
+        model: 0,
+        at: [x * 4, y * 4, 800 * 4],
+        yaw: 0,
+        scale: 1000,
+    };
+    src.instances = vec![at(1000, 1000), at(5000, 5000)];
+    src.within_m = vec![256, 0];
+    src.solids = vec![make::block([1000.0, 1000.0], [40.0, 40.0], 0.0, 790.0, 900.0).unwrap()];
+    src.looks = vec![Look { walls: 1, roof: 2 }];
+    src.beyond_m = vec![256];
+    let dir = scratch("drawn-far");
+    src.write(&dir).unwrap();
+    let land = LandDir::open(&dir).unwrap();
+    let t = land.tile([0, 0]).unwrap().data;
+    assert_eq!(t.within_m, vec![256]);
+    assert_eq!(t.beyond_m.len(), t.solids.len());
+    assert!(t.beyond_m[..t.solids.len() - 1].iter().all(|&m| m == 0));
+    assert_eq!(t.beyond(t.solids.len() - 1), 256);
+    let far = land.tile([1, 1]).unwrap().data;
+    assert_eq!(far.instances.len(), 1);
+    assert!(far.within_m.is_empty(), "a reach of 0 writes none");
+    let none = Source {
+        beyond_m: Vec::new(),
+        within_m: Vec::new(),
+        ..source()
+    };
+    assert_eq!(none.files().unwrap(), plain);
+}
