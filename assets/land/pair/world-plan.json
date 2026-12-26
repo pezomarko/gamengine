@@ -5,7 +5,7 @@
     "by": "team World, designer seat (brief W3)",
     "rerun": "node extract.mjs [MAP.html] (Node 24) in this folder: writes world-plan.json and world-curves.json and prints its checks",
     "source": {
-      "file": "/home/jrakic/Documents/gamengine-teams/reference/river-country-map.html",
+      "file": "river-country-map.html",
       "sha256": "baace15739f4bb0c7f22924ae6c5b2ce4eff302db5ddfbcd1eac3f09c6e1929f",
       "published": "https://claude.ai/artifact/1Ejf9yHHfEBKwC5k98nFog",
       "seed": 20261224,
