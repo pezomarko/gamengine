@@ -306,3 +306,49 @@ fn a_way_keeps_to_a_road_where_one_goes_its_way() {
     assert!(length(&kept) > length(&straight));
     assert!(length(&kept) < length(&straight) / ROAD_COST);
 }
+
+/// A tile somebody holds that the store builds again for a late entry (a neighbour built after
+/// it leads onto a floor it lacked) stays held (review RV2, F3). The director holds its posts'
+/// tiles once, at the zone's start (`LandGrid::hold_posts`), one post after the other, and each
+/// renewal ends with `drop_idle`: this is that, tile by tile, with nothing kept unheld.
+#[test]
+fn a_held_tile_built_again_for_an_entry_stays_held() {
+    let forward = row_by_row();
+    let mut backward = forward.clone();
+    backward.reverse();
+    let mut columns: Vec<[i32; 2]> = (0..3)
+        .rev()
+        .flat_map(|c| (0..3).map(move |r| [c, r]))
+        .collect();
+    columns.swap(0, 4);
+    let mut lost_in_all = 0;
+    for (name, order) in [
+        ("rows", forward),
+        ("rows back", backward),
+        ("columns", columns),
+    ] {
+        let tiles = Tiles::new(SIDE).unwrap();
+        // One hold a tile (a post in its middle, a unit round it), in the order given.
+        let holds: Vec<Hold> = order
+            .iter()
+            .map(|at| {
+                let mid = Vec3::new(at[0] as f32 + 0.5, at[1] as f32 + 0.5, 0.0) * SIDE as f32;
+                tiles.hold(&land(), mid, 1.0)
+            })
+            .collect();
+        let st = tiles.stats();
+        let dropped = tiles.drop_idle(0, 0);
+        let lost: Vec<[i32; 2]> = holds
+            .iter()
+            .flat_map(Hold::tiles)
+            .filter(|at| tiles.held(*at).is_none())
+            .collect();
+        println!(
+            "{name}: {} built, {} of them again for an entry; drop_idle dropped {dropped}; \
+             held by a post and gone from the store: {lost:?}",
+            st.built, st.rebuilt
+        );
+        lost_in_all += lost.len();
+    }
+    assert_eq!(lost_in_all, 0, "tiles their posts hold were dropped");
+}
