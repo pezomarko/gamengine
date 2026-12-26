@@ -20,10 +20,10 @@ Section 13 is what the third round made: a build sheet for every land.
 
 | File | What | Entries | Words | Game strings |
 |---|---|---|---|---|
-| BESTIARY.md | creatures, by host | 166 | 26,700 | 331 |
-| BOSSES.md | bosses and events, by land | 55 | 18,500 | 134 |
-| PEOPLE.md | people to talk to, by place | 128 | 11,300 | 277 |
-| QUESTS.md | quests, in chains, by land | 225 | 33,900 | 676 |
+| BESTIARY.md | creatures, by host | 166 | 26,900 | 331 |
+| BOSSES.md | bosses and events, by land | 55 | 18,600 | 134 |
+| PEOPLE.md | people to talk to, by place | 128 | 11,800 | 289 |
+| QUESTS.md | quests, in chains, by land | 225 | 34,100 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
 | SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |
 | SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 78 rows | 15,400 | 362, by key |
@@ -34,7 +34,7 @@ Section 13 is what the third round made: a build sheet for every land.
 | SLICE-PONOR.md | The Ponor, whole, as rows to type | 68 rows | 14,800 | 330, by key |
 | SLICE-FIVE-CHURCHES.md | The Five Churches, whole, as rows to type | 48 rows | 10,900 | 250, by key |
 | SLICE-POMER.md | Pomer, whole, as rows to type | 73 rows | 13,100 | 383, by key |
-| SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,800 | 86, by key |
+| SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,900 | 86, by key |
 | SLICE-THE-YEAR.md | The year, whole, as rows to type | 8 rows | 4,400 | 54, by key |
 | SLICE-QUEENS-VALE-REST.md | The rest of Queen's Vale, whole, as rows to type | 29 rows | 9,300 | 170, by key |
 | INDEX.md | this | | | none |
@@ -340,8 +340,8 @@ Departures. Each is a decision, and each can be reversed by renaming.
    second. In HOSTS.md since 2026-12-25.
 2. **Local words changed.** Wyvern is *šarkanj*, and *pozoj* is kept for Kamenjar. Hydra
    is *troglav* and *sedmoglava*, because *aždaja* came with the Ottomans. Firebird is
-   *ognjena ptica*; *žar-ptica* is East Slavic and is not used. Centaur is
-   *kitovras*, the Slavic books' own centaur. Kobold is *malić* and gnome *macić*. In
+   *ognjena ptica*; *žar-ptica* is the Rus' word and is not used. Centaur is
+   *kitovras*, the old church books' own centaur. Kobold is *malić* and gnome *macić*. In
    HOSTS.md since 2026-12-25.
 3. **Borrowed creatures given a local body.** Gremlin is a Homunculus; efreet an Ifrit;
    the evil eye is an eye on a pole carried by a blind elder of the cave-folk; the
@@ -462,7 +462,7 @@ section, and each chapter's status says so.
 6. Are the four words for standing (stranger, guest, sworn, kin) the ones for the words
    table?
 7. How much may a server remember? The content counts stones, standards, holes filled,
-   what was done about the cross-bearers and what was carried off Gvozd.
+   what was done about the lost Templars and what was carried off Gvozd.
 8. Gvozd happens once on a server, on the calendar. Is the dream at the King's Grave enough
    for those who come after?
 9. The Thunderer. The old priest and the bishop agree that an oath is heard and differ on
@@ -575,7 +575,7 @@ chiselled off, and the cast of it has run.
    is his, and unrung since 1089. Everyone in PEOPLE.md says the people killed him, and
    says so without shame. His daughter, his cupbearer, his chamberlain and his widows are
    people, and so is the foreign king's envoy.
-2. **The king is Petar Svacic,** 1093 to 1097. The other spelling appears once, as a
+2. **The last king is Petar Svacic,** 1093 to 1097. The other spelling appears once, as a
    spelling the books have (PEOPLE.md).
 3. **God the Creator made everything.** No creature's lore says that it made itself or is
    older than the Making. Where the elder peoples speak of their age they speak of coming
@@ -622,7 +622,7 @@ world's own. None has the original's spelling, words, look or place.
 | Gelun | Gelu | captain of the Vila's archers, a cutter's lost son | PEOPLE |
 
 Names that may look like echoes and are not. Silvan is the old woodland god of this coast.
-Kitovras is the centaur of the Slavic books. Amik is the Norman count who took a king of
+Kitovras is the centaur of the old church books. Amik is the Norman count who took a king of
 the people prisoner in 1075. Ljutica is the lexicon's, and the people's word for a viper.
 Jaga is the lexicon's pet form of Agatha, and keeps a tavern. Nemir, Tvrdan and the six
 dragons are the chapters' own.

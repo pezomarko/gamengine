@@ -136,6 +136,15 @@ pub fn take_login() -> Option<(String, String, bool, bool)> {
     Some((text("user")?, text("password")?, register, asks))
 }
 
+pub fn take_layout() -> Option<String> {
+    let global = js_sys::global();
+    let letters = Reflect::get(&global, &"gmLayout".into())
+        .ok()?
+        .as_string()?;
+    let _ = Reflect::delete_property(&global, &"gmLayout".into());
+    Some(letters)
+}
+
 /// What the page's keyboard typed since the last frame (WEB.md 3.6), in order: `t` and a
 /// text, or `k` and the name of a key (`Enter`, `Backspace`, CLIENT.md 9). The page pushes
 /// them on `globalThis.gmTyped`; they are taken off it here.

@@ -460,7 +460,7 @@ struct Judged<'a> {
 
 /// What a model's footprint is for the check (the designer's `foot`): its boxes that stop a
 /// body, or else all its boxes, or else its bounds.
-fn foot(row: &scenery::Row) -> Vec<Boxed> {
+pub fn foot(row: &scenery::Row) -> Vec<Boxed> {
     let conv = |b: &scenery::Brush| (b.mins.map(f64::from), b.maxs.map(f64::from));
     let blocking: Vec<Boxed> = row
         .boxes
@@ -478,12 +478,12 @@ fn foot(row: &scenery::Row) -> Vec<Boxed> {
 }
 
 /// A point of a footprint: x, y, and the heights it spans (units).
-type Sample = [f64; 4];
+pub type Sample = [f64; 4];
 
 /// A footprint's points every 0.25 m as placed (8 units over the scale), its boxes drawn in
 /// by `inset` placed units first (what only touches is not inside), each at its box's heights
 /// (the designer's `samples`).
-fn samples(boxes: &[Boxed], at: [f64; 3], yaw: f64, s: f64, inset: f64) -> Vec<Sample> {
+pub fn samples(boxes: &[Boxed], at: [f64; 3], yaw: f64, s: f64, inset: f64) -> Vec<Sample> {
     let (sn, c) = yaw.to_radians().sin_cos();
     let mut out = Vec::new();
     for (lo, hi) in boxes {
@@ -512,15 +512,46 @@ fn samples(boxes: &[Boxed], at: [f64; 3], yaw: f64, s: f64, inset: f64) -> Vec<S
     out
 }
 
+/// Whether a point of a footprint is inside a solid: in its footprint, and its heights over
+/// the solid's base and under its top (its roof's ridge or apex) by more than a unit.
+pub fn inside(s: &Solid, p: &Sample) -> bool {
+    let rise = match s.roof {
+        gm_land::solid::Roof::Flat => 0,
+        gm_land::solid::Roof::Gable { rise, .. } | gm_land::solid::Roof::Apex { rise, .. } => rise,
+    };
+    let z = f64::from(s.at[2]);
+    let (base, top) = (
+        z + f64::from(s.base) / 4.0,
+        z + f64::from(s.top + rise) / 4.0,
+    );
+    if p[3] <= base + 1.0 || p[2] >= top - 1.0 {
+        return false;
+    }
+    let q = [
+        (p[0] - f64::from(s.at[0])) * 4.0,
+        (p[1] - f64::from(s.at[1])) * 4.0,
+    ];
+    let n = s.corners.len();
+    (0..n).all(|e| {
+        let (a, b) = (s.corners[e], s.corners[(e + 1) % n]);
+        let (a, b) = (
+            [f64::from(a[0]), f64::from(a[1])],
+            [f64::from(b[0]), f64::from(b[1])],
+        );
+        (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0.0
+    })
+}
+
 /// Points kept by cells of 256 units, each with its owner.
-struct Grid(BTreeMap<(i64, i64), Vec<(Sample, usize)>>);
+#[derive(Default)]
+pub struct Grid(BTreeMap<(i64, i64), Vec<(Sample, usize)>>);
 
 impl Grid {
     fn key(x: f64, y: f64) -> (i64, i64) {
         ((x / 256.0).floor() as i64, (y / 256.0).floor() as i64)
     }
 
-    fn add(&mut self, p: Sample, who: usize) {
+    pub fn add(&mut self, p: Sample, who: usize) {
         self.0
             .entry(Self::key(p[0], p[1]))
             .or_default()
@@ -529,7 +560,7 @@ impl Grid {
 
     /// The owners of the points within 6 units of `p` whose heights overlap its own by more
     /// than a unit (the designer's test).
-    fn near(&self, p: &Sample, mut f: impl FnMut(usize)) {
+    pub fn near(&self, p: &Sample, mut f: impl FnMut(usize)) {
         let (i, j) = Self::key(p[0], p[1]);
         for a in i - 1..=i + 1 {
             for b in j - 1..=j + 1 {
@@ -660,35 +691,7 @@ pub fn check(
             .get(&Grid::key(p[0], p[1]))
             .into_iter()
             .flatten()
-            .any(|&k| {
-                let s = &seen.drawn[k];
-                let rise = match s.roof {
-                    gm_land::solid::Roof::Flat => 0,
-                    gm_land::solid::Roof::Gable { rise, .. }
-                    | gm_land::solid::Roof::Apex { rise, .. } => rise,
-                };
-                let z = f64::from(s.at[2]);
-                let (base, top) = (
-                    z + f64::from(s.base) / 4.0,
-                    z + f64::from(s.top + rise) / 4.0,
-                );
-                if p[3] <= base + 1.0 || p[2] >= top - 1.0 {
-                    return false;
-                }
-                let q = [
-                    (p[0] - f64::from(s.at[0])) * 4.0,
-                    (p[1] - f64::from(s.at[1])) * 4.0,
-                ];
-                let n = s.corners.len();
-                (0..n).all(|e| {
-                    let (a, b) = (s.corners[e], s.corners[(e + 1) % n]);
-                    let (a, b) = (
-                        [f64::from(a[0]), f64::from(a[1])],
-                        [f64::from(b[0]), f64::from(b[1])],
-                    );
-                    (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0.0
-                })
-            })
+            .any(|&k| inside(&seen.drawn[k], p))
     };
     let tier = |key: &str| model(table, key).map(|r| r.tier).ok();
     let mut by_kind: BTreeMap<&str, usize> = BTreeMap::new();
@@ -757,7 +760,7 @@ pub fn check(
             *by_kind.entry(kind).or_default() += 1;
         }
         if !hit.is_empty() {
-            if said < 24 {
+            if said < 200 {
                 faults.push(format!(
                     "dressing: the {key} at ({:.1}, {:.1} m): {}",
                     at[0] / 32.0,
@@ -768,8 +771,8 @@ pub fn check(
             said += 1;
         }
     }
-    if said > 24 {
-        faults.push(format!("dressing: and {} things more", said - 24));
+    if said > 200 {
+        faults.push(format!("dressing: and {} things more", said - 200));
     }
     lines.push(format!(
         "dressing: {} things of the dressing checked against the drawn solids, the valley's \

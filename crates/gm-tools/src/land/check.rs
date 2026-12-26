@@ -70,8 +70,8 @@ pub const PAIR: Counts = Counts {
 /// What the first build counts (docs/WORLD.md 16): the pair's, the West Pass's 22 stretches
 /// and 4 gate boxes of the test edge left out, and the valley's (W10 10 as this land carries
 /// it): its 1,140 solids less the 39 its dressing replaces, its weirs' 96 sills, the trees'
-/// trunks and the bushes' boxes, the ten models' instances, its dressing's things and their
-/// colliders, its places but the goal beyond the shut Narrows and the 14 props the dressing
+/// trunks and the bushes' boxes, the ten models' instances, its dressing's placed and strewn
+/// things and their colliders, its places but the goal beyond the shut Narrows and the 14 props the dressing
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
@@ -81,16 +81,20 @@ pub const FIRST: Counts = Counts {
     // collider, unseen), and its 96 weirs' sills.
     solids: 3866,
     // The pair's 14,137; the valley's 22,911 trunks and bushes' boxes, its 14 props'
-    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
-    // and the 47 boxes of the dressing's models that stop a body.
-    unseen: 37_110,
+    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
+    // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
+    // and haystacks) that stop a body.
+    unseen: 37_834,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
-    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder.
+    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
+    // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
+    // their first thing: reeds, grass_tall, grass_tuft, flowers, pebbles, mushrooms,
+    // rock_small, rock_b, crag, vine_row.
     instances: &[
-        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 3, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 5,
+        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,

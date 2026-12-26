@@ -8,6 +8,8 @@
 
 use std::collections::HashMap;
 
+use winit::keyboard::KeyCode;
+
 use crate::font::{self, GLYPH_H};
 pub use crate::hud::FaceId;
 use crate::keys;
@@ -217,23 +219,24 @@ impl Key {
     /// The name this key has on a key cap (`keys::cap_of`): what a thing with that cap on it
     /// is pressed by.
     pub fn cap(self) -> &'static str {
-        match self {
-            Key::Enter => keys::ENTER,
-            Key::Escape => keys::ESCAPE,
-            Key::Controls => "F1",
-            Key::Inventory => "I",
-            Key::Use => "E",
-            Key::People => "P",
-            Key::Character => "K",
-            Key::Equipment => "O",
-            Key::Sheet => "C",
-            Key::Journey => "J",
+        let code = match self {
+            Key::Enter => KeyCode::Enter,
+            Key::Escape => KeyCode::Escape,
+            Key::Controls => KeyCode::F1,
+            Key::Inventory => KeyCode::KeyI,
+            Key::Use => KeyCode::KeyE,
+            Key::People => KeyCode::KeyP,
+            Key::Character => KeyCode::KeyK,
+            Key::Equipment => KeyCode::KeyO,
+            Key::Sheet => KeyCode::KeyC,
+            Key::Journey => KeyCode::KeyJ,
             #[cfg(not(target_arch = "wasm32"))]
-            Key::Gm => "G",
-            Key::Kit => "F",
+            Key::Gm => KeyCode::KeyG,
+            Key::Kit => KeyCode::KeyF,
             // (No thing of a screen has these drawn on it: they move about in it.)
-            _ => "",
-        }
+            _ => return "",
+        };
+        keys::cap_of(keys::Input::Key(code))
     }
 }
 

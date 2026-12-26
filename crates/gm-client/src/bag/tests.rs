@@ -1123,6 +1123,25 @@ fn the_keyboard_picks_and_enter_is_the_lead_action() {
         run.click(&mut bag, "#bag.use", &hub),
         BagAction::Use { cell: 1 }
     );
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    let at = run.at("#bag.item.kit");
+    let press = |double| UiInput {
+        cursor: at,
+        pressed: true,
+        down: true,
+        double,
+        ..Default::default()
+    };
+    assert_eq!(run.frame(&mut bag, &press(false), &hub), BagAction::None);
+    assert_eq!(
+        run.frame(&mut bag, &press(true), &hub),
+        BagAction::Use { cell: 1 }
+    );
+    let full = gm_words::w(gm_words::W::SaidItemFullHealthText);
+    bag.say(full, true);
+    run.look(&mut bag, &hub);
+    assert!(run.shows(full), "{}", run.st.dump());
     // Off the bar a stack is not used from here, and the button says what to do.
     hub.0.borrow_mut().bar = vec![None; 4];
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
