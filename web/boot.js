@@ -287,6 +287,9 @@ async function start(options, build) {
     // The words (docs/WORDS.md 5.3): the wasm carries none. Fetched beside it, with the
     // build's stamp, and handed over before the client starts; without them nothing is
     // started, and the page says so in its own line.
+    // The stamp, for the files the client itself fetches from the site (the content's
+    // manifest and atlas, the music's bank and streams: WEB.md 5).
+    globalThis.gmStamp = stamp || "";
     const fetched = fetch(new URL(`./assets/words.en.gmw${v}`, import.meta.url))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`words.en.gmw: ${r.status}`))));
     const client = await import(`./gm-client-${build}.js${v}`);

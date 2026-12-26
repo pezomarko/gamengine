@@ -63,6 +63,44 @@ pub async fn fetch_bytes(url: &str) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(Uint8Array::new(&buffer).to_vec()))
 }
 
+/// A site file's address under the build's stamp (WEB.md 5: `boot.js` leaves it in
+/// `globalThis.gmStamp`, as it puts it on the module, the wasm and the words): a browser that
+/// cached another build's file fetches this build's. Without a stamp (a page served from the
+/// tree), the address as it is.
+pub fn stamped(url: &str) -> String {
+    let stamp = Reflect::get(&js_sys::global(), &"gmStamp".into())
+        .ok()
+        .and_then(|v| v.as_string())
+        .filter(|s| !s.is_empty());
+    match stamp {
+        Some(s) => {
+            let join = if url.contains('?') { '&' } else { '?' };
+            format!("{url}{join}v={s}")
+        }
+        None => url.to_string(),
+    }
+}
+
+/// `url`'s bytes from the browser's cache alone (`only-if-cached`, same origin): nothing goes
+/// to the network, and a file not there is `None` (MUSIC.md 15.2: the bank on the front
+/// screens).
+pub async fn cached_bytes(url: &str) -> Option<Vec<u8>> {
+    let window = web_sys::window()?;
+    let init = web_sys::RequestInit::new();
+    // (Set by name: the two fields' types are features this build does not take.)
+    Reflect::set(&init, &"cache".into(), &"only-if-cached".into()).ok()?;
+    Reflect::set(&init, &"mode".into(), &"same-origin".into()).ok()?;
+    let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
+        .await
+        .ok()?
+        .unchecked_into();
+    if !response.ok() {
+        return None;
+    }
+    let buffer = JsFuture::from(response.array_buffer().ok()?).await.ok()?;
+    Some(Uint8Array::new(&buffer).to_vec())
+}
+
 /// Tell the page something (its status line): `globalThis.gmStatus(kind, text)` if the
 /// loader defined it. Kinds: "status" (what it waits for, a sentence of the table, or
 /// nothing), "ended" (it gave up, and the sentence says why), "error" (it gave up for a

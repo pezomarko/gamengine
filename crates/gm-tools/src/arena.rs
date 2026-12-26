@@ -87,6 +87,9 @@ pub fn generate() -> String {
         "edit the generator (crates/gm-tools/src/arena.rs), not this file.",
     ]);
     m.worldspawn("arena", &BAKE, &AIR);
+    // No piece of its own: the danger round alone over a fight (MUSIC.md 8.2, 11).
+    m.world_key("gm_music", "none");
+    m.world_key("gm_danger", "danger-8 D2 A2 C2");
     solids(&mut m);
     roof(&mut m);
     galleries(&mut m);

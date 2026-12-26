@@ -303,6 +303,8 @@ impl Audio {
                 }
                 true
             }
+            // (The browser's music is its own nodes: `music_web.rs`.)
+            Command::Music(_) => true,
         }
     }
 
@@ -415,6 +417,13 @@ impl Audio {
             source,
             gain: node,
         });
+    }
+
+    /// The context and the master once the browser plays: the music's nodes go into the
+    /// master as the cues' do (MUSIC.md 15).
+    pub fn context_master(&self) -> Option<(&AudioContext, &GainNode)> {
+        let g = self.graph.as_ref()?;
+        (g.context.state() == AudioContextState::Running).then_some((&g.context, &g.master))
     }
 
     /// For the report: whether the browser plays, what it took, how many chains are

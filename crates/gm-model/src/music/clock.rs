@@ -238,6 +238,12 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// The times the round starts notes between (MUSIC.md 8.2): from the bar line it comes in
+    /// on to two bars after the encounter cleared; infinite while it does not end.
+    pub fn round_window(&self) -> (f64, f64) {
+        (self.round_from, self.round_until)
+    }
+
     /// The round in from the piece's first tick to the end of its last pass (a render's
     /// `--with danger`): the piece still closes when its passes are over.
     pub fn danger_from_start(&mut self) {
