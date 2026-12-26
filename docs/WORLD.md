@@ -1123,7 +1123,10 @@ the browser builds, a zone server on land.
   coarse cell covers and the normals of the coarse surface, so that a road far off fades
   and does not break into dashes. A cell's paint is its south-west corner's, taken by the
   whole triangle. One index buffer a step is shared by every tile; a tile with holes has
-  its own, without the cells a piece stands in. A step is taken where its cells cover 8
+  its own, without the cells a piece stands in, and at a step where every cell is a hole
+  nothing of its ground is drawn (2026-12-26, the review: an empty list was bound and
+  ended the client). A tile of more than 253 cells a side is refused with a sentence: a
+  step's corners and its skirts' are named by a u16. A step is taken where its cells cover 8
   pixels (`--land-cell`): at 1080 lines every node to 352 m, every second to 704 m, every
   fourth to 1,408 m. Round every step hangs a skirt as deep as the tile's edges ever stand
   off the straight lines a coarser step draws there, so two tiles at different steps show

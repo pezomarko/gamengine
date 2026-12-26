@@ -65,6 +65,10 @@ const SKIRT_MARGIN: f32 = 8.0;
 /// How far a tree may reach past its tile's square and over its ground, units: the
 /// tallest model at the largest scale a file holds stands well within it.
 const TREE_REACH: f64 = 4096.0;
+/// The most cells a tile's side may have to be drawn: a step's corners and its skirts'
+/// are named by a u16 (`step_indices`), (n + 1)² + 4 (n + 1) of them, which 254 cells pass
+/// (review RV1, finding 6: they were taken to 255 and drawn wrong).
+const MAX_CELLS: u32 = 253;
 /// The paint of what has none: a tile without kinds, a solid without a look.
 const NO_PAINT: [u8; 3] = [150, 150, 150];
 /// How far inside a zone's line a body stands before it is in that zone for what the
@@ -474,9 +478,9 @@ impl Land {
     /// starts meshed.
     fn read(land: &LandDir, dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
         let began = web_time::Instant::now();
-        if land.manifest.side / land.manifest.spacing.max(1) > 255 {
+        if land.manifest.side / land.manifest.spacing.max(1) > MAX_CELLS {
             return Err(format!(
-                "--land {}: a tile of {} cells a side cannot be drawn (255 at most).",
+                "--land {}: a tile of {} cells a side cannot be drawn ({MAX_CELLS} at most).",
                 dir.display(),
                 land.manifest.side / land.manifest.spacing.max(1)
             )
@@ -3034,5 +3038,42 @@ mod tests {
         let dir = std::path::PathBuf::from(std::env::var("GM_HOLED_LAND").expect("GM_HOLED_LAND"));
         let _ = std::fs::remove_dir_all(&dir);
         holed_land().write(&dir).unwrap();
+    }
+
+    /// Review RV1, finding 6: a step's corners and skirts are named by a u16, so a grid of
+    /// more than 253 cells a side is refused with a sentence, not drawn wrong.
+    #[test]
+    fn a_grid_finer_than_its_corners_can_be_named_is_refused() {
+        let corners = |n: u32| (n + 1) * (n + 1) + 4 * (n + 1);
+        assert!(corners(MAX_CELLS) <= 65_536 && corners(MAX_CELLS + 1) > 65_536);
+        let indices = step_indices(MAX_CELLS, |_, _| false);
+        assert_eq!(
+            indices.iter().map(|&v| v as u32).max(),
+            Some(corners(MAX_CELLS) - 1)
+        );
+        let dir = std::env::temp_dir().join(format!("gm-client-land-fine-{}", std::process::id()));
+        for (cells, refused) in [(MAX_CELLS, false), (MAX_CELLS + 1, true)] {
+            let _ = std::fs::remove_dir_all(&dir);
+            gm_land::Source {
+                side: cells * 4,
+                spacing: 4,
+                tiles: vec![(
+                    Tile::flat([0, 0], cells * 4, 4, 0).unwrap(),
+                    TileData::default(),
+                )],
+                places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"8 8 200\"\n}\n"
+                    .into(),
+                ..Default::default()
+            }
+            .write(&dir)
+            .unwrap();
+            let opened = Land::open(&dir, None, FAR);
+            assert_eq!(opened.is_err(), refused, "{cells} cells");
+            if refused {
+                let said = opened.err().unwrap().to_string();
+                assert!(said.contains("253 at most"), "{said}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
