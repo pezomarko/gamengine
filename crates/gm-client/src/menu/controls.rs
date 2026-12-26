@@ -230,10 +230,17 @@ impl GameMenu {
         let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;
         let n = cols.len() as f32;
         // The lock's box (MODES.md 16) under the rows: the third person's two styles have
-        // the lock, where there is a Tab.
+        // the lock, where there is a Tab. And the control style's own switch, where it can
+        // be asked for: beside the box where the page has two columns, under it in one.
         let locks = offers.style != keys::Style::Fps && offers.platform != Platform::Touch;
         let h = ui.button_height();
-        let under = if locks { LOCK_GAP * s + h } else { 0.0 };
+        let restyle = offers.restyle;
+        let foot = match (locks, restyle.is_some(), two) {
+            (false, false, _) => 0.0,
+            (true, true, false) => 2.0,
+            _ => 1.0,
+        };
+        let under = foot * (LOCK_GAP * s + h);
         let content = (
             (n * COLUMN.0 + (n - 1.0) * COLUMN.1) * s,
             rows * LINE * s + under,
@@ -262,15 +269,57 @@ impl GameMenu {
                 &mut settings.target_lock,
             );
         }
+        // The control style (the owner, 2026-12-26: "In menu,controls should be able to
+        // switch control style. When out of combat"): the three, the one played picked;
+        // or why it cannot be changed now.
+        let mut asked = None;
+        if let Some(why_not) = restyle {
+            let (across, down) = match (locks, two) {
+                (true, true) => (COLUMN.0 + COLUMN.1, 0.0),
+                (true, false) => (0.0, LOCK_GAP * s + h),
+                (false, _) => (0.0, 0.0),
+            };
+            let at = Rect::new(
+                win.inner.x + across * s,
+                win.inner.y + rows * LINE * s + LOCK_GAP * s + down,
+                COLUMN.0 * s,
+                h,
+            );
+            match why_not {
+                Some(why) => {
+                    let y = super::pages::mid(ui, Style::Text, at);
+                    let wide = ui.text(Style::Text, Ink::Dim, at.x, y, why);
+                    ui.saw(ui::Seen {
+                        kind: ui::SeenKind::Label,
+                        id: Some(id!("keys.style.why")),
+                        text: why.to_string(),
+                        rect: Rect::new(at.x, y, wide, ui.ascent()),
+                        style: Style::Text,
+                        ground: ui::Ground::Wood,
+                        off: false,
+                        picked: false,
+                    });
+                }
+                None => {
+                    let styles = keys::Style::ALL;
+                    let options = styles.map(|style| (style.name(), style_name(style)));
+                    let played = styles.iter().position(|s| *s == offers.style);
+                    let mut now = played.unwrap_or(0);
+                    if ui.segmented(&id!("keys.style"), at, &options, &mut now) {
+                        asked = styles.get(now).copied();
+                    }
+                }
+            }
+        }
         match win.closed {
             true if self.alone => return MenuAction::Resume,
             true => self.page = Page::Main,
             false => {}
         }
-        if changed {
-            MenuAction::Changed
-        } else {
-            MenuAction::None
+        match (asked, changed) {
+            (Some(style), _) => MenuAction::Style(style),
+            (None, true) => MenuAction::Changed,
+            (None, false) => MenuAction::None,
         }
     }
 }
