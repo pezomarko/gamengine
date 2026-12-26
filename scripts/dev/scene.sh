@@ -21,6 +21,9 @@
 #   --hands touch     the way out as a phone draws it: the button, at a phone's scale
 #   --leave SECS      he leaves the watching so long after the call
 #   --words 'A|B'     what the starter hands the scene ({0}, {1}); --thing MODEL; --ink 0..5
+#                     (the opener's element); --given R,G,B (the colour of an ink "given").
+#                     At a fixture of the map, words, model and colour that are not said are
+#                     what the zone hands there: the key's name or the room's, the key, its colour
 #   --points 'keyhole=-4,9,42;inside=0,0,14'   where the anchor's model has its named points,
 #                     in the anchor's frame (in place of its kind's own)
 #   --rows FILE       a scenes.toml to play in place of assets/content/scenes.toml (a draft)
@@ -39,9 +42,9 @@ set -uo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ "${1:-}" == --live ]] && { shift; exec "$R/scripts/dev/scene-live.sh" "$@"; }
 die() { echo "scene.sh: $*" >&2; exit 2; }
-usage() { sed -n '2,38p' "$0"; exit 2; }
+usage() { sed -n '2,41p' "$0"; exit 2; }
 
-KEY=""; MAP=town; AT=""; CASTS=""; SQUADS=""; SET=""; STYLE=""; LEAVE=""; WORDS=""; THING=""; INK=""
+KEY=""; MAP=town; AT=""; CASTS=""; SQUADS=""; SET=""; STYLE=""; LEAVE=""; WORDS=""; THING=""; INK=""; GIVEN=""
 SIZE=1920x1080; STEP=0.25; FPS=30; OUT="$R/target/scenes"; BIN=""; KEEP=0; POINTS=""; ROWS=""; HANDS=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -56,6 +59,7 @@ while [[ $# -gt 0 ]]; do
     --words) WORDS="${2-}"; shift ;;
     --thing) THING="${2:?}"; shift ;;
     --ink) INK="${2:?}"; shift ;;
+    --given) GIVEN="${2:?}"; shift ;;
     --points) POINTS="${2:?}"; shift ;;
     --rows) ROWS="${2:?}"; shift ;;
     --size) SIZE="${2:?}"; shift ;;
@@ -143,6 +147,7 @@ film() { # CAST SQUADS
   [[ -n "$WORDS" ]] && args+=(--scene-words "$WORDS")
   [[ -n "$THING" ]] && args+=(--scene-thing "$THING")
   [[ -n "$INK" ]] && args+=(--scene-ink "$INK")
+  [[ -n "$GIVEN" ]] && args+=(--scene-given "$GIVEN")
   [[ -n "$POINTS" ]] && args+=(--scene-points "$POINTS")
   local t0=$SECONDS
   (cd "$R" && timeout 1800 "$BIN/gm-client" "${args[@]}") >"$log" 2>&1

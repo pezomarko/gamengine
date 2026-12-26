@@ -1,7 +1,8 @@
 # The scenes (docs/SCENES.md 3): a `[[scene]]` a row, played by the zone's runner
 # (gm-server/src/zone/scenes.rs) and drawn by the client's player. The numbers are the
 # designer's boards (the campaign's STORYBOARDS.md, draft 4 of 2026-12-26) and her judgement
-# of the first films (FILMS-judged.md, the same day); docs/SCENES.md 3.1
+# of the first films and of those with the real models (FILMS-judged.md, FILMS-judged-2.md,
+# the same day); docs/SCENES.md 3.1
 # says every field and 3.3 the ten kinds of beat, which are all there are.
 #
 #   marks      places in the anchor's frame (x ahead of its front, y to its left, units): the
@@ -17,13 +18,16 @@
 # ---------- a chest opened ----------
 # The lid lifts by itself; the key rises out of a light, hangs, and flies to the opener's
 # hands; its name. The cast stands on the chest's -Y side: the eye's side is its +Y.
+# `hand` is where the opener's reaching hand is (his mark is the row's first in every set, and
+# `hands:opener` is his belt): the key, its threads and the flash go there. The key hangs
+# bit down (`up = -90`).
 
 [[scene]]
 key = "chest"
 about = "fixture"
 lasts = 4.4
 again = "chest_again"
-points = { above = [0, 0, 50], look = [26, 0, 30] }
+points = { above = [0, 0, 50], look = [26, 0, 30], hand = [28, -6, 48] }
 marks = [
   { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
   { at = [134, -82] }, { at = [27, -125] }, { at = [75, -110] }, { at = [112, -124] },
@@ -59,8 +63,8 @@ from = "anchor:keyhole"
 [[scene.beat]]
 at = 0.5
 state = "open"
-secs = 0.9
-ease = "back"
+secs = 0.8
+ease = "smooth"
 [[scene.beat]]
 at = 0.6
 fx = "glow"
@@ -75,7 +79,7 @@ thing = "given"
 from = "anchor:inside"
 to = "above"
 secs = 0.7
-up = 90
+up = -90
 spin = 180
 size = [0.6, 1.8]
 then = "stays"
@@ -84,21 +88,13 @@ at = 1.3
 cue = "shield_wood"
 from = "anchor"
 [[scene.beat]]
-at = 1.6
-fx = "glow"
-at_point = "hands:opener"
-ink = "given"
-size = 5
-rise = 0.5
-secs = 1.2
-[[scene.beat]]
 at = 2.15
 thing = "given"
 from = "above"
-to = "hands:opener"
+to = "hand"
 secs = 0.65
 arc = 16
-up = 90
+up = -90
 spin = 360
 size = [1.8, 0.9]
 then = "gone"
@@ -106,7 +102,7 @@ then = "gone"
 at = 2.15
 fx = "sparks"
 from = "above"
-to = "hands:opener"
+to = "hand"
 ink = "given"
 size = 3.4
 count = 12
@@ -120,10 +116,10 @@ for = 0.9
 [[scene.beat]]
 at = 2.8
 fx = "flash"
-at_point = "hands:opener"
+at_point = "hand"
 ink = "gold"
-size = 14
-secs = 0.6
+size = 7
+secs = 0.4
 [[scene.beat]]
 at = 2.8
 cue = "boon_land"
@@ -141,7 +137,7 @@ secs = 1.6
 key = "chest_again"
 about = "fixture"
 lasts = 2.8
-points = { above = [0, 0, 50], look = [26, 0, 30] }
+points = { above = [0, 0, 50], look = [26, 0, 30], hand = [28, -6, 48] }
 marks = [
   { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
   { at = [134, -82] }, { at = [27, -125] }, { at = [75, -110] }, { at = [112, -124] },
@@ -177,8 +173,8 @@ from = "anchor:keyhole"
 [[scene.beat]]
 at = 0.25
 state = "open"
-secs = 0.6
-ease = "out"
+secs = 0.5
+ease = "smooth"
 [[scene.beat]]
 at = 0.3
 fx = "glow"
@@ -193,18 +189,10 @@ thing = "given"
 from = "anchor:inside"
 to = "above"
 secs = 0.45
-up = 90
+up = -90
 spin = 180
 size = [0.6, 1.8]
 then = "stays"
-[[scene.beat]]
-at = 0.7
-fx = "glow"
-at_point = "hands:opener"
-ink = "given"
-size = 5
-rise = 0.3
-secs = 0.85
 [[scene.beat]]
 at = 0.8
 cue = "shield_wood"
@@ -213,10 +201,10 @@ from = "anchor"
 at = 1.05
 thing = "given"
 from = "above"
-to = "hands:opener"
+to = "hand"
 secs = 0.5
 arc = 16
-up = 90
+up = -90
 spin = 360
 size = [1.8, 0.9]
 then = "gone"
@@ -224,7 +212,7 @@ then = "gone"
 at = 1.05
 fx = "sparks"
 from = "above"
-to = "hands:opener"
+to = "hand"
 ink = "given"
 size = 3.4
 count = 8
@@ -238,10 +226,10 @@ for = 0.8
 [[scene.beat]]
 at = 1.55
 fx = "flash"
-at_point = "hands:opener"
+at_point = "hand"
 ink = "gold"
-size = 14
-secs = 0.6
+size = 7
+secs = 0.4
 [[scene.beat]]
 at = 1.55
 cue = "boon_land"
@@ -261,7 +249,7 @@ secs = 1
 key = "chest_warden"
 about = "fixture"
 lasts = 4.4
-points = { above = [0, 0, 50], look = [26, 0, 30] }
+points = { above = [0, 0, 50], look = [26, 0, 30], hand = [28, -6, 48] }
 marks = [
   { at = [52, -10] }, { at = [-8, -44] }, { at = [62, -70] }, { at = [102, -46] },
   { at = [134, -82] }, { at = [27, -125] }, { at = [75, -110] }, { at = [112, -124] },
@@ -297,8 +285,8 @@ from = "anchor:keyhole"
 [[scene.beat]]
 at = 0.5
 state = "open"
-secs = 0.9
-ease = "back"
+secs = 0.8
+ease = "smooth"
 [[scene.beat]]
 at = 0.6
 fx = "glow"
@@ -313,38 +301,30 @@ thing = "given"
 from = "anchor:inside"
 to = "above"
 secs = 0.7
-up = 90
+up = -90
 spin = 180
-size = [0.6, 1.8]
+size = [0.6, 2.4]
 then = "stays"
 [[scene.beat]]
 at = 1.3
 cue = "shield_wood"
 from = "anchor"
 [[scene.beat]]
-at = 1.6
-fx = "glow"
-at_point = "hands:opener"
-ink = "given"
-size = 5
-rise = 0.5
-secs = 1.2
-[[scene.beat]]
 at = 2.15
 thing = "given"
 from = "above"
-to = "hands:opener"
+to = "hand"
 secs = 0.65
 arc = 16
-up = 90
+up = -90
 spin = 360
-size = [1.8, 0.9]
+size = [2.4, 1.0]
 then = "gone"
 [[scene.beat]]
 at = 2.15
 fx = "sparks"
 from = "above"
-to = "hands:opener"
+to = "hand"
 ink = "given"
 size = 3.4
 count = 12
@@ -358,10 +338,10 @@ for = 0.9
 [[scene.beat]]
 at = 2.8
 fx = "flash"
-at_point = "hands:opener"
-ink = "gold"
-size = 14
-secs = 0.6
+at_point = "hand"
+ink = "given"
+size = 7
+secs = 0.4
 [[scene.beat]]
 at = 2.8
 cue = "boon_land"
@@ -384,24 +364,27 @@ secs = 1.6
 # Seen from behind and above the party: the key leaves the opener's hands, goes into the
 # lock and turns; the leaves swing away; the name of the room beyond. An aisle is left on
 # the door's axis, from the eye to the lock.
+# `hand` is the opener's raised hand (his mark is the row's first in both sets); `lock` is 10
+# before the left keyhole plate, where a flash does not cut into the leaf. Marks 6 to 9 stand
+# wide of the eye's last place (about [-142, 0]): with six and more it ended inside the party.
 
 [[scene]]
 key = "door"
 about = "fixture"
 lasts = 4.0
 again = "door_again"
-points = { look = [-10, 0, 56] }
+points = { look = [-10, 0, 56], hand = [-24, -18, 50], lock = [-10, 9, 42] }
 marks = [
   { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" },
-  { at = [-72, -126], face = "on" }, { at = [-104, -34], face = "on" }, { at = [-108, 40], face = "on" }, { at = [-116, 92], face = "on" },
-  { at = [-116, -92], face = "on" }, { at = [-124, 146], face = "on" }, { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" },
+  { at = [-72, -126], face = "on" }, { at = [-104, -62], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" },
+  { at = [-118, -104], face = "on" }, { at = [-124, 146], face = "on" }, { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" },
   { at = [-160, -78], face = "on" }, { at = [-166, 98], face = "on" }, { at = [-166, -132], face = "on" },
 ]
 
 [scene.set.narrow]
 marks = [
   { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
-  { at = [-104, -34], face = "on" }, { at = [-108, 40], face = "on" }, { at = [-116, -92], face = "on" }, { at = [-124, -150], face = "on" },
+  { at = [-104, -64], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-120, -102], face = "on" }, { at = [-124, -150], face = "on" },
 ]
 
 [[scene.beat]]
@@ -423,28 +406,31 @@ for = 1.8
 [[scene.beat]]
 at = 0.35
 thing = "given"
-from = "hands:opener"
-to = "hands:opener"
+from = "hand"
+to = "hand"
 secs = 0.25
-up = 90
-size = [0, 1.4]
+up = -90
+size = [0, 2.2]
 then = "stays"
 [[scene.beat]]
-at = 0.35
-fx = "glow"
-at_point = "hands:opener"
+at = 0.6
+fx = "sparks"
+from = "hand"
+to = "anchor:keyhole"
 ink = "given"
-size = 6
-secs = 0.9
+size = 3.4
+count = 6
+each = 0.45
+secs = 0.6
 [[scene.beat]]
 at = 0.6
 thing = "given"
-from = "hands:opener"
+from = "hand"
 to = "anchor:keyhole"
 secs = 0.6
 arc = 8
-up = [90, 0]
-size = 1.4
+up = [-90, 0]
+size = [2.2, 1.4]
 then = "stays"
 [[scene.beat]]
 at = 1.2
@@ -462,10 +448,10 @@ from = "anchor:keyhole"
 [[scene.beat]]
 at = 1.55
 fx = "flash"
-at_point = "anchor:keyhole"
+at_point = "lock"
 ink = "given"
-size = 14
-secs = 0.5
+size = 7
+secs = 0.35
 [[scene.beat]]
 at = 1.7
 state = "open"
@@ -493,18 +479,18 @@ from = "anchor"
 key = "door_again"
 about = "fixture"
 lasts = 2.4
-points = { look = [-10, 0, 56] }
+points = { look = [-10, 0, 56], hand = [-24, -18, 50], lock = [-10, 9, 42] }
 marks = [
   { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" },
-  { at = [-72, -126], face = "on" }, { at = [-104, -34], face = "on" }, { at = [-108, 40], face = "on" }, { at = [-116, 92], face = "on" },
-  { at = [-116, -92], face = "on" }, { at = [-124, 146], face = "on" }, { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" },
+  { at = [-72, -126], face = "on" }, { at = [-104, -62], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" },
+  { at = [-118, -104], face = "on" }, { at = [-124, 146], face = "on" }, { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" },
   { at = [-160, -78], face = "on" }, { at = [-166, 98], face = "on" }, { at = [-166, -132], face = "on" },
 ]
 
 [scene.set.narrow]
 marks = [
   { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
-  { at = [-104, -34], face = "on" }, { at = [-108, 40], face = "on" }, { at = [-116, -92], face = "on" }, { at = [-124, -150], face = "on" },
+  { at = [-104, -64], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-120, -102], face = "on" }, { at = [-124, -150], face = "on" },
 ]
 
 [[scene.beat]]
@@ -526,13 +512,23 @@ for = 0.6
 [[scene.beat]]
 at = 0.05
 thing = "given"
-from = "hands:opener"
+from = "hand"
 to = "anchor:keyhole"
 secs = 0.35
 arc = 8
-up = [90, 0]
-size = [0.6, 1.4]
+up = [-90, 0]
+size = [2.0, 1.4]
 then = "stays"
+[[scene.beat]]
+at = 0.05
+fx = "sparks"
+from = "hand"
+to = "anchor:keyhole"
+ink = "given"
+size = 3.4
+count = 4
+each = 0.3
+secs = 0.35
 [[scene.beat]]
 at = 0.4
 thing = "given"
@@ -549,10 +545,10 @@ from = "anchor:keyhole"
 [[scene.beat]]
 at = 0.6
 fx = "flash"
-at_point = "anchor:keyhole"
+at_point = "lock"
 ink = "given"
-size = 14
-secs = 0.5
+size = 7
+secs = 0.35
 [[scene.beat]]
 at = 0.6
 state = "open"

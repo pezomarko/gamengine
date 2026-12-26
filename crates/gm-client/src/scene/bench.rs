@@ -49,10 +49,13 @@ pub struct Ask {
     pub touch: bool,
     /// He leaves the watching so many seconds after the call.
     pub leave: Option<f32>,
-    /// What the starter hands the scene: its words, its model, the opener's element.
+    /// What the starter hands the scene: its words, its model, the opener's element, and
+    /// the colour of an `ink = "given"`. Words, model and colour that are not said are
+    /// what a zone hands a scene at this fixture (`handed`).
     pub words: Vec<String>,
     pub thing: String,
     pub ink: u8,
+    pub given: Option<[f32; 3]>,
     /// Where the anchor's model has its named points (`keyhole`, `inside`), in the
     /// anchor's frame: what a fixture of the map will say itself.
     pub points: Vec<(String, [f32; 3])>,
@@ -78,6 +81,7 @@ impl Default for Ask {
             words: Vec::new(),
             thing: String::new(),
             ink: 255,
+            given: None,
             points: Vec::new(),
             film: PathBuf::from("film"),
             step: 0.25,
@@ -104,6 +108,13 @@ impl Ask {
             "--scene-words" => self.words = v.split('|').map(str::to_string).collect(),
             "--scene-thing" => self.thing = v.to_string(),
             "--scene-ink" => self.ink = whole(v)? as u8,
+            "--scene-given" => {
+                let c: Vec<f32> = v.split(',').filter_map(|c| c.trim().parse().ok()).collect();
+                let [r, g, b] = c[..] else {
+                    return Err(format!("{flag} {v}: a colour is R,G,B"));
+                };
+                self.given = Some([r, g, b]);
+            }
             "--scene-points" => {
                 for point in v.split(';').filter(|p| !p.is_empty()) {
                     let (name, at) = point.split_once('=').unwrap_or((point, ""));
@@ -187,6 +198,30 @@ impl Doors {
         }
     }
 
+    /// What a zone hands the scene it starts at the fixture this one is about
+    /// (`gm-server/src/zone/fixtures.rs`, `scene_at`): the word (a chest's: the name of
+    /// the key it holds; a door's: the place beyond it), the model of that key, and the
+    /// key's colour. Nothing where the scene is about no fixture of the map.
+    fn handed(&self) -> (Option<String>, String, Option<[f32; 3]>) {
+        let placed = self.all.placed();
+        let Some(about) = self.about.and_then(|i| placed.get(i)) else {
+            return (None, String::new(), None);
+        };
+        let chest = self.kinds.get(about.kind).map(|k| k.is) == Some(FixtureIs::Chest);
+        // The door it is about: itself, or the one a chest's key is for.
+        let door = match chest {
+            true => about.opens.and_then(|d| placed.get(d)),
+            false => Some(about),
+        };
+        let key = door.and_then(|d| self.kinds.get(d.kind));
+        let word = door.map(|d| match chest {
+            true => gm_words::fixture::key(&d.key).to_string(),
+            false => gm_words::fixture::beyond(&d.key).to_string(),
+        });
+        let model = key.map(|k| k.key_model.clone()).unwrap_or_default();
+        (word, model, key.and_then(|k| k.key_ink))
+    }
+
     /// Drawn as they are `t` seconds into `row`.
     fn draw(&self, row: &SceneDef, t: f32, gpu: &Gpu, scenery: &mut crate::scenery::Scenery) {
         let (mut all, tick) = (self.all.clone(), |t: f32| (ZERO + t * 1000.0) as u32);
@@ -248,19 +283,27 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
     };
     let members = cast_of(set.bsp, row, &frame, (ask, marks));
     let staged = members.iter().filter(|m| m.seat.mark != NO_MARK).count();
+    let doors = Doors::of(set.bsp, &ask.pack, &frame);
+    let (word, model, colour) = doors.handed();
     let start = Start {
         id: 1,
         row: index as u16,
         set: marks,
         frame,
         cast: members.iter().map(|m| m.seat).collect(),
-        words: ask.words.clone(),
-        thing: ask.thing.clone(),
+        words: match ask.words.is_empty() {
+            true => word.into_iter().collect(),
+            false => ask.words.clone(),
+        },
+        thing: match ask.thing.is_empty() {
+            true => model,
+            false => ask.thing.clone(),
+        },
         ink: ask.ink,
+        given: ask.given.or(colour),
         ..Start::default()
     };
     let flames: Vec<Vec3> = set.bsp.flames().iter().map(|f| f.origin).collect();
-    let doors = Doors::of(set.bsp, &ask.pack, &frame);
     let about = doors.about.and_then(|i| doors.all.placed().get(i));
     let kind = about.and_then(|p| doors.kinds.get(p.kind));
     let point = |name: &str| {
