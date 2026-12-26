@@ -64,6 +64,9 @@ pub const REST_MS: u32 = 3000;
 /// for this long with no fight: from then on what the rest gives doubles every
 /// `REST_DOUBLE_MS`, until it is `REST_DEEPEST` times the rest's own.
 pub const REST_DEEP_MS: u32 = 5000;
+/// A fight between people (SKILLS.md 2.3) keeps a rest from deepening for this long after
+/// its last blow: five minutes.
+pub const PVP_REST_MS: u32 = 300_000;
 pub const REST_DOUBLE_MS: u32 = 5000;
 pub const REST_DEEPEST: f32 = 16.0;
 

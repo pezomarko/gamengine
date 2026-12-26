@@ -5557,6 +5557,72 @@ fn standing_brings_back_stamina_alone() {
     assert!((p.mover.stamina - 4.0 * p.sheet.derived.stamina_regen).abs() < 0.2);
 }
 
+/// SKILLS.md 2.3: a blow between two bodies that clients drive is a fight between people:
+/// for five minutes after it neither's rest deepens, however long they sit, and it is the
+/// rest's own all that time; then it deepens as any rest. A mind's blow is no such fight.
+#[test]
+fn a_fight_between_people_keeps_a_rest_from_deepening_for_five_minutes() {
+    let world = BoxWorld::floor();
+    let (here, there) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(56.0, 0.0, REST_Z));
+    let mut zone = zone_with(vec![(here, 0.0), (there, 180.0)]);
+    let build = phase2_build(&zone.content);
+    let a = zone.add_player_at(build.clone(), 1, here, 0.0);
+    let b = zone.add_player_at(build.clone(), 2, there, 180.0);
+    let (idle, turned) = (input(0.0, 0.0, 0), input(180.0, 0.0, 0));
+    let strike = input(0.0, 0.0, buttons::PRIMARY);
+    tick(&mut zone, &world, &[(a, strike), (b, turned)], 0);
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 64);
+    let full = zone.player(b).unwrap().max_health();
+    assert!(zone.player(b).unwrap().health < full, "the blow landed");
+    let fought = zone
+        .player(a)
+        .unwrap()
+        .pvp_at
+        .expect("the striker fought a person");
+    assert_eq!(zone.player(b).unwrap().pvp_at, Some(fought));
+    // Both sit down. Four minutes on, neither's rest has any depth.
+    let sits = buttons::SIT;
+    tick(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, 0.0, sits)), (b, input(180.0, 0.0, sits))],
+        0,
+    );
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 4 * 60 * 64);
+    for id in [a, b] {
+        let p = zone.player(id).unwrap();
+        assert!(p.mover.resting(p.last_input_tick, RATE.dt()), "{id} rests");
+        assert_eq!(p.rest_shared, 0.0, "{id}: no depth within five minutes");
+    }
+    // Past the fifth minute it deepens as any rest.
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 70 * 64);
+    for id in [a, b] {
+        let shared = zone.player(id).unwrap().rest_shared;
+        assert!((5.0..12.0).contains(&shared), "{id}: {shared}");
+    }
+    // A mind's blow is a fight, and no fight between people.
+    let c = zone.add_player_at(build, 2, Vec3::new(0.0, 56.0, REST_Z), 270.0);
+    zone.player_mut(c).unwrap().driver = Driver::Mind;
+    zone.player_mut(a).unwrap().pvp_at = None;
+    let bleed = crate::vocab::ApplyStatus {
+        status: Status::Bleed,
+        duration: RATE.ms_to_ticks(2000),
+        magnitude: 3.0,
+        max_stacks: 1,
+        stacking: crate::vocab::StackRule::Refresh,
+        target: crate::vocab::StatusTarget::Hit,
+        dispellable: true,
+    };
+    let before = zone.player(a).unwrap().health;
+    zone.apply_status(a, c, &bleed);
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 3 * 64);
+    assert!(
+        zone.player(a).unwrap().health < before,
+        "the mind's bleed bit"
+    );
+    assert_eq!(zone.player(a).unwrap().pvp_at, None);
+}
+
 /// SKILLS.md 2.2: on friendly ground a body on its feet has the rest's own rate, HP, ST and
 /// MP, walking too, and never deeper; not within three seconds of damage; and off that
 /// ground standing brings back stamina alone, as it did.
