@@ -169,6 +169,13 @@ gm_fog_color = "190 173 144"
 gm_ambience = "wind"
 gm_music = "none"                 # no piece of its own: the air alone (the client plays a zone's music by these keys, 2026-12-26)
 gm_danger = "danger-8 D2 A2 C2"   # the round of its fights
+# its row of G3's light.csv (2026-12-26): the sun's strength and colour, the dome, the least light
+_sunlight = 230
+_sunlight_color = "255 232 196"
+_sunlight2 = 76
+_sunlight2_color = "175 195 245"
+light = 18
+_minlight_color = "175 180 210"
 [air.city]
 gm_sky_zenith = "58 112 190"
 gm_sky_horizon = "232 200 160"
@@ -178,6 +185,14 @@ gm_fog_color = "196 172 142"
 gm_ambience = "murmur,wind"
 gm_music = "city"
 gm_danger = "danger-8 G2 D2 F2"
+gm_air_band = 256                 # metres: the air and the light change over 256 m across the wall (a zone that says none: 400)
+# its row of G3's light.csv (2026-12-26): the bake's own numbers
+_sunlight = 230
+_sunlight_color = "255 236 200"
+_sunlight2 = 80
+_sunlight2_color = "170 195 255"
+light = 18
+_minlight_color = "170 185 220"
 [air.bake]                        # one sun for both (and for the gate piece's light)
 _sunlight = 230
 _sunlight_mangle = "20 -38 0"     # from yaw 200, 38 degrees up

@@ -1163,7 +1163,10 @@ fn zones(
             .as_table()
             .map(|t| t.iter().map(|(k, v)| (k.clone(), text(v))).collect())
             .unwrap_or_default();
-        air.extend(bake.iter().cloned());
+        // The one sun's keys the zone's own air does not give (its row of light.csv gives the
+        // strength, colour, dome and least light: 2026-12-26).
+        let own: Vec<String> = air.iter().map(|(k, _)| k.clone()).collect();
+        air.extend(bake.iter().filter(|(k, _)| !own.contains(k)).cloned());
         out.push(Zone {
             key: key.to_string(),
             outline: inp.zone(id)?.iter().map(|&p| units(p)).collect(),

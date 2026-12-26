@@ -3521,3 +3521,11 @@ Cliffs 5,790) against W8 16's 63,825 (two more in the forest, one fewer in Lake 
 more on the downs: the reference's boxes and rounding); every zone within its 65,536. The
 country's build 11.2 s, 10,086,475 bytes (3.1 MB more), the pin 0x70a308c3189730df; `lake`
 0x0a9e95fb5d831991; `land check` green on both (the country in 23.5 s).
+
+**The pair's air** (2026-12-26, the orchestrator's inputs: the client blends each zone's own light
+across a line). The City's and Quarry Hills' `[air]` carry their rows of G3's `light.csv` (the
+sun's strength and colour, the dome, the least light; Quarry Hills' had still the bake's), and
+the City's says `gm_air_band = 256` (metres over which the air and the light change across its
+wall; a zone that says none has 400). A zone's own keys win over the one sun's: the bake's are
+added only where the zone's air has none. Pins: the pair 0xb8910b0dc05a5d92, the first build
+0x82d2a512ae58c2f2, `lake` 0xa0879e54529d86a2, `country` 0x6922f6dcc265b09b.
