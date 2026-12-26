@@ -22,7 +22,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
-MINUTES=180; BODY=soldier; MODE=(); PORT=$((20000 + RANDOM % 19000)); OUT=""; RESTOCK=0
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
+MINUTES=180; BODY=soldier; MODE=(); PORT=""; OUT=""; RESTOCK=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --minutes) MINUTES="${2:?--minutes needs a number}"; shift ;;
@@ -35,6 +37,7 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+[[ -n "$PORT" ]] || draw_ports PORT 4
 : "${GM_TEST_DATABASE_URL:?needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
 BIN="${BIN:-target/release}"
 RECRUITS=ironclad,mender,frostweaver

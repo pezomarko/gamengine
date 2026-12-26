@@ -388,6 +388,14 @@ with the line near its top it was 300 readings of 300, 7 and 16 of 300 with it f
 Write `grep -q LINE < <(log)`; `scripts/check-scripts.sh` (the fast lane's lint job) names whoever
 does not.
 
+**A script asks before it takes a port (2026-12-26).** Whatever listens takes its ports with
+`draw_ports NAME [N]` of `scripts/ports.sh`: the first of N in a row between 20000 and 32000
+which `ss -Hltun` does not name and the run has not drawn already. Until then every gate took
+`20000 + RANDOM % 20000` and asked nobody: 36 of 100 draws fell at 32768 and above, where the
+system lends ports to outgoing connections, and a gate ended with "Address already in use".
+`check-scripts.sh` names a script that draws one by chance; its self-test draws 200 times among
+twelve ports of which another program holds four.
+
 ## Avatar models and the town (Phase 6)
 
 `docs/MODELS.md` is the contract. A creator's loop needs no hub:
@@ -750,7 +758,7 @@ scripts/check-swarm.sh                # 200 bots on one zone over real UDP: tick
 scripts/check-avatars.sh --gate-fps   # 100 distinct avatars in the town: fps, RSS, the cache cap (MODELS.md 11)
 scripts/check-avatars.sh --software   # what CI runs: 48 avatars, 16 MiB cap, software Vulkan
 scripts/check-avatars.sh --online     # hub + town zone + 100 bots wearing uploads + the client (needs a database and a display)
-scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once (COMPANIONS.md 14)
+scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once, and whether they ever opened the Gate's chest (COMPANIONS.md 14)
 scripts/check-journey.sh              # new characters played by bots from creation to the arena's door, step by step (START.md 5; needs a database it may wipe, and psql)
 scripts/check-dungeon.sh --online     # the same through the hub with hired avatars, loot, the trial and a gated zone (needs a database)
 scripts/check-anticheat.sh            # aim statistics on known traces; a recorded arena: programs flagged, hands not; the replay reads back
@@ -773,6 +781,7 @@ scripts/check-sound.sh                # the patches, the mixer and the cues as t
 scripts/check-look.sh                 # the content checked and the committed bundle reproduced byte for byte, props and icons as tests, the armed crowd's draw cost (--gate-fps: on the real GPU)
 scripts/check-look.sh --desktop       # also the windowed client: the inventory as a grid, the sword dragged onto its slot and worn, the tooltip, the hotbar read from --report (needs a database)
 scripts/check-look.sh --browser       # the same in the WebGPU build, and its wasm against the cap
+scripts/check-scenes.sh               # every scene filmed on the bench with one, two and five players, and the marks against the walls (SCENES.md 7; needs Pillow, no display and no database)
 scripts/check-sound.sh --browser      # also both browser builds: the audio context running after a click, cues started, the same patch bytes as native (--software: no GPU)
 ```
 
@@ -971,6 +980,15 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - A zone lets nobody back whose fight there is not over ("the fight you left here is not
   over"): a part that quits in a fight is followed by `NN sleep 8` in `journey.conf`
   before the same zone is entered again.
+- The zone picks an arrival's place (the Threshold has nine, in three rows): the walk away
+  from it is a `go to` something of the map, never a key held so long. `go to` goes round
+  nothing: what stands on the line ends it (a dummy on the way to the rack), and a part then
+  begins with a `before` in `journey.conf`. (2026-12-26: 6 runs of 10 and 10 of 10 failed so.)
+- In third person `look at` turns the body's line onto the target and the cross stands 24
+  units to its right: an arrow goes to what the cross is on, and passes a dummy by when that
+  is close behind it. Shoot one with open ground behind.
+- A fight ends when `wait stance "NAME" dead 90` says so, and the player strikes until then:
+  a squad whose leader only stands on his guard may not end it.
 - An FPS build's hands take only what shoots, the arena asks for the rite, the dungeon's
   Gate attacks on sight: a journey meets the game's rules as a player does.
 

@@ -57,17 +57,19 @@ wait frames 3
 shot 34h-bow-in-hand
 
 step a dummy is shot with it
-go to "Training Dummy" 220
+# (One of the row to the left, with the whole Yard behind it. The nearest from beside the rack
+# is the range's, behind a fence and with a straw target at its back: the shoulder's cross
+# stands 24 units to the right of the body, `look at` puts it beside the dummy, and the arrow
+# flies to what the cross is on. The nearer that is, the further beside: two runs in four.)
+hold S 0.4
+hold A 1
 look at "Training Dummy"
 @rpg look at "Training Dummy" 20
 @rpg key Tab
 @rpg hold 1 0.2
 @action hold Mouse1 0.5
 @fps hold Mouse1 0.5
-@action expect #hud.target says "Training Dummy"
-@rpg expect #hud.target says "Training Dummy"
-# (In First Person an arrow from here may end in the rack's own post.)
-@fps sleep 1
+expect #hud.target says "Training Dummy"
 wait frames 2
 shot 34i-dummy-shot
 

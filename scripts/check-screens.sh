@@ -32,6 +32,8 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -104,7 +106,7 @@ show() { echo "--- the end of $(basename "$1"):"; plain "$1" 2>/dev/null | tail 
 started() { # pid, name, log
   if ! kill -0 "$1" 2>/dev/null; then show "$3"; echo "FAIL: $2 did not start"; exit 1; fi
 }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 6 # the hub, the town and the arena, each with its page
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
   --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
@@ -454,7 +456,7 @@ browser() {
     || { tail -30 target/web-build.log; fail "the web build"; return; }
   # The page as it was built, served from a directory of this run's own with this run's
   # config.json: the build's directory is left as it is.
-  local http=$((20000 + RANDOM % 20000)) hub_url hub_hash
+  local http hub_url hub_hash; draw_ports http
   mkdir -p "$tmp/web"; rm -f "$tmp/web"/*
   ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "$tmp/web/config.json"
   hub_url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$tmp/hub-web.json")"
