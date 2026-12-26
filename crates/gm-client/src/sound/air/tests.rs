@@ -2,6 +2,8 @@
 //! composer's model reckons it, the things and their one-shots that yield, nothing allocated
 //! in the callback, and what a block costs with the air.
 
+use std::sync::Arc;
+
 use super::*;
 use crate::sound::mixer::{Command, Mixer, Queue, hold_all};
 use crate::sound::synth::{Cue, render_all};
@@ -151,7 +153,9 @@ fn tolds(air: &Air) -> Vec<Told> {
 }
 
 /// AIR.md 9.2 and 9.3: the bed of today's town map (`murmur,wind`, each whole), of a crossing
-/// halfway between a valley and a wood, and of the dungeon, voice by voice, as the model.
+/// halfway between a valley and a wood, and of the dungeon, voice by voice, as the model: what
+/// the frame wants of each voice is the model's, and what the voice was last told is that as
+/// near as the telling's rule holds it (a hair, or a word younger than `TELL_SECS`).
 #[test]
 fn the_bed_is_the_composer_s_model_of_it() {
     for (said, here) in [
@@ -182,11 +186,18 @@ fn the_bed_is_the_composer_s_model_of_it() {
                         .iter()
                         .position(|h| *h == Some(Key::Bed(row as u8, v as u8)))
                         .expect("a held voice");
+                    let key = Key::Bed(row as u8, v as u8);
+                    let (_, wanted) = air.wants.iter().find(|(k, _)| *k == key).expect("wanted");
+                    assert_eq!(wanted.patch, Some(bed.patch));
+                    assert!((f64::from(wanted.left) - gain * f64::from(*l)).abs() < 1e-6);
+                    assert!((f64::from(wanted.right) - gain * f64::from(*r)).abs() < 1e-6);
+                    assert!((f64::from(wanted.pitch) - pitch * f64::from(*f)).abs() < 1e-5);
                     let got = told[s].expect("told");
                     assert_eq!(got.patch, Some(bed.patch));
-                    assert!((f64::from(got.left) - gain * f64::from(*l)).abs() < 1e-6);
-                    assert!((f64::from(got.right) - gain * f64::from(*r)).abs() < 1e-6);
-                    assert!((f64::from(got.pitch) - pitch * f64::from(*f)).abs() < 1e-5);
+                    assert!(
+                        !differs(&got, wanted) || air.clock - air.told_at[s] < TELL_SECS,
+                        "{said}: told {got:?}, wanted {wanted:?}"
+                    );
                     assert_eq!(got.phase, *ph);
                     voices += 1;
                 }
@@ -502,5 +513,278 @@ fn a_place_s_box_comes_in_over_its_depth() {
         rows.contains(&Key::Bed(0, 0))
             && rows.contains(&Key::Bed(3, 0))
             && rows.contains(&Key::Bed(1, 2))
+    );
+}
+
+/// SOUND.md 3.3 (since 2026-12-26, review RV3): a voice that holds its loop is told again only
+/// when a value moved by more than a hair, and no sooner than `TELL_SECS` after its last word,
+/// however many frames a second there are; its first word and its word to go out are said at
+/// once. The town's bed under the gust at 250 frames a second, the listener turning.
+#[test]
+fn a_held_voice_is_told_by_the_hair_and_no_sooner_than_twenty_milliseconds() {
+    let mut air = Air::new(false);
+    air.named("murmur,wind");
+    let (fps, secs) = (250.0_f32, 4.0_f32);
+    let mut words = [0u32; SLOTS];
+    let mut last = [f64::NEG_INFINITY; SLOTS];
+    for frame in 0..(fps * secs) as u32 {
+        let l = Listener {
+            pos: Vec3::ZERO,
+            yaw: frame as f32 / fps * std::f32::consts::FRAC_PI_2,
+        };
+        air.frame(1.0 / fps, l, 32);
+        if frame == 0 {
+            let held = air.holds.iter().filter(|h| h.is_some()).count();
+            assert!(
+                held > 0 && tolds(&air).len() == held,
+                "a first word a voice"
+            );
+        }
+        for t in tolds(&air) {
+            let s = usize::from(t.slot);
+            words[s] += 1;
+            assert!(
+                air.clock - last[s] >= TELL_SECS,
+                "voice {s} told again after {:.4} s",
+                air.clock - last[s]
+            );
+            last[s] = air.clock;
+        }
+        // What each voice was told is what is wanted of it, by the rule.
+        for (key, wanted) in &air.wants {
+            let s = air.holds.iter().position(|h| h == &Some(*key)).unwrap();
+            let got = air.told[s].expect("told");
+            assert!(!differs(&got, wanted) || air.clock - air.told_at[s] < TELL_SECS);
+        }
+    }
+    let most = (f64::from(secs) / TELL_SECS) as u32 + 1;
+    assert!(words.iter().all(|w| *w <= most), "{words:?}");
+    // The gust moves the bed: it is told on, not once and never again.
+    assert!(words.iter().any(|w| *w > 10), "{words:?}");
+    // A place with no air: every voice is told to go out in that frame.
+    let held = air.holds.iter().filter(|h| h.is_some()).count();
+    air.named("none");
+    air.frame(1.0 / fps, HERE, 32);
+    let out = tolds(&air);
+    assert_eq!(out.len(), held);
+    assert!(out.iter().all(|t| t.patch.is_none()));
+}
+
+/// What a run of frames against a device's callbacks came to.
+#[derive(Debug)]
+struct Ran {
+    /// Commands a frame the air sent, the mean.
+    a_frame: f64,
+    /// The most commands waiting when a callback came.
+    most_waiting: usize,
+    /// The markers (a cue a second): sent, lost from the queue's front, and the longest one
+    /// waited from its frame to the callback that took it, milliseconds.
+    sent: u32,
+    lost: u32,
+    worst_ms: f64,
+    /// Every command the queue dropped.
+    dropped: u64,
+}
+
+/// Frames at `fps` tell the air through the real queue for `secs` seconds (the listener
+/// turning a quarter turn a second, as a person looks about), and a cue a second as a marker;
+/// a device takes the queue every `period` frames at `rate` Hz (`Mixer::render`, as
+/// `device::render_into` does: once a callback). The air's own one-shots are left out (they
+/// would only add to it).
+fn run(air: &mut Air, at: Vec3, fps: f64, (rate, period): (u32, usize), secs: f64) -> Ran {
+    let patches = Arc::new(hold_all(&render_all()));
+    let mut m = Mixer::new(patches, rate);
+    let q = Queue::default();
+    let mut out = vec![0.0_f32; 2 * period];
+    let (frame_dt, block_dt) = (1.0 / fps, period as f64 / f64::from(rate));
+    let (mut t_frame, mut t_block) = (0.0_f64, 0.0_f64);
+    // The queue as a line of numbered commands: `head` is the number of the next to leave.
+    let (mut sent_all, mut head, mut dropped) = (0u64, 0u64, 0u64);
+    let mut markers: Vec<(u64, f64)> = Vec::new();
+    let (mut sent, mut lost, mut worst_ms) = (0u32, 0u32, 0.0_f64);
+    let (mut frames, mut air_cmds, mut most_waiting) = (0u64, 0u64, 0usize);
+    let mut next_marker = 1.0;
+    let send = |c: Command, sent_all: &mut u64, head: &mut u64, dropped: &mut u64| {
+        let before = q.waiting();
+        q.send(c);
+        if q.waiting() == before {
+            // (Full: the oldest went to make room.)
+            *head += 1;
+            *dropped += 1;
+        }
+        *sent_all += 1;
+        *sent_all - 1
+    };
+    // (Five more seconds of callbacks after the last frame: what waits is taken.)
+    while t_block < secs + 5.0 {
+        if t_frame <= t_block && t_frame < secs {
+            let l = Listener {
+                pos: at,
+                yaw: (t_frame * std::f64::consts::FRAC_PI_2) as f32,
+            };
+            air.frame(frame_dt as f32, l, 32);
+            for i in 0..air.out.len() {
+                let c = air.out[i];
+                if matches!(c, Command::Air(_)) {
+                    send(c, &mut sent_all, &mut head, &mut dropped);
+                    air_cmds += 1;
+                }
+            }
+            air.out.clear();
+            air.log.clear();
+            if t_frame >= next_marker {
+                next_marker += 1.0;
+                let n = send(
+                    Command::Cue {
+                        cue: Cue::Blip,
+                        left: 0.0,
+                        right: 0.0,
+                        pitch: 1.0,
+                        id: 0,
+                    },
+                    &mut sent_all,
+                    &mut head,
+                    &mut dropped,
+                );
+                markers.push((n, t_frame));
+                sent += 1;
+            }
+            frames += 1;
+            t_frame += frame_dt;
+            continue;
+        }
+        let before = q.waiting();
+        most_waiting = most_waiting.max(before);
+        m.render(&q, &mut out);
+        let taken = (before - q.waiting()) as u64;
+        // The markers that left the line: dropped (their number under `head` already), or
+        // taken by this callback.
+        markers.retain(|&(n, at)| {
+            if n < head {
+                lost += 1;
+                false
+            } else if n < head + taken {
+                worst_ms = worst_ms.max((t_block - at) * 1000.0);
+                false
+            } else {
+                true
+            }
+        });
+        head += taken;
+        t_block += block_dt;
+    }
+    lost += markers.len() as u32;
+    Ran {
+        a_frame: air_cmds as f64 / frames as f64,
+        most_waiting,
+        sent,
+        lost,
+        worst_ms,
+        dropped,
+    }
+}
+
+/// The built town's air, heard from beside its first fire (where a person stands to warm
+/// their hands): what the first owner's players hear today.
+fn town() -> (Air, Vec3) {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/maps/built/town.bsp"
+    );
+    let bsp = gm_bsp::Bsp::load(std::path::Path::new(path)).expect("the built town");
+    let mut air = Air::new(false);
+    air.by_name("town");
+    air.place_map(&bsp);
+    let fire = bsp
+        .flames()
+        .iter()
+        .find(|f| f.size >= FIRE_SIZE)
+        .map_or(Vec3::ZERO, |f| f.origin + Vec3::new(48.0, 0.0, 0.0));
+    (air, fire)
+}
+
+/// A place of the country to come: the kind of air with the most bed voices, and four fires
+/// about the listener (a camp).
+fn camp() -> (Air, Vec3, &'static str) {
+    let voices = |k: &table::Kind| -> usize {
+        k.beds
+            .iter()
+            .zip(&BED)
+            .filter(|(b, _)| b.is_some())
+            .map(|(_, bed)| bed.voices.len())
+            .sum()
+    };
+    let richest = KIND.iter().max_by_key(|k| voices(k)).expect("kinds");
+    let mut air = Air::new(false);
+    air.named(richest.name);
+    let fires: Vec<Vec3> = (0..4)
+        .map(|i| Vec3::new(100.0 + 60.0 * i as f32, 80.0 * (i as f32 - 1.5), 0.0))
+        .collect();
+    air.place(&fires, &[], Vec::new());
+    (air, Vec3::ZERO, richest.name)
+}
+
+/// SOUND.md 4: "the frame thread never waits for the device, and the device never waits for
+/// the frame" (the reviewer's test of review RV3, 2026-12-26, which failed before the two
+/// cures: the callback took at most 64 commands a block, and the air told every bed voice
+/// again every frame, so at the client's default 250 frames a second the queue never emptied
+/// on a device with a long block: every cue was heard late by the time the full queue stood
+/// for, and what the queue dropped from its front was lost for good, a `Stop`, a `Quiet`, the
+/// mute's `Master`, the music's orders, an air voice's word to go out). On every device the
+/// client opens, at every frame rate: a cue waits no longer than two of the device's blocks
+/// and a frame, and nothing is dropped. Printed: the table of what waits and how long.
+#[test]
+fn the_air_s_words_never_outrun_the_device_s_callback() {
+    println!(
+        "place\tfps\tdevice\tair cmds/frame\tmost waiting\tmarkers lost\tworst wait ms\tdropped"
+    );
+    let devices: [(&str, (u32, usize)); 5] = [
+        ("48k/512", (48_000, 512)),
+        ("44.1k/1024", (44_100, 1_024)),
+        ("48k/2048", (48_000, 2_048)),
+        ("16k/512 (a headset in call mode)", (16_000, 512)),
+        ("48k/4096", (48_000, 4_096)),
+    ];
+    let mut table = Vec::new();
+    for fps in [60.0, 144.0, 250.0] {
+        for (name, device) in devices {
+            let (mut air, at) = town();
+            let r = run(&mut air, at, fps, device, 20.0);
+            println!(
+                "town\t{fps}\t{name}\t{:.1}\t{}\t{}/{}\t{:.0}\t{}",
+                r.a_frame, r.most_waiting, r.lost, r.sent, r.worst_ms, r.dropped
+            );
+            table.push(("town", fps, name, r));
+            let (mut air, at, kind) = camp();
+            let r = run(&mut air, at, fps, device, 20.0);
+            println!(
+                "camp ({kind})\t{fps}\t{name}\t{:.1}\t{}\t{}/{}\t{:.0}\t{}",
+                r.a_frame, r.most_waiting, r.lost, r.sent, r.worst_ms, r.dropped
+            );
+            table.push(("camp", fps, name, r));
+        }
+    }
+    let mut wrong = Vec::new();
+    for (place, fps, name, r) in &table {
+        let (rate, period) = devices.iter().find(|d| d.0 == *name).expect("device").1;
+        let allowed = 2.0 * period as f64 / f64::from(rate) * 1000.0 + 1000.0 / fps + 1.0;
+        if r.lost > 0 || r.dropped > 0 || r.worst_ms > allowed {
+            wrong.push(format!(
+                "{place} at {fps} fps on {name}: {} of {} markers lost, {} commands dropped, a cue waited {:.0} ms (two blocks and a frame: {allowed:.0} ms)",
+                r.lost, r.sent, r.dropped, r.worst_ms
+            ));
+        }
+        // The air's own part of the cure: no more words a second than its voices' fifty each.
+        let a_second = r.a_frame * fps;
+        if a_second > SLOTS as f64 / TELL_SECS {
+            wrong.push(format!(
+                "{place} at {fps} fps on {name}: the air said {a_second:.0} words a second"
+            ));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "the queue falls behind:\n{}",
+        wrong.join("\n")
     );
 }

@@ -224,6 +224,28 @@ pub struct Room {
     pub max: Vec3,
 }
 
+/// A voice that holds its loop is told again only when a gain or its pitch has moved by more
+/// than a hair from what it was last told, and no sooner than `TELL_SECS` after that word
+/// (SOUND.md 3.3, since 2026-12-26, review RV3): the gust moves every bed voice a little every
+/// frame, and a word a voice a frame outran the device's callback. The line a voice moves
+/// along is `RAMP_SECS` long, five of these.
+pub const TELL_SECS: f64 = 0.02;
+/// The hair: a thousandth of the value (0.009 dB of a gain, 1.7 cents of a pitch).
+pub const HAIR: f32 = 0.001;
+
+/// Whether a value moved by more than a hair (to nothing or from nothing is always more).
+pub(super) fn moved(was: f32, is: f32) -> bool {
+    (was - is).abs() > HAIR * was.abs().max(is.abs())
+}
+
+/// Whether a voice's word differs from its last by more than a hair, or in its loop.
+fn differs(was: &Told, is: &Told) -> bool {
+    was.patch != is.patch
+        || moved(was.pitch, is.pitch)
+        || moved(was.left, is.left)
+        || moved(was.right, is.right)
+}
+
 /// The air as the frame knows it: the place, the gust's clock, which air voice holds what and
 /// what each was told.
 pub struct Air {
@@ -237,6 +259,8 @@ pub struct Air {
     clock: f64,
     holds: [Option<Key>; SLOTS],
     told: [Option<Told>; SLOTS],
+    /// When each voice was last told (the clock's seconds).
+    told_at: [f64; SLOTS],
     /// A voice let go is taken again only once it has gone quiet.
     free_at: [f64; SLOTS],
     /// The thing voices begun (each begins its loop further on).
@@ -260,6 +284,7 @@ impl Air {
             clock: 0.0,
             holds: [None; SLOTS],
             told: [None; SLOTS],
+            told_at: [0.0; SLOTS],
             free_at: [0.0; SLOTS],
             begun: 0,
             seed: 0x2545_f491,
@@ -515,6 +540,8 @@ impl Air {
 
     /// Which voice holds what (AIR.md 9.4): a voice no longer wanted goes out over its line and
     /// is taken again only once quiet; a want keeps its voice, or takes a free one, or waits.
+    /// A voice's first word and its word to go out are said at once; a voice that holds its
+    /// loop is told again by `TELL_SECS` and the hair.
     fn assign(&mut self) {
         for s in 0..SLOTS {
             let Some(k) = self.holds[s] else { continue };
@@ -548,12 +575,19 @@ impl Air {
                 }
             };
             // (A held voice keeps the phase it began at: it is read only when a patch is new.)
-            if let Some(old) = self.told[s] {
-                t.phase = old.phase;
-            }
             t.slot = s as u8;
-            if self.told[s] != Some(t) {
+            let tell = match self.told[s] {
+                // Its first word, or another loop: at once.
+                None => true,
+                Some(old) if old.patch != t.patch => true,
+                Some(old) => {
+                    t.phase = old.phase;
+                    differs(&old, &t) && self.clock - self.told_at[s] >= TELL_SECS
+                }
+            };
+            if tell {
                 self.told[s] = Some(t);
+                self.told_at[s] = self.clock;
                 self.out.push(Command::Air(t));
             }
         }

@@ -12,7 +12,7 @@ use web_sys::{
 
 use gm_model::sound::air::{RAMP_SECS, SLOTS};
 
-use super::air::Told;
+use super::air::{HAIR, Told, moved};
 use super::synth::Cue;
 use super::web::{buffer_rate, move_param};
 
@@ -25,6 +25,8 @@ struct Nodes {
     source: AudioBufferSourceNode,
     gain: GainNode,
     panner: StereoPannerNode,
+    /// What its gain, its pan and its rate were last moved toward.
+    aim: [f32; 3],
 }
 
 impl Nodes {
@@ -107,11 +109,22 @@ impl Voices {
         let (gain, pan) = gain_pan(t.left.max(0.0), t.right.max(0.0));
         match t.patch {
             Some(patch) if self.nodes[slot].as_ref().is_some_and(|n| n.patch == patch) => {
-                let n = self.nodes[slot].as_ref().expect("its nodes");
+                let n = self.nodes[slot].as_mut().expect("its nodes");
                 let rate = t.pitch.clamp(0.25, 4.0) * buffer_rate(patch).1;
-                move_param(&n.gain.gain(), now, gain, ramp);
-                move_param(&n.panner.pan(), now, pan, ramp);
-                move_param(&n.source.playback_rate(), now, rate, ramp);
+                // Only what moved by more than a hair is moved (since 2026-12-26, review RV3:
+                // three calls a parameter, nine a word): one left alone goes on along its line.
+                if moved(n.aim[0], gain) {
+                    move_param(&n.gain.gain(), now, gain, ramp);
+                    n.aim[0] = gain;
+                }
+                if (n.aim[1] - pan).abs() > HAIR {
+                    move_param(&n.panner.pan(), now, pan, ramp);
+                    n.aim[1] = pan;
+                }
+                if moved(n.aim[2], rate) {
+                    move_param(&n.source.playback_rate(), now, rate, ramp);
+                    n.aim[2] = rate;
+                }
             }
             Some(patch) => {
                 if let Some(old) = self.nodes[slot].take() {
@@ -141,9 +154,8 @@ impl Voices {
         let source = context.create_buffer_source().ok()?;
         source.set_buffer(Some(buffer));
         source.set_loop(true);
-        source
-            .playback_rate()
-            .set_value(t.pitch.clamp(0.25, 4.0) * buffer_rate(patch).1);
+        let rate = t.pitch.clamp(0.25, 4.0) * buffer_rate(patch).1;
+        source.playback_rate().set_value(rate);
         let node = context.create_gain().ok()?;
         node.gain().set_value(0.0);
         let panner = context.create_stereo_panner().ok()?;
@@ -160,6 +172,7 @@ impl Voices {
             source,
             gain: node,
             panner,
+            aim: [gain, pan, rate],
         })
     }
 }

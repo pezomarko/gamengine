@@ -75,6 +75,10 @@ pub enum Command {
     Music(super::music::Order),
 }
 
+/// The most commands the queue holds, and how many the renderer takes at a time.
+const QUEUE_MOST: usize = 1024;
+const TAKEN: usize = 64;
+
 /// The queue between the frame thread and the renderer.
 #[derive(Clone, Default)]
 pub struct Queue(Arc<Mutex<VecDeque<Command>>>);
@@ -86,34 +90,49 @@ impl Queue {
         if let Ok(mut q) = self.0.lock() {
             // A renderer that never comes (no device) must not let the queue grow for
             // ever: what nobody takes is dropped from the front.
-            if q.len() >= 1024 {
+            if q.len() >= QUEUE_MOST {
                 q.pop_front();
             }
             q.push_back(c);
         }
     }
 
-    /// The renderer's side: whatever is there now (up to a block's worth), or nothing if
-    /// the frame thread holds the lock at this instant (the commands wait one block). The
-    /// lock is let go of before anything is rendered.
+    /// The commands waiting now: what the frame thread sent and no block took.
+    #[cfg(test)]
+    pub fn waiting(&self) -> usize {
+        self.0.lock().map_or(0, |q| q.len())
+    }
+
+    /// The renderer's side: everything that waits now, sixty-four at a time into a fixed
+    /// array until none waits (at most the queue's 1,024 a block; since 2026-12-26, review
+    /// RV3: one sixty-four a block fell behind the air's words on a device with a long block,
+    /// and what the full queue then dropped was lost for good), or nothing if the frame thread
+    /// holds the lock at this instant (the commands wait one block). The lock is let go of
+    /// between the sixty-fours and before anything is rendered: the frame thread never waits
+    /// long.
     fn take_into(&self, mixer: &mut Mixer) {
-        let mut taken: [Option<Command>; 64] = [None; 64];
-        let mut n = 0;
-        match self.0.try_lock() {
-            Ok(mut q) => {
-                while n < taken.len()
-                    && let Some(c) = q.pop_front()
-                {
-                    taken[n] = Some(c);
-                    n += 1;
+        for _ in 0..QUEUE_MOST / TAKEN {
+            let mut taken: [Option<Command>; TAKEN] = [None; TAKEN];
+            let mut n = 0;
+            match self.0.try_lock() {
+                Ok(mut q) => {
+                    while n < taken.len()
+                        && let Some(c) = q.pop_front()
+                    {
+                        taken[n] = Some(c);
+                        n += 1;
+                    }
                 }
+                // (A sender that panicked holding the lock: the queue is dead; the mixer
+                // plays what it has.)
+                Err(_) => return,
             }
-            // (A sender that panicked holding the lock: the queue is dead; the mixer
-            // plays what it has.)
-            Err(_) => return,
-        }
-        for c in taken.iter().take(n).flatten() {
-            mixer.apply(*c);
+            for c in taken.iter().take(n).flatten() {
+                mixer.apply(*c);
+            }
+            if n < taken.len() {
+                return;
+            }
         }
     }
 }

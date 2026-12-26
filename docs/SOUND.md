@@ -682,7 +682,13 @@ scales what it measured to 512 frames. It renders from:
   later (a step a sample), a later word starting a new line from where it is; told nothing,
   its gains go to nothing and it is empty. It reads its loop as the voices read patches: a step
   of its patch's rate over the device's times its pitch (0.25 to 4), the straight line between
-  two neighbours, the last joined to the first. The frame tells a voice only what changed.
+  two neighbours, the last joined to the first. The frame tells a voice only what changed:
+  its first word and its word to go out at once; a voice that holds its loop only when a gain
+  or its pitch has moved by more than a thousandth of itself, and no sooner than 20 ms after
+  its last word (`TELL_SECS`, `HAIR` in `air.rs`; since 2026-12-26, review RV3). Until then
+  every bed voice was told every frame (the gust moves each a little, and the floats were
+  compared for equality): 7 words a frame in the town beside a fire, 1.0 now at 250 frames a
+  second, at most fifty a voice a second at any frame rate.
   The air is summed with the music and the cues before the one master and the one soft clip
   (7's ceiling holds for all of it; a change of the master is ramped while an air voice or
   the music sounds, as while a cue does: 2026-12-26).
@@ -694,9 +700,15 @@ scales what it measured to 512 frames. It renders from:
   nothing over 8 ms, a step an output sample, and ends it (a voice never stopped is mixed as
   before, to the bit); a stop of a name no voice has touches nothing (a test holds both).
 - **Commands** (`Cue`, `Stop`, `Air`, `AirCue`, `Master`, `Quiet`, `Music`) travel from the frame thread in a
-  `Mutex<VecDeque>` the callback takes with `try_lock` into a fixed array of 64: if the
+  `Mutex<VecDeque>` the callback takes with `try_lock` into a fixed array of 64, again until
+  none waits (at most the queue's 1,024 a block, the lock let go of between): if the
   frame thread holds the lock at that instant, the commands wait one block (never the
-  callback). A queue nobody drains (no device) drops its oldest past 1,024. The callback
+  callback). A queue nobody drains (no device) drops its oldest past 1,024. (Until
+  2026-12-26 the callback took one 64 a block: review RV3 measured, with the air's words at
+  250 frames a second on a device block of 2,048 frames at 48 kHz, a cue up to 585 ms late,
+  3 of 19 lost and 4,041 commands dropped in 20 s; with both cures a cue waits about a block
+  at most on every device tried, up to 4,096 frames, and nothing is dropped: the test
+  `the_air_s_words_never_outrun_the_device_s_callback`.) The callback
   allocates nothing: a test renders ten thousand blocks under an allocator that panics on
   an allocation (`assert_no_alloc`, a dev-dependency).
 - **The music** (MUSIC.md 15, since 2026-12-25): its own 32 voices and gain, a player the mixer
@@ -737,7 +749,8 @@ voice** (since 2026-12-25, in place of v1's two looping sources; `air_web.rs`) i
 that loops, into a gain, into a panner, into the master: the pair of ears it is told is one
 gain, `hypot(left, right)`, and one pan, `(4 / pi) atan2(right, left) - 1` (exact for one
 voice), each moved over the native voice's 0.1 s line with `move_param`, the pitch its
-`playbackRate` ramped the same way, its phase the offset it is started at; a voice told
+`playbackRate` ramped the same way (of the three only what moved by more than a hair since
+it was last moved: since 2026-12-26), its phase the offset it is started at; a voice told
 another loop lets its nodes go out over the line and makes new ones; told before the graph
 exists, a voice plays when it is made. The voices given out are the frame's, as natively;
 nothing of the mixer of 4 is compiled into the browser build. The music (since 2026-12-25,
