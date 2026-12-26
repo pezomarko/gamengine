@@ -1800,7 +1800,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2192,6 +2192,46 @@ stand over only at a third of its size), the quarry's shelter, the footbridge, t
 and the Gateway's posts, and every wall. The table's rows are meant as places' props
 (`gm_prop`), drawn to a prop's reach (LOOK.md 16.3); as a land's instances, the trees' path, a
 building would end at seven of its heights, having no far crown.
+
+### 14.6g The monastery whole: the last buildings that were boxes (2026-12-26, G4)
+
+Five of the valley's buildings still stood as boxes after 14.6f: the guest hall, the
+infirmary, the monastery's barn, the quarry's shelter and the footbridge; and from inside the
+precinct the bell tower (W10 5.9's eleven boxes east of the church) read as a white shaft. They are models now, made
+and placed as 14.6f's (their rows in the same table of the land's, kept outside the
+repository: the box stays the collider, painted unseen, the model is drawn), in the
+monastery's family of the porter's lodge: pale plaster, field stone, slate. **The two halls
+stand on a slope the box does not show**: the court is a level area 2.2 m over the guest
+hall's floor at its west gable (1.1 m over the infirmary's), and the ground falls 3.8 m
+(2.2 m) to their east ends, as the client's land stands a body on it (probed round each
+footprint). So each hall's door from the court is in its west gable at the court's level,
+its second door where the ground meets its floor, its lower windows only where the ground is
+under them, and its plinth reaches under the lowest ground of its footprint (2.6 and 1.7 m).
+At 40 m they are stored at a third (a model reaches at most 256 units from its origin) and
+placed at 3; their atlas of 512 covers about five times a cottage's surface (a texel twice
+as wide), so they are softer close by.
+
+| Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
+|---|---|---|---|---|
+| `guest_hall` | the guest hall (40 by 14 m) | a storey of field stone (an undercroft where the ground falls) under a string course, a storey of pale plaster, slate, three chimneys; its door from the court in the west gable at the court's level under a small roof, a door to the yard, a cellar door in the east gable | 2,170, 512 | 152,756 / 140,690 |
+| `infirmary` | the infirmary (40 by 14 m) | pale plaster on a course of field stone, buttresses of field stone between tall lower windows, slate, two chimneys; doors to the court (its west gable, at the court's level) and to the yard it shares with the guest hall (placed half round from its box); a tall window and a stone cross at its east end | 2,382, 512 | 160,405 / 150,175 |
+| `monastery_barn` | the monastery's barn (36 by 12 m) | dark boards and battens on field stone under thatch, eaves 7 m; two threshing floors, each with great doors to the court (placed half round from its box) and a smaller pair opposite, hay doors in the gables, slits for air; at a third | 2,954, 512 | 157,893 / 141,018 |
+| `quarry_shelter` | the Old Quarry's shelter (6 by 4 m) | a hut of dark boards and battens on field stone under thatch, its door to the pit, barred openings (at its own size) | 700, 256 | 45,423 / 41,860 |
+| `footbridge` | the footbridge's deck and rails, by the east gate | timber: planks across the deck at its walked top, a beam under each side, posts every 2 m with a handrail and a middle rail, two trestles with braces, sills of field stone in the banks; its origin the deck's middle 3 m under its top; at half | 440, 512 | 122,343 / 98,004 |
+| `bell_tower` | the bell tower's eleven boxes: its shaft, its belfry's eight piers, the beam and the spire | pale dressed stone on a plinth, string courses, slits, a door to the church; a belfry of corner and middle piers, two openings a face, showing the land's bell on the model's beam; a slate spire to 42 m; its origin the shaft's middle; at a sixth (43 m high) | 550, 512 | 127,673 / 122,911 |
+
+Measured (`gm-tools art build` on main merged): the six are 766,493 bytes on a desktop and
+694,658 on a phone; the pack 121 models of 128, desktop 6,898,641 bytes, phone 101 models
+5,798,186. No map or land wears them yet. Looked at in the real client on the generated land
+with the table's rows placed as props (the package's pictures): from the court each hall shows
+its west gable and its door at the court's level; from the south-east the guest hall's
+undercroft and cellar door at the ground, and the infirmary's buttresses, chapel window and
+cross; the two yard doors stand at the ground; the barn shows its great doors to the court,
+the shelter its door to the pit; the footbridge is a timber bridge from the bank and from its
+end (its trestles stand where the stream's banks are, mostly in them); the bell tower stands
+over the precinct's wall with its bell in the belfry from 110 m. Beyond a prop's reach the
+pictures draw nothing where the tower stood (their boxes are painted unseen everywhere): in
+the land the box is drawn far, so from the court (430 m) the tower is still its box.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
