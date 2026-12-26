@@ -133,6 +133,7 @@ struct BeatRow {
     count: Option<u8>,
     each: Option<f32>,
     style: Option<String>,
+    high: Option<f32>,
 }
 
 fn bad<T>(what: String) -> Result<T, ContentError> {
@@ -256,7 +257,7 @@ fn fields(kind: &str) -> &'static [&'static str] {
             "at_point", "from", "to", "ink", "size", "secs", "rise", "fall", "count", "each",
         ],
         "cue" => &["from"],
-        "words" => &["style", "secs"],
+        "words" => &["style", "secs", "high"],
         _ => &[],
     }
 }
@@ -305,6 +306,7 @@ impl BeatRow {
             ("count", self.count.is_some()),
             ("each", self.each.is_some()),
             ("style", self.style.is_some()),
+            ("high", self.high.is_some()),
         ];
         let named = |list: &[(&'static str, bool)]| -> Vec<&'static str> {
             list.iter().filter(|(_, on)| *on).map(|(n, _)| *n).collect()
@@ -469,6 +471,7 @@ impl BeatRow {
                     Some(other) => return bad(format!("an unknown style {other:?}")),
                 },
                 secs: self.secs.unwrap_or(0.0),
+                high: self.high.unwrap_or(gm_core::scene::WORDS_HIGH),
             },
             "dark" => BeatKind::Dark {
                 secs: self.dark.unwrap_or(0.0),

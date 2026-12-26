@@ -18,16 +18,25 @@
 //! told once that it is late, nothing else is asked for the character meanwhile (the
 //! gate it shares with a change of build), and when the answer comes the rite is done
 //! or it is not, and the player is told which. What the client reads after a bind, in
-//! this order: `Bound { form }`, then what the reading after it brings (`take_reading`):
-//! `Journey` (bound), `Worn` when the kit changed (the signature, when the weapon in
-//! hand holds the Essence), `Unlocked` for the signature when an Essence woke, and
-//! `Unlocked` for the arena.
+//! this order: `Scene` when the rite is shown (below), `Bound { form }`, then what the
+//! reading after it brings (`take_reading`): `Journey` (bound), `Worn` when the kit
+//! changed (the signature, when the weapon in hand holds the Essence), `Unlocked` for the
+//! signature when an Essence woke, and `Unlocked` for the arena.
+//!
+//! **The rite is shown as a scene** (docs/SCENES.md, the row `rite`; `rite_scene`): the
+//! build is bound before its first frame, so the scene decides nothing and gives nothing.
+//! Where it cannot be played (he has left the altar, somebody fights, a scene holds him)
+//! nothing is shown, and his client tells the banner at once.
 //!
 //! Every sentence here is the words table's (`said.*`).
 
+use super::scenes::{Anchor, SceneAsk};
 use super::words::{W, because, w};
 use super::*;
 use crate::hub_link::BindAnswer;
+
+/// The row of the scenes' table the rite is shown by.
+const RITE_ROW: &str = "rite";
 
 impl Run {
     /// Who may ask an altar for anything, and as whom: a hub's character, alive and in
@@ -251,6 +260,9 @@ impl Run {
                     if let Some(slot) = self.hub_slots.get_mut(&body) {
                         slot.rite_card = None;
                     }
+                    // (Before `Bound`: a client that watches a scene keeps the banner
+                    // for the scene's gift.)
+                    self.rite_scene(body, form);
                     if let Some(s) = self.sessions.get(&body) {
                         s.send_control(FromZone::Bound { form });
                     }
@@ -275,6 +287,62 @@ impl Run {
                     zone_line(s, because(W::SaidRiteLateRefusedText, &why));
                 }
             }
+        }
+    }
+
+    /// The rite is shown (docs/SCENES.md 2.4, the row `rite`): the bound body kneels
+    /// before the stone of the altar it stands at, whoever of its party stands near is a
+    /// witness, and the Signature is named in it (`form`; without one, that he is bound).
+    /// The anchor is the altar's STONE, looking to the map's point of it, on that
+    /// point's floor: an altar's front is the map's, not where he happened to stand. An
+    /// altar without a stone of its own has it thought beyond the point, on his line.
+    /// Refused by the runner (docs/SCENES.md 3.1), or he is at no altar any more: nothing
+    /// is shown.
+    fn rite_scene(&mut self, body: EntityId, form: Option<u16>) {
+        let Some(p) = self.zone.player(body) else {
+            return;
+        };
+        let man = p.mover.mv.origin;
+        let feet = man + Vec3::Z * Hull::Player.mins().z;
+        let in_reach = |at: &&Vec3| stall_in_reach((**at).into(), feet.into());
+        let Some(point) = self.world.altars.iter().find(in_reach).copied() else {
+            return;
+        };
+        let stones = self.world.stones.iter().copied();
+        let stone = gm_core::scene::stone_at(point, stones).unwrap_or_else(|| {
+            let ahead = (point - man).truncate().normalize_or_zero();
+            point + ahead.extend(0.0) * 40.0
+        });
+        // (The floor under the map's point, as the maps' check takes it; a point over
+        // no floor: his own.)
+        let (up, down) = (point + Vec3::Z * 32.0, point - Vec3::Z * 64.0);
+        let under = self.world.collision().trace(Hull::Point, up, down);
+        let floor = match !under.start_solid && under.fraction < 1.0 {
+            true => under.end.z,
+            false => feet.z,
+        };
+        let signature = form.and_then(|i| self.pack.abilities.get(i as usize));
+        let name = match signature {
+            Some(def) => gm_words::find("ability", &def.key, "name")
+                .unwrap_or(&def.ability.name)
+                .to_string(),
+            None => w(W::RiteDoneTitle).to_string(),
+        };
+        let ask = SceneAsk {
+            scene: RITE_ROW.to_string(),
+            anchor: Anchor::Post {
+                thing: stone,
+                front: Vec3::new(point.x, point.y, floor),
+            },
+            trigger: body,
+            words: vec![name],
+            thing: None,
+            ink: None,
+            set: None,
+            gift: None,
+        };
+        if let Err(why) = self.scene_begin(ask) {
+            info!(body, why, "the rite is not shown");
         }
     }
 
@@ -375,5 +443,49 @@ mod tests {
         );
         assert!(run.director.engaged(id));
         wrong(&run, W::SaidBuildFightGoesOnText);
+    }
+
+    /// The rite is shown by the row `rite` where the bound body stands at an altar, with
+    /// what is named in it; one who has gone from the altar when the hub's answer comes
+    /// is shown nothing; and the body a scene holds is not asked for a second.
+    #[tokio::test]
+    async fn the_rite_is_shown_at_the_altar_and_nowhere_else() {
+        let (mut run, id) = a_yard(true, "soldier", Mode::Action, "sword");
+        let here = run.zone.player(id).unwrap().mover.mv.origin;
+        run.zone.player_mut(id).unwrap().mover.mv.origin = here + Vec3::Y * 400.0;
+        run.rite_scene(id, None);
+        assert!(run.scenes.said.is_empty(), "away from the altar");
+        assert!(run.zone.player(id).unwrap().staged.is_none());
+
+        run.zone.player_mut(id).unwrap().mover.mv.origin = here;
+        let form = run.pack.find("break_armor");
+        assert!(form.is_some());
+        run.rite_scene(id, form);
+        let [(to, FromZone::Scene(start))] = &run.scenes.said[..] else {
+            panic!("one scene, told to him: {:?}", run.scenes.said)
+        };
+        assert_eq!(*to, id);
+        assert_eq!(run.pack.scenes[start.row as usize].key, RITE_ROW);
+        assert_eq!(start.words, ["Break Armor"]);
+        assert_eq!(start.cast.len(), 1, "he alone: nobody of a party is near");
+        assert!(run.zone.player(id).unwrap().staged.is_some());
+        // The frame stands on the floor under the map's point, not at the point's own
+        // height (the Town's `gm_altar` is 32 units over its floor).
+        let (up, down) = (here + Vec3::Z * 32.0, here - Vec3::Z * 64.0);
+        let floor = run.world.collision().trace(Hull::Point, up, down).end.z;
+        assert!(floor < here.z - 8.0, "the yard's point is over its floor");
+        assert!((start.frame.origin[2] - floor).abs() < 0.01);
+
+        // Held by it, he is shown no second one; without a Signature it names that he is
+        // bound.
+        run.rite_scene(id, None);
+        assert_eq!(run.scenes.said.len(), 1);
+        run.scenes_end_all();
+        run.scenes.said.clear();
+        run.rite_scene(id, None);
+        let [(_, FromZone::Scene(start))] = &run.scenes.said[..] else {
+            panic!("a scene again: {:?}", run.scenes.said)
+        };
+        assert_eq!(start.words, [w(W::RiteDoneTitle)]);
     }
 }

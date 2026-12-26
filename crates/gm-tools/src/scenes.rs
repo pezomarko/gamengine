@@ -238,11 +238,9 @@ fn anchors(bsp: &Bsp, rows: &[SceneDef]) -> (Vec<Anchor>, Vec<String>) {
         .collect();
     let altars = bsp.entities.iter().filter(|e| e.classname() == "gm_altar");
     for (n, point) in altars.filter_map(|e| e.origin()).enumerate() {
-        let far = |s: &Vec3| (*s - point).truncate().length();
-        let near = stones.iter().copied().filter(|s| far(s) <= 96.0);
         // (An altar with no stone of its own, as the tests' court has one, has no front
         // a map can be asked about: nothing is tried there.)
-        let Some(stone) = near.min_by(|a, b| far(a).total_cmp(&far(b))) else {
+        let Some(stone) = gm_core::scene::stone_at(point, stones.iter().copied()) else {
             continue;
         };
         let floor = floor_under(bsp, point).unwrap_or(point.z);

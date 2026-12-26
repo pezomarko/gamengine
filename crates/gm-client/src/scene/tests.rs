@@ -112,6 +112,7 @@ pub(super) fn rite() -> SceneDef {
                     key: "{0}".into(),
                     style: WordStyle::Name,
                     secs: 1.9,
+                    high: gm_core::scene::WORDS_HIGH,
                 },
             ),
             beat(3.0, BeatKind::Gift),
@@ -191,20 +192,39 @@ fn the_rite_s_row_gives_the_act_s_numbers() {
     let (world, p) = playing(1);
     let man = Vec3::from(p.start.cast[0].at);
     assert!((man - Vec3::new(0.0, -24.0, 24.0)).length() < 1e-3, "{man}");
-    // The act, at the same place: its man, and its stone by the map's point.
-    let place = crate::act::Place::of(
-        man,
-        Vec3::new(0.0, 0.0, 0.0),
-        [Vec3::new(0.0, 40.0, 40.0)].into_iter(),
+    // The act of main a45ea720 (`act.rs`, gone with the rite on scenes), in its own
+    // arithmetic at the same place: it looked 45% of the way from the man to the stone,
+    // 27 over the floor; its eye stood 58 degrees round from straight behind him, 136 off
+    // that point and 62 over the floor, where the walls let it (here they do); it drew in
+    // to 74% of that, slow at both ends, and the lens closed from 1.15 to 1.30.
+    let stone = Vec3::new(0.0, 40.0, 44.0);
+    let mut at = man + (stone - man).truncate().extend(0.0) * 0.45;
+    at.z = 27.0;
+    let facing = gm_core::sim::yaw_toward(man, stone);
+    let (ahead, _) = gm_core::movement::yaw_vectors(facing + 180.0 + 58.0);
+    let mut from = at + ahead * 136.0;
+    from.z = 62.0;
+    assert!(
+        world
+            .trace(Hull::Point, man + Vec3::Z * 12.0, from)
+            .fraction
+            >= 1.0
     );
-    let act = crate::act::shot(&world, &place, &[]).expect("the act's eye");
+    let to = at + (from - at) * 0.74;
+    let ease = |x: f32| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
     for step in 0..=60 {
         let t = step as f32 * 0.05;
         let view = p.picture(t).view.expect("the scene's eye");
-        let (eye, yaw, pitch) = act.eye(t);
+        let eye = from.lerp(to, ease(t / 3.0));
+        let d = (at - eye).normalize();
+        let (yaw, pitch) = (d.y.atan2(d.x).to_degrees(), -d.z.asin().to_degrees());
         assert!((view.eye - eye).length() < 0.01, "the eye at {t}");
         assert!((view.yaw - yaw).abs() < 0.01 && (view.pitch - pitch).abs() < 0.01);
-        assert!((view.zoom - act.zoom(t)).abs() < 1e-4, "the lens at {t}");
+        let lens = 1.15 + 0.15 * ease(t / 3.0);
+        assert!((view.zoom - lens).abs() < 1e-4, "the lens at {t}");
     }
     // The dark: 0.22 s out of it and 0.22 s into it.
     for step in 0..=300 {
@@ -219,7 +239,7 @@ fn the_rite_s_row_gives_the_act_s_numbers() {
         (said.text.as_str(), said.style),
         ("Break Armor", WordStyle::Name)
     );
-    assert!(said.to_the_end && crate::act::named(1.1) && !crate::act::named(1.09));
+    assert!(said.to_the_end);
     assert_eq!(p.picture(2.99).words.len(), 1);
     // He kneels and is up again before the game is his.
     let stance = |t: f32| p.posed(10, t).expect("the opener").0;

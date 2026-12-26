@@ -13,6 +13,8 @@
 # calm_s    how long after the last blow he gave or took `E` is answered, where the press
 #           starts no scene (2; a scene's own `calm` says it where one does).
 # key_model a door: the model of its key (a scene shows it; the HUD's chip is baked from it).
+# key_ink   a door: the colour its key hands a scene (`ink = "given"`: the light it rises in,
+#           its threads); none: the scenes' gold. The Warden's two keys are his red.
 # body      the model that never moves; `solid`: boxes of the fixture's own frame
 #           (`[mins, maxs]`; +X a door's way on, a chest's front) that are solid in every state.
 # parts     each a rigid model: `at` where its origin stands in the fixture's frame when it
@@ -42,7 +44,7 @@ parts = [
 ]
 state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
 press.shut = "door"
-points = { keyhole = [0.3, -9, 42] }
+points = { keyhole = [0.3, 9, 42] }
 
 # The Warden's two: the same leaf in black and red.
 [[kind]]
@@ -50,13 +52,14 @@ key = "door_boss"
 is = "door"
 opening = [192, 160]
 key_model = "key_skull"
+key_ink = [0.86, 0.16, 0.12]
 parts = [
   { model = "door_warden_leaf", at = [4, -92, 0], hinge = "z" },
   { model = "door_warden_leaf", at = [4, 92, 0], yaw = 180, hinge = "z" },
 ]
 state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
 press.shut = "door"
-points = { keyhole = [0.3, -9, 42] }
+points = { keyhole = [0.3, 9, 42] }
 
 # The broad stair is 256 wide and 160 high, which no uniform scale of a leaf serves: the
 # same two leaves hang between two fixed posts, 32 wide each, that are the fixture's body
@@ -66,6 +69,7 @@ key = "door_boss_wide"
 is = "door"
 opening = [256, 160]
 key_model = "key_skull"
+key_ink = [0.86, 0.16, 0.12]
 body = "door_dungeon_posts"
 solid = [[[-8, -128, 0], [8, -96, 160]], [[-8, 96, 0], [8, 128, 160]]]
 parts = [
@@ -74,7 +78,7 @@ parts = [
 ]
 state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
 press.shut = "door"
-points = { keyhole = [0.3, -9, 42] }
+points = { keyhole = [0.3, 9, 42] }
 
 [[kind]]
 key = "chest_plain"

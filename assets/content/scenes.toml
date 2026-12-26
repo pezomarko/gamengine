@@ -1,6 +1,7 @@
 # The scenes (docs/SCENES.md 3): a `[[scene]]` a row, played by the zone's runner
 # (gm-server/src/zone/scenes.rs) and drawn by the client's player. The numbers are the
-# designer's boards (the campaign's STORYBOARDS.md, draft 4 of 2026-12-26); docs/SCENES.md 3.1
+# designer's boards (the campaign's STORYBOARDS.md, draft 4 of 2026-12-26) and her judgement
+# of the first films (FILMS-judged.md, the same day); docs/SCENES.md 3.1
 # says every field and 3.3 the ten kinds of beat, which are all there are.
 #
 #   marks      places in the anchor's frame (x ahead of its front, y to its left, units): the
@@ -36,14 +37,6 @@ marks = [
   { at = [134, -82] },
 ]
 
-[scene.set.left]
-marks = [
-  { at = [52, 10] }, { at = [-8, 44] }, { at = [62, 70] }, { at = [102, 46] },
-  { at = [134, 82] }, { at = [27, 125] }, { at = [75, 110] }, { at = [112, 124] },
-  { at = [166, 50] }, { at = [168, 110] }, { at = [59, 181] }, { at = [117, 166] },
-  { at = [160, 150] }, { at = [202, 80] }, { at = [206, 136] }, { at = [20, 170] },
-]
-
 [[scene.beat]]
 at = 0
 shot = [[58, 66], [-58, 66], [86, 62], [-86, 62], [28, 92], [-28, 92]]
@@ -55,10 +48,10 @@ zoom = [1.12, 1.28]
 secs = 4.4
 own_eyes = true
 [[scene.beat]]
-at = 0
+at = 0.3
 pose = "opener"
 stance = "use"
-for = 4.1
+for = 1.4
 [[scene.beat]]
 at = 0.45
 cue = "click"
@@ -73,7 +66,7 @@ at = 0.6
 fx = "glow"
 at_point = "anchor:inside"
 ink = "given"
-size = 10
+size = 7
 rise = 0.5
 secs = 2.4
 [[scene.beat]]
@@ -120,12 +113,17 @@ count = 12
 each = 0.55
 secs = 0.75
 [[scene.beat]]
+at = 2.3
+pose = "opener"
+stance = "use"
+for = 0.9
+[[scene.beat]]
 at = 2.8
 fx = "flash"
 at_point = "hands:opener"
 ink = "gold"
-size = 22
-secs = 0.8
+size = 14
+secs = 0.6
 [[scene.beat]]
 at = 2.8
 cue = "boon_land"
@@ -157,14 +155,6 @@ marks = [
   { at = [134, -82] },
 ]
 
-[scene.set.left]
-marks = [
-  { at = [52, 10] }, { at = [-8, 44] }, { at = [62, 70] }, { at = [102, 46] },
-  { at = [134, 82] }, { at = [27, 125] }, { at = [75, 110] }, { at = [112, 124] },
-  { at = [166, 50] }, { at = [168, 110] }, { at = [59, 181] }, { at = [117, 166] },
-  { at = [160, 150] }, { at = [202, 80] }, { at = [206, 136] }, { at = [20, 170] },
-]
-
 [[scene.beat]]
 at = 0
 shot = [[58, 66], [-58, 66], [86, 62], [-86, 62], [28, 92], [-28, 92]]
@@ -176,10 +166,10 @@ zoom = [1.12, 1.28]
 secs = 2.8
 own_eyes = true
 [[scene.beat]]
-at = 0
+at = 0.1
 pose = "opener"
 stance = "use"
-for = 2.5
+for = 0.8
 [[scene.beat]]
 at = 0.2
 cue = "click"
@@ -194,7 +184,7 @@ at = 0.3
 fx = "glow"
 at_point = "anchor:inside"
 ink = "given"
-size = 10
+size = 7
 rise = 0.3
 secs = 1.7
 [[scene.beat]]
@@ -241,12 +231,17 @@ count = 8
 each = 0.4
 secs = 0.5
 [[scene.beat]]
+at = 1.1
+pose = "opener"
+stance = "use"
+for = 0.8
+[[scene.beat]]
 at = 1.55
 fx = "flash"
 at_point = "hands:opener"
 ink = "gold"
-size = 22
-secs = 0.8
+size = 14
+secs = 0.6
 [[scene.beat]]
 at = 1.55
 cue = "boon_land"
@@ -280,14 +275,6 @@ marks = [
   { at = [134, -82] },
 ]
 
-[scene.set.left]
-marks = [
-  { at = [52, 10] }, { at = [-8, 44] }, { at = [62, 70] }, { at = [102, 46] },
-  { at = [134, 82] }, { at = [27, 125] }, { at = [75, 110] }, { at = [112, 124] },
-  { at = [166, 50] }, { at = [168, 110] }, { at = [59, 181] }, { at = [117, 166] },
-  { at = [160, 150] }, { at = [202, 80] }, { at = [206, 136] }, { at = [20, 170] },
-]
-
 [[scene.beat]]
 at = 0
 shot = [[58, 66], [-58, 66], [86, 62], [-86, 62], [28, 92], [-28, 92]]
@@ -299,10 +286,10 @@ zoom = [1.12, 1.28]
 secs = 4.4
 own_eyes = true
 [[scene.beat]]
-at = 0
+at = 0.3
 pose = "opener"
 stance = "use"
-for = 4.1
+for = 1.4
 [[scene.beat]]
 at = 0.45
 cue = "click"
@@ -317,7 +304,7 @@ at = 0.6
 fx = "glow"
 at_point = "anchor:inside"
 ink = "given"
-size = 10
+size = 7
 rise = 0.5
 secs = 2.4
 [[scene.beat]]
@@ -364,12 +351,17 @@ count = 12
 each = 0.55
 secs = 0.75
 [[scene.beat]]
+at = 2.3
+pose = "opener"
+stance = "use"
+for = 0.9
+[[scene.beat]]
 at = 2.8
 fx = "flash"
 at_point = "hands:opener"
 ink = "gold"
-size = 22
-secs = 0.8
+size = 14
+secs = 0.6
 [[scene.beat]]
 at = 2.8
 cue = "boon_land"
@@ -408,13 +400,13 @@ marks = [
 
 [scene.set.narrow]
 marks = [
-  { at = [-44, -16], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
   { at = [-104, -34], face = "on" }, { at = [-108, 40], face = "on" }, { at = [-116, -92], face = "on" }, { at = [-124, -150], face = "on" },
 ]
 
 [[scene.beat]]
 at = 0
-shot = [[0, 76], [-14, 84], [14, 84], [0, 108], [-30, 84], [30, 84]]
+shot = [[0, 76], [-30, 84], [30, 84], [0, 108], [-14, 84], [14, 84]]
 look = "look"
 see = ["look"]
 back = 180
@@ -491,6 +483,7 @@ at = 2.4
 words = "{0}"
 style = "name"
 secs = 1.6
+high = 0.3
 [[scene.beat]]
 at = 3.2
 cue = "land"
@@ -510,13 +503,13 @@ marks = [
 
 [scene.set.narrow]
 marks = [
-  { at = [-44, -16], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-72, -126], face = "on" },
   { at = [-104, -34], face = "on" }, { at = [-108, 40], face = "on" }, { at = [-116, -92], face = "on" }, { at = [-124, -150], face = "on" },
 ]
 
 [[scene.beat]]
 at = 0
-shot = [[0, 76], [-14, 84], [14, 84], [0, 108], [-30, 84], [30, 84]]
+shot = [[0, 76], [-30, 84], [30, 84], [0, 108], [-14, 84], [14, 84]]
 look = "look"
 see = ["look"]
 back = 180
@@ -577,41 +570,50 @@ at = 0.9
 words = "{0}"
 style = "name"
 secs = 1.3
+high = 0.3
 [[scene.beat]]
 at = 1.8
 cue = "land"
 from = "anchor"
 
 # ---------- the rite ----------
-# The act of main a45ea720 (gm-client/src/act.rs), time for time: he kneels, the altar's
-# fires rise in his element's colour, the Essence goes over to his hands, the Signature
-# is named. Whoever of his party stands within 256 units of the stone is a witness.
+# The act of main a45ea720 (gm-client/src/act.rs, gone since), time for time: he kneels,
+# the altar's fires rise in his element's colour, the Essence goes over to his hands, the
+# Signature is named. (He is down until the closing dark has begun, 2.85: the act pressed him
+# up at 2.5 and the body took half a second to rise, most of it under that dark; a stance
+# ends at once.) He kneels 112 before the stone, off the altar's step, so that the
+# Essence crosses the picture; the eye looks 45% of the way from him to the stone (61.6),
+# 27 over the floor, as the act did. Whoever of his party stands within 256 units of the
+# stone is a witness, in ranks beside him.
 
 [[scene]]
 key = "rite"
 about = "post"
 lasts = 3.0
 within = 256
-points = { stone = [0, 0, 44], light = [0, 0, 38], top = [0, 0, 54], look = [35, 0, 27] }
+points = { stone = [0, 0, 44], light = [0, 0, 38], top = [0, 0, 54], look = [61.6, 0, 27] }
 marks = [
-  { at = [64, 0] }, { at = [84, -112] }, { at = [124, -112] }, { at = [44, -124] },
-  { at = [164, -112] }, { at = [64, -160] }, { at = [104, -160] }, { at = [144, -160] },
-  { at = [24, -164] }, { at = [184, -160] }, { at = [84, -208] }, { at = [124, -208] },
-  { at = [44, -208] }, { at = [164, -208] }, { at = [4, -208] }, { at = [204, -208] },
+  { at = [112, 0] }, { at = [132, -112] }, { at = [172, -112] }, { at = [92, -124] },
+  { at = [212, -112] }, { at = [112, -160] }, { at = [152, -160] }, { at = [192, -160] },
+  { at = [72, -164] }, { at = [232, -160] }, { at = [132, -208] }, { at = [172, -208] },
+  { at = [92, -208] }, { at = [212, -208] }, { at = [52, -208] }, { at = [252, -208] },
 ]
 
+# For an altar with a wall on its -Y side (the Town's): the ranks on the other side, and
+# further out than the eye's stands of that side (the furthest is at y = 136), so that no
+# witness stands in the lens.
 [scene.set.left]
 marks = [
-  { at = [64, 0] }, { at = [84, 112] }, { at = [124, 112] }, { at = [44, 124] },
-  { at = [164, 112] }, { at = [64, 160] }, { at = [104, 160] }, { at = [144, 160] },
-  { at = [24, 164] }, { at = [184, 160] }, { at = [84, 208] }, { at = [124, 208] },
-  { at = [44, 208] }, { at = [164, 208] }, { at = [4, 208] }, { at = [204, 208] },
+  { at = [112, 0] }, { at = [132, 176] }, { at = [172, 176] }, { at = [92, 176] },
+  { at = [212, 176] }, { at = [112, 224] }, { at = [152, 224] }, { at = [192, 224] },
+  { at = [72, 224] }, { at = [232, 224] }, { at = [132, 272] }, { at = [172, 272] },
+  { at = [92, 272] }, { at = [212, 272] }, { at = [52, 272] }, { at = [252, 272] },
 ]
 
 [scene.set.behind]
 marks = [
-  { at = [64, 0] }, { at = [136, -40] }, { at = [136, -88] }, { at = [136, 8] },
-  { at = [184, -64] }, { at = [184, -16] }, { at = [184, -112] }, { at = [184, 32] },
+  { at = [112, 0] }, { at = [184, -40] }, { at = [184, -88] }, { at = [184, 8] },
+  { at = [232, -64] }, { at = [232, -16] }, { at = [232, -112] }, { at = [232, 32] },
 ]
 
 [[scene.beat]]
@@ -628,7 +630,7 @@ own_eyes = true
 at = 0.1
 pose = "opener"
 stance = "kneel"
-for = 2.4
+for = 2.75
 [[scene.beat]]
 at = 0.25
 fx = "fires"

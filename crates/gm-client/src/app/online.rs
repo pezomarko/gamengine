@@ -1260,8 +1260,6 @@ impl App {
         if !self.in_zone() {
             return Some(self.here());
         }
-        // (The rite is over before anything of the frame is seen from its eye.)
-        self.act_step();
         self.viewport_of_mode();
         self.face_as_placed();
         let Some(predicted) = self.predict(frame_dt) else {
@@ -1287,8 +1285,7 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
         let own = self.own_view(frame_dt, &predicted, &seen, own_anim);
-        let own = self.scene_view(own, &seen.others);
-        Some(self.act_view(own))
+        Some(self.scene_view(own, &seen.others))
     }
 
     /// What a UI script reads of this frame (CLIENT.md 9.1, `script::stage::Game`): the
@@ -1432,7 +1429,7 @@ impl App {
     /// The camera is the character's mode's (MODES.md 2).
     fn viewport_of_mode(&mut self) {
         if let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) {
-            let seen = self.act_seen() || self.scene_seen();
+            let seen = self.scene_seen();
             self.view.viewport = if c.sheet.kit.mode.third_person() || seen {
                 Viewport::Third
             } else {
@@ -2624,7 +2621,6 @@ impl App {
         let viewport = self.view.viewport;
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
-        let act = self.act_holds();
         let staged = self.screens.moments.staged();
         let bsp = &self.bsp;
         // The other bodies, for the RPG mode's orders.
@@ -2656,10 +2652,10 @@ impl App {
             .flatten();
         let gun = c.sheet.kit.mode == gm_core::vocab::Mode::Fps;
         // The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;
-        // without one they wait for a click. (Not while the rite is played: a press then is
-        // no order for after it.)
+        // without one they wait for a click. (Not while a scene holds the body: a press then
+        // is no order for after it.)
         if rpg {
-            if act.is_none() && !staged {
+            if !staged {
                 Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
             }
             // Whoever gets up again does not go back at them by himself.
@@ -2730,16 +2726,6 @@ impl App {
             } else {
                 self.input
                     .sim_input(yaw, self.sim.yaw, pitch, dodge, gun, rpg_frame)
-            };
-            // The rite holds still what the keys would do (`crate::act`).
-            let input = match act {
-                Some((yaw, t)) => SimInput {
-                    buttons: crate::act::presses(t, c.mover.seated()),
-                    yaw,
-                    held: input.held,
-                    ..SimInput::default()
-                },
-                None => input,
             };
             // A press of an item key that begins no use is said why (MODES.md 11.3):
             // what the predicted body knows (an empty cell, the air, the hands, a
@@ -3042,7 +3028,7 @@ impl App {
                 self.view.rig.forget();
                 eye
             }
-            Viewport::Third => match self.act_eye().or_else(|| self.scene_eye()) {
+            Viewport::Third => match self.scene_eye() {
                 Some(eye) => eye,
                 None => self.outside(&seat, frame_dt),
             },
@@ -3979,7 +3965,6 @@ impl App {
         self.scene.effects.draw(seen.camera, &mut self.scene.fx);
         self.fires(seen.camera);
         self.waters(seen.camera);
-        self.act_light(seen.camera);
         self.scene_light(seen.camera);
         if predicted.rpg {
             let waits = self.rpg.waits_for_a_click(frame_dt);
@@ -4221,9 +4206,7 @@ impl App {
         let build = &c.sheet.build;
         let locked = c.mover.lock_yaw.is_some();
         let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        // (Before the altar he faces it, whatever his style: `crate::act`.)
-        let acting = self.screens.moments.acting();
-        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked && !acting;
+        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish
@@ -4238,13 +4221,7 @@ impl App {
             .entry(OWN)
             .or_insert_with(|| Facing::first(look, travel, own_anim, free));
         let stance = facing.stance(own_anim, travel, frame_dt);
-        // (The act turns him to the stone though he sat already.)
-        let turns = if acting {
-            gm_core::sim::anim::IDLE
-        } else {
-            stance
-        };
-        let yaw = facing.turn(look, travel, turns, free, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
         let worn = worn_overlay(
             &mut self.content,

@@ -267,9 +267,15 @@ impl SceneDef {
                 }
                 places.push(from);
             }
-            BeatKind::Words { key, secs, .. } => {
+            BeatKind::Words {
+                key, secs, high, ..
+            } => {
                 if key.is_empty() || *secs <= 0.0 {
                     bad("words need a key and `secs`");
+                }
+                let (least, most) = super::WORDS_HIGH_LIMITS;
+                if !(least..=most).contains(high) {
+                    bad("words stand between 0.14 and 0.8 of the screen's height (`high`)");
                 }
             }
             BeatKind::Dark { secs } => {
