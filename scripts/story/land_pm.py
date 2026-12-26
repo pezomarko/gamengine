@@ -194,7 +194,7 @@ PEOPLE = [
  ('klaudija', 'Klaudija', 'Klaudija', "The traitor's daughter. She married into the Lapcani as a child, by his wish.", 'lapcani_hall'),
  ('cudomir', 'Cudomir', 'Cudomir', "Head of the Cudomirici. He keeps the priests who use the people's letters.", 'cudomirici_hall'),
  ('zvonigoj', 'Zvonigoj', 'Zvonigoj', 'A boy of nine, named for the traitor. He lives under the table, or on the wall.', 'jamometici_hall', dict(scale=0.6)),
- ('majo', 'Majo', 'the bishop', 'The bishop, of the Latin rite. He wants one Church in one kingdom.', 'bishops_church'),
+ ('majo', 'Majo', 'the bishop', "The pope's bishop, of the Latin rite. His church is the one the Templars passed by.", 'bishops_church'),
  ('marusa', 'Marusa', 'the abbess', "The abbess. Her house writes down who was left.", 'nuns_house'),
  ('stas', 'Stas', 'Stas', "A priest of the people's rite, in a side chapel by leave renewed each month.", 'side_chapel'),
  ('ulf', 'Ulf', 'Ulf', "The branded priest. Thirty years in the bishop's prison, and very old.", 'bishops_prison'),

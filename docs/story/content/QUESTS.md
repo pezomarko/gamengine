@@ -11,6 +11,9 @@ what had none, the eight bodies' lines taken to four steps, the year's feasts as
 the knots that GRAPH.md found, untied. GRAPH.md is the whole of it as tables.
 2026-12-26: the Knot's strands are God, family and homeland, by Josip's word of that day
 (`../COSMOLOGY.md` 4). The close of the people's oath (FC-R3) and GV-R6 say so.
+His seventh, the same day (`../ENEMY.md`): the cross-bearers are the pope's Templars
+(PM-B14, PM-E4, FC-W3), nothing pays in standing with the Latin Church (PM-K6, PM-L5,
+QV-T5), and the bishop is the pope's man (PM-L4, PM-L6). No quest was added or taken out.
 
 ## How to read an entry
 
@@ -125,7 +128,7 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 ### PM-K6 · Stone and chisels
 *carry, choose* · Cudomir of the Cudomirici, their hall · objective "Carry the Writer's request to the bishop, and the answer"
 - **Steps.** The Writer wants to cut the people's letters on a stone at the bishop's door. Carry his words, then the bishop's, then the Writer's reply. Each time: carry them exactly, or soften them.
-- **Teaches.** The quarrel of the two liturgies, from both mouths. **Proves.** A stone in two scripts at the church door if the words were carried whole. Softened, both men agree, and nothing is cut. **Reward.** Standing: the Glagolites or the Latin Church. **Next.** PM-L6.
+- **Teaches.** The quarrel of the two churches, from both mouths. **Proves.** A stone in two scripts at the church door if the words were carried whole. Softened, both men agree, and nothing is cut. **Reward.** Standing: the Glagolites, if the stone is cut. **Next.** PM-L6.
 - **Said.** "They have not spoken in four years. You will do their speaking. Mind how." · "Cut. In both. He was angrier than you said, and so he believed me."
 
 ### The two liturgies
@@ -151,20 +154,20 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 ### PM-L4 · A long answer
 *read* · Bishop Majo, the bishop's church · objective "Read what the traitor swore to the legate in 1075"
 - **Steps.** Needs the Latin letters. In the bishop's chest is the oath as the legate took it down. Read it. He was made king by a banner from Rome, swore faith to it, and promised a yearly sum.
-- **Teaches.** That the first foreign lord was a holy one, and that the bishop serves the same. He does not hide it. **Proves.** Knows the oath of 1075. It is law in two later hearings. **Reward.** None. **Next.** PM-E2.
+- **Teaches.** That the first foreign lord was the pope, and that the bishop serves the same. He does not hide it. **Proves.** Knows the oath of 1075. It is law in two later hearings. **Reward.** None. **Next.** PM-E2.
 - **Said.** "Sit. It is a long answer, and I would rather you read it than heard it from me." · "Now you know what I am bishop of. I still say the kingdom is worth one Church."
 
 ### PM-L5 · The archdeacon's question
 *choose* · Archdeacon Gaudencije, the bishop's church · objective "Answer the archdeacon about the Frostweaver's teacher"
 - **Steps.** He asks who taught Janja of the lent squad. Ask her first. Then name her teacher, refuse, or bring Janja to answer for herself.
-- **Teaches.** That the Church watches casters, and why it is not simply wrong to. **Proves.** A choice. Standing moves between the Latin Church and the old faith. **Reward.** None. **Next.** None.
+- **Teaches.** That the pope's church watches casters, and what it does with a name. **Proves.** A choice. Naming her teacher costs standing with the old faith, and buys none anywhere. **Reward.** None. **Next.** None.
 - **Said.** "I ask once, politely. Who taught her? I am the man who will be asked afterwards." · "So. I will write down that you answered, and how."
 
 ### PM-L6 · The feast in two tongues
 *read* · Stas the priest, the side chapel · objective "Read the lesson in the people's letters on the feast day"
 - **Steps.** Needs the people's letters. On a feast of the year, read the lesson aloud in the side chapel, line by line, as he points. If the stone was cut in two scripts (PM-K6), the bishop comes and stands at the back.
 - **Teaches.** Reading aloud under eyes, which act III asks for under worse. **Proves.** A reader the Glagolites trust. **Reward.** Standing: the Glagolites. **Next.** FC-D3.
-- **Said.** "You will understand every word. So will they. That is the point." · "He stood at the back the whole time. He did not leave. I count that."
+- **Said.** "You will understand every word. So will they. That is the point." · "He stood at the back the whole time, counting us. Let him count."
 
 ### PM-L7 · His bell
 *read* · Zdeslav the bell-ringer, the Bell Tower · objective "Carry the oil up the tower and look at the bell"
@@ -195,8 +198,8 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 ### PM-E4 · A bout for a secret
 *fight* · Amik the Norman, the Tavern · objective "Beat the Norman knight in the Arena"
 - **Steps.** He knows when the foreign king means to cross the river, and sells it for more than anyone has. Offer him a bout instead. He fights as his people ride: a marked lane, a turn, a lane.
-- **Teaches.** Stepping out of a charge and striking at the turn. **Proves.** The crossing is planned for when the cross-bearers have passed. The ban is told. **Reward.** His news. **Next.** GV-R1.
-- **Said.** "Silver, or sport. I am short of both. Choose." · "After the pilgrims have gone through. Not before. He is a careful king."
+- **Teaches.** Stepping out of a charge and striking at the turn. **Proves.** The crossing is planned for when the Templars have passed. The ban is told. **Reward.** His news. **Next.** GV-R1.
+- **Said.** "Silver, or sport. I am short of both. Choose." · "After the Templars have gone through. Not before. He is a careful king."
 
 ### PM-E5 · To the man
 *bargain, choose* · Skrip the goblin, the stocks by the north gate · objective "Get the count of the Ridge Camp from the goblin"
@@ -412,8 +415,8 @@ down. The Thief: the day something is done for nothing.
 
 ### PM-B14 · Whelp: the king's horse
 *find* · Dragobor the master of horse, the stables · objective "Bring back the horse that bolted through the north gate"
-- **Steps.** A grey bolts into the fog on the King's Road. Follow the hoof marks. A foreign knight with a cross sewn on has caught it and holds it for the boy. He asks the way to anywhere.
-- **Teaches.** The fog on the road, and who is lost in it. **Proves.** Has met a cross-bearer. **Reward.** A foreign coin. **Next.** PM-B29, FC-W3.
+- **Steps.** A grey bolts into the fog on the King's Road. Follow the hoof marks. A foreign knight with a red cross sewn on has caught it and holds it for the boy. He asks the way to anywhere.
+- **Teaches.** The fog on the road, and who is lost in it. **Proves.** Has met a Templar. **Reward.** A foreign coin. **Next.** PM-B29, FC-W3.
 - **Said.** "The grey is through the gate. Go after her. Do not go past the second stone." · "And who gave you that coin? Keep it. Tell the ban what you saw."
 
 ### PM-B29 · Whelp: word for word
@@ -575,7 +578,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 ### QV-T5 · The queen's grant
 *find, read* · a widow of Mlini, the Queen's Island · objective "Find the boundary stone with the old queen's mark"
 - **Steps.** A widow holds a field by the old queen's gift, and the estate's steward says there is no such gift. Read the queen's epitaph on the island: mother of orphans, keeper of widows. Then find her mark on a stone sunk in the field's hedge.
-- **Teaches.** What a boundary stone is for. Why the Faithless pull them. **Proves.** The widow keeps her field. **Reward.** Standing: the Latin Church, whose monks keep the tomb. **Next.** None.
+- **Teaches.** What a boundary stone is for. Why the Faithless pull them. **Proves.** The widow keeps her field. **Reward.** Standing: the Glagolites, whose monks keep the tomb. **Next.** None.
 - **Said.** "The queen gave it to my husband's mother's mother. He says show me. Show him." · "There. Her mark. A hundred years in a hedge and it still holds."
 
 ### QV-T6 · Two and one
@@ -1342,11 +1345,11 @@ the School, the stone.
 - **Teaches.** The living fog's answer. Counting against a false signal. **Proves.** Knows the field by day. Has met Galdot. **Reward.** None. **Next.** FC-W3, FC-D1.
 - **Said.** "A hundred breaths, then the bell. If you hear two bells, one of them is not mine." · "You counted. Most follow the nearer one. We bury what we find of them."
 
-### FC-W3 · Bread for the cross-bearers
-*choose* · Gilem the cross-bearer, the King's Road · objective "Decide what the lost army is told"
-- **Steps.** An army of foreign cross-bearers is lost in the same fog, hungry, and has taken sheep and a farmer's hand. A knight of theirs asks the way and offers to pay. Lead them through to the bell and the south road. Refuse them. Or point them onto the field, at dusk.
-- **Teaches.** The war the traitor called for, come in the flesh, seven years late. They are people. **Proves.** A choice, kept for the character and counted for the server. **Reward.** A foreign coin, or none. **Next.** None.
-- **Said.** "We were told this was a Christian country. We have behaved as if it were not." · "Which way is Jerusalem? No. Which way is anywhere?"
+### FC-W3 · Bread for the Templars
+*choose* · Gilem the Templar, the King's Road · objective "Decide what the lost column is told"
+- **Steps.** A column of the pope's Templars, from the host that sacked Pomer this winter, is lost in the same fog, hungry, and has taken sheep and a farmer's hand. A knight of theirs asks the way and offers to pay. Lead them out by the bell, onto the road that takes them off the land. Refuse them. Or point them onto the field, at dusk.
+- **Teaches.** The pope's war, which the traitor called the people to, come in the flesh seven years late. They are men, and they are the enemy. **Proves.** A choice, kept for the character and counted for the server. **Reward.** A foreign coin, or none. **Next.** None.
+- **Said.** "They said you were heretics. I have seen your churches. They lied, and we did it." · "Which way is Jerusalem? No. Which way is anywhere?"
 
 ### The five doors, by day
 

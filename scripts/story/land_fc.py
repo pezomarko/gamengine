@@ -16,7 +16,7 @@ land opens on five stones woken and the Five Hands dead. Almost all of it is for
 1. **The Watch.** Ride north with the weekly relief. The captain of the Watch looks at the
    five proofs and counts the stones that speak. Stand one night on the wall (FC-W1). Walk
    to the Assembly Mound and back by the bell: a hundred breaths, and a second bell that is
-   not the watchman's (FC-W2). A lost army of cross-bearers asks the way (FC-W3).
+   not the watchman's (FC-W2). A lost column of the pope's Templars asks the way (FC-W3).
 2. **The five doors.** Each proof opens one church, by day, and none of the five is a kill.
    Cross between the strokes of a seal (FC-D1). Step where a shade with a lantern steps
    (FC-D2). Read one line aloud while the rest keep the script off the reader (FC-D3).
@@ -82,9 +82,10 @@ POSTS = [
 
 POST_NOTE = '''
 `wisp` and `gilded` are SLICE-SALTMARSH.md's and `skeleton` is SLICE-MIRINE.md's. Four of the
-five churches have no body in them: what is there is a rule (section 5.1). The cross-bearers
-of FC-W3 are people of a living nation and are not posted. The shade the twelfth fights in
-the lesson-room is made from that character, and has no row (section 10).
+five churches have no body in them: what is there is a rule (section 5.1). The Templars of
+FC-W3 are the pope's host, which has ranks and no creature row yet (`../ENEMY.md` 8), and
+are not posted. The shade the twelfth fights in the lesson-room is made from that
+character, and has no row (section 10).
 '''
 
 _SH = {'fire': ('Fire Shadow', 'a fire shadow', ['fire_blow', 'firebolt', 'fireball'], 'with fire'),
@@ -192,7 +193,7 @@ PEOPLE = [
  ('tugomir', 'Tugomir', 'Tugomir', "Head of the Tugomirici, captain of the Watch. His kindred keeps Tuga's stone.", 'the_watch'),
  ('tvrdoslav', 'Tvrdoslav', 'Tvrdoslav', 'The watchman with the bell. He rings it every hundred breaths, in the fog.', 'assembly_mound'),
  ('galdot', 'Galdot', 'Galdot', 'A Kept who talks. He sits on the Mound by day, and throws no shadow.', 'assembly_mound'),
- ('gilem', 'Gilem', 'Gilem', 'A cross-bearer lost in the fog, with a starving horse. A knight of a foreign count.', 'kings_road'),
+ ('gilem', 'Gilem', 'Gilem', 'A Templar lost in the fog, with a starving horse. He was at the sack of Pomer.', 'kings_road'),
  ('hrvatin', 'Hrvatin', 'Hrvatin', 'A farmer of the north road, at the roadside by the Watch. He has one hand.', 'the_watch'),
  ('stana', 'Stana', 'Stana', 'Of the Tugomirici, keeper of their hall. She sends the Watch its relief each week.', 'tugomirici_hall'),
  ('dobroslava', 'Dobroslava', 'Dobroslava', 'A widow of the Jamometici. Her hall has twelve empty places.', 'jamometici_hall'),
@@ -203,7 +204,7 @@ PEOPLE = [
 PEOPLE_NOTE = '''
 Stana and Dobroslava are PEOPLE.md 2's, Zdeslav is PEOPLE.md 3's and Vidomira PEOPLE.md 4's:
 all four stand in Pomer. Tvrdoslav stands at the Mound's edge. Hrvatin gives no quest: he is
-what the cross-bearers did (FC-W3). The king gives FC-R3 from the wall at dusk; his row is
+what the Templars did (FC-W3). The king gives FC-R3 from the wall at dusk; his row is
 SLICE-PONOR.md's.
 '''
 
@@ -334,7 +335,7 @@ RULES_NEW = [
 
 RULES_OLD = [
  ('A reading', "the line in the people's letters (FC-D3); a captain's name and his widow's words (FC-N1); Galdot's name (FC-N2); the fourth remedy written back (PM-B12)"),
- ('A choice kept', 'what the lost army is told (FC-W3); Galdot read to, or kept talking (FC-N2)'),
+ ('A choice kept', 'what the lost column is told (FC-W3); Galdot read to, or kept talking (FC-N2)'),
  ('A thing carried', "the five proofs: the seal, the sceptre, the charter, the banner, the crown's cross; the Widows' Book; the book of names; water from the well (FC-R4)"),
  ('Night, or a step', "the Host; the School's door; the Bone Dragon; each church to its proof"),
  ('`rises`', 'a captain cut down, before dawn; Keltuzar, until his page is read'),
