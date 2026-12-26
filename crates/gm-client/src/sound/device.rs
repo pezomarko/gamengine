@@ -265,6 +265,11 @@ impl Dump {
         self.samples.len() as f32 / 2.0 / RATE as f32
     }
 
+    /// What the music did since it was last asked, for the trace (`music::traced`).
+    pub fn music_log(&mut self) -> &mut super::music::Log {
+        &mut self.mixer.music.conductor.log
+    }
+
     /// Write the WAV; how many seconds it holds.
     pub fn finish(&self) -> std::io::Result<f32> {
         std::fs::write(&self.path, wav_bytes(RATE, &self.samples))?;

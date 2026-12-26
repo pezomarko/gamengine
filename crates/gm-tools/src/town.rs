@@ -146,6 +146,9 @@ pub fn generate() -> String {
         "this file.",
     ]);
     m.worldspawn("town", &BAKE, &AIR);
+    // The valley's piece: the town is where the valley's first half hour is played until the
+    // valley takes it over (MUSIC.md 11).
+    m.world_key("gm_music", "valley");
     shell(&mut m);
     ground(&mut m);
     houses::build(&mut m);

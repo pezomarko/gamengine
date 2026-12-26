@@ -439,6 +439,11 @@ scales what it measured to 512 frames. It renders from:
   callback). A queue nobody drains (no device) drops its oldest past 1,024. The callback
   allocates nothing: a test renders ten thousand blocks under an allocator that panics on
   an allocation (`assert_no_alloc`, a dev-dependency).
+- **The music** (MUSIC.md 15, since 2026-12-25): its own 32 voices and gain, a player the mixer
+  renders into the block first (`music.rs`), the cues and the loops added to it, then the master
+  and the soft clip; its orders are one more command (`Music`), and `Quiet` fades it over a
+  second. The callback allocates nothing with it playing (its test renders the whole valley with
+  its choir and the round, a sting and every game voice busy under the same allocator).
 - **No device** (CI, a server, a headless run): the mixer exists and is rendered by nobody;
   cues are counted all the same, and `--sound-dump FILE` (7) renders it from the frame
   clock at 22,050 Hz into a WAV instead (at full gain, without the air: what the gate
@@ -463,7 +468,9 @@ newer one. No free chain: the quietest is **stolen** (its source stopped). A `St
 the chain whose source plays that voice to nothing over 8 ms (`move_param`) and stops the
 source there (`stop_with_when`); its `ended` frees the chain (since 2026-12-24). Loops are
 sources that loop, through a gain of their own into the master, faded over a second;
-nothing of the mixer of 4 is compiled into the browser build.
+nothing of the mixer of 4 is compiled into the browser build. The music (since 2026-12-25,
+MUSIC.md 15) has nodes of its own into the same master: a gain a bus (a piece's layer, the
+sting), and a source, a gain and a panner a voice (`music_web.rs`), apart from the 32 chains.
 
 - **Autoplay.** A browser lets a page make sound only after a gesture of the person's.
   The first `pointerdown` or `keydown` on the page is remembered (the click that takes

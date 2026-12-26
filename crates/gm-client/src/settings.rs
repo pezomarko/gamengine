@@ -7,6 +7,9 @@
 pub const DEFAULT_SENSITIVITY: f32 = 0.066;
 /// What the settings screen's slider spans.
 pub const SENSITIVITY_RANGE: (f32, f32) = (0.01, 0.20);
+/// The music's volume to begin with (MUSIC.md 10.2): modest, under the game's own.
+pub const DEFAULT_MUSIC: u8 = 70;
+
 /// The sound's volume to begin with (SOUND.md 3.2).
 pub const DEFAULT_VOLUME: u8 = 70;
 
@@ -31,6 +34,9 @@ pub struct Settings {
     /// Sound (SOUND.md 3.2): 0 to 100, and whether it is off altogether.
     pub volume: u8,
     pub mute: bool,
+    /// The music's own volume, 0 to 100 (MUSIC.md 10.2), and the "no music" box.
+    pub music: u8,
+    pub no_music: bool,
     /// The camera's jolt for heavy blows given and taken (FEEL.md 3.6): on, unless turned off.
     pub jolt: bool,
     /// The Classic style: one click on an enemy has the character go on striking it (MODES.md
@@ -110,6 +116,8 @@ impl Default for Settings {
             world_detail: 0,
             volume: DEFAULT_VOLUME,
             mute: false,
+            music: DEFAULT_MUSIC,
+            no_music: false,
             jolt: true,
             keep_striking: false,
             ignored: Vec::new(),
@@ -202,6 +210,8 @@ impl Settings {
                 "world_detail" => s.world_detail = text.parse::<u8>().map_err(|_| bad())?.min(2),
                 "volume" => s.volume = text.parse::<u8>().map_err(|_| bad())?.min(100),
                 "mute" => s.mute = flag()?,
+                "music" => s.music = text.parse::<u8>().map_err(|_| bad())?.min(100),
+                "no_music" => s.no_music = flag()?,
                 "jolt" => s.jolt = flag()?,
                 "keep_striking" => s.keep_striking = flag()?,
                 // Names hold no comma.
@@ -225,7 +235,7 @@ impl Settings {
             "# gamengine client settings (docs/CLIENT.md 8)\n\
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
-             jolt = {}\nkeep_striking = {}\nignored = {}\ntaught = {}\n",
+             music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -237,6 +247,8 @@ impl Settings {
             self.world_detail,
             self.volume,
             self.mute,
+            self.music,
+            self.no_music,
             self.jolt,
             self.keep_striking,
             quoted(&self.ignored.join(",")),
@@ -384,6 +396,8 @@ mod tests {
             invert: true,
             volume: 35,
             mute: true,
+            music: 40,
+            no_music: true,
             jolt: false,
             keep_striking: true,
             fullscreen: false,
@@ -391,7 +405,7 @@ mod tests {
             world_detail: 2,
             ignored: vec!["Mallory".into(), "Ana-Marija".into()],
             taught: Taught::parse("Željko O'Neil: look move; Ana Marija: look"),
-            unknown: vec!["music = 0.5".into()],
+            unknown: vec!["chorus = 0.5".into()],
             read_only: false,
         };
         assert_eq!(Settings::parse(&s.to_text()).unwrap(), s);
@@ -493,11 +507,12 @@ mod tests {
     #[test]
     fn a_key_from_a_newer_build_is_kept_and_nonsense_is_refused() {
         let s =
-            Settings::parse("# a comment\n\nmusic = 0.5\ninvert = true\nvolume = 250\n").unwrap();
+            Settings::parse("# a comment\n\nchorus = 0.5\ninvert = true\nvolume = 250\n").unwrap();
         assert!(s.invert);
         assert_eq!(s.volume, 100, "a volume past the top is the top");
+        assert_eq!((s.music, s.no_music), (70, false), "the music by default");
         // What this build does not know is written back as it stood.
-        assert!(s.to_text().ends_with("music = 0.5\n"), "{}", s.to_text());
+        assert!(s.to_text().ends_with("chorus = 0.5\n"), "{}", s.to_text());
         assert!(Settings::parse("invert = yes").is_err());
         assert!(Settings::parse("email = \"a\"b\"").is_err());
         assert!(Settings::parse("email = \"unfinished").is_err());

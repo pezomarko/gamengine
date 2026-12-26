@@ -41,7 +41,10 @@ from sampleinfo import midi_to_hz, yin_f0  # noqa: E402
 
 SR = 44_100
 PRE = 0.25      # seconds of silence before the first beat of a piece rendered once through
-CACHE = "/home/jrakic/.cache/gamengine/music"
+# The libraries, the analysis tables and the first study's arrays are kept outside the
+# repository, in a cache named by GM_MUSIC_CACHE (by default ~/.cache/gamengine/music;
+# docs/MUSIC.md 4.3 says what it holds).
+CACHE = os.environ.get("GM_MUSIC_CACHE") or os.path.expanduser("~/.cache/gamengine/music")
 INST = CACHE + "/instruments"
 VSCO = INST + "/VSCO-2-CE"
 VCSL = INST + "/VCSL"

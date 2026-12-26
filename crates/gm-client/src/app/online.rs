@@ -1559,6 +1559,10 @@ impl App {
         self.sound.quiet();
         self.sound.set_rate(o.rate.dt());
         self.sound.air(&map);
+        // Its music (MUSIC.md 11): what the loaded map says; another map says it as it is
+        // switched to (`switch_map`).
+        let same = map_hash == o.map_hash;
+        self.sound.music.zone(&map, same.then_some(&self.bsp));
         if map_hash == o.map_hash
             && let Some(air) = ambience_of(&self.bsp)
         {
@@ -1702,6 +1706,8 @@ impl App {
                 ability,
             } => {
                 self.hud_unlocked(cell);
+                let now = self.clock.started.elapsed().as_secs_f32();
+                self.sound.music.sting(crate::sound::music::UNLOCK, now);
                 self.on_unlocked(&stage, cell, ability)
             }
             FromZone::Part(part) => self.hud_part(part),
@@ -1719,7 +1725,13 @@ impl App {
                 passed,
                 detail,
                 ..
-            } => self.on_trial(&key, &name, passed, &detail),
+            } => {
+                if passed {
+                    let now = self.clock.started.elapsed().as_secs_f32();
+                    self.sound.music.sting(crate::sound::music::TRIAL, now);
+                }
+                self.on_trial(&key, &name, passed, &detail)
+            }
             FromZone::Death(death) => self.on_death(death),
             FromZone::Rite(answer) => self.on_rite(answer),
             FromZone::Bound { form } => self.on_bound(form),
@@ -3543,6 +3555,7 @@ impl App {
     /// own body as it predicted itself and as the zone said, from the own body's place
     /// with the camera's facing. Then the tracks older than the render tick are let go.
     fn hear(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
+        let fighting = self.in_fight();
         let world = solid!(self);
         let Some(o) = self.online.as_mut() else {
             return;
@@ -3586,6 +3599,8 @@ impl App {
             pos: seen.eye,
             yaw: yaw.to_radians(),
         };
+        // The music: the holy places by the eye, the fight by the HUD's lock (MUSIC.md 11).
+        self.sound.music.frame(seen.eye, fighting, c.own_alive);
         self.sound.end_frame(frame_dt, listener);
         c.prune(seen.at);
     }

@@ -46,8 +46,13 @@ cargo run -q -p gm-tools --locked -- web --out "$OUT/assets"
 # The build's stamp (the wasm's and the loader's hash) on the script's URL, which boot.js
 # carries to the module and the wasm: a browser that cached the last build fetches this one.
 # The page itself is what a browser revalidates on every visit (WEB.md 2.5).
+# The files the client fetches under the stamp itself (the content's manifest and atlas, the
+# music's bank and streams) are in its hash too: a new manifest of another format, or a new
+# bank, is a new stamp.
 STAMP="$(cat "$OUT"/gm-client-*_bg.wasm "$OUT"/gm-client-*.js "$OUT/boot.js" "$OUT/assets/words.en.gmw" \
-  "$OUT/assets/page.en.json" "$OUT"/assets/fonts/*.ttf "$ROOT/web/index.html" | sha256sum | cut -c1-12)"
+  "$OUT/assets/page.en.json" "$OUT"/assets/fonts/*.ttf "$ROOT/web/index.html" \
+  "$ROOT/assets/built/content/manifest.gmc" "$ROOT/assets/built/content/ui.gma" \
+  "$ROOT/assets/music/music.gmb" "$ROOT"/assets/built/music/*.gms | sha256sum | cut -c1-12)"
 sed -e "s|src=\"boot.js\"|src=\"boot.js?v=$STAMP\"|" -e "s|\(assets/fonts/[a-z-]*\.ttf\)|\1?v=$STAMP|" \
   "$ROOT/web/index.html" >"$OUT/index.html"
 grep -q "boot.js?v=$STAMP" "$OUT/index.html" || { echo "web: index.html names no boot.js to stamp" >&2; exit 1; }
@@ -72,6 +77,11 @@ if ls "$ROOT"/assets/built/content/armour/*.gmm >/dev/null 2>&1; then
   mkdir -p "$OUT/assets/built/content/armour"
   cp "$ROOT"/assets/built/content/armour/*.gmm "$OUT/assets/built/content/armour/"
 fi
+# The music (WEB.md 4.2, MUSIC.md 15): the bank and the pieces' streams, fetched once behind
+# a first session's files. A site without them plays without music.
+mkdir -p "$OUT/assets/music" "$OUT/assets/built/music"
+cp "$ROOT/assets/music/music.gmb" "$OUT/assets/music/"
+cp "$ROOT"/assets/built/music/*.gms "$OUT/assets/built/music/"
 if [[ -n "$CONFIG" ]]; then
   cp "$CONFIG" "$OUT/config.json"
 elif [[ ! -f "$OUT/config.json" ]]; then
