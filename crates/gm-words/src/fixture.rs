@@ -107,7 +107,7 @@ pub fn under_way(rooms: &[&str]) -> String {
         .map(|r| crate::order::the(r).to_string())
         .collect();
     let rooms = crate::joined(&names, W::ListAnd);
-    say(W::SaidRaidUnderWayText, &[("rooms", rooms.as_str().into())])
+    say(W::SaidRaidUnderWayText, &[("place", rooms.as_str().into())])
 }
 
 #[cfg(test)]

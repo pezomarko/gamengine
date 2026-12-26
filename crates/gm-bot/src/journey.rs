@@ -358,13 +358,13 @@ impl Newcomer {
         let raids = masters.is_empty();
         Newcomer {
             step: if raids { Step::Raid } else { Step::Blow },
-            nav: (!raids || goal(RITE).is_some()).then(|| flood(world)),
+            nav: (!raids || goal(RITE).is_some()).then(|| flood(world, &pack.fixtures)),
             fighter: None,
             kit: Vec::new(),
             seed,
             // (As a newcomer plays: he has no key to order his squad with.)
             raid: raids.then(|| {
-                let mut raid = Raid::new(world, seed);
+                let mut raid = Raid::new(world, &pack.fixtures, seed);
                 raid.silent = true;
                 raid
             }),

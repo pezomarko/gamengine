@@ -1709,3 +1709,36 @@ rule). *Rejected:* the relation of weapon and ability in the client's bundle (a 
 - No field is new and no length changes; a replay of an older build has neither and plays as it did.
 - *Rejected:* `IDLE` for the time of getting up (no new number, but a client that takes it at its
   word lets a body walk that the zone still holds down).
+
+## 58. In v51: doors and chests (START.md 5, "Doors"; 2026-12-26)
+
+(Section 57 is the scenes' own account of v51, which carries these messages; this is what the
+dungeon's side fills them with. No number of its own.)
+
+- **`FromZone::Fixtures(Vec<FixtureNow>)`**: every `gm_fixture` of the map as it is now, in the
+  map's order (a fixture's place there is its number everywhere): to an arrival, right after its
+  session exists and before it steps, and to everybody when a dungeon is made new. A map without
+  fixtures sends none.
+- **`FromZone::Fixture { index, now }`**: one changed. `FixtureNow { state, since, over, ease }`:
+  the state by its number among its kind's (`gm_core::fixture::FixtureIs::states`: a door `shut`,
+  `open`; a chest `guarded`, `ready`, `open`), the zone's tick it was set at, the ticks its parts
+  take to get there, and how (`gm_core::scene::Ease` as a number). **A door is a wall while
+  `tick < since + over`** and none from then on, in the zone's world and in every client's: both
+  build the same boxes from the same four numbers (`gm_core::fixture::Fixtures`), so the
+  prediction walks into a shut door and through an open one with no correction (measured by the
+  client's builder with a zone up to 190 ms away; one correction where `over` is 0, so a press
+  always carries its kind's own motion).
+- **`FromClient::Use { fixture }`**: `E` at one. The zone answers a refusal with a line
+  (`gm_words::fixture`), as an altar does; a press that is taken is answered by the `Fixture`
+  everybody gets. Limited as the other presses are (`net.rs`).
+- **`GmOp::Fixture { fixture, state }`** (appended): a game master puts a fixture in a state at
+  once, whatever its rules.
+- **`Content`**: the pack has `fixtures: Vec<FixtureKind>` (a kind's parts, their places and axes,
+  how far each has moved in each state, the boxes that are solid, the scene a press starts, its
+  key's model) and `raids: Vec<RaidDef>`, after `scenes`; a `TrialDef` has `beside`.
+- **`FromZone::Returning`** is never sent on a map with fixtures (nothing returns in a raid); the
+  variant stands until a number moves for another reason. `TrialResult::back` is `None` there.
+- **`FromZone::Closing`** is not sent yet (the raid's clock is the next package's).
+- The raid's key has no message: it is "the chest whose key is for a door is open, and the door
+  is shut" (`Fixtures::key_held`), which every client reads from the states.
+

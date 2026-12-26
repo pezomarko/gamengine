@@ -492,7 +492,9 @@ impl BotRun {
         brain.hz = rate.hz();
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
         let raid = match (cfg.behaviour, map) {
-            (Behaviour::Raid | Behaviour::Lure, Some(map)) => Some(Raid::new(map, cfg.seed)),
+            (Behaviour::Raid | Behaviour::Lure, Some(map)) => {
+                Some(Raid::new(map, &pack.fixtures, cfg.seed))
+            }
             (
                 Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips,
                 Some(map),
@@ -507,7 +509,7 @@ impl BotRun {
                     Behaviour::Dash => fights.next_back(),
                     _ => fights.next(),
                 };
-                let mut raid = Raid::of(map, cfg.seed, one);
+                let mut raid = Raid::of(map, &pack.fixtures, cfg.seed, one);
                 if matches!(cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
                     // (It orders its squad in: that is no part of a fight, and a squad left
                     // to itself waits for its commander's first blow, COMPANIONS.md 9.2.)
@@ -539,7 +541,7 @@ impl BotRun {
             .map(|map| Stroll::new(map, &pack, cfg.seed));
         let way = stall_tile
             .and(map)
-            .map(|map| (flood(map), Default::default()));
+            .map(|map| (flood(map, &pack.fixtures), Default::default()));
         let wanderer = world
             .land()
             .filter(|_| cfg.behaviour == Behaviour::Wander)
