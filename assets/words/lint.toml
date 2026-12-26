@@ -111,5 +111,5 @@ names = [
     "kinds", "ability", "body_skill", "second", "weapon_skill", "signature", "unlock", "item",
     "slot", "layer", "kind", "effect", "element", "elements", "attribute", "body", "style",
     "binding", "cell", "guard", "stage", "place", "trial", "role", "order", "line",
-    "c", "did", "share"
+    "c", "did", "share", "dealt", "healed"
 ]
