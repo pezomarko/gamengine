@@ -294,6 +294,16 @@ for 5 s. (2026-12-24, LOOK.md 3.4: the plate shows the chosen target's name from
 its health as numbers and a bar, its elements and what it is weak to; with no target
 chosen, the body last fought, as in the other styles. A double red ring lies under it.)
 
+**One of the town's people, picked** (2026-12-27). Nothing that harms is pressed at one that
+nothing hurts, and the body does not walk up for it: a key, a right tap, a cast that waited for
+its click and the fight that goes on by itself are let go with "{name} is no enemy of yours.",
+and nothing is spent. A second click on them speaks to them: the body walks to where `E`
+reaches (`NPC_REACH`), and what `E` opens there opens (the smith's wares); any other order ends
+that walk. The cursor stays a hand over them. Until then a second click on the smith struck
+him, and `2` spent Shield Bash. A friend, a stranger and a player of one's own side are no
+townspeople: an action asked at them is pressed, and whether it hurts is friendly fire's to say
+(MATRIX.md 26).
+
 ### 5.3 Target-actions
 
 An action pressed with a target:
@@ -404,7 +414,8 @@ the sight the zone's trace.
 
 Left button: target or move, and on the target the primary at it (the first click picks,
 the next attacks, as in Tales of Pirates and Ether Saga: the cursor is a crosshair over the
-target, a hand over another body, the cell while a key waits for its click, 5.3); right
+target, a hand over another body and over one of the town's people, whom the second click
+speaks to, 5.2, the cell while a key waits for its click, 5.3); right
 drag: the camera, a right tap on the target the secondary at it; wheel: 120–400 u; `Tab`, `Esc`; the hotbar on `1`–`6` (the primary on `1` and the secondary on `2` join it: the root's bar is one bar; this line said `1`–`8` until 2026-12-23, which the code never did: `8` is an item cell's); `Shift`
 guards; `Space` jumps; Ctrl crouches (section 12). The keys per platform: section 13. A ground marker where the body is going; the target frame top
 centre; a ring under the target (LOOK.md 13). (2026-12-24: with the pointer resting on a

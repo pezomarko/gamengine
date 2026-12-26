@@ -331,6 +331,7 @@ pub(super) fn rpg_bodies_of(c: &ClientState) -> Vec<crate::rpg::Body> {
                 frame: crate::rpg::frame_of(frame),
                 crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
                 enemy: c.is_enemy(e.id, team),
+                unhurt: c.is_unhurt(e.id),
             }),
             _ => None,
         })

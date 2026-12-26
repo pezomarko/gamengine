@@ -1674,6 +1674,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         frame: crate::rpg::frame_of(1),
         crouched: false,
         enemy: true,
+        unhurt: false,
     }
     .capsule();
     // Where the zone's bolt stops: what it meets, or its whole way (its time up).
@@ -4342,4 +4343,21 @@ fn anothers_classic_guard_let_go_stands_as_it_was_left_however_late_the_word_is(
             }
         }
     }
+}
+
+#[test]
+fn a_body_that_nothing_hurts_is_known_to_the_classic_style() {
+    let rate = TickRate::TOWN;
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    let other = record(TARGET_ID, 3, 200.0, anim::IDLE, 0);
+    c.on_snapshot(&BoxWorld::floor(), &snapshot(&c, 1, Some(100), &[other]))
+        .expect("a snapshot");
+    let seen = |c: &ClientState| {
+        let bodies = rpg_bodies_of(c);
+        let body = bodies.iter().find(|b| b.id == TARGET_ID).expect("in sight");
+        (body.enemy, body.unhurt)
+    };
+    assert_eq!(seen(&c), (true, false));
+    c.set_unhurt([TARGET_ID]);
+    assert_eq!(seen(&c), (false, true));
 }
