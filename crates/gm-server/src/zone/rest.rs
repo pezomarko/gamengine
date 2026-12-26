@@ -690,4 +690,22 @@ mod tests {
             assert!(p.mover.mv.origin.truncate().distance(gateway) <= 160.0);
         }
     }
+
+    /// On land a zone behind a door is entered at that door (W6's D6, WORLD.md 16): within
+    /// the `gm_travel`'s reach on the ground's plane, for the zone and for a copy of it; a
+    /// zone the land has no door to is entered from anywhere, as on a map.
+    #[tokio::test]
+    async fn on_land_a_zone_behind_a_door_is_entered_at_it() {
+        let mut run = a_run(land_of("travel", |spawn| {
+            spawn([1000, 1000], 0, "\"first\" \"1\"")
+                + "{\n\"classname\" \"gm_travel\"\n\"to\" \"dungeon\"\n\"radius\" \"96\"\n\"origin\" \"4000 4000 40\"\n}\n"
+        }));
+        let at_door = a_body(&mut run, Vec3::new(4080.0, 4000.0, 40.0));
+        let far = a_body(&mut run, Vec3::new(4200.0, 4000.0, 40.0));
+        for to in ["dungeon", "dungeon-soldier"] {
+            assert!(run.at_its_door(at_door, to), "{to} at the door");
+            assert!(!run.at_its_door(far, to), "{to} 200 units off");
+        }
+        assert!(run.at_its_door(far, "arena"), "a zone with no door here");
+    }
 }

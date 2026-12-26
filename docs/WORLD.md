@@ -3621,6 +3621,14 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
   joins with no hub, a bot on its own, arrives as before. One that left the land comes back
   where it left, as before (a return, section 5).
+- **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
+  a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
+  from within that door's reach on the ground's plane, the rule the client's prompt reads;
+  elsewhere it says "Walk up to the door of the Dungeon first." (a new row of the words,
+  `said.travel_at_the_door`). On a map, and into a zone the land has no door to (the Arena, until
+  the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
+  Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
+  client is not the rule).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
