@@ -673,9 +673,9 @@ three strands of the Knot in italics.
 | Blow | Built as | Waits for |
 |---|---|---|
 | Unsaying | `unsaying` (SLICE-QUEENS-VALE.md 6) | said back (section 10) |
-| The land | nothing | a room that turns (SLICE-QUARRY-HILLS.md 10): marked ground is gone until the chant is broken |
-| The people | `seal_of_silence`, which is built | hidden names (section 10) |
-| The king | `binding_word` (section 6) | the unbinding: the oath said at the knot-stone of his lectern |
+| Homeland | nothing | a room that turns (SLICE-QUARRY-HILLS.md 10): marked ground is gone until the chant is broken |
+| Family | `seal_of_silence`, which is built | hidden names (section 10) |
+| God | `binding_word` (section 6) | the unbinding: the oath said at the knot-stone of his lectern |
 
 At his last tenth the School keeps one, who fights a shade of their own (section 10) while the
 eleven finish him.
@@ -1431,7 +1431,7 @@ said_done = "All twelve came out. All twelve. Count again. I want to hear it twi
 name = "The people's oath"
 do = "Speak the people's oath at Tuga's stone, and put him down"
 said = "I cannot go. A king's oath was the one he broke. It must be yours. Go and say it."
-said_done = "Call us faithless. We kept faith with the land and with each other. You did not."
+said_done = "Call us faithless. We kept faith with God, family and homeland. You did not."
 
 [quest.fc_r4]
 name = "Once"
