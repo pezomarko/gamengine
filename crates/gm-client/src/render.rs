@@ -2398,4 +2398,58 @@ mod tests {
         );
         assert_eq!(fog_at_eye(&map, &[], Vec3::ZERO), (0.0007, [0.1, 0.1, 0.2]));
     }
+
+    /// The Classic style's pointer on a map and on land. The frame's
+    /// view-projection is what a click is unprojected through (`View::last_vp`,
+    /// `Rpg::ray`). Through a map's and through a land's the ray of the frame's middle
+    /// begins at the eye and goes into the picture, the body in the middle of the frame
+    /// is the one picked, and a click on the ground beside it is a walk to that ground.
+    #[test]
+    fn a_click_is_at_what_is_under_the_pointer_on_a_map_and_on_land() {
+        use crate::rpg::{Body, Rpg};
+        let world = gm_core::collide::BoxWorld::floor();
+        let size = (1920.0f32, 1080.0f32);
+        let fov = FOV_Y_DEG.to_radians();
+        // A third person's eye 300 units up, a body 600 units off in the frame's middle.
+        let eye = Vec3::new(0.0, 0.0, 300.0);
+        let body = Body {
+            id: 7,
+            origin: Vec3::new(600.0, 0.0, 24.0),
+            frame: gm_core::vocab::ArchetypeFrame::Striker,
+            crouched: false,
+            enemy: true,
+        };
+        let towards = (body.capsule().center() - eye).normalize();
+        let view = glam::camera::rh::view::look_to_mat4(eye, towards, Vec3::Z);
+        let views = [
+            ("map", Depth::Map.projection(fov, size.0 / size.1) * view),
+            ("land", reversed(fov, size.0 / size.1, 160_000.0) * view),
+        ];
+        let mid = (size.0 * 0.5, size.1 * 0.5);
+        let mut wrong = Vec::new();
+        for (name, vp) in views {
+            let (from, dir) = Rpg::ray(vp, size, mid).unwrap();
+            let picked = Rpg::pick(&world, from, dir, &[body]).map(|b| b.id);
+            // A click on the floor to the right of the body and nearer than it.
+            let mut rpg = Rpg::new();
+            let (g_from, g_dir) = Rpg::ray(vp, size, (mid.0 + 500.0, mid.1 + 300.0)).unwrap();
+            rpg.press_on(&world, g_from, g_dir, None);
+            let walk = rpg.walk;
+            println!(
+                "{name}: the ray begins {:.0} units from the eye and goes {:+.3} of the way the eye looks; picked {picked:?}; a click on the ground is a walk to {walk:?}",
+                (from - eye).length(),
+                dir.dot(towards),
+            );
+            if (from - eye).length() > 16.0 || dir.dot(towards) < 0.99 {
+                wrong.push(format!("{name}: the ray"));
+            }
+            if picked != Some(7) {
+                wrong.push(format!("{name}: the body under the pointer is not picked"));
+            }
+            if !walk.is_some_and(|g| g.distance(eye) < 1200.0 && g.z.abs() < 64.0) {
+                wrong.push(format!("{name}: the walk goes to {walk:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
 }

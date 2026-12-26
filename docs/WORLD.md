@@ -1368,7 +1368,10 @@ plays on a map: the game, not a viewer, is on the land.
   by what stands between, what muffles a sound, the own bolts' flight, the Classic
   style's picks and sight. The Classic style's walk to a click goes straight at its goal
   on land: its grid is a flood from where the body stands, which on a land is the whole
-  land (section 7's tiles are not used by that walk yet).
+  land (section 7's tiles are not used by that walk yet). A click's ray begins at the end
+  of the depth's range nearer the eye (2026-12-26, the review: on land, whose range runs
+  the other way, it began on the far plane and looked back, so a click picked nothing and
+  walked nowhere); a map's ray is the same to the bit.
 - **The other bodies** come and go as the zone sends them (section 6) and are drawn as on
   a map, with their names, rings, effects and cues. They are lit by where the own body
   stands (level ground's light in the open, a piece's own within one): one light a frame

@@ -2895,4 +2895,65 @@ mod tests {
             0.0
         );
     }
+
+    /// The Classic style's click on a land's own collider, through
+    /// the view-projection a land's frame has (`render::reversed`: `Depth::Land`). A row
+    /// of 24 level tiles of 8,192 units, so that the land is longer than the far plane,
+    /// as the pair is. A body stands 600 units in front of an eye that
+    /// looks down at it; the pointer is in the frame's middle, on the body, and then on
+    /// the ground beside it.
+    #[test]
+    fn on_land_a_click_picks_the_body_under_the_pointer_and_walks_to_the_ground() {
+        use crate::rpg::{Body, Rpg};
+        let tiles = (0..24)
+            .map(|i| {
+                (
+                    Tile::flat([i, 0], 8192, 128, 0).unwrap(),
+                    TileData::default(),
+                )
+            })
+            .collect();
+        let world = LandWorld::from_parts(Parts {
+            tiles,
+            pieces: Vec::new(),
+            zones: Vec::new(),
+            waters: Vec::new(),
+            places: Vec::new(),
+        })
+        .unwrap();
+        let size = (1920.0f32, 1080.0f32);
+        let eye = Vec3::new(1000.0, 4096.0, 300.0);
+        let body = Body {
+            id: 7,
+            origin: Vec3::new(1600.0, 4096.0, 24.0),
+            frame: gm_core::vocab::ArchetypeFrame::Striker,
+            crouched: false,
+            enemy: true,
+        };
+        let towards = (body.capsule().center() - eye).normalize();
+        let vp = glam::camera::rh::proj::directx::perspective(
+            75f32.to_radians(),
+            size.0 / size.1,
+            FAR,
+            crate::render::NEAR,
+        ) * glam::camera::rh::view::look_to_mat4(eye, towards, Vec3::Z);
+        let mid = (size.0 * 0.5, size.1 * 0.5);
+        let (from, dir) = Rpg::ray(vp, size, mid).unwrap();
+        let picked = Rpg::pick(&world, from, dir, &[body]).map(|b| b.id);
+        let mut rpg = Rpg::new();
+        rpg.on_land = true;
+        let (from, dir) = Rpg::ray(vp, size, (mid.0 + 300.0, mid.1 + 100.0)).unwrap();
+        rpg.press_on(&world, from, dir, None);
+        println!(
+            "on land: picked {picked:?}; the click on the ground 600 units off is a walk to {:?}, {:.0} units from the body's place",
+            rpg.walk,
+            rpg.walk.map_or(f32::NAN, |g| g.distance(body.origin)),
+        );
+        assert_eq!(picked, Some(7), "the body under the pointer");
+        assert!(
+            rpg.walk.is_some_and(|g| g.distance(body.origin) < 1200.0),
+            "a click on the ground beside the body is a walk to {:?}",
+            rpg.walk
+        );
+    }
 }
