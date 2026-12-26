@@ -1347,7 +1347,12 @@ impl Director {
                 events.push(DirectorEvent::Squad { commander });
             }
         }
-        for c in creatures.iter_mut() {
+        // On land the minds share one budget of search a tick: they think from another one each
+        // tick, so that the same ones are not the last, held back, every tick (review RV6, 7).
+        let n = creatures.len();
+        let first = if on_land { now as usize % n.max(1) } else { 0 };
+        for k in 0..n {
+            let c = &mut creatures[(first + k) % n];
             let Some(at) = zone
                 .player(c.id)
                 .filter(|p| p.alive)

@@ -875,6 +875,9 @@ pub struct ZoneReport {
     /// of the tick's budget (`gm_ai::director::MIND_EXPANSIONS`).
     pub mind_searches: u64,
     pub mind_searches_gave_up: u64,
+    /// Searches not made: nothing was left of the tick's budget, or one for the same goal
+    /// from near there gave up lately (review RV6, 7).
+    pub mind_searches_held_back: u64,
     /// Encounters, totals since start.
     pub encounters_engaged: u64,
     pub encounters_reset: u64,

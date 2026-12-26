@@ -1245,6 +1245,12 @@ bit.
   there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
   found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
   tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+  Since 2026-12-27 (review RV6, 7) the creatures think from another one each tick (the tick
+  modulo their number), so that minds which plan in the same tick, those after a foe who moves,
+  are not the last of the budget every tick; and the zone's report says `held_back` beside
+  `searches` and `gave_up`. A map's minds think in their order, as before. A camp of five whose
+  foe paces behind a wall a way leads round: 217 searches in 10 s, none given up, none held
+  back, before and after (`gm-ai --test land_budget`, the reviewer's).
 - **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
   review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
   the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped

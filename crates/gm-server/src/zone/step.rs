@@ -484,6 +484,7 @@ impl Run {
             self.report.tiles_renew_max_ms = grid.stats.renew_max_ms;
             self.report.mind_searches = grid.stats.searches;
             self.report.mind_searches_gave_up = grid.stats.gave_up;
+            self.report.mind_searches_held_back = grid.stats.held_back;
         }
         let (probed, hidden) = std::mem::take(&mut self.probed);
         self.report.sky_probed = probed;
@@ -524,6 +525,7 @@ impl Run {
             tiles_renew_ms = format_args!("{:.0}", self.report.tiles_renew_max_ms),
             searches = self.report.mind_searches,
             gave_up = self.report.mind_searches_gave_up,
+            held_back = self.report.mind_searches_held_back,
             record_us = format_args!("{:.0}", self.report.record_us_mean),
             sight_us = format_args!("{:.0}", self.report.sight_us_mean),
             replay_ring_bytes = self.report.replay_ring_bytes,
