@@ -41,6 +41,12 @@ pub fn secs(ms: u32) -> String {
     }
 }
 
+/// What is left on a clock: `2:41`. (The last second is a second, not nothing.)
+pub fn clock(ms: u32) -> String {
+    let secs = ms.div_ceil(1000);
+    format!("{}:{:02}", secs / 60, secs % 60)
+}
+
 /// A rate a second: `+1.4/s`.
 pub fn rate(per_second: f32) -> String {
     format!("+{per_second:.1}/s")

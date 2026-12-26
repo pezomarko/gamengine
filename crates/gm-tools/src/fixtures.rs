@@ -162,6 +162,19 @@ pub fn load(dir: &Path) -> Result<Vec<Row>> {
     parse(&text).with_context(|| format!("parsing {}", path.display()))
 }
 
+/// The table's keys (`key_*`), each with its model: what the HUD's pictures of them are
+/// baked from. None where there is no table (a test's content).
+pub fn keys(dir: &Path) -> Result<Vec<(String, Model)>> {
+    if !dir.join("models.toml").is_file() {
+        return Ok(Vec::new());
+    }
+    let mut rows = load(dir)?;
+    rows.retain(|r| r.key.starts_with("key_"));
+    let built = ingest(dir, &rows)?;
+    let keys = rows.into_iter().map(|r| r.key);
+    Ok(keys.zip(built.into_iter().map(|b| b.model)).collect())
+}
+
 struct Built {
     gmm: Vec<u8>,
     etc: Option<Vec<u8>>,

@@ -51,6 +51,8 @@ assets/content/
   abilities.toml  builds.toml  creatures.toml  trials.toml  items.toml   (rows; see 3)
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
   journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
+  scenes.toml                 the scenes (SCENES.md 2, 2026-12-26): a row a staged moment the zone plays:
+                              its marks, its eye's stands, its timeline of beats; in the pack a zone sends
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)

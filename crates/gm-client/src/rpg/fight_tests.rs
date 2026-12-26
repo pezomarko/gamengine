@@ -383,7 +383,7 @@ fn switched_on_the_guard_comes_up_between_the_blows() {
     assert!(y.told.begun.len() > begun + 1);
 }
 
-/// Nobody who is no enemy, nobody in a room that is shut, nobody whom no path leads to, and
+/// Nobody who is no enemy, nobody whom no path leads to, and
 /// nobody for ever: it is let go, with one word that says why.
 #[test]
 fn switched_on_it_is_let_go_and_said_when_it_cannot_be() {
@@ -400,12 +400,6 @@ fn switched_on_it_is_let_go_and_said_when_it_cannot_be() {
     y.runs(3.0);
     assert!(y.told.begun.is_empty() && y.at().truncate().length() < 1.0);
     assert_eq!(y.told.words.pop().map(|w| w.1), Some(Word::NoFoe(friend)));
-    let shut = y.dummy(0.0, 200.0);
-    y.rpg.sides.shut.push(shut);
-    y.click(shut);
-    y.runs(3.0);
-    assert!(y.told.begun.is_empty() && y.at().truncate().length() < 1.0);
-    assert_eq!(y.told.words.pop().map(|w| w.1), Some(Word::Shut(shut)));
     // On a ledge that nobody climbs.
     let mut ledge = BoxWorld::floor();
     ledge.push(Vec3::new(236.0, -64.0, 0.0), Vec3::new(364.0, 64.0, 100.0));

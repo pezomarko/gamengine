@@ -181,6 +181,13 @@ impl Rpg {
         self.target = None;
     }
 
+    /// What is solid on this map changed (a door opened): the ways are worked out again at
+    /// the next step of a walk.
+    pub fn forget_ways(&mut self) {
+        self.nav = None;
+        self.navigator.clear();
+    }
+
     pub fn clear_target(&mut self) {
         self.target = None;
         self.stand();

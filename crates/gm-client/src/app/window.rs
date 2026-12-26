@@ -383,7 +383,7 @@ impl App {
         self.altars = bsp.points("gm_altar");
         self.hud_kept.marks = HudMarks::of(&bsp);
         self.bsp = bsp;
-        self.keep_order();
+        self.keep_fixtures();
         log::info!(
             "switched map ({} faces, {} leaves)",
             self.bsp.faces.len(),

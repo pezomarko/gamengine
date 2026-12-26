@@ -135,12 +135,25 @@ pub(crate) struct TrackerFacts {
     pub task: String,
     /// What stands in the way of it here and now, a line each (`OrderState::notes`).
     pub notes: Vec<String>,
+    /// The keys the raid holds and has not used (START.md 5, "Doors").
+    pub keys: Vec<KeyFacts>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
     pub earns: Option<(Option<String>, &'static str, String)>,
     /// Where to: the place's name, and how far in the engine's units (`None`: here).
     pub place: Option<(String, Option<f32>)>,
+}
+
+/// A key the raid holds: a chip in the tracker, lit as it lands and faint as it goes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct KeyFacts {
+    /// Its picture in the atlas, and its name.
+    pub icon: String,
+    pub name: String,
+    /// How new it is, 1 to 0 over half a second; and how much of it is there still.
+    pub fresh: f32,
+    pub there: f32,
 }
 
 /// The own part in a stage's fight, as the tracker says it: a sentence of what counts for
@@ -451,6 +464,21 @@ impl HudFacts {
             }
             _ => None,
         };
+        // A door between here and the stage comes first, but for the venom of a fight won.
+        let washes =
+            |s: &gm_core::build::StageDef| o.hud.part_of(&s.trial).is_some_and(|part| part.over);
+        let doors = c.fixtures();
+        let step = (!stage.is_some_and(|(_, s)| washes(s)))
+            .then(|| {
+                let here = |s: &gm_core::build::StageDef| s.zone == o.zone_name;
+                let fought = |room: &str| pack.stages.iter().position(|s| s.key == room && here(s));
+                doors::Step::of(doors, c.zone_tick(), stage.map(|(i, _)| i), fought)
+            })
+            .flatten();
+        let goal = match step {
+            Some(step) => Some(step.goal(doors, c.mover.mv.origin)),
+            None => goal,
+        };
         let gun = gun_facts(c, seen.scoped);
         HudFacts {
             style: c.sheet.kit.mode,
@@ -467,6 +495,26 @@ impl HudFacts {
                 None => tracker_facts(o, pack, stage, goal.as_ref(), platform),
             }
             .map(|mut t| {
+                if let (Some(step), Some(goal)) = (step, &goal) {
+                    t.task = step.task(doors);
+                    t.share = None;
+                    let far = (goal.dist > HERE_UNITS).then_some(goal.dist);
+                    t.place = Some((goal.name.clone(), far));
+                }
+                // His stage's room was won and is not his: it is fought once a raid.
+                let fight = stage.and_then(|(_, s)| pack.trials.iter().find(|t| t.key == s.trial));
+                let hz = c.rate.hz();
+                if step.is_none()
+                    && fight.is_some_and(|f| {
+                        f.map == o.zone_name
+                            && o.hud.part_of(&f.key).is_none()
+                            && doors::won_without_him(doors, c.zone_tick(), &f.encounter, hz)
+                    })
+                {
+                    t.notes.push(w(W::StagecardBackNew).to_string());
+                }
+                t.keys = o.hud.keys.facts(doors, pack);
+                t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // (An ability's picture is asked for by its key, as a cell's is.)
                 if let Some((icon, _, _)) = &mut t.earns {
                     let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();
@@ -796,7 +844,8 @@ fn tracker_facts(
             .or_else(|| washing.map(str::to_string))
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
-        notes: (o.client.as_ref()).map_or_else(Vec::new, |c| o.hud.order.notes(c)),
+        notes: o.hud.order.notes(),
+        keys: Vec::new(),
         share: match which {
             Some(line) => Some(ShareFacts { line, bar: None }),
             None => part.filter(|part| !part.over).map(ShareFacts::of),

@@ -41,6 +41,8 @@ impl Run {
             .zone
             .player(id)
             .filter(|p| p.alive && !p.ghost)
+            // (Nor a body a scene holds: docs/SCENES.md 4.5.)
+            .filter(|p| p.staged.is_none())
             .ok_or(w(W::SaidNotNowText))?;
         let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
         if !self

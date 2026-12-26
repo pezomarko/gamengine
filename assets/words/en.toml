@@ -3397,6 +3397,10 @@ text = "One thing at a time. Try again in a moment."             # zone/market.r
 text = "Not right now."                                          # zone/market.rs:313; zone/gear.rs:212; zone/shrine.rs:11
 [said.not_in_fight]
 text = "Not during a fight. Wait until it is over."              # zone/gear.rs:218 "not in a fight: wait a moment"
+[said.scene_busy]
+text = "Wait. It is being opened."                               # zone/scenes.rs: a scene is being played at this chest, door or altar (docs/SCENES.md 4.1)
+[said.scene_fight_near]
+text = "Not while they fight in here."                           # zone/scenes.rs: somebody who is not of the cast fights in the scene's room
 [said.between_places]
 text = "You are on your way somewhere. Try again when you arrive."   # hub_link.rs:361 "you are between zones"
 

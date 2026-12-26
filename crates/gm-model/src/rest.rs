@@ -727,6 +727,12 @@ impl Rest {
         matches!(state, anim::SIT | anim::KNEEL) || self.u > 0.0 || self.left > 0.0
     }
 
+    /// The body is more down than up: what it held is on its back, its hands are for the
+    /// ground and the knee.
+    pub fn down(&self) -> bool {
+        self.u >= 0.5
+    }
+
     /// `dt` seconds on, in the stance `state`, over `pose`, the one of the body's animator:
     /// `make` gives the resting pose so far down, so many seconds into it.
     pub fn lay(

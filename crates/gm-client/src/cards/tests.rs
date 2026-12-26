@@ -973,8 +973,15 @@ fn a_fight_can_be_had_again_when_the_zone_says() {
         at(95.0),
         (again.clone(), w(W::StagecardBackNow).to_string())
     );
-    // They never left.
+    // The dungeon's stand again when it is made new, and not while anybody is inside.
     let f = facts(&pack, &result("gate", false), None);
+    let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 2.0, UiInput::default(), &mut state);
+    assert!(state.shows(w(W::StagecardBackNew)) && !state.shows(&again));
+    // The Yard's master never left.
+    let f = facts(&pack, &result("yard", false), None);
     let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
     let mut state = UiState::default();
     one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);

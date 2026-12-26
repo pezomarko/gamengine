@@ -25,6 +25,7 @@ impl Notices {
             action: Action::Use,
             name: w(W::PersonSmithName).to_string(),
             does: w(W::PersonSmithPrompt).to_string(),
+            why_not: None,
         }));
         self.teach(Some(("parry", w(W::TeachParryText).to_string())));
         self.toast("bought", Tone::Good, w(W::UiStallBought));

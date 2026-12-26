@@ -36,7 +36,9 @@ impl ZoneView {
                 team: p.team(),
                 party: p.party,
                 commander: p.commander,
-                alive: p.alive && !p.ghost,
+                // (One a scene holds is nobody to a mind, as a traveller's ghost is:
+                // docs/SCENES.md 4.3.)
+                alive: p.alive && !p.ghost && p.staged.is_none(),
                 anim: p.anim,
                 crouched: p.mover.crouched,
                 status: p.mover.statuses.mask(),

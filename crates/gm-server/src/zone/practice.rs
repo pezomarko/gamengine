@@ -890,6 +890,17 @@ pub(super) mod tests {
         mode: Mode,
         weapon: &str,
     ) -> (Run, EntityId) {
+        a_yard_at(TickRate::COMBAT, ground, body, mode, weapon)
+    }
+
+    /// [`a_yard`], ticking at `rate` (a town's 20 a second, or a fight's 64).
+    pub(in crate::zone) fn a_yard_at(
+        rate: TickRate,
+        ground: bool,
+        body: &str,
+        mode: Mode,
+        weapon: &str,
+    ) -> (Run, EntityId) {
         let mut world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room");
         let spawn = world.spawns[0];
         world.name = "town".into();
@@ -918,8 +929,9 @@ pub(super) mod tests {
         .unwrap();
         let content = std::path::Path::new(CONTENT);
         let cfg = ZoneConfig {
+            rate,
             wild: true,
-            content: gm_content::load_dir(content, TickRate::COMBAT).expect("content"),
+            content: gm_content::load_dir(content, rate).expect("content"),
             looks: gm_content::looks::Looks::load_dir(content).expect("looks"),
             ..ZoneConfig::default()
         };

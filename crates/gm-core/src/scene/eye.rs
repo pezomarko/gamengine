@@ -6,7 +6,6 @@ use glam::Vec3;
 
 use super::Shot;
 use crate::movement::yaw_vectors;
-use crate::sim::yaw_toward;
 use crate::trace::{CollisionWorld, Hull};
 
 /// An eye nearer than this to what it stands behind shows nothing of the scene.
@@ -44,23 +43,14 @@ impl Eye {
     }
 }
 
-/// The way that is straight behind `behind` as seen from `look`: where a stand's turn is
-/// counted from. Where the two are one place, the frame's back.
-pub fn back_yaw(look: Vec3, behind: Vec3, frame_yaw: f32) -> f32 {
-    if (behind - look).truncate().length_squared() < 1.0 {
-        frame_yaw + 180.0
-    } else {
-        yaw_toward(look, behind)
-    }
-}
-
 /// The first of the shot's stands with a clear sight of the body it stands behind and of
 /// everything in `see`, as far out as the walls let it and not nearer than [`LEAST`]:
 /// one that has nearly its whole length and nobody of `bodies` in its line, else one with
 /// nobody in its line, else any. `None`: no stand sees the scene from here.
 ///
-/// `look` is what the eye looks at, `behind` the middle of the body (or the place) it
-/// stands behind, `back` the yaw of [`back_yaw`], `floor` the anchor's floor.
+/// `look` is what the eye looks at, `behind` the middle of the body it stands behind,
+/// `back` the world's yaw a stand's turn is counted from (the frame's and the shot's
+/// `back`), `floor` the anchor's floor. [`super::SceneDef::eye`] is how it is called.
 pub fn stand(
     world: &dyn CollisionWorld,
     shot: &Shot,

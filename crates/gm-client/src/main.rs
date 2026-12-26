@@ -18,6 +18,7 @@ mod character;
 mod characters;
 mod content;
 mod describe;
+mod fixtures;
 mod font;
 mod front;
 mod fx;

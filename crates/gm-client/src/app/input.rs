@@ -374,7 +374,7 @@ impl App {
             return;
         };
         let on = self.rpg_on(self.pointer.cursor, finger);
-        self.rpg.press_on(&self.bsp, from, dir, on.as_ref());
+        self.rpg.press_on(&solid!(self), from, dir, on.as_ref());
     }
 
     /// A press on a row of the squad's plate is one on the companion it tells of (a cast that
@@ -387,7 +387,7 @@ impl App {
         if on.is_some() {
             // (On a body a press asks nothing of its ray.)
             let ray = (Vec3::ZERO, Vec3::X);
-            self.rpg.press_on(&self.bsp, ray.0, ray.1, on.as_ref());
+            self.rpg.press_on(&solid!(self), ray.0, ray.1, on.as_ref());
         }
     }
 
@@ -397,7 +397,7 @@ impl App {
         self.rpg_under(at).or_else(|| {
             let (vp, size) = self.view.last_vp.filter(|_| finger)?;
             let glass = (vp, size, self.ui_scale());
-            crate::rpg::Rpg::near(&self.bsp, glass, at, &self.rpg_bodies())
+            crate::rpg::Rpg::near(&solid!(self), glass, at, &self.rpg_bodies())
         })
     }
 
@@ -405,7 +405,7 @@ impl App {
     pub(super) fn rpg_under(&self, cursor: (f32, f32)) -> Option<crate::rpg::Body> {
         let (vp, size) = self.view.last_vp?;
         let (from, dir) = crate::rpg::Rpg::ray(vp, size, cursor)?;
-        crate::rpg::Rpg::pick(&self.bsp, from, dir, &self.rpg_bodies())
+        crate::rpg::Rpg::pick(&solid!(self), from, dir, &self.rpg_bodies())
     }
 
     /// The right button let go in the RPG mode: a tap on the target (no drag of the
@@ -754,7 +754,7 @@ impl App {
             .rpg_bodies()
             .iter()
             .filter(|b| b.enemy)
-            .filter(|b| gm_core::sim::sees(&self.bsp, eye, b.capsule().center()))
+            .filter(|b| gm_core::sim::sees(&solid!(self), eye, b.capsule().center()))
             .map(|b| (b.id, (b.origin - me).length()))
             .collect();
         self.rpg.cycle(&candidates);

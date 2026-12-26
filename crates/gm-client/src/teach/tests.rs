@@ -1395,6 +1395,7 @@ fn the_strip_fits_every_frame() {
                     action: Action::Use,
                     name: String::new(),
                     does: w(W::UseSignpost).to_string(),
+                    why_not: None,
                 }));
                 let mut canvas = Recorder::with_bundle(size.0, size.1);
                 let mut frame = open(0.0);

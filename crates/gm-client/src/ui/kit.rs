@@ -331,6 +331,23 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.cap_at(x, y, cap, LAYER_PLATES, Heard::InGame)
     }
 
+    /// A key of the game's that would be refused now, dimmed to `ink` of itself.
+    pub fn keycap_refused(&mut self, x: f32, y: f32, cap: &str, ink: f32) -> f32 {
+        let w = self.cap_width(cap);
+        let r = Rect::new(x.round(), y.round(), w, 16.0 * self.scale);
+        self.canvas.layer(LAYER_PLATES);
+        let tint = [1.0, 1.0, 1.0, ink];
+        if !(self.canvas).frame(r.x, r.y, r.w, r.h, "keycap", self.scale, tint) {
+            self.outline(r, EDGE);
+        }
+        self.canvas.layer(LAYER_INK);
+        let was = self.set_ground(Ground::Paper);
+        self.put(Style::Small, Ink::Dim, r, cap);
+        self.note_in(SeenKind::Label, cap, r, Style::Small);
+        self.set_ground(was);
+        w
+    }
+
     /// How wide the cap of a key is drawn.
     pub fn cap_width(&self, cap: &str) -> f32 {
         let s = self.scale;

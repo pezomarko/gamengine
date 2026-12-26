@@ -66,8 +66,10 @@ pub(super) enum Cmd {
     Pointer(f32, f32),
     /// The view turned to a yaw and a pitch, in degrees.
     Look(f32, f32),
-    /// The view turned to a body, with a pitch: wherever a map has put it.
-    LookAt(Who, f32),
+    /// The view turned to a body or a thing of the map, with a pitch: wherever it stands.
+    LookAt(Goal, f32),
+    /// A door or a chest put into a state by its key, as a game master does.
+    Fixture(String, String),
     /// A key or a button of the game held for so many seconds.
     Hold(Held, f32),
     /// A walk straight at a thing of the map or a body, until it is this near (in units).
@@ -110,7 +112,8 @@ pub(super) enum Who {
     Named(String),
 }
 
-/// Where a `go to` line walks: the nearest entity of a class of the map (`gm_rack`), or a body.
+/// Where a `go to` line walks: the nearest entity of a class of the map (`gm_rack`), or the
+/// one of a key (`gm_fixture:door_hall`), or a body.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Goal {
     Map(String),
@@ -164,6 +167,14 @@ fn words(rest: &str) -> Option<Vec<String>> {
         }
     }
     Some(out)
+}
+
+/// A thing of the map or a body, as a line names it.
+fn goal(name: &str) -> Goal {
+    match name.starts_with("gm_") {
+        true => Goal::Map(name.to_string()),
+        false => Goal::Body(who(name)),
+    }
 }
 
 /// A body as a line names it.
@@ -483,16 +494,15 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
         },
         ("go", "to") => match words(more).as_deref() {
             Some([goal, near]) => match near.parse() {
-                Ok(near) if goal.starts_with("gm_") => Ok(Cmd::Go(Goal::Map(goal.clone()), near)),
-                Ok(near) => Ok(Cmd::Go(Goal::Body(who(goal)), near)),
+                Ok(near) => Ok(Cmd::Go(self::goal(goal), near)),
                 Err(_) => Err("how near is a number of units"),
             },
             _ => Err("go to needs a class of the map (gm_rack) or a body, and how near"),
         },
         ("look", "at") => match words(more).as_deref() {
-            Some([name]) => Ok(Cmd::LookAt(who(name), 0.0)),
+            Some([name]) => Ok(Cmd::LookAt(goal(name), 0.0)),
             Some([name, pitch]) => match pitch.parse() {
-                Ok(pitch) => Ok(Cmd::LookAt(who(name), pitch)),
+                Ok(pitch) => Ok(Cmd::LookAt(goal(name), pitch)),
                 Err(_) => Err("look at BODY may have a pitch, in degrees"),
             },
             _ => Err("look at needs a body: front, or a name"),
@@ -501,6 +511,10 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
             Some(&[yaw]) => Ok(Cmd::Look(yaw, 0.0)),
             Some(&[yaw, pitch]) => Ok(Cmd::Look(yaw, pitch)),
             _ => Err("look needs a yaw, and may have a pitch, in degrees"),
+        },
+        ("fixture", _) => match words(rest).as_deref() {
+            Some([key, state]) => Ok(Cmd::Fixture(key.clone(), state.clone())),
+            _ => Err("fixture needs the key of a door or a chest, and a state"),
         },
         ("press", _) => match (Held::parse(first), numbers(more).as_deref()) {
             (None, _) => Err("no such key of the game"),
@@ -569,17 +583,25 @@ impl UiScript {
                 self.next();
                 vec![Event::Look(yaw, pitch)]
             }
-            Cmd::LookAt(who, pitch) => match self.game.find(&who) {
-                Some(b) => {
-                    let yaw = b.yaw;
+            Cmd::LookAt(at, pitch) => match self.way_to(&at) {
+                Some((yaw, _)) => {
                     self.next();
                     vec![Event::Look(yaw, pitch)]
                 }
                 None if waited > PATIENCE => {
-                    return Err(self.game.stood(&who, "in sight", PATIENCE.as_secs_f32()));
+                    return Err(match &at {
+                        Goal::Body(who) => {
+                            (self.game).stood(who, "in sight", PATIENCE.as_secs_f32())
+                        }
+                        Goal::Map(thing) => format!("{thing} was not there"),
+                    });
                 }
                 None => Vec::new(),
             },
+            Cmd::Fixture(key, state) => {
+                self.next();
+                vec![Event::Fixture(key, state)]
+            }
             Cmd::Go(goal, near) => return self.go(&goal, near, waited),
             // Down on the first frame, up when the time is over (counted from the press) and
             // a step of the game has read it.
@@ -680,10 +702,7 @@ impl UiScript {
     /// walking held, until the goal is near. It walks round nothing.
     fn go(&mut self, goal: &Goal, near: f32, waited: Duration) -> Result<Vec<Event>, String> {
         let forward = Held::Key(KeyCode::KeyW);
-        let to = match goal {
-            Goal::Map(_) => self.game.sought,
-            Goal::Body(who) => self.game.find(who).map(|b| (b.yaw, b.distance)),
-        };
+        let to = self.way_to(goal);
         let walks = self.phase == 1;
         match to {
             Some((_, far)) if far <= near => {
@@ -709,10 +728,25 @@ impl UiScript {
         }
     }
 
-    /// The class of the map's things the line under way walks to.
-    pub fn seeks(&self) -> Option<&str> {
+    /// The yaw to a goal and how far it is, as the last frame had it.
+    fn way_to(&self, goal: &Goal) -> Option<(f32, f32)> {
+        match goal {
+            Goal::Map(_) => self.game.sought,
+            Goal::Body(who) => self.game.find(who).map(|b| (b.yaw, b.distance)),
+        }
+    }
+
+    /// The thing of the map the line under way walks to or looks at: its class, and its key
+    /// if the line names one.
+    pub fn seeks(&self) -> Option<(&str, Option<&str>)> {
         match self.cmds.get(self.at) {
-            Some((_, super::Cmd::Stage(Cmd::Go(Goal::Map(class), _)))) => Some(class),
+            Some((_, super::Cmd::Stage(Cmd::Go(at, _) | Cmd::LookAt(at, _)))) => match at {
+                Goal::Map(thing) => Some(match thing.split_once(':') {
+                    Some((class, key)) => (class, Some(key)),
+                    None => (thing, None),
+                }),
+                Goal::Body(_) => None,
+            },
             _ => None,
         }
     }
@@ -881,13 +915,26 @@ mod tests {
                 Cmd::Go(Goal::Body(Who::Named("Training Dummy".into())), 90.0)
             ]
         );
+        // One of several by its key, looked at too; and a game master's hand on it.
+        let door = "gm_fixture:door_hall";
+        let text = format!("go to {door} 60\nlook at {door} 5\nfixture door_hall open");
+        let one = UiScript::parse(&text).unwrap();
+        assert_eq!(one.seeks(), Some(("gm_fixture", Some("door_hall"))));
+        assert_eq!(
+            staged(&one)[1..],
+            [
+                Cmd::LookAt(Goal::Map(door.into()), 5.0),
+                Cmd::Fixture("door_hall".into(), "open".into())
+            ]
+        );
+        assert!(UiScript::parse("fixture door_hall").is_err());
         for bad in ["go to", "go to gm_rack", "go to gm_rack near", "go home 5"] {
             assert!(UiScript::parse(bad).is_err(), "{bad:?} was accepted");
         }
         let (now, ui) = (Instant::now(), UiState::default());
         let w = Held::Key(KeyCode::KeyW);
         let mut game = Game::default();
-        assert_eq!(s.seeks(), Some("gm_rack"));
+        assert_eq!(s.seeks(), Some(("gm_rack", None)));
         assert_eq!(s.run(&ui, &game, now, false), Ok(vec![]), "not known yet");
         game.sought = Some((40.0, 300.0));
         let sets_out = vec![Event::Look(40.0, 0.0), Event::Hold(w, true)];
@@ -914,8 +961,8 @@ mod tests {
         assert_eq!(
             staged(&s),
             [
-                Cmd::LookAt(Who::Named("Training Dummy".into()), 20.0),
-                Cmd::LookAt(Who::Front, 0.0)
+                Cmd::LookAt(Goal::Body(Who::Named("Training Dummy".into())), 20.0),
+                Cmd::LookAt(Goal::Body(Who::Front), 0.0)
             ]
         );
         for bad in ["look at", "look at \"Training Dummy\" up", "look at a b c"] {
