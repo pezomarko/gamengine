@@ -144,6 +144,11 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             let bundle = build(&dir)?;
             print_summary(&bundle);
             crate::scenes::check_table(&dir)?;
+            // The fixtures' kinds against their models and the maps that place them
+            // (START.md 5, "Doors").
+            let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT)?;
+            let (models, maps) = ("assets/fixtures", "assets/maps/built");
+            crate::kinds::check(&pack, Path::new(models), Path::new(maps))?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(

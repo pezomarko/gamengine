@@ -334,7 +334,9 @@ async fn who_runs_to_a_shut_door_has_his_whole_fight_on_his_side_of_it() {
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber"];
     stand.made("Runner", &whole).await;
-    let ran = stand.play("Runner", Behaviour::Lure, 180).await;
+    // (Three chests and three doors on his way in, which nobody guards: a hundred seconds
+    // more than the same walk took through open rooms.)
+    let ran = stand.play("Runner", Behaviour::Lure, 300).await;
     let b = &ran.reports[0];
     let saw = b
         .lure

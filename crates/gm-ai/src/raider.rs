@@ -94,6 +94,8 @@ pub struct Errand {
 const ERRAND_REACH: f32 = 24.0;
 const ERRAND_EVERY_MS: u32 = 700;
 pub const DOOR_AGAIN_MS: u32 = 8_000;
+/// How many ticks after a lid has come to rest a raider takes the key for held.
+const LID_MARGIN: Tick = 24;
 
 /// The errand the fixtures of a map set a raider at `tick`: of the first door that is still
 /// shut, in the map's order, the chest that holds its key once that is ready, then the door
@@ -122,7 +124,10 @@ pub fn errand(fixtures: &gm_core::fixture::Fixtures, tick: Tick) -> Option<Erran
         stand: fixtures.placed()[fixture].to_map(before),
         fixture,
         door,
-        ready: !door || fixtures.key_held(first, tick),
+        // (A client's reckoning of the zone's tick runs a few ticks ahead of the zone: a press
+        // in the tick the lid comes to rest is refused there, and a door is not asked again
+        // for long.)
+        ready: !door || fixtures.key_held(first, tick.wrapping_sub(LID_MARGIN)),
     })
 }
 
