@@ -100,7 +100,7 @@ line = "By the north gate. Forty horses fit to ride, and the king wants every on
 [place.svacici_hall]
 name = "Svacici Hall"
 the = "the hall of the Svacici"
-line = "The king's own kindred's hall: few, proud and poor."
+line = "The last king's kindred's hall: few, proud and poor."
 
 [place.subici_hall]
 name = "Subici Hall"
@@ -992,7 +992,7 @@ role = "dobra"
 name = "Branigoj"
 a = "the ban"
 line = "The ban, of the Mogorovici. He holds the land when the king is away."
-hello = "A ban holds the land when the king is away. I am practising."
+hello = "A ban holds the land when the king is away. I held it forty days, after Gvozd."
 prompt = "Talk to the ban"
 
 [person.domavit]
@@ -1033,7 +1033,7 @@ prompt = "Talk to Gostimir"
 [person.zelimir]
 name = "Zelimir"
 a = "Zelimir"
-line = "Head of the Svacici, the king's own kindred. They are owed by everybody."
+line = "Head of the Svacici, the last king's kindred. They are owed by everybody."
 hello = "We gave the kingdom a king. It was all we had."
 prompt = "Talk to Zelimir"
 
@@ -1189,7 +1189,7 @@ prompt = "Talk to Dobra"
 
 | Person | Row | Row is on | Stands at |
 |---|---|---|---|
-| Petar Svacic | `king` | SLICE-PONOR.md 7 | King's Hall |
+| Marko Kovacevic | `king` | SLICE-PONOR.md 7 | King's Hall |
 | Hranimir | `hranimir` | SLICE-SALTMARSH.md 7 | Sparring Ring |
 | Gojslav | `gojslav` | SLICE-MIRINE.md 7 | Sparring Ring |
 | Trpislav | `trpislav` | SLICE-QUEENS-VALE.md 7 | King's Hall |
@@ -1812,7 +1812,7 @@ said_done = "He is yours. A slaver is bad for a tenth. Do not thank me."
 name = "A bout for a secret"
 do = "Beat the Norman knight in the Arena"
 said = "Silver, or sport. I am short of both. Choose."
-said_done = "After the Templars have gone through. Not before. He is a careful king."
+said_done = "When the roads dry. Not before. He beat one king of yours. He is in no hurry."
 
 [quest.pm_e5]
 name = "To the man"

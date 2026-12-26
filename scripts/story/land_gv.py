@@ -5,10 +5,12 @@ LAND = dict(title='Gvozd', n=16, the='Gvozd', people_secs=[], boss_secs=['10. Gv
             map='a road to a river, a wooded mountain and a grave, of which nothing is built')
 
 SHEET_NOTE = '''
-**Waits for** is as SLICE-QUEENS-VALE.md 1 has it. This is act IV. The King's Road opens on
-the calendar, for everyone sworn, whatever they have proved, and what happens at its end
-happens once on a server. Nothing on this sheet changes how it ends. GV-C1, the descent for
-the crown, is on SLICE-PONOR.md, where it is done.
+**Waits for** is as SLICE-QUEENS-VALE.md 1 has it. This is act IV. Since 2026-12-26 the day at
+Gvozd is behind the book (`../CAMPAIGN.md` 6): it was the spring of 1097, King Petar's, and it
+is walked as the dream at the King's Grave (GV-R7). The crown (GV-C2) and the road north
+(GV-R1) are the present, King Marko's. The rows stand as they were written for the day, and
+their order is still to be re-cut. Nothing on this sheet changes how the day ended. GV-C1,
+the descent for the crown, is on SLICE-PONOR.md, where it is done.
 '''
 
 WALK = '''
@@ -16,7 +18,7 @@ What a character does, start to end. Every step is a quest of section 8.
 
 1. **The crown.** It has been brought up from the Pit. Carry it to the traitor's daughter,
    the one living person who saw it on his head. She names it. Then carry it to the king,
-   who will wear it once (GV-C2).
+   who sends it north unworn (GV-C2).
 2. **The road north.** Ride to where the road meets the river. The foreign king's host is on
    the far bank. A herald rides over with terms. Carry them to the king as they were given
    (GV-R1).
@@ -32,11 +34,11 @@ What a character does, start to end. Every step is a quest of section 8.
    (GV-R4). A Soldier keeps his shield over the man on his left (PM-B18). A Whelp ties the
    standard to his own spear (PM-B30). At the third charge the king falls.
 6. **What is kept.** In the rout, one thing can be carried off: the king's body, his banner,
-   a wounded man, or the crown (GV-R5). A Thief reaches the king's ring before the strippers
+   a wounded man, or his last word (GV-R5). A Thief reaches the king's ring before the strippers
    do (PM-B32).
 7. **After.** The heads of the twelve kindreds hear every sworn person once (GV-R6). A Brute
    carries the gravestone up, with whoever will take a corner (PM-B22). Those who sleep at
-   the King's Grave dream the day, and those who came late can walk it there (GV-R7).
+   the King's Grave dream the day: steps 3 to 6 are walked there (GV-R7).
 '''
 
 PLACE_INTRO = '''
@@ -100,7 +102,8 @@ PEOPLE = [
 PEOPLE_NOTE = '''
 Everybody else here has a row already. The king, the ban, Mratin, Klaudija, Trpislav and
 Hranimir are Pomer's, and on this day they stand where the quest says: at the Watch, on the
-road, on the slope. Kosmat stays in Klesari. The lady of the wood is in no section of
+road, on the slope. The king of that day is Petar, who has no row: in the dream his quests
+begin by themselves. Kosmat stays in Klesari. The lady of the wood is in no section of
 PEOPLE.md: her first line is PM-B24's.
 '''
 
@@ -108,15 +111,15 @@ QUESTS = {
  'GV-C2': ('klaudija', 'lapcani_hall'),
  'GV-R1': ('mratin', 'north_gate'),
  'GV-R2': ('branigoj', 'the_watch'),
- 'GV-R3': ('king', 'kings_road'),
- 'GV-R4': ('king', 'the_slope'),
+ 'GV-R3': (None, 'kings_road'),
+ 'GV-R4': (None, 'the_slope'),
  'GV-R5': (None, 'the_slope'),
  'GV-R6': ('branigoj', 'kings_hall'),
  'GV-R7': ('trpislav', 'kings_grave'),
  'PM-B18': ('hranimir', 'the_slope'),
  'PM-B22': ('kosmat', 'klesari'),
  'PM-B24': ('vila_of_gvozd', 'wood_of_gvozd'),
- 'PM-B30': ('king', 'the_slope'),
+ 'PM-B30': (None, 'the_slope'),
  'PM-B32': ('trpislav', 'the_slope'),
 }
 
@@ -124,6 +127,7 @@ QUEST_NOTE = '''
 Five are the last steps of five bodies: a Soldier's, a Brute's, a Huntress's, a Whelp's and a
 Thief's (GRAPH.md 3). The Elder's last, PM-B28, is done in Pomer before the muster and is on
 SLICE-POMER.md. Nobody gives GV-R5: it begins for everyone on the slope when the king falls.
+Nobody gives GV-R3, GV-R4 or PM-B30 either: they are the dead king's, in the dream.
 '''
 
 BOSSES = [
@@ -160,8 +164,8 @@ RULES_NEW = [
 
 RULES_OLD = [
  ('A choice kept', "where to stand (GV-R2); the small thing refused, or not (GV-R3); what is carried off (GV-R5); the ring sold or laid on the table (PM-B32); the lady's question (PM-B24)"),
- ('A thing carried', 'the crown (GV-C2, GV-R5); the banner; the standard on a spear (PM-B30); the ring (PM-B32)'),
- ('A word carried', "the herald's terms, as they were given (GV-R1)"),
+ ('A thing carried', 'the crown (GV-C2); the banner; the standard on a spear (PM-B30); the ring (PM-B32)'),
+ ('A word carried', "the herald's terms, as they were given (GV-R1); the king's last word (GV-R5)"),
  ('A day of the year', "the road's day"),
  ('Fog', 'the last mile (GV-R3)'),
  ('Heard by all', "the king's refusal on the road"),
@@ -192,5 +196,5 @@ LOOKS = [
 CHANGES = []
 
 OPEN = '''
-The next book begins at GV-R6: the terms the twelve take north.
+The present begins where GV-R6 ends: the people have chosen.
 '''
