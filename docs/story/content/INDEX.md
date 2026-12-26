@@ -21,7 +21,7 @@ Section 13 is what the third round made: a build sheet for every land.
 | File | What | Entries | Words | Game strings |
 |---|---|---|---|---|
 | BESTIARY.md | creatures, by host | 166 | 26,800 | 331 |
-| BOSSES.md | bosses and events, by land | 55 | 18,500 | 134 |
+| BOSSES.md | bosses and events, by land | 55 | 18,600 | 134 |
 | PEOPLE.md | people to talk to, by place | 128 | 11,600 | 284 |
 | QUESTS.md | quests, in chains, by land | 225 | 34,000 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
