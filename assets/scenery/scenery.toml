@@ -1750,3 +1750,33 @@ mins = [-103, -87, 0]
 maxs = [117, 82, 189]
 blocks = false
 boxes = []
+
+[gatehouse]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the monastery's gate (W10 5.9) over its boxes: two towers of 160 by 160 units 144 either side of the opening's middle (the origin; +X along the wall), their pyramid roofs and the beam over the opening; at scale 2 the floor is 32 units over the origin, the eaves 288, the roofs' points 384 and the arch's crown 160 over the floor; the same from outside and from the court (the leaves are the dressing's); stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 1128
+texture = 512
+bytes = 135388
+etc_bytes = 127343
+cutout = false
+mins = [-118, -46, 0]
+maxs = [118, 46, 217]
+blocks = false
+boxes = []
+
+[watch_tower]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a pass's watch tower (the West Pass, the Narrows; W10 4.2) over its box of 160 by 160 units and its parapet's: at scale 2 its top, where the dressing's beacon stands, is 384 units over the origin (the box's top), the parapet 32 over that and its merlons 11 more; its door on +Y, the valley's side; stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 724
+texture = 512
+bytes = 130412
+etc_bytes = 123048
+cutout = false
+mins = [-45, -45, 0]
+maxs = [45, 47, 214]
+blocks = false
+boxes = []

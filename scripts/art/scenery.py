@@ -1606,6 +1606,154 @@ def mill_house():
     return p
 
 
+def shifted(parts, d):
+    """Parts moved by d (the game's axes): a tower made about the origin, stood beside another."""
+    b = _b(d)
+    for p in parts:
+        m = p.get('move', (0.0, 0.0, 0.0))
+        p['move'] = (m[0] + b[0], m[1] + b[1], m[2] + b[2])
+    return parts
+
+
+def pyramid(half, ze, zr, roof, o=0.35, t=0.18):
+    """A pyramid roof over a square tower `half` out from its middle: four slopes of `roof`
+    from eaves `o` out to a point at zr, their edges, the overhang's underside, a finial."""
+    sheet, kw = roof
+    k = (zr - ze) / half
+    h, zu = half + o, ze - o * k
+    th = t * math.sqrt(1.0 + k * k)
+    c = [(-h, -h), (h, -h), (h, h), (-h, h)]
+    p = [faces([[(c[i][0], c[i][1], zu + th), (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu + th), (0.0, 0.0, zr)] for i in range(4)],
+               sheet, away=(0, 0, ze - 10), **kw),
+         faces([[(c[i][0], c[i][1], zu), (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu), (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu + th),
+                 (c[i][0], c[i][1], zu + th)] for i in range(4)], STONE, away=(0, 0, zu + th / 2)),
+         faces([[(c[i][0] * half / h, c[i][1] * half / h, ze), (c[(i + 1) % 4][0] * half / h, c[(i + 1) % 4][1] * half / h, ze),
+                 (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu), (c[i][0], c[i][1], zu)] for i in range(4)], WOOD_DARK,
+               away=(0, 0, zr + 10), tint=(0.7, 0.68, 0.66)),
+         cylinder(0.07, zr - 0.2, zr + 0.55, IRON, n=6, tint=IRON_DARK),
+         cylinder(0.15, zr + 0.3, zr + 0.42, IRON, n=6, r1=0.1, tint=IRON_DARK)]
+    return p
+
+
+def tower(half, top, plinth, sides, slits=(), door_side=None, stone=(DRESSED, {})):
+    """A square tower `half` out from its middle, from its foot to `top`: dressed stone on a
+    proud plinth with a sloped top, a string course, arrow slits (side, along, foot, height),
+    a door of planks in a stone surround on `door_side`. `sides` are the faces it is seen on
+    (a face against a wall is still made: the wall stands in front of it)."""
+    sheet, kw = stone
+    P = plinth
+    p = []
+    for side in sides:
+        # The bands round the corners on the Y faces only: blocks of two faces that overlapped
+        # at a corner left faces in one plane there.
+        e = 1.0 if side in ('+y', '-y') else 0.0
+        p.append(wquad(side, half, -half, half, 0.0, top, sheet, **kw))
+        p.append(wblk(side, half, -half - 0.14 * e, half + 0.14 * e, 0.0, 0.14, 0.0, P + 0.55, STONE))
+        p.append(faces([[wpt(side, half, -half - 0.14 * e, 0.14, P + 0.55), wpt(side, half, half + 0.14 * e, 0.14, P + 0.55),
+                         wpt(side, half, half, 0.0, P + 0.75), wpt(side, half, -half, 0.0, P + 0.75)]], STONE,
+                       away=wpt(side, half, 0.0, -2.0, P)))
+        p.append(wblk(side, half, -half - 0.1 * e, half + 0.1 * e, 0.0, 0.1, P + 5.0, P + 5.22, STONE))
+    for side, s, z, h in slits:
+        p.append(wblk(side, half, s - 0.2, s + 0.2, 0.0, 0.06, P + z - 0.12, P + z + h + 0.12, STONE))
+        p.append(wquad(side, half, s - 0.07, s + 0.07, P + z, P + z + h, WHITE, d=0.065, tint=GAP))
+    if door_side:
+        p += door(door_side, half, 0.0, P, 1.2, 2.3, frame=STONE, leaf=WOOD_DARK, tint=(0.9, 0.86, 0.82))
+        p.append(wblk(door_side, half, -0.95, 0.95, 0.0, 0.14, P + 2.46, P + 2.8, STONE))
+    return p
+
+
+def arch(x0, x1, y, spring, crown, depth, ring=0.4):
+    """A segmental arch from x0 to x1 springing at `spring` and rising to `crown`, through a
+    head `depth` thick (y - depth/2 .. y + depth/2) whose underside is at `crown`: the arch's
+    underside, the head's face filled down to it either side, and a ring of voussoirs standing
+    a hand proud on each face."""
+    c, r = (x1 - x0) / 2, crown - spring
+    R = (c * c + r * r) / (2 * r)
+    zc, a0 = crown - R, math.asin(c / R)
+    n = 10
+    pts = [((x0 + x1) / 2 + R * math.sin(-a0 + 2 * a0 * i / n), zc + R * math.cos(-a0 + 2 * a0 * i / n)) for i in range(n + 1)]
+    ya, yb = y - depth / 2, y + depth / 2
+    p = [faces([[(pts[i][0], ya, pts[i][1]), (pts[i + 1][0], ya, pts[i + 1][1]), (pts[i + 1][0], yb, pts[i + 1][1]),
+                 (pts[i][0], yb, pts[i][1])] for i in range(n)], DRESSED, away=(0, y, crown + 5))]
+    for yy in (ya, yb):
+        out = -1 if yy == ya else 1
+        p.append(faces([[(pts[i][0], yy, pts[i][1]), (pts[i + 1][0], yy, pts[i + 1][1]), (pts[i + 1][0], yy, crown + 0.001),
+                         (pts[i][0], yy, crown + 0.001)] for i in range(n)], DRESSED, away=(0, yy - out, crown)))
+        rk = R + ring
+        p.append(faces([[(pts[i][0], yy + out * 0.04, pts[i][1]), (pts[i + 1][0], yy + out * 0.04, pts[i + 1][1]),
+                         ((x0 + x1) / 2 + rk * math.sin(-a0 + 2 * a0 * (i + 1) / n), yy + out * 0.04,
+                          zc + rk * math.cos(-a0 + 2 * a0 * (i + 1) / n)),
+                         ((x0 + x1) / 2 + rk * math.sin(-a0 + 2 * a0 * i / n), yy + out * 0.04, zc + rk * math.cos(-a0 + 2 * a0 * i / n))]
+                        for i in range(n)], ASHLAR, away=(0, yy - out, zc), tint=(1.08, 1.05, 1.0)))
+    return p
+
+
+def gatehouse():
+    """The monastery's gate (W10 5.9): two towers 5 by 5 m either side of an opening 4 m wide,
+    9 m to their eaves under pyramid roofs of slate to 12 m, and over the opening a head the
+    wall's thickness deep from 5 to 9 m with a segmental arch under it; dressed stone, a
+    string course, arrow slits, a coping. The origin is the opening's middle; +X along the
+    wall; the same seen from outside and from the court (the leaves are the dressing's)."""
+    P = 1.0
+    p = []
+    for e in (-1, 1):
+        outer = '+x' if e > 0 else '-x'
+        t = tower(2.5, P + 9.0, P, ('+y', '-y', '+x', '-x'),
+                  slits=[('+y', 0.0, 2.6, 1.1), ('-y', 0.0, 2.6, 1.1), ('+y', 0.0, 6.3, 1.0), ('-y', 0.0, 6.3, 1.0),
+                         (outer, 1.3, 6.3, 1.0), (outer, -1.3, 6.3, 1.0)])
+        # A corbelled cornice under the eaves.
+        for side in ('+y', '-y', '+x', '-x'):
+            w = 2.72 if side in ('+y', '-y') else 2.5
+            t.append(wblk(side, 2.5, -w, w, 0.0, 0.22, P + 8.7, P + 9.0, STONE))
+            for k in range(6):
+                s = -2.1 + 0.84 * k
+                t.append(wblk(side, 2.5, s - 0.12, s + 0.12, 0.0, 0.2, P + 8.35, P + 8.7, STONE))
+        t += pyramid(2.5, P + 9.0, P + 12.0, (PANTILES, SLATE))
+        p += shifted(t, (e * 4.5, 0.0, 0.0))
+    # The head over the opening, its faces from the arch's crown up, its top a coping.
+    p.append(faces([[(-2.0, s * 0.6, P + 5.0), (2.0, s * 0.6, P + 5.0), (2.0, s * 0.6, P + 8.8), (-2.0, s * 0.6, P + 8.8)]
+                    for s in (1, -1)], DRESSED, away=(0, 0, P + 7)))
+    p.append(blk((-2.0, -0.72, P + 8.8), (2.0, 0.72, P + 9.05), STONE, skip=('-x', '+x')))
+    p += arch(-2.0, 2.0, 0.0, P + 4.2, P + 5.0, 1.2)
+    return p
+
+
+def watch_tower():
+    """A pass's watch tower (W10 4.2): 5 by 5 m, its top 11 m over its ground with a parapet
+    0.5 m thick and 1 m high standing out over the faces on corbels, merlons on it; dressed
+    stone gone grey, a plinth, a string course, arrow slits, a shut door on +Y (the valley's
+    side; its outer face is on the pass wall's inner face). The beacon is the dressing's, on
+    its top. The origin is the tower's middle, its top `plinth` + 11 m over it."""
+    P = 1.0
+    grey = (DRESSED, dict(tint=(0.92, 0.94, 0.98), hsv=(0.5, 0.8, 1.0)))
+    p = tower(2.5, P + 11.0, P, ('+y', '-y', '+x', '-x'),
+              slits=[('+y', -1.2, 4.0, 1.1), ('+y', 1.2, 7.5, 1.1), ('-y', 0.0, 7.5, 1.1), ('+x', 0.0, 4.0, 1.1),
+                     ('+x', 0.0, 8.0, 1.1), ('-x', 0.0, 4.0, 1.1), ('-x', 0.0, 8.0, 1.1)],
+              door_side='+y', stone=grey)
+    ho, hi, z0, z1 = 2.8, 2.3, P + 11.0, P + 12.0
+    for side in ('+y', '-y', '+x', '-x'):
+        # The parapet's outer face, its inner face, its top; the corbels under it.
+        p.append(wquad(side, ho, -ho, ho, z0 - 0.35, z1, *grey[:1], **grey[1]))
+        q = [wpt(side, hi, -hi, 0.0, z0), wpt(side, hi, hi, 0.0, z0), wpt(side, hi, hi, 0.0, z1), wpt(side, hi, -hi, 0.0, z1)]
+        p.append(faces([q], grey[0], away=wpt(side, hi, 0.0, 3.0, z0), **grey[1]))
+        p.append(faces([[wpt(side, hi, -hi, 0.0, z1), wpt(side, hi, hi, 0.0, z1), wpt(side, ho, ho, 0.0, z1),
+                         wpt(side, ho, -ho, 0.0, z1)]], STONE, away=(0, 0, z0)))
+        p.append(faces([[wpt(side, 2.5, -2.5, 0.0, z0 - 0.35), wpt(side, 2.5, 2.5, 0.0, z0 - 0.35), wpt(side, ho, ho, 0.0, z0 - 0.35),
+                         wpt(side, ho, -ho, 0.0, z0 - 0.35)]], STONE, away=(0, 0, z0 + 5)))
+        for k in range(7):
+            s = -2.1 + 0.7 * k
+            p.append(wblk(side, 2.5, s - 0.13, s + 0.13, 0.0, 0.3, z0 - 0.95, z0 - 0.35, STONE))
+        # Merlons low enough that the beacon's basket shows over them from the road (W14 raised
+        # it over the parapet for that); the X faces' stop at the Y faces' corner merlons.
+        c = ho if side in ('+y', '-y') else hi
+        for s0, s1 in ((-c, -1.75), (-0.5, 0.5), (1.75, c)):
+            a, b = wpt(side, hi, s0, 0.0, z1), wpt(side, ho, s1, 0.0, z1 + 0.35)
+            p.append(blk(tuple(map(min, a, b)), tuple(map(max, a, b)), grey[0], skip=('-z',), **grey[1]))
+    # The top the beacon stands on.
+    p.append(faces([[(-hi, -hi, z0), (hi, -hi, z0), (hi, hi, z0), (-hi, hi, z0)]], STONE, away=(0, 0, z0 - 5), tint=(0.8, 0.78, 0.76)))
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -1617,6 +1765,8 @@ def valley_houses(model):
     model('byre', byre(), origin=(0.0, 0.0, 0.0), fill='near')
     model('barn', barn(), **house_kw)
     model('mill_house', mill_house(), **house_kw)
+    model('gatehouse', gatehouse(), **house_kw)
+    model('watch_tower', watch_tower(), **house_kw)
 
 
 def sources_of(m):

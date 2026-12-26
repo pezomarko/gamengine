@@ -1794,7 +1794,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 107 since 14.6f);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 109 since 14.6f);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2132,19 +2132,26 @@ half and placed at 2. No code changed.
 | `byre` | the farms' byres (10 by 6 m) | field stone under thatch, a stable door (at its own size) | 954, 256 | 52,437 / 51,068 |
 | `barn` | the farms' barns (18 by 9 m) | dark boards and battens on field stone under thatch, great doors | 1,906, 512 | 140,182 / 122,653 |
 | `mill_house` | the mill (12 by 9 m) | field stone, dark boards, thatch; a hoist; the wheel's bearing on -Y (placed half round from its box, the door to the yard) | 1,680, 512 | 142,679 / 125,841 |
+| `gatehouse` | the monastery's gate: both towers, their roofs and the beam | two towers of dressed stone, corbelled cornices, slate pyramids, a segmental arch under the head; its origin the opening's middle | 1,128, 512 | 135,388 / 127,343 |
+| `watch_tower` | the two passes' towers and parapets | dressed stone gone grey, a parapet on corbels, low merlons (the dressing's beacon shows over them from the road), a shut door to the valley; its top the box's top | 724, 512 | 130,412 / 123,048 |
 
-Measured (`gm-tools art build`): desktop 4,635,687 → 5,418,310 bytes (+782,623), phone 81 → 87
-models, 3,735,994 → 4,436,964 (+700,970); the pack is 107 models of 128. No map or land wears
-them yet, so no first session's share moves. Looked at in the real client on the valley's
+Measured (`gm-tools art build`): desktop 4,635,687 → 5,684,110 bytes (+1,048,423), phone 81 →
+89 models, 3,735,994 → 4,687,355 (+951,361); the pack is 109 models of 128. No map or land
+wears them yet, so no first session's share moves. Looked at in the real client on the valley's
 generated land, the boxes painted unseen and the models placed by the table (the package's
 pictures): a farmstead reads as one from 140 m, two cottages side by side are not copies, a
 front at 5 m has its door, shutters, sills and stone course, and the mill stands with the
-dressing's wheel turning against its east wall and its door to the yard. A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave some
-the colour of the island beside them (the mill's battens took the straw's), so they are 16 and
-8 cm. Rejected: the kit's wall, window
-and roof pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack
-outside a gable (a body would walk into it: only the box is solid); thatch from the straw's
-picture alone (it read as golden boards).
+dressing's wheel against its east wall and its door to the yard; the gate reads as two towers
+and an arch from the abbey path (103 m), and the watch towers from their roads (158 and 196 m).
+From 34 m under a tower the beacon's basket is behind the parapet; the flame stands over it.
+
+A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave
+some the colour of the island beside them (the mill's battens took the straw's), so they are 16
+and 8 cm. Bands round a tower's corners are on its Y faces only (blocks of two faces
+overlapping at a corner left faces in one plane). Rejected: the kit's wall, window and roof
+pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack outside a
+gable (a body would walk into it: only the box is solid); thatch from the straw's picture alone
+(it read as golden boards).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
