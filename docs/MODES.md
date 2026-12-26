@@ -352,6 +352,15 @@ beside a target to the left or right (the director's bug). Now a target in sight
 to and led at, at any distance; only an aimed area still asks for its own range to be put
 under the target, else it goes where the body faces.
 
+**In sight** is one question everywhere (`gm_core::sim::sees`: a target-action's turn, the guard,
+the magnet of 4.2, Tab, the walk into range): a line from the eyes to the middle of the body, which
+ends a unit before that body's own box, wherever it meets it. A wall, a shut door or another body
+in between hides; the body never hides itself. (Until 2026-12-26 the line ended a fixed 20 units
+before the middle. The box is 32 by 32 and its corner 22.6 from the middle, more along a line that
+slopes, so near the map's diagonals an enemy stood in his own way: from 34 to 56 degrees off an
+axis at 60 units, from 30 to 60 beside him, the blow went the camera's way and the magnet did not
+turn. Rejected: a larger number, which a slope or a crouch outgrows again.)
+
 **The guard faces an enemy** (2026-12-26; a new player held Ctrl at the Sparring Master, who
 walks round his pupil, and read "Face him" at every blow). While a block is held, and from a
 parry's press to the end of its recovery, a player's body in this mode is turned, tick by tick:
@@ -530,8 +539,8 @@ Built as sections 2 and 4 say, with these readings:
   `dagger_3`: Launched 300 u/s up for 0.9 s). The second cut's knockback is 60, not the
   first's 150: a chain's early blows must not carry the body out of the third's reach.
 - **The magnet** is `assist` on a melee arc (30° on the chains' arcs): the nearest enemy
-  within reach and a half and in sight, with the line of sight traced to twenty units
-  short of the body's centre, since the mover's world holds the other bodies as solids.
+  within reach and a half and in sight (5.3: the mover's world holds the other bodies as
+  solids, so the line ends where the body's own box begins).
   The zone reads friend and foe by team and party; the client, which is not told
   parties, reads everyone on another team as an enemy and, in the wild, everyone: a
   swing predicted toward an ally there is corrected by the zone's reading.

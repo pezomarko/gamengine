@@ -6,9 +6,10 @@
 
 use glam::{Mat4, Vec3};
 use gm_core::build::{Kit, Sheet};
+use gm_core::collide::Aabb;
 use gm_core::geom::ray_capsule;
 use gm_core::movement::yaw_vectors;
-use gm_core::sim::{Mover, buttons, capsule_at};
+use gm_core::sim::{Mover, buttons, capsule_at, sees};
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::ArchetypeFrame;
 use gm_nav::{NavGrid, Navigator};
@@ -61,6 +62,31 @@ impl Body {
     pub fn centre(&self) -> Vec3 {
         self.capsule().center()
     }
+
+    pub fn bounds(&self) -> Aabb {
+        let hull = if self.crouched {
+            Hull::Crouch
+        } else {
+            Hull::Player
+        };
+        Aabb::around(self.origin, hull)
+    }
+
+    pub fn seen_from(&self, world: &dyn CollisionWorld, eye: Vec3) -> bool {
+        sees(world, eye, self.centre(), &self.bounds())
+    }
+}
+
+pub fn enemies_in_sight(
+    world: &dyn CollisionWorld,
+    mover: &Mover,
+    all: &[Body],
+) -> Vec<(u32, f32)> {
+    let (at, eye) = (mover.mv.origin, mover.eye());
+    all.iter()
+        .filter(|b| b.enemy && b.seen_from(world, eye))
+        .map(|b| (b.id, (b.origin - at).length()))
+        .collect()
 }
 
 /// The frame a wire index names (`gm_model::rig::frame_index` the other way).
@@ -669,6 +695,46 @@ mod tests {
             frame: ArchetypeFrame::Striker,
             crouched: false,
             enemy: true,
+        }
+    }
+
+    #[test]
+    fn tab_finds_an_enemy_in_every_direction_and_none_behind_a_wall_or_a_body() {
+        let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::COMBAT);
+        let sheet = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 0);
+        let mover = Mover::spawn(Vec3::ZERO, 0.0, &sheet);
+        let found = |walls: Vec<Aabb>, all: &[Body]| {
+            let world = BoxWorld { solids: walls };
+            let mut rpg = Rpg::default();
+            rpg.cycle(&enemies_in_sight(&world, &mover, all));
+            rpg.target
+        };
+        for deg in 0..360 {
+            let way = (deg as f32).to_radians();
+            let (x, y) = (way.cos(), way.sin());
+            for far in [33.0 / x.abs().max(y.abs()), 60.0, 600.0, 1500.0] {
+                let foe = dummy(7, x * far, y * far);
+                let friend = Body {
+                    enemy: false,
+                    ..dummy(8, -40.0 * x, -40.0 * y)
+                };
+                let farther = dummy(9, x * far * -1.5, y * far * -1.5);
+                let all = [farther, friend, foe];
+                assert_eq!(found(vec![], &all), Some(7), "{deg}, {far} off");
+                assert_eq!(
+                    found(vec![foe.bounds()], &all),
+                    Some(7),
+                    "{deg}, {far} off, in a world that holds him"
+                );
+                if far < 600.0 {
+                    continue;
+                }
+                let mid = Vec3::new(x, y, 0.0) * far * 0.5;
+                let wall = Aabb::new(mid - Vec3::splat(40.0), mid + Vec3::splat(40.0));
+                assert_eq!(found(vec![wall], &all), Some(9), "{deg}, {far} off");
+                let other = Aabb::around(mid, Hull::Player);
+                assert_eq!(found(vec![foe.bounds(), other], &all), Some(9), "{deg}");
+            }
         }
     }
 
