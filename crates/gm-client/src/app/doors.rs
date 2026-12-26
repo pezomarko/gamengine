@@ -4,7 +4,7 @@
 //! that may be opened and at a lock whose key the raid holds; and what `E` does at them.
 
 use super::*;
-use crate::fixtures::{self, Point};
+use crate::fixtures;
 use crate::notice::Prompt;
 use gm_core::fixture::{FixtureIs, Fixtures, Now, chest, door};
 use gm_net::control::FixtureNow;
@@ -157,15 +157,6 @@ impl App {
                 _ => {}
             }
         }
-    }
-
-    /// A named point of a fixture in the world: what a scene aims at.
-    #[allow(dead_code)] // The scenes' player asks (docs/SCENES.md 7).
-    pub(super) fn fixture_point(&self, index: usize, name: &str) -> Option<Vec3> {
-        let c = self.online.as_ref()?.client.as_ref()?;
-        let all = c.fixtures();
-        let at = Point::named(all.is(index)?, name)?;
-        Some(all.placed().get(index)?.to_map(at))
     }
 
     /// The fixture in reach of the own body, and what `E` does there.

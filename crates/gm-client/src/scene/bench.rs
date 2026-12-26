@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use glam::Vec3;
 use gm_bsp::Bsp;
+use gm_core::fixture::{FixtureIs, FixtureKind, Fixtures, Motion, chest};
 use gm_core::scene::{BeatKind, FLOOR, Frame, NO_MARK, Part, SceneDef, Seat, Start, seating};
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
@@ -144,6 +145,74 @@ pub(crate) struct Set<'a> {
     pub size: (u32, u32),
 }
 
+/// The doors and chests of the map (START.md 5, "Doors") as a zone would have them while the
+/// row plays: the one it is about ready for its press, and gone to the state of the row's
+/// beats by the scene's clock.
+struct Doors {
+    kinds: Vec<FixtureKind>,
+    all: Fixtures,
+    /// The one the scene is about.
+    about: Option<usize>,
+    lights: Vec<[f32; 3]>,
+}
+
+/// The scene's second 0 in the bench's ticks, a tick a millisecond.
+const ZERO: f32 = 10_000.0;
+
+impl Doors {
+    /// The kinds are beside the pack's rows (`FILE.kinds`, by the same tool); none there: no
+    /// fixture is drawn.
+    fn of(bsp: &Bsp, pack: &Path, frame: &Frame) -> Doors {
+        let kinds = std::fs::read(pack.with_extension("kinds")).ok();
+        let kinds: Vec<FixtureKind> = kinds
+            .and_then(|b| bitcode::decode(&b).ok())
+            .unwrap_or_default();
+        let placed = match kinds.is_empty() {
+            true => Vec::new(),
+            false => gm_bsp::fixtures::placed(&bsp.fixtures(), &kinds),
+        };
+        let at = |p: &gm_core::fixture::Placed| (p.origin - frame.origin()).length();
+        let about = placed.iter().position(|p| at(p) < 2.0);
+        let light = |p: &gm_core::fixture::Placed| crate::scenery::light_at(bsp, p.origin);
+        let lights = placed.iter().map(light).collect();
+        let mut all = Fixtures::new(placed, &kinds);
+        if let Some(i) = about.filter(|&i| all.is(i) == Some(FixtureIs::Chest)) {
+            all.set(i, chest::READY, Motion::NONE, 0);
+        }
+        Doors {
+            kinds,
+            all,
+            about,
+            lights,
+        }
+    }
+
+    /// Drawn as they are `t` seconds into `row`.
+    fn draw(&self, row: &SceneDef, t: f32, gpu: &Gpu, scenery: &mut crate::scenery::Scenery) {
+        let (mut all, tick) = (self.all.clone(), |t: f32| (ZERO + t * 1000.0) as u32);
+        for beat in row.beats.iter().filter(|b| b.at <= t) {
+            if let (BeatKind::State { state, secs, ease }, Some(i)) = (&beat.kind, self.about)
+                && let Some(state) = all.is(i).and_then(|is| is.state(state))
+            {
+                let motion = Motion {
+                    ticks: (secs * 1000.0) as u16,
+                    ease: *ease,
+                };
+                all.set(i, state, motion, tick(beat.at));
+            }
+        }
+        for (i, p) in all.placed().iter().enumerate() {
+            let Some(kind) = self.kinds.get(p.kind) else {
+                continue;
+            };
+            let moved = |part| all.part(kind, i, part, tick(t), 0.0);
+            crate::fixtures::stand(kind, p, moved, |model, at| {
+                scenery.thing(gpu, model, at, self.lights[i]);
+            });
+        }
+    }
+}
+
 /// A stand-in of the cast: where it stood before the scene, and its seat in it (on a
 /// mark, or `NO_MARK`: it keeps its own place).
 struct Member {
@@ -191,8 +260,15 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
         ..Start::default()
     };
     let flames: Vec<Vec3> = set.bsp.flames().iter().map(|f| f.origin).collect();
+    let doors = Doors::of(set.bsp, &ask.pack, &frame);
+    let is = doors.about.and_then(|i| doors.all.is(i));
+    let point = |name: &str| {
+        let own = || Some(crate::fixtures::named(is?, name)?.to_array());
+        point_of(&ask.points, name).or_else(own)
+    };
     let mut reel = Reel {
-        playing: Playing::new(row, start, &|name| point_of(&ask.points, name), &flames),
+        playing: Playing::new(row, start, &point, &flames),
+        doors,
         members,
         ask,
         set,
@@ -287,6 +363,7 @@ fn point_of(points: &[(String, [f32; 3])], name: &str) -> Option<[f32; 3]> {
 /// The film as it is made.
 struct Reel<'a> {
     playing: Playing,
+    doors: Doors,
     members: Vec<Member>,
     ask: &'a Ask,
     set: Set<'a>,
@@ -406,11 +483,17 @@ impl Reel<'_> {
             avatars.push(&body, step, bsp, &renderer.characters, &mut boxes);
         }
         crate::fx::blobs(bsp, &avatars.shadows, camera, &mut renderer.fx);
+        renderer.scenery.clear_things();
+        self.doors
+            .draw(&self.playing.row, t, gpu, &mut renderer.scenery);
         if watching {
             self.playing.light(&mut renderer.fx, t, camera);
             for thing in &picture.things {
-                // (The fixtures' drawing is not in this build: a point of light.)
                 let at = Vec3::from(thing.at.translation);
+                let light = crate::avatars::light_at(bsp, at);
+                if (renderer.scenery).thing(gpu, &thing.model, thing.at, light) {
+                    continue;
+                }
                 let fx = &mut renderer.fx;
                 fx.glint(at, 6.0 * thing.size, camera, [1.0, 0.92, 0.62, 0.95]);
                 fx.glint(at, 14.0 * thing.size, camera, [1.0, 0.82, 0.4, 0.35]);

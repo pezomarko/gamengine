@@ -66,23 +66,19 @@ pub fn stand(
 
 /// The places of a door and a chest that a light or a scene aims at, in the fixture's own
 /// frame: the `points` of their models (assets/fixtures/models.toml), hung and shut.
-pub enum Point {}
-
-impl Point {
-    /// The lock on the face of the +Y leaf the party stands before.
-    pub const DOOR_KEYHOLE: Vec3 = Vec3::new(0.3, 9.0, 42.0);
-    pub const CHEST_KEYHOLE: Vec3 = Vec3::new(12.6, 0.0, 12.1);
-    pub const CHEST_INSIDE: Vec3 = Vec3::new(0.0, 0.0, 1.6);
-
-    pub fn named(is: FixtureIs, name: &str) -> Option<Vec3> {
-        match (is, name) {
-            (FixtureIs::Door, "keyhole") => Some(Point::DOOR_KEYHOLE),
-            (FixtureIs::Chest, "keyhole") => Some(Point::CHEST_KEYHOLE),
-            (FixtureIs::Chest, "inside") => Some(Point::CHEST_INSIDE),
-            _ => None,
-        }
+pub fn named(is: FixtureIs, name: &str) -> Option<Vec3> {
+    match (is, name) {
+        (FixtureIs::Door, "keyhole") => Some(DOOR_KEYHOLE),
+        (FixtureIs::Chest, "keyhole") => Some(CHEST_KEYHOLE),
+        (FixtureIs::Chest, "inside") => Some(CHEST_INSIDE),
+        _ => None,
     }
 }
+
+/// The lock on the face of the +Y leaf the party stands before.
+const DOOR_KEYHOLE: Vec3 = Vec3::new(0.3, 9.0, 42.0);
+const CHEST_KEYHOLE: Vec3 = Vec3::new(12.6, 0.0, 12.1);
+const CHEST_INSIDE: Vec3 = Vec3::new(0.0, 0.0, 1.6);
 
 const GOLD: [f32; 3] = [1.0, 0.72, 0.26];
 const BLOOD: [f32; 3] = [0.86, 0.16, 0.12];
@@ -134,7 +130,7 @@ pub fn beckon(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Ve
 /// through (First Person stands a foot off it).
 pub fn answer(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Vec3)) {
     let out = at.turned(Vec3::NEG_X);
-    let lock = at.to_map(Point::DOOR_KEYHOLE) + out;
+    let lock = at.to_map(DOOR_KEYHOLE) + out;
     let near = ((eye - lock).length() / 192.0).clamp(0.2, 1.0);
     let beat = 0.5 + 0.5 * (time * std::f32::consts::TAU).cos();
     let of = |a: f32| [ink[0], ink[1], ink[2], a * near * (0.4 + 0.6 * beat)];
@@ -170,7 +166,7 @@ mod tests {
         );
         near(
             leaf.transform_point3(Vec3::new(3.7, 83.0, 42.0)),
-            Point::DOOR_KEYHOLE,
+            DOOR_KEYHOLE,
         );
     }
 

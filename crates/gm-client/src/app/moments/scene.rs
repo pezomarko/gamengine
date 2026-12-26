@@ -79,12 +79,25 @@ impl App {
             return;
         };
         let flames: Vec<Vec3> = self.bsp.flames().iter().map(|f| f.origin).collect();
-        let mut playing = Playing::new(row, start, &|_| None, &flames);
+        let mut playing = {
+            // (A named point of the fixture it is about: in that fixture's own frame.)
+            let about = start.fixture.map(usize::from);
+            let is = about.and_then(|i| c.fixtures().is(i));
+            let point = |name: &str| Some(crate::fixtures::named(is?, name)?.to_array());
+            Playing::new(row, start, &point, &flames)
+        };
+        // Its models are on their way before the first is in the air.
+        if let Some(a) = &mut self.active {
+            let models = playing.models();
+            a.renderer.scenery.want(&a.gpu, models);
+        }
         let hz = o.rate.hz();
         let t = playing.time(c.wanted_tick(0.0), hz);
         let own = c.my_id;
         let others = scene_others(o, &playing, c.wanted_tick(0.0));
-        playing.choose(t, solid!(self), &others);
+        // (Its eye is found in the map as it is built: a shut door it is about would stand in
+        // the way of its own lock.)
+        playing.choose(t, solid!(self).base, &others);
         log::info!(
             "scene {} ({}) begins at {t:.2}: {} in the cast, stand {:?}",
             playing.start.id,
@@ -205,7 +218,7 @@ impl App {
             w.t = w.playing.time(shown, hz);
             if w.watching() {
                 let others = scene_others(o, &w.playing, shown);
-                w.playing.choose(w.t, solid!(self), &others);
+                w.playing.choose(w.t, solid!(self).base, &others);
             }
             o.client.as_ref().is_some_and(|c| c.own_alive)
         });
@@ -332,9 +345,15 @@ impl App {
         };
         w.playing.light(&mut self.scene.fx, w.t, eye);
         for thing in &w.now.things {
-            // (A model of the fixtures is drawn by their drawing; until that is here, and
-            // while a model is on its way, a point of light stands in its place.)
+            // (While a model is on its way a point of light stands in its place.)
             let at = Vec3::from(thing.at.translation);
+            if let Some(a) = &mut self.active {
+                let light = crate::avatars::light_at(&self.bsp, at);
+                let scenery = &mut a.renderer.scenery;
+                if scenery.thing(&a.gpu, &thing.model, thing.at, light) {
+                    continue;
+                }
+            }
             self.scene
                 .fx
                 .glint(at, 6.0 * thing.size, eye, [1.0, 0.92, 0.62, 0.95]);

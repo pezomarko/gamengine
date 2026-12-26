@@ -8,13 +8,17 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow};
 use gm_core::tick::TickRate;
 
-/// Write the scenes of the content in `dir` to `out`, and say what was written.
+/// Write the scenes of the content in `dir` to `out`, and the kinds of its fixtures (START.md
+/// 5, "Doors") beside them as `out` ending in `.kinds`; and say what was written.
 pub fn run(dir: &Path, out: &Path) -> Result<()> {
     let pack = gm_content::load_dir(dir, TickRate::COMBAT)
         .map_err(|e| anyhow!("{e}"))
         .context("the tables")?;
     let bytes = bitcode::encode(&pack.scenes);
     std::fs::write(out, &bytes).with_context(|| format!("writing {}", out.display()))?;
+    let kinds = out.with_extension("kinds");
+    std::fs::write(&kinds, bitcode::encode(&pack.fixtures))
+        .with_context(|| format!("writing {}", kinds.display()))?;
     let keys: Vec<&str> = pack.scenes.iter().map(|s| s.key.as_str()).collect();
     println!(
         "scene-pack: {} rows ({}), {} bytes, {}",
