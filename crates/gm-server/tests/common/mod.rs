@@ -116,7 +116,7 @@ pub struct ZoneSide {
     pub cert: CertificateDer<'static>,
     pub bsp: Arc<Bsp>,
     report: Arc<Mutex<Option<ZoneReport>>>,
-    windows: Arc<Mutex<Vec<ZoneReport>>>,
+    pub windows: Arc<Mutex<Vec<ZoneReport>>>,
     socket: Arc<Mutex<Option<Arc<TurmoilSocket>>>>,
 }
 
@@ -134,6 +134,15 @@ pub fn network(m: &Match) -> turmoil::Sim<'static> {
 
 /// A zone on the host `server` of the simulated network, for the match's seconds and two.
 pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
+    zone_of(sim, m, |_, _| {})
+}
+
+/// The same, but for what `change` does to its world and to how it is run.
+pub fn zone_of(
+    sim: &mut turmoil::Sim<'static>,
+    m: &Match,
+    change: impl Fn(&mut ZoneWorld, &mut ZoneConfig) + Clone + Send + 'static,
+) -> ZoneSide {
     // `GM_TRACE=gm_net::client=debug` prints every unexplained correction.
     if let Ok(filter) = std::env::var("GM_TRACE") {
         let _ = tracing_subscriber::fmt()
@@ -149,11 +158,8 @@ pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
         .unwrap()
         .to_string_lossy()
         .into_owned();
-    let world = Arc::new(ZoneWorld::from_bsp(
-        (*bsp).clone(),
-        &name,
-        gm_net::transport::fnv1a64(&world_bytes),
-    ));
+    let hash = gm_net::transport::fnv1a64(&world_bytes);
+    let geometry = bsp.clone();
     let side = ZoneSide {
         cert: identity.cert.clone(),
         bsp,
@@ -172,7 +178,8 @@ pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
     let recruits = m.recruits.clone();
     sim.host("server", move || {
         let identity = identity.clone();
-        let world = world.clone();
+        let mut world = ZoneWorld::from_bsp((*geometry).clone(), &name, hash);
+        let change = change.clone();
         let (report, windows, socket) = (report.clone(), windows.clone(), socket.clone());
         let content = content.clone();
         let recruits = recruits.clone();
@@ -191,7 +198,7 @@ pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
                     windows.lock().unwrap().push(rx.borrow().clone());
                 }
             });
-            let cfg = ZoneConfig {
+            let mut cfg = ZoneConfig {
                 rate: TickRate::COMBAT,
                 open: true,
                 seed,
@@ -208,13 +215,19 @@ pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
                 squads,
                 recruits,
                 arrive_at_entry: false,
+                arrive_at: Vec::new(),
+                sky: Default::default(),
+                sky_probe: false,
                 replay: None,
                 gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
                 gm_names: Vec::new(),
                 keeper_looks: Vec::new(),
                 tuning_file: None,
+                raid_empty: None,
                 build_patience: gm_server::HUB_PATIENCE,
             };
+            change(&mut world, &mut cfg);
+            let world = Arc::new(world);
             let done = gm_server::run(cfg, world, endpoint, std::future::pending()).await?;
             recorder.abort();
             *report.lock().unwrap() = Some(done);

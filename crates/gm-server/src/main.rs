@@ -13,6 +13,15 @@ use tracing::info;
 
 struct Args {
     map: PathBuf,
+    /// A land's directory in place of a map (docs/WORLD.md 5, 14), and the places its
+    /// arrivals are put at in turn.
+    land: Option<PathBuf>,
+    arrive_at: Vec<String>,
+    map_given: bool,
+    /// On land: the open sky's numbers (WORLD.md 6), and its probe of what a line of sight
+    /// would hide.
+    sky: gm_server::sky::OpenSky,
+    sky_probe: bool,
     content: PathBuf,
     default_build: String,
     listen: SocketAddr,
@@ -51,16 +60,19 @@ struct Args {
     keeper_looks: Vec<(String, String)>,
     /// Where the game masters' tuning is kept between runs (GM.md 3).
     tuning: Option<PathBuf>,
+    /// How long a lost raider's place is kept (START.md 5, "Doors"), in place of the row's:
+    /// for a gate whose bots end their sessions and come again for a new dungeon.
+    raid_empty: Option<u16>,
 }
 
-const USAGE: &str = "gm-server [--map PATH] [--content DIR] [--default-build NAME] [--listen ADDR] \
+const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--sky-k N] [--sky-far UNITS] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
 [--wild] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
 [--requires TRIAL,TRIAL,...]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
 [--web-info-out PATH]] [--replay-dir DIR [--replay-mb-per-hour N]] [--min-trust N] \
-[--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE]   (env: GM_ZONE_SECRET)";
+[--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE] [--raid-empty-secs N]   (env: GM_ZONE_SECRET)";
 
 /// A comma-separated list of names.
 fn names(list: &str) -> Vec<String> {
@@ -74,6 +86,11 @@ fn names(list: &str) -> Vec<String> {
 fn parse_args() -> Result<Args, String> {
     let mut args = Args {
         map: PathBuf::from("assets/maps/built/test_room.bsp"),
+        land: None,
+        arrive_at: Vec::new(),
+        map_given: false,
+        sky: Default::default(),
+        sky_probe: false,
         content: PathBuf::from("assets/content"),
         default_build: "blade".into(),
         listen: "127.0.0.1:4433".parse().unwrap(),
@@ -105,12 +122,29 @@ fn parse_args() -> Result<Args, String> {
         gm: Vec::new(),
         keeper_looks: Vec::new(),
         tuning: None,
+        raid_empty: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
         match a.as_str() {
-            "--map" => args.map = PathBuf::from(value("--map")?),
+            "--map" => {
+                args.map = PathBuf::from(value("--map")?);
+                args.map_given = true;
+            }
+            "--land" => args.land = Some(PathBuf::from(value("--land")?)),
+            "--arrive-at" => args.arrive_at = names(&value("--arrive-at")?),
+            "--sky-k" => {
+                args.sky.k = value("--sky-k")?
+                    .parse()
+                    .map_err(|e| format!("--sky-k: {e}"))?
+            }
+            "--sky-far" => {
+                args.sky.far = value("--sky-far")?
+                    .parse()
+                    .map_err(|e| format!("--sky-far: {e}"))?
+            }
+            "--sky-probe" => args.sky_probe = true,
             "--content" => args.content = PathBuf::from(value("--content")?),
             "--default-build" => args.default_build = value("--default-build")?,
             "--hub" => args.hub = Some(value("--hub")?.parse().map_err(|e| format!("--hub: {e}"))?),
@@ -166,6 +200,13 @@ fn parse_args() -> Result<Args, String> {
                     .ok_or(format!("--keeper-look {v}: wants NAME=LOOK"))?;
                 args.keeper_looks.push((name.to_string(), look.to_string()));
             }
+            "--raid-empty-secs" => {
+                args.raid_empty = Some(
+                    value("--raid-empty-secs")?
+                        .parse()
+                        .map_err(|e| format!("--raid-empty-secs: {e}"))?,
+                )
+            }
             "--tuning" => args.tuning = Some(PathBuf::from(value("--tuning")?)),
             "--web-listen" => {
                 args.web_listen = Some(
@@ -200,6 +241,23 @@ fn parse_args() -> Result<Args, String> {
     if args.hz == 0 {
         return Err("--hz must be positive".into());
     }
+    if args.land.is_some() && args.map_given {
+        return Err("a zone runs on a map or on a land: --map or --land".into());
+    }
+    if args.land.is_none()
+        && (!args.arrive_at.is_empty()
+            || args.sky_probe
+            || args.sky != gm_server::sky::OpenSky::default())
+    {
+        return Err("--arrive-at and --sky-* are a land's: they need --land".into());
+    }
+    if args.sky.far.is_nan() || args.sky.far <= 0.0 {
+        return Err("--sky-far must be positive".into());
+    }
+    // Creatures and their minds on land are navigation's (WORLD.md 7): not yet.
+    if args.land.is_some() && (args.squads || !args.recruits.is_empty()) {
+        return Err("--squads and --recruits need a map: minds do not walk a land yet".into());
+    }
     if args.web_cert.is_some() != args.web_key.is_some() {
         return Err("--web-cert and --web-key go together".into());
     }
@@ -209,6 +267,18 @@ fn parse_args() -> Result<Args, String> {
         return Err("--web-cert, --web-url and --web-origin need --web-listen".into());
     }
     Ok(args)
+}
+
+/// This process's resident memory now (Linux; 0 elsewhere).
+fn rss_bytes() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            let line = s.lines().find(|l| l.starts_with("VmRSS:"))?;
+            let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+            Some(kb * 1024)
+        })
+        .unwrap_or(0)
 }
 
 #[tokio::main]
@@ -226,7 +296,40 @@ async fn main() -> anyhow::Result<()> {
             std::process::exit(2);
         }
     };
-    let world = Arc::new(ZoneWorld::load(&args.map)?);
+    let world = Arc::new(match &args.land {
+        None => ZoneWorld::load(&args.map)?,
+        Some(dir) => {
+            let (world, secs) = ZoneWorld::load_land(dir)?;
+            let land = world.land().expect("a land");
+            info!(
+                dir = %dir.display(),
+                tiles = land.ground().tiles().len(),
+                solids = land.solids().len(),
+                pieces = land.pieces().len(),
+                places = land.places().len(),
+                spawns = world.spawns.len(),
+                load_s = format_args!("{secs:.2}"),
+                rss_mb = format_args!("{:.1}", rss_bytes() as f64 / 1048576.0),
+                "land loaded"
+            );
+            // (gm-core's arrival and respawn take a spawn of the world, and a world without
+            // one would fail at its first arrival: review RW2, N7c.)
+            if world.spawns.is_empty() {
+                anyhow::bail!(
+                    "the land in {} has no spawn (`info_player_start` or `gm_spawn`) to put a body at",
+                    dir.display()
+                );
+            }
+            for place in &args.arrive_at {
+                if world.spawns_of(place).is_empty() {
+                    anyhow::bail!(
+                        "--arrive-at {place}: no zone or area of the land of that name has a spawn"
+                    );
+                }
+            }
+            world
+        }
+    });
     let rate = TickRate::new(args.hz);
     let content = gm_content::words::load_named(&args.content, rate)?;
     let looks = gm_content::looks::Looks::load_dir(&args.content)?;
@@ -349,6 +452,9 @@ async fn main() -> anyhow::Result<()> {
         hub,
         wild,
         arrive_at_entry: args.arrive_at_entry,
+        arrive_at: args.arrive_at,
+        sky: args.sky,
+        sky_probe: args.sky_probe,
         squads: args.squads,
         recruits: args.recruits,
         replay: args.replay_dir.map(|dir| gm_server::ReplayConfig {
@@ -360,6 +466,7 @@ async fn main() -> anyhow::Result<()> {
         gm_names: args.gm,
         keeper_looks: args.keeper_looks,
         tuning_file: args.tuning,
+        raid_empty: args.raid_empty,
         build_patience: gm_server::HUB_PATIENCE,
     };
     let shutdown = async {

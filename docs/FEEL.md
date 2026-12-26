@@ -77,7 +77,12 @@ A picture and a sound belong together when they are made from the same moment. T
    frame shows it at. A blow whose swing no frame drew (it was shorter than a frame)
    struck between two frames: the frame that draws its recovery makes its slash, as its
    clip passes the strike and its sound starts there (a wind-up straight to a recovery is
-   a swing, as SOUND.md 3 hears it).
+   a swing, as SOUND.md 3 hears it). Made is drawn (2026-12-24): that frame shows the blade
+   and the cut, not only their bookkeeping. A slash is a frame old as it is made, so its
+   first frame draws the blade leaving; the drawn pose's fade out of a wind-up (into the
+   swing, or straight into the recovery) starts at its fastest and settles (it eases out,
+   where other stances' fades ease in and out), so the strike's frame shows the arm turned
+   toward the swing.
 3. **The own body is heard when it strikes, not when it begins.** A wind-up may have a
    sound of its own; the strike's sound is at the strike. A blow whose script stops
    running before its strike (the zone's stagger, a refusal, a death) never struck: it is
@@ -89,8 +94,12 @@ A picture and a sound belong together when they are made from the same moment. T
    zone's copy goes (the client tick that fired the shot tells them apart).
 5. **A message is shown when the picture reaches it.** What the zone says on its reliable
    stream about a blow (a hit, a heal, a parry, a broken guard) is stamped on arrival
-   with the newest snapshot tick and shown, in every form it takes (spark, flash, number,
-   sound), when the render tick reaches that stamp: on the drawn blow, once. A blow of
+   with the zone's tick as the client reckons it then, the newest snapshot's tick and the
+   whole ticks from the frame's poll that took that snapshot to the poll before the word's
+   (since 2026-12-25, 9: never past the word's own tick; the newest snapshot's tick alone
+   was early by however far the snapshots lagged), and shown, in every form it
+   takes (spark, flash, number, sound), when the render tick reaches that stamp: on the
+   drawn blow, once. A blow of
    another's hand is not shown before its striker's drawn strike. Its word waits for a
    strike of its striker's that is still to be drawn: for as long as the striker's track
    holds, ahead of the render tick, a sample that turns it to the swing or ends its
@@ -112,7 +121,10 @@ A picture and a sound belong together when they are made from the same moment. T
    told as a `Hit`. Every body
    the blow took health from is lit; its sound is heard where the wire carries the
    body's health, as before. One's own hand's word is shown as it comes (9, 2026-12-24),
-   a bolt's when the drawn bolt gets there.
+   a bolt's when the drawn bolt gets there. So is a word of a blow on one's own body (9,
+   2026-12-24, the architect's on review RA1's F2): its stagger, the health the bar reads
+   and its knock-back come with the snapshot and cannot wait, and the spark, the number
+   lost, the red edge and the `hurt` come with them, not on the striker's drawn strike.
 6. **A hit is felt in the picture alone** (2026-12-24, AP10). When a word of a hit is
    shown, the poses of the body struck and of another body's striker drawn in its swing are
    held for the blow's `hit_stop` (the row's, in whole ticks of the zone's rate;
@@ -232,11 +244,13 @@ that is not marked "by design, because".
   tick's snapshot, just before it (as the zone sends them: the outcomes, then the
   snapshots) or just after: 3,276 cases. Each frame shows what is due as `App::told`
   does (`Told::due`, `show_hit`) before the bodies are drawn; the spark (counted where it
-  is made), the light on the struck body (`Effects::flash`), the number, the own body's
-  red edge and the sound (`Scene::struck`) all fall on the frame of the drawn strike, one
-  spark, the sound once where the wire carries the struck body's health and never on a
-  stranger; the strike's own moments hold as before. All 3,276 failed before rule 5 was
-  kept (9). `the_own_hit_is_shown_as_its_word_comes`: the own sword pressed as above at a
+  is made), the light on the struck body (`Effects::flash`), the number and the sound
+  (`Scene::struck`) all fall on the frame of the drawn strike, one spark, the sound once
+  where the wire carries the struck body's health and never on a stranger (by the verbs'
+  sets; a row that names a set is heard on a stranger too, 9); a blow on the own body, its
+  spark, number, red edge and `hurt`, as its word comes (rule 5, since review RA1's F2), its
+  striker held on the frame its slash is made (3.6); the strike's own moments hold as
+  before. All 3,276 failed before rule 5 was kept (9). `the_own_hit_is_shown_as_its_word_comes`: the own sword pressed as above at a
   body in front of it whose health the wire carries; the zone a clock of its own, which
   runs the blow's first active tick once that client tick's input has come (40 ms on its
   way), says the hit then, and staggers the body and lowers its health from that tick:
@@ -673,6 +687,161 @@ that is not marked "by design, because".
        (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
        whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
        tables are most of it (3,851 raw).
+- 2026-12-24. The strike's picture on the strike's frame (package AP6a, part 0; found by the
+  tester on the real client, report T3 3: in 16 of 16 blows the slash's band and the clip's
+  cut came one frame, 11 to 13 ms, after the strike's sound; the lines by review RA1, F5).
+  The sound was right; both pictures were a frame late, each by its own line, and the strike
+  test could not see it: it asked for the slashes made (`Effects::slashed`) and for any turn
+  of the drawn arm (over 1e-5 of a quaternion), not for what is drawn. Now:
+  1. A slash is made a frame old (`Slash::age` the frame's `dt`, not 0): its sweep is its age
+     over its sweep's time, so at age 0 its first frame drew no blade (the reviewer's test,
+     now in the strike test: 0 vertices at chest height in that frame, 72 the next, at 30
+     frames a second; now 72, 36 and 18 at 30, 60 and 144). Its timings stand in its age;
+     it goes a frame sooner (the online frame's pin of `fx.rs`, 229,620 vertices, is 229,182).
+  2. The fade of the drawn pose into the swing (0.05 s), from its wind-up or from whatever came
+     before it when the wind-up's samples were lost, or out of a wind-up straight into the
+     recovery (0.16 s, the unseen swing), eases out (`ease_out`, `Animator::struck`; the swing
+     from any stance since review RA3's edge of F5, on 2026-12-25: with the first review's
+     weathers, where a fade from idle left the arm under a degree on the strike's frame at 144
+     frames a second in 14 and 140 cases): on the
+     strike's frame the pose has come 25.8 % of the way to the swing's at 144 frames a second
+     (5.3 % before), 39.5 % at 90 (12.6 %), 55.6 % at 60 (25.9 %); into the recovery 8.5 %
+     at 144 (0.5 %). Every other fade eases in and out as before.
+  3. The strike test asks what is drawn: the slash by the blade's vertices in the frame's
+     mesh (at chest height at its reach), the clip by a turn of the arm of a degree or more,
+     the made-up blow turning nine degrees a frame of its clip after its strike (a cut's
+     speed once stretched over the sword's active ticks: 1,440 degrees a second at 64 Hz,
+     900 at 20 Hz). Before 1: every case wrong (the own body 42 of 42, another body's 546 of
+     546, the hit's cases 546 of 1,092 on a known body and on a stranger, 1,092 of 1,092 on
+     the own body); before 2: the 144 frames a second third (14 of 42, 182 of 546, 364 of each
+     1,092); now none (the package's log).
+  Rejected: no fade into a swing (a swing entered from a run or a dash, its wind-up's samples
+  lost, would jump a body's pose in one frame); a fade that starts a frame on (a frame's worth
+  of an ease that starts flat is still 19 % at 144); the sound a frame later (the tick is the
+  sound's moment, and the picture is the one that was late).
+- 2026-12-24. A blow on the own body is one moment (package AP6a, part 0; review RA1, F2,
+  decided by the architect as the reviewer recommended). Since AP4 its word waited for the
+  striker's drawn strike, while what the same blow does to the own body came with the
+  snapshot: the reviewer's test (`ra1_a_blow_on_the_own_body_is_one_moment`, the strike
+  test's blow on the own body staggering it, the zone's word on its stance and health in the
+  same snapshots) found the own body drawn staggered, its `stagger` heard and its bar down
+  66.7 to 100.0 ms before the spark, the number, the red edge and the `hurt` at 64 Hz with
+  the striker near (to 133.3 ms in the half band, 200.0 far), 97.2 to 104.2 ms at 20 Hz (to
+  166.7 far), in 546 of 546 blows. The word of a blow on the own body is now due as it comes
+  (`Told::due`, one line), as the own hand's is: 0 of 546 apart. `a_hit_is_shown_on_the_
+  drawn_strike_once` holds the own body's forms on the frame the word comes, another
+  body's on its striker's drawn strike, as before. Rejected (the architect's): holding the
+  stagger, its sound and the bar to the word's frame (the knock-back cannot be held, so the
+  body would move before it is seen to be struck).
+- 2026-12-24. An own bolt gone from sight is not heard to land (package AP6a, part 0; review
+  RA1, F3). Rule 4's second half rejected "an impact for an end the zone set within its
+  time (an end of time, or the copy gone from sight)", but the code took every zone's bolt
+  missing from the newest snapshot for a meeting, and the zone sends a bolt only while its
+  leaf is in the PVS of the client's eye: a bolt let go down a street whose shooter stepped
+  behind a corner was heard to land in the air where it was last seen. Now a zone's bolt
+  whose way on from its last sample (one step more) is out of the own eye's PVS went out of
+  sight (`heard_own_bolts`, the client's own `Bsp::leaf_in_pvs`): its drawn bolt flies on by
+  the client's picture and is heard only where that ends on something. The strike test's
+  own bolt has the case (`End::LeftSight`, the wire of `End::Unseen` with the way on out of
+  sight): 210 cases, 0 wrong; heard as a meeting, its 42 were wrong. Not kept: a bolt seen
+  by a squad member's eye only (the zone sends those too), which this client would take for
+  gone from sight; a party's eyes are not the client's to know.
+- 2026-12-24. An own blow pressed as a dash, a guard or a parry ends is drawn as it is
+  heard (package AP6a, part 0; review RA1, F6; report AP3 7 had seen it). The own body was
+  drawn by the zone's word while that said `DASH`, `GUARD` or `PARRY`, a round trip old,
+  whatever the prediction ran, and its strike was heard by the prediction alone: with a
+  round trip longer than the wind-up the slash came late or never (the reviewer's test, the
+  sword, 21 blows a line: at 203 ms at 64 Hz 18 late by up to 50 ms and 3 never; at 200 ms
+  at 20 Hz 21 late by up to 67 ms; at 250 ms 21 of 21 never at both rates; 84 of 252). Now a
+  script the prediction runs, once its own dash and guard are over (`Mover::dash`,
+  `Mover::guard`), is drawn over the zone's `DASH`, `GUARD` and `PARRY` (`own_anim_of`); a
+  dash's or a guard's own script is not, and `STAGGER`, `DEAD`, `DOWN` and the command
+  stance stay the zone's (a script the zone stopped leaves the prediction by the same
+  snapshot). 0 of 252 now (`ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard`). Since
+  2026-12-25 (review RA3's edge of this cure, package AP6b) a reload's and an item's use's as
+  well: once the prediction's own reload and use are over (`Mover::reloading`,
+  `Mover::using_item`), drawn over the zone's `RELOAD` and `USE`; the same test with the
+  zone's word saying `RELOAD` or `USE` until the press: 168 of 504 wrong before, 0 now.
+- 2026-12-25. The first kit heard (package AP6a, coder seat; SOUND.md 2.1, 3, 4, 5). The
+  architect's decisions as built, and what the coder decided, for the architect to confirm:
+  1. **A voice can be stopped**: natively `Command::Stop` fades that voice over 8 ms, a step
+     an output sample, and ends it; in a browser the chain's gain ramps to nothing over 8 ms
+     and its source is stopped there. The scene remembers which voice a body's beat started
+     (its line's `stop`) and a later beat of that body's same ability stops it, whether or
+     not it plays a line. A voice never stopped is mixed as before, to the bit.
+  2. **The rules of the beats are a named set's** (the coder's, against the brief's "the six
+     verb sets get whatever lines keep that true"): a row that names a set of its own is
+     heard by the new rules (the own cast from the tick its prediction began the script, its
+     `release` at the release tick, its `cut`; a bolt that bursts heard once by its area; the
+     zone's copy of an own area not heard again; an area's catch); a row heard by the verbs'
+     sets keeps today's rules, which those sets are the sound of. No line of a verb's set can
+     say the own body's cast apart from another's (a `cast` heard at another body's first
+     tick and at the own body's release) without a field for whose a line is, which AP5's
+     decision 2 rejected; and the zone's copy of the own area, heard today, is a moment no
+     line can keep and silence at once. So the verbs' sets get no line, and every row without
+     a set sounds as today to the bit (the scripted fight, rows stripped: `Book::unnamed`).
+  3. **Another body's cast is cut** when its stance leaves the cast before its first sample's
+     tick and its cast's ticks, less a far band's interval (6 ticks at 64 Hz, 2 at 20 Hz).
+  4. **A body an area caught** is a word of a catching row's hit (its first step an area, or
+     a bolt that bursts) held until its area's first sample is read, told on the area's own
+     tick (within a far band's interval either way: 6 ticks at 64 Hz, 2 at 20 Hz), on a body
+     within the area's reach (its largest extent and 64 units), each body once; later it is a
+     `hit`, and a Burn's pulse is silent in her sets until P12. Of a bolt that bursts, its own
+     hit on the body it met (told on the same tick) is the word nearest where it burst, heard
+     as its impact, none of its own. (Corrected 2026-12-25, review RA3, M2 and S1, decided by
+     the architect: it was "within 0.4 s of the area's first sample", on a measurement that was
+     a Burn's pulse read as an area's blow. The zone tells an area's blows on the tick it is
+     made, a Fireball's on the tick its bolt lands; a Burn pulses on the zone's whole seconds.
+     With the 0.4 s no Fireball's catch was heard, and a burning body anywhere was heard caught
+     in 39 and 51 of the 64 phases of the zone's second by her Flame Burst and her Seal; a
+     lasting harm's pulse is never a catch now. The kit's pinned scene stamps its words as the
+     zone tells them and is pinned again.)
+  5. **A status is heard by its bit** (another body's mask, the own prediction's), by its set
+     `status/<name>`; **a guard's window** opens (another's `PARRY`, the own `ParryOpened`) and
+     closes on nothing when still `PARRY` 0.25 s on (another's by its samples, the own by the
+     zone's word, so a met parry is never a whiff); another body's `PARRY` is the pack's one
+     parry's; **a refusal** is an elemental cast the own prediction refused while Silenced
+     (`status/silence`'s `refused`).
+  6. Her twelve sets live in `sounds.toml` and her nine rows name them (the Parry, the staff's
+     blow and the Kick are shared rows); content version 61; the manifest 16,309 to 17,999
+     bytes. A second scripted scene of her kit is pinned (`sound/kit.rs`: 970,244 bytes, 35
+     voices, 6 stopped, FNV-1a 0x044845207591ceeb; its trace renders it again, 0 apart).
+  7. The proof for the ear (stage slot 31, muted, the town at 20 Hz, SorProof in Classic 200 u
+     from the middle dummy): `audio/AP6a/sorceress-kit.wav` (36.0 s) and its trace, 37
+     voices, 5 stopped, rendered again to the bit; its peak 4.7 dB under full scale, no sample
+     past the soft clip's knee; every line of `kit_wav.toml` against it in
+     `audio/AP6a/sorceress-kit.table.md`: 24 of 45 present at their patch and pitch, the
+     rest named (a Burn's pulse: P12; Quickening: her focus spent by the Fireball and the
+     Seal, no focus back in a fight; Ember Flick, the Parry met, the cut Fireball, the
+     staff's blow: what the town cannot give, heard in the scripted scene where they can be).
+  8. Sizes (the client built alone, main c957f651 against the tip): the native client
+     +26,848 bytes (11,880,944), the WebGPU wasm +13,163 raw (+3,694 packed, 695,062), the
+     WebGL wasm +12,854 raw (+3,850 packed, 1,260,438: 50,282 left under 1,310,720).
+- 2026-12-25. The third review's cures (review RA3 of the first kit heard, "fix first"; the
+  architect's answers the same day). Each with the reviewer's failing test made to pass
+  (`sound/ra3.rs`, its patch applied as given):
+  1. **M1**: a word that plays nothing takes no body's 0.3 s gap (her Burn's silent pulse
+     silenced a sword's hit on the body she burns in 20 of 64 ticks).
+  2. **M2 with S1**, the window decided again: a `caught` is a blow told on its area's own
+     tick (item 4 above, corrected), a lasting harm's pulse never.
+  3. **M3**, AP5's decision 4 taken back for areas: an area is the bursting bolt of its maker
+     gone near its tick, else what its maker acted on its own tick (the own: the drawn bolt
+     that ended where it is made); the words it caught are heard by its ability.
+  4. **S3**: a status's `ends` keeps two a frame; **S4**: the scene's tick a double from the
+     zone's rate, a gap compared as its decimal: a hit exactly 0.3 s on and a step 150 ms
+     on are heard at 20 Hz (the base, by the rounding of singles, on 914 ticks of 2,000);
+     **S6**: a crouch taken in a swing fades as any crouch; and the review's edge of F5: a
+     swing entered from any stance eases out (the first review's weathers on `main` need it).
+  5. The kit's pinned scene stamps its words as the zone tells them and is pinned again
+     (0x0182ae7c1eb97c68); "every row without a set sounds as before" is held by a test from
+     now on: the fight's rows without a set, alone and beside a Sorceress whose rows name
+     theirs (`every_row_without_a_set_sounds_as_before_beside_rows_with_sets`).
+  6. Wrong in the first kit's report, as the review found: an area's blows come on its own
+     tick, not 0.35 s after it; the kit's file for the owner's ear had 21 of its 45 lines, not
+     24 (three were pulses); it is made again. In the sound's next package: S2 (another body's
+     cast cut late; a cast heard as cut when its first sample was lost), S5 (a browser's voice
+     stopped in the frame it starts), the notes N1 to N7, and the other edges of the first
+     review's cures.
 - 2026-12-24. Rule 6's hold (package AP10, coder seat; decided by the architect on A6's
   report: the own striker held on its own test, everything that says "it landed" on the
   word; heavy and shove as rule 6 has them). Built: `gm_model::anim::Hold` and
@@ -922,6 +1091,121 @@ that is not marked "by design, because".
   What is left: a hold for the body struck by a blow its striker was never drawn in, and the
   early ones; the reviewer's cure for both is the striker's wind-up read as its blow for
   the body struck alone (`blow_of`), not built.
+- 2026-12-25. Rule 5's stamp (package AP6b, the sound's coder seat; review RA1's F4 follow-up
+  from RAF1, decided by the architect). A word of the zone's (a hit, a healing, the own
+  parry's) is stamped as it comes with the zone's tick as the client reckons it: the newest
+  snapshot's tick and the whole ticks from the poll of the frame that took that snapshot to
+  the poll of the frame before the word's (`stamp_of`, `reckoned_tick`), kept apart from the
+  render tick's own clock, which a stale snapshot also restarts (`newest_came`, `polls`). The
+  client sees what came only at a frame's poll: the word came after the poll before (else
+  that poll had brought it) and the snapshot before the poll that took it, so the ticks
+  between those two polls are never more than the zone ran, and the stamp is never past the
+  word's own tick. Rejected: the ticks to the word's own frame (up to a frame late: two ticks
+  at 30 frames a second at 64 Hz; 12 of the strike test's cases at 30 frames a second were
+  wrong). The newest snapshot's tick alone was early by however far the snapshots
+  lagged the reliable stream. Measured, with the strike test's harness stamping as the
+  client does (`word_at`): in its four worse weathers (2,184 cases) 45 hits are shown before
+  the striker's drawn strike (4, 36, 0 and 5), against 349 with the newest snapshot's tick
+  (RA2's W1, above); in the model of the test
+  `a_word_is_stamped_with_the_zone_s_tick_as_reckoned_when_it_comes` (one to seven snapshots
+  lost before a word, or every snapshot from three ticks before it on 50 to 200 ms late, at
+  30, 60 and 144 frames a second, 64 and 20 Hz) 13,440 words are early by 59,797 ticks in
+  all the old way and 18,913 this way, never past their own tick; with every snapshot late
+  alike nothing tells the client, and both are as early. It moves the tick a hit's sound is
+  spaced by (SOUND.md 3).
+- 2026-12-25. The blow heard (package AP6b, the sound's coder seat; SOUND.md 2.1, 3, 3.1, 6).
+  The architect's decisions as built, and what the coder decided, for the architect to confirm:
+  1. **The table grows** (SOUND.md 2.1): a beat may be a list of lines, each played when it is
+     for the blow's kind and after its own delay; a line's `after_ms`, `reach`, `kind`
+     (slash, pierce, blunt, bolt, element, heavy) and `vary_by`; four beats, `blocked`,
+     `broken`, `miss`, `reload`. The manifest's record grows: format 11.
+  2. **Every word of a hit of a row that names a set is heard**, on every body it struck (a
+     stranger's too: the zone tells every client every hit since v32, so it needs no byte),
+     every word but a lasting harm's pulse, which keeps the 0.3 s gap a body. A row heard by
+     the verbs' sets keeps today's rule. Decided by the coder: a pulse as the hold and the
+     flinch tell one (3.6's `a_pulse`, RA2's P1 as decided: a word on the zone's pulse tick
+     or the tick before it about a body that carries Bleed or Burn; the zone's kind of a hit
+     is not on the wire), so that a word felt by nobody is not heard as a blow's bite either.
+     Its cost: a blow that lands on such a tick on such a body keeps the gap (2 of a second's
+     64 ticks at 64 Hz, 2 of 20 at 20 Hz; a pulse comes once a second). Rejected: the
+     striker's drawn stance (a pulse told while its striker strikes again is heard without
+     the gap, a blow whose striker the picture shows done is not); a count of strikes (a word
+     is shown in its frame before the samples are read, so the strike of that frame is not
+     counted yet).
+  3. **A stagger beside a hit**: at 0.6 when a `hit`, `caught` or `blocked` of a row's own set
+     on the same body is heard in the same frame.
+  4. **A guard of a row that names a set** is heard by its set on both bodies: raised (`open`),
+     a blow on it (`blocked`, by the blow's kind, the `heavy` line under a heavy blow's, and no
+     bite or hurt), broken (`GUARD` to `STAGGER`, then the stagger). Decided by the coder:
+     another body's block is the pack's block whose row holds what its off hand holds (its
+     look's `off`: a shield is the Shield Wall, nothing a weapon's block), since no ability
+     goes with a guard on the wire.
+  5. **A blow's wind-up** from its first tick (another's first `WINDUP` sample, the own press),
+     stopped at its strike or at its `cut` (another's wind-up gone to anything but the blow,
+     the own script stopped before its strike); **a miss** when its window closed with no word
+     of its hand's hit: another body's at its window's close (its words are shown no later
+     than its drawn strike), the own body's when the zone has run the window (its
+     `last_acked_input`), a round trip later, since nothing else tells this client in time
+     (the own blow's contact test is the hold's package's, not on this branch).
+  6. **A firearm's shot of a row that names a set** is its shooter's one-tick cast (its
+     `release`), its bullet's first sample not heard again; **a reload** is its gun's timed
+     lines from the `RELOAD` stance (another's: its last acted gun; the own: the prediction's
+     reload, of its last shot's gun), silent from where it is cut short; **the own dash** of a
+     row that names a set is its `release` at its first tick.
+  7. Measured: the scripted fight (rows stripped) and the first kit's scene keep their hashes
+     through the blow's cues and his sets (they move later, by the architect's answers to the
+     tester's fight: an area heard as it comes, the ceiling's levels; the next entry); one test
+     a rule (`sound::sets`): every word heard, the stagger beside a hit, the wind-up, the miss,
+     the guard, the knockdown, the gun's shot and reload, the own dash.
+  8. **His sets live**: seventeen sets (fourteen rows', three statuses') from his designer's
+     table, every line of it carried but the empty press's click (no cue makes it), a guard's
+     element bolt's own impact (heard where the drawn bolt ends, by the bolt's set) and the
+     riposte's slash family (the Parry's set is the Sorceress's, shared); the chain's three
+     stages spread by the body (`vary_by`, the coder's: so that a whole tone stays one);
+     Mighty Strike's and the Downcut's wind-ups stopped at their `cut` too (the brief's "stopped
+     if the blow is cut"); the Kick keeps her set. No content version is taken here (the
+     orchestrator takes one at the merge); the manifest 18,481 to 21,635 bytes.
+  9. **Proved for the ear** on a stage of its own, muted: his kit's file of three runs joined
+     (in Action at the middle dummy, at the Sparring Master, in First Person), 73 of the 94
+     lines of his designer's list heard at their patch and pitch, its trace rendering it again
+     to the bit; missing: the Shield Wall's blocks in the live run (the Master's Drills struck
+     as hurts with the guard raised, twice: not diagnosed; blocked and broken are heard in the
+     second pinned scene), the own musket (not in hand in the First Person run) and the Kick.
+     The second pinned scene (`sound/soldier.rs`) hears every beat of his kit by his sets.
+- 2026-12-25. The third review's rest and the tester's fight of sixteen (package AP6b, the
+  sound's coder seat; review RA3's S2, S5, N1 to N7 and the edges of the first review's cures,
+  as the architect put them in this package; report T5 and the architect's answers 1 to 7).
+  Each one's fate:
+  1. **Cured**: S2 (another body's cast is cut when nothing of it is made, the frame's end
+     deciding: 101 of 101 cuts heard, the far band's cast with its bolt never cut); S5 (a
+     browser's stop fades from the gain its voice's start set); N1 (a riposte is heard by its
+     parry's set); N2 (the pack's parry found once: a frame of sixteen casters 18.2 to 7.3 us);
+     N5 (an own area the zone never made is forgotten after 2 s); the edges of M3 (the gate
+     counts bolts and areas let go, `let_go`, not a dash's release; SOUND.md 7 names the beats),
+     F6 (an own blow after a reload or an item's use is drawn as heard: 168 of 504 blows wrong
+     before) and F2 (FEEL.md 8's sentence on the own body).
+  2. **Not changed, for their owners**: N3 (the own casts read before the own actions: no row
+     can make it, every cooldown is longer than its cast; a cure reads the frame's casts and
+     actions as one stream by tick); N4 (`App::predict`'s hand-over of casts has no test of
+     its own: one needs the real prediction's casts and their reconciliation, the strike
+     harness's client with a cast pressed); N6 (a bolt that ends on the own body is no
+     `impact_body`: the own body's blow is one moment, its word's, F2, and the bolt's end is
+     drawn a render delay after it; for the architect: whether the own body hears another's
+     bolt's impact with its hurt); N7 (the strike test at 240 frames a second and a capture of
+     the real client's strike: the tester's); the edge of F3 (a bolt seen in one sample only,
+     the eye asked every frame: the effects', `heard_own_bolts`); R2 (its test asserts what
+     the base asserted: a document's line, nothing to cure in code).
+  3. **The tester's fight (T5)**, each with a test: a death is heard once (F1: a record the
+     netcode carried forward is not read; the netcode's part proved through the real client
+     for its first owner, not changed); a Fireball's burst is the Fireball's while its maker
+     casts a Firebolt (M3, finished: its bolt found in flight, its slot learnt); an area is
+     heard on the frame its ring is drawn (the open item 2 below, closed); the ceiling (-10
+     LUFS momentary, -1 dBTP, SOUND.md 7: a death and the own hurt at 0.7, the master at full
+     volume 0.9); the cap's cuts counted and a screen's click one of the eight; a change of the
+     volume or the mute ramped over 5 ms. For the designer: a Firebolt's miss and a catch
+     measure the same sound. Not done: the tester's fight as the sound gate's fight (the
+     architect's answer 8): the gate's zone fields presets alone, and her kit has none; a
+     preset of it (`builds.toml`) would let the gate field her bots without a hub.
 - 2026-12-25. The Elder's clips (package A9, designer seat; MODELS.md 9.1; her kit's
   specification of 2026-12-25, kept outside the repository). Decided by the architect with
   the kit: her casts are told apart on her body by where the book is, so her left arm is
@@ -944,11 +1228,10 @@ that is not marked "by design, because".
   off upright there (11 in the guard, 18 in Healing Spring).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
-  2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
-     its first sample before the render tick reaches it), a render delay (94 to 250 ms)
-     before its burst is heard; drawing it from its tick, as a bolt is drawn since
-     2026-12-24, keeps rule 1 for areas and shows every area that much later, its
-     telegraph included;
+  2. (an area drawn from the snapshot that brings it, a render delay before its burst was
+     heard: closed 2026-12-25 by the sound, the architect's answer 5 to report T5, which
+     measured 4 frames, 110 ms, in a fight of sixteen: an area's first sample is heard as it
+     comes, on the frame its ring is drawn, SOUND.md 3; the picture is as it was);
   3. (the replay viewer's nearer sample: gone, above).
 - Open, for the owner:
   1. what "a sound of its own" means: families of patches by kind with each ability its

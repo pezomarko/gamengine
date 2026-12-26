@@ -18,6 +18,8 @@ gm-content = { workspace = true }
 gm-words = { workspace = true }
 gm-core = { workspace = true }
 gm-hub-proto = { workspace = true }
+# A zone on land (docs/WORLD.md 5): the land's directory, its collider and its places.
+gm-land = { workspace = true }
 gm-net = { workspace = true, features = ["web"] }
 gm-replay = { workspace = true }
 quinn = { workspace = true }

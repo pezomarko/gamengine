@@ -329,6 +329,77 @@ async fn no_hire_is_free_of_the_burn() {
     assert_eq!(econ.audit().await.unwrap(), 0);
 }
 
+/// Who gets up at the dungeon's door has the bandages he used again, up to what a character
+/// starts with (START.md 5, 2026-12-25), and no more than he used: nothing for what he gave
+/// away, nothing twice, nothing for a bound character, and no coin.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_dungeon_s_door_gives_back_the_bandages_that_were_used() {
+    let _database = DATABASE.lock().await;
+    let Some(econ) = setup().await else { return };
+    let kits = async |id: i64| {
+        let (_, things) = carries(&econ, id).await;
+        things
+            .iter()
+            .find(|(t, _)| t == "kit")
+            .map_or(0, |(_, n)| *n)
+    };
+    let uses = async |id: i64, n: u32| {
+        let stack: i64 = sqlx::query_scalar(
+            "select i.id from items i join holders h on h.id = i.holder_id \
+             where h.character_id = $1 and i.template = 'kit'",
+        )
+        .bind(id)
+        .fetch_one(econ.pool())
+        .await
+        .unwrap();
+        econ.consume(id, stack, n).await.unwrap();
+    };
+    let ana = alone(&econ, "Ana").await;
+    let purse = carries(&econ, ana).await.0;
+    econ.grant_stack(ana, "kit", 3).await.unwrap();
+    assert_eq!(
+        econ.risen_at_the_door(ana, 3).await.unwrap(),
+        0,
+        "none used"
+    );
+    uses(ana, 2).await;
+    assert_eq!(econ.risen_at_the_door(ana, 3).await.unwrap(), 2);
+    assert_eq!(kits(ana).await, 3);
+    uses(ana, 3).await;
+    assert_eq!(econ.risen_at_the_door(ana, 3).await.unwrap(), 3);
+    assert_eq!(econ.risen_at_the_door(ana, 3).await.unwrap(), 0, "once");
+    // The Hall's refill is for the same ones: not both.
+    for before in ["yard", "gate"] {
+        pass(&econ, ana, before).await;
+    }
+    uses(ana, 3).await;
+    pass(&econ, ana, "hall").await;
+    assert_eq!(kits(ana).await, 3);
+    let took = sqlx::query("delete from items where template = 'kit'");
+    took.execute(econ.pool()).await.unwrap();
+    assert_eq!(
+        econ.risen_at_the_door(ana, 3).await.unwrap(),
+        0,
+        "gone, and not by his use"
+    );
+    // One who bought more than he started with is filled no further than that.
+    let bran = alone(&econ, "Bran").await;
+    econ.grant_stack(bran, "kit", 5).await.unwrap();
+    uses(bran, 4).await;
+    assert_eq!(econ.risen_at_the_door(bran, 3).await.unwrap(), 2);
+    // Bound: the start is behind him.
+    let mira = alone(&econ, "Mira").await;
+    econ.grant_stack(mira, "kit", 3).await.unwrap();
+    uses(mira, 1).await;
+    sqlx::query("insert into trials (character_id, trial, zone, secs) values ($1, 'rite', 'x', 0)")
+        .bind(mira)
+        .execute(econ.pool())
+        .await
+        .unwrap();
+    assert_eq!(econ.risen_at_the_door(mira, 3).await.unwrap(), 0);
+    assert_eq!(carries(&econ, bran).await.0, purse);
+}
+
 /// The Hall's things are a refill, not a gift (ECONOMY.md 12.1): the kits up to the stage's
 /// three, the shot of the firearm in hand up to one full stack; who carries that much is
 /// given none, and nothing is taken.

@@ -512,7 +512,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
             say: None,
             social: Default::default(),
         },
-        play: Duration::from_secs(75),
+        play: Duration::from_secs(150),
         list_for_hire: None,
         sell_at: None,
         trade_for: None,
@@ -525,6 +525,11 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         "newcomer: {:.1} s, cleared {:?}, results {:?}, unlocked {:?}; left with {} silver, trials {:?}",
         b.secs, b.cleared, b.results, b.unlocked, report.coin, report.trials
     );
+    let lesson = b.journey.as_ref().expect("a newcomer's report");
+    lesson
+        .lines("Novak")
+        .iter()
+        .for_each(|line| println!("{line}"));
     // On the hub's books: the first blow and the Yard, and the Yard's pay, once.
     assert_eq!(report.trials, [ARRIVAL, "yard"]);
     assert_eq!(report.coin, 1);
@@ -534,7 +539,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     assert!(first.passed && first.first, "{first:?}");
     assert_eq!(first.reward.coin, 1);
     assert_eq!((first.own_part, first.last_blow), (1000, true));
-    assert!(first.helpers.is_empty() && first.failure.is_none());
+    assert!(first.side.len() == 1 && first.failure.is_none());
     // The master rests, beaten, and says so (START.md 5, 2026-12-24: he was up again after
     // five seconds and struck the winner while he read).
     assert_eq!(
@@ -553,8 +558,8 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         assert!(again.passed && !again.first, "{again:?}");
         assert_eq!(again.reward, Default::default());
     }
-    // Nearly all of it fought (a blow that staggers the master is a little help too).
-    assert!(first.mix.fought >= 900, "{first:?}");
+    // All of it blows, landed and turned (one that staggers him is a little help too).
+    assert!(first.mix.fought + first.mix.guarded >= 900, "{first:?}");
     let mix = first.mix;
     assert_eq!(mix.fought + mix.guarded + mix.mended + mix.helped, 1000);
     // While it fought the master it was told its own part, by the zone's measure: the
@@ -563,13 +568,22 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     let told: Vec<_> = b.parts.iter().flatten().collect();
     assert!(!told.is_empty(), "the own part, told while a rule applied");
     assert!(
-        told.iter().all(|p| p.key == "yard" && p.need == 10),
+        told.iter().all(|p| p.key == "yard" && p.need == 100),
         "{told:?}"
     );
     assert!(
-        told.iter().any(|p| p.part == 1000 && p.mix.fought >= 900),
+        told.iter().any(|p| p.part == 1000 && p.mix.fought > 0),
         "{told:?}"
     );
+    // His three rounds, each asked for once, and which of them it is told with the part.
+    assert_eq!(lesson.rounds, ["strike", "turn", "skill"]);
+    assert!(lesson.yielded && lesson.struck_first == 0, "{lesson:?}");
+    let rounds: Vec<u8> = told.iter().filter_map(|p| p.round).map(|r| r.n).collect();
+    assert!(
+        rounds.is_sorted() && rounds.first() == Some(&1),
+        "{rounds:?}"
+    );
+    assert_eq!(rounds.last(), Some(&3), "{rounds:?}");
     // (What counts for him is said by what his kit makes him; no wash is asked here.)
     assert!(
         told.iter()
@@ -590,15 +604,10 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         ("yard", gm_core::build::opens::SECOND)
     );
     assert!(ability.is_some());
-    // A client is never told a post's number, and never of the dummies' encounters (the
-    // partner in the practice ground is a master too, and falls to who strikes him).
-    assert!(
-        b.cleared
-            .iter()
-            .all(|(name, _)| name == "yard" || name == "spar"),
-        "{:?}",
-        b.cleared
-    );
+    // A client is never told a post's number or its name in the map (every master is the
+    // Yard's), and never of the dummies' encounters.
+    let yard = |(name, _): &(String, _)| name == "yard";
+    assert!(b.cleared.iter().all(yard), "{:?}", b.cleared);
     assert!(b.cleared.iter().any(|(name, _)| name == "yard"));
 }
 
@@ -720,7 +729,7 @@ fn by_the_altar(world: &ZoneWorld) -> (glam::Vec3, glam::Vec3) {
             let (sin, cos) = (i as f32 * 45.0).to_radians().sin_cos();
             altar + glam::Vec3::new(cos * 72.0, sin * 72.0, 40.0)
         })
-        .find(|at| world.bsp.point_contents(Hull::Player, *at) == Contents::Empty)
+        .find(|at| world.bsp().point_contents(Hull::Player, *at) == Contents::Empty)
         .expect("room to stand by the altar");
     let far = world
         .spawns
@@ -737,12 +746,29 @@ fn of_the_rite(m: FromZone) -> Option<FromZone> {
         m,
         FromZone::Rite(_)
             | FromZone::RiteLate
+            | FromZone::Scene(_)
             | FromZone::Bound { .. }
             | FromZone::Journey(_)
             | FromZone::Worn(_)
             | FromZone::Unlocked { .. }
     )
     .then_some(m)
+}
+
+/// The rite is shown by a scene, and its word comes before `Bound` (docs/SCENES.md 3.7):
+/// the row `rite`, with what is named in it. The test's player looks away at once, as a
+/// bot does, so that his body is his again a tick later for what is asked next.
+async fn the_rite_s_scene(wire: &mut Wire, named: &str) {
+    let FromZone::Scene(start) = wire.next("the rite's scene", of_the_rite).await else {
+        panic!("the rite's scene comes before `Bound`")
+    };
+    assert_eq!(wire.pack.scenes[start.row as usize].key, "rite");
+    assert_eq!(start.words, [named]);
+    // He alone, on the first mark, and it is his body that is put there.
+    assert_eq!(start.cast.len(), 1);
+    assert_eq!(start.cast[0].mark, 0);
+    let id = start.id;
+    wire.say(FromClient::SceneLeave { id }).await;
 }
 
 /// The zone asks one thing at a time of the hub for a player, and after an act (a bind
@@ -811,6 +837,7 @@ async fn the_rite_at_the_town_s_altar() {
         item: Some(sword.item),
     })
     .await;
+    the_rite_s_scene(&mut wire, "Break Armor").await;
     assert_eq!(
         wire.next("the rite's answer", of_the_rite).await,
         FromZone::Bound { form }
@@ -910,6 +937,8 @@ async fn a_bind_whose_answer_is_late_is_still_the_rite() {
             .bound()
     );
     held.commit().await.unwrap();
+    // (Late, and he stands at the altar still: it is shown all the same.)
+    the_rite_s_scene(&mut wire, "You are bound").await;
     assert_eq!(
         wire.next("the rite, late", of_the_rite).await,
         FromZone::Bound { form: None }
@@ -988,7 +1017,7 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         .unwrap();
     assert!(paid.first && paid.paid.coin > 0, "{paid:?}");
 
-    let report = run_hub_flow(flow("Vesna", false, 60))
+    let report = run_hub_flow(flow("Vesna", false, 150))
         .await
         .expect("it plays");
     let b = &report.reports[0];
@@ -1301,6 +1330,7 @@ mod moments {
                 heavy: false,
                 advice: Advice::Guard,
                 kits_left: 0,
+                bandages: false,
             }
         );
         attacker.hold(0);
@@ -1416,6 +1446,7 @@ mod moments {
             heavy: true,
             advice: Advice::Cleanse,
             kits_left: 255,
+            bandages: true,
         }))
         .unwrap()
         .len();
@@ -1464,7 +1495,7 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
             say: None,
             social: Default::default(),
         },
-        play: Duration::from_secs(100),
+        play: Duration::from_secs(180),
         list_for_hire: None,
         sell_at: None,
         trade_for: None,

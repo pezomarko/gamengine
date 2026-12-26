@@ -20,7 +20,7 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 "$ROOT/scripts/fetch-web-tools.sh" >/dev/null
-rustup target list --installed | /usr/bin/grep -q wasm32-unknown-unknown || rustup target add wasm32-unknown-unknown
+/usr/bin/grep -q wasm32-unknown-unknown < <(rustup target list --installed) || rustup target add wasm32-unknown-unknown
 
 mkdir -p "$OUT/assets/maps" "$OUT/assets/textures"
 build() { # name, cargo feature flags...

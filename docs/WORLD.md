@@ -14,6 +14,10 @@ docs/BUILDING.md "Maps", `budgets.toml`); they are listed in section 13.
 
 Code follows this document; a change to either goes in one commit.
 
+Where this document names a log (`logs/WL2/...`), a working document or a folder of pictures
+(`gamengine-teams/...`), it names files kept outside the repository by the team that
+measured: evidence for the one who measured, not something a reader can open here.
+
 ## 1. Principles
 
 1. **A country that is walked.** On foot across any line between two outdoor zones there
@@ -226,6 +230,58 @@ in the land); the bounds as the piece's geometry, the solid clipped to them befo
 hull's reach (the hull tracer's clip hulls are made for the origin; clipping them in the
 origin's space is exact for every hull and needs nothing compiled); rotated pieces (WORLD.md
 10).
+
+**The valley's pieces (2026-12-25, package WP1).** Monastery Valley's three buildings one
+walks into, the church, the cloister and the smithy of study W10 5.2, are pieces written by
+one generator from the designer's tables: `gm-tools map gen-piece
+assets/land/valley/<name>.csv` (`crates/gm-tools/src/piece.rs`) writes
+`assets/maps/src/<name>.map`, built, checked and committed as every map is. The tables are
+copied as the designer wrote them, and the land's generator reads the same files for the
+pieces' bounds. A table's first line says the piece's origin on the land, its inner bounds
+and how far outside them the sky seals it; then a row says a brush (a box, a prism of a
+convex polygon in two axes swept along the third, or the convex hull of its points) and the
+tile of its faces that look up, down and aside, or a course of another tile at its foot; and
+a row says a thing: a model of the scenery table, standing with its row's colliders and tier
+as `Map::prop` writes them, a flame, a light, or the spawn `map check` asks of every map.
+Each map's first lines say what the generator reads into its table beyond the rows: a roof's
+slopes wear its tile and its underside and ends the tile of what it stands on (as
+`Map::gable_x` writes a house's roof), and the mends of 13 (2026-12-25), each refused when
+the rows it names are not as it found them.
+
+| Piece | Origin (land u) | Inner bounds (local u) | Brushes | Tiles | Compile | `.bsp` + `.lit` (bytes) | Nav nodes |
+|---|---|---|---|---|---|---|---|
+| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 142 | 11 | 18 s | 279,832 + 283,064 | 8,070 |
+| `cloister` | 96,000, 115,712, 9,440 | x -1,024..1,024, y -1,024..1,024, z -128..448 | 58 | 11 | 16 s | 208,620 + 228,296 | 6,411 |
+| `smithy` | 75,904, 74,752, 6,480 | x 0..256, y 0..384, z -128..256 | 11 | 10 | 0.6 s | 28,808 + 13,076 | 194 |
+
+(Tiles as `map check` counts them, `skip`, `trigger` and `sky_day` among them; a compile on
+one thread at a load of 17 to 58; nav nodes from each piece's own spawn.) **The places in
+them are the land's, not the pieces'**: the church's and the cloister's areas with `music
+"holy"` and their air, the altar, the Rite's goal and the forge are rows of the land's places
+(study W10 6.3 and 6.8) at the points where the pieces' things stand, the altar's block on its
+dais and the hearth. The land reads only its own places (2.5), the client takes a piece's
+props and flames and not its places (8, as package WL4b draws a piece), and a map that names
+an area needs that area's words, which `place.church` and `place.cloister` do not have yet. A
+piece's spawn is for `map check` only, as the North Gate's is.
+
+Measured (the package's logs, on main 1f98445f): each map built twice into two directories
+is the same bytes; `map check` passes on each; gm-core's mover walks a body on flat land level
+with each piece's floor and holed under its bounds, the piece placed as the land places it, at
+64 and 20 ticks a second: into the smithy between its front posts to the hearth and out (2.2
+s); into the cloister by the slype, round its four walks, onto the garth and round it and out
+(27.3 s); into the church at the west door, up the nave and the dais's steps to the altar's
+foot, out at the north door, in again and out at the west door (22.1 s); never held, never in
+anything, never half a second in the air (off the dais's 24 units at a run it is a quarter of
+one). Voxelised at 8 units with its two doors and its windows filled, the church's rooms are
+closed to the space round it, and without either of its two closing mends they are not. The
+pictures of each piece drawn as a map, 1920 by 1080, are kept outside the repository (WP1).
+
+Rejected: the bell tower in the church's piece (its table has none: W10 5.9 makes the tower
+eleven land solids 14.5 m east of the church's bounds, a body does not go in, and the land
+cuts its hole by the table's first line); the places in the pieces (above); a generator a
+piece; the North Gate as a case of this one (its map's bytes would have to stay as they are,
+and nothing of the valley needs it); the land's areas copied into the pieces, so that a piece
+drawn as a map had its air (two sources of one place).
 
 ### 2.3 Water
 
@@ -444,7 +500,7 @@ The seven points, tested in `crates/gm-land/tests` (a test's name says its rule)
    **Measured again with solids (2026-12-24, package WL2).** WL1's commit and this one
    built and benched alternately on the same machine, twice each, within 16 minutes (load
    2.7 to 13.4, Ryzen 9 9950X, 53 GB free; the lower of the two runs, nanoseconds for the
-   player hull; `/home/jrakic/.cache/gamengine/logs/WL2/37-bench-after-fix.txt`). `street`
+   player hull; `logs/WL2/37-bench-after-fix.txt`). `street`
    is the bench's street of a city of 1,552 houses with gable roofs on level land, the body
    between the two rows (its `up` a step onto a kerb along the street); `wall` is beside the
    curved wall of 247 mitred stretches, the body walking along it pressing into it, so its
@@ -560,7 +616,7 @@ one change (when a bump of its slide stops at once against a plane, the body ste
 `DIST_EPSILON` off it along the plane's normal, by a trace, so it never enters anything):
 of 96 walks (six yaws, the four distances, four walks), none was held and every one slid
 at the full speed, and on the cliffs the same; without the change the same copy held the
-same 12 walks as gm-core does (`/home/jrakic/.cache/gamengine/logs/WL2/39-nudge-experiment.txt`).
+same 12 walks as gm-core does (`logs/WL2/39-nudge-experiment.txt`).
 
 **As built: the slide steps off, where the world asks (2026-12-24, package WL2b).** The
 architect's decision of 2026-12-24: the cure is gm-core's, asked for by the world.
@@ -574,7 +630,7 @@ does any map. The rule, in gm-core's slide (`fly_move`): when a bump stops at on
 stopped dead), the body is moved `DIST_EPSILON` off the plane along its normal, if a sweep
 from where it stands to there meets nothing. A body pushed straight at a wall, whose clipped
 velocity is nothing, is not moved: it stands still as before. Measured (`cargo test -p
-gm-land`; logs in `/home/jrakic/.cache/gamengine/logs/WL2b/`, 03 before, 05 after):
+gm-land`; logs in `logs/WL2b/`, 03 before, 05 after):
 
 - The brief's 768 walks (section 3): none held, before 70. A slide settles where friction (4
   a second, doubled by gm-core's edge friction, whose trace starts in the floor: 13) meets
@@ -768,6 +824,30 @@ in more than one copy, as zones are sharded today (PLAN.md 2.2).
 
 One tick rate and one content pack for every region a body can walk between.
 
+**As built: a zone on land (2026-12-24, package WS1).** `gm-server --land DIR` in place of
+`--map PATH`: the land's directory is read once and whole (`LandDir::world`), and the zone's
+world is a map or a land (`ZoneWorld::geometry`). The simulation, the minds, the arrivals and
+the sight statistics trace it through `CollisionWorld` as they traced the map, so every map's
+results are what they were (gm-server's and gm-core's tests, no pin changed); only who is sent
+whom reads the map itself (section 6). Measured (release build, Ryzen 9 9950X, load 18): the
+pair's 1,482 tiles, 16,832 solids, its piece and 134 places are read in 0.09 to 0.13 s, and the
+zone holds 31.6 MB resident after it (36 MB at its peak over a run of two seconds). The places
+are the manifest's `PLAC`, read by gm-bsp's readers as a map's entities are: the pair's 32
+spawns (W5's 31 `gm_spawn` and the start). A piece's own entities are not read: the North
+Gate's `gm_spawn`, there for `map check`, is no spawn of the land. A body arrives at its
+saved position (the hub's, where it is a place to stand), else at a `first` spawn, else at a
+spawn of the places named by `--arrive-at PLACE,...` in turn (a place is a zone of the land,
+whose outline holds the spawn, or a `gm_area`, whose box does), else at the first spawn: never
+at a random spawn of the country, as a map's arrival is. The arrival is put at the first free
+spot within 160 units of the spawn, as a journey's first arrival is. Not yet: the hub's record
+of a place on land, where a body gets up after dying (a random spawn of the land, as on a map),
+creatures and their minds (`--squads` is refused on land: WORLD.md 7). A bot cannot ask for its
+place: `Hello` has no field for one (section 13).
+
+Rejected: one geometry trait object for the zone's world (`Box<dyn ...>`): the PVS and the
+leaves are a map's alone, and an enum says which one the zone has where it matters; a random
+spawn of the land for an arrival (W2 2.6: "a random place in 3 km").
+
 Rejected: a process a zone with a seam along every line (twelve lines, each kilometres of
 open ground, a second connection and rules at the line wherever a player walks).
 
@@ -787,6 +867,34 @@ viewer's row. Inside a piece the piece's own PVS cuts further.
 
 Rejected: a line of sight traced per pair at run time (PLAN.md 1.2 rejected it for its
 cost and its pop-in); distance alone (everything within 192 m through any wall).
+
+**As built, without the table (2026-12-24, package WS1, `gm_server::sky`).** On land a client
+is sent: its own body; its companions and every body within 128 units of its eye
+(`TOUCH_DIST`), as on a map; every bolt and area within `R_far`; and of the other bodies within
+`R_far` (and within their stealth radius, as on a map), at most `K`: its party, its target and
+whoever it struck or was struck by within the fight lock (the zone's ten seconds of
+`gear_after_fight`) first, then the nearest, ties by entity id, so the same crowd is always the
+same choice. `K` = 96 and `R_far` = 6,144 units unless the zone is told otherwise
+(`gm-server --sky-k N --sky-far UNITS`). The distance bands are as before. The datagram's 1,100
+bytes drop the farthest first, as before, but on land a drop frees what the record cost (F1) and
+the cap goes in the choice's order from its end (F4; review RW2, 2026-12-25, PROTOCOL.md 1): the
+bodies of the count go first, farthest first, and the party, the target, the bodies fought, the
+companions and those within touch last. On a map the cap is as it was. Squad sight is a map's
+(the companions' PVS rows); on land the companions are sent anyway. On a map the PVS rule is the
+same code, to the bit. A zone's report says, a window at a time, how many other bodies a
+snapshot carried (counted after the cap since 2026-12-25), how many a client was sent that it
+was not sent the tick before (a second), how many the count cut, and how many the cap dropped;
+with `--sky-probe`, of the bodies sent, the share that no line of sight from the eye reaches
+(the game's own `sees`, to the centre and to the head; one client a tick, in turn). Tests
+(`cargo test -p gm-server --lib sky`, `--test on_land`): of a crowd the nearest `K` and the
+farthest dropped; a party member, a target and a body fought kept before 200 nearer; the
+companions and those within touch besides `K`; the stealthed and the far left out; ties; two
+groups 7,000 units apart, each sent its own and not the other, over real UDP. What it costs and
+what a wall would save: section 11.
+
+Rejected: keeping a body sent for a while after it drops out of the `K` (W2 3's hysteresis):
+not without a number for what the churn costs, which section 11 now gives; the rule as decided
+first.
 
 ## 7. Navigation and minds
 
@@ -847,7 +955,7 @@ links, drops and exits, and every exit joins the same node. 60 ways between node
 land are as long on the tiles as on the whole grid (54 found, 6 none in both). Every
 committed map's grid and 400 ways on each (`path`, `path_between`, `walkable_line`,
 `reachable`, `leads`) hash the same before and after the map's flood was put into the
-functions the tiles share (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 07 and 08).
+functions the tiles share (`logs/WN1/` logs 07 and 08).
 
 Rejected: a tile made of its own seeds alone, without entries (its joins agree in any order
 by construction, but the half of a platform reached from a neighbour has no nodes, and the
@@ -873,7 +981,7 @@ first area beyond that tile, on the fine grid (`TiledNav`), and the next leg whe
 the next tile; on the last tile, to the goal. A walker that the fine way takes across the
 corner of a tile the long way does not pass through keeps to the leg it is on (sent back to
 the way from there, 17 walkers of 100 on the pair crossed such a corner back and forth for
-good: `/home/jrakic/.cache/gamengine/logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
+good: `logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
 signs and their arms, goals), so the graph has none and a long way is the shortest; what a
 road would change is section 13's to decide. Measured on the tests' land (blocks of 8 cells
 there): its 9 tiles make 153 areas and 1,003 edges (17 KB), six tiles held at most; for 80
@@ -906,7 +1014,7 @@ coming on (its slowest second 23 units: a trunk held it until the navigator step
 aside), and no tile is built but its post's 16. On the built pair (the same test with
 `GM_LAND`, in its densest wood, eight trunks to a square of 600 units there): out to 845 of
 a tether of 844 and back in 2.8 s, its slowest second 280 units, one tile held, none built
-besides (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 25 and 26, with the edge's cost
+besides (`logs/WN1/` logs 25 and 26, with the edge's cost
 below). A navigator walking a body with
 gm-core's movement along a long way across the tests' small land, leg by leg, takes 12.20 s
 where the fine grid's shortest way is 12.24 s at 320 u/s. Not in this package: the zone's
@@ -921,7 +1029,7 @@ it keeps a cell off a drop; and a body standing where no floor is within two rin
 (on a face too steep to stand on, in the air) starts its way from the floor it comes down
 to, the nearest within four cells, a body's height above it or 300 units below it
 (`floor_under`). Both are the tiles' alone: a map's grid, and the tiles with `edges` at 0
-(the tests' equal ways), cost what they did. Why (`/home/jrakic/.cache/gamengine/logs/WN1/`
+(the tests' equal ways), cost what they did. Why (`logs/WN1/`
 logs 17 to 19, picture `captures/WN1/tile-3-8-way84.png`): of 100 random ways on the pair one
 was walked for 625 s and not ended; in the benched pit of Quarry Hills' tile (3, 8) its way
 ran along the very top of the pit's face, the walker going up at 320 u/s left the ground at a
@@ -1072,7 +1180,7 @@ its 1,310,720 packed, before anything that fetches a tile. The native client gro
 274,416 bytes to 12,149,376 (on f527c832; 268,400 on 673404b5 before the start's fix).
 
 **What it lacks to the eye** (looked at on 19 captures at 1920x1080,
-`/home/jrakic/Documents/gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
+`gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
 the ground without a foot and a street is as bright as a field; ground of one kind is one
 colour with no grain, and nothing on a level square says how far a thing is but the
 horizon; a kind's border is a cell's staircase, large beside the eye; the gatehouse is a
@@ -1181,7 +1289,7 @@ package was rebased: its commits there are 9788addd to 6ae86b9c, and the build m
 above is ed5ce390's).
 
 **What it lacks to the eye** (37 captures at 1920x1080 and the walk's 14,
-`/home/jrakic/Documents/gamengine-teams/captures/WL4b/`). *Where the land's sun meets the
+`gamengine-teams/captures/WL4b/`). *Where the land's sun meets the
 piece's baked light*: the gatehouse is a darker, greyer, textured stone (the tile
 `stone_wall` under a lightmap that knows the towers' shade and dirt: 0.66 of its paint on
 the north faces) between stretches of wall in one flat paler paint under a light with no
@@ -1246,8 +1354,98 @@ the machine and its load.
 | Corrections on land | four bots, ten minutes, native and browser | |
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
 | Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s (0.6 ms of it the areas of its ends and the search over the graph, the rest the floods of the three tiles of its ends; log 32), walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
-| The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
+| The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | 600 in one place inside the tick, the memory and the bytes at a moderate load, with bots that receive (below; measured again after review RW2) |
 | Build | `land build` a zone, twice, the same bytes | |
+
+**The ceiling of one process (2026-12-24 and 25, package WS1; its rows at 400 and 600 and the
+town's from 200 measured again on 2026-12-25 after review RW2).** `scripts/check-land-swarm.sh`
+(`BOTS=N CASE=square|roads`, or `MAP=assets/maps/built/town.bsp`): N bots over real UDP on
+loopback, on the same machine, 60 s, the zone at 64 Hz with `--wild`, section 6's rule with `K`
+96 and `R_far` 6,144; the last report window of 10 s with every bot in. `square`: every arrival
+at the Great Square's 16 spawns, wandering within 1,500 units; `roads`: arrivals in turn at
+Quarry Hills' and the City's 32 spawns, each walking the road nearest it back and forth. Release
+builds, Ryzen 9 9950X, 32 threads, 60 GB, shared with up to fifteen agents; the zone ran at nice
+10 like every non-gate shell, so the median tick is the steady number and the mean and the p99
+carry what the load did (the load during each run is beside it). The rows at 64 and 200 are
+WS1's (branch `world/zone-on-land` at b0d8f0f2, two runs each, every bot in one process; up to
+200 a bot received what the zone sent: in the square 11,403 bytes a second of 11,086 at 64 and
+19,398 to 19,557 of 18,846 to 19,208 at 200). The rows at 400 and 600 on land are of b6f750c3
+and the town's of 69603232 (at 200 of 3982ec6b, before the cap looked its drops up by a search),
+all with the cap's cures in (13, F1 and F4), the bots in processes of a hundred, each its own UDP
+socket, set going two seconds apart (so that no crowd stacks on a spawn: F3). The script fails a
+run whose bots received less than 95% of the bytes the zone sent them or went 60 ticks without a
+snapshot: the land's runs received 0.981 to 0.992 of them, the town's at 400 and 600 0.940 to
+0.949 (marked). Two runs of each land row, one of each town row (the package's log,
+`06-series.txt`, `07-town.txt`, `08-town.txt`).
+
+| Bodies | Case | Tick median / mean / p99, ms | Mover / snapshots, ms | Bytes a player a second, sent / received | Others in a snapshot | Zone's peak memory | Corrections a bot a minute (unexplained) | Load |
+|---|---|---|---|---|---|---|---|---|
+| 64 | square | 0.40-0.43 / 0.44-0.56 / 0.66-5.2 | 0.14 / 0.22-0.34 | 11,083-11,086 / 11,403 | 63 | 77-82 MB | 7.2-8.2 (0-0.02) | 8-32 |
+| 200 | square | 1.08-1.09 / 1.26-1.51 / 3.6-11.3 | 0.40-0.41 / 0.59-0.82 | 18,846-19,208 / 19,398-19,557 | 96 | 194-214 MB | 15 (0.02) | 8-32 |
+| 400 | square | 2.20-3.30 / 2.91-4.00 / 13.2-28.0 | 0.77-0.95 / 1.49-2.07 | 25,284-25,488 / 25,962-26,014 | 96 | 334-363 MB | 10.3-11.0 (0.03-0.07) | 36-59 |
+| 600 | square | 3.28-6.25 / 3.34-6.97 / 4.5-20.4 | 1.00-1.51 / 1.38-3.76 | 28,487-28,762 / 28,936-29,142 | 97 | 446-486 MB | 6.8-52 (0.01-13) | 17-55 |
+| 64 | roads | 0.55-0.56 / 0.61-1.04 / 1.9-12.0 | 0.27-0.30 / 0.24-0.68 | 7,287-7,564 | 12 | 55 MB | 110-186 (0) | 8-32 |
+| 200 | roads | 1.18-1.20 / 1.41-2.49 / 9.9-22.9 | 0.71-0.76 / 0.47-1.45 | 13,505-14,165 / 14,628 | 39-42 | 128-139 MB | 529-536 (0) | 8-32 |
+| 400 | roads | 2.81-3.62 / 3.17-3.91 / 7.6-11.7 | 1.47-1.68 / 1.08-1.45 | 19,086-19,237 / 19,551-19,952 | 66-69 | 261-318 MB | 476-606 (0.04-0.08) | 17-39 |
+| 600 | roads | 5.05-7.02 / 5.25-7.33 / 9.7-14.8 | 2.44-2.83 / 1.73-3.01 | 20,745-21,745 / 21,762-22,772 | 77-80 | 413-433 MB | 575-578 (0.30-0.34) | 19-59 |
+| 64 | town (map, PVS) | 0.57-0.60 / 0.59-0.81 / 1.0-4.3 | 0.19 / 0.29-0.49 | 13,141-13,530 | 64 | 56-65 MB | 74-76 | 8-32 |
+| 200 | town | 1.77 / 2.18 / 10.5 | 0.51 / 1.22 | **34,398** / 36,872 | 184 | 329 MB | 179 (not counted on a map) | 37-51 |
+| 400 | town | 7.68 / **8.65** / 26.9 | 1.12 / 6.56 | **66,087** / 63,918 (0.949 of it: under the rule) | 373 | **970 MB** | 246 | 41-44 |
+| 600 | town | 38.1 / **47.8** / 213 | 5.43 / 38.4 | 22,738 / 28,096 (0.940 of it: under the rule; the zone made 0.42 of its 64 snapshots a second) | 440 | **2,059 MB** | 743 | 41-45 |
+
+Against `budgets.toml` (tick mean 8 ms, p99 12 ms, 512 MiB, 30,720 bytes a player a second),
+with bots that receive: **on land one process holds 600 bodies in one place inside every line at
+a moderate load**, and so do 600 spread along the roads (the first run in the square, load 36 to
+17: the median 3.28 ms, the mean 3.34, the p99 4.5; 446 MB; 28,487 bytes a second a player; 6.8
+corrections a bot a minute, 0.013 unexplained; the second run on the roads, load 27: 5.05, 5.25
+and 9.7 ms; 413 MB; 20,745 bytes). Nearest its line at 600 is the bytes in the square, 93 to 94%
+of it, then the memory, 87 to 95%; on a loaded machine the tick's mean and p99 go over first (at
+a load of 55 the median doubles and the snapshot pass on its thread pool goes from 1.4 to 3.8
+ms). The open sky's count is what keeps land cheaper than a map: snapshots cost the sent, not
+the zone. The corrections in the square are few in a quiet run and many in a loaded one (52 a
+bot a minute, 13 unexplained, at load 55, where the bots missed 1.7% of their snapshots); the
+walkers on the roads, put down by the hundred and walking the same lines in files, are corrected
+some 500 to 600 times a bot a minute, nearly all explained by a body within 128 units, which at
+600 tells little (review RW2, N8). Today's town, a map whose PVS shows nearly everyone to
+everyone, is another workload (its bots swing and jump and its creatures have minds: review RW2,
+N7a). Its rows from 200 were measured with the land's cure of the cap applied to the map too (as
+these commits first had it, later that night made the land's alone: 13), and are what curing the
+map's cap would cost: its clients are sent whom they see, and at 64 Hz 200 of them are sent 34.4
+KB a second a player, over the line, and 400 are over every line (8.65 ms at the mean, 6.6 of it
+the snapshots; 66.1 KB a second, every snapshot at the cap; 970 MB); 600 hold neither (47.8 ms a
+tick, 38.4 of it the snapshots: the zone makes 27 of its 64 ticks a second; 2,059 MB). On the
+map as it is, the cap's fault stands: from 200 on its clients are sent none of a crowd they were
+never sent (WS1's rows: 4.8 to 14.7 KB a second), and "today's town takes 400 and not 600"
+compared the land with that. The play stack's town runs at 20 Hz, a third of these bytes. Turned
+at 600 (WS1, one run each, the bots in one process: their bytes are not measured as received):
+`K` 48 in the square, 21.0 KB/s and 313 MB; `R_far` 3,072 on the roads, 60 others and 21.6 KB/s;
+12,288, 78 others and 20.6 KB/s. `K` 192 with the cap cured (the review's run, three bot
+processes): 251 to 262 others, 44 to 48 KB a second a player and 780 MB, over both lines (until
+2026-12-25 this row read "`K` is bounded by the datagram, not by the tick": that was the cap's
+fault F1, whose clients were blind). What a wall would save (`--sky-probe`, 200 bodies): in the
+Great Square 4.0% of the bodies sent are behind something (the Bell Tower), on the roads none; a
+body in the City's lanes was not measured. Section 5's proposal stands on these numbers: the
+country in one process, the City's crowd held by `K`, with no cut of the densest place's bytes
+needed yet (6% to spare).
+
+**What the rows at 400 and 600 were** (until 2026-12-25; review RW2, F2): every bot of a run in
+one process, on one UDP socket, which takes in some 13,000 snapshots a second. The bots took in
+a third to a half of what the zone sent (at 600 in the square 10,925 to 11,693 bytes a second of
+30,331 to 31,952 sent, 1,338 to 1,390 snapshots a bot of 3,840) and went up to 2.8 s without a
+snapshot; at 600 in the square a quarter of the bodies stood stacked on their spawns (F3); and on
+the town from 200 on, and wherever a bot went 60 ticks without a snapshot, the cap's fault F1 had
+the client sent nobody. They read, at 600 in the square, 2.91 to 3.22 ms at the median, 487 to
+495 MB, 30.3 to 32.0 KB a second a player "at and over the line" and 25 to 46 corrections a bot
+a minute; on the town at 600 everyone was sent "everyone" and 4.8 to 5.6 KB a second. Their tick
+and memory stood as the zone's own cost; their bytes, their corrections and "what gives first is
+the bytes" are withdrawn.
+
+**The acceptance walk.** Four bots over real UDP on a zone on the pair (`--arrive-at west_pass`,
+the bots `--behaviour walk --ways walk.txt --walk-gap 2`; the way written from the plan as the
+script writes it), at b0d8f0f2, load 21.6 to 25.0: all four at the walk's end after 444.1 to
+444.7 s (4,254 m at the body's 306 u/s), the first 8 units from it and the others beside it at
+124 to 172; the slowest half second 210 to 298 u/s; 0 corrections, none unexplained (the
+package's log, `14-walk4-final/`).
 
 ## 12. The world plan
 
@@ -1419,7 +1617,7 @@ that every zone's inputs share.
      after it (8): its two caps move before land is drawn in a browser.
 - 2026-12-24, review RW1 and its fixes, package RWF1 (team World, the reviewer's seat and a
   coder's). The land was read cold on `main` and attacked; the review is
-  `/home/jrakic/Documents/gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
+  `gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
   crate's own, and what each fix makes true is written where it belongs (4 and 14, "After
   the first review"; 15, the pin). Here, what belongs to no other section:
   1. **A zone's line** (F5, `regions.rs`; 2.4). A point on the line two zones share is in
@@ -1469,6 +1667,114 @@ that every zone's inputs share.
   4. The native client is 12,204,192 of 12,582,912 bytes (on main 4d3b4298): 378,720
      left; the piece, the water and the trees are 78,880 of it. The browser builds are
      unchanged (8).
+- 2026-12-25, package WP1, the valley's pieces (team World, coder seat). Built as 2.2 says:
+  the church, the cloister and the smithy of study W10 5.2 from their tables, by one
+  generator. Chosen by the coder: the places left to the land (2.2); a roof's underside and
+  ends in the tile of what it stands on; a course of a tile (`stone_wall (lowest 32)`) read
+  as one from the brush's foot to 32 units over the floor. Mended in the tables, where a row's
+  own neighbours show it wrong, each said in its map and refused when its rows are not as
+  found:
+  1. the church's nave and choir roofs run on to the transept's ridge (x 1,600): they ended
+     standing up to 177 and 145 units out of its slopes;
+  2. a wall over each of the church's aisles' mouths into its transept, from the aisle
+     roof's underside to the eaves: the transepts were open to the sky there, 128 units wide;
+  3. the church's aisle walls and west gables go up into their lean-to roofs: a slit of 3 to
+     15 units ran under each roof along the aisles' 44 m;
+  4. the dais's east end follows the apse walls' inner corners: as a box its two east
+     corners stood 61 units outside the apse;
+  5. the altar cloth hangs to the nave (angle 180), where the table hung it to the apse;
+  6. the cloister's east and west ranges' roofs run on to the north and south ranges'
+     ridges: they ended standing up to 105 units out of those roofs' slopes; and the garth's
+     sides wear meadow, where `skip` showed a strip of nothing 2 units high along its edge;
+  7. the smithy's tool rack hangs on the back wall's face, where the table hung it 4 units
+     off it.
+  Open, for the architect:
+  1. The bell tower: the brief put it in the church; the tables make it the land's (W10
+     5.9). Built as the tables say.
+  2. The altar's place, the holy area and the forge: the brief asked them of the pieces;
+     built as the tables say, the land's places, for 2.2's reasons. The church's area of the
+     land's places (W10 6.8) is the piece's bounds, 4 m and more outside its walls: as the
+     Rite's room (docs/HANDOVER.md 1.3) it is a wall 4 m outside the west front to a
+     character who may not enter yet, which the switch-over should weigh.
+  3. The lists that must name the three maps and are not this package's: CI's two loops
+     (`ci.yml`: `map gen-piece assets/land/valley/<name>.csv --check` and the rebuild with
+     `map same --light-drift`), and the land's pieces in the land's generator.
+
+- 2026-12-24 and 25, package WS1, a zone on land (team World, coder seat). Built as 5 and 6
+  say; measured as 11 says. Open, for the architect:
+  1. **The ceiling** (11): 600 bodies in the Great Square within the tick (median 2.9 to
+     3.2 ms) and memory (495 MB); the bytes give first (30.3 to 32.0 KB/s at 600). Proposed: the
+     country in one process stands; cut the densest place's bytes before a seam (the full band
+     by rank, the nearest 32, not by distance; or `K` 64 in the full band). (The bytes were of
+     bots that took in a third of them: withdrawn 2026-12-25 after review RW2, below.)
+  2. **`K` and `R_far`**: keep 96 and 6,144; `R_far` costs little either way on roads. (The
+     reason given for `K`, that it is bounded by the 1,100-byte datagram, was the cap's fault F1
+     of review RW2 read as a law, and is withdrawn: below.)
+  3. **The wire**: no change needed. A bot cannot ask for its arrival place (`Hello` has no
+     field); the zone's `--arrive-at` serves the measurement, and a player's place is the hub's
+     record (the next package).
+  4. **The visibility table**: in the square 4% of the sent are behind something, on the roads
+     none: build it on a measurement of the City's lanes, which this package did not make.
+- 2026-12-25, review RW2 of package WS1, and its cures (team World, coder seat; the architect's
+  answers of 02:06). **F1, the datagram's cap**: a dropped record was reckoned to free 6 bytes,
+  what a changed one does; one the client never had is written whole (16 to 19 bytes) and is
+  left out, so from about a hundred first-sight bodies every one of them was dropped, tick after
+  tick: a client that arrived in a crowd on land, or was unheard for a second, was sent nobody
+  (the review's 130 bots at the West Pass saw nobody in 50 s; its test: none of 96 after 192
+  snapshots). Cured: a drop frees what the record cost (PROTOCOL.md 1); the zone counts "others"
+  after the cap and reports the cap's drops (`cap_drops_s`). **The cure is the land's** (the
+  architect's, later that night): on a map the cap drops as on main, byte for byte, held by a
+  test against main's arithmetic (`session::tests`), so that the first owner's swarm gate reads
+  what it read. The same fault stands on maps, as found: a client with some 80 bodies or more in
+  its PVS that it was never sent (82 at 19 bytes a record, 106 at 16) is sent none of them; what
+  curing it there costs is the town's rows of 11 (at 64 Hz, 200 in view are sent 34.4 KB a
+  second a player, over the line; 400 are over every line). Open, for the game's owner: the
+  reviewer's patch is the cure, and a count on maps as on land is what would bound the bytes.
+  **`K` stays 96, for another reason**: at 192 with the cure the zone sent 44 to 48 KB a second
+  a player and held 780 MB (the review's run): `K` is bounded by the bytes and the memory, not
+  by the datagram. **F4, the cap's order**: it dropped the farthest first whoever they were, so
+  the party member, the target and the body fought that the sky had chosen before the nearest
+  were the first to go (the review's test: a party member in sight across a melee for 451
+  snapshots, known in none). Cured: on land the cap drops the count's bodies first and the sky's
+  first class, the companions and those within touch last (6); the same test, known in 451 of
+  451. **F2, the measurement**: every bot of a run shared one UDP socket, which takes in some
+  13,000 snapshots a second; at 400 and 600 the bots took in a third to a half of what the zone
+  sent and went up to 2.8 s without a snapshot, and at 600 in the square a quarter of the bodies
+  stood stacked on their spawns (F3). The rows of 11 at 400 and 600 and the town's from 200 were
+  measured again with the cures in and with bots that receive: the script runs them in processes
+  of a hundred set going two seconds apart and fails a run whose bots did not receive (11). On
+  them the country in one zone process stands on the tick, the memory and the bytes: 600 in the
+  Great Square inside every line at a moderate load (3.3 ms of 8 at the mean, 446 MB of 512,
+  28.5 KB of 30.7 a second a player), 600 along the roads too; the bytes there are nearest their
+  line (93 to 94%), then the memory; on a loaded machine the tick's mean and p99 go over first.
+  "What gives first is the bytes", of the old rows, is withdrawn; the densest place's bytes need
+  no cut on these numbers (6% to spare). With the land's cure applied to today's town too (64 Hz
+  in these runs), its clients that the cap leaves blind would be sent their bodies: 200 are sent
+  34.4 KB a second a player, over the line, and 400 are over every line (8.65 ms a tick, 66.1 KB
+  a second, 970 MB): a map that shows everyone to everyone is over its lines from 200 on once
+  its cap is cured (the play stack's town runs at 20 Hz). That cure is left to the map's owner
+  (F1, above). **F3, arrivals stacked** at a spawn whose 33 spots near it are taken: the next
+  package's (the stack on land); these runs set their bots going in waves of a hundred, which
+  stacks nobody. **F5, open**: a bolt or an area within the far radius is always sent, has no
+  count and cannot be dropped by the cap, so a fight's bolts can carry a datagram over 1,100
+  bytes; no run has had a bolt on land (the bots there do not strike). A count for bolts and
+  areas as for bodies, nearest first and those of the client's own fight first, waits for the
+  first fight on land. **The review's notes**: the fight list has a test now (N1); a map's
+  client is pinned (N2); the count of who a snapshot carried is one merged walk, on a map too
+  (N4); the churn at the edge of `K` is an ignored measurement (N5); the swarm's script fails
+  what it took for a pass (N6); a land without a spawn is refused at the start (N7c), the cap's
+  drops are reported (N7f), BUILDING.md's walk starts at the West Pass (N7g). Open: a client may
+  name any body its target (gm-core, not checked), and on land a named body is chosen first: the
+  far radius and stealth bound it today, and the table of what is seen must not let the name
+  through (N7b); a body inside a piece is sent everything within the far radius, the piece's own
+  PVS not asked (N9); "a correction explained by a body within 128 units" tells nothing at 600,
+  where somebody is that near nine ticks in ten (N8): the evidence that the mover and the
+  prediction agree on land is the spaced walk and the thin crowds, not a crowd's "explained";
+  the bots cannot find a fault of the collider's edges, which they never walk into (N10); a
+  walker held short of its way's end reports the way's whole length (N7d: `to_end` beside it is
+  the honest number); the map's condition of who is sent, written anew, hides a body whose
+  distance or stealth radius is NaN, which the old one sent (N3: no finite simulation makes
+  one).
 
 ## 14. The land on disk
 
@@ -1622,7 +1928,7 @@ in the suite, the whole count as ignored tests) and found one fault in the two r
 
 **As built (2026-12-24, package WL3).** A land is written by a generator, as a map is (1.4):
 `gm-tools land build pair --out DIR` writes the test pair, Quarry Hills and the City of
-study W5 (`/home/jrakic/Documents/gamengine-teams/drafts/world/W5-test-pair-spec.md` and
+study W5 (`gamengine-teams/drafts/world/W5-test-pair-spec.md` and
 its reference implementation), as a land's directory (14). The same inputs give the same
 bytes on every run. The land itself is not committed (the architect's decision of
 2026-12-24: megabytes of tiles on every change of a rule); the generator, its inputs and a
@@ -1670,7 +1976,7 @@ specification's table says, where the reference paints bed below its designed su
 1.5 m.
 
 Measured against the reference (`cargo test -p gm-tools land`, logs in
-`/home/jrakic/.cache/gamengine/logs/WL3/` 05 to 09): the natural ground and the relief are
+`logs/WL3/` 05 to 09): the natural ground and the relief are
 the reference's to the bit at every node probed. Of the 1,374 heights of
 `check-heights.csv`, 1,362 agree within a quarter unit; 12 differ by 2 to 4 quarter units,
 each listed in the test with its reason: the reference read the plan's lines at their

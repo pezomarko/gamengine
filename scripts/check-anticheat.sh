@@ -17,6 +17,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 ONLINE=0; SWARM=0
 for a in "$@"; do
   case "$a" in
@@ -56,7 +58,7 @@ tmp="${KEEP:-$(mktemp -d)}"; mkdir -p "$tmp"; rm -rf "$tmp/replays"
 SERVER_PID=
 cleanup() { kill $SERVER_PID 2>/dev/null || true; [[ -n "${KEEP:-}" ]] || rm -rf "$tmp"; }
 trap cleanup EXIT
-port=$((20000 + RANDOM % 20000))
+draw_ports port
 # Honest bots alternate a plain hand and a sharp one (it leads its shots, as a good player
 # does); cheats alternate an aim lock and a flick.
 # The cheats play the shade and keep knife range (skirmisher): the aim statistics judge
@@ -124,7 +126,7 @@ for f in "${files[@]}"; do
   info="$(target/release/gm-tools replay info "$f")" || { fail "$(basename "$f") does not read"; continue; }
   head="$(echo "$info" | /usr/bin/grep '^replay:')"
   echo "  $(basename "$f"): ${head#replay: }" | cut -c1-200
-  if echo "$head" | /usr/bin/grep -q 'reason=Report'; then reports=$((reports + 1)); else
+  if [[ "$head" == *reason=Report* ]]; then reports=$((reports + 1)); else
     fights=$((fights + 1))
     total_bytes=$((total_bytes + $(echo "$head" | sed -n 's/.* bytes=\([0-9]*\).*/\1/p')))
     secs="$(echo "$head" | sed -n 's/.* seconds=\([0-9]*\).*/\1/p')"
@@ -157,8 +159,11 @@ ring="$(zone_log | /usr/bin/grep -a "zone report" | sed -n 's/.* replay_ring_byt
 atmost "$ring" "$(budget anticheat max_ring_bytes)" "bytes of the last half minute the recorder holds ($bots players)"
 
 # The client renders the fight from a program's eyes.
-fight="$(for f in "${files[@]}"; do target/release/gm-tools replay info "$f" | /usr/bin/grep -q 'reason=Fight' && { echo "$f"; break; }; done)"
-who="$(target/release/gm-tools replay aim "$fight" | /usr/bin/grep -o 'name=lock[0-9]*' | head -1 | cut -d= -f2)"
+fight=""
+for f in "${files[@]}"; do
+  if [[ "$(target/release/gm-tools replay info "$f")" == *reason=Fight* ]]; then fight="$f"; break; fi
+done
+who="$(target/release/gm-tools replay aim "$fight" | sed -n 's/.*name=\(lock[0-9]*\).*/\1/p' | sed -n 1p)"
 if target/release/gm-client --headless --software --replay "$fight" --follow "$who" --from 20 --bench 60 \
      --size 640x360 --screenshot "$tmp/replay.ppm" > "$tmp/client.log" 2>&1 && [[ -s "$tmp/replay.ppm" ]]; then
   shades="$(head -c 300000 "$tmp/replay.ppm" | od -An -tu1 -v | tr -s ' ' '\n' | sort -u | wc -l)"
@@ -176,7 +181,7 @@ fi
 if [[ "$ONLINE" == 1 ]]; then
   : "${GM_TEST_DATABASE_URL:?--online needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
   out="$(cargo test -q -p gm-server --test anticheat 2>&1)" || { echo "$out" | tail -25; fail "the hub path"; }
-  echo "$out" | /usr/bin/grep -qE 'test result: ok\. 1 passed' \
+  /usr/bin/grep -qE 'test result: ok\. 1 passed' <<<"$out" \
     && ok "through the hub: statistics, replays, a report upheld, a ban, a trust gate, team kills" \
     || fail "the hub path ran no test"
 fi

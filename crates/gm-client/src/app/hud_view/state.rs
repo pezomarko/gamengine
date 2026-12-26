@@ -22,12 +22,34 @@ pub(crate) struct HudState {
     /// The stage whose goal the waypoint leads to in place of the current one's (the
     /// journey map's "Show me the way"); gone once that stage is passed.
     pub way_to: Option<String>,
-    /// The own hand has landed a blow in this zone: the journey's first stage is done
-    /// by that (START.md 5), whether or not the zone has said so yet.
+    /// The own hand has landed a blow on a training dummy in this zone: the journey's first
+    /// stage is done by that (START.md 5), whether or not the zone has said so yet.
     pub struck: bool,
-    /// The rooms shut to the own character, and the ones filling again (START.md 5, "In
-    /// order").
+    /// What the Yard's teacher said last (START.md 5).
+    pub taught: Option<Taught>,
+    /// The steps after the journey the character has been shown (`after.rs`), by their keys.
+    pub shown: Vec<String>,
+    /// What the smith would make of what is carried, while the step to him is on.
+    pub smith: super::smith::Smith,
+    /// The rooms filling again (START.md 5, "In order").
     pub order: OrderState,
+    /// The raid's keys as the tracker has shown them, and when the place closes (START.md 5,
+    /// "Doors").
+    pub keys: Keys,
+    pub closes: Option<Instant>,
+    /// The zone's tick at which this client first knew the place: a room that was down by
+    /// then fell before he came.
+    pub came: Option<u32>,
+}
+
+/// Whether a body only stands and takes blows (a training dummy): what the first lesson asks
+/// for.
+fn is_dummy(o: &Online, id: u32) -> bool {
+    let def = match (o.kinds.get(&id), &o.pack) {
+        (Some(BodyKind::Creature { def }), Some(pack)) => pack.creatures.get(*def as usize),
+        _ => None,
+    };
+    def.is_some_and(|d| d.still && !d.npc)
 }
 
 impl HudState {
@@ -55,6 +77,11 @@ impl HudState {
 }
 
 impl HudState {
+    /// A teacher has the own body for his pupil, and a round of his is on.
+    pub(crate) fn in_a_round(&self) -> bool {
+        self.part.as_ref().is_some_and(|part| part.round.is_some())
+    }
+
     /// The own part in the fight of `trial`, while that fight is on or waits for the wash:
     /// **the zone's word and nothing else** (START.md 5). The client counts nothing itself
     /// (what counts is the zone's ledger's alone to know) and keeps nothing: a fight that is
@@ -80,7 +107,6 @@ impl App {
             }
             o.hud.journey = Some(journey);
         }
-        self.keep_order();
     }
 
     /// `FromZone::Unlocked`: a pass opened cells of the kit: lit for a moment.
@@ -110,7 +136,7 @@ impl App {
         let friend = |id: u32| side_of(o, id, 0) == BodySide::Friend;
         if attacker == me && target != me {
             let missed = friend(target);
-            o.hud.struck |= amount > 0;
+            o.hud.struck |= amount > 0 && is_dummy(o, target);
             if !missed {
                 o.hud.fought = Some((target, Instant::now()));
             }

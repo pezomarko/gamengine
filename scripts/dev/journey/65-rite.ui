@@ -1,5 +1,6 @@
 # The rite at the town's altar (START.md 3.2): the prompt, the card, "Not yet" that changes
-# nothing, the box, the bind, the banner and the Signature's cell. The operator put the dungeon
+# nothing, the box, the bind, the scene (the bars, the Signature named alone), then the banner, the
+# Signature's cell and the next step, the smith. The operator put the dungeon
 # behind the character and stood it before the altar: journey.conf.
 
 step log in
@@ -44,10 +45,12 @@ pointer 4 4
 wait frames 3
 shot 67-rite-ticked
 click #rite.bind
+step the scene
+wait screen scene
 wait screen game
 expect #notice.banner
 expect "You are bound"
-expect #hud.tracker says "Bound"
+expect #hud.tracker says "Smith"
 wait frames 2
 shot 68-bound
 quit

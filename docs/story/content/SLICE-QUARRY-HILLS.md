@@ -16,13 +16,13 @@ themselves.
 | | Count | Waits for |
 |---|---|---|
 | Places | 20 words rows | a map of the hills, of which the Main Quarry and its road are built |
-| Creatures | 36 kinds at their posts: 0 built, 3 from earlier sheets, 33 new rows | the looks of section 11 |
+| Creatures | 38 kinds at their posts: 1 built, 3 from earlier sheets, 34 new rows | the looks of section 11 |
 | Bosses | 5 | the rules of section 10 |
 | New abilities | 11 rows, 11 of which load today | nothing |
 | People | 12 rows and their words | the quest table |
 | Quests | 21 | the quest table (SLICE-QUEENS-VALE.md 8) |
 | Materials | none new | nothing |
-| Posts | 106 bodies at 35 posts | the map |
+| Posts | 111 bodies at 36 posts | the map |
 
 **Waits for** is as SLICE-QUEENS-VALE.md 1 has it: every row here breaks no rule of the
 loader as it stands, and what a row cannot say yet is a comment in it and a line in
@@ -193,6 +193,7 @@ post of the same name.
 | the far end of the Lying Columns | `columns_cat` | `lynx` × 1 | dusk | no quest: it is why the wolves are blamed |
 | the ridge above Klesari | `tally` | `goblin` × 5, `orc` × 1 | any | the count of carts |
 | the ridge path to the Brow | `patrol` | `wolf_rider` × 3, `goblin` × 3 | dusk | they carry the count to the Ring |
+| the Ridge road | `pay_road` | `paymaster` × 1, `cutthroat` × 4 | any | no quest: he buys the Horde's goodwill |
 | the Ridge Camp's outer fires | `fires` | `goblin` × 5, `orc` × 1 | any | QH-T3 |
 | the same, the second fire | `fires#2` | `goblin` × 5, `orc` × 1 | any | QH-T3 |
 | the skyline above the camp | `skyline` | `orc_archer` × 2 | any | QH-T3 |
@@ -222,11 +223,12 @@ post of the same name.
 | the lowest gallery, under the Ribs | `golem` | `golem` × 1 | any | QH-S5 |
 
 By kind: `goblin` 23, `orc` 8, `dwarf_shot` 6, `goblin_slinger` 5, `bone_louse` 5, `cave_folk`
-5, `dwarf_outcast` 5, `orc_archer` 4, `psoglav_digger` 4, `rib_wasp` 4, `kobold` 4,
-`stone_elemental` 3, `wolf_rider` 3, `gnome` 3, `troll` 2, `mud_man` 2, `gargoyle` 1, `tvrdan`
-1, `lookout` 1, `lynx` 1, `kam` 1, `ogre` 1, `war_drummer` 1, `fire_newt` 1, `tall_son` 1,
-`barrow_dead` 1, `bone_borer` 1, `marrow_worm` 1, `kamenjar_claw` 1, `kamenjar` 1, `basilisk`
-1, `rune_cutter` 1, `outcast_leader` 1, `outcast_shot` 1, `outcast_cutter` 1, `golem` 1.
+5, `dwarf_outcast` 5, `cutthroat` 4, `orc_archer` 4, `psoglav_digger` 4, `rib_wasp` 4,
+`kobold` 4, `stone_elemental` 3, `wolf_rider` 3, `gnome` 3, `troll` 2, `mud_man` 2, `gargoyle`
+1, `tvrdan` 1, `lookout` 1, `lynx` 1, `paymaster` 1, `kam` 1, `ogre` 1, `war_drummer` 1,
+`fire_newt` 1, `tall_son` 1, `barrow_dead` 1, `bone_borer` 1, `marrow_worm` 1, `kamenjar_claw`
+1, `kamenjar` 1, `basilisk` 1, `rune_cutter` 1, `outcast_leader` 1, `outcast_shot` 1,
+`outcast_cutter` 1, `golem` 1.
 
 BESTIARY.md posts a fire fiend at the Powder Mill once, if the Outcasts get their way. No
 quest brings that about, so it has no post here. The goblins of the dusk patrol are the
@@ -238,11 +240,12 @@ These kinds have rows already and need only posts.
 
 | Kind | Its row |
 |---|---|
+| `cutthroat` | built: `assets/content/creatures.toml` |
 | `lookout` | SLICE-QUEENS-VALE.md 4 |
 | `mud_man` | SLICE-QUEENS-VALE.md 4 |
 | `bone_louse` | SLICE-QUEENS-VALE.md 4 |
 
-33 new rows. Health and might are BESTIARY.md's. Attributes are free for a creature
+34 new rows. Health and might are BESTIARY.md's. Attributes are free for a creature
 (COMPANIONS.md 8.1) and follow the body: quick and thin for an infiltrator, heavy for what
 holds ground. A model named here is a stand-in from the bodies that are built. The table wants
 two weapon blows on every body, and four skills at most.
@@ -251,6 +254,7 @@ Where a row departs from its Fights line in BESTIARY.md:
 
 - `goblin_slinger`: `kick` added as the second blow the table wants.
 - `lynx`: `bite` added as the second blow the table wants.
+- `paymaster`: `kick` added as the second blow the table wants.
 - `war_drummer`: `kick` added as the second blow the table wants.
 - `cave_folk`: `kick` added as the second blow the table wants.
 - `gnome`: BESTIARY.md names no weapon blow: `electric_blow` is the nearest.
@@ -425,6 +429,23 @@ sight = 500
 leash = 800
 respawn_s = 600
 # rider = "goblin"                    # the body on its back, thrown when the wolf is Rooted or falls (section 10)
+
+[[creature]]
+key = "paymaster"
+name = "Paymaster"
+model = "venomer"            # a stand-in until it has a look of its own
+frame = "caster"
+aspects = ["fire"]
+attributes = { str = 6, agi = 8, con = 8, int = 19, spr = 15 }
+health = 300
+might = 1.3
+primary = "crossbow"
+secondary = "kick"
+actives = ["slip", "war_standard", "tail_wind"]
+sight = 800
+leash = 600
+respawn_s = 600
+# chest = "overturn"                   # the hirelings leave when the pay is in the dust (section 10)
 
 [[creature]]
 key = "orc_archer"
@@ -877,7 +898,9 @@ coin = 3
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's, but where section 13 says otherwise.
+The lines and tips are BESTIARY.md's. Five are written here, since the row has no entry there
+or is one body of several: `tall_son`, `kamenjar_claw`, `outcast_leader`, `outcast_shot`,
+`outcast_cutter`.
 
 ```toml
 [creature.stone_elemental]
@@ -933,6 +956,12 @@ name = "Wolf Rider"
 a = "a wolf rider"
 line = "A goblin on a war wolf. The wolf does the killing."
 tip = "Root the wolf and the rider falls off. On foot it is only a goblin."
+
+[creature.paymaster]
+name = "Paymaster"
+a = "a paymaster"
+line = "Carries the foreign pay-chest. Men fight hard beside it."
+tip = "Go for him and the chest. Unpaid men remember they have homes."
 
 [creature.orc_archer]
 name = "Orc Bowman"
@@ -1836,14 +1865,15 @@ an opening in another land is named with its land.
 | QH-F3 Courses | `gvozden` | QH-F2 | QV-F4 (Queen's Vale) |
 
 PM-B6 is a Brute's second step and is done here (GRAPH.md 3). QH-S3 and QH-S4 are given in
-Pomer. QH-F3 ends in the Vale, with brother Krsevan, who is on no sheet yet: the Vale's
-sheet is its smallest set (section 13).
+Pomer. QH-F3 ends in the Vale, with brother Krsevan, whose row is on
+SLICE-QUEENS-VALE-REST.md.
 
 ### 8.2 The rows
 
-`needs` is a list of lists: every inner list must be met, by any one of its quests. A line
-that begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver
-and is the most the quest can pay.
+`needs` is a list of lists: every inner list must be met, by any one of its quests. `opens` is
+the quest's own Next line (GRAPH.md 1): where it leads on. It holds nothing shut. A line that
+begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver and is
+the most the quest can pay.
 
 ```toml
 [[quest]]
@@ -2218,7 +2248,7 @@ From earlier sheets, needed here too.
 | Night, or a step | SLICE-QUEENS-VALE.md 10 | the dusk patrol; the stone at the Lying Columns after QH-S6; Kamenjar, who does not wake after QH-T8; the marrow worm |
 | `call` | SLICE-QUEENS-VALE.md 10 | the lookout on the columns; the fires of the Ridge Camp |
 | A way that opens on a clear | SLICE-QUEENS-VALE.md 10 | Kamenjar's head after his claw; the breach walled after the Golem |
-| Enemies that yield | SLICE-QUEENS-VALE.md 10 | Dargan; Kamenjar at a quarter; a five of goblins when its orc falls |
+| Enemies that yield | SLICE-QUEENS-VALE.md 10 | Dargan; Kamenjar at a quarter; a five of goblins when its orc falls; the hirelings, when the pay-chest is overturned |
 | One who does not strike first | SLICE-QUEENS-VALE.md 10 | the shots behind the Door; the gargoyle; the chief on his slab; the newt |
 | Fire that bursts a cloud | SLICE-QUEENS-VALE.md 10 | the kegs of the Powder Hall; the mill |
 | One that follows a light | SLICE-QUEENS-VALE.md 10 | the diggers' gallery, behind Draga's lamp (QH-F1) |
@@ -2239,7 +2269,7 @@ make the Golem, and with it the stone.
 | A rider that comes off | `wolf_rider` | the body's own mannequin |
 | A body with no legs | `bone_borer`, `marrow_worm` | the body's own mannequin |
 | A dragon in parts: a claw through a wall, a head through the ground | `kamenjar_claw`, `kamenjar` | nothing: it needs it |
-| 15 looks on built rigs | `dwarf_shot`, `tvrdan`, `orc`, `orc_archer`, `kam`, `war_drummer`, `tall_son`, `psoglav_digger`, `barrow_dead`, `cave_folk`, `dwarf_outcast`, `rune_cutter`, `outcast_leader`, `outcast_shot`, `outcast_cutter` | the built bodies named in the rows |
+| 16 looks on built rigs | `dwarf_shot`, `tvrdan`, `orc`, `paymaster`, `orc_archer`, `kam`, `war_drummer`, `tall_son`, `psoglav_digger`, `barrow_dead`, `cave_folk`, `dwarf_outcast`, `rune_cutter`, `outcast_leader`, `outcast_shot`, `outcast_cutter` | the built bodies named in the rows |
 | 12 faces | the people | the six townspeople that are built |
 | Props | a cauldron, a kettle drum, kegs, a lead slip, a split tally stick, an ox and cart, a red cap, a wet sack | none |
 | The map | a village, a road under a ridge, a camp, a mill and its bridge, a door in a cliff, a barrow, a cut into red earth, three depths of gallery | the Main Quarry and the North Road, which are built |
@@ -2250,7 +2280,7 @@ BESTIARY.md's Look line is the brief for each.
 
 The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 
-- **Words.** 358 strings, each under its key, against `assets/words/lint.toml` as it stands
+- **Words.** 362 strings, each under its key, against `assets/words/lint.toml` as it stands
   in the tree: banned terms, the shapes, the characters, the lower-case start with its
   allow-list, and each key's limit. No finding. No key here is in the table or on an
   earlier sheet, and no creature or ability name is taken.
@@ -2277,4 +2307,4 @@ The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 
 The Vale's own sheet is its smallest set. Six of its quests (QV-T2, QV-T4, QV-T5, QV-T6,
 QV-F2, QV-F4), four body steps done there (PM-B2, PM-B7, PM-B8, PM-B10) and five of its
-people are on no sheet yet. INDEX.md 12 names that.
+people are on SLICE-QUEENS-VALE-REST.md.

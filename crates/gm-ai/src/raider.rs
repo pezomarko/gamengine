@@ -49,6 +49,11 @@ const WELL: f32 = 0.8;
 /// than `REST_MAX_MS`.
 const REST_MIN_MS: u32 = 15_000;
 const REST_MAX_MS: u32 = 60_000;
+/// One that was put somewhere else between two frames, this far off, fell and rose again.
+const RISEN: f32 = 512.0;
+/// After a lost try it goes in again when its squad stands within this of it, all of it, and
+/// everybody is well.
+const TOGETHER: f32 = 500.0;
 /// A shrine this near a post is that room's: who took part in the fight washes there once it
 /// is won (START.md 5: the Antechamber's lesson), standing this near it, and gives the walk
 /// up after this long. (The way in is 92 units wide: one body that stands in it shuts it.)
@@ -65,6 +70,65 @@ pub enum Request {
     },
     /// It stands at a shrine and washes.
     Wash,
+    /// It stands at a door or a chest and presses `E` (START.md 5, "Doors"): the fixture,
+    /// by its number in the map.
+    Use(usize),
+}
+
+/// What a raider has to do at a fixture before it goes on (START.md 5, "Doors"): where to
+/// stand, and which fixture to press there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Errand {
+    pub stand: Vec3,
+    pub fixture: usize,
+    /// A door (a chest otherwise).
+    pub door: bool,
+    /// `E` would be taken now: a chest is ready; the raid holds a door's key (the lid that
+    /// showed it is up).
+    pub ready: bool,
+}
+
+/// How near its standing place a raider presses, and how often it presses again: at a
+/// chest soon; at a door after as long as a player waits for a mate who is not at it (the
+/// zone refuses the first press then and names him, and the second goes on without him).
+const ERRAND_REACH: f32 = 24.0;
+const ERRAND_EVERY_MS: u32 = 700;
+pub const DOOR_AGAIN_MS: u32 = 8_000;
+/// How many ticks after a lid has come to rest a raider takes the key for held.
+const LID_MARGIN: Tick = 24;
+
+/// The errand the fixtures of a map set a raider at `tick`: of the first door that is still
+/// shut, in the map's order, the chest that holds its key once that is ready, then the door
+/// itself once the raid holds the key. None while that door's chest is still guarded (the
+/// room is to be fought first), while a lid or a leaf is on its way, and when every door is
+/// open.
+pub fn errand(fixtures: &gm_core::fixture::Fixtures, tick: Tick) -> Option<Errand> {
+    use gm_core::fixture::{FixtureIs, chest, door};
+    let shut = |i: &usize| {
+        fixtures.is(*i) == Some(FixtureIs::Door) && fixtures.state(*i) == Some(door::SHUT)
+    };
+    let first = (0..fixtures.len()).find(shut)?;
+    // (A door whose chest's lid is still on its way is the errand already, and not ready.)
+    let fixture = match fixtures.opened_by(first).map(|c| (c, fixtures.state(c))) {
+        Some((chest, Some(chest::READY))) => chest,
+        Some((_, Some(chest::OPEN))) | None => first,
+        _ => return None,
+    };
+    // Before a door's sill, on its party's side; before a chest's front.
+    let before = match fixtures.is(fixture) {
+        Some(FixtureIs::Door) => Vec3::new(-40.0, 0.0, 0.0),
+        _ => Vec3::new(44.0, 0.0, 0.0),
+    };
+    let door = fixture == first;
+    Some(Errand {
+        stand: fixtures.placed()[fixture].to_map(before),
+        fixture,
+        door,
+        // (A client's reckoning of the zone's tick runs a few ticks ahead of the zone: a press
+        // in the tick the lid comes to rest is refused there, and a door is not asked again
+        // for long.)
+        ready: !door || fixtures.key_held(first, tick.wrapping_sub(LID_MARGIN)),
+    })
 }
 
 /// A companion as its commander knows it (the zone's `Squad` message).
@@ -179,12 +243,25 @@ pub struct Raider {
     aside: Option<Vec3>,
     /// It has left the fight hurt (`HURT_SELF`) and is not well again.
     hurt: bool,
+    /// It lost this try (it fell, or its whole squad did) at that tick, and has not got its
+    /// squad together again. (Until 2026-12-25 it went back in at once, hurt and one by one:
+    /// a second try was lost in 70 of 170, and gathered first in 49 of 169: COMPANIONS.md 14.)
+    lost: Option<Tick>,
+    /// What the map's fixtures set it to do before it goes on, as whoever drives it reads
+    /// them each frame ([`errand`]); and when it pressed last.
+    pub errand: Option<Errand>,
+    pressed_at: Option<(Tick, usize)>,
+    /// Where it was a frame ago.
+    was: Option<Vec3>,
     /// It has just been turned back to a room (`turn_to`): what that stage lacks may be the
     /// wash alone.
     turned: bool,
     /// It gives no orders: a player has no key for any (COMPANIONS.md 5.3), and its squad
     /// does what it does by itself.
     pub silent: bool,
+    /// It strikes and shoots whoever stands in the way, as a beginner does: the minds spare a
+    /// friend who is in the line, and a player's hands do not (B-48).
+    pub careless: bool,
     /// One that gives no orders: how long it does nothing once a post's creatures can see
     /// it (a newcomer who reads, turns and looks for the key), in milliseconds.
     pub late_ms: u32,
@@ -218,8 +295,13 @@ impl Raider {
             wash: None,
             aside: None,
             hurt: false,
+            lost: None,
+            errand: None,
+            pressed_at: None,
+            was: None,
             turned: false,
             silent: false,
+            careless: false,
             late_ms: 0,
             met: None,
             split: true,
@@ -228,6 +310,29 @@ impl Raider {
     }
 
     /// Every objective is cleared.
+    /// To the place before a fixture, and `E` there: when it stands, and again every
+    /// `ERRAND_EVERY_MS` until the fixture's state has changed and the errand with it.
+    fn at_fixture(&mut self, s: &Senses<'_>, errand: Errand) -> (Input, Option<Request>) {
+        let feet = s.pos() + Vec3::Z * gm_core::trace::Hull::Player.mins().z;
+        if (feet - errand.stand).truncate().length() >= ERRAND_REACH {
+            return (self.fighter.go(s, errand.stand, ERRAND_REACH * 0.5).0, None);
+        }
+        let every = match errand.door {
+            true => DOOR_AGAIN_MS,
+            false => ERRAND_EVERY_MS,
+        };
+        let every = (every * s.hz / 1000) as i32;
+        let due = self.pressed_at.is_none_or(|(at, fixture)| {
+            fixture != errand.fixture || gm_core::sim::tick_delta(s.tick, at) >= every
+        });
+        let still = s.me.mv.velocity.truncate().length() <= 10.0;
+        let ask = (errand.ready && due && still).then(|| {
+            self.pressed_at = Some((s.tick, errand.fixture));
+            Request::Use(errand.fixture)
+        });
+        (self.fighter.idle(s, None), ask)
+    }
+
     pub fn done(&self) -> bool {
         self.phase == Phase::Done
     }
@@ -249,10 +354,11 @@ impl Raider {
         }
     }
 
-    /// The shrine of a post's room, for one who takes part in its fight, and the ticks it
-    /// may spend walking there.
+    /// The shrine of a post's room, for one who takes part in its fight and has its venom
+    /// on him, and the ticks he may spend walking there.
     fn shrine(&self, s: &Senses<'_>, post: Vec3) -> Option<(Vec3, Tick)> {
         let takes_part = self.fights || matches!(self.manner, Manner::Tanks | Manner::Mends);
+        let takes_part = takes_part && s.me.statuses.has(Status::Venom);
         let far = |at: &Vec3| (*at - post).length();
         let near = |at: &Vec3| takes_part && far(at) < SHRINE_NEAR;
         let shrines = self.shrines.iter().copied().filter(near);
@@ -293,6 +399,11 @@ impl Raider {
             self.fighter.plan = KitPlan::of(kit);
         }
         let Some(&objective) = self.objectives.get(self.at) else {
+            // Every post is cleared: what the last room's chest holds, and its door, are
+            // still to be opened before the raid is done.
+            if let Some(errand) = self.errand {
+                return self.at_fixture(s, errand);
+            }
             self.phase = Phase::Done;
             return (self.fighter.idle(s, None), None);
         };
@@ -374,7 +485,8 @@ impl Raider {
         let hostile = |b: &Body| b.creature.is_some();
         let party = s.party;
         let my_id = s.id;
-        let ally = move |b: &Body| b.party == party && b.id != my_id;
+        let careless = self.careless;
+        let ally = move |b: &Body| b.party == party && b.id != my_id && !careless;
 
         // The post is cleared when the raider stands before it, looks at it, and nothing has
         // lived there for a while. (From afar an empty view proves nothing: a client is not
@@ -438,6 +550,43 @@ impl Raider {
             }
             self.wash = left.checked_sub(1).map(|left| (at, left));
             return (self.fighter.go(s, at, SHRINE_REACH * 0.75).0, None);
+        }
+
+        // A chest that is ready, then the door the raid holds the key of: before the next
+        // room, unless something is there to fight or it has still to wash.
+        if let Some(errand) = self.errand
+            && !s
+                .bodies
+                .iter()
+                .any(|b| b.alive && hostile(b) && exposed_to(b))
+        {
+            return self.at_fixture(s, errand);
+        }
+
+        // A lost try: out of sight, till all of them stand together again and are well.
+        let risen = self
+            .was
+            .replace(me)
+            .is_some_and(|was| (was - me).length() > RISEN);
+        let fighting = matches!(self.phase, Phase::Watch | Phase::Command { .. });
+        if risen || fighting && !squad.is_empty() && squad_bodies.is_empty() {
+            self.lost.get_or_insert(s.tick);
+        }
+        if let Some(since) = self.lost {
+            let well = |b: &&Body| {
+                (b.pos - me).length() < TOGETHER && b.health_for(party).is_none_or(|h| h >= 950)
+            };
+            let together = squad_bodies.len() == squad.len() && squad_bodies.iter().all(well);
+            let own = s.health_frac() >= 0.95 && s.me.focus >= s.sheet.derived.focus * 0.95;
+            if together && own || tick_delta(s.tick, since) >= s.ticks(REST_MAX_MS) as i32 {
+                self.lost = None;
+                self.target = None;
+                self.phase = Phase::Advance;
+            } else if seen.iter().any(|b| exposed_to(b)) {
+                return (self.fighter.go(s, home, 48.0).0, None);
+            } else {
+                return (self.fighter.sit(s), None);
+            }
         }
 
         // Without orders its squad waits for it, so one that does not go in to strike walks
@@ -679,8 +828,10 @@ impl Raider {
                     let input = self.fighter.fight(
                         s,
                         &Engage {
+                            lane: None,
                             target: t,
                             tether: None,
+                            within: &[],
                             flank: true,
                             range,
                             artillery: None,
@@ -741,15 +892,7 @@ impl Raider {
                     // The roar: the guard comes down for the moment it takes.
                     input.ability = 1;
                 } else if s.dist(t) < 260.0 {
-                    match self.fighter.plan.guard {
-                        // A parry is pressed, again and again; a block is held.
-                        crate::kit::GuardPlan::Parry { .. } => {
-                            if s.tick % s.ticks(700).max(1) < 2 {
-                                input.buttons |= buttons::GUARD;
-                            }
-                        }
-                        _ => input.buttons |= buttons::GUARD,
-                    }
+                    input.buttons |= self.fighter.guarding(s);
                 }
                 input
             }
@@ -767,9 +910,15 @@ impl Raider {
                 // the squad beside it carries something a cleanse takes off.
                 self.fighter.mends_below = 1000;
                 let ailing = |b: &Body| {
-                    [Status::Bleed, Status::Burn, Status::Slow, Status::Chill]
-                        .iter()
-                        .any(|&st| b.has(st))
+                    [
+                        Status::Venom,
+                        Status::Bleed,
+                        Status::Burn,
+                        Status::Slow,
+                        Status::Chill,
+                    ]
+                    .iter()
+                    .any(|&st| b.has(st))
                 };
                 let patient = s.bodies.iter().find(|b| {
                     b.alive && squad.iter().any(|m| m.id == b.id) && ailing(b) && s.dist(b) < 140.0

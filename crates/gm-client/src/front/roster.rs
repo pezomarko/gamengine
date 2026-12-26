@@ -20,14 +20,23 @@ impl Front {
         let under = Rect::new(st.foot.x, row.y + row.h + 3.0 * s, st.foot.w, line);
         let free = !self.waiting();
         let any = !self.characters.is_empty();
+        // One that is played in another window is played here instead by the same button.
+        let elsewhere = self.picked_elsewhere();
+        let play = if elsewhere {
+            w(W::UiCharactersPlayHere)
+        } else {
+            w(W::UiCharactersPlay)
+        };
+        let (lw, lh) = (stage::lead_width(ui, play), stage::LEAD_H * s);
         let mut clicked = None;
         if let Some(c) = self.characters.get(self.picked) {
-            character_card(ui, st.left, self.content.as_ref(), c, looks);
+            let elsewhere = self.picked_elsewhere();
+            character_card(ui, st.left, self.content.as_ref(), c, looks, elsewhere);
             if let Some(pack) = self.content.as_ref() {
                 journey(ui, st.right, pack, c);
             }
             stage::body(ui, st.body);
-            clicked = self.faces(ui, row, side, looks);
+            clicked = self.faces(ui, row, (side, lw), looks);
         } else {
             let words = if self.waiting() {
                 w(W::UiCharactersAsking)
@@ -37,8 +46,6 @@ impl Front {
             stage::centred(ui, Style::Text, Ink::Dim, row, words);
         }
         let bar = self.bar(ui, st.top);
-        let play = w(W::UiCharactersPlay);
-        let (lw, lh) = (stage::lead_width(ui, play), stage::LEAD_H * s);
         let at = Rect::new(row.x + row.w - lw, row.y + (side - lh) * 0.5, lw, lh);
         let off = if any {
             self.busy_reason()
@@ -63,7 +70,13 @@ impl Front {
         } else if step != 0 && any {
             self.picked = stepped(self.picked, step, self.characters.len());
         }
-        self.notice_line(ui, Rect::new(under.x, under.y, under.w - lw, under.h));
+        let line = Rect::new(under.x, under.y, under.w - lw, under.h);
+        if elsewhere && !self.waiting() && self.notice.is_empty() {
+            let words = w(W::UiCharactersElsewhere);
+            stage::para(ui, Style::Text, Ink::Gold, line, words);
+        } else {
+            self.notice_line(ui, line);
+        }
         match bar {
             Bar::New => {
                 self.screen = Screen::Create(CreateStep::Body);
@@ -75,7 +88,11 @@ impl Front {
         }
         if go && let Some(c) = self.characters.get(self.picked) {
             let id = c.id;
-            self.enter(id, String::new());
+            if self.picked_elsewhere() {
+                self.play_here(id);
+            } else {
+                self.enter(id, String::new());
+            }
         }
         Action::None
     }
@@ -136,13 +153,14 @@ impl Front {
         &self,
         ui: &mut Ui<'_, C>,
         row: Rect,
-        side: f32,
+        (side, lead): (f32, f32),
         looks: Looks<'_>,
     ) -> Option<usize> {
         let s = ui.scale;
         let pack = self.content.as_ref();
-        // The row leaves the button that leads on its room at the right.
-        let room = Rect::new(row.x, row.y, row.w - 130.0 * s, row.h);
+        // The row leaves the button that leads on (`lead` wide) its room at the right.
+        let lead = (lead + 12.0 * s).max(130.0 * s);
+        let room = Rect::new(row.x, row.y, row.w - lead, row.h);
         // A face's cell is as wide as its name where the row has the room for all of them
         // (as creation's is), else as wide as the face, and the name is cut.
         let mut widths: Vec<f32> = self
@@ -184,6 +202,8 @@ impl Front {
         let _ = self.hub.call(PlayerRequest::Logout { session });
         self.account = None;
         self.characters.clear();
+        self.elsewhere = None;
+        self.left = false;
         self.wait = None;
         self.retry = None;
         self.busy = "";
@@ -208,16 +228,17 @@ fn character_card<C: Canvas>(
     pack: Option<&ContentPack>,
     c: &CharacterSummary,
     looks: Looks<'_>,
+    elsewhere: bool,
 ) {
     let pad = 10.0 * ui.scale;
     let inner = Rect::new(0.0, 0.0, room.w - 2.0 * pad, 0.0);
     let (_, high) = ui.dry_run(|dry| {
-        character_words(dry, inner, pack, c, looks);
+        character_words(dry, inner, pack, c, looks, elsewhere);
     });
     let high = high.min(room.h - 2.0 * pad);
     ui.paper(Rect::new(room.x, room.y, room.w, high + 2.0 * pad));
     let at = Rect::new(room.x + pad, room.y + pad, inner.w, high);
-    character_words(ui, at, pack, c, looks);
+    character_words(ui, at, pack, c, looks, elsewhere);
 }
 
 /// Who a character is: its name, its body and style, whether it is bound, the stage it
@@ -228,6 +249,7 @@ fn character_words<C: Canvas>(
     pack: Option<&ContentPack>,
     c: &CharacterSummary,
     looks: Looks<'_>,
+    elsewhere: bool,
 ) {
     let s = ui.scale;
     let small = ui.line_of(Style::Small);
@@ -277,6 +299,7 @@ fn character_words<C: Canvas>(
     stage::rule(ui, r, y);
     y += 5.0 * s;
     let place = match &c.last_zone {
+        _ if elsewhere => w(W::UiCharactersPlaying).to_string(),
         Some(zone) => say(
             W::UiCharactersHere,
             &[("the", crate::words::place(zone).1.into())],
@@ -343,7 +366,9 @@ fn journey<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect, pack: &ContentPack, c: &Ch
             (false, true) => (Some("mark_here"), Ink::Bone),
             _ => (None, Ink::Off),
         };
-        let at = Rect::new(x, y + 1.0 * s, 12.0 * s, 12.0 * s);
+        // (The mark's middle on the middle of the name's letters.)
+        let mark_y = (y + ui.ascent() * 0.5 - 6.0 * s).round();
+        let at = Rect::new(x, mark_y, 12.0 * s, 12.0 * s);
         if let Some(mark) = mark
             && ui.canvas.image(at.x, at.y, at.w, at.h, mark, [1.0; 4])
         {

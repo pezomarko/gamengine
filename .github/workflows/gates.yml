@@ -101,10 +101,23 @@ jobs:
           - name: look (the bundle reproduced, props in hands over the crowd, the desktop client on a display)
             run: KEEP="$RUNNER_TEMP/logs" scripts/check-look.sh --desktop
             logs: look-desktop
-          # (No client: it is here for the database, and for the cache of the servers' build.)
-          - name: "journey (three new characters, played by bots from creation to the arena's door)"
+          # (No client: it is here for the database, and for the cache of the servers' build.
+          # GitHub sets GITHUB_ACTIONS: a budget of seconds missed here fails, whatever the load.)
+          - name: "journey (three new characters from creation to the arena's door; who must not pass; two in one dungeon)"
             run: KEEP="$RUNNER_TEMP/logs" scripts/check-journey.sh
             logs: journey
+          # (No hub and no display: the client is headless here. It is one of these for the
+          # software GPU and the cache of the client's build, which is why it is built first,
+          # as everywhere in this job: the script's own build is without LTO, another profile.
+          # A failure leaves each film's sheet and log, not its frames.)
+          - name: scenes (every scene filmed on the bench with one, two and five players; the marks against the walls)
+            run: |
+              cargo build --release -p gm-client -p gm-tools --locked
+              SKIP_BUILD=1 KEEP="$RUNNER_TEMP/scenes" scripts/check-scenes.sh || bad=1
+              mkdir -p "$RUNNER_TEMP/logs" && cd "$RUNNER_TEMP/scenes"
+              find . \( -name '*.log' -o -name sheet.jpg \) -exec cp --parents -t "$RUNNER_TEMP/logs" {} +
+              exit "${bad:-0}"
+            logs: scenes
     services:
       postgres:
         image: postgres:16
@@ -125,10 +138,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: gates-release
-      - name: System packages (software Vulkan, a display of its own and real input, ALSA's headers)
+      - name: System packages (software Vulkan, a display of its own and real input, ALSA's headers, Pillow for the scenes' frames)
         run: >-
           sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1
-          xvfb xdotool libxkbcommon-x11-0 libxcursor1 libx11-xcb1 libasound2-dev
+          xvfb xdotool libxkbcommon-x11-0 libxcursor1 libx11-xcb1 libasound2-dev python3-pil
       - name: ${{ matrix.gate.name }}
         run: ${{ matrix.gate.run }}
       - name: The gate's logs, when it failed

@@ -14,8 +14,13 @@ bytes = { workspace = true }
 glam = { workspace = true }
 gm-ai = { workspace = true }
 gm-bsp = { workspace = true }
+# What a thing is worth: a seller of the play stack asks the content's price (`--sell-at
+# ladder`, docs/ECONOMY.md 12.2).
+gm-content = { workspace = true }
 gm-core = { workspace = true }
 gm-hub-proto = { workspace = true }
+# A bot that stands on land (docs/WORLD.md 5): its collider and its ground.
+gm-land = { workspace = true }
 gm-net = { workspace = true, features = ["web"] }
 gm-replay = { workspace = true }
 gm-words = { workspace = true }
@@ -24,6 +29,3 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
-
-[dev-dependencies]
-gm-content = { workspace = true }

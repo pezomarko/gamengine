@@ -58,6 +58,8 @@ impl TickScheduler {
 pub struct Summary {
     pub count: u64,
     pub mean_us: f64,
+    /// The median tick of the window.
+    pub p50_us: f64,
     pub p99_us: f64,
     pub max_us: f64,
     pub late_mean_us: f64,
@@ -149,6 +151,7 @@ impl TickMetrics {
         Summary {
             count: n,
             mean_us: sorted.iter().map(|&v| v as f64).sum::<f64>() / n as f64,
+            p50_us: sorted[sorted.len() / 2] as f64,
             p99_us: p99 as f64,
             max_us: *sorted.last().unwrap() as f64,
             late_mean_us: self.window_late_sum as f64 / n as f64,
@@ -167,6 +170,7 @@ impl TickMetrics {
             } else {
                 self.total_sum_us as f64 / self.total_count as f64
             },
+            p50_us: 0.0,
             p99_us: 0.0,
             max_us: self.total_max_us as f64,
             late_mean_us: 0.0,

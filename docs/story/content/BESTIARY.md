@@ -122,7 +122,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### Cutthroat
 `cutthroat` · *nožar* · the Faithless, rank I · infiltrator · air · 60 · *exists*
-- **Post.** In threes: the Undercroft's Gate and Hall (built). In the Vale, at night, at the boundary stones, which they are paid to pull up.
+- **Post.** In threes: the Undercroft's Hall (built). In the Vale, at night, at the boundary stones, which they are paid to pull up. Beside a Gilded, a paymaster or a lookout wherever the Faithless keep a place: the toll bridge on the Stake Road, the High Street and the Cistern at Mirine, the Ridge road in the Quarry Hills, the counting hall on the Unsworn Shore.
 - **Fights.** `dagger`, `throwing_knife`, `dash`.
 - **Answer.** Three at once is too many for one. Put a wall behind you, or stay with the squad.
 - **Line.** "Fast and fragile. They come three at a time and throw knives."
@@ -133,7 +133,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### Lookout
 `lookout` · *uhoda* · the Faithless, rank I · infiltrator · air · 40
-- **Post.** Alone and high, above a pack: a vineyard hut's roof in the Vale, a lying column in the Quarry Hills, an arch at Mirine. He is posted to be seen too late.
+- **Post.** Alone and high, above a pack: a vineyard hut's roof in the Vale, a lying column in the Quarry Hills, an arch at Mirine. He is posted to be seen too late. Two watch the counting hall on the Unsworn Shore (PM-B31).
 - **Fights.** `bow`, `slip`, `horn_call`.
 - **Answer.** Look up before stepping in. Reach him or break the call, and the pack below fights alone.
 - **Line.** "Watches the road from a height. Blows a horn when he sees you."
@@ -144,7 +144,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### Sentinel
 `sentinel` · *stražar* · the Faithless, rank II · striker · water · 120 · *exists*
-- **Post.** The doors of the Undercroft's Hall (built); the sluice of the Black Mill; every bridge where the Faithless take toll.
+- **Post.** The doors of the Undercroft's Hall, where the row is built and none is posted yet; the sluice of the Black Mill; every bridge where the Faithless take toll.
 - **Fights.** `sword`, `crossbow`, `parry`, `overhead`, `dash`.
 - **Answer.** It parries what it sees coming. Wait out its heavy blow and strike after.
 - **Line.** "A guard with a sword and a crossbow. It parries."
@@ -199,7 +199,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### The Gilded
 `gilded` · *pozlaćeni* · the Faithless, rank IV · colossus · ground · 450, might 1.4
-- **Post.** One at each place the Faithless mean to keep: the Black Mill's wheel-house, the toll bridge on the Stake Road, the High Street of Mirine before the Prefect's House.
+- **Post.** One at each place the Faithless mean to keep: the Black Mill's wheel-house, the toll bridge on the Stake Road, the High Street of Mirine before the Prefect's House. Four of their shades stand in the Purse's church at the Five Churches (FC-D4).
 - **Fights.** `warhammer`, `overhead`, `fortify`, `stomp`.
 - **Answer.** Blades slide off the gold. Parry his heavy blow: his own weapon turns and cuts him, and the wound is flesh. Strike there.
 - **Line.** "A sworn traitor, more gold than man. Blades slide off the gold."
@@ -210,7 +210,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### Paymaster
 `paymaster` · *rizničar* · the Faithless, rank IV · caster · fire · 300
-- **Post.** In the middle of any large pack of hirelings, by the pay-chest: the Robbers' Wood on pay night, the Market of Men, the Ridge road where he buys the Horde's goodwill.
+- **Post.** In the middle of any large pack of hirelings, by the pay-chest: the Robbers' Wood on pay night, the Market of Men, the Ridge road where he buys the Horde's goodwill. One sits at the counting in the hall on the Unsworn Shore, where the Purse pays the hooded (PM-B31).
 - **Fights.** `crossbow`, `slip`, `war_standard`, `tail_wind`. Men near the chest take less and move faster.
 - **Answer.** The men fight for pay. Fell him, or kick the chest over, and the hirelings of rank I run for the coin and home.
 - **Line.** "Carries the foreign pay-chest. Men fight hard beside it."
@@ -316,7 +316,7 @@ lords carry names of their own, and the people call the rest by what they see.
 
 ### Goblin
 `goblin` · *škrat* · the Horde, rank I · striker · ground · 45
-- **Post.** In fives at the outer fires of the Ridge Camp, and on the ridge above Klesari with tally sticks, counting carts. An orc drives each five.
+- **Post.** In fives at the outer fires of the Ridge Camp, and on the ridge above Klesari with tally sticks, counting carts. An orc drives each five. One five keeps the watch-fires on the far shoulder of the Brow.
 - **Fights.** `thrust`, `kick`.
 - **Answer.** They are brave while somebody bigger watches. Fell the driver and the five run.
 - **Line.** "Small, many, and brave only while somebody bigger is watching."
@@ -371,7 +371,7 @@ lords carry names of their own, and the people call the rest by what they see.
 
 ### War Drummer
 `war_drummer` · *bubnjar* · the Horde, rank III · caster · air · 140
-- **Post.** In the middle of any Horde pack of more than five; one on each of the Ring's nine banks.
+- **Post.** In the middle of any Horde pack of more than five; one on each of the Ring's nine banks. One at Ogrim's fire in the Ridge Camp, in the Quarry Hills (QH-T3).
 - **Fights.** `staff`, `tail_wind`, `bellow`. While he drums the pack is Quickened and does not tire.
 - **Answer.** He beats in threes and the third beat can be broken. Silence the drum first.
 - **Line.** "Beats the pace for the rest. While he drums they do not tire."
@@ -393,7 +393,7 @@ lords carry names of their own, and the people call the rest by what they see.
 
 ### Troll
 `troll` · *trol* · the Horde, rank IV · colossus · grass, ground · 550, might 1.4
-- **Post.** Under the bridge below the Powder Mill, which it was sent to pull down and has made its home. The ram-yard of the Ridge Camp.
+- **Post.** Under the bridge below the Powder Mill, which it was sent to pull down and has made its home. The ram-yard of the Ridge Camp. Two on chains at Kraghak's banks in the Ring, on the Brow (PB-K3).
 - **Fights.** `fists`, `slam`, `stone_throw`. Its wounds close by themselves.
 - **Answer.** Fire stops the healing. Keep it Burning or the fight starts again.
 - **Line.** "Its wounds close while you watch. It throws what it can lift."
@@ -458,7 +458,7 @@ ground, a light, a stake of hawthorn, a furrow.
 
 ### Skeleton
 `skeleton` · *kostur* · Nav, rank I · striker · ground · 50
-- **Post.** The Street of Tombs at Mirine, by coffins whose lids are pushed off. Churchyards where no bell rings.
+- **Post.** The Street of Tombs at Mirine, by coffins whose lids are pushed off. Churchyards where no bell rings. The ranks of the Dead Host on the field of the Five Churches, by night (FC-N1).
 - **Fights.** `sword`, `brace`, `rise_again` (unless the last blow was blunt).
 - **Answer.** A blade knocks it over. A mace, a hammer, a staff or a shield scatters it for good.
 - **Line.** "Bones in old mail. Cut down, they pull themselves together."
@@ -491,7 +491,7 @@ ground, a light, a stake of hawthorn, a furrow.
 
 ### Legion Dead
 `legion_dead` · *legionar* · Nav, rank II · striker · ground · 130
-- **Post.** In ranks of four on the High Street and in the Baths of Mirine. They keep the watches of a garrison five hundred years gone.
+- **Post.** In ranks of four on the High Street and in the Baths of Mirine. They keep the watches of a garrison five hundred years gone. One rank answers a drum left sounding when the Khagan wakes, in the Ring on the Brow (PB-K4).
 - **Fights.** `thrust`, `shield_wall`, `brace`.
 - **Answer.** Four shields move as one from the front. Take the end man from the side and the wall opens. They do not cross the boundary stones.
 - **Line.** "The empire's dead, still in rank. Four shields that move as one."
@@ -716,7 +716,7 @@ cellar a bargain was struck in. Their lord is the Lame One.
 
 ### The Lame One
 `lame_one` · *Hromi* · the Pit, rank VII · caster · fire, air · 6,000 · one of a kind
-- **Post.** Wherever a bargain is owed. In this book: the Pit's Mouth, and the fog on the King's Road. Fight in BOSSES.md.
+- **Post.** Wherever a bargain is owed. In this book: the Pit's Mouth, and the fog on the King's Road under Gvozd. Fight in BOSSES.md.
 - **Line.** "He limps, he is courteous, and everything he says is true."
 - **Tip.** "He can take nothing that was not offered. Offer nothing."
 - **Lore.** The people's name for the lord of the Pit, who fell far and landed badly. He wins by keeping his word better than men keep theirs. The crown that went down the Ponor is in his keeping.
@@ -731,7 +731,7 @@ lucky and pays what is owed. The mud took most of them. The few that were left w
 caves, the people say, and their young are still there: the blind white newts of the cave
 pools. Six great ones lie in six lands, one for each element.
 
-### Dragon-spawn
+### Dragon's Young
 `dragon_spawn` · *zmajevo mlado* · Dragonkind, rank I · infiltrator · water · 40
 - **Post.** Every pool of the Dragon Pools in the Ponor, in fives; the holy-water stoup of the Hermit's Cave, once.
 - **Fights.** `bite`.
@@ -914,7 +914,7 @@ by leaving, by paying or by keeping a promise. The men and women they have taugh
 
 ### Elf
 `elf` · *vilenjak* · the Green Court, rank III · infiltrator · grass, air · 150
-- **Post.** The bounds of the Grove, in the trees. They shoot the axe out of a cutter's hand first.
+- **Post.** The bounds of the Grove, in the trees. They shoot the axe out of a cutter's hand first. The Vila's archers stand in the king's line at Gvozd, if their land's stone has spoken (GV-R2).
 - **Fights.** `bow`, `deadeye`, `slip`, `vanish`.
 - **Answer.** The first arrow lands at your feet on purpose. Stop there and nothing follows. In a fight they move after every shot: go where the leaves stir.
 - **Line.** "An archer of the Court. The first arrow is a warning. There is no second."
@@ -1037,7 +1037,7 @@ and no more.
 
 ### Dwarf Shot
 `dwarf_shot` · *gromar* · the Stonefolk, rank III · caster · electric · 150
-- **Post.** The galleries behind the Dwarf Door, where they shoot only peace-breakers. The outcasts have their own in the Under-Quarry.
+- **Post.** The galleries behind the Dwarf Door, where they shoot only peace-breakers. The outcasts have their own in the Under-Quarry. Their guns stand in the king's line at Gvozd, if their land's stone has spoken (GV-R2).
 - **Fights.** `musket`, `carbine`, `brace`.
 - **Answer.** One shot, a long time loading. Wait for it behind stone, then run at him.
 - **Line.** "A dwarf behind a thunder-pipe. One shot, a long time loading."
@@ -1358,7 +1358,7 @@ the lizard-folk hold the reed channels and held them before there were salt pans
 
 ### Psoglav Digger
 `psoglav_digger` · *grobar* · the Marsh-kin, rank II · striker · ground · 120
-- **Post.** Down a pit in a graveyard on the Vale road; at the Nameless Barrow in the Quarry Hills, where the Horde has hired them to open it.
+- **Post.** Down a pit in a graveyard on the Vale road; at the Nameless Barrow in the Quarry Hills, where the Horde has hired them to open it. Two on the Dog-king's Mound in the Saltmarsh, which is everything they have dug up (SM-S3).
 - **Fights.** `mace`, `murk` (thrown earth), `bite`.
 - **Answer.** Do not jump into the pit. It comes up loaded and slow: wait at the edge.
 - **Line.** "A dog-head with a spade, down a hole in a graveyard."
@@ -1570,7 +1570,7 @@ own tongue who took neither oath nor baptism: some are enemies, and many are not
 
 ### Corsair
 `corsair` · *gusar* · the Tide, rank II · striker · water, air · 140
-- **Post.** The boats that raid the bar; the Wreckers' Lights. In Vala itself only against those who break Vala's peace.
+- **Post.** The boats that raid the bar; the Wreckers' Lights. In Vala itself only against those who break Vala's peace. Three crews stand in the king's line at Gvozd, if their land's stone has spoken (GV-R2).
 - **Fights.** `sword`, `throwing_knife`, `kick`, `dash`.
 - **Answer.** He kicks sand, then stabs: guard after the kick. With his captain down he yields, and sparing him is remembered in Vala.
 - **Line.** "A sea-robber of your own tongue who swore to nobody."
@@ -1681,7 +1681,7 @@ to know which. It is winter: the snakes are awake only where the ground is warm.
 
 ### Boar
 `boar` · *vepar* · beast, rank II · striker · ground · 150
-- **Post.** The oak woods and the vineyards of the Vale, rooting up vines.
+- **Post.** The oak woods and the vineyards of the Vale, rooting up vines. One on the Brow at the Grove's edge, where the white hind leads a Huntress past it (PM-B23).
 - **Fights.** `charge`, `claw` (tusks).
 - **Answer.** It comes straight and does not stop. Step aside at the last moment, or brace a spear and let it come.
 - **Line.** "A wild boar in the vines. It comes straight and does not stop."

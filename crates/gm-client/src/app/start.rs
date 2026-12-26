@@ -54,6 +54,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         screens: Screens {
             front_up: start.front.is_some() && start.online.is_none(),
             title: None,
+            walk: None,
             front: start.front,
             menu: None,
             chat: Chat::default(),
@@ -64,6 +65,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             bag: None,
             smithy: None,
             forge: None,
+            rack: None,
             people: None,
             #[cfg(not(target_arch = "wasm32"))]
             gm_page: None,
@@ -112,13 +114,17 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             told: String::new(),
             told_field: None,
             told_fields: Vec::new(),
+            asks_to_save: false,
         },
         opts,
         window: None,
         backdrop: Backdrop::of(&bsp),
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
+        waters: super::shrine::Shrines::of(&bsp),
         campfires: bsp.points("gm_campfire"),
+        doors: Default::default(),
+        racks: rack_view::racks_of(&bsp),
         altars: bsp.points("gm_altar"),
         hud_kept: HudKept {
             marks: HudMarks::of(&bsp),
@@ -140,6 +146,9 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             lift: 0.0,
             rig: crate::camera::Rig::default(),
             own_drawn: 1.0,
+            pitch: 0.0,
+            tilt_to: None,
+            thinned: HashMap::new(),
             zoom: 1.0,
             bench_yaw0: sim.yaw,
             last_vp: None,
@@ -177,6 +186,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             squad_view: Vec::new(),
             target_view: None,
             party_view: Vec::new(),
+            falls_short: false,
             script_target: None,
             script_stuck: ScriptStuck::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -744,12 +754,15 @@ pub async fn run_web() -> Result<(), String> {
 
     let page = PageOptions::read();
     let mut opts = page_options(&page)?;
-    // As natively (`run`): a person's screens stand in front of the title scene.
+    // As natively (`run`): a person's screens stand in front of the title scene, and who walks
+    // around offline walks there.
+    let measured = opts.report || opts.script.is_some() || opts.seconds > 0.0;
+    let walks = opts.hub_web.is_none() && opts.connect_web.is_none() && !measured;
     opts.title_scene = page.string("map").is_none()
         && opts.hub_web.is_some()
         && opts.connect_web.is_none()
         && opts.seconds == 0.0;
-    let default = if opts.title_scene {
+    let default = if opts.title_scene || walks {
         TITLE_MAP
     } else {
         "test_room"
@@ -777,6 +790,8 @@ pub async fn run_web() -> Result<(), String> {
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     // Frames come from `requestAnimationFrame`: each redraw asks for the next.
     event_loop.set_control_flow(ControlFlow::Wait);
-    event_loop.spawn_app(app(opts, bsp, palette, sim, start));
+    let mut app = app(opts, bsp, palette, sim, start);
+    app.screens.walk = walks.then_some(crate::menu::Walk(None));
+    event_loop.spawn_app(app);
     Ok(())
 }

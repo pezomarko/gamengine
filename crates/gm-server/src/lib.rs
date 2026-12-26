@@ -9,6 +9,7 @@ pub mod party;
 pub mod recorder;
 pub mod session;
 pub mod sight;
+pub mod sky;
 pub mod tick;
 pub mod world;
 pub mod zone;

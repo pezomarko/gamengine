@@ -140,7 +140,11 @@ pub fn entangled(a: &Aabb, b: &Aabb) -> bool {
 /// Nearest hit among the boxes of other bodies, for a mover whose own box is `own` as its
 /// step begins. A body the mover is already inside does not hold it: two bodies that ended
 /// up in each other (a spawn point that overflowed, a blink into a crowd) can walk apart
-/// instead of being stuck for good. The test costs nothing until a sweep starts in a box.
+/// instead of being stuck for good. Nor does one it is in by a hair, a unit or less (a
+/// position rounded, a body raised beside another): that one is a wall at the face the mover
+/// is nearest to, as a ward is ([`sweep_ward`]), so it goes away from it and along it and no
+/// further in. (Until 2026-12-24 such a start was a start in a solid: neither of the two
+/// could take a step, for good.) The test costs nothing until a sweep starts in a box.
 pub fn sweep_bodies<'a>(
     hull: Hull,
     start: Vec3,
@@ -150,9 +154,14 @@ pub fn sweep_bodies<'a>(
 ) -> Trace {
     let mut best = Trace::clear(start, end);
     for b in boxes {
-        let t = sweep_box(hull, start, end, b);
-        if t.start_solid && own.is_some_and(|own| entangled(&own, b)) {
-            continue;
+        let mut t = sweep_box(hull, start, end, b);
+        if t.start_solid
+            && let Some(own) = own
+        {
+            if entangled(&own, b) {
+                continue;
+            }
+            t = sweep_ward(hull, start, end, b);
         }
         best = nearer(best, t);
     }
@@ -248,6 +257,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for Composite<'_, W> {
 
     fn slide_steps_off(&self) -> bool {
         self.world.slide_steps_off()
+    }
+
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.world.fixture_boxes()
     }
 }
 
@@ -421,6 +434,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
     fn slide_steps_off(&self) -> bool {
         self.world.slide_steps_off()
     }
+
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.world.fixture_boxes()
+    }
 }
 
 /// A world made only of boxes. Used by tests in several crates.
@@ -512,6 +529,47 @@ mod tests {
         // Walls still hold: a start inside the world is solid.
         let t = world.trace(Hull::Player, at - Vec3::Z * 40.0, at);
         assert!(t.start_solid);
+    }
+
+    /// Two bodies a hair's breadth in each other (a creature raised half a unit inside a
+    /// companion, 2026-12-24: one Hall took 400 seconds): each may walk away from the other
+    /// and along it, neither further in, and it stands on the ground all the while.
+    #[test]
+    fn two_bodies_a_hair_in_each_other_let_each_other_go() {
+        use crate::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        let floor = BoxWorld::floor();
+        // Where a body gets to in a second beside another one that stands at the origin.
+        let walks = |from: Vec3, yaw: f32| {
+            let other = [Aabb::around(Vec3::Z * 24.0, Hull::Player)];
+            let mut st = PlayerState::new(from);
+            let input = MoveInput {
+                forward: 1.0,
+                yaw,
+                ..Default::default()
+            };
+            for _ in 0..64 {
+                let world = Composite {
+                    world: &floor,
+                    solids: &other,
+                    own: Some(Aabb::around(st.origin, st.hull)),
+                    wards: &[],
+                };
+                player_move(&world, &MoveVars::QUAKE, &mut st, &input, 1.0 / 64.0);
+            }
+            assert!(st.on_ground, "from {from} by {yaw}: {:?}", st.origin);
+            st.origin - from
+        };
+        for depth in [0.01, 0.5, 0.99, 1.0] {
+            let from = Vec3::new(32.0 - depth, 4.0, 24.0);
+            let away = walks(from, 0.0);
+            assert!(away.x > 200.0, "{depth} in, away: {away}");
+            for yaw in [90.0, -90.0] {
+                let along = walks(from, yaw);
+                assert!(along.y.abs() > 200.0, "{depth} in, along: {along}");
+            }
+            let further = walks(from, 180.0);
+            assert!(further.length() < 0.1, "{depth} in, further: {further}");
+        }
     }
 
     #[test]

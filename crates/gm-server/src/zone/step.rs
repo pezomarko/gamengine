@@ -22,20 +22,24 @@ impl Run {
             self.handle_event(ev);
         }
         self.settle_parties();
-        self.kick_idle();
+        self.quiet_clients();
         self.hub_bookkeeping();
+        self.step_raid();
         self.practice_bounds();
         self.expire_hires();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
+        self.early_presses();
         let events: Vec<ZoneEvent> = self.zone.events.drain(..).collect();
         let recorded: Vec<gm_replay::Event> = match &self.recorder {
             Some(_) => events.iter().filter_map(replay_event).collect(),
             None => Vec::new(),
         };
         self.practice_marks(&events);
+        self.note_fights(&events);
         self.direct(&events);
+        self.scenes_step(&events);
         self.outcomes(events);
         self.snapshots();
         self.record(recorded);
@@ -117,8 +121,10 @@ impl Run {
         }
     }
 
-    /// Once a second: a client that sent no input leaves (`INPUT_IDLE_SECS`, `FIRST_INPUT_SECS`).
-    pub(super) fn kick_idle(&mut self) {
+    /// Once a second: the body of a client that has gone quiet lets go of what it was doing
+    /// (`QUIET_SECS`), and a client that sent no input leaves (`INPUT_IDLE_SECS`,
+    /// `FIRST_INPUT_SECS`).
+    pub(super) fn quiet_clients(&mut self) {
         if self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
             let hz = self.rate.hz() as u64;
             for (id, s) in &self.sessions {
@@ -132,6 +138,11 @@ impl Run {
                     .get(id)
                     .is_some_and(|h| h.ghost_since.is_some());
                 let idle = self.scheduler.tick().saturating_sub(s.last_input_at);
+                let quiet = crate::session::QUIET_SECS;
+                if !ghost && s.had_input && (quiet * hz..(quiet + 1) * hz).contains(&idle) {
+                    self.zone
+                        .quiet(*id, &fixtures::walled(&self.world, &self.fixed));
+                }
                 if !ghost && (secs * hz..(secs + 1) * hz).contains(&idle) {
                     info!(entity = *id, name = %s.name, "kicked: no input");
                     s.kick(w(W::SaidKickedIdleText), 5);
@@ -219,7 +230,8 @@ impl Run {
                         let _ = tx.send(ClientEvent::LeftSaved { character }).await;
                     });
                 }
-                self.director.human_left(&mut self.zone, id);
+                // (What he owed of a wash was kept when he became a ghost: `Run::human_gone`.)
+                let _ = self.director.human_left(&mut self.zone, id);
                 self.zone.remove_player(id);
                 for s in self.sessions.values() {
                     s.send_control(FromZone::PlayerLeft(id));
@@ -229,6 +241,7 @@ impl Run {
         }
         // A build the hub took while a body was on its way and came back (MATRIX.md 25).
         for id in back {
+            self.raid_stays(id);
             self.wear_waiting(id);
         }
     }
@@ -266,10 +279,12 @@ impl Run {
     /// The minds' pre-step, the simulation step, and the looks that follow it: the gun hand (MODES.md 3.7) and the sheath (LOOK.md 6.7).
     pub(super) fn simulate(&mut self) {
         let t_minds = Instant::now();
-        self.director.pre_step(&mut self.zone, &self.world.bsp);
+        self.director
+            .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
         self.phases.minds += t_minds.elapsed();
         let t_sim = Instant::now();
-        self.zone.step(&self.world.bsp);
+        self.zone.step(&fixtures::walled(&self.world, &self.fixed));
+        self.step_fixtures();
         self.phases.sim += t_sim.elapsed();
         // The weapon switched to in the gun mode (MODES.md 3.7) is what the hand shows
         // (LOOK.md 6.2): everyone is told when it changes.
@@ -360,7 +375,7 @@ impl Run {
             let t_sight = Instant::now();
             self.sight.tick(
                 &self.zone,
-                &self.world.bsp,
+                &fixtures::walled(&self.world, &self.fixed),
                 !self.cfg.wild,
                 &|id| self.sessions.contains_key(&id),
                 &mut recorded,
@@ -445,6 +460,9 @@ impl Run {
         );
         self.phases.fill(&mut self.report);
         self.report.minds = self.director.minds();
+        let (probed, hidden) = std::mem::take(&mut self.probed);
+        self.report.sky_probed = probed;
+        self.report.sky_hidden_share = hidden as f64 / probed.max(1) as f64;
         if let Some(rec) = &self.recorder {
             self.report.replay_frames = rec.stats.frames;
             self.report.replay_frame_bytes = rec.stats.frame_bytes;
@@ -461,6 +479,7 @@ impl Run {
             rx_bps = format_args!("{:.0}", self.report.rx_bytes_per_player_s),
             snap_bps = format_args!("{:.0}", self.report.snapshot_payload_per_player_s),
             tick_us_mean = format_args!("{:.1}", self.report.tick_mean_us),
+            tick_us_p50 = format_args!("{:.1}", self.report.tick_p50_us),
             tick_us_p99 = format_args!("{:.1}", self.report.tick_p99_us),
             tick_us_max = format_args!("{:.1}", self.report.tick_max_us),
             late_us_max = format_args!("{:.1}", self.report.late_max_us),
@@ -482,6 +501,12 @@ impl Run {
             executed = self.report.executed_frames + self.report.live_executed_frames,
             hits = self.report.hits_melee + self.report.hits_projectile + self.report.hits_area,
             kills = self.report.kills,
+            others = format_args!("{:.1}", self.report.others_mean),
+            others_new_s = format_args!("{:.1}", self.report.others_new_per_s),
+            sky_cut = format_args!("{:.1}", self.report.sky_cut_mean),
+            cap_drops_s = format_args!("{:.1}", self.report.cap_drops_per_s),
+            sky_hidden = format_args!("{:.3}", self.report.sky_hidden_share),
+            sky_probed = self.report.sky_probed,
             "zone report"
         );
         if let Some(w) = &self.cfg.report_tx {

@@ -104,7 +104,8 @@ including the shooter's allies. A hit applies `damage` and then runs `on_hit` wi
 `Origin::Impact` available (the status lands after the damage, MATRIX.md 7). A world hit runs
 `on_hit` at the impact point with no entity; `bounce` reflects off the world instead while
 bounces remain; expiry runs `on_expire` at the last position. The shooter's own capsule is
-ignored for the first 2 ticks after spawn. The client spawns a predicted copy and reconciles it
+ignored for the first 2 ticks after spawn. In a First Person kit every
+projectile is let go from the eyes, whatever its row says, and is thinner near them (MODES.md 15). The client spawns a predicted copy and reconciles it
 by id.
 
 ### 5.3 AreaEffect
@@ -135,7 +136,8 @@ checks sides (section 8), a status may, as `Taunt` lands on enemies only (MATRIX
 Initial status set: `Slow`, `Haste`, `Root`, `Bleed`, `Burn`, `Chill` (stacks to `Freeze`),
 `Shock` (interrupts), `Silence`, `Stagger`, `Fortify`, `Weaken`, `Expose` (grants `ARMOR`
 bypass to attackers), `Regen`, `Stealth`; Phase 15d added `Knockdown` and `Launched` (MODES.md 4.5), v5 of
-MATRIX.md `Taunt` (a body turned to the status's source and held there; MATRIX.md 16). Exact semantics, stacking and immunity windows are
+MATRIX.md `Taunt` (a body turned to the status's source and held there; MATRIX.md 16), and
+2026-12-25 `Venom` (damage that stays until it is washed off; MATRIX.md 8). Exact semantics, stacking and immunity windows are
 MATRIX.md 8. Statuses act through multipliers on `MoveVars`, resources and damage packets.
 `Stealth` reduces the distance at which the entity is included in snapshots; **nothing ever
 bypasses PVS culling** (PLAN.md 8).
@@ -318,6 +320,7 @@ player runs a validated `Build` (MATRIX.md 9) compiled against the zone's conten
 
 Animation states carried in snapshots (`sim::anim`): idle, run, air, windup, swing, recover,
 dash, dead, guard, parry, cast, stagger. Derived on the server, never simulated on the client.
+(Later ones: command, down, reload, use, sit, and since 2026-12-25 rise and kneel, PROTOCOL.md 56.)
 
 The vocabulary became non-recursive in v0.3: `Trigger` (projectile hits), `[ApplyStatus]`
 (area effects) and `Riposte` (parries) replaced `[Verb]`. Nothing content could express before

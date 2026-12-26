@@ -71,15 +71,17 @@ const AMOUNT: u16 = 20;
 const BLADE: u8 = 1;
 
 /// A blow's clip that stands still to its strike mark (frame 10) and turns the right upper
-/// arm three degrees a frame after it, its active part to frame 20 and its recovery to 40,
-/// and an idle that stands still: the first frame whose drawn pose has moved at all is the
-/// frame the clip passed its strike, whatever the fades between stances.
+/// arm nine degrees a frame after it (270 degrees a second of the clip: stretched over the
+/// sword's active ticks, 1,440 a second drawn at 64 Hz and 900 at 20 Hz, a cut's speed), its
+/// active part to frame 20 and its recovery to 40, and an idle that stands still: the first
+/// frame whose drawn pose has turned by a degree (`past_strike`) is the frame the clip is
+/// seen to have passed its strike, through the fades between stances.
 fn made_up_set() -> ClipSet {
     let frames = |n: usize, still_to: usize| {
         let mut data = Vec::new();
         for f in 0..n {
             let mut rot = [Quat::IDENTITY; DRIVEN];
-            let turned = f.saturating_sub(still_to) as f32 * 3.0;
+            let turned = f.saturating_sub(still_to) as f32 * 9.0;
             rot[UPPER_ARM_R] = Quat::from_rotation_y(turned.to_radians());
             data.extend_from_slice(&pack_frame(&rot, Vec3::ZERO));
         }
@@ -103,10 +105,25 @@ fn made_up_set() -> ClipSet {
     }
 }
 
-/// Whether a pose of the made-up blow has passed its strike mark: the arm, still until
-/// then, has turned.
+/// Whether a pose of the made-up blow is seen to have passed its strike mark: the arm,
+/// still until then, has turned by a degree or more. (Review RA1, F5: "any turn at all"
+/// passed a fade's first frame of a few hundredths of a degree, so the clip could not be
+/// seen to come a frame late.)
 fn past_strike(p: &Pose) -> bool {
-    p.rot[UPPER_ARM_R].y.abs() > 1e-5
+    let q = p.rot[UPPER_ARM_R];
+    2.0 * q.w.abs().min(1.0).acos() >= 1.0_f32.to_radians()
+}
+
+/// Whether the frame's mesh draws a blade: a vertex at chest height at the reach of the
+/// striker's arc (the slash's band and its light, `Effects::draw`), not only the floor's
+/// wedge. (Review RA1, F5: the test counted the slashes made, `Effects::slashed`, and a
+/// slash made at age 0 drew nothing of its blade in its first frame.)
+fn blade_drawn(mesh: &FxMesh, feet: Vec3, reach: f32) -> bool {
+    mesh.verts.iter().any(|v| {
+        let p = Vec3::from(v.pos);
+        let flat = (p - feet).truncate().length();
+        p.z - feet.z > 20.0 && (reach * 0.7 - 0.5..=reach + 0.5).contains(&flat)
+    })
 }
 
 /// The first frame of each thing the test asks about.
@@ -166,6 +183,9 @@ enum Target {
 struct Hit {
     target: Target,
     before: bool,
+    /// RA1: the blow staggers the body it lands on (the zone's word on the own body's
+    /// stance, from the blow's tick, for `STAGGER_MS`).
+    staggers: bool,
 }
 
 /// The first frame of each form a hit is shown in, and how many sparks and sounds it made.
@@ -250,6 +270,17 @@ fn record(id: u32, team: u8, x: f32, stance: u8, acting: u16) -> EntityState {
 /// A full snapshot of `tick`: the own body with its health, when the zone says it (without
 /// it the client reconciles nothing), and what else is listed.
 fn snapshot(c: &ClientState, tick: u32, own: Option<u16>, others: &[EntityState]) -> Vec<u8> {
+    snapshot_as(c, tick, own, anim::IDLE, others)
+}
+
+/// RA1: the same, the own body in the stance the zone says.
+fn snapshot_as(
+    c: &ClientState,
+    tick: u32,
+    own: Option<u16>,
+    own_stance: u8,
+    others: &[EntityState],
+) -> Vec<u8> {
     let mut s = Snapshot::new(tick);
     s.own = OwnState {
         stamina: c.sheet.derived.stamina as u16,
@@ -259,7 +290,7 @@ fn snapshot(c: &ClientState, tick: u32, own: Option<u16>, others: &[EntityState]
     s.entities = own
         .map(|health| EntityState {
             health: Some(health),
-            ..record(OWN_ID, 1, 0.0, anim::IDLE, 0)
+            ..record(OWN_ID, 1, 0.0, own_stance, 0)
         })
         .into_iter()
         .chain(others.iter().copied())
@@ -315,14 +346,41 @@ fn told_step(
         let held = held_by(&w, OWN_ID, others, pack, None, rate);
         holds.extend(held.into_iter().filter(|(key, _)| *key != OWN || !mine));
         *combo = combo_counted(*combo, &w, OWN_ID, Instant::now());
-        if let Some(s) = show_hit(w, OWN_ID, own, others, effects) {
+        if let Some(s) = show_hit(w, OWN_ID, own, others, effects, rate) {
             scene.struck(s);
         }
+    }
+    // The striker of a blow on the own body, at its drawn strike (`Told::strikers`).
+    let coming = |id: u32| coming_of(c, id, stance(id), t);
+    for w in told.strikers(t, hold, coming) {
+        let held = held_by(&w, OWN_ID, others, pack, None, rate);
+        holds.extend(held.into_iter().filter(|(key, _)| *key != OWN));
     }
     holds
 }
 
-/// The word of a hit as `App::on_hit` keeps it, stamped with the newest snapshot tick.
+/// The word of a hit as `App::on_hit` keeps it (FEEL.md 3 rule 5, since 2026-12-25): stamped
+/// with the zone's tick as reckoned when it is taken, from the newest snapshot's tick and the
+/// frame that took it (`taken`, as `Online::newest_came`) to the frame before this one's
+/// (`before`, as `Online::polls`: `stamp_of`).
+fn word_at(c: &ClientState, taken: (u32, f32), before: f32, by: u32, on: u32, at: Vec3) -> Word {
+    Word {
+        stamp: stamp_at(c, taken, before),
+        ..word_of(c, by, on, at)
+    }
+}
+
+/// The stamp `word_at` gives a word taken now.
+fn stamp_at(c: &ClientState, taken: (u32, f32), before: f32) -> u32 {
+    let since = if taken.0 == c.newest_tick {
+        (before - taken.1).max(0.0)
+    } else {
+        0.0
+    };
+    super::reckoned_tick(c.newest_tick, since, c.rate.dt())
+}
+
+/// A word of a hit stamped with the newest snapshot's tick alone (`word_at` stamps it).
 fn word_of(c: &ClientState, by: u32, on: u32, at: Vec3) -> Word {
     Word {
         stamp: c.newest_tick,
@@ -363,6 +421,14 @@ struct Found {
     strike: u32,
     /// The combo counter at the end: another's blow never counts.
     counted: u32,
+    /// RA1: the first frame the own body is drawn staggered, its `stagger` is heard, and
+    /// the own health the HUD's bar reads (`ClientState::own_health`) is down.
+    own_staggered: Option<usize>,
+    own_stagger_heard: Option<usize>,
+    own_bar_down: Option<usize>,
+    /// The frame the zone's word of the hit came in: a blow on the own body is shown then
+    /// (FEEL.md 3.5, review RA1 F2).
+    told_at: Option<usize>,
     /// What is wrong with the holds of its word (FEEL.md 3.6), when it had one.
     holds: Option<String>,
 }
@@ -475,6 +541,9 @@ fn other_case(o: &Other) -> Found {
         _ => Vec3::new(target_x, 0.0, 32.0),
     };
     let dt = rate.dt();
+    let reach = swing_of(&pack.abilities[index].ability, dt)
+        .expect("a blow")
+        .reach;
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
@@ -494,6 +563,10 @@ fn other_case(o: &Other) -> Found {
     let mut next = 1;
     let mut arrived = 0.0;
     let mut shown_tick = gm_net::client::Shown::default();
+    let (mut own_staggered, mut own_stagger_heard, mut own_bar_down) = (None, None, None);
+    // The frame the zone's word of the hit came in.
+    let mut told_at = None;
+    let mut taken = (0, 0.0);
     for frame in 0.. {
         let now = o.phase + frame as f32 * frame_dt;
         if now > end as f32 * dt + LATENCY + 0.5 {
@@ -506,10 +579,15 @@ fn other_case(o: &Other) -> Found {
             if listed(next, TARGET_ID) {
                 carried_target = target_of(next);
             }
-            let said = |c: &ClientState, told: &mut Told| told.push(word_of(c, id, struck, at));
+            let said = |c: &ClientState, told: &mut Told, taken| {
+                told.push(word_at(c, taken, now - frame_dt, id, struck, at))
+            };
             let word_now = o.hit.filter(|_| next == swing_at);
+            if word_now.is_some() {
+                told_at.get_or_insert(frame);
+            }
             if word_now.is_some_and(|h| h.before) {
-                said(&c, &mut told);
+                said(&c, &mut told, taken);
             }
             let others: Vec<EntityState> = std::iter::once(carried)
                 .chain(target.filter(|t| *t != Target::Own).map(|_| carried_target))
@@ -519,10 +597,24 @@ fn other_case(o: &Other) -> Found {
             } else {
                 100
             };
-            c.on_snapshot(&world, &snapshot(&c, base + next, Some(own), &others))
-                .expect("a snapshot");
+            let stagger_ticks = rate.ms_to_ticks(gm_core::matrix::STAGGER_MS);
+            let own_stance = if o.hit.is_some_and(|h| h.staggers && h.target == Target::Own)
+                && (swing_at..swing_at + stagger_ticks).contains(&next)
+            {
+                anim::STAGGER
+            } else {
+                anim::IDLE
+            };
+            c.on_snapshot(
+                &world,
+                &snapshot_as(&c, base + next, Some(own), own_stance, &others),
+            )
+            .expect("a snapshot");
+            if c.newest_tick != taken.0 {
+                taken = (c.newest_tick, now);
+            }
             if word_now.is_some_and(|h| !h.before) {
-                said(&c, &mut told);
+                said(&c, &mut told, taken);
             }
             arrived = next as f32 * dt + LATENCY;
             next += 1;
@@ -582,10 +674,10 @@ fn other_case(o: &Other) -> Found {
             );
         }
         let e = others.iter().find(|e| e.id == id).expect("in sight");
+        let striker_feet = e.pos + Vec3::Z * Hull::Player.mins().z;
         let acted = (e.acting as usize)
             .checked_sub(1)
             .and_then(|i| pack.abilities.get(i));
-        mark(&mut moments.slash, frame, effects.slashed > 0);
         let motion = Motion {
             clips: Some(&set),
             hold: BLADE,
@@ -607,7 +699,7 @@ fn other_case(o: &Other) -> Found {
         poses.resize(frame, None);
         poses.push(Some((pose, struck_pose, animator.state())));
         mark(&mut moments.clip, frame, past_strike(&pose));
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let anims = std::mem::take(&mut c.own_anims);
         let me = OwnNow {
             id: OWN_ID,
@@ -620,6 +712,9 @@ fn other_case(o: &Other) -> Found {
         scene.own(now, me, &anims, &[]);
         let heard: Vec<Cue> = scene.take(Vec3::ZERO).iter().map(|h| h.cue).collect();
         mark(&mut moments.cue, frame, heard.contains(&Cue::Swing));
+        mark(&mut own_stagger_heard, frame, heard.contains(&Cue::Stagger));
+        mark(&mut own_staggered, frame, own_anim_of(&c) == anim::STAGGER);
+        mark(&mut own_bar_down, frame, c.own_health < 100);
         effects.fighter(
             &Fighter {
                 key: OWN,
@@ -635,6 +730,11 @@ fn other_case(o: &Other) -> Found {
         );
         mesh.clear();
         effects.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
+        mark(
+            &mut moments.slash,
+            frame,
+            blade_drawn(&mesh, striker_feet, reach),
+        );
         effects.end();
         if o.hit.is_some() {
             shown.mark(frame, &effects, key, &heard, cue);
@@ -665,7 +765,13 @@ fn other_case(o: &Other) -> Found {
         TARGET_ID
     };
     let holds = o.hit.and_then(|_| {
-        let on = shown.spark;
+        // (A blow on the own body is shown as its word comes, F2; its striker is held at its
+        // drawn strike, the frame its slash is made: `Told::strikers`.)
+        let on = if struck_key == OWN {
+            moments.slash
+        } else {
+            shown.spark
+        };
         holds_wrong(&holds, &poses, on, (id, struck_key), unsampled, fps)
     });
     Found {
@@ -674,6 +780,10 @@ fn other_case(o: &Other) -> Found {
         unsampled,
         strike,
         counted: combo.0,
+        own_staggered,
+        own_stagger_heard,
+        own_bar_down,
+        told_at,
         holds,
     }
 }
@@ -697,6 +807,8 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let mut moments = Moments::default();
     let mut accumulator = phase * dt;
     let mut strike: Option<u32> = None;
+    // The blow's reach, once its script runs (the slash keeps it after).
+    let mut reach = 0.0;
     for frame in 0..(4.0 * fps) as usize {
         let now = frame as f32 * frame_dt;
         // `App::predict`: the frame's ticks, each with what it did.
@@ -723,20 +835,25 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
         effects.begin(frame_dt);
         let own_anim = own_anim_of(&c);
         let script = own_script_of(&c);
+        let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
+        let swing = script.and_then(|(ability, _)| swing_of(ability, dt));
+        reach = swing.map_or(reach, |s| s.reach);
         effects.fighter(
             &Fighter {
                 key: OWN,
-                feet: c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z,
+                feet,
                 chest: crate::fx::chest_of(false),
                 yaw: c.mover.yaw,
                 anim: own_anim,
-                swing: script.and_then(|(ability, _)| swing_of(ability, dt)),
+                swing,
                 side: Side::Own,
                 health: Some(100),
             },
             &mut mesh,
         );
-        mark(&mut moments.slash, frame, effects.slashed > 0);
+        mesh.clear();
+        effects.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
+        mark(&mut moments.slash, frame, blade_drawn(&mesh, feet, reach));
         effects.end();
         let motion = Motion {
             clips: Some(&set),
@@ -1358,6 +1475,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
     let mut active_from: Option<u32> = None;
     let mut next = 2;
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut shown_tick = gm_net::client::Shown::default();
     let at = Vec3::new(target_x, 0.0, 32.0);
     for frame in 0..(4.0 * fps) as usize {
@@ -1365,12 +1483,15 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
         // What the zone sent that has come by now, in its order.
         while next as f32 * dt + LATENCY <= now {
             if hit_tick == Some(next) {
-                told.push(word_of(&c, OWN_ID, TARGET_ID, at));
+                told.push(word_at(&c, taken, now - frame_dt, OWN_ID, TARGET_ID, at));
                 mark(&mut found.word, frame, true);
             }
             let body = target_of(next, hit_tick);
             c.on_snapshot(&world, &snapshot(&c, next, None, &[body]))
                 .expect("a snapshot");
+            if c.newest_tick != taken.0 {
+                taken = (c.newest_tick, now);
+            }
             arrived = next as f32 * dt + LATENCY;
             next += 1;
         }
@@ -1446,7 +1567,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
             let reacted = e.anim == anim::STAGGER || e.health == Some(100 - AMOUNT);
             mark(&mut found.reaction, frame, reacted);
         }
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let me = OwnNow {
             id: OWN_ID,
             pos: c.mover.mv.origin,
@@ -1497,6 +1618,9 @@ enum End {
     Unseen,
     /// In the air, its time up: nothing to hear.
     Air,
+    /// Gone from the zone's snapshots where `Unseen` is, because its way on left what the own
+    /// eye sees (review RA1, F3): no meeting, nothing to hear where it was last seen.
+    LeftSight,
 }
 
 /// What a case of the own bolt found: the last frame the bolt was drawn (its drawn flight
@@ -1561,7 +1685,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                 .expect("in its way");
             from.x + (far.x - from.x) * t
         }
-        End::Unseen => 500.0,
+        End::Unseen | End::LeftSight => 500.0,
         End::Air => f32::INFINITY,
     };
     let others = |bolt: Option<EntityState>| -> Vec<EntityState> {
@@ -1589,6 +1713,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
     let mut gone = false;
     let mut next = 2;
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut shown_tick = gm_net::client::Shown::default();
     let fired_at = 0.3;
     let mut fired = false;
@@ -1625,7 +1750,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                 let x = |k: u32| from.x + SPEED * (k as f32 - view) * dt;
                 if next > spawned && x(next) >= stop_x && x(next - 1) < stop_x {
                     let at = Vec3::new(stop_x, from.y, from.z);
-                    told.push(word_of(&c, OWN_ID, TARGET_ID, at));
+                    told.push(word_at(&c, taken, now - frame_dt, OWN_ID, TARGET_ID, at));
                     mark(&mut found.word, frame, true);
                 }
             }
@@ -1643,6 +1768,9 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                 s.removed = vec![500];
             }
             c.on_snapshot(&world, &s.encode(None)).expect("a snapshot");
+            if c.newest_tick != taken.0 {
+                taken = (c.newest_tick, now);
+            }
             arrived = next as f32 * dt + LATENCY;
             next += 1;
         }
@@ -1660,7 +1788,10 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         let seen = c.others_at(at);
         // `App::own_bolts`, then `App::told`.
         if effects.flying() {
-            heard_own_bolts(&c, &mut effects, dt);
+            // (A box world has no PVS: everything is in sight, but where the case says the
+            // bolt left it.)
+            let in_sight = |p: Vec3| end != End::LeftSight || p.x < 500.0;
+            heard_own_bolts(&c, &mut effects, dt, &in_sight);
             let bodies: Vec<_> = rpg_bodies_of(&c, 1)
                 .iter()
                 .map(|b| (b.id, b.capsule()))
@@ -1684,7 +1815,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         );
         mark(&mut found.counted, frame, combo.0 > 0);
         // `App::hear`.
-        read_tracks(&mut scene, c.tracks(), t, &hits_world);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &hits_world);
         let mut actions = Vec::new();
         if !fired && now >= fired_at {
             fired = true;
@@ -1815,6 +1946,66 @@ fn every_other_case_from(base: u32, hit: Option<Hit>, mut each: impl FnMut(Strin
                 }
             }
         }
+    }
+}
+
+/// Review RA1, finding F5 (its test, here through the effects' own calls): FEEL.md 3.2 has
+/// the slash made "on the first frame whose tick has reached" the strike, the frame its sound
+/// starts in, and that frame draws the blade, at chest height; before 2026-12-24 (AP6a) a
+/// slash was made at age 0 and swept by its age, so its first frame drew nothing of it and
+/// its blade came a frame on.
+#[test]
+fn ra1_the_slash_is_drawn_in_the_frame_it_is_made_in() {
+    let swing = crate::fx::Swing {
+        reach: 72.0,
+        arc_deg: 90.0,
+        windup: 0.09,
+        active: 0.045,
+    };
+    let body = |anim: u8| Fighter {
+        key: 7,
+        feet: Vec3::new(100.0, 50.0, 0.0),
+        chest: 30.0,
+        yaw: 90.0,
+        anim,
+        swing: Some(swing),
+        side: Side::Foe,
+        health: None,
+    };
+    let frame = |fx: &mut Effects, f: &Fighter, dt: f32| {
+        let mut mesh = FxMesh::default();
+        fx.begin(dt);
+        fx.fighter(f, &mut mesh);
+        mesh.clear();
+        fx.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
+        fx.end();
+        mesh
+    };
+    for dt in [1.0 / 30.0, 1.0 / 60.0, 1.0 / 144.0] {
+        let mut fx = Effects::default();
+        frame(&mut fx, &body(anim::WINDUP), dt);
+        let made = fx.slashed;
+        let first = frame(&mut fx, &body(anim::SWING), dt);
+        assert_eq!(
+            fx.slashed,
+            made + 1,
+            "the slash is made in the swing's first frame"
+        );
+        let second = frame(&mut fx, &body(anim::SWING), dt);
+        let feet = body(anim::SWING).feet;
+        let at_chest = |m: &FxMesh| m.verts.iter().filter(|v| v.pos[2] > 20.0).count();
+        println!(
+            "at {:.0} fps: vertices at chest height in the frame the slash is made in: {}, in \
+             the next: {}",
+            1.0 / dt,
+            at_chest(&first),
+            at_chest(&second)
+        );
+        assert!(at_chest(&second) > 0, "the blade is drawn a frame on");
+        assert!(
+            blade_drawn(&first, feet, swing.reach),
+            "the blade is drawn in the frame its slash is made and heard in"
+        );
     }
 }
 
@@ -2362,9 +2553,22 @@ fn a_hit_is_shown_on_the_drawn_strike_once() {
         let mut wrong = Vec::new();
         let mut counted = 0;
         for before in [true, false] {
-            every_other_case(Some(Hit { target, before }), |which, found| {
+            let hit = Hit {
+                target,
+                before,
+                staggers: false,
+            };
+            every_other_case(Some(hit), |which, found| {
                 counted += 1;
-                let why = found.shown.wrong(target, found.moments.reached);
+                // A blow on the own body is shown as its word comes, with the stagger, the
+                // bar and the knock-back the same snapshot brings (FEEL.md 3.5, RA1 F2);
+                // another body's on its striker's drawn strike.
+                let on = if target == Target::Own {
+                    found.told_at
+                } else {
+                    found.moments.reached
+                };
+                let why = found.shown.wrong(target, on);
                 // (Another's blow is no link of the own hand's chain: MODES.md 4.6.)
                 let combo = (found.counted != 0)
                     .then(|| format!("the combo counter counted {}", found.counted));
@@ -2461,7 +2665,7 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
     // How many frames (and milliseconds) the word of the hit came before the drawn bolt ended
     // on the body: what the combo counter was early by when it counted on the word's coming.
     let mut early: Vec<(i64, f32)> = Vec::new();
-    for end in [End::Wall, End::Body, End::Unseen, End::Air] {
+    for end in [End::Wall, End::Body, End::Unseen, End::Air, End::LeftSight] {
         for rate in [TickRate::COMBAT, TickRate::TOWN] {
             let hz = rate.hz();
             for fps in FPS {
@@ -2469,7 +2673,7 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
                     let found = own_bolt_case(rate, fps, p as f32 / PHASES as f32, end);
                     counted += 1;
                     let fine = match end {
-                        End::Air => found.impacts == 0 && found.combo == 0,
+                        End::Air | End::LeftSight => found.impacts == 0 && found.combo == 0,
                         End::Body => {
                             found.impacts == 1
                                 && found.impact == found.ended
@@ -2637,6 +2841,7 @@ fn ra2_pulse_scene(
     let (mut blows, mut pulses) = (Ra2Words::default(), Ra2Words::default());
     let (mut next_zone, mut next_frame) = (dt, 0.5 * frame_dt);
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut pressed = false;
     let mut tick = 0u32;
     let mut accumulator = 0.0;
@@ -2750,12 +2955,15 @@ fn ra2_pulse_scene(
                 if let Some(bytes) = snapshot {
                     c.on_snapshot(&world, &bytes).expect("a snapshot");
                     arrived = at;
+                    if c.newest_tick != taken.0 {
+                        taken = (c.newest_tick, now);
+                    }
                 }
                 let Some((word, kind)) = word else { continue };
-                // `App::on_hit`: stamped as it comes, and, about the own body, felt as it
-                // comes (`App::own_struck`).
+                // `App::on_hit`: stamped as it comes, with the zone's tick as reckoned
+                // (`stamp_at`), and, about the own body, felt as it comes (`App::own_struck`).
                 let w = Word {
-                    stamp: c.newest_tick,
+                    stamp: stamp_at(&c, taken, now - frame_dt),
                     ..word
                 };
                 let count = if kind == HitKind::Dot {
@@ -3107,6 +3315,7 @@ fn a_zone_days_old_strikes_in_one_frame() {
         let hit = Hit {
             target: Target::Known,
             before: true,
+            staggers: false,
         };
         every_other_case_from(base, Some(hit), |which, found| {
             counted += 1;
@@ -3293,6 +3502,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
     let mut carried_target = target_of(1);
     let mut sent = 1;
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut last_at = f64::NEG_INFINITY;
     let mut was = anim::IDLE;
     for frame in 0.. {
@@ -3306,7 +3516,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
             }
             comes.next();
             match what {
-                Comes::Word => told.push(word_of(&c, id, TARGET_ID, at)),
+                Comes::Word => told.push(word_at(&c, taken, now - frame_dt, id, TARGET_ID, at)),
                 Comes::Snapshot(k) => {
                     // The zone's records up to this tick, in the zone's order.
                     while sent <= k {
@@ -3328,6 +3538,9 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
                     };
                     c.on_snapshot(&world, &snapshot(&c, k, Some(100), &[body, hurt]))
                         .expect("a snapshot");
+                    if c.newest_tick != taken.0 {
+                        taken = (c.newest_tick, now);
+                    }
                     arrived = when;
                 }
             }
@@ -3397,7 +3610,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
         let pose =
             animator.advance_motion(e.anim, false, frame_dt, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
         mark(&mut found.clip, frame, past_strike(&pose));
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let anims = std::mem::take(&mut c.own_anims);
         let me = OwnNow {
             id: OWN_ID,
@@ -3496,6 +3709,7 @@ fn weather_wrong(w: &Weather, never_early: bool) -> usize {
                             let hit = Some(Hit {
                                 target: Target::Known,
                                 before: true,
+                                staggers: false,
                             });
                             let o = Other {
                                 rate,
@@ -3777,4 +3991,255 @@ fn the_own_blow_stopped_before_its_strike_never_struck() {
         &more,
     );
     assert!(wrong.is_empty(), "{} of {counted} cases wrong", wrong.len());
+}
+/// RA1 (review, finding F2): a blow of another body that lands on the own body and
+/// staggers it, as `a_hit_is_shown_on_the_drawn_strike_once` has it, with the zone's word on
+/// the own body's stance and health in the same snapshots. The word's forms (the spark, the
+/// number lost, the red edge, the `hurt`) fall on the striker's drawn strike (FEEL.md 3.5);
+/// the own body is drawn staggered, its `stagger` is heard and its health bar is down as
+/// the snapshot comes, a render delay before. One blow, two moments.
+#[test]
+fn ra1_a_blow_on_the_own_body_is_one_moment() {
+    let mut apart = 0;
+    let mut counted = 0;
+    let mut spans: std::collections::BTreeMap<(u32, &str), (f32, f32)> = Default::default();
+    let hit = Hit {
+        target: Target::Own,
+        before: true,
+        staggers: true,
+    };
+    every_other_case(Some(hit), |which, found| {
+        counted += 1;
+        let fps: f32 = FPS
+            .into_iter()
+            .find(|f| which.contains(&format!("{f} fps")))
+            .expect("a frame rate");
+        let hz = if which.starts_with("64") { 64 } else { 20 };
+        let band = BANDS
+            .into_iter()
+            .map(|b| b.0)
+            .find(|b| which.contains(&format!("{b} band")))
+            .expect("a band");
+        let (Some(stagger), Some(heard), Some(bar), Some(hurt), Some(edge)) = (
+            found.own_staggered,
+            found.own_stagger_heard,
+            found.own_bar_down,
+            found.shown.sound,
+            found.shown.edge,
+        ) else {
+            panic!("{which}: something never came: {:?}", found.shown);
+        };
+        assert_eq!(
+            (stagger, bar),
+            (heard, heard),
+            "{which}: the own body's own moment"
+        );
+        assert_eq!(hurt, edge, "{which}: the word's moment");
+        let ms = (hurt as f32 - heard as f32) * 1000.0 / fps;
+        let span = spans
+            .entry((hz, band))
+            .or_insert((f32::INFINITY, f32::NEG_INFINITY));
+        *span = (span.0.min(ms), span.1.max(ms));
+        apart += (hurt != heard) as usize;
+    });
+    for ((hz, band), (lo, hi)) in &spans {
+        println!(
+            "a blow on the own body, {hz} Hz, striker in the {band} band: staggered, its \
+             stagger heard and its health bar down {lo:.1} to {hi:.1} ms before the spark, \
+             the number, the red edge and the hurt"
+        );
+    }
+    assert_eq!(
+        apart, 0,
+        "{apart} of {counted} blows on the own body shown at two moments"
+    );
+}
+
+/// RA1 (review, finding F6): the own blow pressed as a dash (a guard, a parry) ends. The
+/// zone's word on the own body's stance is a round trip old, and `own_anim_of` draws that
+/// word over the predicted script while it says `DASH` (`GUARD`, `PARRY`); the strike's
+/// sound goes by the prediction alone (`Scene::predicted`). The primary is pressed at
+/// local tick `WINDUP_AT`; every local tick the snapshot that acknowledges the tick `rtt`
+/// ticks before comes, saying what the zone's body did on that tick: `said` (the dash; a
+/// reload or an item's use, since review RA3's edge of F6) until the press, then the
+/// blow's own stances.
+fn own_after_dash_case(
+    rate: TickRate,
+    fps: f32,
+    phase: f32,
+    rtt: u32,
+    said: u8,
+) -> (Moments, u32, u32) {
+    let world = BoxWorld::floor();
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[]))
+        .expect("a snapshot");
+    let dt = rate.dt();
+    let frame_dt = 1.0 / fps;
+    let set = made_up_set();
+    let mut animator = Animator::new(anim::IDLE);
+    let mut effects = Effects::default();
+    let mut scene = heard_scene(dt);
+    let mut mesh = FxMesh::default();
+    let mut moments = Moments::default();
+    let mut accumulator = phase * dt;
+    let mut strike: Option<u32> = None;
+    // The tick the blow's script began on, and its ability.
+    let mut began: Option<(u32, u8)> = None;
+    let mut cues = 0;
+    let mut zone_tick = 1;
+    for frame in 0..(4.0 * fps) as usize {
+        let now = frame as f32 * frame_dt;
+        accumulator += frame_dt.min(0.25);
+        let mut steps = 0;
+        let mut actions: Vec<(u32, Action)> = Vec::new();
+        while accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
+            let tick = c.tick + 1;
+            let held = (WINDUP_AT..WINDUP_AT + 6).contains(&tick);
+            let input = Input {
+                buttons: if held { buttons::PRIMARY } else { 0 },
+                ..Input::default()
+            };
+            c.local_tick(&world, input);
+            actions.extend(c.actions.iter().map(|a| (c.tick, *a)));
+            for a in &c.actions {
+                if let Action::Swing {
+                    ability,
+                    active_from,
+                    ..
+                } = a
+                {
+                    strike = strike.or(Some(*active_from));
+                    began = began.or(Some((c.tick, *ability)));
+                }
+            }
+            // The zone's word on the tick it has run by now: a round trip old.
+            let acked = c.tick.saturating_sub(rtt);
+            let script = began.and_then(|(at, ability)| {
+                let elapsed = acked.checked_sub(at)?;
+                let ab = &c.sheet.kit.abilities[ability as usize];
+                let (to_swing, active, _) = blow_ticks(ab);
+                // (To the end of its swing: the test asks nothing of what comes after.)
+                (elapsed < to_swing + active).then(|| gm_core::sim::script_anim(ab, elapsed))
+            });
+            let over = began.is_some_and(|(at, _)| acked >= at) && script.is_none();
+            if acked >= 1 && !over {
+                zone_tick += 1;
+                let mut s = Snapshot::new(zone_tick);
+                s.last_input_tick = acked;
+                // (The zone's body has paid for the blow from the tick it began on.)
+                let paid = script.is_some();
+                s.own = OwnState {
+                    stamina: if paid {
+                        c.mover.stamina
+                    } else {
+                        c.sheet.derived.stamina
+                    } as u16,
+                    focus: c.sheet.derived.focus as u16,
+                    ..OwnState::default()
+                };
+                let mut own = EntityState {
+                    health: Some(100),
+                    ..record(OWN_ID, 1, 0.0, script.unwrap_or(said), 0)
+                };
+                if script.is_some() {
+                    own.flags |= flags::SCRIPT;
+                }
+                s.entities = vec![own];
+                s.normalize(None);
+                c.on_snapshot(&world, &s.encode(None)).expect("a snapshot");
+            }
+            accumulator -= dt;
+            steps += 1;
+        }
+        effects.begin(frame_dt);
+        let own_anim = own_anim_of(&c);
+        let script = own_script_of(&c);
+        effects.fighter(
+            &Fighter {
+                key: OWN,
+                feet: c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z,
+                chest: crate::fx::chest_of(false),
+                yaw: c.mover.yaw,
+                anim: own_anim,
+                swing: script.and_then(|(ability, _)| swing_of(ability, dt)),
+                side: Side::Own,
+                health: Some(100),
+            },
+            &mut mesh,
+        );
+        mark(&mut moments.slash, frame, effects.slashed > 0);
+        effects.end();
+        let me = OwnNow {
+            id: OWN_ID,
+            pos: c.mover.mv.origin,
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        let anims = std::mem::take(&mut c.own_anims);
+        scene.own(now, me, &anims, &actions);
+        scene.predicted(c.tick, c.mover.script.map(|s| s.ability));
+        let heard = scene.take(Vec3::ZERO);
+        let swings = heard.iter().filter(|h| h.cue == Cue::Swing).count() as u32;
+        mark(&mut moments.cue, frame, swings > 0);
+        cues += swings;
+        let reached = strike.is_some_and(|s| gm_core::sim::tick_delta(c.tick, s) >= 0);
+        mark(&mut moments.reached, frame, reached);
+        let _ = (&set, &mut animator);
+    }
+    assert!(strike.is_some(), "the press swung");
+    (moments, effects.slashed, cues)
+}
+
+#[test]
+fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
+    let mut wrong = 0;
+    let mut counted = 0;
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        let hz = rate.hz();
+        let dt = rate.dt();
+        let pack = test_content::pack(rate);
+        let index = pack.find("sword").expect("in the pack") as usize;
+        let (windup, _, _) = blow_ticks(&pack.abilities[index].ability);
+        for (rtt_ms, said) in [40.0_f32, 80.0, 120.0, 160.0, 200.0, 250.0]
+            .into_iter()
+            .flat_map(|r| [anim::DASH, anim::RELOAD, anim::USE].map(|s| (r, s)))
+        {
+            let rtt = (rtt_ms / 1000.0 / dt).round().max(1.0) as u32;
+            let (mut cases, mut late, mut never, mut worst) = (0, 0, 0, 0.0_f32);
+            for fps in FPS {
+                for p in 0..PHASES {
+                    let (m, slashes, cues) =
+                        own_after_dash_case(rate, fps, p as f32 / PHASES as f32, rtt, said);
+                    cases += 1;
+                    assert_eq!(cues, 1, "the strike is heard once");
+                    assert_eq!(m.cue, m.reached, "on the frame its tick is reached");
+                    match (m.slash, m.cue) {
+                        (Some(s), Some(c)) if s == c && slashes == 1 => {}
+                        (Some(s), Some(c)) => {
+                            late += 1;
+                            worst = worst.max((s as f32 - c as f32) * 1000.0 / fps);
+                        }
+                        _ => never += 1,
+                    }
+                }
+            }
+            println!(
+                "{hz} Hz, the sword (wind-up {windup} ticks, {:.0} ms) after stance {said}, a \
+                 round trip of {rtt} ticks ({:.0} ms): of {cases} blows heard at their strike, \
+                 the slash a frame or more after its sound in {late} (up to {worst:.0} ms), \
+                 never made in {never}",
+                windup as f32 * dt * 1000.0,
+                rtt as f32 * dt * 1000.0
+            );
+            counted += cases;
+            wrong += late + never;
+        }
+    }
+    assert_eq!(
+        wrong, 0,
+        "{wrong} of {counted} own blows heard without their slash on the frame"
+    );
 }

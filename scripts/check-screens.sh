@@ -12,7 +12,8 @@
 #                                        a settings file that names only the hub. By UI script:
 #                                        a new account, a new character, into the town, a line
 #                                        heard from a bot and one said to it, the menu and its
-#                                        pages, to the arena and back and there again, Leave,
+#                                        pages, a bow taken off the Yard's rack, a dummy shot
+#                                        with it and the bow put back, to the arena and back and there again, Leave,
 #                                        and rounds of Play and Leave. Then by real input
 #                                        (xdotool): the remembered email, the password pasted
 #                                        from the clipboard, Enter, a click on Play, Escape, a
@@ -31,6 +32,8 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -103,7 +106,7 @@ show() { echo "--- the end of $(basename "$1"):"; plain "$1" 2>/dev/null | tail 
 started() { # pid, name, log
   if ! kill -0 "$1" 2>/dev/null; then show "$3"; echo "FAIL: $2 did not start"; exit 1; fi
 }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 6 # the hub, the town and the arena, each with its page
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
   --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
@@ -221,7 +224,7 @@ wait screen menu
 click #menu.keys
 wait screen keys
 expect "Control style: Action"
-expect "First skill, held"
+expect "Body skill"
 expect "Say something"
 click #keys.close
 wait screen menu
@@ -233,6 +236,32 @@ key Down
 expect #journey.way says "Opens after Arrival."
 key Escape
 wait screen game
+go to gm_rack 70
+expect #notice.prompt says "Try a weapon"
+key E
+wait screen rack
+click #rack.thing.musket
+expect #rack.take off
+click #rack.thing.bow
+click #rack.take
+wait screen game
+expect "What you try stays here."
+expect #hud.mark says "Practice"
+go to "Training Dummy" 220
+look at "Training Dummy"
+hold Mouse1 0.5
+expect #hud.target says "Training Dummy"
+go to gm_rack 70
+key E
+wait screen rack
+click #rack.back
+wait screen game
+expect "The Bow is back on the rack."
+expect #hud.mark says "Unbound"
+# The dummy's fight ends five seconds after the last blow, and the town lets nobody back into a
+# fight he left (docs/BUILDING.md): a quick machine is in the arena and back before that.
+sleep 8
+say off the rack
 key Escape
 wait screen menu
 click #menu.settings
@@ -284,7 +313,9 @@ EOF
     for _ in $(seq 1 "$ROUNDS"); do
       printf 'click #roster.play\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.leave\nwait screen characters\n'
     done
-    printf 'say rounds end\nexpect "Last seen in the Arena."\nsleep 1\nquit\n'
+    # (Three seconds for this script to read the client's memory and threads: on a loaded
+    # machine one second was over before the second reading.)
+    printf 'say rounds end\nexpect "Last seen in the Arena."\nsleep 3\nquit\n'
   } > "$tmp/cold.ui"
   crier Crier 90 "$tmp/crier.log"
   local t0 pid t_town t_r0 t_r1
@@ -301,7 +332,7 @@ EOF
   t_r1="$(stamp "$tmp/cold.log" "ui-script: rounds end" $pid)" || t_r1=""
   rss1="$(of $pid VmRSS)"; threads1="$(of $pid Threads)"
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/cold.log"; then
-    ok "a cold start by script: account, character, town, chat, menu, arena, town, arena, Leave, $ROUNDS rounds of Play and Leave"
+    ok "a cold start by script: account, character, town, chat, menu, a bow off the rack and back, arena, town, arena, Leave, $ROUNDS rounds of Play and Leave"
   else
     show "$tmp/cold.log"
     fail "the cold start by script did not reach its end"
@@ -403,15 +434,16 @@ EOF
     fail "the run by real input did not reach its end"
   fi
 
-  # 5. No hub named anywhere: the client says so, and the offline walk is one click away.
+  # 5. No hub named anywhere: the client says so, and the offline walk is one click away,
+  #    says what it is and has its way back.
   if [[ -e "$ROOT/client.toml" ]]; then
     echo "note: this build ships a client.toml (a hub of its own): the screen for no hub was not run"
   else
     : > "$tmp/nohub.toml"
-    printf 'wait screen title\nexpect "No game server"\nclick #title.walk_around_offline\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.quit\nsleep 30\n' > "$tmp/nohub.ui"
+    printf 'wait screen title\nexpect "No game server"\nclick #title.walk_around_offline\nwait screen game\nexpect #notice.teach says "You are offline"\nkey Escape\nwait screen menu\nclick #menu.title\nwait screen title\nclick #title.walk_around_offline\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.quit\nsleep 30\n' > "$tmp/nohub.ui"
     if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "$ROOT/target/release/gm-client" --software \
          --settings "$tmp/nohub.toml" --ui-script "$tmp/nohub.ui") > "$tmp/nohub.log" 2>&1; then
-      ok "with no hub named: the screen that says so, the offline walk, the menu, Quit"
+      ok "with no hub named: the screen that says so, the offline walk with its sentence, the menu, back to the title, Quit"
     else
       show "$tmp/nohub.log"; fail "the client with no hub named did not end well"
     fi
@@ -424,7 +456,7 @@ browser() {
     || { tail -30 target/web-build.log; fail "the web build"; return; }
   # The page as it was built, served from a directory of this run's own with this run's
   # config.json: the build's directory is left as it is.
-  local http=$((20000 + RANDOM % 20000)) hub_url hub_hash
+  local http hub_url hub_hash; draw_ports http
   mkdir -p "$tmp/web"; rm -f "$tmp/web"/*
   ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "$tmp/web/config.json"
   hub_url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$tmp/hub-web.json")"

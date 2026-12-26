@@ -17,7 +17,7 @@ use gm_net::snapshot::{EntityState, SpawnInfo, flags};
 use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
 
-use super::cues::{OwnNow, Struck};
+use super::cues::{Blow, OwnNow, Struck};
 use super::synth::Cue;
 use super::{Listener, Sound};
 
@@ -217,14 +217,81 @@ fn tracks() -> BTreeMap<u32, Track> {
 /// knows (the bundle's, for the test pack and its kit, as `App::on_content` and `App::hear`
 /// give them).
 pub(crate) fn fight(sets: impl FnOnce(&mut Sound)) -> (Vec<u8>, String) {
-    let dir = std::env::temp_dir().join(format!("gm-fight-{}", std::process::id()));
+    fight_with(sets, false)
+}
+
+/// The ids of what a Sorceress beside the fight is and makes (`her_tracks`): she, the body
+/// her Flame Burst catches, her Firebolt, her cone's area.
+const HERS: [u32; 4] = [7, 8, 47, 57];
+
+/// A Sorceress beside the fight whose rows name sets of their own (review RA3, the
+/// architect's answer 6): a Firebolt into the fight's struck body, a Flame Burst catching a
+/// body of hers, far from the fight's bodies.
+fn her_tracks(t: &mut BTreeMap<u32, Track>) {
+    let (firebolt, flame) = (id("firebolt"), id("flame_burst"));
+    let mut put = |tick: u32, e: EntityState| {
+        let track = t.entry(e.id).or_insert_with(|| Track {
+            samples: VecDeque::new(),
+            seen: tick,
+            removed_at: None,
+        });
+        track.samples.push_back((tick, e));
+        track.seen = tick;
+    };
+    let her = Vec3::new(-300.0, 500.0, 24.0);
+    for k in 0..=420u32 {
+        let (stance, acting) = match k {
+            30..=42 => (anim::CAST, firebolt),
+            260..=272 => (anim::CAST, flame),
+            _ => (anim::IDLE, 0),
+        };
+        put(k, body(7, her, stance, acting, true));
+        put(
+            k,
+            body(8, Vec3::new(-300.0, 700.0, 24.0), anim::IDLE, 0, true),
+        );
+    }
+    // Her Firebolt to the fight's struck body, gone beside it.
+    let to = Vec3::new(500.0, 0.0, 40.0);
+    let from = her + Vec3::Z * 16.0;
+    let dir = (to - from).normalize();
+    for k in 43..=60u32 {
+        let flown = 30.0 + (k - 43) as f32 * 52.0;
+        put(
+            k,
+            bolt(
+                47,
+                7,
+                0,
+                from + dir * flown.min((to - from).length() - 20.0),
+                dir,
+            ),
+        );
+    }
+    put(273, area(57, 7, 0, Vec3::new(-300.0, 680.0, 0.0), true));
+    t.get_mut(&47).expect("her bolt").removed_at = Some(61);
+    t.get_mut(&57).expect("her area").removed_at = Some(300);
+}
+
+/// The fight heard, with `beside`: and a Sorceress beside it (`her_tracks`), with the zone's
+/// words of her: her Firebolt's hit and her Burn's pulses on the fight's struck body (her sets
+/// play nothing for them), one of them two ticks before the sword's hit on it there (review
+/// RA3, M1), and her cone's catch.
+fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) {
+    // (A folder of each run's own: the tests run at once in one process.)
+    static RUNS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("gm-fight-{}-{run}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (wav, trace) = (dir.join("fight.wav"), dir.join("fight.tsv"));
     let mut sound = Sound::new(70, true, Some(wav.clone()));
     sound.trace_into(&trace).unwrap();
     sound.set_rate(1.0 / HZ);
     sets(&mut sound);
-    let tracks = tracks();
+    let mut tracks = tracks();
+    if beside {
+        her_tracks(&mut tracks);
+    }
     let wall = |from: Vec3, to: Vec3| from.x < 900.0 && to.x >= 900.0;
     let listener = Listener {
         pos: Vec3::new(0.0, 0.0, 46.0),
@@ -267,19 +334,49 @@ pub(crate) fn fight(sets: impl FnOnce(&mut Sound)) -> (Vec<u8>, String) {
                 by: 2,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick: 300,
+                blow: Blow::HIT,
             }),
             402 => sound.struck(Struck::Body {
                 id: 4,
                 by: 2,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick: 302,
+                blow: Blow::HIT,
             }),
-            430 => sound.struck(Struck::Own { tick: 330 }),
+            430 => sound.struck(Struck::Own {
+                tick: 330,
+                by: 2,
+                blow: Blow::HIT,
+            }),
             440 => sound.struck(Struck::Parried),
             _ => {}
         }
+        // Her words, as the zone tells them, shown when they are due.
+        if beside {
+            let on_four = |tick: u32| Struck::Body {
+                id: 4,
+                by: 7,
+                at: Vec3::new(500.0, 0.0, 32.0),
+                tick,
+                blow: Blow::HIT,
+            };
+            match frame {
+                70 => sound.struck(on_four(59)),
+                262 => sound.struck(Struck::Body {
+                    id: 8,
+                    by: 7,
+                    at: Vec3::new(-300.0, 700.0, 32.0),
+                    tick: 272,
+                    blow: Blow::HIT,
+                }),
+                398 => sound.struck(on_four(298)),
+                460 => sound.struck(on_four(362)),
+                _ => {}
+            }
+        }
         // `App::hear`.
-        sound.feed(&tracks, t, &wall);
+        // (The newest snapshot's tick: the render delay on.)
+        sound.feed(&tracks, (t, t + DELAY as u32), &wall);
         let mut actions: Vec<(u32, Action)> = Vec::new();
         let mut anims: Vec<(u32, u8)> = Vec::new();
         match frame {
@@ -359,11 +456,83 @@ fn keep(wav: &[u8], trace: &str) {
     }
 }
 
-/// The sets a client with the committed bundle knows, for the test pack and its kit.
+/// The sets a client with the committed bundle knows, for the test pack and its kit, with
+/// no row naming a set of its own: every ability by the verbs' sets (since AP6a the first
+/// kit's rows name theirs; the fight is the proof that a row without one sounds as before).
 fn shipped(sound: &mut Sound) {
     let pack = test_content::pack(TickRate::COMBAT);
-    sound.scene.book = super::sets::Book::shipped(Some(&pack));
+    let unnamed = super::sets::Book::unnamed();
+    sound.scene.book = super::sets::Book::new(Some(&unnamed), Some(&pack));
     sound.kit(&test_content::phase2_sheet(TickRate::COMBAT).kit);
+}
+
+/// Review RA3, the architect's answer 6: every row without a set sounds as before beside rows
+/// with sets. The fight heard by the verbs' sets alone (every row stripped, as its pin is
+/// heard) against the same fight with the bundle's sets, a Sorceress beside it (her rows name
+/// theirs; every other row stripped) whose words fall on the fight's struck body, one two ticks
+/// before the sword's hit on it, and whose cone catches a body: the voices of the fight's rows
+/// without a set start on the same frames, by the same rules, as the same patches at the same
+/// gains. (Not their pitch: a spread cue's step is by how many cues started before it.) The
+/// fight's caster acts her rows (her Firebolt, her Fireball, her Parry) and is left out.
+#[test]
+fn every_row_without_a_set_sounds_as_before_beside_rows_with_sets() {
+    let her_rows = [
+        "firebolt",
+        "flame_burst",
+        "parry",
+        "haste",
+        "fireball",
+        "seal_of_silence",
+        "fire_blow",
+        "staff",
+        "kick",
+    ];
+    let with_hers = |sound: &mut Sound| {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut m = super::sets::Book::unnamed();
+        for a in &mut m.abilities {
+            if her_rows.contains(&a.key.as_str()) {
+                a.sound = Some(a.key.clone());
+            }
+        }
+        sound.scene.book = super::sets::Book::new(Some(&m), Some(&pack));
+        sound.kit(&test_content::phase2_sheet(TickRate::COMBAT).kit);
+    };
+    let (_, base) = fight(shipped);
+    let (_, beside) = fight_with(with_hers, true);
+    // The fight's caster and her things (bolts 40, 41; areas 50, 51), and the Sorceress's.
+    let left_out = [3, 40, 41, 50, 51]
+        .iter()
+        .chain(&HERS)
+        .copied()
+        .collect::<Vec<u32>>();
+    let theirs = |trace: &str| -> Vec<(String, String, String, String, String)> {
+        trace
+            .lines()
+            .skip(1)
+            .map(|l| l.split('\t').map(str::to_string).collect::<Vec<_>>())
+            .filter(|f| f[4] != "stop" && !left_out.iter().any(|id| f[10] == id.to_string()))
+            .map(|f| {
+                (
+                    f[0].clone(),
+                    f[4].clone(),
+                    f[5].clone(),
+                    f[7].clone(),
+                    f[8].clone(),
+                )
+            })
+            .collect()
+    };
+    let (a, b) = (theirs(&base), theirs(&beside));
+    assert!(a.len() > 20, "{} voices of rows without a set", a.len());
+    assert_eq!(
+        a, b,
+        "the fight's rows without a set, alone and beside hers"
+    );
+    assert!(
+        beside.lines().any(|l| l.contains("fire_release")),
+        "her rows were heard"
+    );
 }
 
 /// FEEL.md 9 (AP5): the fight sounds as it did on 72e8c9b1, before the sound sets, to the
@@ -372,6 +541,77 @@ fn shipped(sound: &mut Sound) {
 /// in 16 bits, SOUND.md 2. The file was 0xf1bccacd0551a88c; 51,295 of its 441,000 samples
 /// moved, each by one step of its own 16 bits, 77.3 dB under the fight's RMS; the trace is
 /// the same, voice for voice.)
+/// Review RA3's edge of RA1's M3: the gate's "bolts and areas heard let go" (`let_go` in the
+/// report) is a bolt or an area made or let go, by the rules that make them: a dash's
+/// `release` is in `b_release`, not in it. Another body dashes; then a bolt of its flies.
+#[test]
+fn a_dash_is_no_bolt_let_go() {
+    let heard = |bolt_too: bool| {
+        static RUNS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("gm-let-go-{}-{run}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // (Dumped, never played: no device is opened.)
+        let mut sound = Sound::new(70, true, Some(dir.join("let-go.wav")));
+        sound.set_rate(1.0 / HZ);
+        shipped(&mut sound);
+        let mut t: BTreeMap<u32, Track> = BTreeMap::new();
+        let mut put = |tick: u32, e: EntityState| {
+            let track = t.entry(e.id).or_insert_with(|| Track {
+                samples: VecDeque::new(),
+                seen: tick,
+                removed_at: None,
+            });
+            track.samples.push_back((tick, e));
+            track.seen = tick;
+        };
+        for k in 0..=60u32 {
+            let stance = if (20..26).contains(&k) {
+                anim::DASH
+            } else {
+                anim::IDLE
+            };
+            put(k, body(3, Vec3::new(200.0, 0.0, 24.0), stance, 0, true));
+            if bolt_too && k >= 40 {
+                let at = Vec3::new(240.0 + 20.0 * (k - 40) as f32, 0.0, 40.0);
+                put(k, bolt(40, 3, 0, at, Vec3::X));
+            }
+        }
+        let listener = Listener {
+            pos: Vec3::new(0.0, 0.0, 46.0),
+            yaw: 0.0,
+        };
+        let world = |_: Vec3, _: Vec3| false;
+        for frame in 0..80u64 {
+            let now = frame as f32 / FPS;
+            sound.frame_begins(frame, now as f64);
+            let tick = (now * HZ) as u32;
+            sound.feed(&t, (tick, tick), &world);
+            sound.end_frame(1.0 / FPS, listener);
+        }
+        let report = sound.report();
+        sound.finish().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let field = |name: &str| -> u32 {
+            report
+                .split(' ')
+                .find_map(|f| f.strip_prefix(name)?.strip_prefix('=')?.parse().ok())
+                .unwrap_or_else(|| panic!("{name} in {report}"))
+        };
+        (field("b_release"), field("let_go"))
+    };
+    assert_eq!(
+        heard(false),
+        (1, 0),
+        "a dash alone: a release, nothing let go"
+    );
+    let (released, let_go) = heard(true);
+    assert!(
+        released == 2 && let_go == 1,
+        "a dash and a bolt: {released} released, {let_go} let go"
+    );
+}
+
 #[test]
 fn the_scripted_fight_sounds_as_it_did() {
     let (wav, trace) = fight(shipped);
@@ -387,9 +627,17 @@ fn the_scripted_fight_sounds_as_it_did() {
         println!("  {} {} {} {}", f[0], f[4], f[5], f[6]);
     }
     assert_eq!((wav.len(), voices), (882_044, 39));
+    // (Pinned again 2026-12-25, review T5 and the architect's answer 5 to it: an area is
+    // heard as it comes, on the frame its ring is drawn, the render delay sooner; the fight's
+    // two areas start 8 frames sooner, every voice by the same rule, patch and gains, the
+    // spread ones a step apart by their new order. It was 0xc68e_8ce7_6d04_594f. Again for
+    // T5's ceiling, the architect's answer 2: a death and the own hurt at 0.7, a dump at the
+    // master's `FULL`, 0.9; it was 0xf33e_d96f_e611_84f4. Again, the ceiling held on the
+    // gate's own fight too: today's `cast` at 0.8 and `burst` at 0.7, the master 0.8; it was
+    // 0x6467_2730_6d90_94ff.)
     assert_eq!(
         hash(&wav),
-        0xc68e_8ce7_6d04_594f,
+        0xf104_96db_f151_d9b4,
         "the fight sounds otherwise"
     );
 }

@@ -36,14 +36,16 @@ pub enum Behaviour {
     /// A dungeon: lead a squad through the creature posts of the map (`raid::Raid` thinks
     /// instead of this brain).
     Raid,
-    /// A newcomer in the town's Yard (START.md 5): the raid brain on the posts of the
-    /// trial `yard` alone (`yard`, `yard#2`, ...): it walks to each sparring master and
-    /// beats him with its own hand.
+    /// A newcomer in the town's Yard and no further (START.md 5; `journey::Newcomer` thinks):
+    /// a blow on a dummy, then a sparring master's three rounds; it leaves when he has yielded.
     Yard,
     /// Somebody new, on its journey (START.md 5; `journey::Newcomer` thinks instead of this
     /// brain): the first blow, the rack and a master in the town, the posts and the altar
     /// in a dungeon.
     Journey,
+    /// The same newcomer, who does not leave when he is bound: he stands by the altar until
+    /// the zone takes him home (START.md 5, "Doors": three minutes after the Warden).
+    Home,
     /// Somebody in a hurry (START.md 5, "In order"): the raid brain on the last fight of the
     /// map's journey alone. It runs past every creature on the way and fights the last one
     /// if it gets there; the journey's order is what must stop it, and it leaves once it
@@ -51,6 +53,24 @@ pub enum Behaviour {
     Dash,
     /// The raid brain on the first fight of the map's journey alone (a dungeon's gate).
     First,
+    /// On land (docs/WORLD.md 5): along the land's way that passes nearest to where it
+    /// arrived, at the full run (`walk::Walker` steers instead of this brain).
+    Walk,
+    /// Two who must not pass (START.md 5: a step is not cleared for somebody who does
+    /// nothing): the raid brain on that first fight again, sending the squad in, walking into
+    /// it and standing there, or standing there and drinking its kits. They leave when the
+    /// zone has judged them.
+    Stands,
+    Sips,
+    /// Somebody who begins the fight of its stage, runs from it to the next room, which is
+    /// shut, waits there for whoever comes after it, and leaves by the way out
+    /// (`lure::Lure` thinks beside the raid brain).
+    Lure,
+    /// The newcomer who tries things out at the rack (START.md 3.1, "test, then commit"):
+    /// between the rack's weapon and the end of the practice it changes a point, its element
+    /// and its style (`tester::Tester`), and goes on as `Journey` does. One that has passed
+    /// the Yard asks for the changes where it stands, and leaves.
+    Test,
     /// A sparring partner for a town: the duelist's whole kit, but it stands where it arrived
     /// and fights only when struck at (a blow taken, or an enemy winding up within
     /// `SPAR_SIGHT`), for `SPAR_SECS` after the last; it never follows further than
@@ -73,8 +93,14 @@ impl Behaviour {
             "yard" => Behaviour::Yard,
             "spar" => Behaviour::Spar,
             "journey" => Behaviour::Journey,
+            "home" => Behaviour::Home,
             "dash" => Behaviour::Dash,
             "first" => Behaviour::First,
+            "walk" => Behaviour::Walk,
+            "stands" => Behaviour::Stands,
+            "sips" => Behaviour::Sips,
+            "lure" => Behaviour::Lure,
+            "test" => Behaviour::Test,
             _ => return None,
         })
     }
@@ -379,8 +405,14 @@ impl Brain {
             Behaviour::Raid
             | Behaviour::Yard
             | Behaviour::Journey
+            | Behaviour::Home
             | Behaviour::Dash
-            | Behaviour::First => {}
+            | Behaviour::First
+            | Behaviour::Walk
+            | Behaviour::Stands
+            | Behaviour::Sips
+            | Behaviour::Lure
+            | Behaviour::Test => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
                     self.face(eye, e.pos);

@@ -51,6 +51,14 @@ assets/content/
   abilities.toml  builds.toml  creatures.toml  trials.toml  items.toml   (rows; see 3)
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
   journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
+  scenes.toml                 the scenes (SCENES.md 2, 2026-12-26): a row a staged moment the zone plays:
+                              its marks, its eye's stands, its timeline of beats; in the pack a zone sends
+  fixtures.toml               the kinds of fixture a map places (START.md 5, "Doors", 2026-12-26): a door or a
+                              chest; its models (`assets/fixtures/models.toml` has their sizes), its parts with
+                              their hinges, what of it is solid, how it moves into each state, the scene `E`
+                              starts in a state, the points a scene aims at; in the pack a zone sends
+  raid.toml                   a raid's numbers by map (START.md 5): which encounter ends it, the seconds until
+                              it closes and when that is said, how long an empty dungeon waits; in the pack
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
@@ -98,7 +106,7 @@ each the key of a file in 2:
 | `[[ability]]` | `icon` | `icons/<icon>.png`; absent: a glyph from the verbs (LOOK.md 3.4) |
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
-| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
+| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. The first kit's nine rows name theirs (since 2026-12-24, AP6a: `firebolt`, `flame_burst`, `parry`, `haste`, `fireball`, `seal_of_silence`, `fire_blow`, `staff`, `kick`, each its own key), the second kit's fourteen theirs (since 2026-12-25, AP6b: `sword`, `sword_2`, `sword_3`, `thrust`, `shield_bash`, `shield_wall`, `overhead`, `illusion_slash`, `break_armor`, `fists`, `fists_2`, `knife`, `musket`, `carbine`) |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -134,7 +142,11 @@ each the key of a file in 2:
 
 Since content v3 (2026-10-07, MODES.md 11.1) `[[template]]` has a third `kind`, `stack`:
 no layers, a `cap` (the most one holder carries, 1–1,000) and an optional `heals`; a
-firearm's `ammo` names one. A stack has no model or icon yet: a glyph of its kind. Since
+firearm's `ammo` names one. Since 2026-12-25 a stack has its place on the price ladder
+(ECONOMY.md 12.2): `lot` of it are sold together for `price` silver (both or neither; a
+lot is 1 to the cap, a price a silver at least), which is what a seller of the stack asks
+(`ItemContent::worth`) and what `play.sh` hands the supplier a slot. A material's `price`
+is checked the same day: a silver at least, and within a layer nothing better is cheaper. A stack has no model or icon yet: a glyph of its kind. Since
 content v9 (2026-10-13, ITEMS.md 2) a fourth, `shield`: worn in the left hand (`held =
 "left"`), guarding like an armour, its model a prop like a weapon's. Since content v10
 (the same evening, EQUIPMENT.md 5.4) a fifth, `trinket`: no model, built round a
@@ -408,6 +420,12 @@ read the one table. None of it is in the built bundle (`manifest.gmc` is the loo
   pointer; none: always).
 - **`[start]`**: `make` (the materials of every made starter thing), `purse`, `kits`,
   `fps = { weapon, ammo, rounds }`.
+- **`[essence]`**: `fee`, what the smith takes to move an Essence into another weapon of
+  its form, in silver (SKILLS.md 4; `ContentPack::essence_fee`, since 2026-12-25: the
+  client shows it and the hub asks for it, where both held a constant).
+- **A boss's `[creature.loot]`** (`creatures.toml`): `components`, `standard`, `top`, `coin`,
+  and since 2026-12-25 `each`: stacks of `items.toml`, one of each to everybody the kill
+  pays (ECONOMY.md 9 item 8); a key that is no stack refuses the content.
 - **A body** (`bodies.toml`): `element` (none: no element), `mode` (the control style the
   creation screen offers first), `start = { weapon, off, chest, head, legs }` (templates of
   `items.toml`), `suggest` (five attributes; absent: `gm_core::build::suggested_spread` of
@@ -684,6 +702,12 @@ the table has the six verbs' sets, and every set's beats, fields, patches, place
 are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
 (`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
 
+`check` also holds the fixtures to what else names them (`gm-tools/src/kinds.rs`, 2026-12-26):
+every kind's body, parts and key are models of `assets/fixtures/models.toml`; a door's opening
+is the one its leaves were made for, and its leaves hang where the model's hinge is; every
+`gm_fixture` of a built map names a kind of the pack, a chest's `encounter` has posts on that
+map and its `opens` is a door of it; a raid's `ends` is an encounter of its map.
+
 ### 5.2 `build`
 
 For every model: `gm_ingest` by kind (3.1's fit for props), the `.gmm` written by key. For
@@ -711,7 +735,11 @@ times stretch the clip it plays past a third or three times its speed.
 carried in the manifest as it is (`Manifest.sounds`, manifest format 10: a set's key and a line
 a beat, its patch, beat, place and stopping beats by name, so that a client plays what it knows
 of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
-read with the manifest. `content report` prints every line.
+read with the manifest. `content report` prints every line. Since format 11 (2026-12-25, the
+Soldier's kit, SOUND.md 2.1) a beat may have several lines, each its own entry in the table's
+order, and a line carries its delay (`after_ms`), its reach (`half`, `far`: 0 for every sound's),
+the kind of blow it is for (by name) and whether its spread is by the body alone; a client of
+format 10 refuses the manifest by its number.
 
 **The format's number** (2026-12-24, the first review's M2) is the record's first field in
 every format, and a client reads it before it reads the record (`Manifest::decode`):
@@ -736,7 +764,9 @@ CI. The rule that makes it so is SOUND.md 2's: IEEE basics only (add, multiply, 
 `powf`, `sin` or anything from the platform's libm, whose last bits differ between
 machines. A test pins the icons' hashes as it pins the patches'. The view is orthographic,
 the model's longest axis from bottom-left to top-right (as every RPG draws a sword), lit
-from the top-left, filling 28 of the 32 dots, on transparent. A creature's or avatar's
+from the top-left, filling 28 of the 32 dots, on transparent. **A door's key** (2026-12-26; `icon_of_key`,
+the keys of `assets/fixtures/models.toml`: 14.8) stands upright, its ring over its bit, lit and
+filled the same way: `fixture/<key>` in the icon sheets, from the model and from no hand. A creature's or avatar's
 portrait is the head and shoulders from the front, the same way (from the collarbones to
 the hair since 2026-12-23: at the HUD's 36 dots the face was too small to tell whose it
 was, over a bare chest and the arms of the T-pose). **One portrait a look**
@@ -760,9 +790,10 @@ as the drawing does. In the client **one function** says who somebody is
 (`app/faces.rs`: `face_of(online, manifest, entity)`, and `face_of_keeper` for a stall whose
 keeper may be away), and the one fought, the squad's and the party's rows, the people's
 page, a trade's, a stall's and the smith's window, and the tavern's rows all ask it. A
-player in an uploaded model of their own has the frame alone: no bundle has their picture,
-and another's face is worse than none (baking it in the client, which has the rasteriser,
-is not done).
+player in an uploaded model of their own has the face of the body they chose (2026-12-25; the
+frame stood empty until then, on their own plate for as long as they played): no bundle has
+the model's picture, and baking it in the client, which has the rasteriser, is not done.
+Where the bundle has no picture at all the frame has the first letter of the name.
 
 **Every look has a portrait**, a trader's too (`[[look]]`), by the build and by no hand: a
 new row gets one with the next `content build`. The eight bodies' stay in the skin's
@@ -876,27 +907,65 @@ One `[[source]]` row a third-party file: `key` (its directory in the cache), `na
 `file`, `bytes`, `sha256`, `licence` (an SPDX id: CC0-1.0 or CC-BY only, CONTENT.md 2),
 `unpack` (`"zip"`, or `""` for a file used as it is), and how it is got: `itch = <upload
 id>` when `url` is an itch.io page (the free download is walked without a browser), `hand
-= "<how a person gets it>"` when no script can, neither when `url` is the file. Rows are sorted by key;
+= "<how a person gets it>"` when no script can, neither when `url` is the file; and `mirror`
+when this repository keeps a copy (below). Rows are sorted by key;
 the scenery's kits and the animation libraries are rows of the same file.
 
 `scripts/art/fetch-sources.sh [KEY ...]` puts each in the cache, **outside the
 repository**: `$GM_ART_CACHE/<key>/<file>`, unpacked to `<key>/unpacked/` (default
 `~/.cache/gamengine/art`; a machine whose home is small sets the variable). A file already
-there with the right size and hash is not fetched again; any other bytes are refused, with
+there with the right size and hash is not fetched again. One that is not there is asked of
+the row's `mirror`, then of its origin, and is filed only when it has the pinned size and
+hash, wherever it came from. What neither gives, the script asks a person for, with
 the page, the file's name and the hash it must have, where to put it, and for a `hand` row
 its line: **a download
 that cannot be automated is done once by hand** and the script takes it from there.
 `--list` says what is present.
 
-Two sources are by hand today. *RPG Characters* (the sword's `Warrior.gltf`) is a shared
-folder. *Modular Character Outfits - Fantasy* is the hard one: the publisher replaced the
-upload on 2026-12-13 (new meshes, a repainted peasant texture, the old meshes kept under
-`Legacy/` without their textures), so **the file every committed body, robe and patch was
-cut from can no longer be downloaded from its page**. It exists where the campaign's cache
-is; until it is mirrored (a release asset of this repository: the owner's decision), a new
-machine can rebuild the props and no person (every body wears the pack's trousers). When the mirror exists its address becomes the row's `url` and `hand` goes. The
-alternative, repinning to the new upload, changes every body, robe and patch and is the
-dressed bodies' package to take (it also brings belts, bracers and kneepads as parts).
+**The mirror** (2026-12-25; the owner: "archives we can mirror yes"). The release
+[`art-sources-1`](https://github.com/pezomarko/gamengine/releases/tag/art-sources-1) of this
+repository, a pre-release and no version of the game, keeps six archives as their author
+published them, 470,182,165 bytes: the base characters, the fantasy outfits, the knight, the
+medieval weapons and the two animation libraries, which with KayKit's pack (it has a stable
+link) is everything the people and the clips are made of. It is why a new machine can make a
+person at all: the publisher replaced the upload of *Modular Character Outfits - Fantasy* on
+2026-12-13 (new meshes, a repainted peasant texture, the old meshes kept under `Legacy/`
+without their textures), so **the file every committed body, robe and patch was cut from is no
+longer on its page**. (Repinning to the new upload instead changes every body, robe and patch;
+it also brings belts, bracers and kneepads as parts.) The row keeps its origin (`url`), for the
+credit and for the day the mirror does not answer.
+
+What is not in it, and why:
+
+| Source | Why it is not mirrored |
+|---|---|
+| the three MegaKits (fantasy props, medieval village, stylized nature: 415,305,360 bytes) | CC0 like the six, and itch.io's too, but the owner was asked about 470 MB: they wait for his own yes. Fetched from their pages |
+| *RPG Characters*' `Warrior.gltf` (the sword) | one file out of a shared folder, with no licence inside it: **by hand**, the one source that still is |
+| KayKit's Adventurers, Poly Haven's photographs | their origins have stable links |
+
+**A licence is read again at every repin.** Quaternius has had a second licence since
+2026-08-28, the [Quaternius Asset License](https://quaternius.com/license.html): free to use
+in a game, but the files themselves may not be passed on, for payment or for nothing. Every
+pack above was marked CC0 on his own pages on 2026-12-25 (and in a file of its own archive,
+but for the knight's and the weapons', which have none), and CC0 given is not taken back;
+a *newer upload* of the same pack may not be CC0. So before a row is repinned to another
+file, and before any file is mirrored, whoever does it opens the new archive's licence file
+and the pack's page (the "License" line at its right) and writes what they say in the pull
+request. A file under the QAL is not mirrored; whether a model made from one may stand in this
+open repository, where anybody can take it, is a question for the owner before it is made.
+
+**To mirror another archive** (its licence read, the owner's word had): name the asset by the
+row's key, add its row to the release's notes, and give the row its line.
+
+```sh
+ln -s "$GM_ART_CACHE/KEY/THE FILE.zip" KEY.zip && gh release upload art-sources-1 KEY.zip
+gh release edit art-sources-1 --notes-file NOTES.md     # the notes as they are, with the new row
+# sources.toml, in KEY's row:
+# mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/KEY.zip"
+```
+
+An asset is never replaced: a repinned file is an asset of a new release, `art-sources-2`,
+so that an older commit still finds the bytes its table names.
 
 ### 7.3 The command: `scripts/art/build.py`
 
@@ -1050,18 +1119,36 @@ What is proven, and where (2026-12-23):
 | The 22 props of that day | the same machine | **22 of 22** (`build.py props --verify`) |
 | The 25 props since `made-prop.py` | the same machine | **25 of 25**; its six use the C library's sine, rounded to 0.01 mm, and are not proven on another machine |
 | 21 props (all but the sword, whose source is by hand) | a hosted GitHub runner, an empty cache, the image pulled by digest | **21 of 21** (`art.yml`'s job, run once in the pull request that brought the pipeline) |
-| The people on any other machine | nowhere | **not proven** |
+| 47 tiles and 22 props (all but the sword and the two generated) (2026-12-25) | a hosted GitHub runner, an empty cache (`art.yml`, run 51747397862) | **47 of 47** (their pixels) and **22 of 22** |
+| All 21 people (the eight, the cast, the dummy): 80 files (2026-12-25) | the same run, the outfits from the mirror (7.2): the first time a machine other than ours made a person | **every one made** and accepted by the ingest; **32 of 80** byte for byte as committed; on two more runners the same hour 16 of 80 (run 51750578124) and 32 of 80 (run 51752465262) |
+| The same 80, the same day | the reference machine (an AMD Ryzen 7 4800U) | **80 of 80** (`build.py people --verify`) |
 
-The last row is the one that matters and it is open for one reason: the outfits' archive
-cannot be downloaded any more (7.2), so no machine but the one that holds a copy can build
-a person, and a hosted run skips all eight. It is the people that use Cycles (the patches)
-and numpy's linear algebra, which choose code by the processor, so the props' result on
-another CPU says nothing about them. **What closes it is the mirror**: the source archives
-as release assets of this repository (the owner's decision, pending). The day it exists,
-the outfits' row gets the asset's address as `url` and loses `hand`, `--skip-by-hand`
-skips nothing, and `art.yml` rebuilds every person on a hosted runner unattended; its
-first run is then the test of another CPU, and a difference there is a finding about that
-machine before it is one about the change.
+**Another processor makes the same people with other last bits** (found 2026-12-25, the day
+the mirror let another machine try). The first runner's 48 other files have, every one, the
+committed one's number of vertices and triangles, and the models' atlases are the same to the
+pixel. Two of them differ only in how their header spells a number; in the others positions
+are off, mostly by less than a thousandth of a millimetre, and normals with them; in twelve
+models and one cut a few edges were also collapsed in another order, so some vertices stand
+elsewhere on the same surface. The baked patches differ in 1 to 224 of their 1,048,576 pixels.
+It is Blender's own step that parts: its first files (`head.glb`, `body.glb`) differ already,
+from the same image by digest and the same sources by hash. It is no chance: the first and the
+third runner made the same 80 files, and the second made others (GitHub's runners are not all
+one processor; the third was an AMD EPYC 9V45, the other two are not in their logs, and since
+that day `art.yml` writes it down). Which instruction it is was not looked for. The ingest's
+preview pictures of the 21 bodies, made on the reference machine and on the first runner, are
+the same in 13 of them and differ in 1 to 34 of 131,072 pixels in the other eight. So:
+
+- anybody can rebuild the people, the props and the tiles from a fresh clone (BUILDING.md,
+  "The art, from a fresh clone"; not the sword without its file by hand, nor the generated
+  pieces, 7.8), and gets the same people to the eye;
+- **the committed bytes are the reference machine's**, so a person's committed files are made
+  there: `people --verify` on another machine reports differences that nobody made;
+- `art.yml` holds the tiles and the props to their bytes, and the people to being made: how
+  many of their files are the committed ones it says in a warning (7.6).
+
+Not done, and what would close it: a comparison of people that forgives what a processor
+does, as `gm-tools map same --light-drift` does for a map's light. Rejected: committing the
+runner's files instead (the next runner may be another processor).
 
 (The table is October's bare bodies as the pipeline first reproduced them. The dressed
 bodies of BODIES.md 6.8 are this pipeline's own files: a second run, in an empty work
@@ -1100,20 +1187,19 @@ pipeline adds to `sources.toml` is credited by running the script.
   (a `.glb` dropped into `models/` without a source fails), `avatars.toml` and
   `people.toml` name the same models with the same frames, the licences' section is what
   the tables give, and the Blender image is named by digest. `--self-test` breaks each in
-  memory and proves the check fails.
-- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; 4 min 15 s the one time it
-  ran): the props and the people rebuilt with `--verify`; one differing byte fails.
-  `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
-  only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
-  the sword until the archives have a mirror (7.4), so **a green run there proves every
-  prop but it and no body**. It is not in every pull request (four minutes and three downloads for a
-  change that touches no art) and not in the nightly gates (it downloads from itch.io's
-  pages, which change without notice: a red night that is nobody's bug). With the mirror
-  it can have a weekly schedule.
-- **By hand, after a change to a step or to a person's row**, on a machine with the
-  outfits' archive in its cache: `scripts/art/build.py people --verify`. Until the mirror
-  exists nothing else rebuilds a person, and the pull request that changes one says where
-  it was run and shows the table.
+  memory and proves the check fails, and runs `fetch-sources.sh` on a table and files of its
+  own: a mirror that is gone or gives other bytes, an origin that does, a wrong file in the cache.
+- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; seven to eleven minutes): the
+  tiles and the props rebuilt with `--verify`, where one differing byte fails; and every
+  person made, where one that cannot be made fails and the number of files that are the
+  committed bytes is a warning (7.4: another processor). `--skip-by-hand` leaves out, and says
+  so in a warning on the run, what needs a source only a hand can put in the cache (7.2): the
+  sword. It is not in every pull request (ten minutes and 900 MB of downloads for a
+  change that touches no art) and not in the nightly gates (the tiles' three kits still come
+  from itch.io's pages, which change without notice: a red night that is nobody's bug).
+- **By hand, after a change to a step or to a person's row**, on the reference machine:
+  `scripts/art/build.py people --verify`. Nothing else compares a person's bytes, and the pull
+  request that changes one says where it was run and shows the table.
 
 ### 7.7 Decided and rejected (2026-12-23)
 
@@ -1125,8 +1211,8 @@ pipeline adds to `sources.toml` is credited by running the script.
 - Rejected: keeping a `parts/` staging directory (it was the step nobody could repeat;
   the importer gives the same bytes reading each part in place, measured with and without
   the textures beside it); a mutable image tag; fetching inside the build without a hash;
-  committing the sources (450 MB beside a bundle of megabytes; a mirror as release assets
-  is the owner's to decide); making the soldier by the bodies' script now (he would
+  committing the sources (450 MB beside a bundle of megabytes; since 2026-12-25 six of them
+  are assets of a release, 7.2); making the soldier by the bodies' script now (he would
   come out different, and the dressed bodies' package replaces him anyway).
 
 ### 7.8 Generated models: `scripts/art/gen3d/` (2026-12-24)
@@ -1327,7 +1413,7 @@ What a newcomer meets in the first hour, counted from the tables (`abilities.tom
 the starter weapons' blows, the staff's six bolts, the bare hands' nine; 13 second moves; the
 three guards; 12 weapon skills; the eight signatures a starter's weapon can wake), six chain
 steps that show their first step's picture (`sword_2`, `fists_2`: a cell is the next stage's
-in a chain's window), **the 18 statuses** that are ever shown (`cleanse` and `dispel` are
+in a chain's window), **the 19 statuses** that are ever shown (venom a flat one with a green mark, `mark` in its row) (`cleanse` and `dispel` are
 applied at once and never stored), and **the kit and the shot**. 20 abilities have none and
 show their kind's glyph (LOOK.md 2.5): the nine blows and five moves of weapons no body starts
 with (hammer, axe, mace, katana, claymore, greatsword, warhammer, scythe), the pistol, the
@@ -1464,7 +1550,7 @@ x.png` draws the same mannequin in twelve moments of a clip instead of the stanc
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
 one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
-`parry`, `hit`, `dash`, `use`, `dead`, `sit`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
+`parry`, `hit`, `dash`, `use`, `dead`, `sit`, `sit-rise`, `kneel`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
 rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
 farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot
 is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
@@ -1711,8 +1797,8 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 
 `gm-tools art check` proves, and CI runs it with `--built`:
 
-- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 64
-  models (`[art] max_scenery_models`);
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -1832,6 +1918,102 @@ boxes as `pine_a` has (a third brush a tree); two tiers, as first drawn (three r
 as a conifer at the same triangles); raising `MAX_EXTENT` (a format change for two
 placeholders).
 
+### 14.6d The valley's trees and their far crowns (2026-12-25, W12; amended the same day, W12b)
+
+The starting valley's woods, orchard, stream and edges (its inventory and its land's rules,
+working documents kept outside the repository) from the stylized nature kit, seven trees
+with a far crown each, a flowering bush and a fern: 16 models. Every tree is made at its
+size at scale 1 and **stored at half** of it, as 14.6c's are, so a map stands it at twice its
+rule's scale; its far crown is in the same space and is drawn at the same origin, yaw and
+scale. The numbers the drawing uses are in LOOK.md 16.8.
+
+| Tree (kit file, cards kept) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) |
+|---|---|---|---|---|---|
+| `oak` (TwistedTree_1, half) | hero | 2,972, 170,369 | 72, 3,523 / 3,319 | 15.3 m, 11.9 m | 68 × 68, to 152 |
+| `oak_b` (TwistedTree_3, half) | hero | 2,975, 168,194 | 72, 3,755 / 3,594 | 14.6 m, 10.2 m | 64 × 60, to 142 |
+| `broadleaf` (CommonTree_4, all) | 1,500 | 1,489, 67,430 | 72, 3,480 / 3,120 | 13.3 m, 5.4 m | 48 × 52, to 324 |
+| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,485, 69,353 | 72, 3,543 / 3,224 | 11.6 m, 6.7 m | 54 × 52, to 204 |
+| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,489, 65,962 | 72, 3,566 / 3,241 | 4.6 m, 2.8 m | 22 × 20, to 76 |
+| `alder` (CommonTree_3, half) | 1,500 | 1,491, 66,102 | 72, 3,692 / 3,574 | 11.4 m, 5.1 m | 38 × 40, to 156 |
+| `pine_c` (Pine_4, all) | hero | 2,973, 153,267 | 72, 3,683 / 3,655 | 14.4 m, 8.2 m | 28 × 28, to 186 |
+| `bush_flowers` (Bush_Common_Flowers, all) | 1,500 | 1,368, 64,131 | none | 1.6 m, 2.0 m (true size) | none: stops nobody |
+| `fern` (Fern_1, all) | `detail` | 288, 7,708 | none | 0.8 m, 2.9 m (true size) | none |
+
+Cutouts have no ETC2 file (14.3): a phone fetches the BC1 file of a tree and the ETC2 file of
+a crown, and no fern. The 16 are 857,758 bytes on a desktop and 848,535 on a phone (857,877
+and 848,998 as first built, before the mips and the crowns set anew below); no map wears them
+yet, so they move no first session's share (`budget check`, by wear). The pack is **72 models
+of `[art] max_scenery_models` 128**: 64 until 2026-12-25, when the architect raised it for
+these and the valley's inventory, about 113 (a model costs a client bytes only where a map or
+a land places it; rejected: 96, which the valley alone would reach).
+
+**What the pipeline gained** (`blender-scenery.py`, `scenery.py`):
+
+- `cards=s`: a tree keeps the share `s` of its leaf cards (a card is the faces of a shared
+  material that its corners join), counted by their first face in the kit file's order and
+  kept when ⌊(i+1)s⌋ > ⌊is⌋ in thousandths: half keeps every second card through the crown.
+  No random source. The twisted trees fit no class with all their cards (2,352 and 2,700
+  triangles of cards); `CommonTree_2` could not collapse its bark of 118 loose pieces to 832
+  triangles with half its cards and keeps 0.4.
+- `crown=dict(tree=KEY, ...)`: a model made from its tree's baked `.glb`, which `scenery.py`
+  bakes in a second round after every tree (or copies from `assets/scenery/src` when the tree
+  is not being baked). The leaf cards' opaque texels are sampled into points; the points are
+  parted into `lumps` by k-means (seeded by the farthest point from the first: no random
+  source); each lump is a closed hull of `2 n rings` triangles whose corners lie along fixed
+  directions from the lump's middle, each as far out as a percentile of the lump's points in a
+  cone about it reach, drawn in by `size`; under them a trunk of `2 trunk` triangles as thick
+  as the tree's own where a body passes it. The atlas is painted by casting, for each texel,
+  rays from outside the hull inward through the tree's triangles to the first one opaque in the
+  tree's own atlas, its colour there, times `gain` (in linear light). Opaque, one-sided, a 64
+  atlas, no occlusion bake.
+
+**The crowns, settled by looking** (pictures of the game's renderer and their measurements,
+the package's log): four lumps of 16 triangles and a trunk of 8, **72 triangles** each. One
+hull of the same triangles (scored first by the overlap of its silhouette with the tree's from
+eight sides and above: 0.59 to 0.76) read as a lollipop at 80 to 100 m; four lumps with sky
+between them read as the tree's clumps, a pine's tiers, an oak's lobes, at the same overlap.
+`size` and `gain` are set per tree so that tree and crown cover the same pixels and give the
+same light where one gives way to the other, at seven of the tree's heights (LOOK.md 16.8),
+front-lit and back-lit. First set within a tenth from 60 to 100 m (the first crowns were 10 to
+28 % lighter: a hull shows the outer, lit leaves and not the branches between), they were
+**set anew on 2026-12-25** once the mips kept the leaves' share (below): at seven heights each
+crown covers its tree's pixels within 1 % and gives its light within 2 % on the mean of the
+two lights, within 2.2 % and 1.6 % at 0.9 and 1.1 of the distance (the switch's scatter), each
+light alone 0.955 to 1.057 (a crown is a few percent lighter than its tree when the sun is
+behind it; the orchard tree's crown had been 17 % too light). Size and gain: oak 0.926 /
+0.788, oak_b 1.045 / 0.772, broadleaf 0.982 / 0.716, broadleaf_b 1.005 / 0.816, orchard_tree
+1.014 / 0.793, alder 1.02 / 0.722, pine_c 0.934 / 0.982. The seven crowns, built twice from
+empty work directories, are the same bytes.
+
+**Colours.** Leaves graded towards the land's `leaves` tile (15.3; 55 85 36 at its mean): the
+twisted trees' autumn red turned to a deep green (`hsv` 0.786 and 0.775), the common trees'
+yellow-green darkened and cooled, the alder a notch lighter and greyer so that the stream's
+line may read, the orchard's fresher; the common trees' bark graded as the `bark` tile is
+(0.92 0.96 1.0, ×0.86, saturation 0.72 on its sRGB, as a linear multiply), so that a trunk and
+a log agree; the oaks keep the kit's grey twisted bark. `pine_c` keeps the kit's needles: it
+stands with `pine_a` and `pine_b`, whose needles are the kit's, and is the brightest green of
+the trees. The crowns' paint averages 42 52 29 (oaks and broadleaves; 44 53 30 as first
+built): darker and greyer than the `leaves` tile by the branches the rays meet.
+
+Rejected: a single hull a crown (above); billboards (cutouts again, LOOK.md 16.8); cards kept
+at random; growing the kept cards to make up the area (the half-card oaks read full); a 128
+atlas for the crowns (at the change a crown is 50 to 110 pixels tall: the 64 atlas's texels
+are a pixel or two); vertex colour (the pipeline writes none); crowns for the bush and the
+fern (below the switch they are a few pixels; LOOK.md 16.8 ends them with the near band).
+
+Measured in the game: **cut leaves thinned with distance.** `gm-ingest` kept a mip texel
+opaque where at least half of it was leaf, at every level, and a kit leaf picture is 23 to 29
+% leaf: from about 100 pixels of tree height the cards emptied, and at 300 m a tree was its
+branches. **Mended in the ingest on 2026-12-25** (MODELS.md 5: every block of every level of a
+cutout keeps its share of opaque texels): at 300 m a broad-leaved tree's crown covered 2.5 to
+3.4 times its pixels and covers 0.9 to 1.4 times now, at 600 m 1.5 to 4.3 and 1.05 to 1.4, and
+at 40 m the trees are as they were, within 4 % (`W12b-mips-040m-before-after.png` to
+`-600m-`). The twelve cutouts were built again: `pine_a` -1, `pine_b` -2, `bush` -67, `oak`
++4, `oak_b` -47, `broadleaf` -20, `broadleaf_b` +17, `orchard_tree` +3, `alder` +11, `pine_c`
++78, `bush_flowers` -39, `fern` +13 bytes. The title stands `pine_a`, `pine_b` and `bush`, and
+the town the two pines, so the first session's world share moved by -70 bytes on both tiers;
+their views look the same (`W12b-maps-before-after.png`).
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
@@ -1843,6 +2025,82 @@ atlas is linearised twice and comes out too dark": the bake targets are 8-bit sR
 whose `pixels` are the stored values; measured on `crate`, the atlas's mean is
 (108, 73, 39) against the source band's (145, 99, 56), the occlusion's darkening and not a
 second curve, which would give (72, 32, 10) before any occlusion.
+
+### 14.8 The fixtures' models: what opens (2026-12-25, ART-3)
+
+A dungeon of doors and chests needs things with moving parts, and nothing in the pack has one:
+its door is one mesh, and so is every chest of the generated library (pull request 200). A
+**fixture** is drawn as a *body* (what never moves) and *parts* (each rigid, each turning or
+sliding about its own origin); a key is a part that stands alone. Every one of them is a rigid
+model of its own, of the ordinary scenery class (14.3: 1,500 triangles, a 256 atlas, never
+`hero`), so neither the model format nor the renderer learns anything new. What a fixture *does*
+is not here: its states, how far a part goes and how fast, what is solid when.
+
+| What | Where |
+|---|---|
+| the table | `assets/fixtures/models.toml` (its header is the reference) |
+| a model, baked | `assets/fixtures/src/<key>.glb` |
+| the recipes | `scripts/art/fixtures.py`; what they are painted from: `scripts/art/fixtures/` (`pictures.toml` has the words, seeds and hashes) |
+| as the game reads it | `assets/built/content/world/fixtures/<key>.gmm` and `.etc.gmm` |
+
+```sh
+PY=$GM_ART_CACHE/venv-*/bin/python      # numpy and Pillow of scripts/art/requirements.txt
+$PY scripts/art/fixtures.py             # every model, or the keys named; --check compares
+gm-tools fixtures build                 # the .gmm files and the table's measured columns
+gm-tools fixtures check --built assets/built/content/world
+gm-tools fixtures look chest_plain --angle 0,45,105 --out x.png
+```
+
+**The space.** The map's: units, +X the front, +Y the left, +Z up, every part shut. A part's
+origin is **on its hinge**, and the hinge is an axis of its own space: `y` for a lid (its origin
+the outer back edge of the rim, everything of it at x >= 0 and z >= 0), `z` for a leaf (its
+origin the foot of a round hanging post of half its thickness). Opening is clockwise seen from the
+axis's positive end, looking back at the origin. A key's origin is the middle of its ring, its
+shaft along +X, its bit down. `fixtures check` proves each of these on the models, with the
+class's limits, the sources, the credits and the measured columns; `cargo test -p gm-tools` proves
+the committed files byte for byte and the way things turn.
+
+| Model | Triangles | Atlas | Bytes, desktop / phone | |
+|---|---|---|---|---|
+| `chest_plain`, `chest_plain_lid` | 556, 550 | 256, 256 | 19,878, 20,553 / 17,462, 17,588 | the library's `chest`; 25 deep, 39 long, 28 high shut |
+| `chest_warden`, `chest_warden_lid` | 556, 550 | 256, 256 | 18,882, 19,631 / 16,020, 16,341 | the same faces in black boards, blood red iron and gold |
+| `door_dungeon_leaf` | 730 | 256 | 21,662 / 14,875 | 96 wide with its post, 160 high, 8 thick, the same on both faces: two shut a mouth of 192, one of them turned half round |
+| `door_warden_leaf` | 730 | 256 | 22,628 / 17,855 | the same faces in the Warden's colours |
+| `door_dungeon_posts` | 64 | 256 | 17,234 / 16,029 | two posts of 32 that narrow the broad stair's 256 to 192 |
+| `key_brass` | 262 | 128 | 5,763 / 5,130 | the library's `key_iron`, 15 units long |
+| `key_skull` | 300 | 128 | 16,227 / 16,367 | the library's `key_skull` in bone and red, 16 long |
+
+Nine models, 4,298 triangles, **162,458 bytes on a desktop and 137,667 on a phone**, of the
+458,752 of `[art] max_fixtures_bytes`. They are charged to the world's share whole, on either
+tier: no map names a model of them, but the dungeon, which a first session goes down to, has one of
+each. (The share on 2026-12-25 with them: desktop 9,969,122 of 12,582,912, phone 5,449,255 of
+6,291,456.) They do not count among `max_scenery_models`.
+
+**How they are made: clean faces, painted from the generated picture.** The first try cut the
+generated chest open with solid booleans (its raw mesh is closed, 592,720 triangles, and takes
+them well) and decimated the halves. It opened, and at 700 and 500 triangles its rims were ragged, a slit
+showed at the hinge, and the back, which no picture shows, was blotched: a scene's eye is two
+metres off. So the chest is built of boxes, an arch and hoops to the generated one's own measures, and its
+**paint is lifted off the generated picture**: the camera the picture was painted from is known
+(7.9's `find_eye`), so a flat patch of it (the side's boards, the arch's, the lock) can be taken
+off square and laid on a face. The iron is painted by the script in the picture's own colour.
+A repaint of the picture is then the same chest in other colours with no new shape: the
+Warden's cost one picture. A door's leaf needs no camera: the painter was asked for it flat from
+the front.
+
+**Judged** in the game's renderer inside `dungeon.bsp` at 1920x1080: closed, half open and open,
+from two metres and from ten, and the doors hung in all four of the dungeon's mouths. Rays from
+seventy-two sides at five angles of the lid look for a back met before a front (backs are not
+drawn, so that is a hole one sees through): this found every round bar inside out, which the
+pictures had not shown; what is left on the chest is slivers, under two rays in ten thousand, and
+on a leaf, the posts and the skull none.
+
+Rejected: `gate_dungeon`, the library's only door (a closed lump with an arch of its own, 3.2 m
+high, for mouths of 6 by 5 m); `chest_open` of the library as the opened state (another chest: the
+lid would jump); one mesh with a skeleton (a format change for a hinge); the leaf at another scale
+for the broad stair (a scale is uniform: 213 high in a mouth of 160); a leaf of 128 there (open, it lies on
+the stair's torches); a grey iron key (16 cm of dark iron, a smudge at two metres on the Gate's floor); the
+library's `chest_gold` for the Warden (it reads as a present).
 
 ## 15. The world's tiles (2026-12-24, the start-phase campaign, WLD-2a)
 

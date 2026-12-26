@@ -34,6 +34,13 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
+# shellcheck source=scripts/words.sh
+. scripts/words.sh
+# (A key the table does not have ends the gate here, `set -e`: an empty sentence would be found
+# in every log.)
+NO_ROOM="$(words_of said.forge_no_layer.text layer="Element Stone" item=Jerkin)"
 DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -114,7 +121,7 @@ stamp() { # log, text, pid
   return 1
 }
 since() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", b - a }'; }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 4 # the hub, its page, the town, its page
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
@@ -166,7 +173,7 @@ for _ in 1 2 3; do
 done
 if "${hub[@]}" --grant-item Keeper cuirass core/iron,frame/oak,catalyst/ember > "$tmp/grant.log" 2>&1; then
   fail "a cuirass was granted with a catalyst it has no room for"
-elif plain "$tmp/grant.log" | /usr/bin/grep -aq "No Element Stone fits into Jerkin."; then
+elif /usr/bin/grep -aqF "$NO_ROOM" < <(plain "$tmp/grant.log"); then
   ok "the operator's hand obeys the content: $(plain "$tmp/grant.log" | tail -1 | sed 's/^Error: //')"
 else
   show "$tmp/grant.log"; fail "the grant of a cuirass with a catalyst failed for another reason"
@@ -464,7 +471,7 @@ browser() {
   command -v node >/dev/null || { fail "--browser needs node"; return; }
   [[ "${SKIP_BUILD:-}" == 1 && -f target/web/gm-client-webgpu_bg.wasm ]] || scripts/build-web.sh > target/web-build.log 2>&1 \
     || { tail -30 target/web-build.log; fail "the web build"; return; }
-  local http=$((20000 + RANDOM % 20000)) hub_url hub_hash
+  local http hub_url hub_hash; draw_ports http
   mkdir -p "$tmp/web"; rm -f "${tmp:?}/web"/*
   ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "${tmp:?}/web/config.json"
   hub_url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$tmp/hub-web.json")"

@@ -18,7 +18,7 @@ use glam::Vec3;
 use gm_bsp::Bsp;
 use gm_core::build::{ContentPack, Sheet, Worn, locked};
 use gm_core::matrix::Aspects;
-use gm_core::sim::{Input, buttons};
+use gm_core::sim::{Input, anim, buttons};
 use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::vocab::Mode;
@@ -31,8 +31,8 @@ use gm_hub::{Db, HubClient, HubConfig, HubKey, IngestMode};
 use gm_net::PROTOCOL_VERSION;
 use gm_net::client::ClientState;
 use gm_net::control::{
-    self, ARRIVAL, FromClient, FromZone, Look, PracticeAsk, PracticeState, TrialFailure,
-    TrialResult,
+    self, ARRIVAL, FromClient, FromZone, Lesson, Look, PracticeAsk, PracticeState, RackNo,
+    TrialFailure, TrialResult,
 };
 use gm_net::transport::{Identity, SERVER_NAME, client_config, hub_server_config, server_config};
 use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneWorld};
@@ -79,6 +79,8 @@ struct Shared {
     /// way the body looks (1: forward).
     ability: u8,
     forward: f32,
+    /// And to its right.
+    side: f32,
     /// The item cell the next frames' `USE` names (1-based).
     use_slot: u8,
     health: i32,
@@ -90,8 +92,10 @@ struct Shared {
     guns: [(u8, u16); 2],
     /// The kit the zone last told (`Content`, then every `Worn`).
     kit: Worn,
-    /// Where the other bodies in sight are, as the last snapshots put them.
+    /// Where the other bodies in sight are, as the last snapshots put them, and the pose each
+    /// is in.
     others: Vec<(u32, Vec3)>,
+    poses: Vec<(u32, u8)>,
     /// Everything the zone said, in order.
     heard: Vec<FromZone>,
 }
@@ -167,7 +171,7 @@ impl Hand {
                                 yaw: s.yaw,
                                 pitch: 0.0,
                                 forward: s.forward,
-                                side: 0.0,
+                                side: s.side,
                                 ability: s.ability,
                                 held: s.held,
                                 target: 0,
@@ -185,8 +189,12 @@ impl Hand {
                             return;
                         }
                         let t = client.render_tick(0.0);
-                        let others = client.others_at(t).iter().map(|e| (e.id, e.pos)).collect();
-                        seen.lock().unwrap().others = others;
+                        let others = client.others_at(t);
+                        {
+                            let mut s = seen.lock().unwrap();
+                            s.poses = others.iter().map(|e| (e.id, e.anim)).collect();
+                            s.others = others.iter().map(|e| (e.id, e.pos)).collect();
+                        }
                         client.prune(t);
                     }
                     dg = conn.read_datagram() => match dg {
@@ -714,7 +722,7 @@ async fn stand_up() -> Option<Town> {
 
     let zone_identity = Identity::generate(&["localhost"]).unwrap();
     let world = Arc::new(ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built"));
-    let map = Arc::new(world.bsp.clone());
+    let map = Arc::new(world.bsp().clone());
     let zone_endpoint = quinn::Endpoint::server(
         server_config(&zone_identity).unwrap(),
         "127.0.0.1:0".parse().unwrap(),
@@ -814,6 +822,16 @@ impl Town {
         }
     }
 
+    /// A newcomer whose first blow on a dummy is on the hub's books: a sparring master takes
+    /// nobody before that (START.md 5).
+    async fn arrived(&self, name: &str, body: &str, at: Vec3, yaw: f32) -> Someone {
+        let who = self.newcomer(name, body, at, yaw).await;
+        let economy = Economy::new(self.db.pool().clone()).with_ladder(&self.content);
+        let pass = economy.pass_trial(who.character, ARRIVAL, "town", 0, |_| None);
+        assert!(pass.await.expect("the first blow is written").first);
+        who
+    }
+
     async fn join(&self, who: &Someone, name: &str, yaw: f32) -> Hand {
         Hand::join(&who.ticket().await, name, yaw, self.map.clone()).await
     }
@@ -855,15 +873,48 @@ fn take(weapon: &str, off: &str) -> PracticeAsk {
     }
 }
 
-/// `hand` shoots at the body `at`, wherever that goes, until it is told a verdict on
-/// `key`; a minute and a half at most.
+/// `hand` does what the sparring master `at` asks for (START.md 5), wherever he goes, until it
+/// is told a verdict on `key`; two minutes and a half at most. It strikes him; it steps back from
+/// a blow of his that is shown, which any body can, or aside with a wall behind it; it uses its
+/// body's skill.
 async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
     let started = Instant::now();
+    let (mut walled, mut aside) = (false, 1.0);
     loop {
         hand.face(at);
-        for buttons in [buttons::PRIMARY, 0] {
-            hand.shared.lock().unwrap().buttons = buttons;
-            tokio::time::sleep(Duration::from_millis(150)).await;
+        let stood = hand.origin();
+        let asks = {
+            let s = hand.shared.lock().unwrap();
+            let said = s.heard[mark..].iter().rev().find_map(|m| match m {
+                FromZone::Teaches { by, lesson } if *by == at => Some(*lesson),
+                _ => None,
+            });
+            let swings = |(id, pose): &(u32, u8)| *id == at && *pose == anim::WINDUP;
+            (said, s.poses.iter().any(swings))
+        };
+        let (press, ability, back) = match asks {
+            (Some(Lesson::Turn), swings) => (0, 0, swings),
+            (Some(Lesson::Skill { .. }), _) => (0, 1, false),
+            _ => (buttons::PRIMARY, 0, false),
+        };
+        for on in [true, false] {
+            {
+                let mut s = hand.shared.lock().unwrap();
+                s.buttons = if on { press } else { 0 };
+                s.ability = if on { ability } else { 0 };
+                (s.forward, s.side) = match (back && on, walled) {
+                    (false, _) => (0.0, 0.0),
+                    (true, false) => (-1.0, 0.0),
+                    (true, true) => (0.0, aside),
+                };
+            }
+            let ms = if back && on { 600 } else { 100 };
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+        }
+        if back {
+            // (To the one side, then to the other: it stays about where it is.)
+            aside = if walled { -aside } else { aside };
+            walled = !walled && (hand.origin() - stood).length() < 32.0;
         }
         let s = hand.shared.lock().unwrap();
         let told = s.heard[mark..].iter().find_map(|m| match m {
@@ -879,8 +930,14 @@ async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
             .map(|m| format!("{m:?}").chars().take(100).collect())
             .collect();
         assert!(
-            started.elapsed() < Duration::from_secs(90),
-            "no verdict on {key} in a minute and a half; the zone said {said:#?}"
+            started.elapsed() < Duration::from_secs(150),
+            "no verdict on {key} in two minutes and a half; it stands at {}, looks {:.0}, alive {}, \
+             health {}, he ({at}) is at {:?}; the zone said {said:#?}",
+            s.origin,
+            s.yaw,
+            s.alive,
+            s.health,
+            s.others.iter().find(|o| o.0 == at)
         );
     }
 }
@@ -970,6 +1027,27 @@ async fn a_rack_weapon_brings_its_kit_and_its_form_and_no_item_exists() {
     let hand = town.join(&hana, "Hana", NORTH).await;
     let own = hand.kit();
     assert_eq!(own.primary, hand.ability("bow"));
+
+    // A look at it: everything that hangs there, and nothing has begun.
+    let mark = hand.mark();
+    hand.say(FromClient::Practice(PracticeAsk::Look)).await;
+    let shelf = hand
+        .heard_since(mark, "what hangs on the rack", |m| match m {
+            FromZone::Rack(answer) => Some(answer.clone()),
+            _ => None,
+        })
+        .await
+        .expect("she stands at it");
+    let hangs = |key: &str| shelf.iter().find(|t| t.template == key).expect(key);
+    let greatsword = hangs("greatsword");
+    assert_eq!(greatsword.brings.attack, hand.ability("greatsword"));
+    assert_eq!(greatsword.brings.skill, hand.ability("whirlwind"));
+    assert_eq!(greatsword.no, None);
+    assert!(hangs("greataxe").both && !hangs("sword").both);
+    assert_eq!(hangs("musket").no, Some(RackNo::Style));
+    assert_eq!(hangs("shield").no, Some(RackNo::BothHands), "beside a bow");
+    assert!(!hand.heard(mark, |m| matches!(m, FromZone::Practice(_))));
+    assert_eq!(hand.kit(), own);
 
     // The rack's weapon: taking it begins the practice. Its attack, its weapon skill,
     // every cell open, and no make (the stamina of its blows as written).
@@ -1135,11 +1213,9 @@ async fn leaving_the_box_puts_the_own_weapon_back() {
 
 /// A practising body passes no trial (START.md 3.3). A Huntress stands in the practice
 /// ground, in the range's lane at its fence, and shoots the sparring master in his ring
-/// on the other side: he falls, the verdict is `Practised`, the hub has no pass and paid
-/// nothing. Then for real, from the same place with what she has earned: the pass, the
-/// Yard's pay, the second move. (No master is reached from the other practice ground:
-/// their posts are a leash away from it, and one shot at from there walks off and is
-/// whole again.)
+/// on the other side: he says that it does not count, comes round to her and teaches her all
+/// the same; he yields, the verdict is `Practised`, the hub has no pass and paid nothing. Then
+/// for real, with what she has earned: the pass, the Yard's pay, the second move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_practising_body_passes_no_trial() {
     let Some(town) = stand_up().await else {
@@ -1153,13 +1229,19 @@ async fn a_practising_body_passes_no_trial() {
         .find(|p| p.encounter == "yard#3")
         .expect("the third master's post");
     assert!(!town.practice_ground(post.origin));
-    let hana = town.newcomer("Hana", "huntress", IN_THE_LANE, WEST).await;
+    let hana = town.arrived("Hana", "huntress", IN_THE_LANE, WEST).await;
     let hand = town.join(&hana, "Hana", WEST).await;
     let master = hand.nearest_to(post.origin).await;
     hand.practising(PracticeAsk::Begin).await;
 
     let mark = hand.mark();
     let result = verdict(&hand, master, mark, "yard").await;
+    let practice = Lesson::Strike { practice: true };
+    let said = |m: &FromZone| matches!(m, FromZone::Teaches { lesson, .. } if *lesson == practice);
+    assert!(
+        hand.heard(mark, said),
+        "he does not say that it does not count"
+    );
     assert!(!result.passed && !result.first, "{result:?}");
     assert_eq!(result.failure, Some(TrialFailure::Practised));
     assert_eq!(result.reward, Default::default());
@@ -1185,13 +1267,19 @@ async fn a_practising_body_passes_no_trial() {
     assert_eq!(town.passed(&hana).await, [ARRIVAL]);
     assert!(town.yard_pays() > 0);
     assert_eq!(hana.coin().await, town.purse());
-    assert_eq!(hand.kit().locked, 0, "practising still");
+    // (Whether she practises still is his doing: he comes to her, and a blow of his may put her
+    // over the ground's edge. `the_first_blow_counts_while_practising` holds that rule.)
 
-    // For real: the practice over, the master back on his post (five seconds), the same
-    // bow from the same place. (The mark went with the fight it was of.)
+    // For real: the practice over, the master up from his knee (five seconds), the same bow,
+    // from the same place. (His blows had moved her, over the fence's end at times: she leaves,
+    // and comes back to where she stood.) The mark went with the fight it was of.
     assert_eq!(hand.practise(PracticeAsk::End).await, Ok(None));
     assert_eq!(hand.kit().locked, locked::SECOND | locked::SPELL);
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    hand.leave().await;
+    tokio::time::sleep(LOCK + Duration::from_secs(5)).await;
+    let back = (hana.character, "town", IN_THE_LANE.into(), WEST);
+    assert!(town.db.place(back.0, back.1, back.2, back.3).await.unwrap());
+    let hand = town.join(&hana, "Hana", WEST).await;
     let mark = hand.mark();
     let result = verdict(&hand, master, mark, "yard").await;
     assert!(result.passed && result.first, "{result:?}");
@@ -1210,13 +1298,12 @@ async fn a_practising_body_passes_no_trial() {
     .await;
 }
 
-/// Nobody passes on a kit nobody has earned (the review of 2026-12-24, S-13). Two
-/// newcomers, each a party of its own: one practises in the range's lane and shoots the
-/// third master down, the other stands before him and strikes once with his own sword,
-/// which by the ledger alone is all of his own party's work. Both are told `Practised`,
-/// each in its own sentence, and the hub has the Yard for neither.
+/// A lesson is its pupil's alone (START.md 5; the review of 2026-12-24, S-13, was of a stranger
+/// whose practice bow felled the third master for the one who stood before him, and then spoiled
+/// it for him). One newcomer is taught; another practises in the range's lane and shoots the same
+/// master with all the practice ground lends: her arrows do nothing to him, and the pupil passes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_fight_a_practising_body_took_part_in_passes_nobody() {
+async fn a_stranger_who_practises_neither_helps_nor_spoils_a_lesson() {
     let Some(town) = stand_up().await else {
         return;
     };
@@ -1226,61 +1313,40 @@ async fn a_fight_a_practising_body_took_part_in_passes_nobody() {
         .iter()
         .find(|p| p.encounter == "yard#3")
         .expect("the third master's post");
-    let hana = town.newcomer("Hana", "huntress", IN_THE_LANE, WEST).await;
-    let archer = town.join(&hana, "Hana", WEST).await;
-    let master = archer.nearest_to(post.origin).await;
-    archer.practising(PracticeAsk::Begin).await;
-    // The other, west of the master, the master between the two: one blow of his own.
+    // The pupil, west of the master, and his first blow.
     let before_him = post.origin - Vec3::X * 60.0;
-    let bran = town.newcomer("Bran", "soldier", before_him, 0.0).await;
+    let bran = town.arrived("Bran", "soldier", before_him, 0.0).await;
     let swordsman = town.join(&bran, "Bran", 0.0).await;
-    let mark = (archer.mark(), swordsman.mark());
-    let (struck, _) = swordsman.strike().await;
-    assert_eq!(struck, master);
-
-    let result = verdict(&archer, master, mark.0, "yard").await;
-    assert_eq!(
-        (result.passed, result.failure),
-        (false, Some(TrialFailure::Practised))
-    );
-    let told = |hand: &Hand, mark: usize| {
-        let s = hand.shared.lock().unwrap();
-        s.heard[mark..].iter().find_map(|m| match m {
-            FromZone::Trial {
-                key,
-                passed,
-                detail,
-                ..
-            } if key == "yard" => Some((*passed, detail.clone())),
-            _ => None,
-        })
-    };
-    let other = swordsman
-        .heard_since(mark.1, "the other's verdict", |m| match m {
-            FromZone::TrialResult(r) if r.key == "yard" => Some(r.clone()),
+    let mark = swordsman.mark();
+    let (master, _) = swordsman.strike().await;
+    let hana = town.arrived("Hana", "huntress", IN_THE_LANE, WEST).await;
+    let archer = town.join(&hana, "Hana", WEST).await;
+    assert_eq!(archer.nearest_to(post.origin).await, master);
+    archer.practising(PracticeAsk::Begin).await;
+    let shot = archer.mark();
+    archer.face(master);
+    archer
+        .attack_until(shot, "his word for a stranger", |m| match m {
+            FromZone::Teaches { by, lesson } if *by == master => {
+                assert_eq!(*lesson, Lesson::Busy);
+                Some(())
+            }
             _ => None,
         })
         .await;
-    assert!(!other.passed && !other.first, "{other:?}");
-    assert_eq!(other.failure, Some(TrialFailure::Practised));
-    assert_eq!(other.reward, Default::default());
+    let hers = |m: &FromZone| {
+        matches!(m, FromZone::Hit { attacker, target, .. }
+            if *attacker == archer.id() && *target == master)
+    };
+    assert!(!archer.heard(shot, hers), "a stranger's arrow landed");
+
+    let result = verdict(&swordsman, master, mark, "yard").await;
+    assert!(result.passed && result.first, "{result:?}");
+    assert_eq!(result.own_part, 1000);
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(
-        told(&archer, mark.0),
-        Some((false, w(W::SaidPracticeProvesNothingText).to_string()))
-    );
-    assert_eq!(
-        told(&swordsman, mark.1),
-        Some((false, w(W::SaidPracticeHelpedText).to_string()))
-    );
-    // The hub: a first blow each, the Yard for neither, and nobody paid.
+    assert_eq!(town.passed(&bran).await, [ARRIVAL, "yard"]);
     assert_eq!(town.passed(&hana).await, [ARRIVAL]);
-    assert_eq!(town.passed(&bran).await, [ARRIVAL]);
-    assert_eq!(
-        (hana.coin().await, bran.coin().await),
-        (town.purse(), town.purse())
-    );
-    assert_eq!(swordsman.kit().locked, locked::SECOND | locked::SPELL);
+    assert_eq!(hana.coin().await, town.purse());
 }
 
 /// `arrival` is exempt (START.md 5): the first blow counts wherever and however it lands,
@@ -1569,21 +1635,28 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
         .expect("the town posts a sparring partner");
     assert!(town.practice_ground(partner.origin));
     let at = partner.origin + Vec3::X * 60.0;
-    // (Begun out of his sight: he does not wait for a slow machine to take the ask.)
     let round = Vec3::new(-300.0, -1460.0, 40.0);
     let away = Vec3::new(250.0, -1460.0, 40.0);
-    let bran = town.newcomer("Bran", "soldier", away, 180.0).await;
+    let bran = town.arrived("Bran", "soldier", away, 180.0).await;
     let hand = town.join(&bran, "Bran", 180.0).await;
     let whole = hand.health();
     assert_eq!(bran.carried("kit").await, 3, "the starter's kits");
     hand.practising(PracticeAsk::Begin).await;
     hand.go(round).await;
     let him = hand.nearest_to(partner.origin).await;
-    // The fight is his first blow, and none of Bran's: he has thirty health, and is dead of
-    // the blows a slow machine lands before the test hears of one.
+    // The fight is begun by Bran's blow (he strikes nobody first), and then he strikes back.
     let (mark, me) = (hand.mark(), hand.id());
     let his =
         |m: &FromZone| matches!(m, FromZone::Hit { target, .. } if *target == me).then_some(());
+    let near = |s: &Shared| {
+        let him = s.others.iter().find(|(id, _)| *id == him)?;
+        (him.1.distance(s.origin) < 70.0).then_some(())
+    };
+    hand.shared.lock().unwrap().forward = 1.0;
+    hand.face(him);
+    hand.until("him within arm's length", near).await;
+    hand.shared.lock().unwrap().forward = 0.0;
+    assert_eq!(hand.strike().await.0, him);
     hand.stay_by(him, mark, "his first blow", his).await;
     let fight = Err::<Option<PracticeState>, String>(w(W::SaidPracticeFightText).to_string());
     assert_eq!(hand.practise(PracticeAsk::Form(true)).await, fight);
@@ -1609,8 +1682,8 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
 
-    // Away from him, south of the dummies and east along the practice ground, until he
-    // lets go (five seconds out of his reach): the practice begins again.
+    // Away from him, south of the dummies and east along the practice ground. He comes after,
+    // and lets go of one who does nothing for twenty seconds: the practice begins again.
     hand.go(round).await;
     hand.go(away).await;
     assert!(town.practice_ground(hand.origin()));
@@ -1621,8 +1694,8 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
             Ok(Some(_)) => break,
             Err(why) if why == w(W::SaidPracticeFightText) => {
                 assert!(
-                    started.elapsed() < Duration::from_secs(30),
-                    "still in the fight after thirty seconds"
+                    started.elapsed() < Duration::from_secs(45),
+                    "still in the fight after forty-five seconds"
                 );
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }

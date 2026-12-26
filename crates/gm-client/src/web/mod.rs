@@ -115,10 +115,11 @@ impl PageOptions {
     }
 }
 
-/// What the page's login form sent, once (CLIENT.md 4.1): the email, the password and
-/// whether a new account is wanted. The page leaves it in `globalThis.gmLogin`; it is
+/// What the page's login form sent, once (CLIENT.md 4.1): the email, the password,
+/// whether a new account is wanted, and whether the browser is about to ask whether it may
+/// keep the password (WEB.md 3.9). The page leaves it in `globalThis.gmLogin`; it is
 /// deleted as it is read, so the password lives in one place at a time.
-pub fn take_login() -> Option<(String, String, bool)> {
+pub fn take_login() -> Option<(String, String, bool, bool)> {
     let global = js_sys::global();
     let login = Reflect::get(&global, &"gmLogin".into()).ok()?;
     if login.is_undefined() || login.is_null() {
@@ -130,8 +131,9 @@ pub fn take_login() -> Option<(String, String, bool)> {
             .ok()
             .and_then(|v| v.as_string())
     };
-    let register = Reflect::get(&login, &"register".into()).is_ok_and(|v| v.is_truthy());
-    Some((text("user")?, text("password")?, register))
+    let is = |key: &str| Reflect::get(&login, &key.into()).is_ok_and(|v| v.is_truthy());
+    let (register, asks) = (is("register"), is("asks"));
+    Some((text("user")?, text("password")?, register, asks))
 }
 
 /// What the page's keyboard typed since the last frame (WEB.md 3.6), in order: `t` and a

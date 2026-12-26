@@ -9,6 +9,7 @@
 //! what follows, and the hub writes no pass out of its turn whatever a zone says.
 
 use gm_bsp::rooms;
+use gm_core::collide::Aabb;
 use gm_core::tick::Tick;
 use gm_words::order;
 
@@ -46,16 +47,46 @@ impl Order {
         if !cfg.wild {
             return Order::default();
         }
-        let rooms = rooms::rooms_in(&world.areas, &world.bsp.goals(), pack, &world.name);
+        let rooms = rooms::rooms_in(&world.areas, &world.goals, pack, &world.name);
         let of_it = rooms.iter().map(|r| gm_ai::Room {
             encounter: r.encounter.clone(),
             boxes: r.boxes.clone(),
         });
         director.set_rooms(zone, of_it.collect());
+        let grounds = world.areas.iter().map(|a| Aabb::new(a.min, a.max));
+        director.set_grounds(&grounds.collect::<Vec<_>>());
         Order {
             rooms,
             ..Order::default()
         }
+    }
+
+    /// What one whose fight in a stage's room was thrown away is told (COMPANIONS.md 9.4):
+    /// its creatures are whole again, or others carry the fight on (`goes_on`).
+    pub(super) fn again_words(
+        &self,
+        pack: &ContentPack,
+        encounter: &str,
+        squad: bool,
+        goes_on: bool,
+    ) -> Option<String> {
+        let room = self.rooms.iter().find(|r| r.encounter == encounter)?;
+        let again = order::again(&pack.stages[room.stage].key, squad)?;
+        Some(match goes_on {
+            true => order::undone(&room.place),
+            false => again,
+        })
+    }
+
+    /// Whether the stage fought in an encounter's room is behind a character.
+    pub(super) fn passed(
+        &self,
+        pack: &ContentPack,
+        encounter: &str,
+        journey: &control::Journey,
+    ) -> bool {
+        let room = self.rooms.iter().find(|r| r.encounter == encounter);
+        room.is_some_and(|r| journey.passed.contains(&pack.stages[r.stage].trial))
     }
 
     /// What whoever begins a fight with creatures that came back early is told.
@@ -75,6 +106,12 @@ impl Run {
             return;
         };
         if self.order.rooms.is_empty() {
+            return;
+        }
+        // A map with doors holds nobody by a line of his own (START.md 5, "Doors"): its
+        // doors are everybody's walls, and nothing is called back for anybody.
+        if !self.fixed.all.is_empty() {
+            self.director.set_order(&mut self.zone, body, 0, 0);
             return;
         }
         let (journey, rooms) = (&slot.journey, &self.order.rooms);
@@ -119,8 +156,20 @@ impl Run {
     /// `ZoneEvent::Shut`: a blow that landed for nothing, because the room is shut to who
     /// struck it.
     pub(super) fn happened_shut(&mut self, attacker: EntityId, target: EntityId) {
-        let bits = |id: EntityId| self.zone.player(id).map_or((0, 0), |p| (p.shut, p.room));
-        let room = bits(attacker).0 & bits(target).1;
+        let (Some(own), Some(other)) = (self.zone.player(attacker), self.zone.player(target))
+        else {
+            return;
+        };
+        // (Its room, or the one it stands in: a line holds whoever is beyond it.)
+        let there = other.aabb();
+        let stands_in = |(i, room): (usize, &rooms::Room)| {
+            u32::from(room.boxes.iter().any(|b| there.gap(b) < 0.0)) << i
+        };
+        let rooms = self.order.rooms.iter().enumerate();
+        let of_it = rooms
+            .map(stands_in)
+            .fold(other.room, |bits, bit| bits | bit);
+        let room = own.shut & of_it;
         if room != 0 {
             self.say_shut(attacker, room.trailing_zeros() as usize);
         }

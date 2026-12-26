@@ -66,8 +66,14 @@ pub(super) enum Cmd {
     Pointer(f32, f32),
     /// The view turned to a yaw and a pitch, in degrees.
     Look(f32, f32),
+    /// The view turned to a body or a thing of the map, with a pitch: wherever it stands.
+    LookAt(Goal, f32),
+    /// A door or a chest put into a state by its key, as a game master does.
+    Fixture(String, String),
     /// A key or a button of the game held for so many seconds.
     Hold(Held, f32),
+    /// A walk straight at a thing of the map or a body, until it is this near (in units).
+    Go(Goal, f32),
     /// A name for the lines that follow: a failure says where the script was.
     Step(String),
     /// A picture of the next frame presented, by this name.
@@ -106,8 +112,16 @@ pub(super) enum Who {
     Named(String),
 }
 
+/// Where a `go to` line walks: the nearest entity of a class of the map (`gm_rack`), or the
+/// one of a key (`gm_fixture:door_hall`), or a body.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Goal {
+    Map(String),
+    Body(Who),
+}
+
 /// The stances by their names (VOCABULARY.md 14; `recovery` is `recover`).
-const STANCES: [(&str, u8); 18] = {
+const STANCES: [(&str, u8); 20] = {
     use gm_core::sim::anim::*;
     [
         ("idle", IDLE),
@@ -128,6 +142,8 @@ const STANCES: [(&str, u8); 18] = {
         ("reload", RELOAD),
         ("use", USE),
         ("sit", SIT),
+        ("rise", RISE),
+        ("kneel", KNEEL),
     ]
 };
 
@@ -135,7 +151,7 @@ fn stance_name(stance: u8) -> &'static str {
     STANCES.iter().find(|s| s.1 == stance).map_or("?", |s| s.0)
 }
 
-/// A line's words, a quoted one ("Sparring Partner") as one.
+/// A line's words, a quoted one ("Sparring Master") as one.
 fn words(rest: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     let mut rest = rest.trim();
@@ -153,6 +169,23 @@ fn words(rest: &str) -> Option<Vec<String>> {
     Some(out)
 }
 
+/// A thing of the map or a body, as a line names it.
+fn goal(name: &str) -> Goal {
+    match name.starts_with("gm_") {
+        true => Goal::Map(name.to_string()),
+        false => Goal::Body(who(name)),
+    }
+}
+
+/// A body as a line names it.
+fn who(name: &str) -> Who {
+    match name {
+        "me" => Who::Me,
+        "front" => Who::Front,
+        name => Who::Named(name.to_string()),
+    }
+}
+
 /// `wait stance WHO STANCE [SECS]`, `wait status WHO STATUS [SECS]`, `wait bolt [SECS]`.
 fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
     let w = words(more).ok_or("an unclosed quote")?;
@@ -164,18 +197,13 @@ fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
             .filter(|s| s.is_finite() && *s > 0.0)
             .ok_or("the time to give up after is a number of seconds"),
     };
-    let who = |name: &str| match name {
-        "me" => Who::Me,
-        "front" => Who::Front,
-        name => Who::Named(name.to_string()),
-    };
     match (what, w.len()) {
         ("bolt", 0 | 1) => Ok(Cmd::WaitBolt(patience(0)?)),
         ("stance", 2 | 3) => {
             let stance = STANCES
                 .iter()
                 .find(|s| s.0 == w[1])
-                .ok_or("no such stance (idle run air windup swing recover dash dead guard parry cast stagger command down reload use sit)")?;
+                .ok_or("no such stance (idle run air windup swing recover dash dead guard parry cast stagger command down reload use sit rise kneel)")?;
             Ok(Cmd::WaitStance(who(&w[0]), stance.1, patience(2)?))
         }
         ("status", 2 | 3) => {
@@ -225,22 +253,28 @@ fn plain_name(name: &str) -> bool {
 pub struct Game {
     /// The tick the other bodies were drawn at (PROTOCOL.md 7.3), and the own body's
     /// predicted tick: `None` without a zone.
-    pub render_tick: Option<f32>,
+    pub render_tick: Option<f64>,
     pub predicted_tick: Option<u32>,
     /// The own body as drawn, and every other body drawn, the nearest first.
     pub own: Option<Body>,
     pub others: Vec<Body>,
     /// The id of the one in front (`Who::Front`).
     pub front: Option<u32>,
+    /// The thing of the map a `go to` line walks to (`UiScript::seeks`): the yaw that looks
+    /// at it from the own body, and how far it is along the ground.
+    pub sought: Option<(f32, f32)>,
     /// The own bolts drawn in the air.
     pub bolts: u32,
     /// The steps of the game that read the keys so far (the zone's prediction's ticks, the
     /// offline walk's): a key a script holds is let go only once one has read it.
     pub reads: u64,
+    /// The window's size in pixels, when the frame knows it: a burst that would keep more
+    /// than a burst may is refused at its own line (`shot::BURST_MOST_BYTES`).
+    pub window: (u32, u32),
 }
 
-/// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order) and
-/// how far it is from the own body, in units.
+/// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order), how
+/// far it is from the own body, in units, and the yaw that looks at it from there.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Body {
     pub id: u32,
@@ -248,6 +282,7 @@ pub struct Body {
     pub stance: u8,
     pub statuses: u32,
     pub distance: f32,
+    pub yaw: f32,
 }
 
 impl Body {
@@ -457,10 +492,29 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
             Some(&[x, y]) => Ok(Cmd::Pointer(x, y)),
             _ => Err("pointer needs X and Y, in pixels"),
         },
+        ("go", "to") => match words(more).as_deref() {
+            Some([goal, near]) => match near.parse() {
+                Ok(near) => Ok(Cmd::Go(self::goal(goal), near)),
+                Err(_) => Err("how near is a number of units"),
+            },
+            _ => Err("go to needs a class of the map (gm_rack) or a body, and how near"),
+        },
+        ("look", "at") => match words(more).as_deref() {
+            Some([name]) => Ok(Cmd::LookAt(goal(name), 0.0)),
+            Some([name, pitch]) => match pitch.parse() {
+                Ok(pitch) => Ok(Cmd::LookAt(goal(name), pitch)),
+                Err(_) => Err("look at BODY may have a pitch, in degrees"),
+            },
+            _ => Err("look at needs a body: front, or a name"),
+        },
         ("look", _) => match numbers(rest).as_deref() {
             Some(&[yaw]) => Ok(Cmd::Look(yaw, 0.0)),
             Some(&[yaw, pitch]) => Ok(Cmd::Look(yaw, pitch)),
             _ => Err("look needs a yaw, and may have a pitch, in degrees"),
+        },
+        ("fixture", _) => match words(rest).as_deref() {
+            Some([key, state]) => Ok(Cmd::Fixture(key.clone(), state.clone())),
+            _ => Err("fixture needs the key of a door or a chest, and a state"),
         },
         ("press", _) => match (Held::parse(first), numbers(more).as_deref()) {
             (None, _) => Err("no such key of the game"),
@@ -529,6 +583,26 @@ impl UiScript {
                 self.next();
                 vec![Event::Look(yaw, pitch)]
             }
+            Cmd::LookAt(at, pitch) => match self.way_to(&at) {
+                Some((yaw, _)) => {
+                    self.next();
+                    vec![Event::Look(yaw, pitch)]
+                }
+                None if waited > PATIENCE => {
+                    return Err(match &at {
+                        Goal::Body(who) => {
+                            (self.game).stood(who, "in sight", PATIENCE.as_secs_f32())
+                        }
+                        Goal::Map(thing) => format!("{thing} was not there"),
+                    });
+                }
+                None => Vec::new(),
+            },
+            Cmd::Fixture(key, state) => {
+                self.next();
+                vec![Event::Fixture(key, state)]
+            }
+            Cmd::Go(goal, near) => return self.go(&goal, near, waited),
             // Down on the first frame, up when the time is over (counted from the press) and
             // a step of the game has read it.
             Cmd::Hold(held, _) if self.phase == 0 => {
@@ -560,6 +634,17 @@ impl UiScript {
                 vec![Event::Shot(name)]
             }
             Cmd::Burst(n, name) => {
+                // Refused here, so that the failure names its line and step (the app's own
+                // refusal, a frame later, could not: report T3, 1.4).
+                let (w, h) = self.game.window;
+                let bytes = crate::shot::burst_bytes(n, w, h);
+                if bytes > crate::shot::BURST_MOST_BYTES {
+                    return Err(format!(
+                        "{n} frames of {w}x{h} would keep {} MiB; a burst keeps {} MiB at most",
+                        bytes >> 20,
+                        crate::shot::BURST_MOST_BYTES >> 20
+                    ));
+                }
                 self.next();
                 vec![Event::Burst(n, name)]
             }
@@ -613,6 +698,59 @@ impl UiScript {
         Ok(events)
     }
 
+    /// A frame of the walk of a `go to` line: the view turned to the goal and the key of
+    /// walking held, until the goal is near. It walks round nothing.
+    fn go(&mut self, goal: &Goal, near: f32, waited: Duration) -> Result<Vec<Event>, String> {
+        let forward = Held::Key(KeyCode::KeyW);
+        let to = self.way_to(goal);
+        let walks = self.phase == 1;
+        match to {
+            Some((_, far)) if far <= near => {
+                self.next();
+                Ok(match walks {
+                    true => vec![Event::Hold(forward, false)],
+                    false => Vec::new(),
+                })
+            }
+            _ if waited > PATIENCE => Err(match to {
+                Some((_, far)) => format!("{goal:?} was still {far:.0} u away"),
+                None => format!("{goal:?} was not there"),
+            }),
+            Some((yaw, _)) => {
+                self.phase = 1;
+                let mut events = vec![Event::Look(yaw, 0.0)];
+                if !walks {
+                    events.push(Event::Hold(forward, true));
+                }
+                Ok(events)
+            }
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The yaw to a goal and how far it is, as the last frame had it.
+    fn way_to(&self, goal: &Goal) -> Option<(f32, f32)> {
+        match goal {
+            Goal::Map(_) => self.game.sought,
+            Goal::Body(who) => self.game.find(who).map(|b| (b.yaw, b.distance)),
+        }
+    }
+
+    /// The thing of the map the line under way walks to or looks at: its class, and its key
+    /// if the line names one.
+    pub fn seeks(&self) -> Option<(&str, Option<&str>)> {
+        match self.cmds.get(self.at) {
+            Some((_, super::Cmd::Stage(Cmd::Go(at, _) | Cmd::LookAt(at, _)))) => match at {
+                Goal::Map(thing) => Some(match thing.split_once(':') {
+                    Some((class, key)) => (class, Some(key)),
+                    None => (thing, None),
+                }),
+                Goal::Body(_) => None,
+            },
+            _ => None,
+        }
+    }
+
     /// One frame of a desktop client's script: its lines, as `step` runs them, with what
     /// the game showed in the frame before (`game`). `busy`: a picture is being taken (a
     /// `shot`, a burst): the lines wait for it. A burst runs in the frame in which the line
@@ -658,13 +796,17 @@ impl UiScript {
     }
 
     /// Whether the line after the one at `ended` (which ended this frame) runs in the same
-    /// frame.
+    /// frame. Never after a picture's line (`shot`, `shots`): the line after it waits for
+    /// its files, as every line does (CLIENT.md 9.1; review RA1, R1: a `press` after a
+    /// burst put its key down in the burst's first frame, and a second burst replaced it).
     fn chained(&self, ended: usize) -> bool {
         let stage = |i: usize| match self.cmds.get(i) {
             Some((_, super::Cmd::Stage(c))) => Some(c),
             _ => None,
         };
+        let picture = matches!(stage(ended), Some(Cmd::Shot(..) | Cmd::Burst(..)));
         ended < self.at
+            && !picture
             && (matches!(
                 stage(self.at),
                 Some(Cmd::Burst(..) | Cmd::Press(..) | Cmd::Release(..))
@@ -757,7 +899,88 @@ mod tests {
             stance,
             statuses: 0,
             distance,
+            yaw: 0.0,
         }
+    }
+
+    /// CLIENT.md 9.1: `go to` walks at a thing of the map or a body until it is near, and
+    /// lets the key go; one that is there already is not walked to.
+    #[test]
+    fn a_script_walks_to_a_thing_by_what_it_is() {
+        let mut s = UiScript::parse("go to gm_rack 70\ngo to \"Training Dummy\" 90").unwrap();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::Go(Goal::Map("gm_rack".into()), 70.0),
+                Cmd::Go(Goal::Body(Who::Named("Training Dummy".into())), 90.0)
+            ]
+        );
+        // One of several by its key, looked at too; and a game master's hand on it.
+        let door = "gm_fixture:door_hall";
+        let text = format!("go to {door} 60\nlook at {door} 5\nfixture door_hall open");
+        let one = UiScript::parse(&text).unwrap();
+        assert_eq!(one.seeks(), Some(("gm_fixture", Some("door_hall"))));
+        assert_eq!(
+            staged(&one)[1..],
+            [
+                Cmd::LookAt(Goal::Map(door.into()), 5.0),
+                Cmd::Fixture("door_hall".into(), "open".into())
+            ]
+        );
+        assert!(UiScript::parse("fixture door_hall").is_err());
+        for bad in ["go to", "go to gm_rack", "go to gm_rack near", "go home 5"] {
+            assert!(UiScript::parse(bad).is_err(), "{bad:?} was accepted");
+        }
+        let (now, ui) = (Instant::now(), UiState::default());
+        let w = Held::Key(KeyCode::KeyW);
+        let mut game = Game::default();
+        assert_eq!(s.seeks(), Some(("gm_rack", None)));
+        assert_eq!(s.run(&ui, &game, now, false), Ok(vec![]), "not known yet");
+        game.sought = Some((40.0, 300.0));
+        let sets_out = vec![Event::Look(40.0, 0.0), Event::Hold(w, true)];
+        assert_eq!(s.run(&ui, &game, now, false), Ok(sets_out));
+        game.sought = Some((42.0, 120.0));
+        let goes_on = vec![Event::Look(42.0, 0.0)];
+        assert_eq!(s.run(&ui, &game, now, false), Ok(goes_on));
+        game.sought = Some((42.0, 69.0));
+        let there = vec![Event::Hold(w, false)];
+        assert_eq!(s.run(&ui, &game, now, false), Ok(there));
+        game.others = vec![body(7, "Training Dummy", 0, 80.0)];
+        for _ in 0..4 {
+            let near = s.run(&ui, &game, now, false).unwrap();
+            assert!(near.is_empty(), "it stands beside it: {near:?}");
+        }
+        assert_eq!(s.seeks(), None);
+    }
+
+    /// CLIENT.md 9.1: `look at NAME` turns the view to the nearest body of that name, where
+    /// the last frame drew it, and waits for one that is not there yet.
+    #[test]
+    fn a_script_looks_at_a_body_by_its_name() {
+        let mut s = UiScript::parse("look at \"Training Dummy\" 20\nlook at front").unwrap();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::LookAt(Goal::Body(Who::Named("Training Dummy".into())), 20.0),
+                Cmd::LookAt(Goal::Body(Who::Front), 0.0)
+            ]
+        );
+        for bad in ["look at", "look at \"Training Dummy\" up", "look at a b c"] {
+            assert!(UiScript::parse(bad).is_err(), "{bad:?} was accepted");
+        }
+        let (now, ui) = (Instant::now(), UiState::default());
+        let mut game = Game::default();
+        assert_eq!(
+            s.run(&ui, &game, now, false),
+            Ok(vec![]),
+            "nobody there yet"
+        );
+        game.others = vec![Body {
+            yaw: 170.0,
+            ..body(7, "Training Dummy", 0, 300.0)
+        }];
+        let turned = s.run(&ui, &game, now, false);
+        assert_eq!(turned, Ok(vec![Event::Look(170.0, 20.0)]));
     }
 
     /// CLIENT.md 9.1: a line waits on what the game draws (a body's stance, a status on
@@ -768,7 +991,7 @@ mod tests {
         use gm_core::sim::anim;
         use gm_core::vocab::Status;
         let s = UiScript::parse(
-            "wait stance \"Sparring Partner\" windup\nwait stance front recovery 5\n\
+            "wait stance \"Sparring Master\" windup\nwait stance front recovery 5\n\
              wait status me burn 2.5\nwait bolt\nwait bolt 1",
         )
         .unwrap();
@@ -776,11 +999,7 @@ mod tests {
         assert_eq!(
             staged(&s),
             [
-                Cmd::WaitStance(
-                    Who::Named("Sparring Partner".into()),
-                    anim::WINDUP,
-                    patience
-                ),
+                Cmd::WaitStance(Who::Named("Sparring Master".into()), anim::WINDUP, patience),
                 Cmd::WaitStance(Who::Front, anim::RECOVER, 5.0),
                 Cmd::WaitStatus(Who::Me, Status::Burn, 2.5),
                 Cmd::WaitBolt(patience),
@@ -804,7 +1023,7 @@ mod tests {
             assert!(e.starts_with("ui-script line 1"), "{e}");
         }
         let mut s = UiScript::parse(
-            "wait stance \"Sparring Partner\" windup\nlook 90 0\nwait status front burn 1\nquit",
+            "wait stance \"Sparring Master\" windup\nlook 90 0\nwait status front burn 1\nquit",
         )
         .unwrap();
         let ui = UiState::default();
@@ -813,7 +1032,7 @@ mod tests {
             own: Some(body(1, "Sola", anim::IDLE, 0.0)),
             others: vec![
                 body(7, "Training Dummy", anim::IDLE, 208.0),
-                body(9, "Sparring Partner", anim::RUN, 300.0),
+                body(9, "Sparring Master", anim::RUN, 300.0),
             ],
             front: Some(7),
             ..Game::default()
@@ -835,7 +1054,7 @@ mod tests {
             e.contains("line 3")
                 && e.contains("the body in front was not under burn within 1 s")
                 && e.contains("it stood in idle, 208 u away, statuses none")
-                && e.contains("\"Sparring Partner\" windup statuses=none 300u"),
+                && e.contains("\"Sparring Master\" windup statuses=none 300u"),
             "{e}"
         );
         // Burning now (a bit of its own), and `dump` says it, the one in front marked.
@@ -961,5 +1180,95 @@ mod tests {
                 .unwrap_or_else(|| panic!("{bad:?} was accepted"));
             assert!(e.starts_with("ui-script"), "{e}");
         }
+    }
+
+    /// Review RA1, finding R1 (its test): CLIENT.md 9.1 says of a burst "The script's next
+    /// line runs once every file is whole". A `press`, a `release` or a second `shots` right
+    /// after a burst's line waits for the burst as any line does; before, all three came in
+    /// one frame, and the app's `ask_burst` replaced burst `a` by burst `b`.
+    #[test]
+    fn ra1_a_line_after_a_burst_waits_for_the_burst() {
+        let (ui, game, t0) = (UiState::default(), Game::default(), Instant::now());
+        let mut s = UiScript::parse("shots 3 a\npress 1 0\nshots 2 b\nquit").unwrap();
+        let first = s.run(&ui, &game, t0, false).unwrap();
+        assert_eq!(
+            first,
+            [Event::Burst(3, "a".into())],
+            "the frame that asks for burst `a` asks for nothing else"
+        );
+        // While the burst is kept, nothing runs; once it is whole, the press (after the rest
+        // every line but the game's own takes) and the burst after it run together, as a
+        // key and its burst do.
+        assert!(s.run(&ui, &game, t0, true).unwrap().is_empty());
+        let next = (0..10)
+            .map(|_| s.run(&ui, &game, t0, false).unwrap())
+            .find(|e| !e.is_empty());
+        assert_eq!(
+            next,
+            Some(vec![
+                Event::Hold(Held::Key(KeyCode::Digit1), true),
+                Event::Burst(2, "b".into())
+            ])
+        );
+    }
+
+    /// Review RA1, R2 (report T3, 1.1): `press 1 0` then `shots 30 fb` keeps the press's
+    /// frame, as BUILDING.md and CLIENT.md 9.1 now teach; `hold 1 0` does not (a hold ends
+    /// only once a tick has read its key, so its burst begins a frame after the frame that
+    /// drew the ability's first tick: the reviewer's test of `hold`, which fails, is why).
+    #[test]
+    fn a_burst_after_a_press_of_no_time_keeps_the_press_s_frame() {
+        let (ui, t0) = (UiState::default(), Instant::now());
+        let mut s = UiScript::parse("press 1 0\nshots 30 fb\nquit").unwrap();
+        let game = Game::default();
+        let f1 = s.run(&ui, &game, t0, false).unwrap();
+        assert_eq!(
+            f1,
+            [
+                Event::Hold(Held::Key(KeyCode::Digit1), true),
+                Event::Burst(30, "fb".into())
+            ],
+            "the key goes down in the burst's first frame"
+        );
+    }
+
+    /// Report T3, 1.4: a burst refused at the 1 GiB it may keep names its line and its step,
+    /// as every other failure does: at 2560x1440, 72 frames are kept and 73 refused.
+    #[test]
+    fn a_burst_too_large_is_refused_at_its_line() {
+        let (ui, t0) = (UiState::default(), Instant::now());
+        let game = Game {
+            window: (2560, 1440),
+            ..Game::default()
+        };
+        let mut s = UiScript::parse("step the big one\nshots 72 fits\nquit").unwrap();
+        let events: Vec<Event> = (0..4)
+            .flat_map(|_| s.run(&ui, &game, t0, false).unwrap())
+            .collect();
+        assert!(
+            events.contains(&Event::Burst(72, "fits".into())),
+            "{events:?}"
+        );
+        let mut s = UiScript::parse("step the big one\nshots 73 big\nquit").unwrap();
+        let e = (0..4)
+            .find_map(|_| s.run(&ui, &game, t0, false).err())
+            .expect("refused");
+        assert!(e.starts_with("ui-script line 2"), "{e}");
+        assert!(e.contains("the big one"), "{e}");
+        assert!(
+            e.contains("73 frames of 2560x1440 would keep 1026 MiB"),
+            "{e}"
+        );
+    }
+
+    /// Review RA1, finding R1 (its test): a `press` after a `shot` does not put its key down
+    /// in the frame the picture is taken of (CLIENT.md 9.1: "no line after a `shot` runs
+    /// before its file is whole").
+    #[test]
+    fn ra1_a_press_after_a_shot_waits_for_the_shot() {
+        let (ui, game, t0) = (UiState::default(), Game::default(), Instant::now());
+        let mut s = UiScript::parse("shot before\npress 1 0\nquit").unwrap();
+        let first = s.run(&ui, &game, t0, false).unwrap();
+        assert_eq!(first, [Event::Shot("before".into())]);
     }
 }

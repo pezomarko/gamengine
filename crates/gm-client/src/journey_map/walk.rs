@@ -6,7 +6,7 @@
 use gm_core::build::{AbilityDef, Build, ContentPack, StageDef, Worn, opens};
 use gm_core::trial::TrialDef;
 use gm_net::control::Journey;
-use gm_words::{W, find, say, w};
+use gm_words::{W, find, say};
 
 /// How a stage stands to the character.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +103,11 @@ impl<'a> Walk<'a> {
                     &[("cell", cell.into()), ("unlock", name.as_str().into())],
                 )
             }
+            None if find("stage", &stage.key, "gives_none").is_some() => {
+                find("stage", &stage.key, "gives_none")
+                    .unwrap_or("")
+                    .to_string()
+            }
             None => gm_words::fill(&line.replace(": {unlock}", ""), &[("cell", cell.into())]),
         }
     }
@@ -112,15 +117,12 @@ impl<'a> Walk<'a> {
         self.pack.trials.iter().find(|t| t.key == stage.trial)
     }
 
-    /// What makes a stage's fight one's own, in words (START.md 5: what the trial asks is no
-    /// number of the player's); `None` where it asks for no part.
-    pub fn part_rule(&self, stage: &StageDef) -> Option<&'static str> {
+    /// What makes a stage's fight one's own, in words (START.md 5); `None` where it asks for
+    /// no part.
+    pub fn part_rule(&self, stage: &StageDef) -> Option<String> {
         let trial = self.trial(stage)?;
-        match (trial.wash, trial.own) {
-            (true, _) => Some(w(W::StagecardWash)),
-            (false, 0) => None,
-            (false, _) => Some(w(W::StagecardPartHow)),
-        }
+        let acts = [trial.acts.struck, trial.acts.guarded, trial.acts.mended];
+        (trial.own > 0).then(|| gm_words::part::rule(trial.own, acts, trial.wash))
     }
 
     /// Why the way to a stage is not shown: it is done, or another comes first (a room
@@ -131,13 +133,15 @@ impl<'a> Walk<'a> {
         match self.state(stage) {
             State::Now => None,
             State::Done => find("stage", &def.key, "done").map(str::to_string),
-            State::Later => Some(self.opens_after()),
+            State::Later => Some(self.opens_after(stage)),
         }
     }
 
-    /// When a later stage opens, as a sentence: after the one the character stands at.
-    pub fn opens_after(&self) -> String {
-        let first = self.now().map_or("", |i| stage_name(&self.stages()[i]));
+    /// When a later stage opens, as a sentence: after the one before it. (It said the one
+    /// the character stands at until 2026-12-25, and the Rite "opens after Arrival" is not so.)
+    pub fn opens_after(&self, stage: usize) -> String {
+        let before = stage.checked_sub(1).and_then(|i| self.stages().get(i));
+        let first = before.map_or("", |s| stage_name(s));
         let first = gm_words::in_sentence(first);
         say(W::UiTravelLockStage, &[("stage", first.as_str().into())])
     }
