@@ -765,8 +765,10 @@ fn character_state(
     link: &HubLink,
     id: EntityId,
     slot: &HubSlot,
+    fell_rest: &HashMap<EntityId, (Vec3, f32)>,
 ) -> Option<CharacterState> {
     let p = zone.player(id)?;
+    let (position, yaw) = rest::saved_place(p, fell_rest);
     // The build the character chose (MATRIX.md 9.1): in a team zone one it asked for is
     // worn at the next respawn, and is what it wears when it next enters anywhere.
     let build = p
@@ -776,8 +778,8 @@ fn character_state(
     Some(CharacterState {
         build,
         zone: Some(link.zone.clone()),
-        position: p.mover.mv.origin.into(),
-        yaw: p.mover.yaw,
+        position: position.into(),
+        yaw,
         viewport: 0,
         play_seconds: slot.play_seconds_before + slot.joined.elapsed().as_secs() as u32,
     })

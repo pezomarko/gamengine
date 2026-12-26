@@ -936,6 +936,14 @@ zone on land, `position` and `yaw` are in the land's one frame), when a body can
 that place, by the rule above. A newcomer's first arrival is at the land's `first` spawns (the
 pair has none: there the places of `--arrive-at`, else the first spawn). On a map nothing
 changes: a saved position is resumed when it is open space, whoever stands there.
+A character that leaves while down is saved at the rest spot it would have got up at (the one
+nearest to where it fell when it fell), not where it fell (2026-12-26, review RV2, F5): it came
+back standing where it fell, with full pools.
+When the place is open ground and only a body is in the way, it stands beside it, at a free
+spot round it as arrivals are spread (below), facing as it faced, and goes to the rest place only
+when none is free within 640 units (2026-12-26, the architect's, review RV2, F6). Rejected: the
+rest place for a place another body stands on (until then the rule: the player lost the place,
+and after a zone's crash two saves up to 30 s old can overlap).
 
 **Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
 of its own is put at the first free spot near each spawn of its place in turn (gm-core's
@@ -1201,6 +1209,11 @@ bit.
   proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
   again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
   pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
+  flooded at the start, every door open and what is solid of a fixture whatever its state
+  (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
+  them against the doors as they stood, and a tile flooded while a door was shut had no way
+  through it until it was dropped. Latent: no land has a fixture yet.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
@@ -1219,6 +1232,10 @@ bit.
   there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
   found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
   tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+- **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
+  review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
+  the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped
+  lands' tiles are 8,192 units.
 - **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
   renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
   all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).
@@ -1265,7 +1282,9 @@ venomers chase to 385 of their tether of 384; the sentinel (722) and the cutthro
 kits have Dash). 2026-12-26, on main's fights (merged): the east cutthroat dashed twice a second
 apart and slid to 416 units of its leash of 400 before it walked back (the sentinel 740), so the
 test allows a dash's slide, 64 units, past the leash. Rejected: stopping a dash at the leash,
-a change to the fighter that maps share. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
+a change to the fighter that maps share. Since 2026-12-26 (review RV2) the test asserts what the
+land needs, that the sentinel and the cutthroats stay on the ground their posts hold (the leash
+and the chase's margin, 256 units); how far a dash slides is the maps' fighter's. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
 its mark; the same shot across a hill 300 units high, the two at its feet, ends in the hill, as
 the line of sight does: a mind's sight and a bolt ask the land's collider as a map's ask the
 map's.
