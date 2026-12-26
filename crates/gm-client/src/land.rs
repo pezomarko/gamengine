@@ -1822,6 +1822,10 @@ impl TileMesh {
                     })
                     .collect();
                 flat(&corners, [0, 0, 127, 0], body.paint);
+                // And its underside: an eye that wades under the level (WORLD.md 2.3: a
+                // body walks on the bed) sees the surface over it, not the sky.
+                let under: Vec<[f32; 3]> = corners.iter().rev().copied().collect();
+                flat(&under, [0, 0, -127, 0], body.paint);
             }
         }
         for fall in falls {
@@ -3987,13 +3991,20 @@ mod tests {
         assert!(west.water_triangles >= 2);
         assert_eq!(west.solid_indices.len(), 3 * west.water_triangles);
         assert_eq!(land.opened.water_triangles, west.water_triangles);
-        let mut area = 0.0;
+        // Each triangle facing up turns left seen from above; its underside, facing
+        // down, turns right: as many of each, the same area.
+        let (mut area, mut under) = (0.0, 0.0);
         for tri in west.solid_indices.chunks(3) {
             let c = [0, 1, 2].map(|k| west.solids[tri[k] as usize]);
+            let up = c[0].normal[2] > 0;
             for v in &c {
                 assert_eq!(
                     (v.pos[2], v.normal, v.paint),
-                    (50.0, [0, 0, 127, 0], [64, 104, 132, wear::NO_LAYER])
+                    (
+                        50.0,
+                        [0, 0, if up { 127 } else { -127 }, 0],
+                        [64, 104, 132, wear::NO_LAYER]
+                    )
                 );
                 assert!(
                     (100.0..=1024.0).contains(&v.pos[0]) && (300.0..=700.0).contains(&v.pos[1])
@@ -4001,13 +4012,21 @@ mod tests {
             }
             let (a, b, c) = (c[0].pos, c[1].pos, c[2].pos);
             let twice = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-            assert!(
+            assert_eq!(
                 twice > 0.0,
+                up,
                 "a triangle of water turns left seen from above"
             );
-            area += twice * 0.5;
+            if up {
+                area += twice * 0.5;
+            } else {
+                under -= twice * 0.5;
+            }
         }
-        assert_eq!(area, (1024.0 - 100.0) * 400.0);
+        assert_eq!(
+            (area, under),
+            ((1024.0 - 100.0) * 400.0, (1024.0 - 100.0) * 400.0)
+        );
         // What it reaches is in the tile's bounds, for the view's test.
         assert_eq!(
             west.solid_bounds,
