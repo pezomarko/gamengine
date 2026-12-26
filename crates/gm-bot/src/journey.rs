@@ -45,8 +45,11 @@ const TAKEN: f32 = 240.0;
 const RANGE: f32 = 190.0;
 /// The zone's answer to an ask is waited for this long, then the step is given up.
 const ANSWER_S: u32 = 6;
-/// A rack that lends nothing is asked this often.
+/// A rack that lends nothing is asked this often, a second apart (the zone takes four asks a
+/// second and drops the rest unread), and only by a body that stands: the zone's copy of a
+/// body still running in can be a step short of the rack's reach.
 const RACK_ASKS: u8 = 5;
+const STANDS: f32 = 24.0;
 /// The bind's answer: the zone itself waits ten seconds for the hub's before it says that it
 /// is late (`FromZone::RiteLate`), and then the wait begins again.
 const BIND_S: u32 = 15;
@@ -434,6 +437,8 @@ pub struct Newcomer {
     asked: u8,
     /// How often the rack had nothing for it.
     empty: u8,
+    /// Not before this tick is the rack asked again.
+    rack_at: u32,
     /// The master's post it is on its way to or fighting at.
     post: Option<Vec3>,
     /// The master who teaches it, and what his round asks for (START.md 5).
@@ -534,6 +539,7 @@ impl Newcomer {
             altar: goal(RITE),
             asked: 0,
             empty: 0,
+            rack_at: 0,
             post: None,
             teacher: None,
             fighting: None,
@@ -897,6 +903,7 @@ impl Newcomer {
                 None => {
                     self.say.push(FromClient::Practice(PracticeAsk::End));
                     self.empty += 1;
+                    self.rack_at = self.tick + self.hz;
                     self.step = if self.empty < RACK_ASKS {
                         Step::Rack
                     } else {
@@ -1193,7 +1200,11 @@ impl Newcomer {
         if there && self.step == Step::Door {
             // (Asked from here by the bot, as a player's `E` at the door asks.)
             self.step = Step::Done;
-        } else if there && self.step == Step::Rack {
+        } else if there
+            && self.step == Step::Rack
+            && self.tick >= self.rack_at
+            && client.mover.mv.velocity.truncate().length() < STANDS
+        {
             self.say.push(FromClient::Practice(PracticeAsk::Begin));
             self.step = Step::Begin(self.tick);
         } else if there && self.step == Step::Altar {
