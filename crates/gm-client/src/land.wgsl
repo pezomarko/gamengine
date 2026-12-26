@@ -227,17 +227,26 @@ fn vs_sky(@builtin(vertex_index) i: u32) -> SkyOut {
 }
 
 // The map's sky (shader.wgsl `sky`), by the land's block: the horizon's colour rising to
-// the zenith's, a grain against bands, the sun as a disc in a glow.
+// the zenith's, the sun as a disc in a glow, and a grain against bands. The grain is the
+// land's own. A land's sky is half the frame and rises slowly, so a step of the screen's
+// eight bits is a band tens of pixels wide, and the sun's glow is rings of them. The map's
+// grain (a sine of the pixel's place, half a step, added before the sun) left bands
+// standing: its sine has lost its last digits a thousand pixels in, and what is added
+// after it is not grained at all. Here the whole of the sky, haze and glow with it, is
+// grained once, as the screen stores it, by a little over a step, with a noise that
+// is even at any pixel.
 @fragment
 fn fs_sky(in: SkyOut) -> @location(0) vec4<f32> {
     let dir = normalize(in.dir);
     let up = clamp(dir.z, 0.0, 1.0);
-    let n = fract(sin(dot(floor(in.clip.xy), vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5;
-    let stored = mix(land.sky_horizon.rgb, land.sky_zenith.rgb, pow(up, 0.45))
-        + vec3<f32>(n / 255.0);
+    let stored = mix(land.sky_horizon.rgb, land.sky_zenith.rgb, pow(up, 0.45));
     let s = max(dot(dir, land.sun_dir.xyz), 0.0) * land.sun_dir.w;
     let sky = stored * stored + land.sun_disc.rgb * (pow(s, 180.0) * 1.2 + pow(s, 10.0) * 0.18);
-    return vec4<f32>(mix(land.fog_color.rgb, sky, smoothstep(0.0, land.reach.z, dir.z)), 1.0);
+    let hazed = mix(land.fog_color.rgb, sky, smoothstep(0.0, land.reach.z, dir.z));
+    let pixel = floor(in.clip.xy);
+    let n = fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715)))) - 0.5;
+    let grained = max(sqrt(hazed) + vec3<f32>(n * 1.2 / 255.0), vec3<f32>(0.0));
+    return vec4<f32>(grained * grained, 1.0);
 }
 
 // The plain air's sky (LOOK.md 14.6): the two colours by height, no sun, no grain.

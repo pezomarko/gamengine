@@ -1,0 +1,12 @@
+post,x_m,y_m,ground_u,moved_m,arms (words key and angle)
+S1,2444.01,2333.10,6480,0.0,"place.dungeon_road 92.3; place.monastery 82.6; place.mill 30.4; place.west_pass 154.3; place.narrows 270"
+S2,2450.01,2122.99,6358,0.0,"place.yard 111; place.ridge_wood 186.5; place.narrows 294.1"
+S3,2358.76,3144.29,7707,0.0,"place.old_quarry 108.6; place.green 287.2"
+S4,2290.00,3346.00,8164,0.0,"place.monastery 1.5; place.green 289; place.old_quarry 110.1"
+S5,2790.00,2985.00,7654,0.0,"place.monastery 57.7; place.green 237.8"
+S6,2920.00,3315.00,8960,0.0,"place.old_quarry 174.6; place.green 255.1"
+S7,2952.60,3397.73,8960,3.5,"place.church 47; place.spring 47"
+S8,3010.40,2674.94,6711,3.1,"place.green 191.6; place.upper_farm 1.9; place.lower_farm 280.3; place.orchard 1.9"
+S9,3778.00,2725.00,7935,0.0,"place.orchard_wood 303.1; place.terraces 123; place.green 204.1"
+S10,1586.79,2994.38,7712,0.2,"place.west_pass 180.5; place.quarry_hills 180.5; place.green 357"
+S11,2601.09,1537.23,5754,2.5,"place.narrows 278.5; place.lake_country 278.5; place.gateway 99.5"

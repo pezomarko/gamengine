@@ -11,7 +11,7 @@ use gm_core::rng::Rng;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::LandWorld;
 use gm_nav::coarse::{Coarse, LongWay};
-use gm_nav::tiles::{EDGE_COST, Land, NavTile, TiledNav, Tiles};
+use gm_nav::tiles::{EDGE_COST, Land, NavTile, ROAD_COST, ROAD_KINDS, TiledNav, Tiles};
 use gm_nav::{Nav, Navigator};
 
 use super::check;
@@ -28,13 +28,40 @@ pub struct Read {
     pub side: u32,
 }
 
+/// Which of a land's palette's kinds are a road's ([`ROAD_KINDS`]), and whether its ways pay
+/// less on them (the part `noroads` says no: a measure of the grid without).
+pub struct Roads {
+    pub kinds: Vec<bool>,
+    pub on: bool,
+}
+
+impl Roads {
+    /// Whether the ground at a point is of a road's kind.
+    pub fn at(&self, world: &LandWorld, x: f32, y: f32) -> bool {
+        world
+            .ground_at(x, y)
+            .and_then(|g| g.kind)
+            .is_some_and(|k| self.kinds.get(usize::from(k)).copied().unwrap_or(false))
+    }
+}
+
 impl Read {
-    pub fn open(dir: &Path) -> Result<Read> {
+    /// The land in `dir`, and its roads.
+    pub fn open(dir: &Path) -> Result<(Read, Roads)> {
         let t0 = Instant::now();
         let land = gm_land::LandDir::open(dir)
             .with_context(|| format!("reading the land in {}", dir.display()))?;
         let world = land.world()?;
         let side = land.manifest.side;
+        let roads = Roads {
+            kinds: land
+                .manifest
+                .palette
+                .iter()
+                .map(|p| ROAD_KINDS.contains(&p.key.as_str()))
+                .collect(),
+            on: true,
+        };
         // Where bodies are put: spawns, the start, creatures' posts (the director's seeds).
         let mut places = gm_bsp::points_in(world.places(), "gm_spawn");
         places.extend(gm_bsp::points_in(world.places(), "info_player_start"));
@@ -51,15 +78,32 @@ impl Read {
             world.pieces().len(),
             places.len()
         );
-        Ok(Read {
-            world,
-            places,
-            side,
-        })
+        Ok((
+            Read {
+                world,
+                places,
+                side,
+            },
+            roads,
+        ))
     }
 
     pub fn ground(&self) -> impl Fn(f32, f32) -> Option<f32> + '_ {
         |x, y| self.world.ground_at(x, y).map(|g| g.height)
+    }
+
+    /// The grid's land: the world, the ground, the places, and the roads where they are on.
+    pub fn land<'a>(
+        &'a self,
+        ground: &'a dyn Fn(f32, f32) -> Option<f32>,
+        roads: Option<&'a dyn Fn(f32, f32) -> bool>,
+    ) -> Land<'a> {
+        Land {
+            world: &self.world,
+            ground,
+            places: &self.places,
+            roads,
+        }
     }
 }
 
@@ -123,13 +167,11 @@ fn pick_tiles(read: &Read) -> Vec<(&'static str, [i32; 2])> {
 }
 
 /// What one tile costs: its nodes, its bytes, the milliseconds of its flood (built alone).
-pub fn tile_numbers(read: &Read, which: &[(String, [i32; 2])]) -> Result<()> {
+pub fn tile_numbers(read: &Read, roads: &Roads, which: &[(String, [i32; 2])]) -> Result<()> {
     let ground = read.ground();
-    let land = Land {
-        world: &read.world,
-        ground: &ground,
-        places: &read.places,
-    };
+    let road_at = |x: f32, y: f32| roads.at(&read.world, x, y);
+    let road_at = roads.on.then_some(&road_at as &dyn Fn(f32, f32) -> bool);
+    let land = read.land(&ground, road_at);
     let mut chosen: Vec<(String, [i32; 2])> = which.to_vec();
     if chosen.is_empty() {
         chosen = pick_tiles(read)
@@ -236,15 +278,13 @@ pub fn walk_route(inputs: &Inputs) -> Result<Vec<P>> {
 }
 
 /// The coarse graph of the zones' tiles, made from nothing, and what it cost.
-pub fn make_coarse(read: &Read, tiles: &Tiles) -> Coarse {
+pub fn make_coarse(read: &Read, roads: &Roads, tiles: &Tiles) -> Coarse {
     let ground = read.ground();
+    let road_at = |x: f32, y: f32| roads.at(&read.world, x, y);
+    let road_at = roads.on.then_some(&road_at as &dyn Fn(f32, f32) -> bool);
     let nav = TiledNav {
         tiles,
-        land: Land {
-            world: &read.world,
-            ground: &ground,
-            places: &read.places,
-        },
+        land: read.land(&ground, road_at),
         edges: EDGE_COST,
     };
     let walked = zone_tiles(read);
@@ -253,18 +293,19 @@ pub fn make_coarse(read: &Read, tiles: &Tiles) -> Coarse {
     let secs = t0.elapsed().as_secs_f64();
     println!(
         "land nav: the coarse graph of the {} tiles the zones touch, blocks of {BLOCK} cells: \
-         {:.1} s ({:.0} ms a tile), {} areas, {} edges, {} bytes; {} tiles ({} bytes) held at \
-         most while it was made; {} tiles built again for an entry after their areas were taken \
-         {:?}",
+         {:.1} s in {} sweeps ({:.0} ms a tile a sweep), {} areas, {} edges, {} bytes; {} tiles \
+         ({} bytes) held at most while it was made; tiles whose entries came after their areas \
+         were taken in the first sweep {:?}, left so after the last {:?}",
         made.tiles,
         secs,
-        secs * 1e3 / made.tiles.max(1) as f64,
+        made.passes,
+        secs * 1e3 / (made.tiles.max(1) as f64 * f64::from(made.passes.max(1))),
         made.areas,
         made.edges,
         coarse.bytes(),
         made.most_held,
         made.most_bytes,
-        made.stale.len(),
+        made.late,
         made.stale
     );
     coarse
@@ -428,7 +469,13 @@ fn peak_rss() -> Option<u64> {
 
 /// 5a: the designer's walk from the West Pass to the Bell Tower, found as a long way and walked
 /// by a mind, at 64 and at 20 ticks a second, each with a store of its own.
-pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool) -> Result<()> {
+pub fn designer_walk(
+    read: &Read,
+    roads: &Roads,
+    inputs: &Inputs,
+    coarse: &Coarse,
+    trace: bool,
+) -> Result<()> {
     let route: Vec<Vec2> = walk_route(inputs)?
         .iter()
         .map(|p| Vec2::new((p[0] * 32.0) as f32, (p[1] * 32.0) as f32))
@@ -442,6 +489,8 @@ pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool)
     // 2 m (`walk_route`).
     let qh = arcs[850.min(arcs.len() - 1)];
     let ground = read.ground();
+    let road_at = |x: f32, y: f32| roads.at(&read.world, x, y);
+    let road_at = roads.on.then_some(&road_at as &dyn Fn(f32, f32) -> bool);
     let on_ground = |p: Vec2| {
         read.world
             .ground_at(p.x, p.y)
@@ -456,11 +505,7 @@ pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool)
         let tiles = Tiles::new(read.side)?;
         let nav = TiledNav {
             tiles: &tiles,
-            land: Land {
-                world: &read.world,
-                ground: &ground,
-                places: &read.places,
-            },
+            land: read.land(&ground, road_at),
             edges: EDGE_COST,
         };
         let t0 = Instant::now();
@@ -507,6 +552,7 @@ pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool)
         } else {
             "the North Road or North Street"
         };
+        let on_road = along_roads(read, roads, &w.trail);
         println!(
             "land nav: the walk at {hz} ticks a second: the long way found in {found:.0} ms over {} \
              areas ({found_built} tiles built for its ends; {held_ms:.1} ms with them held); {} \
@@ -531,11 +577,13 @@ pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool)
         );
         println!(
             "land nav:   off the roads' lines: at most {:.0} m, {:.0} m along the route ({road}); \
-             {:.0} m of the walk more than 4 m off them, {:.0} m more than 20 m off",
+             {:.0} m of the walk more than 4 m off them, {:.0} m more than 20 m off; {:.0} m of \
+             it on a road's ground",
             worst / 32.0,
             worst_at / 32.0,
             past4 / 32.0,
-            past20 / 32.0
+            past20 / 32.0,
+            on_road / 32.0
         );
         if !w.arrived || w.inside > 0 {
             anyhow::bail!("the walk at {hz} ticks a second failed");
@@ -549,6 +597,7 @@ pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool)
 /// end by a mind; one store for all of them, as a process has.
 pub fn random_ways(
     read: &Read,
+    roads: &Roads,
     dir: &Path,
     inputs: &Inputs,
     coarse: &Coarse,
@@ -564,13 +613,11 @@ pub fn random_ways(
     );
     let tiles = Tiles::new(read.side)?;
     let ground = read.ground();
+    let road_at = |x: f32, y: f32| roads.at(&read.world, x, y);
+    let road_at = roads.on.then_some(&road_at as &dyn Fn(f32, f32) -> bool);
     let nav = TiledNav {
         tiles: &tiles,
-        land: Land {
-            world: &read.world,
-            ground: &ground,
-            places: &read.places,
-        },
+        land: read.land(&ground, road_at),
         edges: EDGE_COST,
     };
     let mut rng = Rng::new(seed);
@@ -613,6 +660,7 @@ pub fn random_ways(
     }
     let (mut found, mut arrived, mut stopped, mut inside) = (0, 0, 0, 0);
     let (mut find_ms, mut walk_s, mut slowest) = (Vec::new(), 0.0f32, f32::MAX);
+    let (mut walked, mut on_road, mut way_len) = (0.0f32, 0.0f32, 0.0f32);
     let only = &opts.only;
     for (k, (key, a, b)) in all.iter().enumerate() {
         if only.as_ref().is_some_and(|o| !o.contains(&k)) {
@@ -627,6 +675,7 @@ pub fn random_ways(
         };
         found += 1;
         find_ms.push(ms);
+        way_len += way.length();
         let limit = 60.0 + 3.0 * way.length() / 320.0;
         let w = walk(
             &nav,
@@ -636,11 +685,13 @@ pub fn random_ways(
             *b,
             64,
             limit,
-            false,
+            true,
             false,
             opts.trace,
         );
         walk_s += w.secs;
+        walked += w.length;
+        on_road += along_roads(read, roads, &w.trail);
         arrived += usize::from(w.arrived);
         stopped += usize::from(w.stops > 0);
         inside += w.inside;
@@ -669,7 +720,9 @@ pub fn random_ways(
          {per_zone} in Quarry Hills): {found} found, {arrived} walked to their end by a mind, {} \
          with a second under 32 u, {inside} ticks in something; finding one {:.0} ms at the median, \
          {:.0} at the 90th hundredth, {:.0} at most (with the tiles its ends needed); {:.0} s \
-         walked in all; {} tiles built, {} bytes held at most; slowest second of all {:.0} u",
+         walked in all; {} tiles built, {} bytes held at most; slowest second of all {:.0} u; \
+         the long ways {:.0} m from area to area, {:.0} m walked, {:.0} m of it on a road's \
+         ground",
         all.len(),
         stopped,
         at(0.5),
@@ -678,9 +731,21 @@ pub fn random_ways(
         walk_s,
         stats.built,
         stats.peak_bytes,
-        slowest
+        slowest,
+        way_len / 32.0,
+        walked / 32.0,
+        on_road / 32.0
     );
     Ok(())
+}
+
+/// How far of a walk's trail (a point a tick) was on a road's ground, in units.
+fn along_roads(read: &Read, roads: &Roads, trail: &[Vec3]) -> f32 {
+    trail
+        .windows(2)
+        .filter(|p| roads.at(&read.world, p[1].x, p[1].y))
+        .map(|p| (p[1] - p[0]).truncate().length())
+        .sum()
 }
 
 /// What `land nav` is asked to show.
@@ -695,7 +760,7 @@ pub struct Options {
 }
 
 /// Two points `x,y,z;x,y,z`: the floors round each and the search between them.
-fn probe(read: &Read, points: &str) -> Result<()> {
+fn probe(read: &Read, roads: &Roads, points: &str) -> Result<()> {
     let pts: Vec<Vec3> = points
         .split(';')
         .filter_map(|p| {
@@ -708,13 +773,11 @@ fn probe(read: &Read, points: &str) -> Result<()> {
     }
     let tiles = Tiles::new(read.side)?;
     let ground = read.ground();
+    let road_at = |x: f32, y: f32| roads.at(&read.world, x, y);
+    let road_at = roads.on.then_some(&road_at as &dyn Fn(f32, f32) -> bool);
     let nav = TiledNav {
         tiles: &tiles,
-        land: Land {
-            world: &read.world,
-            ground: &ground,
-            places: &read.places,
-        },
+        land: read.land(&ground, road_at),
         edges: EDGE_COST,
     };
     for &p in &pts {
@@ -761,9 +824,21 @@ fn probe(read: &Read, points: &str) -> Result<()> {
 
 /// `gm-tools land nav DIR`.
 pub fn run(dir: &Path, inputs: &Path, opts: &Options) -> Result<()> {
-    let read = Read::open(dir)?;
+    let (read, mut roads) = Read::open(dir)?;
+    let part = |p: &str| opts.parts.iter().any(|x| x == p);
+    roads.on = !part("noroads");
+    println!(
+        "land nav: roads {} ({} of the palette's {} kinds are a road's: {ROAD_KINDS:?})",
+        if roads.on {
+            format!("cheaper: a step along one costs {ROAD_COST} of its length")
+        } else {
+            "off: every step costs its length".to_string()
+        },
+        roads.kinds.iter().filter(|k| **k).count(),
+        roads.kinds.len()
+    );
     if let Some(points) = &opts.probe {
-        return probe(&read, points);
+        return probe(&read, &roads, points);
     }
     let inp = Inputs::load(inputs)?;
     let which: Vec<(String, [i32; 2])> = opts
@@ -772,18 +847,17 @@ pub fn run(dir: &Path, inputs: &Path, opts: &Options) -> Result<()> {
         .filter(|c| c.len() == 2)
         .map(|c| ("asked for".to_string(), [c[0], c[1]]))
         .collect();
-    let part = |p: &str| opts.parts.iter().any(|x| x == p);
     if part("tiles") {
-        tile_numbers(&read, &which)?;
+        tile_numbers(&read, &roads, &which)?;
     }
     let store = Tiles::new(read.side)?;
-    let coarse = make_coarse(&read, &store);
+    let coarse = make_coarse(&read, &roads, &store);
     drop(store);
     if part("walk") {
-        designer_walk(&read, &inp, &coarse, opts.trace)?;
+        designer_walk(&read, &roads, &inp, &coarse, opts.trace)?;
     }
     if part("ways") && opts.ways > 0 {
-        random_ways(&read, dir, &inp, &coarse, opts)?;
+        random_ways(&read, &roads, dir, &inp, &coarse, opts)?;
     }
     if let Some(rss) = peak_rss() {
         println!(

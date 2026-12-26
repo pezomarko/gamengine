@@ -1,0 +1,36 @@
+rule,model,count
+"woods wood.04",oak,500
+"woods wood.04",broadleaf,311
+"woods wood.04",broadleaf_b,292
+"woods wood.04",oak_b,433
+"woods wood.04",pine_c,9
+"wood edge",broadleaf_b,1921
+"edge bushes",bush_flowers,2420
+"edge bushes",bush,2360
+"woods wood.05",oak,660
+"woods wood.05",oak_b,429
+"woods wood.05",broadleaf,348
+"woods wood.05",broadleaf_b,400
+"woods wood.06",broadleaf_b,373
+"woods wood.06",broadleaf,339
+"woods wood.06",oak,597
+"woods wood.06",oak_b,460
+"woods wood.06",pine_c,64
+"woods wood.07",oak_b,590
+"woods wood.07",broadleaf_b,416
+"woods wood.07",oak,831
+"woods wood.07",broadleaf,470
+"woods wood.08",oak,579
+"woods wood.08",oak_b,399
+"woods wood.08",broadleaf_b,362
+"woods wood.08",broadleaf,350
+"orchard",orchard_tree,920
+"stream",alder,125
+"meadow",oak,165
+"slopes",pine_c,10
+"single",oak,1
+"monastery garden",orchard_tree,2
+"understorey",bush,1333
+"understorey",bush_flowers,1216
+"understorey",fern,885
+"understorey",broadleaf_b,863

@@ -1,0 +1,2383 @@
+// W10: Monastery Valley's entities for the land manifest (docs/BUILDING.md "The vocabulary"). Units; z from the reference ground (order B). The zone's own air is its ZONE row ([zone] in params.toml); the pieces' lights, flames and props are in church.csv, cloister.csv and smithy.csv.
+{
+"classname" "gm_area"
+"key" "church"
+"origin" "104256 115008 9792"
+"size" "2944 1408 1280"
+"ambience" "hall"
+"ambience_band" "192"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "cloister"
+"origin" "96000 115712 9824"
+"size" "2048 2048 1280"
+"ambience" "court"
+"music" "holy"
+}
+{
+"classname" "gm_area"
+"key" "monastery"
+"origin" "99120 114000 9773"
+"size" "15840 14880 2876"
+"ambience" "court"
+"music" "holy"
+}
+{
+"classname" "gm_area"
+"key" "gateway"
+"origin" "77760 68000 6795"
+"size" "896 512 1355"
+"ambience" "town"
+"ambience_band" "960"
+}
+{
+"classname" "gm_area"
+"key" "yard"
+"origin" "77328 69601 6832"
+"size" "2529 2689 1280"
+"practice" "1"
+"ambience" "town"
+"ambience_band" "960"
+}
+{
+"classname" "gm_area"
+"key" "range"
+"origin" "79025 69601 6832"
+"size" "864 2689 1280"
+"practice" "1"
+"ambience" "town"
+"ambience_band" "960"
+}
+{
+"classname" "gm_area"
+"key" "yard_ring"
+"origin" "77760 71938 6848"
+"size" "2561 960 1280"
+"ambience" "town"
+"ambience_band" "960"
+}
+{
+"classname" "gm_area"
+"key" "smithy"
+"origin" "75583 74691 6873"
+"size" "1281 1217 1304"
+"ambience" "town"
+"ambience_band" "960"
+}
+{
+"classname" "gm_area"
+"key" "market"
+"origin" "80033 74563 6866"
+"size" "1345 2753 1284"
+"ambience" "town"
+"ambience_band" "960"
+}
+{
+"classname" "gm_area"
+"key" "green"
+"origin" "77760 74595 6869"
+"size" "2689 3074 1301"
+"ambience" "town"
+"ambience_band" "960"
+}
+{
+"classname" "gm_area"
+"key" "mill"
+"origin" "94640 84800 7056"
+"size" "3360 3200 1502"
+}
+{
+"classname" "gm_area"
+"key" "upper_farm"
+"origin" "120560 87600 8287"
+"size" "3360 2400 1634"
+"ambience" "orchard"
+}
+{
+"classname" "gm_area"
+"key" "lower_farm"
+"origin" "104160 68480 7033"
+"size" "3520 1920 1595"
+"ambience" "orchard"
+}
+{
+"classname" "gm_area"
+"key" "orchard_wood"
+"origin" "127040 80640 8510"
+"size" "5760 6400 1801"
+"ambience" "wood"
+"ambience_band" "512"
+}
+{
+"classname" "gm_area"
+"key" "orchard"
+"origin" "115440 79680 7851"
+"size" "14880 13440 2378"
+"ambience" "orchard"
+}
+{
+"classname" "gm_area"
+"key" "terraces"
+"origin" "117360 97920 8787"
+"size" "20640 16320 3389"
+"ambience" "orchard"
+}
+{
+"classname" "gm_area"
+"key" "ridge_wood"
+"origin" "63040 66240 7436"
+"size" "5760 5760 1530"
+"ambience" "wood"
+"ambience_band" "512"
+}
+{
+"classname" "gm_area"
+"key" "old_quarry"
+"origin" "67440 114240 9253"
+"size" "14880 13440 2889"
+"ambience" "pit"
+}
+{
+"classname" "gm_area"
+"key" "spring"
+"origin" "119040 128640 13873"
+"size" "5120 5760 7715"
+}
+{
+"classname" "gm_area"
+"key" "west_pass"
+"origin" "51296 96000 7760"
+"size" "3008 3200 2014"
+"ambience" "pass"
+}
+{
+"classname" "gm_area"
+"key" "narrows"
+"origin" "84480 51600 6408"
+"size" "5120 6880 2270"
+"ambience" "gorge"
+"fog_density" "0.00005"
+"fog_color" "150 156 160"
+}
+{
+"classname" "gm_creature"
+"creature" "yard_master"
+"encounter" "yard"
+"origin" "77760 71906 6504"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "yard_master"
+"encounter" "yard#2"
+"origin" "76864 71906 6504"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "yard_master"
+"encounter" "yard#3"
+"origin" "78656 71906 6504"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "yard_master"
+"encounter" "spar"
+"origin" "76415 70241 6488"
+"angle" "0"
+}
+{
+"classname" "gm_creature"
+"creature" "dummy"
+"encounter" "dummy"
+"origin" "76639 69088 6488"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "dummy"
+"encounter" "dummy"
+"origin" "77024 69473 6488"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "dummy"
+"encounter" "dummy"
+"origin" "76639 69857 6488"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "dummy"
+"encounter" "range"
+"origin" "78977 69793 6488"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "dummy"
+"encounter" "range"
+"origin" "78977 70177 6488"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "dummy"
+"encounter" "range"
+"origin" "78977 70561 6488"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "smith"
+"encounter" "smith"
+"origin" "76207 74944 6526"
+"angle" "0"
+}
+{
+"classname" "gm_creature"
+"creature" "miller"
+"encounter" "miller"
+"origin" "94270 84458 6696"
+"angle" "142.3"
+}
+{
+"classname" "gm_creature"
+"creature" "farmer"
+"encounter" "farmer"
+"origin" "120064 87616 7880"
+"angle" "315"
+}
+{
+"classname" "gm_creature"
+"creature" "porter"
+"encounter" "porter"
+"origin" "93280 107040 9000"
+"angle" "270"
+}
+{
+"classname" "gm_creature"
+"creature" "watchman"
+"encounter" "watch_west"
+"origin" "50534 96199 7767"
+"angle" "246.4"
+}
+{
+"classname" "gm_creature"
+"creature" "watchman"
+"encounter" "watch_narrows"
+"origin" "83673 48944 5771"
+"angle" "201"
+}
+{
+"classname" "gm_creature"
+"creature" "shieldbearer"
+"encounter" "orchard"
+"origin" "126720 80640 8246"
+"angle" "135"
+}
+{
+"classname" "gm_creature"
+"creature" "cutthroat"
+"encounter" "orchard"
+"origin" "126562 80798 8269"
+"angle" "135"
+}
+{
+"classname" "gm_creature"
+"creature" "cutthroat"
+"encounter" "orchard"
+"origin" "126878 80482 8226"
+"angle" "135"
+}
+{
+"classname" "gm_creature"
+"creature" "sentinel"
+"encounter" "ridge"
+"origin" "62304 66240 7217"
+"angle" "0"
+}
+{
+"classname" "gm_creature"
+"creature" "venomer"
+"encounter" "ridge"
+"origin" "62304 66048 7217"
+"angle" "0"
+}
+{
+"classname" "gm_creature"
+"creature" "venomer"
+"encounter" "ridge"
+"origin" "62304 66432 7217"
+"angle" "0"
+}
+{
+"classname" "gm_creature"
+"creature" "captain"
+"encounter" "spring"
+"origin" "118368 128064 10554"
+"angle" "270"
+}
+{
+"classname" "gm_forge"
+"origin" "76000 74944 6480"
+"angle" "0"
+}
+{
+"classname" "gm_altar"
+"origin" "105424 115008 9464"
+}
+{
+"classname" "gm_rack"
+"origin" "78881 69072 6472"
+}
+{
+"classname" "gm_stall_grid"
+"origin" "79585 73443 6480"
+"cols" "4"
+"rows" "2"
+"pitch" "320"
+"tile" "128"
+"angle" "180"
+"base_x" "0"
+"base_y" "16"
+}
+{
+"classname" "gm_sound"
+"origin" "106320 114624 10310"
+"sound" "bell"
+"reach" "300"
+}
+{
+"classname" "gm_sound"
+"origin" "94585 84212 6682"
+"sound" "wheel"
+"reach" "12"
+}
+{
+"classname" "gm_sound"
+"origin" "95169 84486 6646"
+"sound" "falls"
+"reach" "8"
+"gain" "0.7"
+}
+{
+"classname" "gm_sound"
+"origin" "119182 129748 10560"
+"sound" "falls"
+"reach" "24"
+}
+{
+"classname" "gm_sound"
+"origin" "85421 48791 5652"
+"sound" "falls"
+"reach" "8"
+"gain" "0.7"
+}
+{
+"classname" "gm_travel"
+"origin" "72240 110352 8088"
+"to" "dungeon"
+"radius" "96"
+}
+{
+"classname" "gm_campfire"
+"origin" "81337 59491 6135"
+}
+{
+"classname" "gm_campfire"
+"origin" "83142 49162 5762"
+}
+{
+"classname" "gm_campfire"
+"origin" "75480 100521 7723"
+}
+{
+"classname" "gm_shrine"
+"origin" "89325 95424 7667"
+}
+{
+"classname" "gm_shrine"
+"origin" "96314 85324 6704"
+}
+{
+"classname" "gm_shrine"
+"origin" "120858 87080 7921"
+}
+{
+"classname" "gm_campfire"
+"origin" "115520 123840 10114"
+}
+{
+"classname" "gm_campfire"
+"origin" "50748 95725 7702"
+}
+{
+"classname" "gm_shrine"
+"origin" "69759 67562 6808"
+}
+{
+"classname" "gm_goal"
+"key" "arrival"
+"origin" "77024 69345 6472"
+}
+{
+"classname" "gm_goal"
+"key" "yard"
+"origin" "77760 71682 6488"
+}
+{
+"classname" "gm_goal"
+"key" "rack"
+"origin" "78881 69216 6472"
+}
+{
+"classname" "gm_goal"
+"key" "range"
+"origin" "78977 69345 6472"
+}
+{
+"classname" "gm_goal"
+"key" "well"
+"origin" "77760 74339 6504"
+}
+{
+"classname" "gm_goal"
+"key" "smith"
+"origin" "76303 74944 6517"
+}
+{
+"classname" "gm_goal"
+"key" "market"
+"origin" "79425 73603 6504"
+}
+{
+"classname" "gm_goal"
+"key" "to:dungeon"
+"origin" "72240 110176 8089"
+}
+{
+"classname" "gm_goal"
+"key" "rite"
+"origin" "105376 115008 9432"
+}
+{
+"classname" "gm_goal"
+"key" "orchard"
+"origin" "126080 81440 8285"
+}
+{
+"classname" "gm_goal"
+"key" "spring"
+"origin" "117376 127200 10486"
+}
+{
+"classname" "gm_goal"
+"key" "ridge"
+"origin" "64000 66560 7067"
+}
+{
+"classname" "gm_goal"
+"key" "monastery"
+"origin" "93120 106304 8984"
+}
+{
+"classname" "gm_goal"
+"key" "mill"
+"origin" "94282 84448 6680"
+}
+{
+"classname" "gm_goal"
+"key" "west_pass"
+"origin" "50608 96011 7763"
+}
+{
+"classname" "gm_goal"
+"key" "narrows"
+"origin" "83488 49026 5799"
+}
+{
+"classname" "gm_goal"
+"key" "to:quarry_hills"
+"origin" "50192 95989 7753"
+}
+{
+"classname" "gm_goal"
+"key" "to:lake_country"
+"origin" "83448 48612 5787"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77760 68448 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77696 68448 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77824 68448 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77632 68480 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77888 68480 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77720 68392 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77800 68392 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"first" "1"
+"origin" "77760 68504 6488"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77872 74467 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77667 74529 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77803 74364 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77782 74577 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77681 74388 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77933 74501 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77597 74534 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77858 74321 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77966 74554 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77540 74509 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77920 74310 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77721 74655 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77688 74289 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77919 74575 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77568 74466 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r1"
+"origin" "77920 74362 6520"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81449 59491 6144"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81244 59553 6149"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81380 59387 6143"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81359 59601 6156"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81258 59412 6143"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81510 59525 6142"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81174 59558 6130"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81435 59345 6141"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r2"
+"origin" "81261 59467 6149"
+"angle" "197.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83254 49162 5799"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83049 49224 5780"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83185 49058 5773"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83164 49271 5792"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83063 49082 5767"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83315 49196 5817"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "82980 49229 5792"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83240 49015 5783"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r3"
+"origin" "83221 49174 5790"
+"angle" "9.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75592 100521 7752"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75387 100583 7744"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75523 100418 7733"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75502 100631 7749"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75401 100442 7733"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75653 100555 7764"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75318 100589 7745"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75578 100375 7738"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r4"
+"origin" "75556 100546 7747"
+"angle" "18"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89392 95424 7683"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89187 95486 7692"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89323 95321 7672"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89302 95534 7696"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89201 95345 7676"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89453 95458 7686"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89117 95491 7694"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89378 95278 7667"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r5"
+"origin" "89325 95424 7683"
+"angle" "0"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94512 108480 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94307 108542 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94443 108377 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94422 108590 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94321 108401 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94573 108514 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94237 108547 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94498 108334 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r6"
+"origin" "94337 108530 9000"
+"angle" "141.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96432 85280 6720"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96227 85342 6720"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96363 85177 6710"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96342 85390 6727"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96241 85201 6708"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96493 85314 6725"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96157 85347 6718"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96418 85134 6709"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r7"
+"origin" "96314 85324 6720"
+"angle" "97.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120803 87166 7942"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120939 87001 7970"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120918 87214 7981"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120817 87025 7916"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120733 87171 7905"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "121012 86931 7968"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120896 87280 7985"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120798 86958 7910"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r8"
+"origin" "120858 87080 7937"
+"angle" "212.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115632 123840 10125"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115427 123902 10146"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115563 123737 10112"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115542 123950 10148"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115441 123761 10122"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115693 123874 10129"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115357 123907 10152"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115618 123694 10104"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r9"
+"origin" "115593 123806 10121"
+"angle" "335"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50860 95725 7718"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50655 95787 7741"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50791 95621 7705"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50770 95835 7759"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50669 95646 7708"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50921 95759 7727"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50585 95792 7745"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50846 95578 7702"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r10"
+"origin" "50749 95805 7746"
+"angle" "89"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69870 67606 6826"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69665 67669 6847"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69801 67503 6802"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69780 67716 6842"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69679 67527 6818"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69931 67641 6823"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69596 67674 6854"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69856 67460 6786"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "r11"
+"origin" "69759 67562 6824"
+"angle" "271.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72352 110112 8121"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72147 110174 8108"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72283 110009 8113"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72262 110222 8104"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72161 110033 8132"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72413 110146 8137"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72077 110179 8112"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72338 109966 8114"
+"angle" "270"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:dungeon"
+"origin" "72240 110112 8106"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "78208 74659 6480"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78208 74659 6520"
+"angle" "92.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.dungeon_road.name"
+"origin" "78208 74659 6520"
+"angle" "92.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78208 74659 6532"
+"angle" "82.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery.name"
+"origin" "78208 74659 6532"
+"angle" "82.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78208 74659 6544"
+"angle" "30.4"
+}
+{
+"classname" "gm_sign"
+"text" "place.mill.name"
+"origin" "78208 74659 6544"
+"angle" "30.4"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78208 74659 6556"
+"angle" "154.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.west_pass.name"
+"origin" "78208 74659 6556"
+"angle" "154.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78208 74659 6568"
+"angle" "270"
+}
+{
+"classname" "gm_sign"
+"text" "place.narrows.name"
+"origin" "78208 74659 6568"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "78400 67936 6358"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78400 67936 6398"
+"angle" "111"
+}
+{
+"classname" "gm_sign"
+"text" "place.yard.name"
+"origin" "78400 67936 6398"
+"angle" "111"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78400 67936 6410"
+"angle" "186.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.ridge_wood.name"
+"origin" "78400 67936 6410"
+"angle" "186.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "78400 67936 6422"
+"angle" "294.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.narrows.name"
+"origin" "78400 67936 6422"
+"angle" "294.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "75480 100617 7707"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "75480 100617 7747"
+"angle" "108.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.old_quarry.name"
+"origin" "75480 100617 7747"
+"angle" "108.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "75480 100617 7759"
+"angle" "287.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.green.name"
+"origin" "75480 100617 7759"
+"angle" "287.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "73280 107072 8164"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "73280 107072 8204"
+"angle" "1.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery.name"
+"origin" "73280 107072 8204"
+"angle" "1.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "73280 107072 8216"
+"angle" "289"
+}
+{
+"classname" "gm_sign"
+"text" "place.green.name"
+"origin" "73280 107072 8216"
+"angle" "289"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "73280 107072 8228"
+"angle" "110.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.old_quarry.name"
+"origin" "73280 107072 8228"
+"angle" "110.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "89280 95520 7654"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "89280 95520 7694"
+"angle" "57.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery.name"
+"origin" "89280 95520 7694"
+"angle" "57.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "89280 95520 7706"
+"angle" "237.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.green.name"
+"origin" "89280 95520 7706"
+"angle" "237.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "93440 106080 8960"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "93440 106080 9000"
+"angle" "174.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.old_quarry.name"
+"origin" "93440 106080 9000"
+"angle" "174.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "93440 106080 9012"
+"angle" "255.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.green.name"
+"origin" "93440 106080 9012"
+"angle" "255.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "94483 108727 8960"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "94483 108727 9000"
+"angle" "47"
+}
+{
+"classname" "gm_sign"
+"text" "place.church.name"
+"origin" "94483 108727 9000"
+"angle" "47"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "94483 108727 9012"
+"angle" "47"
+}
+{
+"classname" "gm_sign"
+"text" "place.spring.name"
+"origin" "94483 108727 9012"
+"angle" "47"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "96333 85598 6711"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "96333 85598 6751"
+"angle" "191.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.green.name"
+"origin" "96333 85598 6751"
+"angle" "191.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "96333 85598 6763"
+"angle" "1.9"
+}
+{
+"classname" "gm_sign"
+"text" "place.upper_farm.name"
+"origin" "96333 85598 6763"
+"angle" "1.9"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "96333 85598 6775"
+"angle" "280.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.lower_farm.name"
+"origin" "96333 85598 6775"
+"angle" "280.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "96333 85598 6787"
+"angle" "1.9"
+}
+{
+"classname" "gm_sign"
+"text" "place.orchard.name"
+"origin" "96333 85598 6787"
+"angle" "1.9"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "120896 87200 7935"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "120896 87200 7975"
+"angle" "303.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.orchard_wood.name"
+"origin" "120896 87200 7975"
+"angle" "303.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "120896 87200 7987"
+"angle" "123"
+}
+{
+"classname" "gm_sign"
+"text" "place.terraces.name"
+"origin" "120896 87200 7987"
+"angle" "123"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "120896 87200 7999"
+"angle" "204.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.green.name"
+"origin" "120896 87200 7999"
+"angle" "204.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "50777 95820 7712"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50777 95820 7752"
+"angle" "180.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.west_pass.name"
+"origin" "50777 95820 7752"
+"angle" "180.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50777 95820 7764"
+"angle" "180.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.quarry_hills.name"
+"origin" "50777 95820 7764"
+"angle" "180.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50777 95820 7776"
+"angle" "357"
+}
+{
+"classname" "gm_sign"
+"text" "place.green.name"
+"origin" "50777 95820 7776"
+"angle" "357"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "83235 49191 5754"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "83235 49191 5794"
+"angle" "278.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.narrows.name"
+"origin" "83235 49191 5794"
+"angle" "278.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "83235 49191 5806"
+"angle" "278.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.lake_country.name"
+"origin" "83235 49191 5806"
+"angle" "278.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "83235 49191 5818"
+"angle" "99.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.gateway.name"
+"origin" "83235 49191 5818"
+"angle" "99.5"
+}
+{
+"classname" "gm_flame"
+"size" "2"
+"origin" "50530 96343 8099"
+}
+{
+"classname" "light"
+"light" "300"
+"_color" "255 170 90"
+"origin" "50530 96343 8115"
+}
+{
+"classname" "gm_flame"
+"size" "2"
+"origin" "83817 48933 6070"
+}
+{
+"classname" "light"
+"light" "300"
+"_color" "255 170 90"
+"origin" "83817 48933 6086"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "85329 48656 5552"
+"angle" "82.6"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "85392 48648 5552"
+"angle" "82.6"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "85456 48640 5552"
+"angle" "82.6"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "85519 48632 5552"
+"angle" "82.6"
+}
+{
+"classname" "gm_prop"
+"model" "banner_yard"
+"origin" "77366 68179 6542"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "banner_yard"
+"origin" "78154 68179 6542"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "well_roof"
+"origin" "77760 74467 6509"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "well_roof"
+"origin" "94400 108480 8989"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "77568 74211 6480"
+"angle" "90"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "77952 74211 6480"
+"angle" "90"
+}
+{
+"classname" "gm_prop"
+"model" "torch"
+"origin" "92976 106480 9043"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "torch"
+"origin" "93264 106480 9043"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "bell"
+"origin" "106320 114624 10310"
+"angle" "0"
+"scale" "2"
+}
+{
+"classname" "gm_prop"
+"model" "cart"
+"origin" "94376 84739 6656"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sack"
+"origin" "94140 84227 6656"
+"angle" "30"
+}
+{
+"classname" "gm_prop"
+"model" "sack"
+"origin" "94094 84215 6656"
+"angle" "80"
+}
+{
+"classname" "gm_prop"
+"model" "barrel"
+"origin" "94066 84057 6656"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "cart"
+"origin" "120064 87456 7840"
+"angle" "20"
+}
+{
+"classname" "gm_prop"
+"model" "barrel"
+"origin" "119456 87904 7840"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "crate"
+"origin" "119520 87872 7840"
+"angle" "15"
+}
+{
+"classname" "gm_prop"
+"model" "cart"
+"origin" "103616 68480 6608"
+"angle" "200"
+}
+{
+"classname" "gm_prop"
+"model" "barrel"
+"origin" "102912 68640 6608"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "cart"
+"origin" "70560 108160 8301"
+"angle" "100"
+}
+{
+"classname" "gm_prop"
+"model" "tool_rack"
+"origin" "69888 109568 8371"
+"angle" "100"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "72240 110410 8096"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"model" "brazier"
+"origin" "72355 110336 8064"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "torch"
+"origin" "72336 110397 8154"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "brazier"
+"origin" "72125 110336 8064"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "torch"
+"origin" "72144 110397 8154"
+"angle" "270"
+}
+{
+"classname" "gm_prop"
+"model" "banner_red"
+"origin" "50447 96339 7963"
+"angle" "182.9"
+}
+{
+"classname" "gm_prop"
+"model" "weapon_stand"
+"origin" "50566 96201 7726"
+"angle" "2.9"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "50561 96297 7712"
+"angle" "2.9"
+}
+{
+"classname" "gm_prop"
+"model" "banner_red"
+"origin" "83809 48851 5934"
+"angle" "264.5"
+}
+{
+"classname" "gm_prop"
+"model" "weapon_stand"
+"origin" "83676 48976 5728"
+"angle" "84.5"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "83772 48967 5692"
+"angle" "84.5"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "126592 80512 8180"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "weapon_stand"
+"origin" "126912 80704 8220"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "62464 65600 7062"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "weapon_stand"
+"origin" "62240 65920 7103"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "81337 59491 6111"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "81313 59567 6117"
+"angle" "17.1"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "81361 59414 6105"
+"angle" "197.1"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "83142 49162 5738"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "83155 49083 5733"
+"angle" "189.2"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "83130 49241 5745"
+"angle" "9.2"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "75480 100521 7699"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "75505 100445 7694"
+"angle" "198"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "75456 100597 7705"
+"angle" "18"
+}
+{
+"classname" "gm_prop"
+"model" "shrine_bowl"
+"origin" "89298 95424 7682"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "shrine_bowl"
+"origin" "96318 85297 6715"
+"angle" "97.4"
+}
+{
+"classname" "gm_prop"
+"model" "shrine_bowl"
+"origin" "120881 87095 7953"
+"angle" "212.4"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "115520 123840 10090"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "115486 123767 10080"
+"angle" "155"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "115554 123913 10101"
+"angle" "335"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "50748 95725 7678"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "50828 95723 7678"
+"angle" "269"
+}
+{
+"classname" "gm_prop"
+"model" "bench"
+"origin" "50668 95726 7679"
+"angle" "89"
+}
+{
+"classname" "gm_prop"
+"model" "shrine_bowl"
+"origin" "69759 67589 6832"
+"angle" "271.2"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "92976 106472 9060"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "93264 106472 9060"
+}
+{
+"classname" "gm_flame"
+"size" "2"
+"origin" "72355 110336 8104"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "72336 110389 8171"
+}
+{
+"classname" "gm_flame"
+"size" "2"
+"origin" "72125 110336 8104"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "72144 110389 8171"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "126592 80512 8204"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "62464 65600 7086"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "81337 59491 6135"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "83142 49162 5762"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "75480 100521 7723"
+}
+{
+"classname" "gm_flame"
+"size" "0.5"
+"origin" "89298 95424 7692"
+}
+{
+"classname" "gm_flame"
+"size" "0.5"
+"origin" "96318 85297 6725"
+}
+{
+"classname" "gm_flame"
+"size" "0.5"
+"origin" "120881 87095 7963"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "115520 123840 10114"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "50748 95725 7702"
+}
+{
+"classname" "gm_flame"
+"size" "0.5"
+"origin" "69759 67589 6842"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "92976 106472 9076"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "93264 106472 9076"
+}
+{
+"classname" "light"
+"light" "300"
+"_color" "255 170 90"
+"origin" "72355 110336 8120"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "72336 110389 8187"
+}
+{
+"classname" "light"
+"light" "300"
+"_color" "255 170 90"
+"origin" "72125 110336 8120"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "72144 110389 8187"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "126592 80512 8220"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "62464 65600 7102"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "81337 59491 6151"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "83142 49162 5778"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "75480 100521 7739"
+}
+{
+"classname" "light"
+"light" "60"
+"_color" "255 170 90"
+"origin" "89298 95424 7708"
+}
+{
+"classname" "light"
+"light" "60"
+"_color" "255 170 90"
+"origin" "96318 85297 6741"
+}
+{
+"classname" "light"
+"light" "60"
+"_color" "255 170 90"
+"origin" "120881 87095 7979"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "115520 123840 10130"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "50748 95725 7718"
+}
+{
+"classname" "light"
+"light" "60"
+"_color" "255 170 90"
+"origin" "69759 67589 6858"
+}

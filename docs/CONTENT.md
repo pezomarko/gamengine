@@ -1925,12 +1925,12 @@ scale. The numbers the drawing uses are in LOOK.md 16.8.
 
 | Tree (kit file, cards kept) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) |
 |---|---|---|---|---|---|
-| `oak` (TwistedTree_1, half) | hero | 2,972, 170,369 | 72, 3,523 / 3,319 | 15.3 m, 11.9 m | 68 × 68, to 152 |
-| `oak_b` (TwistedTree_3, half) | hero | 2,975, 168,194 | 72, 3,755 / 3,594 | 14.6 m, 10.2 m | 64 × 60, to 142 |
-| `broadleaf` (CommonTree_4, all) | 1,500 | 1,489, 67,430 | 72, 3,480 / 3,120 | 13.3 m, 5.4 m | 48 × 52, to 324 |
-| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,485, 69,353 | 72, 3,543 / 3,224 | 11.6 m, 6.7 m | 54 × 52, to 204 |
-| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,489, 65,962 | 72, 3,566 / 3,241 | 4.6 m, 2.8 m | 22 × 20, to 76 |
-| `alder` (CommonTree_3, half) | 1,500 | 1,491, 66,102 | 72, 3,692 / 3,574 | 11.4 m, 5.1 m | 38 × 40, to 156 |
+| `oak` (TwistedTree_1, half) | hero | 2,971, 158,825 | 72, 3,615 / 3,523 | 15.3 m, 11.9 m | 68 × 68, to 152 |
+| `oak_b` (TwistedTree_3, half) | hero | 2,975, 160,861 | 72, 3,714 / 3,672 | 14.6 m, 10.2 m | 64 × 60, to 142 |
+| `broadleaf` (CommonTree_4, all) | 1,500 | 1,488, 59,107 | 72, 3,531 / 3,217 | 13.3 m, 5.4 m | 48 × 52, to 324 |
+| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,484, 59,156 | 72, 3,587 / 3,451 | 11.6 m, 6.7 m | 54 × 52, to 204 |
+| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,488, 56,814 | 72, 3,573 / 3,236 | 4.6 m, 2.8 m | 22 × 20, to 76 |
+| `alder` (CommonTree_3, half) | 1,500 | 1,490, 58,866 | 72, 3,715 / 3,597 | 11.4 m, 5.1 m | 38 × 40, to 156 |
 | `pine_c` (Pine_4, all) | hero | 2,973, 153,267 | 72, 3,683 / 3,655 | 14.4 m, 8.2 m | 28 × 28, to 186 |
 | `bush_flowers` (Bush_Common_Flowers, all) | 1,500 | 1,368, 64,131 | none | 1.6 m, 2.0 m (true size) | none: stops nobody |
 | `fern` (Fern_1, all) | `detail` | 288, 7,708 | none | 0.8 m, 2.9 m (true size) | none |
@@ -1962,6 +1962,19 @@ a land places it; rejected: 96, which the valley alone would reach).
   rays from outside the hull inward through the tree's triangles to the first one opaque in the
   tree's own atlas, its colour there, times `gain` (in linear light). Opaque, one-sided, a 64
   atlas, no occlusion bake.
+- `weld=True` (2026-12-26, G2): the bark's corners that share a place are made one point
+  before the collapse. The kit exports its bark split at every hard edge (`TwistedTree_1`:
+  12,768 of its 17,202 edges open, 286 once welded), so a collapse to a quarter of it could
+  only shrink each face on its own: from close by a broad tree's trunk was a tangle of dark
+  shards with sky between them (the land's views V05, V31, V32). The six broad trees take it;
+  `pine_c` keeps nine tenths of its bark, was whole and is not rebuilt, and the bare tree
+  (half of its bark) is faceted but whole. Their leaf cards are set aside before the weld and
+  are the same cards. The six trees fell by 7 to 11 KB each and their crowns moved by -41 to
+  +227 bytes (the crown's trunk and the paint its rays meet; the lumps are the same):
+  desktop -53,605 bytes (4,582,082 for 101 models), phone -53,157 (3,682,837). The crowns'
+  `size` and `gain` were not measured again. Rejected: welding every decimated model (it would
+  rebuild models that are whole and move other seats' bytes); more triangles for the bark
+  (it was the split, not the budget).
 
 **The crowns, settled by looking** (pictures of the game's renderer and their measurements,
 the package's log): four lumps of 16 triangles and a trunk of 8, **72 triangles** each. One

@@ -137,6 +137,10 @@ pub struct Rpg {
     cycled: Vec<u32>,
     nav: Option<NavGrid>,
     navigator: Navigator,
+    /// The body stands on a land (WORLD.md 7): no grid is flooded from where it stands
+    /// (it would be the whole land's), and a walk goes straight at its goal.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub on_land: bool,
     pub dist: f32,
 }
 
@@ -233,18 +237,26 @@ impl Rpg {
         Some((d.y.atan2(d.x).to_degrees(), (-d.z).atan2(flat).to_degrees()))
     }
 
-    /// The ray from the camera through a pixel, from the last frame's view-projection.
+    /// The ray from the camera through a pixel, from the last frame's view-projection. It
+    /// begins at the end of the depth's range that is nearer the eye: a map's depth is 0
+    /// there, a land's is 1 (its range runs the other way: WORLD.md 8), and a land's ray
+    /// taken from 0 began on the far plane and looked back at the eye.
     pub fn ray(vp: Mat4, size: (f32, f32), cursor: (f32, f32)) -> Option<(Vec3, Vec3)> {
         let inv = vp.inverse();
         let x = cursor.0 / size.0.max(1.0) * 2.0 - 1.0;
         let y = 1.0 - cursor.1 / size.1.max(1.0) * 2.0;
-        let near = inv * glam::Vec4::new(x, y, 0.0, 1.0);
-        let far = inv * glam::Vec4::new(x, y, 1.0, 1.0);
-        if near.w.abs() < 1e-6 || far.w.abs() < 1e-6 {
+        let zero = inv * glam::Vec4::new(x, y, 0.0, 1.0);
+        let one = inv * glam::Vec4::new(x, y, 1.0, 1.0);
+        if zero.w.abs() < 1e-6 || one.w.abs() < 1e-6 {
             return None;
         }
-        let near = near.truncate() / near.w;
-        let far = far.truncate() / far.w;
+        let (zero, one) = (zero.truncate() / zero.w, one.truncate() / one.w);
+        let eye = crate::render::eye_of(vp);
+        let (near, far) = if one.distance_squared(eye) < zero.distance_squared(eye) {
+            (one, zero)
+        } else {
+            (zero, one)
+        };
         Some((near, (far - near).normalize_or_zero()))
     }
 
@@ -569,12 +581,23 @@ impl Rpg {
     /// there, the order it was for is let go, and the player is told of an action.
     fn walk_to(&mut self, f: &Field, goal: Vec3, yaw: f32, out: &mut RpgFrame) {
         let (pos, tick) = (f.mover.mv.origin, f.tick);
-        let nav = self
-            .nav
-            .get_or_insert_with(|| NavGrid::build(f.world, &[pos]));
-        let steer = self
-            .navigator
-            .steer(nav, f.world, pos, goal, ARRIVE, tick, f.hz);
+        #[cfg(not(target_arch = "wasm32"))]
+        let straight = self.on_land;
+        #[cfg(target_arch = "wasm32")]
+        let straight = false;
+        let steer = if straight {
+            gm_nav::Steer {
+                toward: goal,
+                arrived: (goal - pos).truncate().length() <= ARRIVE,
+                blocked: false,
+            }
+        } else {
+            let nav = self
+                .nav
+                .get_or_insert_with(|| NavGrid::build(f.world, &[pos]));
+            self.navigator
+                .steer(nav, f.world, pos, goal, ARRIVE, tick, f.hz)
+        };
         if steer.arrived || steer.blocked {
             if self.walk == Some(goal) {
                 self.walk = None;
