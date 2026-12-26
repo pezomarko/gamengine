@@ -11,6 +11,7 @@ pub mod looks;
 pub mod scenes;
 pub mod sounds;
 pub mod tuning;
+pub mod wear;
 pub mod words;
 pub mod worn;
 

@@ -10,6 +10,7 @@
 
 [[ability]]
 key = "sword"
+sound = "sword"
 name = "Sword"
 icon = "ab_sword"
 slot = "primary"
@@ -179,6 +180,7 @@ on_hit = [ { status = { status = "shock", duration_ms = 16, magnitude = 1, max_s
 
 [[ability]]
 key = "shield_wall"
+sound = "shield_wall"
 name = "Shield wall"
 icon = "ab_shield_wall"
 slot = "guard"
@@ -266,6 +268,7 @@ move_self = { blink = { distance = 256 } }
 
 [[ability]]
 key = "overhead"
+sound = "overhead"
 name = "Mighty Strike"
 icon = "ab_overhead"
 slot = "active"
@@ -575,6 +578,7 @@ exclude_actor = true
 # cycle. Numbers proposed; the director tunes them.
 [[ability]]
 key = "musket"
+sound = "musket"
 name = "Musket"
 icon = "ab_musket"
 slot = "primary"
@@ -606,6 +610,7 @@ melee_arc = { reach = 64, arc = 60, half_height = 40, windup_ms = 120, active_ms
 
 [[ability]]
 key = "shield_bash"
+sound = "shield_bash"
 name = "Shield Bash"
 icon = "ab_shield_bash"
 slot = "secondary"
@@ -638,6 +643,7 @@ projectile = { speed = 1200, gravity = 0.2, radius = 2, lifetime_ms = 250, damag
 
 [[ability]]
 key = "sword_2"
+sound = "sword_2"
 name = "Sword II"
 icon = "ab_sword"
 slot = "extra"
@@ -653,6 +659,7 @@ melee_arc = { reach = 76, arc = 110, half_height = 40, windup_ms = 120, active_m
 
 [[ability]]
 key = "sword_3"
+sound = "sword_3"
 name = "Sword III"
 icon = "ab_sword"
 slot = "extra"
@@ -702,6 +709,7 @@ apply_status = { status = "launched", duration_ms = 900, magnitude = 300, target
 # The knife of every gun build (MODES.md 3.7): a dagger's blow at full speed, silent.
 [[ability]]
 key = "knife"
+sound = "knife"
 name = "Knife"
 icon = "ab_dagger"
 slot = "extra"
@@ -732,6 +740,7 @@ projectile = { speed = 20000, gravity = 0.02, radius = 2, lifetime_ms = 400, dam
 # wanders, as a spray does. Drawn as the musket until it has a model of its own.
 [[ability]]
 key = "carbine"
+sound = "carbine"
 name = "Carbine"
 icon = "ab_carbine"
 slot = "primary"
@@ -1168,6 +1177,7 @@ melee_arc = { reach = 56, arc = 60, half_height = 40, windup_ms = 100, active_ms
 # The thrust: the sword's point, one target, long, for a shield wall.
 [[ability]]
 key = "thrust"
+sound = "thrust"
 name = "Thrust"
 icon = "ab_thrust"
 slot = "primary"
@@ -1229,6 +1239,7 @@ melee_arc = { reach = 56, arc = 40, half_height = 40, windup_ms = 150, active_ms
 # Both cost nothing and are nobody's choice: `bare_hands` finds them by key.
 [[ability]]
 key = "fists"
+sound = "fists"
 name = "Fists"
 icon = "ab_fists"
 slot = "primary"
@@ -1243,6 +1254,7 @@ melee_arc = { reach = 48, arc = 60, half_height = 40, windup_ms = 90, active_ms 
 
 [[ability]]
 key = "fists_2"
+sound = "fists_2"
 name = "Fists"
 icon = "ab_fists"
 slot = "extra"
@@ -1423,6 +1435,7 @@ exclude_actor = true
 
 [[ability]]
 key = "illusion_slash"
+sound = "illusion_slash"
 name = "Illusion Slash"
 icon = "ab_illusion_slash"
 slot = "active"
@@ -1537,6 +1550,7 @@ exclude_actor = false
 
 [[ability]]
 key = "break_armor"
+sound = "break_armor"
 name = "Break Armor"
 icon = "ab_break_armor"
 slot = "active"

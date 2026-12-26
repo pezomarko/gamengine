@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 10;
+pub const MANIFEST_VERSION: u32 = 11;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -43,7 +43,8 @@ pub struct Manifest {
     /// first: the pictures of abilities, statuses and the things used with a key. Art,
     /// fetched on its own after the atlas; a client without one draws the kinds' glyphs.
     pub icons: Vec<AtlasEntry>,
-    /// The sound sets (CONTENT.md 3, SOUND.md 2.1; format 10, 2026-12-24), as
+    /// The sound sets (CONTENT.md 3, SOUND.md 2.1; format 10, 2026-12-24; their lines'
+    /// delay, reach, kind and spread by the body since format 11, 2026-12-25), as
     /// `assets/content/sounds.toml` has them: what each beat of the abilities that name a set
     /// plays (`AbilityEntry.sound`), and `verb/<verb>`, what a row without one is heard by.
     pub sounds: Vec<SoundSetEntry>,
@@ -82,6 +83,18 @@ pub struct SoundLine {
     pub most: u8,
     /// A second patch started with it, from its place.
     pub layer: Option<SoundLayer>,
+    // Format 11 (2026-12-25, SOUND.md 2.1: the Soldier's kit). A beat may have several
+    // lines, each its own entry: those of its blow's kind play, each after its delay.
+    /// Milliseconds after its beat that it starts; 0: with it.
+    pub after_ms: u16,
+    /// Its reach: the units at which it is at half its gain, and the farthest it is heard;
+    /// 0: every sound's (256 and 2,048, SOUND.md 3.1).
+    pub half: f32,
+    pub far: f32,
+    /// The kind of blow it is for (`sound::KINDS`); none: every blow.
+    pub kind: Option<String>,
+    /// Its `vary` spreads by whose it is alone (`vary_by = "body"`), not by the count too.
+    pub by_body: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
@@ -662,14 +675,18 @@ mod tests {
         let refused = Manifest::decode(&bitcode::encode(&nine));
         assert_eq!(refused, Err(ManifestError::Version(9)));
         let said = refused.unwrap_err().to_string();
-        assert!(said.contains('9') && said.contains("10"), "{said}");
+        let this = MANIFEST_VERSION.to_string();
+        assert!(said.contains('9') && said.contains(&this), "{said}");
         // A format to come: this one's record and one more table after the sounds.
         let next = Manifest {
-            format: 11,
+            format: MANIFEST_VERSION + 1,
             ..m.clone()
         };
-        let eleven = bitcode::encode(&(next, m.sounds.clone()));
-        assert_eq!(Manifest::decode(&eleven), Err(ManifestError::Version(11)));
+        let after = bitcode::encode(&(next, m.sounds.clone()));
+        assert_eq!(
+            Manifest::decode(&after),
+            Err(ManifestError::Version(MANIFEST_VERSION + 1))
+        );
         // A number of any size is read: bitcode writes it in one, two or four bytes.
         for format in [0, 255, 256, 65_535, 65_536, u32::MAX] {
             let other = bitcode::encode(&(format, m.sounds.clone()));

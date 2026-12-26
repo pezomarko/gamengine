@@ -37,6 +37,126 @@ struct Land {
 
 @group(0) @binding(0) var<uniform> land: Land;
 
+// What a paint wears (land/wear.rs `GpuWear`; WORLD.md 8, "The land wears its tiles").
+struct Wear {
+    // rgb: the tint on the tile; a: the layer of `tiles`, or below 0 for none.
+    tint: vec4<f32>,
+    // rgb: the flat colour, linear; a: the units one repeat covers.
+    flat: vec4<f32>,
+    // x: the macro's repeat, units (0: none); y: its power; z: the edge's softness against
+    // another kind; w: 1 for open ground (low or high by the height).
+    more: vec4<f32>,
+};
+
+// What the land wears (land/wear.rs `Block`).
+struct Wears {
+    // Rock: from and to which slope, degrees; the slope's noise; the strata's height.
+    rock_rule: vec4<f32>,
+    // Snow: from and to which height, units; the height's noise.
+    snow_rule: vec4<f32>,
+    // Snow off the steep: from and to which slope, degrees; the slope's noise.
+    snow_off: vec4<f32>,
+    // Open ground: high from and to which height, units; the height's noise.
+    high_rule: vec4<f32>,
+    // x, y: where the tiles fade into the flat colours, units (0, 0: never read); z: the
+    // cells a tile's side; w: 1 where tiles are read.
+    reach: vec4<f32>,
+    // 1 where the land has rock, snow, open ground; w: the level of `tiles` a macro is
+    // read at (32 texels a repeat).
+    rules: vec4<f32>,
+    rock: Wear,
+    snow: Wear,
+    low: Wear,
+    high: Wear,
+    // By paint: what a cell of it wears.
+    ground: array<Wear, 256>,
+    // By layer: the tile's average colour, linear, and its luminance.
+    means: array<vec4<f32>, 32>,
+};
+
+@group(0) @binding(1) var<uniform> wears: Wears;
+@group(0) @binding(2) var tiles: texture_2d_array<f32>;
+@group(0) @binding(3) var tile_sampler: sampler;
+// Each tile's cells' kinds, a block a tile with a ring of its neighbours' (land.rs `KindAtlas`).
+@group(0) @binding(4) var kinds: texture_2d<u32>;
+// Noise, tiling every 256 texels (land.rs `noise_bytes`): x a value of 0 to 1 at each
+// texel, y three octaves of such noise summed, its largest cell four texels: a noise is
+// one filtered read, not a run of hashes.
+@group(0) @binding(5) var noise_tex: texture_2d<f32>;
+// The kinds are gathered four at a time, not filtered.
+@group(0) @binding(6) var kind_sampler: sampler;
+
+fn luminance(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// Value noise, 0 to 1, a cell of it a unit of `p`.
+fn noise(p: vec2<f32>) -> f32 {
+    return textureSampleLevel(noise_tex, tile_sampler, (p + 0.5) / 256.0, 0.0).x;
+}
+
+// Three octaves of value noise, 0 to 1, its largest cell a unit of `p`.
+fn noise3(p: vec2<f32>) -> f32 {
+    return textureSampleLevel(noise_tex, tile_sampler, (p * 4.0 + 0.5) / 256.0, 0.0).y;
+}
+
+// A tile seen from above at `at` (relative to the anchor), at a repeat of `repeat` units,
+// `dx` and `dy` what `at` moves by across the pixel: the picture's x along x, its top to
+// the north, as qbsp lays a floor.
+fn from_above(layer: i32, repeat: f32, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec3<f32> {
+    let s = 1.0 / repeat;
+    let o = fract(land.anchor.xy * s);
+    let uv = vec2<f32>(at.x * s + o.x, -(at.y * s + o.y));
+    let gx = vec2<f32>(dx.x, -dx.y) * s;
+    let gy = vec2<f32>(dy.x, -dy.y) * s;
+    return textureSampleGrad(tiles, tile_sampler, uv, layer, gx, gy).rgb;
+}
+
+// What `w` wears from above: its tile times its tint, times its macro (the same tile at a
+// larger repeat, its luminance over its mean to a power, 0.5 to 1.5); or its flat colour.
+fn worn(w: Wear, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec3<f32> {
+    if (w.tint.a < 0.0) {
+        return w.flat.rgb;
+    }
+    let layer = i32(w.tint.a);
+    var c = from_above(layer, w.flat.a, at, dx, dy) * w.tint.rgb;
+    if (w.more.x > 0.0) {
+        c *= macro_of(layer, w, from_above_uv(w.more.x, at));
+    }
+    return c;
+}
+
+// Where a tile seen from above at a repeat of `repeat` units is read at `at`.
+fn from_above_uv(repeat: f32, at: vec2<f32>) -> vec2<f32> {
+    let s = 1.0 / repeat;
+    let o = fract(land.anchor.xy * s);
+    return vec2<f32>(at.x * s + o.x, -(at.y * s + o.y));
+}
+
+// A macro's factor: the tile's luminance at `uv` over its mean, to the wear's power, held
+// to 0.5 to 1.5. It wants the tile's large light and dark alone, so it is read at a fixed
+// coarse level (32 texels a repeat): no anisotropy, a few texels in the cache.
+fn macro_of(layer: i32, w: Wear, uv: vec2<f32>) -> f32 {
+    let t = textureSampleLevel(tiles, tile_sampler, uv, layer, wears.rules.w).rgb;
+    return clamp(pow(luminance(t) / wears.means[layer].a, w.more.y), 0.5, 1.5);
+}
+
+// What a cell of paint `k` wears: open ground the low or the high by `high` (0 to 1).
+fn ground_worn(k: u32, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, high: f32) -> vec3<f32> {
+    let w = wears.ground[k];
+    if (w.more.w > 0.0) {
+        var c = vec3<f32>(0.0);
+        if (high < 1.0) {
+            c += worn(wears.low, at, dx, dy) * (1.0 - high);
+        }
+        if (high > 0.0) {
+            c += worn(wears.high, at, dx, dy) * high;
+        }
+        return c;
+    }
+    return worn(w, at, dx, dy);
+}
+
 // How much of a dome over the axis a face is open to, by its normal's share along that
 // axis: three quarters when it faces it, three eighths when it stands square to it,
 // nothing when it faces away (each of the dome's lights by half its cosine and a half).
@@ -73,14 +193,6 @@ fn paint_light(bytes: vec3<u32>) -> vec3<f32> {
     return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
 }
 
-struct LandOut {
-    @builtin(position) clip: vec4<f32>,
-    // The cell's or the face's colour: the first corner's, the same over the triangle.
-    @location(0) @interpolate(flat) albedo: vec3<f32>,
-    @location(1) light: vec3<f32>,
-    @location(2) fog: f32,
-};
-
 // A corner of a tile's ground at one of its steps (land.rs `GroundVertex`), and the tile.
 struct GroundIn {
     // x: its height in the tile's steps over the tile's base; y: its column and row among
@@ -96,18 +208,261 @@ struct GroundIn {
     @location(4) more: vec4<f32>,
 };
 
+struct GroundOut {
+    @builtin(position) clip: vec4<f32>,
+    // The flat colour of the cells about the corner, blended across the triangle.
+    @location(0) paint: vec3<f32>,
+    @location(1) light: vec3<f32>,
+    @location(2) fog: f32,
+    // Where it is, relative to the anchor; its normal; where it is among the tile's cells.
+    @location(3) rel: vec3<f32>,
+    @location(4) normal: vec3<f32>,
+    @location(5) cell: vec2<f32>,
+    // Where the tile's block of kinds begins.
+    @location(6) @interpolate(flat) block: vec2<f32>,
+    // The rules' slow noises, read at the corners: the slope's (-1 to 1), and how far the
+    // high ground's line and the snow line move there, units.
+    @location(7) wobble: vec3<f32>,
+};
+
 @vertex
-fn vs_ground(in: GroundIn) -> LandOut {
+fn vs_ground(in: GroundIn) -> GroundOut {
     let node = vec2<f32>(f32(in.at.y & 255u), f32(in.at.y >> 8u));
     let z = in.corner.z + f32(in.at.x) * in.corner.w - f32(in.paint.a & 1u) * in.more.x;
     let rel = vec3<f32>((in.corner.xy - land.anchor.xy) + node * in.more.y, z);
     let n = vec3<f32>(in.slope, sqrt(max(1.0 - dot(in.slope, in.slope), 0.0)));
-    var out: LandOut;
+    var out: GroundOut;
     out.clip = land.view_proj * vec4<f32>(rel, 1.0);
-    out.albedo = paint_light(in.paint.rgb);
+    out.paint = paint_light(in.paint.rgb);
     out.light = land_light(n);
     out.fog = land_fog(rel);
+    out.rel = rel;
+    out.normal = n;
+    out.cell = node;
+    out.block = in.more.zw;
+    let world = rel.xy + land.anchor.xy;
+    out.wobble = vec3<f32>(
+        2.0 * noise(world / 1280.0) - 1.0,
+        (2.0 * noise(world / 1920.0 + 7.7) - 1.0) * wears.high_rule.z,
+        (2.0 * noise(world / 3840.0 + 3.3) - 1.0) * wears.snow_rule.z,
+    );
     return out;
+}
+
+// The kinds of the four cells whose middles surround the pixel, blended (the designer's
+// rule for areas): each kind's weight by the pixel's place between the cells, raised or
+// lowered by a noise of 3 m of its own, and worn as far as it comes within its softness
+// of the strongest. Where all four are one kind, that kind.
+fn areas(cell: vec2<f32>, block: vec2<f32>, at: vec2<f32>, world: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, high: f32) -> vec3<f32> {
+    let c = cell - 0.5;
+    let i = floor(c);
+    let f = c - i;
+    let n = i32(wears.reach.z);
+    let b = vec2<i32>(block) + clamp(vec2<i32>(i), vec2<i32>(-1), vec2<i32>(n - 1)) + vec2<i32>(1);
+    // The four cells in one read: at the corner they share, (w, z, x, y) are the cells at
+    // b, b + x, b + y and b + x + y.
+    let g = textureGather(0, kinds, kind_sampler, (vec2<f32>(b) + 1.0) / vec2<f32>(textureDimensions(kinds)));
+    let k0 = g.w;
+    let k1 = g.z;
+    let k2 = g.x;
+    let k3 = g.y;
+    if (k0 == k1 && k0 == k2 && k0 == k3) {
+        return ground_worn(k0, at, dx, dy, high);
+    }
+    // A kind's weights together at its first corner; `live` where a corner is a kind's first.
+    var w0 = (1.0 - f.x) * (1.0 - f.y);
+    var w1 = f.x * (1.0 - f.y);
+    var w2 = (1.0 - f.x) * f.y;
+    var w3 = f.x * f.y;
+    let live1 = k1 != k0;
+    if (!live1) {
+        w0 += w1;
+    }
+    var live2 = false;
+    if (k2 == k0) {
+        w0 += w2;
+    } else if (live1 && k2 == k1) {
+        w1 += w2;
+    } else {
+        live2 = true;
+    }
+    var live3 = false;
+    if (k3 == k0) {
+        w0 += w3;
+    } else if (live1 && k3 == k1) {
+        w1 += w3;
+    } else if (live2 && k3 == k2) {
+        w2 += w3;
+    } else {
+        live3 = true;
+    }
+    // Each kind's weight raised or lowered by a noise of 3 m of its own.
+    let p = world / 96.0;
+    let s0 = w0 + 0.55 * (noise3(p + seed(k0)) - 0.5);
+    var s1 = -10.0;
+    var s2 = -10.0;
+    var s3 = -10.0;
+    if (live1) {
+        s1 = w1 + 0.55 * (noise3(p + seed(k1)) - 0.5);
+    }
+    if (live2) {
+        s2 = w2 + 0.55 * (noise3(p + seed(k2)) - 0.5);
+    }
+    if (live3) {
+        s3 = w3 + 0.55 * (noise3(p + seed(k3)) - 0.5);
+    }
+    let best = max(max(s0, s1), max(s2, s3));
+    // A kind is worn as far as it comes within its softness of the strongest.
+    var sum = vec3<f32>(0.0);
+    var total = 0.0;
+    let x0 = max(0.0, s0 - best + wears.ground[k0].more.z);
+    if (x0 > 0.0) {
+        sum += x0 * ground_worn(k0, at, dx, dy, high);
+        total += x0;
+    }
+    if (live1) {
+        let x1 = max(0.0, s1 - best + wears.ground[k1].more.z);
+        if (x1 > 0.0) {
+            sum += x1 * ground_worn(k1, at, dx, dy, high);
+            total += x1;
+        }
+    }
+    if (live2) {
+        let x2 = max(0.0, s2 - best + wears.ground[k2].more.z);
+        if (x2 > 0.0) {
+            sum += x2 * ground_worn(k2, at, dx, dy, high);
+            total += x2;
+        }
+    }
+    if (live3) {
+        let x3 = max(0.0, s3 - best + wears.ground[k3].more.z);
+        if (x3 > 0.0) {
+            sum += x3 * ground_worn(k3, at, dx, dy, high);
+            total += x3;
+        }
+    }
+    return sum / max(total, 1e-6);
+}
+
+// Where a kind's own noise is read from.
+fn seed(k: u32) -> vec2<f32> {
+    return vec2<f32>(f32(k) * 17.13, f32(k) * 31.71);
+}
+
+// The rock's tile projected along the three axes and blended by the normal (sharpness 4),
+// so that it does not stretch down a face; its macro along the axis the face looks most.
+fn rock_worn(rel: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> {
+    let w = wears.rock;
+    if (w.tint.a < 0.0) {
+        return w.flat.rgb;
+    }
+    let layer = i32(w.tint.a);
+    let s = 1.0 / w.flat.a;
+    let o = fract(land.anchor.xy * s);
+    var b = abs(n);
+    b = b * b;
+    b = b * b;
+    b = b / (b.x + b.y + b.z);
+    var c = vec3<f32>(0.0);
+    var used = 0.0;
+    // Seen along x: the picture's x along y, its top up (the rock's streaks are upright).
+    if (b.x > 0.02) {
+        let uv = vec2<f32>(rel.y * s + o.y, -rel.z * s);
+        c += b.x * textureSampleGrad(tiles, tile_sampler, uv, layer, vec2<f32>(dx.y, -dx.z) * s, vec2<f32>(dy.y, -dy.z) * s).rgb;
+        used += b.x;
+    }
+    if (b.y > 0.02) {
+        let uv = vec2<f32>(rel.x * s + o.x, -rel.z * s);
+        c += b.y * textureSampleGrad(tiles, tile_sampler, uv, layer, vec2<f32>(dx.x, -dx.z) * s, vec2<f32>(dy.x, -dy.z) * s).rgb;
+        used += b.y;
+    }
+    if (b.z > 0.02) {
+        c += b.z * from_above(layer, w.flat.a, rel.xy, dx.xy, dy.xy);
+        used += b.z;
+    }
+    c = c / max(used, 1e-6) * w.tint.rgb;
+    if (w.more.x > 0.0) {
+        let sm = 1.0 / w.more.x;
+        var uv: vec2<f32>;
+        if (b.z >= b.x && b.z >= b.y) {
+            uv = from_above_uv(w.more.x, rel.xy);
+        } else if (b.x >= b.y) {
+            uv = vec2<f32>(rel.y * sm + fract(land.anchor.y * sm), -rel.z * sm);
+        } else {
+            uv = vec2<f32>(rel.x * sm + fract(land.anchor.x * sm), -rel.z * sm);
+        }
+        c *= macro_of(layer, w, uv);
+    }
+    return c;
+}
+
+// Rock by steepness (banded by height) and snow by height, off the steepest faces, laid
+// over `base`: their tiles as far as `far` (0 to 1) is under 1, their flat colours past it.
+fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far: f32, dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> {
+    var albedo = base;
+    let slope = degrees(acos(clamp(n.z, -1.0, 1.0)));
+    let jitter = in.wobble.x;
+    if (wears.rules.x > 0.0) {
+        let r = smoothstep(wears.rock_rule.x, wears.rock_rule.y, slope + wears.rock_rule.z * jitter);
+        if (r > 0.0) {
+            var rock = wears.rock.flat.rgb;
+            if (far < 1.0) {
+                rock = mix(rock_worn(in.rel, n, dx, dy), rock, far);
+            }
+            if (wears.rock_rule.w > 0.0) {
+                let bands = noise3(vec2<f32>(in.rel.z / wears.rock_rule.w, (world.x + world.y) / 76800.0));
+                rock *= 0.5 + bands;
+            }
+            albedo = mix(albedo, rock, r);
+        }
+    }
+    if (wears.rules.y > 0.0) {
+        let off = smoothstep(wears.snow_off.x, wears.snow_off.y, slope + wears.snow_off.z * jitter);
+        let s = smoothstep(wears.snow_rule.x, wears.snow_rule.y, in.rel.z + in.wobble.z) * (1.0 - off);
+        if (s > 0.0) {
+            var snow = wears.snow.flat.rgb;
+            if (far < 1.0) {
+                snow = mix(worn(wears.snow, in.rel.xy, dx.xy, dy.xy), snow, far);
+            }
+            albedo = mix(albedo, snow, s);
+        }
+    }
+    return albedo;
+}
+
+// The ground within the tiles' reach: its kinds' tiles blended, fading into the flat
+// colours from `reach.x` to `reach.y`, rock and snow over them.
+@fragment
+fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
+    let dx = dpdx(in.rel);
+    let dy = dpdy(in.rel);
+    let n = normalize(in.normal);
+    let world = in.rel.xy + land.anchor.xy;
+    let d = distance(in.rel, land.eye.xyz);
+    // 0 where the tiles are read, 1 where only the flat colours are.
+    let far = select(1.0, smoothstep(wears.reach.x, wears.reach.y, d), wears.reach.w > 0.0);
+    // Open ground: low below its line, high above it.
+    var high = 0.0;
+    if (wears.rules.z > 0.0) {
+        high = smoothstep(wears.high_rule.x, wears.high_rule.y, in.rel.z + in.wobble.y);
+    }
+    var albedo = in.paint;
+    if (far < 1.0) {
+        albedo = mix(areas(in.cell, in.block, in.rel.xy, world, dx.xy, dy.xy, high), albedo, far);
+    }
+    albedo = laid_over(albedo, in, n, world, far, dx, dy);
+    return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
+}
+
+// The ground of a tile wholly past the tiles' reach (and all of it on an adapter that is
+// a CPU): the flat colours, rock and snow over them, and nothing read but the noise. A
+// pipeline of its own, so that its pixels do not pay for the near ground's registers.
+@fragment
+fn fs_ground_far(in: GroundOut) -> @location(0) vec4<f32> {
+    let n = normalize(in.normal);
+    let world = in.rel.xy + land.anchor.xy;
+    let albedo = laid_over(in.paint, in, n, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0));
+    return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
 }
 
 // A corner of a face of a solid (land.rs `SolidVertex`), and the tile that draws it.
@@ -115,25 +470,59 @@ struct SolidIn {
     // x and y from the tile's corner, z as it is.
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec4<f32>,
+    // rgb: the tint, 128 to the one, and a: the layer it wears; or rgb: its flat colour,
+    // sRGB, and a: 255.
     @location(2) paint: vec4<u32>,
     @location(3) corner: vec4<f32>,
     @location(4) more: vec4<f32>,
+    // Where it is on its tile, in repeats.
+    @location(5) uv: vec2<f32>,
+};
+
+struct SolidOut {
+    @builtin(position) clip: vec4<f32>,
+    // The flat colour, or the tint on the tile: the same over the face.
+    @location(0) @interpolate(flat) colour: vec3<f32>,
+    @location(1) light: vec3<f32>,
+    @location(2) fog: f32,
+    @location(3) uv: vec2<f32>,
+    // The layer it wears, or below 0 for none.
+    @location(4) @interpolate(flat) layer: i32,
 };
 
 @vertex
-fn vs_solid(in: SolidIn) -> LandOut {
+fn vs_solid(in: SolidIn) -> SolidOut {
     let rel = vec3<f32>((in.corner.xy - land.anchor.xy) + in.pos.xy, in.pos.z);
-    var out: LandOut;
+    var out: SolidOut;
     out.clip = land.view_proj * vec4<f32>(rel, 1.0);
-    out.albedo = paint_light(in.paint.rgb);
+    if (in.paint.a == 255u) {
+        out.colour = paint_light(in.paint.rgb);
+        out.layer = -1;
+    } else {
+        out.colour = vec3<f32>(in.paint.rgb) / 128.0;
+        out.layer = i32(in.paint.a);
+    }
     out.light = land_light(normalize(in.normal.xyz));
     out.fog = land_fog(rel);
+    out.uv = in.uv;
     return out;
 }
 
+// A solid's face: its tile times its tint where tiles are read, the tile's average times
+// the tint where they are not, or its flat colour.
 @fragment
-fn fs_land(in: LandOut) -> @location(0) vec4<f32> {
-    return vec4<f32>(mix(in.albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
+fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
+    let dx = dpdx(in.uv);
+    let dy = dpdy(in.uv);
+    var albedo = in.colour;
+    if (in.layer >= 0) {
+        if (wears.reach.w > 0.0) {
+            albedo = textureSampleGrad(tiles, tile_sampler, in.uv, in.layer, dx, dy).rgb * in.colour;
+        } else {
+            albedo = wears.means[in.layer].rgb * in.colour;
+        }
+    }
+    return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
 }
 
 // A tree (land/trees.rs): a scenery model of the pack drawn in instances, one draw a

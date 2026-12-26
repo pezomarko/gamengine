@@ -147,6 +147,13 @@ impl Stream {
         if kind != StreamKind::Sting && loop_end == 0 {
             return refuse("a piece or a layer needs a loop: its head says 0 to 0".to_string());
         }
+        // (Its reader would go round an empty loop for ever without its time moving: natively
+        // in the device's callback. Review RA4's N1.)
+        if kind != StreamKind::Sting && loop_start == loop_end {
+            return refuse(format!(
+                "the loop {loop_start} to {loop_end} has no ticks: a piece or a layer goes round it"
+            ));
+        }
         let tracks = Self::read_tracks(&mut b)?;
         let events = Self::read_events(&mut b, &tracks, length)?;
         if b.at != data.len() {

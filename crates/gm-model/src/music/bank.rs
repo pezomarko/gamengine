@@ -207,10 +207,17 @@ impl Bank {
         Ok(())
     }
 
-    /// The samples of note `i`.
+    /// The samples of note `i`: none once they are let go ([`Bank::let_go_samples`]).
     pub fn of(&self, i: usize) -> &[i16] {
         let n = &self.notes[i];
-        &self.samples[n.offset..n.offset + n.len]
+        self.samples.get(n.offset..n.offset + n.len).unwrap_or(&[])
+    }
+
+    /// Let the samples go, once a browser has made them its own audio buffers (WEB.md 4.2):
+    /// what the ledger that takes voices reads of a note (its rate, length, loop, its level in
+    /// parts and its loop's) stays, and [`Bank::of`] is empty from then on.
+    pub fn let_go_samples(&mut self) {
+        self.samples = Vec::new();
     }
 
     /// The note of a family a pitch takes: the one whose "note it stands for" is nearest, of two
@@ -301,6 +308,20 @@ pub(crate) mod tests {
         assert_eq!(b.pick(0, 56), Some(0));
         assert_eq!(b.pick(0, 57), Some(1));
         assert_eq!(b.pick(0, 20), Some(0));
+    }
+
+    /// WEB.md 4.2: a browser lets the samples go once they are its buffers; what the ledger
+    /// reads of each note stays as it was measured, and a note's samples are then none.
+    #[test]
+    fn the_samples_let_go_leave_what_the_ledger_reads() {
+        let mut b = Bank::read(&small()).expect("reads");
+        let notes = b.notes.clone();
+        assert!(!b.samples.is_empty() && !b.of(2).is_empty());
+        b.let_go_samples();
+        assert_eq!(b.samples.capacity(), 0, "the memory itself is let go");
+        assert_eq!(b.notes, notes);
+        assert!((0..b.notes.len()).all(|i| b.of(i).is_empty()));
+        assert_eq!(b.pick(0, 56), Some(0));
     }
 
     #[test]

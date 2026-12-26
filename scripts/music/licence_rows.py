@@ -10,7 +10,9 @@ from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.join(os.path.dirname(HERE), "bank")
-INST = "/home/jrakic/.cache/gamengine/music/instruments"
+# The libraries, in the cache outside the repository (GM_MUSIC_CACHE, as sampler.py reads it).
+INST = os.path.join(os.environ.get("GM_MUSIC_CACHE") or os.path.expanduser("~/.cache/gamengine/music"),
+                    "instruments")
 LIBS = {
     "VSCO-2-CE": dict(key="vsco2-ce", commit="440300901dfe9275fd84e0b7763af1f8443ae62e", repo="sgossner/VSCO-2-CE",
                       name="VS Chamber Orchestra: Community Edition", by="Versilian Studios: Sam Gossner, Simon Dalzell",
