@@ -114,8 +114,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 hovered_at = cell;
             }
             if self.input.pressed && over {
+                let here = Some((id.clone(), i));
+                if self.input.double && self.state.last_row == here {
+                    event = ListEvent::Activated;
+                }
                 *selected = Some(thing.id);
-                self.state.last_row = Some((id.clone(), i));
+                self.state.last_row = here;
                 self.row_pressed = true;
                 self.state.focus = Some(id.clone());
                 if !thing.fixed {

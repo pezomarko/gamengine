@@ -1139,6 +1139,7 @@ impl App {
         match entered {
             Ok(online) => {
                 self.online = Some(online);
+                self.input.use_asked = None;
                 self.session.character = Some(ticket.token.payload.character);
                 // Remembered for a person; a command line that named it leaves no trace.
                 if self.returns_to_screens() {
@@ -2776,10 +2777,8 @@ impl App {
             if input.buttons & buttons::USE != 0
                 && let Some(cell) = gm_core::sim::bar_cell(input.use_slot)
             {
-                let m = &c.mover;
-                let staggered = m.statuses.staggered() || m.statuses.downed();
-                let why = gm_core::sim::item_refusal(m, cell, c.tick, staggered);
-                if why.is_some() || c.own_health >= c.sheet.derived.health {
+                let full = c.own_health >= c.sheet.derived.health;
+                if let Some(why) = Why::of(&c.mover, c.own_alive, full, cell, c.tick) {
                     let note = NotUsed {
                         at: Instant::now(),
                         why,
@@ -2952,6 +2951,7 @@ impl App {
                     rpg.item = Some(n);
                 }
             }
+            rpg.item = input.use_asked.take().or(rpg.item);
             if input.pressed(Style::Rpg, keys::Action::Sit) {
                 rpg.halt();
             }

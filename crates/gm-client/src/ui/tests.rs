@@ -1462,6 +1462,21 @@ fn the_keyboard_reaches_pictures_grids_and_slots() {
         &mut event,
     );
     assert_eq!((picked, event), (Some(11), ListEvent::Activated));
+    for (at, double, want) in [
+        ((40.0, 180.0), false, (Some(10), ListEvent::Picked)),
+        ((40.0, 180.0), true, (Some(10), ListEvent::Activated)),
+        ((40.0, 180.0), false, (Some(10), ListEvent::None)),
+        ((110.0, 180.0), true, (Some(11), ListEvent::Picked)),
+    ] {
+        let press = UiInput {
+            cursor: at,
+            pressed: true,
+            double,
+            ..Default::default()
+        };
+        draw(&mut state, &press, &mut picked, &mut fire, &mut event);
+        assert_eq!((picked, event), want, "{at:?} double {double}");
+    }
     draw(
         &mut state,
         &keys(&[Key::Tab]),

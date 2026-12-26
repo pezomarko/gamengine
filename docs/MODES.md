@@ -801,8 +801,13 @@ table's sentences (`said.item_*`, `NotUsed::said`, 2026-12-24): what is in the w
 press again. "Your hands are busy with a move. Use it when the move is over."; "You are
 reloading. ..."; "You are using one already."; "Not in the air. ..."; "You are staggered. ...";
 "You are at full health."; "You have no Bandage left."; for a key with nothing set on it, how
-to set something. (Until that day the four words of the code stood there: `hands busy`, one word
-for a blow, a reload and a use under way.) The kits carried show in
+to set something; "Not while you are dead." (since 2026-12-26). (Until 2026-12-24 the four words
+of the code stood there: `hands busy`, one word for a blow, a reload and a use under way.) While
+the inventory or a stall is open the sentence stands in its window's own line: a toast is not
+drawn under a window (CLIENT.md 4.7). The inventory's **Use** asks the next tick for the cell
+itself (`Input::use_asked`) and presses no key: a window that is up lets go of every key and
+button meant for the game, each frame (`Input::let_go`), and until 2026-12-26 it let go of that
+press too, so Use did nothing. The kits carried show in
 their cell, `×3`, in every mode. No regeneration still (3.1).
 
 ### 11.4 The quartermaster

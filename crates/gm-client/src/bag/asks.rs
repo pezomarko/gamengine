@@ -34,7 +34,7 @@ impl Bag {
         }
     }
 
-    pub(super) fn say(&mut self, text: impl Into<String>, bad: bool) {
+    pub(crate) fn say(&mut self, text: impl Into<String>, bad: bool) {
         self.notice = text.into();
         self.bad = bad;
     }

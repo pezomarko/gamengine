@@ -6,6 +6,7 @@ pub(super) struct Input {
     pub(super) keys: HashSet<KeyCode>,
     /// Keys pressed since the last simulation tick (consumed by the next tick).
     pub(super) just_pressed: HashSet<KeyCode>,
+    pub(super) use_asked: Option<u8>,
     pub(super) mouse: HashSet<MouseButton>,
     pub(super) mouse_dx: f32,
     pub(super) mouse_dy: f32,
@@ -27,6 +28,7 @@ impl Default for Input {
         Self {
             keys: HashSet::new(),
             just_pressed: HashSet::new(),
+            use_asked: None,
             mouse: HashSet::new(),
             mouse_dx: 0.0,
             mouse_dy: 0.0,
@@ -82,6 +84,12 @@ impl Input {
         any
     }
 
+    pub(super) fn let_go(&mut self) {
+        self.keys.clear();
+        self.just_pressed.clear();
+        self.mouse.clear();
+    }
+
     /// Forward and side. The walk's keys are every style's (the letters and the arrows:
     /// one of each held together count twice, as they always did).
     pub(super) fn axes(&self) -> (f32, f32) {
@@ -129,8 +137,10 @@ impl Input {
             (false, false) => Style::Action,
         };
         // The item bar's keys (LOOK.md 3.2, MODES.md 11.3) use a cell in every style.
+        let asked = self.use_asked.take();
         let use_slot = (1..=gm_core::sim::BAR_CELLS as u8)
             .find(|n| self.pressed(style, Action::Item(*n)))
+            .or(asked)
             .unwrap_or(0);
         let mut b = if use_slot > 0 { buttons::USE } else { 0 };
         // What is held in every style that binds it: the crouch (MODES.md 12), the sit
@@ -236,32 +246,61 @@ pub(super) const KIT_NOTE_SECS: f32 = 1.0;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct NotUsed {
     pub(super) at: Instant,
-    /// `None` is the zone's own reason, which the client knows as well: full health.
-    pub(super) why: Option<ItemRefusal>,
+    pub(super) why: Why,
     /// The template set on that key, if one is.
     pub(super) stack: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Why {
+    Dead,
+    FullHealth,
+    Body(ItemRefusal),
+}
+
+impl Why {
+    pub(super) fn of(
+        m: &gm_core::sim::Mover,
+        alive: bool,
+        full: bool,
+        cell: usize,
+        now: u32,
+    ) -> Option<Self> {
+        if !alive {
+            return Some(Why::Dead);
+        }
+        let staggered = m.statuses.staggered() || m.statuses.downed();
+        gm_core::sim::item_refusal(m, cell, now, staggered)
+            .map(Why::Body)
+            .or(full.then_some(Why::FullHealth))
+    }
 }
 
 impl NotUsed {
     /// For the log and the report.
     pub(super) fn word(&self) -> &'static str {
-        self.why.map_or("at full health", ItemRefusal::word)
+        match self.why {
+            Why::Dead => "dead",
+            Why::FullHealth => "at full health",
+            Why::Body(why) => why.word(),
+        }
     }
 
     /// For the player: what is in the way, and when to press again (WORDS.md 3.7).
     pub(super) fn said(&self) -> String {
         gm_words::w(match (self.why, &self.stack) {
-            (None, _) => W::SaidItemFullHealthText,
-            (Some(ItemRefusal::Empty), Some(stack)) => {
+            (Why::Dead, _) => W::UiMeDead,
+            (Why::FullHealth, _) => W::SaidItemFullHealthText,
+            (Why::Body(ItemRefusal::Empty), Some(stack)) => {
                 let item = crate::words::item_name(stack);
                 return gm_words::say(W::SaidItemNoneText, &[("item", (&item).into())]);
             }
-            (Some(ItemRefusal::Empty), None) => W::SaidItemNoStackText,
-            (Some(ItemRefusal::InTheAir), _) => W::SaidItemAirText,
-            (Some(ItemRefusal::Moving), _) => W::SaidItemMovingText,
-            (Some(ItemRefusal::Reloading), _) => W::SaidItemReloadingText,
-            (Some(ItemRefusal::Using), _) => W::SaidItemUsingText,
-            (Some(ItemRefusal::Staggered), _) => W::SaidItemStaggeredText,
+            (Why::Body(ItemRefusal::Empty), None) => W::SaidItemNoStackText,
+            (Why::Body(ItemRefusal::InTheAir), _) => W::SaidItemAirText,
+            (Why::Body(ItemRefusal::Moving), _) => W::SaidItemMovingText,
+            (Why::Body(ItemRefusal::Reloading), _) => W::SaidItemReloadingText,
+            (Why::Body(ItemRefusal::Using), _) => W::SaidItemUsingText,
+            (Why::Body(ItemRefusal::Staggered), _) => W::SaidItemStaggeredText,
         })
         .to_string()
     }
@@ -344,9 +383,7 @@ impl App {
 
     /// Keys held when the toolkit takes the keyboard are not held for the game any more.
     pub(super) fn release_keys(&mut self) {
-        self.input.keys.clear();
-        self.input.just_pressed.clear();
-        self.input.mouse.clear();
+        self.input.let_go();
     }
 
     /// A left click in the RPG mode (MODES.md 5.2, 5.5): a target, the primary at the
