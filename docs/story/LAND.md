@@ -45,7 +45,8 @@ empire's straight streets, the people's wooden halls built into them.
 four times on their way to the Holy Land, and the fourth was this winter. The city is still
 recovering: black beams under new thatch, houses nobody has come back to, a wall mended in
 three kinds of stone, one for each time before. They pillaged it, killed, raped the women
-and stole children, and every hall has an empty place for somebody. One house was not
+and stole children, and every hall has an empty place for somebody. The wall did not help:
+they came with dragons over it, and with orcs in chains to dig under it. One house was not
 touched: the bishop's church.
 
 **Name.** Three stories, each somebody's. The learned say *pomerium*: the furrow ploughed

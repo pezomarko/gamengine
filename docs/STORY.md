@@ -62,6 +62,21 @@ time recently, and that is the big reason the kingdom is losing to foreign power
 people are Croats: "all mention if Slavs and similar should be replaced with Croats". The
 chapters were brought in step the same day.
 
+His notes of 2026-12-25 followed the same day, one at a time. Each is quoted where it
+belongs and is canon.
+
+- **The old knowledge** (`docs/story/ENEMY.md` 1). The Giants and the vile men of the first
+  age had a vast knowledge. The pope's master alone holds it, and it is why the pope is so
+  strong. Pieces of it can still be found, by God's leave. Zvonimir had a little of it
+  from the pope.
+- **Dragons and slaves** (`docs/story/ENEMY.md` 1). The Templars pillaged so well because
+  they controlled really mighty dragons, and had a great many orcs as slaves.
+- **The freed orcs** (`docs/story/ENEMY.md` 1). Orcs are a peaceful race, usually. The
+  ones the Templars used as slaves, once freed, are enraged against all humans.
+- **The character is nobody** (`docs/story/REALM.md` 8). The world is here with or without
+  the player. It is unforgiving: choices are permanent, and a bad deed costs three times
+  the reputation that a good deed earns. It is law 9 of section 3.
+
 ## 2. The story in one page
 
 **Before all of it** (Josip, 2026-12-24; `docs/story/FLOOD.md`). Ten thousand years ago God
@@ -96,8 +111,9 @@ Behind the traitor stands the hand that crowned him (Josip, 2026-12-26;
 and his Templars. One dark lord whom nobody has seen, the first angel that fell, holds the
 pope as a puppet, with an army of fallen angels behind him: all dark magic and all blood
 magic come from them. Four times the pope sent the Templars to the Holy Land, and four
-times Pomer lay on their road. They pillaged the city and the land, killed, raped the
-women and stole children. That is the big reason the kingdom is losing to foreign powers.
+times Pomer lay on their road. They came with mighty dragons under their control and a
+multitude of orcs as slaves. They pillaged the city and the land, killed, raped the women
+and stole children. That is the big reason the kingdom is losing to foreign powers.
 The fourth sack was this winter, and Pomer is still recovering. The people's own church
 prays in their tongue, from books in their own letters, the Glagolitic. It is the good
 one.
@@ -172,6 +188,10 @@ men. The pope, the Templars and the four sacks are sorted the same way in
    and the pope is the enemy's (Josip, 2026-12-26; `docs/story/ENEMY.md`).
 8. **Names are data.** Every name here is a row for the words table, in a form its lint
    accepts, and nothing is renamed in the game until Josip says which names he takes.
+9. **The character is nobody, and the world does not wait** (Josip, 2026-12-25). Whoever
+   walks in at the gate is nobody: the world was here before the player and will be here
+   without him. It is unforgiving. A choice is permanent. A good deed earns a good name,
+   and a bad deed costs three times what a good one earns (`docs/story/REALM.md` 8).
 
 ## 4. The shape of the world
 
@@ -195,6 +215,11 @@ men. The pope, the Templars and the four sacks are sorted the same way in
 - **The Fallen.** One dark lord, unknown: the first angel that fell, with an army of fallen
   angels behind him. All dark magic and all blood magic come from them, and he holds the
   pope (`docs/story/ENEMY.md`).
+- **The old knowledge.** What the Giants and the vile men of the first age knew: magic,
+  the stars, number, the weight of things, moving a thing without a hand. The dark lord
+  holds all of it and hides it. A piece can still be found, because nothing is without
+  God's approval: in a rare artifact, at a place of the Giants, from an old monk who takes
+  no side, or by God's blessing on a long and righteous life (`docs/story/ENEMY.md`).
 - **The six elements** each have a power behind them, older than the kingdom: fire of the
   hearth and the forge, frost of the winter that is drowned every spring, thorn of the
   green year, thunder of the one above, stone of the one below, wind of the one who scatters.
@@ -278,7 +303,7 @@ smallest to the greatest, its heroes and its place. God made every one of them
 |---|---|---|
 | **The Crown's people** | spearmen, archers, swordsmen, horsemen, monks, griffin riders | The kingdom: the king's host, the twelve kindreds, the Glagolites' priests and monks, the cliff griffins. |
 | **The Faithless** | renegade men | Zvonimir's men, who swore the kingdom away with him and took the gold, and all who joined them. Faces hidden, black iron and rust: already in the game. |
-| **The Khagan's Horde** | orcs, goblins, wolf riders, ogres, cyclopes, trolls, a behemoth | The Avar horde that held the land before the Coming, remembered as giants. It wants the land back. |
+| **The Khagan's Horde** | orcs, goblins, wolf riders, ogres, cyclopes, trolls, a behemoth | The Avar horde that held the land before the Coming, remembered as giants. It wants the land back. Its orcs are a peaceful race enraged: freed slaves of the Templars, who hate every human now. |
 | **Nav, the Unresting** | skeletons, the walking dead, wights, vampires, werewolves, liches, dread riders, a bone dragon | The land's own dead since the curse, and the masters of the Black School who command them. |
 | **The Pit** | imps, hell-hounds, demons, pit lords, devils | The army of the fallen angels, the source of dark and blood magic. The Black School called them up through the abyss and cannot send them back. |
 | **The pope's host** | camp followers, serjeants, crossbowmen, knights of an order, a legate | The pope's Latin church in the land, and his Templars on the road through it. Men, and the Croats' sworn enemies. |

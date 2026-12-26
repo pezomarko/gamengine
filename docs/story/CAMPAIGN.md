@@ -12,7 +12,8 @@ dated line or a Rejected entry.
 2026-12-26: the Knot's strands are God, family and homeland, by Josip's sixth instruction
 (COSMOLOGY.md 4). Sections 5 and 6 say what is paid back, and what is kept, in those words.
 His seventh, the same day (`ENEMY.md`): the hands above the traitor in section 2, and the
-Templars in place of the cross-bearers in section 6.
+Templars in place of the cross-bearers in section 6. His note of 2026-12-25 on the
+player's character is the fourth rule of section 1.
 
 ## 1. What a book is
 
@@ -21,7 +22,7 @@ games cut a campaign into chapters. Book one is the last king's reign. It ends o
 history fixed, and nothing a player does moves that date. The later books lie beyond the
 five closed ways (section 8).
 
-Three rules hold for every act.
+Four rules hold for every act.
 
 1. **The Chronicle is not rewritten.** Who ruled, who won and who died stay as the sources
    have them. The story lives in why, and in what it cost.
@@ -29,6 +30,9 @@ Three rules hold for every act.
    (LAND.md 1), and it is on the books as the journey's stages are (START.md 5).
 3. **The world's state is everybody's.** A stone that speaks, speaks for all. How much of
    act II the people of a server have done can be seen from Pomer's wall.
+4. **Nobody is waited for** (Josip, 2026-12-25; REALM.md 8). The character is nobody, and
+   the world is here with or without it. No act holds for one player, a choice is made
+   once, and a bad deed costs three times what a good one earns.
 
 ## 2. The people of the story
 

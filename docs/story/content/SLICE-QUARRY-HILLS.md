@@ -936,7 +936,7 @@ tip = "Do not stand in the open under them. Climb round and they scatter."
 [creature.orc]
 name = "Orc"
 a = "an orc"
-line = "A soldier of the old masters. The more he bleeds, the harder he hits."
+line = "A slave of the Templars once. He hates every human now, and bleeding makes it worse."
 tip = "When he roars, give ground. The rage ends, and then he is open."
 
 [creature.lynx]

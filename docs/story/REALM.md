@@ -10,7 +10,8 @@ instruction (STORY.md 1). Brought in step with the content
 2026-12-26: section 2 names the homeland's strand, since the Knot's strands are God, family
 and homeland by Josip's sixth instruction (COSMOLOGY.md 4). His seventh, the same day
 (`ENEMY.md`): the two churches in section 5, standing in section 8, the sack in section 1,
-and Croats where a line said Slavic.
+and Croats where a line said Slavic. His note of 2026-12-25 on the player's character is
+quoted in section 8: nobody, permanent choices, and three for one.
 
 ## 1. The kingdom in the king's last years
 
@@ -145,6 +146,27 @@ the Blade, Jakov the Shade, Miroslav the Musketeer and Dobra the Shaman are for 
 
 A character stands well or badly with groups, by what it did. Standing opens talk, trade
 and tasks, never power (STORY.md 3, law 5).
+
+Josip, 2026-12-25:
+
+> Regarding the player, s character which joins the game. He is nobody, the world will be
+> here with or without the player. So the world is unforgiving, choices which player picks
+> are permanent. Good deeds get good reputation, but bad deeds get triple bad reputation.
+
+- **Nobody.** A character that walks in at the gate is nobody. No group has heard of it,
+  for good or ill, and nothing in the world waits for it: the world was here before the
+  player and will be here without him.
+- **Unforgiving, and permanent.** A choice is on the character's books for good. No quest
+  is taken again to choose the other way, and no deed is bought off the books with coin.
+- **Three for one.** A good deed earns a good name. A bad deed costs three times the
+  standing that a good deed of the same size earns.
+
+What follows from it is the director's. The rule holds with every group alike. The size of
+a deed is the content's to say, quest by quest. A deed stays on the books for good; the
+standing it cost can be earned again, at that price: three good deeds for each bad one.
+Righteousness, which the blessing of `ENEMY.md` 3 asks for, is read from the same books.
+The hub's ledger for fair play (ANTICHEAT.md 6) is another thing: it is an account's, not a
+character's, and it is not changed by this.
 
 The host and the king; the kindreds; the Glagolites; the old faith; the Stonefolk; the
 Green Court; the corsairs of Vala; the Greeks' camp at Mirine. Some exclude each other:
