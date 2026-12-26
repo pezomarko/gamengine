@@ -122,6 +122,85 @@ pub(crate) struct TargetFacts {
     pub elements: Vec<Element>,
     pub weak: Vec<Element>,
     pub shrugs: Vec<Element>,
+    /// What ails a foe (LOOK.md 3.4): the harmful statuses on it, under its health.
+    pub harms: Vec<HarmFacts>,
+}
+
+/// A harmful status on the one fought: its name, how long it still lasts where the own
+/// hand put it there (`6 s`; the zone sends that a body has it, not for how long), and what
+/// it does to it, in a few words.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct HarmFacts {
+    pub name: String,
+    pub left: Option<String>,
+    pub line: String,
+}
+
+/// The most statuses the plate of the one fought tells of.
+pub(crate) const HARMS_SHOWN: usize = 3;
+
+/// The harmful statuses the moves of a kit put on whom they strike, each with the longest
+/// any of them puts it there for, in ticks: what the own hand may have put on a body it hit.
+pub(crate) fn kit_puts(kit: &gm_core::build::Kit) -> Vec<(gm_core::vocab::Status, u32)> {
+    use gm_core::vocab::{ApplyStatus, Status, StatusTarget, Trigger, Verb};
+    let mut out: Vec<(Status, u32)> = Vec::new();
+    let mut put = |st: &ApplyStatus| {
+        let never_kept = matches!(st.status, Status::Cleanse | Status::Dispel);
+        if st.status.is_boon() || never_kept || st.target == StatusTarget::Actor {
+            return;
+        }
+        match out.iter_mut().find(|(status, _)| *status == st.status) {
+            Some((_, ticks)) => *ticks = (*ticks).max(st.duration),
+            None => out.push((st.status, st.duration)),
+        }
+    };
+    for ability in &kit.abilities {
+        for step in &ability.steps {
+            match &step.verb {
+                Verb::ApplyStatus(st) => put(st),
+                Verb::AreaEffect(area) => area.effects.iter().for_each(&mut put),
+                Verb::Projectile(bolt) => {
+                    for trigger in bolt.on_hit.iter().chain(&bolt.on_expire) {
+                        match trigger {
+                            Trigger::Status(st) => put(st),
+                            Trigger::Area(area) => area.effects.iter().for_each(&mut put),
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// What ails the foe `id`, whose statuses are `mask`: each harmful one by the table's name
+/// and its line about an enemy, with the time left of one the own hand put there (`put`).
+pub(crate) fn harms_of(
+    id: u32,
+    mask: u32,
+    put: &[(u32, gm_core::vocab::Status, web_time::Instant)],
+    now: web_time::Instant,
+) -> Vec<HarmFacts> {
+    use gm_core::vocab::Status;
+    Status::ALL
+        .into_iter()
+        .filter(|status| mask & (1 << status.index()) != 0)
+        .filter(|status| !status.is_boon() && !matches!(status, Status::Cleanse | Status::Dispel))
+        .take(HARMS_SHOWN)
+        .map(|status| {
+            let key = status.name();
+            let until = put.iter().find(|(on, s, _)| *on == id && *s == status);
+            let left = until
+                .and_then(|(.., until)| until.checked_duration_since(now))
+                .map(|left| num::secs((left.as_millis() as u32 / 1000 + 1) * 1000));
+            HarmFacts {
+                name: find("status", key, "name").unwrap_or(key).to_string(),
+                left: left.filter(|_| !status.lingers()),
+                line: find("status", key, "foe").unwrap_or_default().to_string(),
+            }
+        })
+        .collect()
 }
 
 /// The objective's paper: the stage, what to do, the own part of the trial under way,
@@ -352,6 +431,8 @@ pub(crate) struct TargetSeen {
     pub health: Option<u16>,
     /// Its elements, bits by `Element`'s order.
     pub aspects: u8,
+    /// Its statuses, a bit each by `Status`'s index, as the zone sends them.
+    pub status: u32,
 }
 
 /// A body's name as a player reads it: a creature's and a townsman's from the table by
@@ -675,6 +756,10 @@ fn target_facts(
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),
         shrugs: against(|m| m < 1.0),
+        harms: match t.side {
+            BodySide::Foe => harms_of(t.id, t.status, &o.hud.put, web_time::Instant::now()),
+            _ => Vec::new(),
+        },
     }
 }
 

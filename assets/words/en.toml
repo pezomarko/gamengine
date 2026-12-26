@@ -347,6 +347,7 @@ hover = "An element is what your spells are made of, and it changes what spells 
 [status.slow]
 name = "Slowed"
 line = "You move slower."
+foe = "Moves slower."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.haste]
 name = "Quickened"
@@ -355,30 +356,37 @@ line = "You move faster."
 [status.root]
 name = "Rooted"
 line = "You cannot move. You can still turn, guard and strike."
+foe = "Cannot move."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.bleed]
 name = "Bleeding"
 line = "You lose health every second, armour or not. Each new wound adds to it."
+foe = "Loses health every second, armour or not."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.burn]
 name = "Burning"
 line = "Fire damage every second."
+foe = "Fire damage every second."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.chill]
 name = "Chilled"
 line = "You move slower with each layer. The third freezes you in place."
+foe = "Slower with each layer; the third freezes it."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.shock]
 name = "Shocked"
 line = "Your move and your guard are interrupted."
+foe = "Its move and its guard are interrupted."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.silence]
 name = "Silenced"
 line = "You cannot cast spells."
+foe = "Cannot cast spells."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.stagger]
 name = "Staggered"
 line = "You cannot act or guard, and you barely move."
+foe = "Cannot act or guard."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.fortify]
 name = "Hardened"
@@ -387,10 +395,12 @@ line = "You take less damage."
 [status.weaken]
 name = "Weakened"
 line = "You deal less damage."
+foe = "Deals less damage."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.expose]
 name = "Exposed"
 line = "Your armour counts for nothing."
+foe = "Its armour counts for nothing."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.regen]
 name = "Mending"
@@ -403,14 +413,17 @@ line = "Nobody sees you until they are close."
 [status.knockdown]
 name = "Knocked Down"
 line = "You are on the ground: no moves, no guard, and every hit lands in full."
+foe = "On the ground: every hit lands in full."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.launched]
 name = "Airborne"
 line = "Thrown into the air. You can do nothing until you land and get up."
+foe = "In the air: it can do nothing."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.taunt]
 name = "Taunted"
 line = "You are turned to face whoever roared, and held there."
+foe = "Held facing whoever roared."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.fury]
 name = "Fury"
@@ -428,6 +441,7 @@ line = "Removes every helpful effect."
 name = "Venom"
 being = "full of venom"      # "You are {being}", where the name is no word for that (the other harms' are)
 line = "You lose health every second for each dose, until a shrine washes it off."
+foe = "Loses health every second for each dose."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [statusword]
 harm = "Harmful effect"
