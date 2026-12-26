@@ -13,7 +13,6 @@ impl App {
         );
         self.report_models(&mut line);
         // Where the local walk's body is (a walk by script is judged by its place).
-        #[cfg(not(target_arch = "wasm32"))]
         if self.online.is_none() {
             let (at, v) = (self.sim.curr.origin, self.sim.curr.velocity);
             line.push_str(&format!(
@@ -25,7 +24,6 @@ impl App {
                 self.sim.curr.on_ground as u8
             ));
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = self.active.as_ref().and_then(|a| a.renderer.land.as_ref()) {
             let s = &land.seen;
             line.push_str(&format!(
@@ -41,6 +39,31 @@ impl App {
                 s.trees[1],
                 s.triangles
             ));
+        }
+        // What the land holds about the eye (WORLD.md 8), and in a browser what its files
+        // came to: as read, and over the network.
+        if let Some(land) = &self.land {
+            let (held, fine) = land.stream.held();
+            let c = &land.stream.counts;
+            line.push_str(&format!(
+                " land_held={held} land_held_fine={fine} land_taken={} land_worlds={} land_longest_take_ms={:.1}",
+                c.taken, c.worlds, c.longest_ms
+            ));
+            #[cfg(target_arch = "wasm32")]
+            {
+                let f = crate::land::fetch::fetched();
+                line.push_str(&format!(
+                    " land_mesh_ms_max={:.1} land_mesh_ms_mean={:.2} land_world_ms_max={:.1} land_waiting={} land_files={} land_bytes={} land_net_bytes={} land_failed={}",
+                    c.mesh_ms_max,
+                    c.mesh_ms_sum / c.meshes.max(1) as f32,
+                    c.world_ms_max,
+                    land.stream.waiting(),
+                    f.files,
+                    f.bytes,
+                    f.net_bytes,
+                    f.failed
+                ));
+            }
         }
         self.report_zone(&mut line);
         self.report_ui(&mut line);

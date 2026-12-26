@@ -413,7 +413,6 @@ impl Notices {
     }
 
     /// The zone whose name was last said on arrival (none yet: empty).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn here(&self) -> &str {
         &self.here
     }

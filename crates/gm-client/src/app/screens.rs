@@ -1330,7 +1330,6 @@ impl App {
 
     /// On land, the zone of the land the own body is in for what the game says of it
     /// (`land::zone_said`): `None` on a map and before the body is in the zone.
-    #[cfg(not(target_arch = "wasm32"))]
     fn land_zone(&self) -> Option<String> {
         let land = self.land.as_ref()?;
         let c = self.online.as_ref()?.client.as_ref()?;
@@ -1363,9 +1362,7 @@ impl App {
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         // On land the place is the land's zone the body stands in (WORLD.md 2.4): its
         // name is said in a banner on entering it, as a zone's is on arrival.
-        #[cfg(not(target_arch = "wasm32"))]
         let on_land = self.land_zone();
-        #[cfg(not(target_arch = "wasm32"))]
         let here = on_land.as_deref().unwrap_or(here);
         // The air's sound is the zone's too, as a map's is its worldspawn's (SOUND.md 3):
         // heard from the frame the body is in the zone.
@@ -1380,7 +1377,6 @@ impl App {
         // Its music is the zone's too, as a map's is its worldspawn's (MUSIC.md 11), and the
         // holy places are the land's: taken when the body is in another zone than the last
         // (the music keeps which), so that a join and a border are one rule.
-        #[cfg(not(target_arch = "wasm32"))]
         if playing && let Some(land) = self.land.as_ref() {
             self.sound.music.land_zone(here, || {
                 (

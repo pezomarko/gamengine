@@ -65,7 +65,6 @@ impl App {
             .take()
             .ok_or("world mesh already consumed")?;
         let mut renderer = Renderer::new(&gpu, view_format, &mesh, (config.width, config.height));
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &mut self.land {
             renderer.set_land(
                 &gpu,
@@ -81,7 +80,6 @@ impl App {
                 .scenery
                 .set_map(&gpu, &self.bsp, self.content.base());
             // A piece's props stand in its own baked light (WORLD.md 8).
-            #[cfg(not(target_arch = "wasm32"))]
             for piece in self.land.iter().flat_map(|land| land.world.pieces()) {
                 renderer.scenery.light_from(piece);
             }
@@ -348,7 +346,6 @@ impl App {
     /// Replace the world (BSP, mesh, renderer) with another map. A land that stood in a
     /// map's place is let go, and the depth of the frames is a map's again.
     pub(super) fn switch_map(&mut self, bsp: Bsp, hash: u64) {
-        #[cfg(not(target_arch = "wasm32"))]
         if self.land.take().is_some() {
             crate::render::Depth::map();
             if let Some(a) = &mut self.active {
@@ -357,10 +354,7 @@ impl App {
             }
         }
         self.set_map(bsp, hash);
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.rpg.on_land = false;
-        }
+        self.rpg.on_land = false;
     }
 
     /// Replace the world with a land (WORLD.md 8): the land a zone runs on, opened whole
@@ -368,7 +362,6 @@ impl App {
     /// renderer's pipelines are made again for it; what is on the GPU stays), the map of
     /// nothing with the land's places stands where the client expects a map, and the
     /// land's meshes go on the GPU: all before the first frame of the zone, as a map's.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn switch_land(&mut self, mut land: crate::land::Land) {
         crate::render::Depth::land(land.far);
         if let Some(a) = &mut self.active {

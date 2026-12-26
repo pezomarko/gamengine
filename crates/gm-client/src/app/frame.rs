@@ -197,7 +197,6 @@ impl App {
         if let Some((bsp, hash)) = self.world.pending_map.take() {
             self.switch_map(bsp, hash);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = self.world.pending_land.take() {
             self.switch_land(land);
         }
@@ -371,6 +370,9 @@ impl App {
     /// body or the view model to look at (the fitting rooms of CONTENT.md 9).
     fn offline_frame(&mut self, frame_dt: f32, bench: bool) -> (Vec3, f32, f32) {
         let walk = self.opts.script.as_deref() == Some("walk");
+        // `run`: forward from the first second to the end, the way the body faces (a page's
+        // walk over a land, WORLD.md 8, "The land in a browser": what it fetches and holds).
+        let run = self.opts.script.as_deref() == Some("run");
         let input = if bench {
             MoveInput {
                 yaw: self.sim.yaw,
@@ -389,17 +391,34 @@ impl App {
                 forward: if (1.0..6.0).contains(&t) { 1.0 } else { 0.0 },
                 ..Default::default()
             }
+        } else if run {
+            let t = self.clock.started.elapsed().as_secs_f32();
+            MoveInput {
+                yaw: self.sim.yaw,
+                forward: if t >= 1.0 { 1.0 } else { 0.0 },
+                ..Default::default()
+            }
+        } else if let Some(&[x, y]) = self.opts.route.first() {
+            // A route: at a run to its next place, which is let go within 64 units.
+            let at = self.sim.curr.origin;
+            let (dx, dy) = (x - at.x, y - at.y);
+            if dx.hypot(dy) < 64.0 {
+                self.opts.route.remove(0);
+            }
+            self.sim.yaw = dy.atan2(dx).to_degrees();
+            MoveInput {
+                yaw: self.sim.yaw,
+                forward: 1.0,
+                ..Default::default()
+            }
         } else {
             self.input.move_input(self.sim.yaw)
         };
         self.input.just_pressed.clear();
-        #[cfg(not(target_arch = "wasm32"))]
         let steps = match &self.land {
             Some(land) => self.sim.advance(&land.world, &input, frame_dt),
             None => self.sim.advance(&self.bsp, &input, frame_dt),
         };
-        #[cfg(target_arch = "wasm32")]
-        let steps = self.sim.advance(&self.bsp, &input, frame_dt);
         // The steps that read the keys: a script's key is let go only after one did; and
         // where the walk has the body, for a script's `towards`.
         #[cfg(not(target_arch = "wasm32"))]
@@ -668,7 +687,6 @@ impl App {
     /// rings of their aspects, the effects, the crowd. Returns the view-projection.
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
         // Online the land is held about the body once the zone has placed it.
-        #[cfg(not(target_arch = "wasm32"))]
         let placed = self.online.is_none() || self.in_zone();
         // The air is the room's the eye is in (LOOK.md 14.7).
         if let Some(a) = &mut self.active {
@@ -751,7 +769,6 @@ impl App {
         // On land a body is lit where it stands: within a piece by the piece's own light.
         // (One light a frame, the own body's place: the local walk's, or in a zone where
         // the prediction has it.)
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &mut self.land {
             let own = match self.online.as_ref().filter(|o| o.client.is_some()) {
                 Some(o) => o.curr_origin,
@@ -761,6 +778,14 @@ impl App {
             if let Some(drawn) = a.renderer.land.as_mut().filter(|_| placed) {
                 let mut shown = crate::land::OnGpu { drawn, gpu: &a.gpu };
                 land.tend(&mut shown, own, frame_dt);
+            }
+            // In a browser a piece comes behind the first frame: drawn from now on, its
+            // props in its own light.
+            #[cfg(target_arch = "wasm32")]
+            for piece in land.take_pieces() {
+                let (place, mesh) = crate::land::piece_mesh(&piece, &self.world.palette);
+                a.renderer.add_piece(&a.gpu, place, &mesh);
+                a.renderer.scenery.light_from(&piece);
             }
             a.avatars.land_light = Some(land.body_light_at(own));
         }

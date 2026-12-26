@@ -69,34 +69,28 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
-/// The world itself without its doors and chests: the map, or natively the land that
+/// The world itself without its doors and chests: the map, or the land that
 /// stands in its place (WORLD.md 4). What the prediction is given: it puts the doors in
 /// itself, at its own ticks. It borrows those fields alone.
 macro_rules! ground {
     ($app:expr) => {{
-        #[cfg(not(target_arch = "wasm32"))]
         let world: &dyn CollisionWorld = match &$app.land {
             Some(land) => &land.world,
             None => &$app.bsp,
         };
-        #[cfg(target_arch = "wasm32")]
-        let world: &dyn CollisionWorld = &$app.bsp;
         world
     }};
 }
 
-/// The world a body, a camera, a line of sight and a shadow meet: the map, or natively the
+/// The world a body, a camera, a line of sight and a shadow meet: the map, or the
 /// land that stands in its place (WORLD.md 4), with what is solid of its doors and chests
 /// (START.md 5, "Doors"). It borrows those fields alone.
 macro_rules! solid {
     ($app:expr) => {{
-        #[cfg(not(target_arch = "wasm32"))]
         let world: &dyn CollisionWorld = match &$app.land {
             Some(land) => &land.world,
             None => &$app.bsp,
         };
-        #[cfg(target_arch = "wasm32")]
-        let world: &dyn CollisionWorld = &$app.bsp;
         gm_core::fixture::FixtureWorld {
             base: world,
             solids: &$app.doors.solids,
@@ -231,7 +225,6 @@ struct View {
     course: facing::Course,
     /// The other bodies of a zone on land as they come into what the zone sends and go
     /// out of it (WORLD.md 8): each as it was last drawn, and its way.
-    #[cfg(not(target_arch = "wasm32"))]
     edge: crate::land::Edge<(Body, Vec3)>,
 }
 
@@ -306,7 +299,6 @@ struct World {
     pending_map: Option<(Bsp, u64)>,
     /// A land to switch to before the next frame (a zone that runs on one took the
     /// character: WORLD.md 8), opened whole and checked against the zone's hash.
-    #[cfg(not(target_arch = "wasm32"))]
     pending_land: Option<crate::land::Land>,
     faces_total: usize,
     /// The hash of the map that is loaded: what a zone's `Welcome` is compared with.
@@ -511,7 +503,6 @@ struct App {
     /// The land that stands in the map's place (`--land DIR`, WORLD.md 8): the world a
     /// body walks on and the renderer draws. `bsp` is then a map of nothing that holds
     /// the land's places.
-    #[cfg(not(target_arch = "wasm32"))]
     land: Option<crate::land::Land>,
     /// The map's forges (ITEMS.md 6.6), shrines and campfires (SKILLS.md 5), read from the
     /// map whenever it changes.
