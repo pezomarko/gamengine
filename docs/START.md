@@ -199,20 +199,30 @@ CLIENT.md 4.8 the card).**
   choice of weapon.
 
 **The act is a moment (2026-12-25, RITE-2; PLAY-B's B-32: "everything points to this altar from
-the title on, and then it is a button").** Between "Bind this build" and the banner the game
-holds still for three seconds, from the hub's `Bound` on: the windows and the HUD go, two bars
-come, the eye stands beside the altar and draws in, he turns to the altar and kneels (the sitting
-down of SKILLS.md 2, so the squad beside him kneels as it does whenever he sits), the altar's
-fires rise in the colour of his first element, sparks go over from the stone to his hands, and
-the Signature is named, large and alone. Then he stands and the banner says the rest. Every
-client shows its own player's; to others he kneels. It is told and not decided: the build is
-bound before the first of it. **A blow, a death or Escape ends it at once** and the banner comes
-then, so nobody dies in it (the Warden may stand again behind one, section 5); no other key does
-anything meanwhile, so that no key held from before ends it unseen. Where the word came late
-(`RiteLate`) and he has gone from the altar or fights, there is no act and the banner comes
-alone. `crates/gm-client/src/act.rs`; CLIENT.md 4.8, LOOK.md 13.14. *Rejected:* a scene played
-by the zone (a body that cannot act for three seconds by a rule is one that can be killed in
-them); a card with the name on it (one more card is what was wrong with it).
+the title on, and then it is a button"), and since 2026-12-26 a scene the zone plays** (the row
+`rite` of the scenes' table, docs/SCENES.md; the owner, 2026-12-25: "Same at the altar"). Between
+"Bind this build" and the banner the game holds still for three seconds, from the hub's answer
+on: the windows and the HUD go, two bars come, the eye stands beside the altar and draws in, he
+is put 112 units before the altar's stone, off its step, turned to it, and kneels, the altar's
+fires rise in the colour of his first element, the Essence goes over from the stone to his hands
+in 22 threads of light, and the Signature is named, large and alone. Then he stands and the
+banner says the rest. **Whoever of his party stands within 256 units of the stone is a witness**:
+put in ranks beside him, standing, turned to the stone, shown the same scene (his colour, his
+Signature's name); the companions the Dungeon lends stand among them (they sat down with him
+until then, by accident). Nobody else is moved or told anything; to an onlooker he kneels and the
+witnesses stand. It is told and not decided: the build is bound before the first of it, and the
+scene gives nothing and takes nothing. **Nobody in it can be hurt, and a blow that would have
+landed on one of them ends it at once** (docs/SCENES.md 3.3, 3.5: the Warden may stand again
+behind one, section 5); so does a fight that comes into the room. A watcher may look away
+(`Space` or `Esc`, from 0.6 s): his eye and his HUD are his, and the banner comes then; his body
+keeps its place until the scene is over. Where the scene cannot be played (the word came late,
+`RiteLate`, and he has gone from the altar; somebody of the cast fights; another scene holds
+him) there is none and the banner comes alone. `crates/gm-server/src/zone/rite.rs`
+(`rite_scene`), `crates/gm-client/src/app/moments/altar.rs`; CLIENT.md 4.8 and 4.11, LOOK.md
+13.14. *Rejected:* a card with the name on it (one more card is what was wrong with it). *Until
+2026-12-26* the client played it alone (`act.rs`, main a45ea720): a zone's scene was rejected
+then because a body that cannot act for three seconds could be killed in them, which a held
+body cannot be.
 
 **What another weapon would wake is on the card (2026-12-25, B-33).** One chooses among the kinds
 of weapon carried, and most carry one: the card says so ("Your Essence wakes in the weapon you
@@ -786,14 +796,19 @@ arriving (somebody was struck in his first).
     key lies in the Gate's chest."), the wash ("Wash the venom off at the shrine first.", to one
     who won the Antechamber and carries its venom: his party is not held by him), the fight (2 s
     after the last BLOW he gave or took, `Player::struck_at`: a venom's pulse is none; and no
-    engaged ledger). The press opens it by its kind's own motion (a lid 1.0 s, the leaves 1.2 s);
-    where the kind names a scene of the pack the scene does it (docs/SCENES.md), and what is given
-    never waits for one.
+    engaged ledger). The press starts the scene the kind names for the state it is in (`chest`,
+    `chest_warden`, `door` of `scenes.toml`, docs/SCENES.md; shown are the key's name and model, or
+    the place beyond the door): the fixture changes at the scene's `state` beat and a chest gives
+    at its `gift`, each once whatever ends the scene, and one that nobody watches (bots) is over
+    the next tick. A kind without a scene opens by its own motion (a lid 1.0 s, the leaves 1.2 s).
+    Who is in a scene presses nothing.
   - **What a chest pays** is what its room paid before and nothing more (ECONOMY.md 12.1): the
     Warden's drop, worked out at his fall as it always was and held by his chest, by character,
     until it is opened; or until somebody it owes leaves (a travel waits for the hub's answer, 8 s
     at most; a dropped line and a stopping zone report first), when all of it goes out and the
-    others are told why. The hub pays who is in the zone, on his way out of it or was in it last.
+    others are told why. The wash a character still owes when his line drops is kept for the
+    body he comes back in (the shrine takes it without the venom, which went with the old body),
+    until the dungeon is made new. The hub pays who is in the zone, on his way out of it or was in it last.
     **A fight that does not count for him pays him nothing**: the drop is shared among those whose
     turn the Warden's stage is. The Hall's spoils stay on its pass.
   - **Nothing stands up while raiders are inside**: the dungeon's creatures have no return of their
@@ -830,6 +845,11 @@ arriving (somebody was struck in his first).
     12 s, the venomers stand on a gallery, and beside somebody quick it is over before a newcomer
     has landed a blow. Two newcomers together fare worse than on main's measure (87 against 94 of
     96: the Gate, the Hall and the Antechamber three each); not taken apart yet.
+  - **Ways** (the squad's, the creatures', the bots'): flooded over the map and what is solid of
+    the fixtures whatever their state, 12 units wider (`Fixtures::solids_ways`): a way that
+    brushes a chest or a post of the Warden's door put a body against its corner for good. A shut
+    door is not in it: a way through one ends at its wall. Minds steer against the walls their
+    bodies meet (the bots build them from what the zone told them).
   - Rejected: calling a room back once for who missed it (the owner's "no standing up"); a pass
     written early that counts later; the books' order relaxed inside a raid; a door before the Gate
     (no guard, so no chest and no key to teach with); the Gate's portcullis as a door (it stands

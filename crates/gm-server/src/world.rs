@@ -54,6 +54,9 @@ pub struct ZoneWorld {
     pub racks: Vec<Rack>,
     /// The `gm_altar`s (START.md 3.2): where the rite is performed.
     pub altars: Vec<Vec3>,
+    /// The altars of stone (the map's `altar*` props): what the rite's scene is played
+    /// before (`gm_core::scene::stone_at`).
+    pub stones: Vec<Vec3>,
     /// The `gm_spawn`s keyed `first` (START.md 4): where a character that has never
     /// landed a blow arrives when it has no place of its own here.
     pub first_spawns: Vec<Spawn>,
@@ -149,6 +152,11 @@ impl ZoneWorld {
             fixtures: gm_bsp::fixture_posts_in(places),
             racks: racks_of(places),
             altars: gm_bsp::points_in(places, "gm_altar"),
+            stones: gm_bsp::scenery::props_in(places)
+                .into_iter()
+                .filter(|p| p.model.starts_with("altar"))
+                .map(|p| p.origin)
+                .collect(),
             first_spawns,
             stall_grids: gm_bsp::stall_grids_in(places),
             creature_posts: gm_bsp::creature_posts_in(places),

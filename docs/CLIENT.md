@@ -1099,7 +1099,7 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 | `TrialResult`, not passed, of a stage not passed before | the result card: why, what to do, when it can be fought again |
 | `TrialResult` of a role's trial (COMPANIONS.md 11) | a toast, to the bound only: a newcomer who felled the Warden is not told of four tests nobody spoke of |
 | `Death` | the death card; in a zone the journey has no stage in (the arena), where one is back in the fight in three seconds, a toast |
-| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then the act (`Bound`, below), and at its end `Bound` and `Unlocked` as one banner. A card that is not `ready` is a toast that names what is missing (`gm_words::order::rite_waits`), one with nothing left to do a toast too |
+| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then the rite's scene (`Scene`, 4.11; below), and at its gift `Bound` and `Unlocked` as one banner. A card that is not `ready` is a toast that names what is missing (`gm_words::order::rite_waits`), one with nothing left to do a toast too |
 | `RiteLate` | the card goes and a toast says that the answer is still to come: "Not yet" could not keep its promise any more. `Bound` raises its banner whenever it comes |
 
 - **A card takes the pointer and the keys**, stands alone over a darker world (windows and
@@ -1164,20 +1164,21 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   says nothing of a weapon it would stay in. Until then his signature's cell names the altar,
   not the Rite he has performed.
 
-- **The act** (`act.rs`, `app/moments/act.rs`; 2026-12-25, START.md 3.2, LOOK.md 13.14): three
-  seconds in which no HUD, window, lane or card is drawn and no key or click reaches the game.
-  The frames sent meanwhile hold the way to the altar and the two presses that sit him down and
-  stand him up, and nothing else; the mouse turns nothing. Escape, a blow on the own body and its
-  death end it at once. Results and news wait for its end (`Now::Busy`); the unlock's banner and
-  the lit cell are told as it ends. There is none when he is no longer at the altar as the word
-  comes, is in a fight or has a window open. On the record the screen is `act`, and the name is
-  its one line.
+- **The rite's scene** (2026-12-26; START.md 3.2, LOOK.md 13.14, 4.11 here): the zone plays the
+  row `rite` and says so (`Scene`) before `Bound`. What `Bound` and the `Unlocked` after it have
+  to tell, the unlock's banner and the lit cell, **waits in the scene that is watched and is
+  told at its `gift`** (the row's last moment), or as soon as it is watched no more: he looked
+  away, a blow ended it, the zone was left (`after_the_scene`, `app/moments/scene.rs`). With no
+  scene watched as `Bound` comes (the zone showed none: the word came late and he had gone from
+  the altar, somebody fought), they are told at once. Results and news wait as for any scene
+  (`Now::Busy`). On the record the screen is `scene`, and the name is its one line. Until
+  2026-12-26 the client played the three seconds alone (`act.rs`, the screen `act`).
 - **What other weapons wake** (`rite.others`, 2026-12-25): a small button in the form's box puts
   the table of `RiteCard::others` in the build's place, as high as it, so that nothing moves under
   the pointer; pressed again it is the build. The form's name has "Ready again after 30 s, hit or
   miss" beside it, by the pack's cooldown.
 
-On the record: the screen's name is `result`, `death`, `rite` or `act`, and the ids are
+On the record: the screen's name is `result`, `death` or `rite` (the rite's scene: `scene`), and the ids are
 `result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,
 `.tick`, `.others`, `.weapon.<template>`.
 
@@ -1350,27 +1351,32 @@ stepped clock.
   other parties' players and companions and every dead body are not drawn). The frames sent
   are neutral and carry the mark's yaw.
 - **The way out** stands in the lower bar's right end from the row's `leave_from` (0.6 s
-  from the call) on: `Esc Skip` on a keyboard, a button `Skip` under a finger. `Esc`
-  or `Space` leaves; in a browser a lost pointer lock is `Esc` already (4.5), so it leaves and opens
+  from the call) on: the cap `Space` and "Look away" on a keyboard, a button "Look away"
+  under a finger. `Space` or `Esc` leaves (the hint teaches the key that does one thing
+  everywhere: in a browser's tab `Esc` also drops the pointer lock); in a browser a lost pointer lock is `Esc` already (4.5), so it leaves and opens
   no menu; under a finger the menu's button (a phone's `Esc`) IS that button for as long as
   one watches, and the sticks and the other buttons are away. A press before `leave_from`
   does nothing: the finger that pressed `E` does not throw the scene away. Leaving is the
   client's at once (the eye from behind the body as the scene has turned it, the HUD and
   the windows back) and is told to the zone (`FromClient::SceneLeave`); the body keeps its
-  mark, the frames stay neutral, and a line says why he does not walk ("The others are
-  still watching.") until the zone's `SceneEnd`.
+  mark, the frames stay neutral, and a line says why he does not walk ("Your party is
+  still watching.") until the zone's `SceneEnd`. What waited for the scene's gift (the
+  rite's banner, 4.8) is told to him then.
 - **The end.** `SceneEnd { Done }` comes about a tenth of a second before the picture has
   run out (the world is shown that far behind): it frees the keys, and the picture closes
   by its own clock, into its own dark. Any other ending (`AllLeft`, `Danger`, `Cut`,
   `Empty`) ends the picture with it. A word of the end that never comes holds nobody: two
   seconds past the row's length the client lets go by itself. The style's camera starts
   anew behind the closing dark (`Rig::forget`), looking the way the body faces.
-- The screen's name for a script is `scene` (`wait screen scene`), as the rite's act is `act`.
+- **Where words stand** is the beat's (`high`, a share of the screen's height; 0.73 where
+  the row says nothing): a door's name stands over its open mouth, at 0.30.
+- The screen's name for a script is `scene` (`wait screen scene`); the way out is `#scene.leave`.
 
 Not here: a setting to skip scenes already seen (the zone plays the row's `again`); a clip
 by key over a stance (no row has one); a sound at a place (the mixer's one public call
-plays at the listener, as the rite's chime does). The words: `scene.skip_key`,
-`scene.skip_tap`, `scene.held`.
+plays at the listener, as the rite's chime does). The words: `scene.leave_key` (the
+hint's key, a `{k.NAME}` token), `scene.leave` (the word beside it and on the button: the one
+row to change for another word), `scene.held`.
 
 Rejected: a new button for fingers (`touch::Button::Skip`: the menu's button is Escape on a
 phone already, and one variant less in the action map); a fade of the words by their own

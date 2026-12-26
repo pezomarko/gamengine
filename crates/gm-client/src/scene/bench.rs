@@ -523,7 +523,7 @@ impl Reel<'_> {
                     false => crate::keys::Platform::Native,
                 };
                 let keys = (crate::keys::Style::default(), platform);
-                let (key, tap) = (gm_words::W::SceneSkipKey, gm_words::W::SceneSkipTap);
+                let (key, tap) = (gm_words::W::SceneLeaveKey, gm_words::W::SceneLeave);
                 draw::hint(&mut ui, (gm_words::w(key), gm_words::w(tap)), keys);
             }
             ui.end();
@@ -698,15 +698,11 @@ fn anchor(bsp: &Bsp, row: &SceneDef, at: Option<&str>) -> Result<(Frame, String)
             // one stands to use it), and its front is the side of that point.
             let point = bsp.points("gm_altar").first().copied();
             let point = point.ok_or("the map has no gm_altar")?;
-            let far = |p: &Vec3| (*p - point).truncate().length();
             let stones = bsp
                 .props()
                 .into_iter()
                 .filter(|p| p.model.starts_with("altar"));
-            let stone = stones
-                .map(|p| p.origin)
-                .filter(|p| far(p) <= 96.0)
-                .min_by(|a, b| far(a).total_cmp(&far(b)))
+            let stone = gm_core::scene::stone_at(point, stones.map(|p| p.origin))
                 .ok_or("no altar's stone stands at the map's gm_altar")?;
             let ground = floor(Vec3::new(point.x, point.y, point.z - 8.0));
             plain(Frame::of_post(stone, ground))

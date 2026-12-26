@@ -406,11 +406,15 @@ pub enum BeatKind {
         cue: String,
         from: Place,
     },
-    /// A sentence of the words table by key.
+    /// A sentence of the words table by key. `high`: where its line stands, as a share of
+    /// the screen's height from the top (`WORDS_HIGH` where the row says nothing: where a
+    /// Signature is named; a door's name stands over its open mouth, not across the backs
+    /// of the party before it).
     Words {
         key: String,
         style: WordStyle,
         secs: f32,
+        high: f32,
     },
     /// A dip to black and back.
     Dark {
@@ -527,6 +531,26 @@ pub struct Frame {
     pub origin: [f32; 3],
     pub yaw: f32,
     pub scale: f32,
+}
+
+/// Where a scene's words stand when its row does not say: at this share of the screen's
+/// height, under the middle of the picture (the rite's name, since the act).
+pub const WORDS_HIGH: f32 = 0.73;
+/// And the shares a row may ask for: clear of the two bars.
+pub const WORDS_HIGH_LIMITS: (f32, f32) = (0.14, 0.8);
+
+/// An altar's stone is this near the map's point of it (`gm_altar`, where one stands to use
+/// it), along the ground.
+pub const STONE_NEAR: f32 = 96.0;
+
+/// The stone of the altar whose point is `point`, among the map's stones (its `altar*`
+/// props): the nearest within `STONE_NEAR`. The zone, the bench and the maps' check ask
+/// this one function, so that the three agree on which way an altar faces.
+pub fn stone_at(point: Vec3, stones: impl Iterator<Item = Vec3>) -> Option<Vec3> {
+    let far = |at: &Vec3| (*at - point).truncate().length();
+    stones
+        .filter(|at| far(at) <= STONE_NEAR)
+        .min_by(|a, b| far(a).total_cmp(&far(b)))
 }
 
 impl Frame {

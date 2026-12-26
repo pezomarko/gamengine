@@ -33,6 +33,9 @@ pub(in crate::app) struct Watched {
     /// The black frame of the staging and the one of the end have been drawn.
     cut_in: bool,
     cut_out: bool,
+    /// What the scene gives, told when it is given (the row's `gift`, or when he watches
+    /// no more): a banner, and the hotbar's cell that lights up with it. The rite's.
+    after: Option<(Banner, Option<u8>)>,
 }
 
 impl Watched {
@@ -129,7 +132,30 @@ impl App {
             lead_view: None,
             cut_in: false,
             cut_out: false,
+            after: None,
         });
+    }
+
+    /// `banner` (and the cell that lights up with it) is told when the scene that is
+    /// watched has given: at its `gift`, or as soon as it is watched no more; now, when
+    /// none is watched (the zone showed none: the word came late, or he had left).
+    pub(super) fn after_the_scene(&mut self, banner: Banner, cell: Option<u8>) {
+        match &mut self.screens.moments.scene {
+            Some(w) if w.watching() => w.after = Some((banner, cell)),
+            _ => self.screens.notices.unlock("rite", banner),
+        }
+    }
+
+    /// What waited for the scene is told.
+    fn scene_tells(&mut self, w: &mut Watched) {
+        let Some((banner, cell)) = w.after.take() else {
+            return;
+        };
+        self.screens.notices.unlock("rite", banner);
+        // Lit as the word came, behind the scene: for its seconds from here on.
+        if let Some(cell) = cell {
+            self.hud_unlocked(cell);
+        }
     }
 
     /// `FromZone::SceneEnd`: the zone has let the bodies go. Over in its own time, the
@@ -156,9 +182,10 @@ impl App {
     /// The scene is gone from this client: the style's camera starts anew from the way
     /// the body faces, behind the dark where there was one.
     pub(in crate::app) fn scene_ends(&mut self) {
-        let Some(w) = self.screens.moments.scene.take() else {
+        let Some(mut w) = self.screens.moments.scene.take() else {
             return;
         };
+        self.scene_tells(&mut w);
         if w.watching() {
             self.scene_eye_back(&w);
         }
@@ -204,8 +231,9 @@ impl App {
         }
         // Why he does not walk yet: his body keeps its mark until the scene is over.
         self.toast("scene.held", Tone::Plain, gm_words::w(W::SceneHeld));
-        let w = self.screens.moments.scene.take().expect("the scene");
+        let mut w = self.screens.moments.scene.take().expect("the scene");
         self.scene_eye_back(&w);
+        self.scene_tells(&mut w);
         self.screens.moments.scene = Some(w);
     }
 
@@ -239,6 +267,10 @@ impl App {
         } else if w.watching() && (over || !alive) {
             w.left = true;
             self.scene_eye_back(&w);
+        }
+        // What it gives is told at its gift, and to one who watches no more.
+        if !w.watching() || w.playing.given(w.t) {
+            self.scene_tells(&mut w);
         }
         let id = w.playing.start.id;
         log::debug!("scene {id}: t {:.3}, dark {:.2}", w.t, w.now.dark);
@@ -377,7 +409,7 @@ impl App {
             return false;
         }
         draw::draw(ui, scene.now.bars, scene.now.dark, &scene.now.words);
-        let words = (w(W::SceneSkipKey), w(W::SceneSkipTap));
+        let words = (w(W::SceneLeaveKey), w(W::SceneLeave));
         scene.hint = scene.may_leave().then(|| draw::hint(ui, words, keys));
         true
     }

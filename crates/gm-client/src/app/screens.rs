@@ -447,13 +447,6 @@ impl App {
 
     /// A key the screens act on was pressed, by a person or by a script (CLIENT.md 6).
     pub(super) fn ui_key(&mut self, key: Key) {
-        // While the rite is played no key opens anything; Escape ends it.
-        if self.screens.moments.acting() {
-            if key == Key::Escape {
-                self.act_ends();
-            }
-            return;
-        }
         // While a scene is watched no key opens anything; Escape leaves the watching.
         if self.screens.moments.watching() {
             if key == Key::Escape {
@@ -1203,7 +1196,6 @@ impl App {
         match (&self.screens.front, &self.screens.menu, &self.screens.bag) {
             _ if self.screens.title.is_some() => "title",
             (Some(front), _, _) if self.screens.front_up => front.screen.name(),
-            _ if self.screens.moments.acting() => "act",
             _ if self.screens.moments.watching() => "scene",
             // A card stands alone: the windows wait under it.
             _ if self.card_up() => self.card_name().unwrap_or("game"),
@@ -1246,7 +1238,7 @@ impl App {
         returns: bool,
     ) {
         self.moments_frame();
-        if self.act_drawn(ui) || self.scene_drawn(ui) {
+        if self.scene_drawn(ui) {
             return;
         }
         // A card stands alone over the dimmed world: the chat's plate and whatever window is

@@ -138,12 +138,12 @@ pub fn check(pack: &ContentPack, models: &Path, maps: &Path) -> Result<()> {
         }
     }
     let mut placed = 0;
-    for name in pack
-        .raids
-        .iter()
-        .map(|r| r.map.clone())
-        .chain(["dungeon".to_string()])
-    {
+    // (Every map a raid names, and the dungeon whether or not one does; each once.)
+    let mut names: Vec<String> = pack.raids.iter().map(|r| r.map.clone()).collect();
+    names.push("dungeon".to_string());
+    names.sort();
+    names.dedup();
+    for name in names {
         let path = maps.join(format!("{name}.bsp"));
         if let Ok(bsp) = Bsp::load(&path) {
             placed += bsp.fixtures().len();

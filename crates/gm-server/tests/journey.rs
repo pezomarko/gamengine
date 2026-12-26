@@ -746,12 +746,29 @@ fn of_the_rite(m: FromZone) -> Option<FromZone> {
         m,
         FromZone::Rite(_)
             | FromZone::RiteLate
+            | FromZone::Scene(_)
             | FromZone::Bound { .. }
             | FromZone::Journey(_)
             | FromZone::Worn(_)
             | FromZone::Unlocked { .. }
     )
     .then_some(m)
+}
+
+/// The rite is shown by a scene, and its word comes before `Bound` (docs/SCENES.md 3.7):
+/// the row `rite`, with what is named in it. The test's player looks away at once, as a
+/// bot does, so that his body is his again a tick later for what is asked next.
+async fn the_rite_s_scene(wire: &mut Wire, named: &str) {
+    let FromZone::Scene(start) = wire.next("the rite's scene", of_the_rite).await else {
+        panic!("the rite's scene comes before `Bound`")
+    };
+    assert_eq!(wire.pack.scenes[start.row as usize].key, "rite");
+    assert_eq!(start.words, [named]);
+    // He alone, on the first mark, and it is his body that is put there.
+    assert_eq!(start.cast.len(), 1);
+    assert_eq!(start.cast[0].mark, 0);
+    let id = start.id;
+    wire.say(FromClient::SceneLeave { id }).await;
 }
 
 /// The zone asks one thing at a time of the hub for a player, and after an act (a bind
@@ -820,6 +837,7 @@ async fn the_rite_at_the_town_s_altar() {
         item: Some(sword.item),
     })
     .await;
+    the_rite_s_scene(&mut wire, "Break Armor").await;
     assert_eq!(
         wire.next("the rite's answer", of_the_rite).await,
         FromZone::Bound { form }
@@ -919,6 +937,8 @@ async fn a_bind_whose_answer_is_late_is_still_the_rite() {
             .bound()
     );
     held.commit().await.unwrap();
+    // (Late, and he stands at the altar still: it is shown all the same.)
+    the_rite_s_scene(&mut wire, "You are bound").await;
     assert_eq!(
         wire.next("the rite, late", of_the_rite).await,
         FromZone::Bound { form: None }

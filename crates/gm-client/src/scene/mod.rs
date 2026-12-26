@@ -49,6 +49,9 @@ pub(crate) struct Said {
     pub secs: f32,
     /// It stands until the scene is over: the closing dark takes it.
     pub to_the_end: bool,
+    /// Where a name stands, as a share of the screen's height (the beat's `high`); a line
+    /// stands a name's height under it.
+    pub high: f32,
 }
 
 /// A model in the air.
@@ -203,6 +206,14 @@ impl Playing {
         t >= self.row.lasts
     }
 
+    /// What the scene gives has been given: its `gift` beat's moment has come (a row
+    /// without one: its time is up).
+    pub(crate) fn given(&self, t: f32) -> bool {
+        let gift = |b: &gm_core::scene::Beat| matches!(b.kind, BeatKind::Gift);
+        let at = self.row.beats.iter().find(|b| gift(b)).map(|b| b.at);
+        t >= at.unwrap_or(self.row.lasts).min(self.row.lasts)
+    }
+
     /// The seat of a body of the cast.
     pub(crate) fn seat(&self, id: u32) -> Option<&Seat> {
         self.start.cast.iter().find(|s| s.id == id)
@@ -287,7 +298,10 @@ impl Playing {
     fn words(&self, t: f32) -> Vec<Said> {
         let mut out = Vec::new();
         for (n, beat) in self.row.beats.iter().enumerate() {
-            let BeatKind::Words { style, secs, .. } = &beat.kind else {
+            let BeatKind::Words {
+                style, secs, high, ..
+            } = &beat.kind
+            else {
                 continue;
             };
             let since = t - beat.at;
@@ -301,6 +315,7 @@ impl Playing {
                 since,
                 secs: *secs,
                 to_the_end: beat.at + secs >= self.row.lasts - self.row.closes,
+                high: *high,
             });
         }
         out
