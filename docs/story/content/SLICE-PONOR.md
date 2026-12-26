@@ -1449,7 +1449,7 @@ townspeople that are built.
 | Vida | `vida` | Well | 3. Pomer: the two clergies |
 | Budislav | `budislav` | Lapcani Hall | 2. Pomer: the twelve kindreds |
 | Gaudencije | `gaudencije` | Bishop's Church | 3. Pomer: the two clergies |
-| King Petar | `king` | King's Hall | 1. Pomer: the king and the court |
+| King Marko | `king` | King's Hall | 1. Pomer: the king and the court |
 
 Prvoslav and Budislav are PEOPLE.md 2's, Vida and Gaudencije are PEOPLE.md 3's, and the king
 is PEOPLE.md 1's: four of the five stand in Pomer. The king's row is here because GV-C1 is
@@ -1628,7 +1628,7 @@ role = "gaudencije"
 
 [[creature]]
 key = "king"
-name = "King Petar"
+name = "King Marko"
 model = "weaponsmith"
 holds = ""
 frame = "striker"
@@ -1720,9 +1720,9 @@ hello = "The law of the king in the north says there are no witches. I would lik
 prompt = "Talk to Gaudencije"
 
 [person.king]
-name = "King Petar"
+name = "King Marko"
 a = "the king"
-line = "The king. He wants every stone speaking before spring, and no pity."
+line = "The king, a smith's son the people chose. He wants every stone speaking before spring."
 hello = "I was chosen. Nobody is born to this, whatever the bishop says."
 prompt = "Talk to the king"
 ```

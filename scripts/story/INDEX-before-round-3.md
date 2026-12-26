@@ -512,7 +512,7 @@ chiselled off, and the cast of it has run.
    is his, and unrung since 1089. Everyone in PEOPLE.md says the people killed him, and
    says so without shame. His daughter, his cupbearer, his chamberlain and his widows are
    people, and so is the foreign king's envoy.
-2. **The king is Petar Svacic,** 1093 to 1097. The other spelling appears once, as a
+2. **The last king is Petar Svacic,** 1093 to 1097. The other spelling appears once, as a
    spelling the books have (PEOPLE.md).
 3. **God the Creator made everything.** No creature's lore says that it made itself or is
    older than the Making. Where the elder peoples speak of their age they speak of coming

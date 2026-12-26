@@ -24,10 +24,12 @@ themselves.
 | Materials | none new | nothing |
 | Posts | 51 bodies at 4 posts | the map |
 
-**Waits for** is as SLICE-QUEENS-VALE.md 1 has it. This is act IV. The King's Road opens on
-the calendar, for everyone sworn, whatever they have proved, and what happens at its end
-happens once on a server. Nothing on this sheet changes how it ends. GV-C1, the descent for
-the crown, is on SLICE-PONOR.md, where it is done.
+**Waits for** is as SLICE-QUEENS-VALE.md 1 has it. This is act IV. Since 2026-12-26 the day at
+Gvozd is behind the book (`../CAMPAIGN.md` 6): it was the spring of 1097, King Petar's, and it
+is walked as the dream at the King's Grave (GV-R7). The crown (GV-C2) and the road north
+(GV-R1) are the present, King Marko's. The rows stand as they were written for the day, and
+their order is still to be re-cut. Nothing on this sheet changes how the day ended. GV-C1,
+the descent for the crown, is on SLICE-PONOR.md, where it is done.
 
 ## 2. The walk
 
@@ -35,7 +37,7 @@ What a character does, start to end. Every step is a quest of section 8.
 
 1. **The crown.** It has been brought up from the Pit. Carry it to the traitor's daughter,
    the one living person who saw it on his head. She names it. Then carry it to the king,
-   who will wear it once (GV-C2).
+   who sends it north unworn (GV-C2).
 2. **The road north.** Ride to where the road meets the river. The foreign king's host is on
    the far bank. A herald rides over with terms. Carry them to the king as they were given
    (GV-R1).
@@ -51,11 +53,11 @@ What a character does, start to end. Every step is a quest of section 8.
    (GV-R4). A Soldier keeps his shield over the man on his left (PM-B18). A Whelp ties the
    standard to his own spear (PM-B30). At the third charge the king falls.
 6. **What is kept.** In the rout, one thing can be carried off: the king's body, his banner,
-   a wounded man, or the crown (GV-R5). A Thief reaches the king's ring before the strippers
+   a wounded man, or his last word (GV-R5). A Thief reaches the king's ring before the strippers
    do (PM-B32).
 7. **After.** The heads of the twelve kindreds hear every sworn person once (GV-R6). A Brute
    carries the gravestone up, with whoever will take a corner (PM-B22). Those who sleep at
-   the King's Grave dream the day, and those who came late can walk it there (GV-R7).
+   the King's Grave dream the day: steps 3 to 6 are walked there (GV-R7).
 
 ## 3. Places
 
@@ -246,12 +248,13 @@ townspeople that are built.
 | Vila of Gvozd | `vila_of_gvozd` | Wood of Gvozd | QUESTS.md, PM-B24 |
 
 From earlier sheets, giving quests here: `branigoj` (SLICE-POMER.md 7), `hranimir`
-(SLICE-SALTMARSH.md 7), `king` (SLICE-PONOR.md 7), `klaudija` (SLICE-POMER.md 7), `kosmat`
-(SLICE-QUARRY-HILLS.md 7), `mratin` (SLICE-POMER.md 7), `trpislav` (SLICE-QUEENS-VALE.md 7).
+(SLICE-SALTMARSH.md 7), `klaudija` (SLICE-POMER.md 7), `kosmat` (SLICE-QUARRY-HILLS.md 7),
+`mratin` (SLICE-POMER.md 7), `trpislav` (SLICE-QUEENS-VALE.md 7).
 
 Everybody else here has a row already. The king, the ban, Mratin, Klaudija, Trpislav and
 Hranimir are Pomer's, and on this day they stand where the quest says: at the Watch, on the
-road, on the slope. Kosmat stays in Klesari. The lady of the wood is in no section of
+road, on the slope. The king of that day is Petar, who has no row: in the dream his quests
+begin by themselves. Kosmat stays in Klesari. The lady of the wood is in no section of
 PEOPLE.md: her first line is PM-B24's.
 
 ```toml
@@ -300,13 +303,13 @@ an opening in another land is named with its land.
 | PM-B18 Soldier: the third charge | `hranimir` | PM-B17 (The Saltmarsh), GV-R3 | GV-R5 |
 | PM-B22 Brute: the king's stone | `kosmat` | PM-B21 (The Unsworn Shore), GV-R6 | GV-R7 |
 | PM-B24 Huntress: the way down | `vila_of_gvozd` | PM-B23 (Perun's Brow), GV-R3 | GV-R4 |
-| PM-B30 Whelp: the standard | `king` | PM-B29 (Perun's Brow), GV-R3 | GV-R5 |
+| PM-B30 Whelp: the standard | nobody | PM-B29 (Perun's Brow), GV-R3 | GV-R5 |
 | PM-B32 Thief: for nothing | `trpislav` | PM-B31 (The Unsworn Shore), GV-R4 | GV-R6 |
 | GV-C2 Whose crown | `klaudija` | GV-C1 | GV-R1 |
 | GV-R1 The road north | `mratin` | the calendar | GV-R2 |
 | GV-R2 The muster | `branigoj` | the calendar: on that day the Watch and the road are open to everyone sworn | GV-R3 |
-| GV-R3 A mile in the fog | `king` | GV-R2 | GV-R4 |
-| GV-R4 The mountain | `king` | GV-R3 | GV-R5 |
+| GV-R3 A mile in the fog | nobody | GV-R2 | GV-R4 |
+| GV-R4 The mountain | nobody | GV-R3 | GV-R5 |
 | GV-R5 What is kept | nobody | GV-R4 | GV-R6 |
 | GV-R6 Twelve in the hall | `branigoj` | GV-R5 | GV-R7 |
 | GV-R7 The King's Grave | `trpislav` | after the battle; open to those who came late | none |
@@ -314,6 +317,7 @@ an opening in another land is named with its land.
 Five are the last steps of five bodies: a Soldier's, a Brute's, a Huntress's, a Whelp's and a
 Thief's (GRAPH.md 3). The Elder's last, PM-B28, is done in Pomer before the muster and is on
 SLICE-POMER.md. Nobody gives GV-R5: it begins for everyone on the slope when the king falls.
+Nobody gives GV-R3, GV-R4 or PM-B30 either: they are the dead king's, in the dream.
 
 ### 8.2 The rows
 
@@ -352,7 +356,7 @@ reward = { coin = 0 }
 
 [[quest]]
 key = "pm_b30"
-giver = "king"
+giver = ""                # nobody gives it: it begins by itself (section 10)
 place = "the_slope"
 kinds = ["hold"]
 needs = [["pm_b29"], ["gv_r3"]]
@@ -399,7 +403,7 @@ reward = { coin = 0 }
 
 [[quest]]
 key = "gv_r3"
-giver = "king"
+giver = ""                # nobody gives it: it begins by itself (section 10)
 place = "kings_road"
 kinds = ["promise"]
 needs = [["gv_r2"]]
@@ -408,7 +412,7 @@ reward = { coin = 0 }
 
 [[quest]]
 key = "gv_r4"
-giver = "king"
+giver = ""                # nobody gives it: it begins by itself (section 10)
 place = "the_slope"
 kinds = ["hold", "carry"]
 needs = [["gv_r3"]]
@@ -483,7 +487,7 @@ said_done = "On the table, and nobody paid you. I shall remember who brought it.
 name = "Whose crown"
 do = "Carry the crown to the traitor's daughter, then to the king"
 said = "That is it. I held the cushion. It is lighter than it looked on him."
-said_done = "I will wear it once. Where they can all see what it bought, and what it did not."
+said_done = "I will not wear it. Send it north. Let them all see what it bought, and what it did not."
 
 [quest.gv_r1]
 name = "The road north"
@@ -519,7 +523,7 @@ said_done = "You carried that? Then somebody did. Good. Sit. You are bleeding."
 name = "Twelve in the hall"
 do = "Speak once before the council of the twelve kindreds"
 said = "A ban holds the land when the king is away. He is away. Say what you carried."
-said_done = "Heard, and written. Twelve of us will take it north. On terms. On our terms."
+said_done = "Heard, and written. Now come out to the field. The people will say the rest."
 
 [quest.gv_r7]
 name = "The King's Grave"
@@ -553,8 +557,8 @@ From earlier sheets, needed here too.
 | A deed on the books | SLICE-QUEENS-VALE.md 10 | everything here |
 | People who talk | SLICE-QUEENS-VALE.md 10 | everything here |
 | A choice kept | SLICE-QUEENS-VALE.md 10 | where to stand (GV-R2); the small thing refused, or not (GV-R3); what is carried off (GV-R5); the ring sold or laid on the table (PM-B32); the lady's question (PM-B24) |
-| A thing carried | SLICE-QUEENS-VALE.md 10 | the crown (GV-C2, GV-R5); the banner; the standard on a spear (PM-B30); the ring (PM-B32) |
-| A word carried | SLICE-POMER.md 10 | the herald's terms, as they were given (GV-R1) |
+| A thing carried | SLICE-QUEENS-VALE.md 10 | the crown (GV-C2); the banner; the standard on a spear (PM-B30); the ring (PM-B32) |
+| A word carried | SLICE-POMER.md 10 | the herald's terms, as they were given (GV-R1); the king's last word (GV-R5) |
 | A day of the year | SLICE-POMER.md 10 | the road's day |
 | Fog | SLICE-FIVE-CHURCHES.md 10 | the last mile (GV-R3) |
 | Heard by all | SLICE-FIVE-CHURCHES.md 10 | the king's refusal on the road |
@@ -612,4 +616,4 @@ The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 
 Nothing. The four content files and the graph stand as they were.
 
-The next book begins at GV-R6: the terms the twelve take north.
+The present begins where GV-R6 ends: the people have chosen.

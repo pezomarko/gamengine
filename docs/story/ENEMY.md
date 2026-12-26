@@ -112,14 +112,17 @@ And on the orcs:
   the Glagolites keep their days. The first covenant was sworn on Saint Peter, never to
   carry war into a foreign land, and it stands. The war over the sea that Zvonimir called
   the people to, against that covenant, was the pope's.
-- **The bishop stays in Pomer.** The king cannot put him out: the foreign king's envoy is
-  a bishop too, and waits in the same city. The bishop's church is the one house in Pomer
-  the Templars did not touch. Nobody sworn fights him in the street, and nothing done for
-  him is standing (REALM.md 8).
-- **The fourth sack was this winter.** The game's present opens in its ashes (STORY.md 6):
-  burnt roofs, empty houses, widows, and children missing from every hall. The host went
-  on toward the Holy Land. One column of it lost the road, and is still in the fog at the
-  Five Churches (`content/QUESTS.md`, FC-W3).
+- **The bishop stays in Pomer.** The king cannot put him out: the foreign king's envoy is a
+  bishop too, and waits in the same city. The bishop's church is the one house in Pomer the
+  Templars never touched, all four times. Nobody sworn fights him in the street, and
+  nothing done for him is standing (REALM.md 8).
+- **The fourth sack was in 1052,** ten years before the king was born (REALM.md 3). Pomer
+  has not been whole since: quarters that were never built again, a wall mended in four
+  kinds of stone, and in every hall the names of the children who were taken. Templars
+  stayed in the land after it, with dragons, and the king fought them at nineteen. More
+  came through in the winter of 1096, bound for the Holy Sepulchre. They did not reach
+  Pomer. One column of them lost the road, and is still in the fog at the Five Churches
+  (`content/QUESTS.md`, FC-W3).
 - **The first three** are in the songs. They are not dated yet (section 7).
 - **The children.** Nobody in Pomer knows where they were taken.
 - **The Templars' house.** The traitor gave the pope a house in the land for his legates.
@@ -127,12 +130,12 @@ And on the orcs:
   to say.
 - **The cross-bearers.** It is the people's word for the Templars (*križari*), and the
   content used it before this chapter. It stays as that: what a farmer calls them.
-- **The foreign king** waited until the Templars had gone through, and crosses the river
-  into a country sacked four times. He and his people are still people (HOSTS.md 17). His
+- **The foreign king** crossed the river in the spring of 1097, into a country sacked four
+  times, and won at Gvozd. He and his people are still people (HOSTS.md 17). His
   crown came from the same hand as the traitor's. Whether he knows what holds that hand is
   not said.
-- **Gvozd.** History's end stands (CAMPAIGN.md 6). The king rides with what four sacks
-  left him.
+- **Gvozd.** History's end stands (CAMPAIGN.md 6). The last king rode with what four sacks
+  had left him, and lost. The people's king has the same host, and the spring to come.
 - **One knowledge, two uses.** What the first age knew is not dark in itself. The Giants
   lifted and men measured by it (FLOOD.md 2), and the blocks no engine could set are its
   work. The vile turned it, and the First Fallen has all of it now: dark magic and blood
@@ -167,8 +170,8 @@ And on the orcs:
 
 ## 4. How the world tells it
 
-Everyone in Pomer saw the fourth sack, and says so plainly. The words are in
-`content/PEOPLE.md`, "What everyone says".
+Everyone in Pomer over fifty saw the fourth sack, and everyone younger grew up in what it
+left. They say so plainly. The words are in `content/PEOPLE.md`, "What everyone says".
 
 The people say "the pope" as they say "the foreign king": a man far off, to whom nothing is
 owed. That somebody holds him is said in a lower voice. The Glagolites call that one
@@ -212,8 +215,12 @@ STORY.md 3, law 1, wants it sorted.
   magic only. The seven give the six elements that every sworn character uses: if the
   seven were the enemy's, so would the Soldier's own spell be.
 - **The cross-bearers as nobody's friend and nobody's enemy.** CAMPAIGN.md 6 had the army
-  of 1096 so, and the content gave it a lost knight and a choice. It is the Templars' fourth
-  passage now, and they are sworn enemies. The knight and the choice stay.
+  of 1096 so, and the content gave it a lost knight and a choice. They are Templars, and
+  sworn enemies. The knight and the choice stay.
+- **The fourth sack as the winter of 1096.** The director's first placing, for a day.
+  Josip's note on the king puts the last pillaging ten years before his birth, which the
+  years of REALM.md 3 make 1052. The army of 1096 is more Templars on the same road, and
+  it did not reach Pomer.
 - **Fighting the pope, or the First Fallen, in book one.** The pope is in Rome, beyond the
   sea-lane west. The other is unknown, by Josip's word, and a thing that is fought is
   known.
@@ -238,13 +245,17 @@ Nothing waits for these.
   righteousness the blessing asks for.
 - **The orcs.** Who freed them and when, and whether the people can ever make peace with
   them again.
+- **The king's campaign abroad,** and how the spring to come ends (STORY.md 11).
 
 ## 8. What the content still owes
 
 - **Creatures.** The pope's host has its ranks (HOSTS.md, "The pope's host") and no
   entry in `content/BESTIARY.md` yet: no Templar is posted anywhere, and none has a fight.
   Nor has a bound dragon or an orc in chains.
-- **Quests.** Pomer's quests were written before the fourth sack. None is about it yet.
+- **Quests.** Pomer's quests were written before the sacks were canon. None is about them
+  yet.
+- **Act IV.** The content tells the last king's ride as the present. It is the dream at
+  the King's Grave now (CAMPAIGN.md 6), and is to be re-cut as one.
 - **The Templars' house** is not placed.
 - **The old knowledge.** No artifact, place of the Giants or monk gives a piece of it yet,
   and nothing counts game time or righteousness.
