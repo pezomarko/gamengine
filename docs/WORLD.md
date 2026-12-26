@@ -250,7 +250,7 @@ the rows it names are not as it found them.
 
 | Piece | Origin (land u) | Inner bounds (local u) | Brushes | Tiles | Compile | `.bsp` + `.lit` (bytes) | Nav nodes |
 |---|---|---|---|---|---|---|---|
-| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 142 | 11 | 18 s | 279,832 + 283,064 | 8,070 |
+| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 160 | 11 | 18 s | 282,248 + 281,564 | 8,070 |
 | `cloister` | 96,000, 115,712, 9,440 | x -1,024..1,024, y -1,024..1,024, z -128..448 | 58 | 11 | 16 s | 208,620 + 228,296 | 6,411 |
 | `smithy` | 75,904, 74,752, 6,480 | x 0..256, y 0..384, z -128..256 | 11 | 10 | 0.6 s | 28,808 + 13,076 | 194 |
 
@@ -2362,6 +2362,27 @@ that every zone's inputs share.
   5. **Arrival at the North Gate** faces a tower's wall a metre off (the land's spawns):
      for the land's designer.
 
+- 2026-12-26, package G4, the church's light (team World, designer of the buildings). A
+  tester found the church darker than the dungeon's Hall, its altar not to be made out from
+  the west door, no window in the apse and the candle flames beside the candles. Now, in
+  its table and the generator as it is: a window in each of the apse's facets 2 to 7 (192
+  to 352 over the floor, 2 m wide inside and 1.5 m outside; each facet's row kept whole
+  under its window, so the mends find their corners); the four candle flames and lights
+  at the altar cloth's wicks (its recipe's candles: x 2,534.4 and 2,553.6, y ±10.6, 65.7
+  and 67.4 up), where the table stood them 17 units beside them; twelve wall lanterns, each
+  with its `gm_flame` of 0.5 and its light in the lamp, as the town's burn (light 200 on
+  three pillars of each arcade, 220 on the crossing's east piers and the choir's walls, 240
+  on the apse's two plain facets beside the altar). Mean brightness (Rec. 709 luma of the
+  whole 1920x1080 frame, First Person, headless) from the west door, the crossing and the
+  altar: 45.5, 32.1, 30.2 before; 54.7, 42.8, 63.7 after; the dungeon's Hall 35.6 (its four
+  ways from its start). The map grows by 916 bytes; its lightmap holds 90,991 luxels.
+  Rejected: brighter candles alone (four lights at the altar do not reach a nave of 44 m);
+  taller clerestory windows (their sills stand on the aisles' roofs and their heads 32
+  units under the eaves); a floor candle stand (a new model, when the pack's free slots
+  go to the valley's buildings first). Open: the client draws a flame's seven glints no
+  smaller than 5 to 8 units across (their floor, reached under a size of about 1) and its
+  embers rising 24 units, so a candle's flame stays larger than a candle's (the client's).
+
 ## 14. The land on disk
 
 **As built (2026-12-24, `gm_land::land` and `gm_land::file`, package WL2).** A land is a
@@ -2924,7 +2945,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 |---|---|---|
 | `params.toml` | every constant, seed and rule of W10 and W13 (`[barrier]`, `[trees]`) | `d24dc35d…e6247c24` |
 | `boxes.csv` | every solid of the valley, 1,170 rows, the first build's states | `f587fc08…8aa8a5f4` |
-| `church.csv`, `cloister.csv`, `smithy.csv` | the three pieces (their maps are `map gen-piece`'s, #252) | `480845c2…7cbdc489`, `f8f5ad88…dad62d9c`, `502fadc0…6995cc8e` |
+| `church.csv`, `cloister.csv`, `smithy.csv` | the three pieces (their maps are `map gen-piece`'s, #252) | `6b59b766…16861a79`, `f8f5ad88…dad62d9c`, `502fadc0…6995cc8e` |
 | `entities.map.txt` | the places, 375 | `bcc58363…d36da7cc` |
 | `palette.csv` | the colours the valley wears, 11 new | `d4cf3ace…431c4860` |
 | `check-heights.csv`, `fixed-points.csv` | 1,193 heights and 27 points of the reference, for the tests | `218e0762…a7139dd4`, `395d5103…db717833` |
@@ -3147,7 +3168,8 @@ bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,6
 bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
 trees and their trunks are most of them. With the dressing's placed things (2026-12-26):
 41,005 solids (3,866 drawn as themselves), 47,658 instances, 494 places, 7,258,025 bytes, the
-pin 0x49d0d55d431a1c7e.
+pin 0x49d0d55d431a1c7e. With the church's light (2026-12-26): 7,258,940 bytes, the pin
+0xc20dfe6dac7c16aa.
 
 **Where the land differs from the tables** (each by the land as built): the six barriers the
 rule raises (above); the 96 weirs' sills (not in the table); the two spawns moved out of

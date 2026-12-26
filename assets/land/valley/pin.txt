@@ -1,10 +1,10 @@
 # The land as `gm-tools land build` writes it from its inputs (docs/WORLD.md 15): the
 # land's hash, then each file's length and FNV-1a 64. Written by `land build --pin`;
 # `land build --check` and the generator's test rebuild it and compare.
-land 0x49d0d55d431a1c7e
-land.gmlm 84276 0x49d0d55d431a1c7e
-pieces/church.bsp 279832 0xa4e1739343426792
-pieces/church.lit 283064 0x459d4f86070cc7c1
+land 0xc20dfe6dac7c16aa
+land.gmlm 84275 0xc20dfe6dac7c16aa
+pieces/church.bsp 282248 0xefdc2b8a2a7e6075
+pieces/church.lit 281564 0x0084726ab3a137fc
 pieces/cloister.bsp 208620 0x57de1179406f91fd
 pieces/cloister.lit 228296 0xa6b3c0ae4ed3ebdb
 pieces/north_gate.bsp 100744 0xbb613721e9e25377
