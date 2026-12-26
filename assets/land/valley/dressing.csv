@@ -1,0 +1,72 @@
+place,thing,model,x_u,y_u,z_u,yaw_deg,scale,stands_on,replaces,light,note
+the abbey path,shrine,shrine,89280,95424,7644,0,1,ground,shrine (the abbey path): pillar at 89280 95424; shrine (the abbey path): roof at 89280 95424; the shrine_bowl at 89298 95424,gm_flame 0.5 and light 60 at 89288 95420 7690 (the candle's wick; the land's are 10 over the bowl),"the niche to the way, as the bowl faced"
+the bridge,shrine,shrine,96320,85280,6677,97.4,1,ground,shrine (the bridge): pillar at 96320 85280; shrine (the bridge): roof at 96320 85280; the shrine_bowl at 96318 85297,gm_flame 0.5 and light 60 at 96323 85288 6723 (the candle's wick; the land's are 10 over the bowl),"the niche to the way, as the bowl faced"
+the Upper Farm's gate,shrine,shrine,120896,87104,7915,212.4,1,ground,shrine (the Upper Farm's gate): pillar at 120896 87104; shrine (the Upper Farm's gate): roof at 120896 87104; the shrine_bowl at 120881 87095,gm_flame 0.5 and light 60 at 120887 87103 7961 (the candle's wick; the land's are 10 over the bowl),"the niche to the way, as the bowl faced"
+Ridge Wood's edge,shrine,shrine,69758,67606,6794,271.2,1,ground,shrine (Ridge Wood's edge): pillar at 69758 67606; shrine (Ridge Wood's edge): roof at 69758 67606; the shrine_bowl at 69759 67589,gm_flame 0.5 and light 60 at 69754 67598 6840 (the candle's wick; the land's are 10 over the bowl),"the niche to the way, as the bowl faced"
+the camp in Orchard Wood,the fire's pot,camp_tripod,126592,80512,8180,15,1,ground,,"the camp's fire under it (gm_flame 1.6, light 250, as placed)","over campfire_logs, its pot in the flame"
+the camp in Orchard Wood,the fire's seat,log_seat,126660,80560,8191,35,1,ground,,,"2.6 m off the fire, along its ring"
+the camp in Orchard Wood,the fire's seat,log_seat,126524,80464,8169,215,1,ground,,,"2.6 m off the fire, along its ring"
+the camp in Ridge Wood,the fire's pot,camp_tripod,62464,65600,7062,15,1,ground,,"the camp's fire under it (gm_flame 1.6, light 250, as placed)","over campfire_logs, its pot in the flame"
+the camp in Ridge Wood,the fire's seat,log_seat,62532,65648,7063,35,1,ground,,,"2.6 m off the fire, along its ring"
+the camp in Ridge Wood,the fire's seat,log_seat,62396,65552,7063,215,1,ground,,,"2.6 m off the fire, along its ring"
+the Narrows road,the fire's seat,log_seat,81313,59567,6117,17.1,1,ground,the bench at 81313 59567,,"a log in the bench's place, along it"
+the Narrows road,the fire's seat,log_seat,81361,59414,6105,197.1,1,ground,the bench at 81361 59414,,"a log in the bench's place, along it"
+the Narrows watch post,the fire's seat,log_seat,83155,49083,5733,189.2,1,ground,the bench at 83155 49083,,"a log in the bench's place, along it"
+the Narrows watch post,the fire's seat,log_seat,83130,49241,5745,9.2,1,ground,the bench at 83130 49241,,"a log in the bench's place, along it"
+the Dungeon Road,the fire's seat,log_seat,75505,100445,7694,198,1,ground,the bench at 75505 100445,,"a log in the bench's place, along it"
+the Dungeon Road,the fire's seat,log_seat,75456,100597,7705,18,1,ground,the bench at 75456 100597,,"a log in the bench's place, along it"
+below the Spring,the fire's seat,log_seat,115486,123767,10080,155,1,ground,the bench at 115486 123767,,"a log in the bench's place, along it"
+below the Spring,the fire's seat,log_seat,115554,123913,10101,335,1,ground,the bench at 115554 123913,,"a log in the bench's place, along it"
+the West Pass watch post,the fire's seat,log_seat,50828,95723,7678,269,1,ground,the bench at 50828 95723,,"a log in the bench's place, along it"
+the West Pass watch post,the fire's seat,log_seat,50668,95726,7679,89,1,ground,the bench at 50668 95726,,"a log in the bench's place, along it"
+the mill,the wheel,mill_wheel,94585,84212,6585,232.3,1,its volume's foot: 0.3 m over the tail race's bed,the mill: wheel (plain volume) at 94585 84212,,"its plane along the race, as the volume"
+the mill,the head race's sluice,sluice,95039,84716,6618,224.25,1,the head race's bed (the pond's level less the race's depth),,,"across the race 2 m below its head, the flow along +X"
+Upper Farm,a haystack,haystack,121760,87840,8009,64.48,1,ground,haystack: walls at 121760 87840; haystack: roof at 121760 87840,,
+Upper Farm,a haystack,haystack,121984,87616,8012,278.04,1,ground,haystack: walls at 121984 87616; haystack: roof at 121984 87616,,
+Lower Farm,a haystack,haystack,105344,68864,6751,181.71,1,ground,haystack: walls at 105344 68864; haystack: roof at 105344 68864,,
+Upper Farm,the byre's trough,trough,120186,87584,7840,0,1,ground,,,along the byre's yard face
+Upper Farm,the farm's bees,beehives,119968,88112,7840,270,1,ground,,,"by the farmhouse's east end, the entrances to the yard"
+Lower Farm,the byre's trough,trough,103738,68160,6608,0,1,ground,,,along the byre's yard face
+Lower Farm,the farm's bees,beehives,103488,68816,6608,270,1,ground,,,"by the farmhouse's east end, the entrances to the yard"
+the monastery,the gate's leaf,gate_leaf,93059,106672,8944,0,1.111,the gate's floor (the leaf's foot),the monastery's gate: leaf; open at 93059 106672,,open against the tower's inner face
+the monastery,the gate's leaf,gate_leaf,93181,106672,8944,0,1.111,the gate's floor (the leaf's foot),the monastery's gate: leaf; open at 93181 106672,,open against the tower's inner face
+the West Pass watch post,the gate's leaf (open),gate_leaf,50493,96129,7727,272.95,1,the gate's floor (the leaf's foot),West Pass watch post: gate leaf; open at 50525 96131,,1 of 2 side by side
+the West Pass watch post,the gate's leaf (open),gate_leaf,50557,96133,7727,272.95,1,the gate's floor (the leaf's foot),West Pass watch post: gate leaf; open at 50525 96131,,2 of 2 side by side
+the West Pass watch post,the gate's leaf (open),gate_leaf,50505,95881,7727,272.95,1,the gate's floor (the leaf's foot),West Pass watch post: gate leaf; open at 50537 95883,,1 of 2 side by side
+the West Pass watch post,the gate's leaf (open),gate_leaf,50569,95885,7727,272.95,1,the gate's floor (the leaf's foot),West Pass watch post: gate leaf; open at 50537 95883,,2 of 2 side by side
+the Narrows watch post,the gate (shut),gate_leaf,83377,48876,5755,264.47,1,the gate's floor (the leaf's foot),Narrows watch post: gate; shut (its two leaves) at 83473 48867,,1 of 4 side by side
+the Narrows watch post,the gate (shut),gate_leaf,83441,48870,5755,264.47,1,the gate's floor (the leaf's foot),Narrows watch post: gate; shut (its two leaves) at 83473 48867,,2 of 4 side by side
+the Narrows watch post,the gate (shut),gate_leaf,83505,48864,5755,264.47,1,the gate's floor (the leaf's foot),Narrows watch post: gate; shut (its two leaves) at 83473 48867,,3 of 4 side by side
+the Narrows watch post,the gate (shut),gate_leaf,83569,48858,5755,264.47,1,the gate's floor (the leaf's foot),Narrows watch post: gate; shut (its two leaves) at 83473 48867,,4 of 4 side by side
+the Green,the well's kerb,well_ring,77760,74467,6480,0,1,ground,the Green's well: kerb at 77760 74467,,"under its well_roof, at its origin and yaw"
+the monastery's court,the well's kerb,well_ring,94400,108480,8960,0,1,ground,the court's well: kerb at 94400 108480,,"under its well_roof, at its origin and yaw"
+the West Pass watch post,the beacon,beacon,50530,96343,8059,272.95,1,the tower's top (inside its parapet),West Pass watch post: beacon brazier at 50530 96343,gm_flame 2 and light 300 at 50530 96343 8123 (the basket's top; the land's are 40 over the tower's top),
+the Narrows watch post,the beacon,beacon,83817,48933,6030,354.47,1,the tower's top (inside its parapet),Narrows watch post: beacon brazier at 83817 48933,gm_flame 2 and light 300 at 83817 48933 6094 (the basket's top; the land's are 40 over the tower's top),
+the Old Quarry,the crane,crane,69120,121760,9280,270,2,ground (the rim),the quarry's crane: post at 69120 121760; the quarry's crane: jib at 69120 121616,,"the boom over the face to the south; stored at half, placed at 2"
+the Old Quarry,cut stone,cut_blocks,70888,108531,8307,301,1,ground,the Old Quarry: cut block at 70880 108544,,the big block where the solid stood
+the Old Quarry,cut stone,cut_blocks,71106,108721,8309,278,1,ground,the Old Quarry: cut block at 71104 108736,,the big block where the solid stood
+the Old Quarry,cut stone,cut_blocks,71303,108466,8283,296,1,ground,the Old Quarry: cut block at 71296 108480,,the big block where the solid stood
+the Old Quarry,cut stone,cut_blocks,70095,108956,8359,345,1,ground,the Old Quarry: cut block at 70080 108960,,the big block where the solid stood
+the Old Quarry,cut stone,cut_blocks,70284,109174,8358,318,1,ground,the Old Quarry: cut block at 70272 109184,,the big block where the solid stood
+the Old Quarry,cut stone,cut_blocks,71693,108855,8294,326,1,ground,the Old Quarry: cut block at 71680 108864,,the big block where the solid stood
+the Old Quarry,spoil,spoil_heap,70272,108544,8345,20,1,ground (the pit's floor),,,"beside the cut stone, off the cart track"
+the Old Quarry,spoil,spoil_heap,71168,109120,8332,140,1,ground (the pit's floor),,,"beside the cut stone, off the cart track"
+the Old Quarry,spoil,spoil_heap,71872,108288,8262,260,1,ground (the pit's floor),,,"beside the cut stone, off the cart track"
+the camp in Orchard Wood,a tent,tent,126400,81024,8253,135,1,ground,the camp in Orchard Wood; tent: walls at 126400 81024; the camp in Orchard Wood; tent: roof at 126400 81024,,
+the camp in Orchard Wood,a tent,tent,127104,80960,8265,100,1,ground,the camp in Orchard Wood; tent: walls at 127104 80960; the camp in Orchard Wood; tent: roof at 127104 80960,,
+the camp in Orchard Wood,a tent,tent,126784,80160,8132,200,1,ground,the camp in Orchard Wood; tent: walls at 126784 80160; the camp in Orchard Wood; tent: roof at 126784 80160,,
+the camp in Ridge Wood,a tent,tent,61824,65536,7082,60,1,ground,the camp in Ridge Wood; tent: walls at 61824 65536; the camp in Ridge Wood; tent: roof at 61824 65536,,
+the camp in Ridge Wood,a tent,tent,62976,65792,7058,120,1,ground,the camp in Ridge Wood; tent: walls at 62976 65792; the camp in Ridge Wood; tent: roof at 62976 65792,,
+the camp in Orchard Wood,the palisade,palisade,126962,80410,8178,344.6,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the camp in Orchard Wood,the palisade,palisade,126974,80478,8188,354.87,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the camp in Orchard Wood,the palisade,palisade,126974,80546,8199,5.13,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the camp in Orchard Wood,the palisade,palisade,126962,80614,8208,15.4,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the camp in Ridge Wood,the palisade,palisade,62324,65242,7061,248.6,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the camp in Ridge Wood,the palisade,palisade,62390,65223,7059,258.87,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the camp in Ridge Wood,the palisade,palisade,62458,65216,7057,269.13,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the camp in Ridge Wood,the palisade,palisade,62527,65221,7056,279.4,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
+the Captain's hollow,a boulder,boulder,117760,127520,10560,105,1.021,ground,the Captain's hollow: boulder at 117760 127520,,as wide as the solid it replaces
+the Captain's hollow,a boulder,boulder,118976,127680,10560,148,0.883,ground,the Captain's hollow: boulder at 118976 127680,,as wide as the solid it replaces
+the Captain's hollow,a boulder,boulder,118016,128480,10560,143,0.819,ground,the Captain's hollow: boulder at 118016 128480,,as wide as the solid it replaces
+the Captain's hollow,a boulder,boulder,119200,128384,10560,177,1.085,ground,the Captain's hollow: boulder at 119200 128384,,as wide as the solid it replaces
+the Captain's hollow,a boulder,boulder,118560,127104,10560,117,0.681,ground,the Captain's hollow: boulder at 118560 127104,,as wide as the solid it replaces

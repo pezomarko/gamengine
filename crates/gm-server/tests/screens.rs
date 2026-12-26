@@ -180,6 +180,7 @@ fn play(
         sell_at: None,
         trade_for: None,
         hire: 0,
+        land: None,
     }))
 }
 

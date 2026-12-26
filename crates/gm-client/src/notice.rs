@@ -412,6 +412,12 @@ impl Notices {
         self.unlock(&format!("arrive.{zone}"), banner);
     }
 
+    /// The zone whose name was last said on arrival (none yet: empty).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn here(&self) -> &str {
+        &self.here
+    }
+
     /// The thing in reach this frame, or none: said every frame by who knows what is in
     /// reach.
     pub(crate) fn prompt(&mut self, prompt: Option<Prompt>) {

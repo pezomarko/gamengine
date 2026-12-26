@@ -1464,6 +1464,35 @@ line = "Hire another player's character for twelve hours, or offer yours."
 hello = ""
 prompt = "Hire a companion"
 
+[person.watchman]
+name = "Watchman"
+a = "the watchman"
+line = "Keeps the gate of a watch post."
+prompt = "Talk to the watchman"
+hello_shut = "Nobody goes through until the gate opens for them."
+hello_open = "The road is open. Mind yourself out there."
+
+[person.miller]
+name = "Miller"
+a = "the miller"
+line = "Grinds the valley's grain at the mill."
+prompt = "Talk to the miller"
+hello = "The path over the bridge goes to both farms and the orchard."
+
+[person.farmer]
+name = "Farmer"
+a = "the farmer"
+line = "Works the Upper Farm."
+prompt = "Talk to the farmer"
+hello = "Armed men camp in the wood past the orchard. They come no nearer."
+
+[person.porter]
+name = "Porter"
+a = "the porter"
+line = "Keeps the monastery's gate."
+prompt = "Talk to the porter"
+hello = "The church is at the top of the court. The altar is at its far end."
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
@@ -1880,6 +1909,76 @@ line = "Where the Storekeeper keeps your storage."
 name = "Forge"
 the = "the forge"
 line = "A smith's forge in the Smiths' Quarter."
+
+[place.green]
+name = "The Green"
+the = "the Green"
+line = "The middle of the valley's houses: the well, the smithy and the market."
+
+[place.old_quarry]
+name = "Old Quarry"
+the = "the Old Quarry"
+line = "A stone pit under the western ridge. The Dungeon's door is in its face."
+
+[place.monastery]
+name = "Monastery"
+the = "the Monastery"
+line = "Walled, on the slope above the valley. Its church holds an altar."
+
+[place.church]
+name = "Church"
+the = "the church"
+line = "The Rite is performed at its altar."
+
+[place.cloister]
+name = "Cloister"
+the = "the cloister"
+line = "Covered walks round a garden court."
+
+[place.mill]
+name = "Mill"
+the = "the mill"
+line = "A water mill on the stream, by the bridge to the farms."
+
+[place.upper_farm]
+name = "Upper Farm"
+the = "the Upper Farm"
+line = "A farm under the eastern slope, beside the orchard."
+
+[place.lower_farm]
+name = "Lower Farm"
+the = "the Lower Farm"
+line = "A farm by the small fields south of the mill."
+
+[place.terraces]
+name = "Terraces"
+the = "the terraces"
+line = "Fields cut into the eastern slope in steps."
+
+[place.orchard]
+name = "Orchard"
+the = "the orchard"
+line = "Rows of fruit trees between the farms."
+
+[place.orchard_wood]
+name = "Orchard Wood"
+the = "Orchard Wood"
+line = "The wood past the orchard. An armed camp stands in it."
+
+[place.ridge_wood]
+name = "Ridge Wood"
+the = "Ridge Wood"
+line = "The wood under the western ridge. An armed camp stands in it."
+
+[place.spring]
+name = "Spring"
+the = "the Spring"
+line = "Where the stream comes out of the mountain. The Captain holds it."
+
+[place.narrows]
+name = "The Narrows"
+the = "the Narrows"
+line = "The stream's gorge down to Lake Country."
 
 # ---------- the stages (data-driven, INTENT 3.4): the journey map and the objective tracker ----------
 #   name      on the journey map (Title Case, with its article where it reads as a place)
@@ -3997,3 +4096,7 @@ text = "The Sparring Master rests for {secs}. Then he waits for your first blow.
 text = "The Sparring Master is up again. He waits for your first blow."
 [said.fight_won]
 text = "{stage} done in {secs}."
+[said.gate_narrows]
+text = "The Narrows open when you are bound. Perform the Rite at the monastery's altar."
+[said.gate_pass]
+text = "The West Pass opens when the Captain is dead. Kill him at the Spring."

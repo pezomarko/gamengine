@@ -1,0 +1,422 @@
+# W10: every constant of the generator for Monastery Valley (team World, designer seat, 2026-12-24). The rules are in
+# ../W10-valley-land-spec.md; this file holds their numbers so that the generator in gm-tools reads them and decides
+# none. Quarry Hills and the City keep ../test-pair/params.toml (W5), the six outer zones ../six-zones/params.toml
+# (W8); this file repeats neither and changes neither: every rule here writes only the valley's nodes (and, for the
+# hollow fill, the band of nodes outside every zone that touches the valley: [hollows]).
+# Units: 32 to a metre (u); heights marked _m are metres above the sea; a yaw is degrees counter-clockwise from east
+# (docs/VOCABULARY.md 2); s_m is a distance along a line of plan/world-curves.json, from its first sample. Every plan
+# line is the polyline of its 'u' samples (W5 1.1); a line this file adds is a uniform Catmull-Rom spline through its
+# points_m, sampled every 6 m (the plan's own rule, world-plan.md 0), as W8's lake path. The reference in reference/
+# reads this file: a constant missing here fails there.
+
+[frame]
+units_per_metre = 32
+zone = "mv"                                   # the valley's outline: world-curves.json zones.mv
+heart = { origin_m = [2430, 2133], scale = 1.0005, note = "the plan's own frame for valley.heart local_m: x = 2430 + 1.0005 lx, y = 2133 + 1.0005 ly (world-plan.json valley.heart.transform; W6 used (2430, 2131) at scale 1: 2 m south of the plan)" }
+order = "W10 1.2: the valley's rules come at their places in W8's order (W8 2.16) and write only the valley's nodes; the generator runs the same whether the six zones are built yet or not"
+height_unit = "as W8: quarter units on a tile that rises at most 512 m over its lowest corner, half units on one that rises more"
+
+# ------------------------------------------------------------------------------------------------ the stream
+[stream]                                      # river.upper from the Spring to the Narrows' border (W10 2.3)
+line = "river.upper"
+to_s_m = 2830                                 # W8's [water.stream] from_s_m: Lake Country's part begins here
+border_s_m = 2836.1                           # where the line crosses border.mv_lc; s 2830..2836.1 of the valley take W8's first reach
+design = "the concept's water at river.upper's control points carried by length (W8's streamModel design), held at the pool's level below the pool until it falls under it"
+fall_per_reach_m = [ { to_s_m = 1330, fall_m = 2.0 }, { to_s_m = 2830, fall_m = 1.0 } ]
+min_reach_m = 10                              # a weir of the rule closer than this to the pond's ends or to s 2830 is dropped (the reach runs on)   # a weir wherever the designed surface has fallen this since the last (W8's rule); each reach at the mean of the design at its two ends
+half_width_m = [ { to_s_m = 893, half_m = 2.0 }, { to_s_m = 1619.5, half_m = 2.5 }, { to_s_m = 2836.1, half_m = 3.0 } ]   # by the reach's first s: 4 m wide from the pool past the monastery, 5 m to the bridge, 6 m below (W8's 6 m in the Narrows)
+depth_m = 0.4                                 # waded (W8's stream)
+bank_top_over_reach_m = 0.5
+bank_run_per_rise = 1.5
+template = "W8 2.7: within the half width a flat bed at (reach - depth) and banks at 1 in 1.5 up to the bank top; beyond, W5 2.3's template from the bank top (fill 1 in 2, cut 1 in 1.5), not over a road's formation"
+
+[spring]                                      # the stream's head (W10 2.4; the plan's decision 4: a fall into a pool inside the line, the drawn point kept for the fall's head)
+head_m = [3750, 4107]                         # the drawn Spring: where the water comes out of the face, at the shelf's back
+pool = { on_s_m = 72, radius_m = 10, level_m = 329.5, shelf_m = 3, depth_m = 2.0, note = "on the stream's line at s 72 (3719.8, 4044.6): its edge at the cliff's foot, 4 to 9 m inside the mountain line; a wading shelf from the edge to waist depth over 3 m, then 1 in 2 down to 2 m deep (cut only): deep in its middle" }
+shelf = { level_m = 360.0, within_m = 80, side_rise_per_run = 3.0, note = "raise only, on the nodes outside every zone within 80 m of the pool's centre: the bicubic's trough under the face (to 282.7 m, 26 m under its spill) made a ledge of rock at 360 m, its edges falling at 3 in 1 (no toe): the cliff behind the pool is its south edge" }
+head_reach = { from_s_m = 0, level_m = 359.6, half_width_m = 1.5, depth_m = 0.4, note = "the water from the head across the shelf to the lip: one level reach cut into the shelf" }
+fall = { lip_s_m = 57, top_m = 359.6, foot_m = 329.5, width_m = 3, note = "where the stream's line meets the cliff's top: 30.1 m into the pool (drawn as a fall, E13)" }
+hollow = { level_m = 330.0, cut_faces = "pit", outline_m = [[3668, 3985], [3712, 3960], [3755, 3985], [3772, 4032], [3752, 4052], [3732, 4060], [3700, 4068], [3672, 4045], [3660, 4012]], note = "the Captain's hollow (W6 4.3, 'a rocky hollow about 60 m across under the mountain face'): level, W5 2.3's banks outside; it takes in the low ground between the pool and the line (to 304 m)" }
+
+[mill]                                        # the mill on the stream's west bank (W10 2.5): its pond, weir, race and wheel; the drawn block (2913..2958, 2607..2652) is its yard
+pond = { from_s_m = 1627, to_s_m = 1665, half_width_m = 7.0, level_m = 207.6, shelf_m = 2.0, depth_m = 1.6, note = "the stream widened above the mill's weir, from the bridge's foot to the weir: 38 by 14 m, deep in the middle (carried back), a wading shelf of 2 m along its banks" }
+weir = { at_s_m = 1665, top_over_pond_m = 0.1, thickness_m = 1.0, into_banks_m = 2.0, colour = "bo_stone", note = "a stone sill across the pond's end: the water falls over it into the stream below; its top is walked" }
+race = { stream_s_offset_m = [[1660, 7.5], [1670, 8.5], [1683, 8.5], [1694, 8.0], [1701, 3.0]], half_width_m = 1.0, depth_m = 0.8, wheel_s_m = 1683, note = "points in the stream's own frame (s along river.upper; the offset to the right of the flow, here north-west, the mill yard's side): the head race from the pond's north-west side at the pond's level along the yard's east edge to the wheel, the tail race from the wheel back into the stream 2 m above the next weir at the level of the reach below the mill's weir; waded (0.8 m)" }
+wheel = { diameter_m = 5.0, width_m = 1.2, bottom_over_tail_bed_m = 0.3, note = "in the race against the house's east wall, its plane along the race; the drawn wheel (2967, 2625) is 4.4 m south-east of the stream's line, in the stream: moved 13.0 m north-west onto the race at s 1683 (2955.8, 2631.6) (W10 5.4, 6.4)" }
+
+# ------------------------------------------------------------------------------------------------ roads and paths
+[roads]                                       # every way of the valley, formed by W5 2.3's template (level across, banks 1 in 2 fill, 1 in 1.5 cut), nearest wins, on the valley's nodes only (W10 2.6)
+bank_reach_m = 60                             # the banks run out to 60 m past the shoulder (W8 2.5's reach), so that the valley comes out the same whether W8 has formed its roads in first or not
+template = "W5 2.3; the profile at the line's control points (the plan's) or points_m (W10's own lines), carried by length; where the centre line meets a level area of [levels], that point becomes a control point at the area's level and the control points beyond it are dropped (W5 2.5); a way whose end lies within its formation's half width and 2 m of a level area takes the area's level at that end"
+road = { width_m = 6, shoulder_m = 1.5 }      # the two roads in (W5's and W8's country roads, carried on)
+cart = { width_m = 4, shoulder_m = 1.0 }      # a cart road: one cart and a walker (a cart is 2 m, W5 2.4)
+track = { width_m = 3, shoulder_m = 0.5 }     # a farm track or a footpath
+heart_paths = "not built: the heart's four short drawn paths are the plan's roads drawn again at the heart's scale (W10 2.6); the roads are built on the plan's lines"
+"road.qhE"     = { kind = "road",  profile_m = [118, 166, 214, 242, 236, 222, 210, 203], from_s_m = 1713.4 }   # W5's profile, from the West Pass (border.qh_mv) to the Green
+"road.eastN"   = { kind = "road",  profile_m = [33, 46, 84, 138, 180, 188, 196, 200], from_s_m = 1566.9 }      # W8's profile, from the Narrows (border.mv_lc) to the Gateway
+"path.dungeon" = { kind = "cart",  name = "the Dungeon Road", profile_m = [204, 210, 232, 252, 252.0], insert = { at_s_m = 1000, level_m = 255.5 }, note = "the concept's profile to (2310, 3300); then a crest at s 1000 (255.5 m, where the door's cutting begins) and down the cutting to the door's sill at 252.0 (W10 2.8)" }
+"path.abbey"   = { kind = "cart",  profile_m = [204, 210, 218, 240, 271.8, 280], note = "the concept's profile but 271.8 at its fifth point (270): with the gate's forecourt at 280 (s 1054) the concept's last 73 m climbed at 13.7%; this is one grade, 11.2%, from the fourth point to the forecourt, as the land climbs (11.5%)" }
+"path.bridge"  = { kind = "cart",  profile_m = [203, 207, 209, 209.7, 214, 226], note = "the concept's profile but at the bridge: 209.7 (the deck at the reach + 1.5 m), not 211" }
+"path.upper"   = { kind = "track", profile_m = [226, 236, 245.0] }    # ends on the Upper Farm's yard (245.0), not the concept's 242
+"path.lower"   = { kind = "track", profile_m = [214, 207, 206.5] }    # ends on the Lower Farm's yard (206.5)
+heart_street   = { kind = "road", local_m = [[0, -2], [0, 150]], profile_local_m = [[-2, 201.5], [87, 201.5], [98, 202.0], [131, 202.0], [150, 202.5]], note = "the heart's street (valley.heart.street) from the Gateway through the Yard, the rings' ground and the arch to the Green's south edge; on the Green it is the Green (the well stands on its line at local y 194); its drawn 45 m south of the Gateway is road.eastN's end drawn again: neither is built" }
+
+# W10's own lines: uniform Catmull-Rom through points_m (open, the end points repeated), sampled every 6 m; the profile at each point
+[roads.cart_track]                            # W6 D2: from the Dungeon Road at the quarry's mouth along the slope to the monastery's gate (decided 2026-12-24)
+kind = "cart"
+points_m = [[2296, 3340], [2450, 3343], [2600, 3338], [2750, 3328], [2860, 3321], [2905, 3317]]
+profile_m = [255.2, 260.0, 265.5, 271.5, 277.5, 280.0]
+[roads.east_path]                             # W6 D2: from the monastery's east gate over the footbridge, down the terraces to the Upper Farm
+kind = "track"
+points_m = [[3346, 3612], [3420, 3611], [3500, 3606], [3540, 3600], [3562, 3480], [3590, 3330], [3640, 3060], [3690, 2830], [3726, 2756]]
+profile_m = [292.5, 292.3, 291.9, 292.3, 287.0, 277.5, 259.0, 246.0, 245.0]
+[roads.ridge_path]                            # to Ridge Wood: from road.eastN by the Gateway, past the rest place R11, to the wood's edge (W6 4.2, 5.1)
+kind = "track"
+points_m = [[2428, 2116], [2350, 2108], [2250, 2104], [2180, 2108], [2100, 2098], [2062, 2090]]
+profile_m = [200.6, 204.1, 207.9, 210.9, 215.3, 217.0]
+[roads.orchard_path]                          # to Orchard Wood: from the Upper Farm's yard to the wood's edge, 85 m short of the camp (W6 4.2)
+kind = "track"
+points_m = [[3768, 2727], [3800, 2680], [3850, 2625], [3903, 2592]]
+profile_m = [245.0, 248.0, 251.0, 254.0]
+[roads.spring_path]                           # to the Spring: from the east path by the footbridge's west end up the stream's west bank, past R9, to the Captain's hollow (W6 2.5, 5.1; S7 names the Spring "by the east gate")
+kind = "track"
+points_m = [[3498, 3607], [3510, 3645], [3545, 3698], [3570, 3753], [3595, 3807], [3616, 3853], [3637, 3898], [3654, 3934], [3664, 3968]]
+profile_m = [291.0, 293.5, 298.5, 305.0, 310.5, 315.5, 321.0, 325.5, 330.0]
+[roads.precinct_church]                       # inside the monastery: from the gate across the outer court to the church's west door
+kind = "cart"
+points_m = [[2910, 3338], [2945, 3395], [3020, 3470], [3110, 3545], [3190, 3588], [3212, 3594]]
+profile_m = [280.0, 280.0, 283.5, 288.5, 293.5, 294.0]
+[roads.precinct_cloister]                     # from the outer court to the cloister's gap in its west range
+kind = "track"
+points_m = [[2945, 3400], [2945, 3500], [2948, 3570], [2955, 3616], [2970, 3616]]
+profile_m = [280.0, 285.5, 291.5, 294.5, 295.0]
+[roads.precinct_east]                         # from the church's north door (in the north transept's end wall) to the east gate
+kind = "track"
+points_m = [[3266, 3614], [3300, 3613], [3346, 3612]]
+profile_m = [294.0, 293.6, 292.5]
+
+[bridges]                                     # where a way crosses the stream on a deck (W10 2.7); every other crossing is waded (0.4 m)
+deck_over_reach_m = { cart = 1.5, track = 1.0 }
+overlap_m = 4                                 # the deck runs 4 m onto the way's formation at each end, as W8's
+ramp_run_per_rise = 10                        # where the deck stands over the way's profile, the way climbs to it at 1 in 10
+mill_bridge = { way = "path.bridge", at_m = [3000, 2677.5], deck_thickness_m = 1.0, parapet = { thickness_m = 0.6, height_m = 1.1 }, clear_m = 4.0, colour = "bo_stone", note = "the plan's Bridge, where path.bridge meets the stream on the river's own control point" }
+footbridge = { way = "east_path", near_m = [3518, 3604], deck_thickness_m = 0.4, rail = { thickness_m = 0.15, height_m = 1.0 }, clear_m = 2.4, colour = "bo_timber", note = "W6 D2's footbridge by the east gate" }
+
+# ------------------------------------------------------------------------------------------------ level areas, cuts and raises
+[levels]                                      # W5 2.3's template: inside the footprint the level, outside banks (fill 1 in 2, cut 1 in 1.5); in this order, a later one wins (W10 2.9)
+heart_local = [                               # the heart, in the plan's local metres (frame.heart): a box x0, y0, x1, y1
+  { key = "yard",    box = [-56, -3, 56, 87],  level_m = 201.5, note = "the Training Yard with its low wall and the Gateway in its south side (natural 198.3 to 203.9)" },
+  { key = "rings",   box = [-45, 98, 45, 131], level_m = 202.0, note = "the three sand rings north of the Yard's wall (natural 201.8 to 202.8)" },
+  { key = "green",   box = [-42, 150, 42, 246], level_m = 202.5, note = "the Green (natural 201.7 to 204.4)" },
+  { key = "smithy",  box = [-88, 182, -48, 220], level_m = 202.5, note = "the smith's plot (drawn -88..-50, 182..212), run on 2 m east and 4 m north to take the smithy's piece (W10 5.2): road.qhE crosses the drawn plot's middle" },
+  { key = "market",  box = [50, 154, 92, 240], level_m = 202.5, note = "the market's ground (drawn), on the Green's level" },
+]
+monastery = [
+  { key = "outer_court", rect_m = [2896, 3306, 2986, 3420], level_m = 280.0, note = "the gate's forecourt where path.abbey and the cart track end, the gate, and the outer court inside it (natural 279.7 to 282.4)" },
+  { key = "church",      rect_m = [3196, 3564, 3312, 3624], level_m = 294.0, note = "the church's pad: its piece's bounds (3212..3304, 3572..3616) and 8 m round them, 16 m before the west front (natural 289.9 to 298.1)" },
+  { key = "cloister",    rect_m = [2960, 3576, 3040, 3656], level_m = 295.0, note = "the cloister's pad: its piece's bounds (2968..3032, 3584..3648) and 8 m round them (natural 291.8 to 298.3)" },
+  { key = "fishpond",    rect_m = [3062, 3341, 3118, 3369], level_m = 273.5, note = "the fishpond's ground, the pond cut into it ([water_bodies])" },
+]
+farms = [
+  { key = "upper_farm",   centre_m = [3745.5, 2743.5], size_m = [45, 33], level_m = 245.0, note = "the drawn farmhouse block: the farm's yard; the second drawn block (the barns) stands on the natural ground, its buildings on plinths" },
+  { key = "lower_farm",   centre_m = [3231, 2139],     size_m = [48, 36], level_m = 206.5 },
+  { key = "mill_yard",    centre_m = [2935.5, 2629.5], size_m = [45, 45], level_m = 208.0, note = "the drawn mill: its yard, at the head race's bank top" },
+]
+
+[quarry]                                      # the Old Quarry (quarry.3, its two drawn steps): W5 2.6's level tiers, cut only, open to the south at grade (W10 2.8)
+k = 3
+floor_m = 267.0                               # the lowest natural ground on the step-2 line (267.3), to 0.5 m below: W5's rule
+tier_m = 8                                    # a third of the drop from the rim's highest natural ground (289.7) to the floor, to a whole metre: W5's rule
+levels_m = [283.0, 275.0, 267.0]              # inside the rim, inside step 1, inside step 2
+faces = "W5 2.3: a 3 m toe at 1 in 1.5, then 3 in 1; every drawn line is the foot of its face"
+heaps = [ { at_m = [2045, 3335], h_m = 8, r_m = 10 }, { at_m = [2175, 3315], h_m = 7, r_m = 9 } ]   # W5's spoil heap rule: a flat top r at the natural ground of its centre + h, sides 1 in 0.7; beside the pit's open side, 40 m or more off a way
+heap_side_run_per_rise = 0.7
+
+[door_cutting]                                # the Dungeon's door in a face (W10 2.8): the Dungeon Road's last 86 m run down a cutting to the door
+axis = "path.dungeon from s 1000 to its end (s 1086.2), then straight on to the door (2257.5, 3450)"
+door_m = [2257.5, 3450]
+from_s_m = 1000
+floor_m = [255.5, 252.0]                      # at the mouth (s 1000) and at the door; straight by distance along the axis
+half_width_m = 6.0
+side_rise_per_run = 3.0                       # the sides and the end face behind the door: 3 in 1 from the floor, no toe (cut only)
+door_sill_m = 252.0
+floor_past_door_m = 4.0                       # the floor runs on 4 m (a cell) past the door's plane, under the door's front (W10 5.6), so the cell before the door is level: a 3 in 1 face from the door's plane would leave the last 4 m cell too steep to stand on, 3 to 4 m short of the door
+
+[ridge_shelf]                                 # Ridge Wood's camp: a rock shelf 3 m up at the clearing's back, its edge facing east, a ramp at its side (W6 4.2)
+rect_m = [1938, 2061, 1956, 2079]
+over_ground_m = 3.0                           # over the natural ground at its middle (221.2 m): 224.2 m
+side_rise_per_run = 3.0
+ramp = { from_m = [1947, 2049], to_m = [1947, 2061], width_m = 3.0, note = "on its south side: 1 in 4 from the clearing's floor to the shelf" }
+
+[terraces]                                    # the terraced fields (valley.terraces): level strips along the land's contours, stepped by dry-stone walls (W10 2.10)
+outline = "valley.terraces"
+surface = "S = the natural ground without relief (the bicubic, W5 2.1); a node inside the outline lies on terrace k = floor((S - base) / step); its ground is base + step (k + 0.5)"
+base_m = 235.5
+step_m = 2.5
+walls = { thickness_m = 0.8, top_over_upper_m = 0.5, foot_under_lower_m = 0.5, chord_m = 16, colour = "bo_stone", gap_m = 3.0, note = "a wall on each contour S = base + step k inside the outline, traced on the 4 m nodes (marching squares), in mitred stretches of at most 16 m; it stops 3 m either side of the east path's centre line, which crosses the terraces on its own profile" }
+drawn_lines = "the map's four lines (valley.terrace.0 to .3) run east-west, 40 to 50 degrees to the land's contours: they are its sign for terraces, not walls (W10 2.10, 12)"
+
+[hollows]                                     # W8 2.13's fill, for the valley (W10 2.12): no pocket a fallen body cannot leave
+fill_to_under_spill_m = 1.0
+where = "every node of the valley, and every node outside every zone within 150 m of the valley's outline"
+outlets = "every node outside that domain at its height; the valley's water (the stream's reaches, the head reach, the pool, the mill pond and race, the fishpond); the quarry's cut nodes; the door's cutting"
+connectivity = "8 neighbours; spill level = the highest ground on the lowest path to an outlet"
+
+[water_bodies]                                # still water of the valley besides the stream (W10 2.3)
+fishpond = { rect_m = [3066, 3345, 3114, 3365], level_m = 273.0, shelf_m = 2.0, depth_m = 1.2, note = "the monastery's fishpond, 48 by 20 m, in its level ground (273.5): a wading shelf of 2 m, then 1 in 2 to 1.2 m: deep in its middle" }
+
+# ------------------------------------------------------------------------------------------------ the valley's edge: the two passes (W10 4)
+# Every solid below: a box at a middle, a length along its yaw, a width across, from a foot to a top in units; the foot
+# 32 u under the lowest ground under it (sampled every 2 m) unless it says otherwise, the top over the ground at its middle.
+[passes]
+wall = { inside_m = 1.5, thickness_m = 1.2, height_m = 4.0, chord_m = 16, colour = "bo_stone", note = "along the border line's open stretch and on into the steep ground at both ends, its middle 1.5 m inside the valley, square to the line; stretches of at most 16 m mitred at their joints (WL2's make::wall), each standing 4 m over the ground at its middle: no body jumps it (a jump clears 1.43 m)", closing = "W13: and its top by [barrier]: 96 u over the highest floor within 12 m on both sides and along it, over every running jump; the piers and the shut block the same, against the road as formed" }
+gateway = { opening_m = 8.0, pier = { size_m = [2.0, 2.0], height_m = 5.0 }, leaf = { width_m = 4.0, thickness_m = 0.25, height_m = 3.5 }, shut_block = { thickness_m = 0.5, height_m = 4.0 }, colour = { piers = "bo_stone", leaves = "bo_timber" } }
+states = "open: no block; the two leaves stand back against the wall's inner face either side. shut: one block across the opening (the two leaves closed), 8 x 0.5 x 4 m. First build (the orchestrator's amendment, 2026-12-24): the West Pass open, the Narrows shut; the Narrows open when the six zones' package lands; later both by W6's rules (the Narrows at the Rite, the West Pass at the Captain's fall), drawn by when and solid for one character only: E5"
+tower = { size_m = [5.0, 5.0], off_opening_m = 4.0, to_top_m = 11.0, parapet = { thickness_m = 0.5, height_m = 1.0 }, brazier = { size_m = [1.5, 1.5], height_m = 1.0 }, colour = "bo_stone", note = "W4 4.3's watch tower, beside the gateway on the valley's side, its outer face on the wall's inner face; nobody goes in" }
+west = { line = "border.qh_mv", from_s_m = 1084, to_s_m = 1437, road = "road.qhE", road_s_m = 1713.4, inside = "east", tower_side = "north", note = "the open stretch s 1107 to 1403 (W8 15.7) and 23 to 34 m on into the steep ground at its ends, as W5's field wall (s 1084 to 1437), which it replaces" }
+narrows = { line = "border.mv_lc", from_s_m = 1150, to_s_m = 1480, road = "road.eastN", road_s_m = 1566.9, inside = "north", tower_side = "east", water_gap = { stream_s_m = 2834.6, width_m = 8.0, grille = "a clip solid across the gap from 32 u under the lowest bed under it (W13: it was 32 u under the bed at its middle) to the tops of the stretches beside it (W13: it was 4 m over its middle's bed), and portcullis bays every 2 m drawn on it: the stream passes, no body does" }, note = "the open stretch s 1174 to 1456 (W8 15.7) and 24 m on at each end" }
+
+[edge_walls]                                  # two field walls that close falls out of the valley (W10 4.3): with both gateways shut, a body could slide down steep ground from these two places onto ground the rest of the world reaches
+thickness_m = 1.2
+height_m = 4.0
+chord_m = 16
+colour = "bo_stone"
+closing = "W13: each stretch's top by [barrier] (96 u over the highest floor within 12 m on both sides, over every running jump), never under its 4 m"
+tongue = { points_m = [[1556, 1492], [1600, 1494], [1650, 1497], [1696, 1503]], note = "across the head of the valley's south-west tip, the 'small high meadow' of the plan's decision 11, where it narrows to 104 m between the two masses: below it the meadow runs down to within 4 to 25 m of the corner tower's ground (130 to 157 m), and a fall from its end or its west side lands there" }
+slot = { line = "border.mv_lc", from_s_m = 2900, to_s_m = 2945, inside_m = 1.5, note = "across the slot where the southern mass ends against the eastern mountains (the 6 m of border.mv_lc that W8 15.7 found walkable at s 2920 to 2926): south of it the slot runs 450 m down into Lake Country to a drop of 160 m" }
+
+# ------------------------------------------------------------------------------------------------ what stands on the land (W10 5)
+# Every closed building is two rows as W8's: its walls, a box from its foot to the eaves, and its roof ("gable along len",
+# "pyramid" or flat), from the eaves to the ridge; WL2 makes them one solid with two paints. A row's foot is 32 u under
+# the lowest ground under its footprint (sampled every 2 m); its eaves and ridge are over its floor: the level of the
+# level area it stands on, or else the ground at its middle. at_local is in the heart's frame, at_stream in the stream's
+# (s, offset to the right of the flow), at_m in the land's. A yaw "along:<way>" is the way's direction at its nearest point.
+[things]
+storey_m = 3.0                                # W4 4.1: the kit's storey, 96 u; a door walked through at least 2 by 3 m (64 x 96 u)
+
+[things.heart]
+yard_wall = { height_m = 1.5, thickness_m = 0.6, chord_m = 16, colour = "bo_stone", lines = "valley.heart.yard.walls (the plan's three polylines, local)", why = "W4 4.4: a low wall of rough stone a newcomer sees over into the valley (1.5 m against an eye at 1.66 m)" }
+gateway_posts = { at_local = [[-12.3, -2], [12.3, -2]], size_m = [0.6, 0.6], height_m = 5.0, colour = "bo_timber", banner = "banner_yard", why = "the Gateway, the Yard's south gate (W6 1.1): the drawn 24 m gap between the wall's ends; two posts mark it; a lintel over 24 m is no timber's: none (W10 12)" }
+crouch_course = { corner_local = [-55, -2], court_m = [4.5, 6.0], wall_u = { thickness = 16, height = 104 }, hole_u = { from_y = 64, width = 64, height = 40 }, crates_u = { size = [96, 96], height = 52 }, colour = "bo_stone", crates_colour = "bo_timber", why = "the Town's crouch course (town/yard.rs, MODES.md 12) in the Yard's south-west corner (W6 1.1): a court behind a wall 104 u high, a crawl hole 40 u high only a crouch (28) goes through, crates 52 u high a jump (45.6) does not reach and a crouch-jump (59.6) does" }
+range_butt = { at_local = [38, 77], size_m = [14, 2.5], height_m = 2.5, colour = "bo_earthbank", why = "an earth butt behind the range's last target (local y 72): stops the eye and the arrows" }
+arch = { piers_local_x = [[-8, -4], [4, 8]], y_local = [136.5, 139.5], top_m = 7.0, lintel_from_m = 5.0, colour = "bo_stone", why = "the drawn Arch (local -10..10, 135..141): two piers 4 by 3 m and a beam over an opening of 8 m by 5 m; the heart's street (6 m) passes, and a cart" }
+well = { at_local = [0, 194], radius_m = 1.0, height_m = 0.9, sides = 12, colour = "bo_stone", prop = "well_roof", why = "the Green's well (W6 R1): a kerb 2 m across at a body's hip" }
+benches = { at_local = [[-6, 186], [6, 186]], model = "bench", angle = 90 }
+houses = { cottage_m = [10, 7], eaves_m = 5.0, ridge_m = 8.0, colour = "bo_wall", why = "W4 4.4: the drawn rectangles (26 to 36 by 22 to 26 m) are plots; a cottage of 10 by 7 m, two storeys of 2.5 m under a roof, at each plot's middle, along the plot's yaw" }
+market = { origin_local = [57, 162], cols = 4, rows = 2, pitch_u = 320, tile_u = 128, angle = 180, base_x = 0, base_y = 16, why = "W6's eight tiles: the drawn 2 by 4 at x 61, 79 and y 168 to 228 lies across path.bridge (which crosses the market from (50, 193) to (92, 218)); four by two south of it, keepers facing west to the Green; base_y 16 keeps its tiles apart from the City's grid (rows 0 to 4)" }
+smithy = { piece = "valley/smithy.csv", bounds_m = [2372, 2336, 2380, 2348], front = "east", why = "W4's open-fronted shed of 10 by 7 m, its front facing the Green; on the plot's north part, off road.qhE's formation" }
+
+[things.monastery]
+wall = { rect_m = [2850, 3330, 3345, 3795], thickness_m = 1.2, height_m = 5.0, chord_m = 16, colour = "bo_stone", closing = "W13: a closing wall: each stretch's top by [barrier] too, never under its 5 m", gaps = "the gate (4 m on the south wall at x 2910) and the east gate (3 m on the east wall at y 3612)", why = "W4 4.2: the drawn precinct, 38 u thick and 160 u high" }
+gate = { at_m = [2910, 3330], opening_m = 4.0, tower_m = [5.0, 5.0], tower_eaves_m = 9.0, tower_ridge_m = 12.0, lintel_from_m = 5.0, lintel_to_m = 9.0, colour = "bo_stone", roof_colour = "bo_slate", leaves = { width_m = 2.0, thickness_m = 0.2, height_m = 4.5, colour = "bo_timber", state = "open" }, why = "W4's gatehouse (14 by 10 m, a passage 4 by 5 m) as two towers and a beam: a body passes under 1.2 m of beam, not through a room; the leaves stand open against the towers' inner faces" }
+porter_lodge = { at_m = [2898, 3333.7], size_m = [8, 5], eaves_m = 3.0, ridge_m = 5.5, colour = "bo_wall", roof_colour = "bo_slate" }
+east_gate = { at_m = [3345, 3612], opening_m = 3.0, pier_m = [1.5, 1.5], height_m = 5.5, colour = "bo_stone", why = "W6 D2's east gate: open, a 3 m opening between two piers in the wall" }
+church = { piece = "valley/church.csv", axis_y_m = 3594, west_front_x_m = 3216, bounds_m = [3212, 3572, 3304, 3616], floor_m = 294.0, why = "W4 4.2 at true scale: 84 m" }
+bell_tower = { at_m = [3322.5, 3582], size_m = [8, 8], shaft_to_m = 30.0, belfry_to_m = 36.0, spire_to_m = 42.0, pier_m = 2.0, mid_pier_m = 1.0, beam_at_m = 33.0, colour = "bo_tower", roof_colour = "bo_slate", bell = { model = "bell", scale = 2, at_m = 31.5 }, why = "W4 4.2: 8 m square, shaft 30 m, a belfry of two openings a face, spire to 42 m: the valley's tallest thing, pale on the dark slope (W4 5.4)" }
+cloister = { piece = "valley/cloister.csv", bounds_m = [2968, 3584, 3032, 3648], centre_m = [3000, 3616], floor_m = 295.0, why = "W4 4.2: 60 m square, ranges 10 m deep, a walk of 4 m round a garth of 32 m" }
+graveyard = { origin_m = [3226, 3552], rows = 3, cols = 8, pitch_m = [6, 4], stone_m = [0.6, 0.2], height_m = 0.9, colour = "bo_bone", why = "W4 4.2: south of the church" }
+herb_garden = { rect_m = [3060, 3380, 3160, 3490], wall = { thickness_m = 0.6, height_m = 1.5 }, gate_m = { side = "west", at_y = 3435, width = 3.0 }, beds = { count = 8, depth_m = 8, walk_m = 4, inset_m = 6, height_m = 0.5, colour = "bo_earthbank" }, colour = "bo_stone", why = "W4 4.2's herb garden (110 m square) at 100 by 110 m in the drawn garden's east part, clear of the court's way to the church; eight raised beds along the contours" }
+fishpond_kerb = { width_m = 0.4, height_m = 0.3, colour = "bo_stone" }
+court_well = { at_m = [2950, 3390], radius_m = 1.0, height_m = 0.9, sides = 12, colour = "bo_stone", prop = "well_roof", why = "W6 R6, the court's well" }
+guest_buildings = [                           # W10 5.9: by the gate and west of the court, not in the drawn south-east block, which lies across the Gateway's line to the bell tower (8.1)
+  { key = "guest hall", at_m = [2995, 3352], size_m = [40, 14], yaw = 0,  eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate" },
+  { key = "infirmary",  at_m = [2995, 3380], size_m = [40, 14], yaw = 0,  eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate" },
+  { key = "barn",       at_m = [2885, 3470], size_m = [36, 12], yaw = 90, eaves_m = 7.0, ridge_m = 11.0, colour = "bo_timber", roof_colour = "bo_thatch" },
+]
+
+[things.mill]
+house = { at_stream = [1683, 14.5], size_m = [12, 9], eaves_m = 6.0, ridge_m = 10.0, yaw = "along:stream", colour = "bo_wall", roof_colour = "bo_thatch", why = "W4 4.3: 12 by 9 m, a stone floor and a timber one, ridge 10 m; its east wall on the race's bank" }
+wheel = { at_stream = [1683, 8.5], size_m = [5.0, 1.2], height_m = 5.0, yaw = "along:stream", colour = "bo_timber", why = "W4 4.3's wheel, 5 m across, 1.2 m wide, as a plain volume in the race (the model is the dressing's)" }
+weir = { colour = "bo_stone" }
+props = [ { model = "cart", at_stream = [1675, 24], angle = 0 }, { model = "sack", at_stream = [1690, 20], angle = 30 }, { model = "sack", at_stream = [1691, 21], angle = 80 }, { model = "barrel", at_stream = [1695, 19], angle = 0 } ]
+
+[things.farms]
+buildings = [
+  { key = "Upper Farm, farmhouse", at_m = [3740, 2754.5], size_m = [12, 7], yaw = 0,  eaves_m = 5.5, ridge_m = 9.0, colour = "bo_wall",   roof_colour = "bo_roof" },
+  { key = "Upper Farm, byre",      at_m = [3761, 2737],   size_m = [10, 6], yaw = 90, eaves_m = 3.0, ridge_m = 5.5, colour = "bo_wall",   roof_colour = "bo_thatch" },
+  { key = "Upper Farm, barn",      at_m = [3790.5, 2722.5], size_m = [18, 9], yaw = 0, eaves_m = 6.0, ridge_m = 9.0, colour = "bo_timber", roof_colour = "bo_thatch" },
+  { key = "Lower Farm, farmhouse", at_m = [3225, 2151.5], size_m = [12, 7], yaw = 0,  eaves_m = 5.5, ridge_m = 9.0, colour = "bo_wall",   roof_colour = "bo_roof" },
+  { key = "Lower Farm, byre",      at_m = [3247, 2130],   size_m = [10, 6], yaw = 90, eaves_m = 3.0, ridge_m = 5.5, colour = "bo_wall",   roof_colour = "bo_thatch" },
+  { key = "Lower Farm, barn",      at_m = [3280.5, 2134.5], size_m = [18, 9], yaw = 0, eaves_m = 6.0, ridge_m = 9.0, colour = "bo_timber", roof_colour = "bo_thatch" },
+]
+haystacks = [ { at_m = [3805, 2745], size_m = [4, 4] }, { at_m = [3812, 2738], size_m = [4, 4] }, { at_m = [3292, 2152], size_m = [4, 4] } ]
+haystack = { eaves_m = 1.5, ridge_m = 3.5, colour = "bo_field" }
+props = [ { model = "cart", at_m = [3752, 2733], angle = 20 }, { model = "barrel", at_m = [3733, 2747], angle = 0 }, { model = "crate", at_m = [3735, 2746], angle = 15 }, { model = "cart", at_m = [3238, 2140], angle = 200 }, { model = "barrel", at_m = [3216, 2145], angle = 0 } ]
+
+[things.quarry]
+crane = { at_m = [2160, 3805], post_m = [1.0, 1.0], height_m = 12.0, jib = { length_m = 10.0, section_m = 0.6, yaw = -90 }, colour = "bo_timber", why = "W4 4.3's crane at the rim, seen down the Dungeon Road (W6 1.1): a post and a jib over the north face as plain volumes; the recipe is the dressing's" }
+blocks = { at_m = [[2215, 3392], [2222, 3398], [2228, 3390], [2190, 3405], [2196, 3412], [2240, 3402]], size_m = [2.0, 1.0], height_m = 1.0, colour = "bo_quarry", why = "cut blocks at the pit's mouth, waiting for the cart" }
+shelter = { at_m = [2180, 3430], size_m = [6, 4], eaves_m = 2.6, ridge_m = 3.8, yaw = 10, colour = "bo_timber", roof_colour = "bo_thatch" }
+props = [ { model = "cart", at_m = [2205, 3380], angle = 100 }, { model = "tool_rack", at_m = [2184, 3424], angle = 100 } ]
+door = { front_m = { width = 14.0, depth = 4.0, height = 9.0 }, opening_m = { width = 4.0, height = 5.0 }, mouth_back_m = 0.5, colour = "bo_dungeon", mouth_colour = "bo_dark", why = "W4 4.3: a portal in the face, its opening 128 by 160 u; the front hides the floor's last 4 m (2.8); the door is shut: travel is taken at it (W6 D6)" }
+
+[things.posts]
+banner = "banner_red"
+props_each = [ { model = "weapon_stand", along_m = -6, into_m = 4 }, { model = "bench", along_m = -9, into_m = 4 } ]
+
+[things.shrines]
+pillar = { size_m = [0.8, 0.8], height_m = 2.4, colour = "bo_stone" }
+roof = { size_m = [1.4, 1.4], ridge_over_m = 0.5, colour = "bo_slate" }
+off_way_m = 1.5                                # its pillar 1.5 m beyond the way's shoulder, on the side away from the stream or the steeper ground
+
+[things.campfires]
+ring_radius_m = 2.0
+seats = "two bench props 2.5 m off the fire, facing it"
+flame = { size = 1.6, light = 250, color = "255 170 90" }
+
+[things.camps]
+tent = { size_m = [3.0, 2.5], eaves_m = 0.4, ridge_m = 1.9, colour = "bo_canvas", roof_colour = "bo_canvas" }
+orchard = { tents = [[3950, 2532, 135], [3972, 2530, 100], [3962, 2505, 200]], fire = [3956, 2516], stand = [3966, 2522] }
+ridge = { tents = [[1932, 2048, 60], [1968, 2056, 120]], fire = [1952, 2050], stand = [1945, 2060] }
+spring_boulders = { at_m = [[3680, 3985, 3.0, 2.2], [3718, 3990, 2.6, 2.0], [3688, 4015, 2.4, 1.8], [3725, 4012, 3.2, 2.4], [3705, 3972, 2.0, 1.6]], colour = "bo_rock", why = "W6 4.3: boulders a body can stand behind, cutting the Captain's crossbow: x, y, side (m), height (m)" }
+
+[rest_places]                                 # W6 5.1: a body gets up at the rest place nearest in a straight line; each a group of spawns (gm_spawn with a rest key, W6 E3) round its thing
+spawns = { ring_m = [3.5, 6.0], each_ring = [8, 8], at_r1 = 16, elsewhere = 9, note = "16 at the Green (two rings of 8 at 3.5 and 6 m round the well), 9 elsewhere (a ring of 8 at 3.5 m and one at the thing's front); facing the thing's way out; a point that falls on a solid, in water or on steep ground moves out along its ray to the first clear ground" }
+off_way = "a rest place within its thing's half size + 1.5 m of a way's formation moves square off the way's nearest centre line to that distance, on the side it lies on (W10 6.7)"
+list = [
+  { key = "r1",  name = "the Green",               kind = "well",      at_local = [0, 194] },
+  { key = "r2",  name = "the Narrows road",         kind = "campfire",  at_m = [2535, 1857] },
+  { key = "r3",  name = "the Narrows watch post",   kind = "post fire", post = "narrows" },
+  { key = "r4",  name = "the Dungeon Road",         kind = "campfire",  at_m = [2362.5, 3142.5] },
+  { key = "r5",  name = "the abbey path",           kind = "shrine",    at_m = [2790, 2982] },
+  { key = "r6",  name = "the monastery's court",    kind = "well",      at_m = [2950, 3390] },
+  { key = "r7",  name = "the bridge",               kind = "shrine",    at_m = [3010, 2665] },
+  { key = "r8",  name = "the Upper Farm's gate",    kind = "shrine",    at_m = [3778, 2722], was_m = [3720, 2730], note = "W6's point is the upper path's end, 328 m from Orchard Wood's camp once off the path; the farm's other gate, where the orchard path leaves the yard for the wood, keeps the camp within 320 m" },
+  { key = "r9",  name = "below the Spring",         kind = "campfire",  at_m = [3610, 3870] },
+  { key = "r10", name = "the West Pass watch post", kind = "post fire", post = "west" },
+  { key = "r11", name = "Ridge Wood's edge",        kind = "shrine",    at_m = [2180, 2110] },
+]
+from_dungeon = { count = 9, note = "W6 E4: a body back from the Dungeon stands at its door facing out: a ring of 8 at 3.5 m round a point 9 m before the door on the cutting's floor, and that point" }
+
+# ------------------------------------------------------------------------------------------------ the places of the game (W10 6)
+[zone]                                        # the valley's row in the land's ZONE section and its air (WORLD.md 2.4; AIR.md 10; PLAYER-SPEC.md 8)
+key = "monastery_valley"
+words = "place.town"                          # W6 D8: served as town at the switch-over; its words row renamed Monastery Valley
+gm_ambience = "vale"
+gm_music = "valley"
+gm_danger = "danger-6 D2 A2 C2"
+sky_and_light = "W4 5.3's row for Monastery Valley: zenith 52 108 196, horizon 214 222 226, sun 255 240 210, fog 0.000012 of 180 186 190 (seen 3.1 km)"
+
+[people]                                      # every post: creature row, encounter, where, facing (yaw), and why there (W6 3, 4.2, 4.3; re-placed where W10 says)
+heart_local = [
+  { creature = "yard_master", encounter = "yard",   at = [0, 114],   angle = 270 },
+  { creature = "yard_master", encounter = "yard#2", at = [-28, 114], angle = 270 },
+  { creature = "yard_master", encounter = "yard#3", at = [28, 114],  angle = 270 },
+  { creature = "yard_master", encounter = "spar",   at = [-42, 62],  angle = 0 },
+  { creature = "dummy", encounter = "dummy", at = [-35, 26], angle = 270 }, { creature = "dummy", encounter = "dummy", at = [-23, 38], angle = 270 }, { creature = "dummy", encounter = "dummy", at = [-35, 50], angle = 270 },
+  { creature = "dummy", encounter = "range", at = [38, 48], angle = 270 }, { creature = "dummy", encounter = "range", at = [38, 60], angle = 270 }, { creature = "dummy", encounter = "range", at = [38, 72], angle = 270 },
+  { creature = "smith", encounter = "smith", at = [-48.5, 208.9], angle = 0, was = [-48, 197], note = "2 m before the smithy's open front; the smithy moved off road.qhE's formation (W10 5.3)" },
+]
+land = [
+  { creature = "miller", encounter = "miller", at_stream = [1683, 21.0], angle = "out", was = [2925, 2622], note = "at the mill's door in its north-west wall, facing out to the yard" },
+  { creature = "farmer", encounter = "farmer", at = [3752, 2738], angle = 315, was = [3760, 2725], note = "in the Upper Farm's yard, facing south-east to the orchard and the wood" },
+  { creature = "porter", encounter = "porter", at = [2915, 3345], angle = 270, was = [2915, 3350], note = "inside the monastery's gate, facing it" },
+  { creature = "watchman", encounter = "watch_west", post = "west", along_m = 6.0, into_m = 3.0, note = "inside the West Pass gateway, beside its opening on the tower's side, facing the opening" },
+  { creature = "watchman", encounter = "watch_narrows", post = "narrows", along_m = 6.0, into_m = 3.0, note = "inside the Narrows gateway, likewise" },
+  { creature = "shieldbearer", encounter = "orchard", at = [3960, 2520], angle = 135, leash_u = 700, sight_u = 400, note = "Orchard Wood's leader at the clearing's middle, facing the farm (north-west)" },
+  { creature = "cutthroat", encounter = "orchard", at = [3955.05, 2524.95], angle = 135, leash_u = 400, sight_u = 520, note = "7 m to his right" },
+  { creature = "cutthroat", encounter = "orchard", at = [3964.95, 2515.05], angle = 135, leash_u = 400, sight_u = 520, note = "7 m to his left" },
+  { creature = "sentinel", encounter = "ridge", at = [1947, 2070], angle = 0, leash_u = 900, sight_u = 700, note = "on Ridge Wood's shelf (3 m up), its edge facing east" },
+  { creature = "venomer", encounter = "ridge", at = [1947, 2064], angle = 0, leash_u = 640, sight_u = 420 },
+  { creature = "venomer", encounter = "ridge", at = [1947, 2076], angle = 0, leash_u = 640, sight_u = 420 },
+  { creature = "captain", encounter = "spring", at = [3699, 4002], angle = 270, leash_u = 900, sight_u = 700, was = [3705, 4002], note = "in the hollow, the pool and the fall behind him; W6's point is 4.4 m from the stream's line: moved 6 m west onto the hollow's floor" },
+]
+
+[goals]                                       # W6 2.4, re-placed
+heart_local = [ { key = "arrival", at = [-23, 34] }, { key = "yard", at = [0, 107] }, { key = "rack", at = [35, 30] }, { key = "range", at = [38, 34] }, { key = "well", at = [0, 190] }, { key = "smith", at = [-45.5, 208.9], was = [-45, 197] }, { key = "market", at = [52, 167], was = [55, 198] } ]
+land = [ { key = "to:dungeon", at = "door", before_m = 7 }, { key = "rite", at = "altar" }, { key = "orchard", at = [3940, 2545] }, { key = "spring", at = [3668, 3975], was = [3690, 3955], note = "the hollow's mouth on the Spring path's bank (W6's point is across the stream)" }, { key = "ridge", at = [2000, 2080] },
+  { key = "monastery", at = [2910, 3322] }, { key = "mill", at = "mill door" }, { key = "west_pass", post = "west", into_m = 5 }, { key = "narrows", post = "narrows", into_m = 5 },
+  { key = "to:quarry_hills", post = "west", into_m = -8 }, { key = "to:lake_country", post = "narrows", into_m = -8 } ]
+
+[areas]                                       # W6 2.2's boxes (x0, x1, y0, y1), in this order (the first that holds the eye wins); the air of AIR.md 4; music "holy" (PLAYER-SPEC 8)
+list = [
+  { key = "church",       box = [3212, 3304, 3572, 3616], ambience = "hall", band_u = 192, music = "holy", fog = { density = 0.00015, color = "70 66 70" } },
+  { key = "cloister",     box = [2968, 3032, 3584, 3648], ambience = "court", music = "holy" },
+  { key = "monastery",    box = [2850, 3345, 3330, 3795], ambience = "court", music = "holy" },
+  { key = "gateway",      box_local = [-14, 14, -16, 0], ambience = "town", band_u = 960 },
+  { key = "yard",         box_local = [-53, 26, 0, 84], practice = 1, ambience = "town", band_u = 960 },
+  { key = "range",        box_local = [26, 53, 0, 84], practice = 1, ambience = "town", band_u = 960 },
+  { key = "yard_ring",    box_local = [-40, 40, 100, 130], ambience = "town", band_u = 960 },
+  { key = "smithy",       box_local = [-88, -48, 182, 220], ambience = "town", band_u = 960 },
+  { key = "market",       box_local = [50, 92, 154, 240], ambience = "town", band_u = 960 },
+  { key = "green",        box_local = [-42, 42, 150, 246], ambience = "town", band_u = 960 },
+  { key = "mill",         box = [2905, 3010, 2600, 2700] },
+  { key = "upper_farm",   box = [3715, 3820, 2700, 2775], ambience = "orchard" },
+  { key = "lower_farm",   box = [3200, 3310, 2110, 2170], ambience = "orchard" },
+  { key = "orchard_wood", box = [3880, 4060, 2420, 2620], ambience = "wood", band_u = 512 },
+  { key = "orchard",      box = [3375, 3840, 2280, 2700], ambience = "orchard" },
+  { key = "terraces",     box = [3345, 3990, 2805, 3315], ambience = "orchard" },
+  { key = "ridge_wood",   box = [1880, 2060, 1980, 2160], ambience = "wood", band_u = 512 },
+  { key = "old_quarry",   box = [1875, 2340, 3360, 3780], ambience = "pit" },
+  { key = "spring",       box = [3640, 3800, 3930, 4110] },
+  { key = "west_pass",    box = [1556, 1650, 2950, 3050], ambience = "pass", was = [1560, 1800, 2900, 3060] },
+  { key = "narrows",      box = [2560, 2720, 1505, 1720], ambience = "gorge", fog = { density = 0.00005, color = "150 156 160" } },
+]
+z = "from the lowest ground in the box less 8 m to the highest plus 32 m (W8's: 256 and 1,024 u)"
+
+[signposts]                                   # W6 2.3, re-placed: a post at W6's point (or, where it moved, the point given), pushed square off any way's formation to 1 m beyond it (W10 6.8); an arm points from the post to 30 m along the way it names, from the way's point nearest the post (W8's rule)
+list = [
+  { key = "S1",  at_local = [14, 200], arms = [["place.dungeon_road", "path.dungeon", 30], ["place.monastery", "path.abbey", 30], ["place.mill", "path.bridge", 30], ["place.west_pass", "road.qhE", -30], ["place.narrows", "heart_street", -30]], note = "the Green, beside the well: the map's drawn post" },
+  { key = "S2",  at_local = [20, -10], arms = [["place.yard", [2430, 2175]], ["place.ridge_wood", "ridge_path", 30], ["place.narrows", "road.eastN", -30]] },
+  { key = "S3",  near_rest = "r4", side_m = 3, arms = [["place.old_quarry", "path.dungeon", 30], ["place.green", "path.dungeon", -30]] },
+  { key = "S4",  at_m = [2290, 3346], arms = [["place.monastery", "cart_track", 30], ["place.green", "path.dungeon", -30], ["place.old_quarry", "path.dungeon", 30]], was_m = [2275, 3435], note = "where the cart track leaves the Dungeon Road at the quarry's mouth (W6 put it at the door; the track starts 105 m south of the door)" },
+  { key = "S5",  near_rest = "r5", side_m = 3, arms = [["place.monastery", "path.abbey", 30], ["place.green", "path.abbey", -30]] },
+  { key = "S6",  at_m = [2920, 3315], arms = [["place.old_quarry", "cart_track", -30], ["place.green", "path.abbey", -30]], was_m = [2910, 3315], note = "W6's point is on the abbey path's formation before the gate: 10 m east of it" },
+  { key = "S7",  at_m = [2950, 3400], arms = [["place.church", "precinct_church", 30], ["place.spring", "precinct_church", 30]] },
+  { key = "S8",  at_m = [3010, 2678], arms = [["place.green", "path.bridge", -30], ["place.upper_farm", "path.bridge", 30], ["place.lower_farm", "path.lower", 30], ["place.orchard", "path.bridge", 30]] },
+  { key = "S9",  near_rest = "r8", side_m = 3, arms = [["place.orchard_wood", "orchard_path", 30], ["place.terraces", "east_path", -30], ["place.green", "path.upper", -30]], was_m = [3720, 2730] },
+  { key = "S10", post = "west", into_m = 10, along_m = -6, arms = [["place.west_pass", "road.qhE", -30], ["place.quarry_hills", "road.qhE", -30], ["place.green", "road.qhE", 30]], was_m = [1765, 2930], note = "inside the West Pass gateway, beside the road" },
+  { key = "S11", post = "narrows", into_m = 10, along_m = -6, arms = [["place.narrows", "road.eastN", -30], ["place.lake_country", "road.eastN", -30], ["place.gateway", "road.eastN", 30]], was_m = [2640, 1680], note = "inside the Narrows gateway, beside the road" },
+]
+
+# ------------------------------------------------------------------------------------------------ woods and growth by rule (W10 7)
+[scatter]                                     # W5's draw (six-zones [scatter]: h = SplitMix64 of seed ^ (i << 32 | j); d0..d3 its four 16-bit parts over 65,536); every tree keeps the rules of keep
+keep = "6 m off a way's formation; off water (the water's edge and 4 m); off a level area, a cut, a channel, a pit, a heap, the shelf and the cliff (by the node's tag: natural ground, the terraces' banks and the hollow fill only; the single trees and the garden's also on the heart's and the monastery's level ground); off every solid's footprint and 8 m (4 m for the orchard and the stream's trees); off a piece's bounds and 8 m; off a cell steeper than 35 deg; inside the valley"
+woods = { seed = 0x56574f44, inside = "wood.04, wood.05 (Ridge Wood), wood.06, wood.07 (Orchard Wood), wood.08", cell_m = 11, chance = "d2 < 0.85 (the rest are glades)", at = "(11 i + 1.5 + 8 d0, 11 j + 1.5 + 8 d1)", scale = "1.0 + 0.4 d3", yaw = "360 (d0 + d1) mod 1", model = "bo_pine where the natural ground is above 330 m, else bo_tree", keep_out = "the camps' clearings: 18 m round (3960, 2520) in Orchard Wood, 24 m round (1950, 2062) in Ridge Wood" }
+wood_edge = { seed = 0x56454447, inside = "within 12 m inside each wood's outline", cell_m = 7, chance = "d2 < 0.7", at = "(7 i + 1 + 5 d0, 7 j + 1 + 5 d1)", scale = "0.6 + 0.2 d3", yaw = "360 d3", model = "bo_tree", why = "W4 3.2: the wall a meadow sees" }
+orchard = { seed = 0x564f5243, inside = "places.orchard's outline", grid_m = 12, axis = "along the outline's first edge (3375, 2625) to (3750, 2700): 11.31 deg, from its first corner", inset_m = 6, scale = "0.45 + 0.1 d0", yaw = "360 d1", model = "bo_tree", why = "W4 3.2: standard fruit trees 10 to 12 m apart; small trees, 4 to 5 m" }
+stream = { seed = 0x56535452, along = "river.upper from s 100 to s 2820, every 15 m, on alternate banks, 3 m beyond the bank top (the half width + 1.5 m ... + 3 m)", scale = "0.8 + 0.2 d0", yaw = "360 d1", model = "bo_tree", why = "W4 3.2: the stream's line from afar" }
+meadow = { seed = 0x564d4544, cell_m = 141, chance = "d2 < 0.5", group = "1 + floor(3 d3) trees", centre = "(141 i + 20 + 101 d0, 141 j + 20 + 101 d1)", tree_t = "draw with seed + 1 + t: at centre + (16 (d0 - 0.5), 16 (d1 - 0.5)), scale 1.1 + 0.4 d2, yaw 360 d3", inside = "the valley's open land below 330 m natural: not in a wood, the orchard, the terraces' outline, the heart, the precinct, a farm's or the mill's yard", model = "bo_tree", why = "W4 3.2: single oaks or groups of three, one group to 2 hectares" }
+slopes = { seed = 0x56534c4f, cell_m = 80, chance = "d2 < 0.45", group = "1 + floor(5 d3) trees", centre = "(80 i + 12 + 56 d0, 80 j + 12 + 56 d1)", tree_t = "as W5's pines on the open hills", inside = "the valley's land above 330 m natural, not in a wood", model = "bo_pine", why = "W4 3.1: pines on the slopes under the mountains" }
+single = [ { what = "the Green's oak", at_local = [-28, 232], scale = 1.3, yaw = 40, model = "bo_tree" } ]
+garden = "the monastery garden's eight drawn trees (curves symbols trees.monastery_garden) at scale 0.6, but where keep refuses them"
+
+# ------------------------------------------------------------------------------------------------ W13 (2026-12-25)
+[barrier]                                     # W13: the architect's rule of 2026-12-24 23:26 (TW2's finding 1), for every barrier of every zone
+over_u = 96                                   # a barrier's top over the highest walkable ground within reach_m of it
+reach_m = 12                                  # on the zone's side and along it: past the stretch's ends and its joints
+walkable = "a floor of the final ground (a triangle of the 4 m cells whose normal's z is 0.7 or more: gm-core's floor), not under the barrier itself; and the top of any solid a body gets onto (within a crouch-jump, 59.6 u, of such a floor beside it)"
+jump = { run_u_s = 320, from_m = 40, rule = "W13's, beyond the architect's: no running jump from a floor within 40 m arrives over the top: z + 14 + 270 t - 400 t^2 < top, with t = (d - 16) / 320 s and d the distance in units from the floor to the barrier's footprint (270 u/s up, gravity 800, the tuck's 14 u)" }
+top = "the highest of: the barrier's own rule (its table's height over the ground under it), the rule's (the highest walkable ground within 12 m + 96 u, rounded up to a whole unit), and every running jump's arrival + 1 u"
+joints = "no step at a joint a body can use: every stretch meets the rule over the ground beyond its ends, so no top is reached from the ground; neighbouring stretches are mitred (no gap between them)"
+gates = "a gate's leaves (and a shut gateway's block) by the same rule against the road as formed; a gate's posts 16 u over its leaves"
+grille = { under_bed_u = 32, rule = "a grille reaches 32 u under the lowest bed below it (sampled every 0.5 m over its footprint); no weir stands under a grille or within 4 m of it along the water; its top meets what closes above it (an arch, the wall's top)" }
+body = { half_u = 16, standing_u = 56, crouched_u = 28, step_u = 18, jump_u = 45.6, crouch_tuck_u = 14, crouch_jump_u = 59.6, why = "gm-core at 673404b5: jump_velocity 270 u/s, gravity 800; CROUCH_TUCK = (32 - 4) / 2: the feet reach 59.6 u over the launch at 64 ticks a second (TW2)" }
+falls = "the gorge's rim, the cliffs' lip and the decks' ends are falls, not walls: a running jump off them lands in deep water (carried back) or on ground the zones reach (W13's jump check, W13-tables-corrected.md 1)"
+check = "drafts/world/corrected/reference/barrier13.mjs pair|A|B: every stretch of every barrier against the rule and the jump, every joint, every grille against its bed, every spawn against every solid"
+
+[trees]                                       # W13 (W12 7, the architect's answers 1 to 5 of 2026-12-25 00:28): the valley's real trees in place of the two placeholders; the pair's and the six zones' woods keep bo_tree and bo_pine
+stored = "every tree model is stored at half size: placed at 2 x the rule's scale (bushes and ferns at their own size, x 1); the origin is the trunk's foot at the lowest ground under the trunk; its solid is its row's shadowed box (below) x the placed scale, turned by its yaw"
+models = [   # height and crown across at rule scale 1 (m); trunk box at rule scale 1 in placed units about the origin before the yaw (x0, x1, y0, y1, top); from assets/scenery/scenery.toml on world/valley-growth 201dc51b
+  { key = "oak",          height_m = 15.3, crown_m = 11.9, trunk_u = [-34, 34, -30, 38, 152] },
+  { key = "oak_b",        height_m = 14.6, crown_m = 10.2, trunk_u = [-36, 28, -36, 24, 142] },
+  { key = "broadleaf",    height_m = 13.3, crown_m = 5.4,  trunk_u = [-20, 28, -30, 22, 324] },
+  { key = "broadleaf_b",  height_m = 11.6, crown_m = 6.7,  trunk_u = [-26, 28, -26, 26, 204] },
+  { key = "orchard_tree", height_m = 4.6,  crown_m = 2.8,  trunk_u = [-10, 12, -8, 12, 76] },
+  { key = "alder",        height_m = 11.4, crown_m = 5.1,  trunk_u = [-16, 22, -20, 20, 156] },
+  { key = "pine_c",       height_m = 14.4, crown_m = 8.2,  trunk_u = [-14, 14, -14, 14, 186] },
+  { key = "bush",         height_m = 1.6,  crown_m = 2.0,  trunk_u = [-22, 22, -22, 22, 40], solid = "clip", own_size = true },
+  { key = "bush_flowers", height_m = 1.6,  crown_m = 2.0,  own_size = true, solid = "none" },
+  { key = "fern",         height_m = 0.84, crown_m = 2.8,  own_size = true, solid = "none", tier = "detail" },
+]
+mix_draw = "a second draw at the same cell, h2 = SplitMix64 of (seed + 1) ^ key: its d0 picks the model by the shares in order, its d1 the scale within the model's range (the rule's own scale draw is no longer used)"
+woods = { models = [ ["oak", 0.35, 0.85, 1.15], ["oak_b", 0.25, 0.9, 1.2], ["broadleaf", 0.20, 0.9, 1.25], ["broadleaf_b", 0.20, 1.0, 1.4] ], above_330_m = [ ["pine_c", 1.0, 0.85, 1.35] ] }
+wood_edge = { models = [ ["broadleaf_b", 1.0, 0.6, 0.85] ] }
+edge_bushes = { seed = 0x56454242, inside = "within 12 m inside each wood's outline", cell_m = 5, chance = "d2 < 0.9", at = "(5 i + 0.5 + 4 d0, 5 j + 0.5 + 4 d1)", models = [ ["bush", 0.5, 0.9, 1.3], ["bush_flowers", 0.5, 0.9, 1.3] ], keep = "the trees' keep, 1.5 m off the band's trees (W4 3.2: one bush or small tree per 25 m2)", why = "W12 7: the edge band's bushes; bush has a clip box of 1.4 m, bush_flowers stops nobody: the band stays passable" }
+orchard = { models = [ ["orchard_tree", 1.0, 0.9, 1.2] ] }
+stream = { models = [ ["alder", 1.0, 0.85, 1.05] ] }
+meadow = { models = [ ["oak", 1.0, 0.9, 1.2] ] }
+slopes = { models = [ ["pine_c", 1.0, 0.85, 1.35] ] }
+single = "the Green's oak: oak at 1.05"
+garden = "the monastery garden's eight: orchard_tree at 1.0 + 0.3 d1"
+understorey = { seed = 0x56554e44, inside = "each wood's interior (not the 12 m edge band, not a camp's clearing)", cell_m = 25, chance = "d2 < 0.5 (8 clumps a hectare)", centre = "(25 i + 4 + 17 d0, 25 j + 4 + 17 d1)", clump = "5 items, item t by draw(seed + 1 + t, i, j): at the centre + 5 m x (d0 - 0.5, d1 - 0.5) x 2; t = 0, 1, 2 a bush (bush, bush_flowers by d2 < 0.5) at 0.9 + 0.4 d3; t = 3 a fern (detail) at 0.8 + 0.4 d3; t = 4 a young broadleaf_b at rule scale 0.4 + 0.2 d3", density = "40 items a hectare: 24 bushes, 8 ferns, 8 young trees", keep = "the trees' keep; 1.2 m off a tree's trunk box", why = "W12 5 and the architect's answer 5: a wood must close at eye height; crowns begin 3 to 5 m up and the ferns lie low" }

@@ -587,7 +587,12 @@ flames and forges.
   `market`, `orchard`, `court`, `hall`, `gorge`, `pit` and `pass`, from -42.2 LUFS (`hall`) to
   -28.4 (`pass`), every one 2 dB or more under the music at its default volume (-26.2:
   MUSIC.md 10) and none ever ducked by a fight's sound. A map names one, `none`, or several
-  with commas, each whole (`murmur,wind`: -26.3 LUFS, as v1's two loops measured).
+  with commas, each whole (`murmur,wind`: -26.3 LUFS, as v1's two loops measured). **On
+  land** (since 2026-12-26; WORLD.md 2.4) the zone the body stands in names it the same way,
+  its `gm_ambience` read as a map's word from the frame the body is in the zone
+  (`Sound::air_named`): the valley's `vale` is that kind, `wind` and `murmur,wind` the kinds
+  of those names, as on a map. Only the kinds change at a zone's edge (over the voices' 0.1 s
+  line); the land places no things and no boxes yet.
 - **The bed**, once a frame, from the kinds and weights where the listener stands: for each
   bed loop over the kinds `k` that use it with weight `w` and row `[g, p, s]`, its power
   `P = sum w g^2`, its gain `sqrt(P)`, its pitch `exp(sum w g^2 ln p / P)` and its swing

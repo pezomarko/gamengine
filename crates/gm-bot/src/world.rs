@@ -34,6 +34,20 @@ pub struct Land {
     pub lane: f32,
 }
 
+/// What a bot was told to do on the land; its world is too large to print.
+impl std::fmt::Debug for Land {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Land")
+            .field("ways", &self.ways.len())
+            .field("patrol", &self.patrol)
+            .field("leash", &self.leash)
+            .field("pace", &self.pace)
+            .field("walk_gap", &self.walk_gap)
+            .field("lane", &self.lane)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Land {
     /// A land with no ways, whose wanderers keep within 1,500 units of where they arrived.
     pub fn new(world: LandWorld) -> Land {

@@ -3,6 +3,7 @@
 //! its inputs in `assets/land/pair/`; the same inputs give the same bytes on every run.
 
 mod check;
+mod contour;
 mod geom;
 mod ground;
 mod heights;
@@ -14,6 +15,7 @@ mod pin;
 mod probe;
 mod surface;
 mod things;
+mod valley;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -41,7 +43,9 @@ pub enum LandCmd {
     /// Write a land from its inputs (`assets/land/<name>/`) into a directory, or pin it, or
     /// check that it is its pin.
     Build {
-        /// The land: `pair`, the test pair of Quarry Hills and the City.
+        /// The land: `pair`, the test pair of Quarry Hills and the City; `first`, the first
+        /// build of the country: the pair and Monastery Valley beside it (its inputs
+        /// `assets/land/valley/`, the pair's `assets/land/pair/` beside them).
         name: String,
         /// The directory to write the land into.
         #[arg(long)]
@@ -52,7 +56,8 @@ pub enum LandCmd {
         /// Write nothing: fail unless the land is its pin.
         #[arg(long)]
         check: bool,
-        /// The inputs' directory (default: assets/land/<name>).
+        /// The inputs' directory (default: assets/land/<name>; for `first` the valley's,
+        /// `assets/land/valley`, the pair's `pair` beside it).
         #[arg(long)]
         inputs: Option<PathBuf>,
         /// The scenery table's directory: the boxes of the models the land places.
@@ -68,6 +73,10 @@ pub enum LandCmd {
         /// The land's inputs: the roads, the fork, the notch the checks name.
         #[arg(long, default_value = "assets/land/pair")]
         inputs: PathBuf,
+        /// The scenery table's directory: the boxes of the models the land places (the first
+        /// build's dressing is checked by them).
+        #[arg(long, default_value = "assets/scenery")]
+        scenery: PathBuf,
     },
     /// Draw a plan of a land's directory from its files alone, as a PNG.
     Picture {
@@ -130,9 +139,20 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             if out.is_none() && !write_pin && !check {
                 anyhow::bail!("land build: say where (--out DIR), or --pin, or --check");
             }
-            let dir = inputs.unwrap_or_else(|| Path::new("assets/land").join(&name));
             let t0 = Instant::now();
-            let built = build(&dir, &scenery::load(&table)?, &maps)?;
+            let table = scenery::load(&table)?;
+            let (built, dir) = match name.as_str() {
+                "pair" => {
+                    let dir = inputs.unwrap_or_else(|| Path::new("assets/land/pair").into());
+                    (build(&dir, &table, &maps)?, dir)
+                }
+                "first" => {
+                    let dir = inputs.unwrap_or_else(|| Path::new("assets/land/valley").into());
+                    let pair = dir.join("../pair");
+                    (build_first(&pair, &dir, &table, &maps)?, dir)
+                }
+                other => anyhow::bail!("land build: no land {other} (pair, first)"),
+            };
             let (files, hash) = built.source.files()?;
             let bytes: usize = files.iter().map(|(_, b)| b.len()).sum();
             let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
@@ -155,6 +175,9 @@ pub fn run(cmd: LandCmd) -> Result<()> {
                 built.heights.half.len(),
                 t0.elapsed().as_secs_f64()
             );
+            for n in &built.things.notes {
+                println!("land build {name}: {n}");
+            }
             if let Some(out) = out {
                 for (path, b) in &files {
                     let full = out.join(path);
@@ -171,7 +194,11 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             }
             Ok(())
         }
-        LandCmd::Check { dir, inputs } => check::run(&dir, &inputs),
+        LandCmd::Check {
+            dir,
+            inputs,
+            scenery: table,
+        } => check::run(&dir, &inputs, &table),
         LandCmd::Nav {
             dir,
             tiles,
@@ -215,6 +242,9 @@ pub fn run(cmd: LandCmd) -> Result<()> {
 #[cfg_attr(not(test), allow(dead_code))]
 pub struct Built {
     pub inputs: Inputs,
+    /// The valley's inputs and what its ground's rules made, in the first build.
+    pub valley: Option<valley::Valley>,
+    pub vground: Option<valley::ground::ValleyGround>,
     pub ground: Ground,
     pub heights: Heights,
     pub things: Things,
@@ -272,15 +302,70 @@ fn hole_under(tile: &mut Tile, p: &PieceSource) {
 /// Build the land whose inputs are in `dir`, its models' boxes from the scenery `table`, its
 /// pieces' maps from `maps`.
 pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
-    let inputs = Inputs::load(dir)?;
-    let ground = Ground::build(&inputs).context("the ground")?;
+    assemble(Inputs::load(dir)?, None, table, maps)
+}
+
+/// Build the first build of the country (docs/WORLD.md 16): the pair from its inputs in
+/// `pair`, as `build` builds it, and Monastery Valley from its inputs in `valley`.
+pub fn build_first(
+    pair: &Path,
+    valley: &Path,
+    table: &scenery::Table,
+    maps: &Path,
+) -> Result<Built> {
+    let v = valley::Valley::load(valley).context("the valley's inputs")?;
+    assemble(Inputs::load(pair)?, Some(v), table, maps)
+}
+
+/// A land of the pair's inputs and, in the first build, the valley's.
+fn assemble(
+    mut inputs: Inputs,
+    valley: Option<valley::Valley>,
+    table: &scenery::Table,
+    maps: &Path,
+) -> Result<Built> {
+    // The first build's palette: the pair's, and after it every colour of the valley the
+    // pair's has not (so the pair's kinds keep their indices).
+    if let Some(v) = &valley {
+        for c in &v.palette {
+            if !inputs.palette.iter().any(|p| p.key == c.key) {
+                inputs.palette.push(c.clone());
+            }
+        }
+        // The woods' far canopy shells' one colour (W13 5.1: the mean of the valley's real
+        // trees' crown paint).
+        inputs.palette.push(inputs::Colour {
+            key: valley::trees::SHELL_PAINT.to_string(),
+            rgb: valley::trees::SHELL_RGB,
+        });
+    }
+    let mut ground = Ground::build(&inputs).context("the ground")?;
+    let vground = match &valley {
+        Some(v) => {
+            Some(valley::ground::apply(&mut ground, &inputs, v).context("the valley's ground")?)
+        }
+        None => None,
+    };
     let heights = heights::round(&ground)?;
     let kinds = Kinds::new(&inputs, &ground)?;
+    let vwater = match (&valley, &vground) {
+        (Some(v), Some(vg)) => Some(valley::water::levels(&ground, v, vg)?.level),
+        _ => None,
+    };
+    let vkinds = match (&valley, &vground, &vwater) {
+        (Some(v), Some(vg), Some(w)) => {
+            Some(valley::kinds::ValleyKinds::new(&inputs, v, vg, w.clone())?)
+        }
+        _ => None,
+    };
     let sheet = ground.sheet;
     let side = (sheet.tile * 32.0).round() as u32;
     let spacing = (sheet.step * 32.0).round() as u32;
     let per = sheet.per_tile();
-    let gate = north_gate(maps)?;
+    let mut pieces = vec![north_gate(maps)?];
+    if let Some(v) = &valley {
+        pieces.extend(valley::pieces(v, maps)?);
+    }
     let mut tiles = Vec::new();
     for at in heights::tiles(&sheet) {
         let (i0, j0) = heights::tile_nodes(&sheet, at);
@@ -292,11 +377,18 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
         }
         let mut tile = Tile::new(at, side, spacing, &quarters)
             .with_context(|| format!("the tile at column {}, row {}", at[0], at[1]))?;
-        hole_under(&mut tile, &gate);
+        for p in &pieces {
+            hole_under(&mut tile, p);
+        }
         let mut cells = Vec::with_capacity(per * per);
         for j in j0..j0 + per {
             for i in i0..i0 + per {
-                cells.push(kinds.of(&ground, &heights, i, j));
+                cells.push(match (&vkinds, &vground) {
+                    (Some(vk), Some(vg)) if ground.zone[sheet.idx(i, j)] == vg.mv => {
+                        vk.of(&ground, vg, &heights, i, j)
+                    }
+                    _ => kinds.of(&ground, &heights, i, j),
+                });
             }
         }
         tiles.push((
@@ -307,7 +399,28 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
             },
         ));
     }
-    let places = read_places(&inputs)?;
+    let mut places = read_places(&inputs)?;
+    let mut left = Vec::new();
+    if let Some(v) = &valley {
+        let zones: Vec<Vec<P>> = ["qh", "city", v.str(&["frame", "zone"])?]
+            .iter()
+            .map(|z| inputs.zone(z).map(<[P]>::to_vec))
+            .collect::<Result<_>>()?;
+        let (theirs, out) = valley::places(v, &zones)?;
+        places.extend(theirs);
+        left = out;
+    }
+    // The valley's dressing (W14): its placed things take the places of the props they
+    // replace, and its lights move the flames and lights of what they dress.
+    let mut dressed = Vec::new();
+    let dressing = match &valley {
+        Some(v) => {
+            let rows = valley::dressing::rows(v).context("the valley's dressing.csv")?;
+            dressed = valley::dressing::dress_places(&rows, &mut places)?;
+            rows
+        }
+        None => Vec::new(),
+    };
     let paints = Paints::new(&inputs);
     let mut b = Builder {
         inp: &inputs,
@@ -321,10 +434,131 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
     b.houses().context("the houses")?;
     b.landmarks().context("the landmarks")?;
     b.rocks().context("the rocks")?;
-    b.test_edge().context("the test's edge")?;
+    // In the first build the valley's West Pass wall and gateway stand in place of the test
+    // edge's 26 West Pass rows (W10 1.2, 4.5): its stretch on the pass's line and its gate.
+    let west = match &valley {
+        Some(v) => Some((
+            v.str(&["passes", "west", "line"])?.to_string(),
+            v.f64(&["passes", "west", "from_s_m"])?,
+            v.f64(&["passes", "west", "to_s_m"])?,
+        )),
+        None => None,
+    };
+    b.test_edge(west.as_ref().map(|(l, a, c)| (l.as_str(), *a, *c)))
+        .context("the test's edge")?;
     b.trees(table).context("the trees")?;
     b.props(&places, table).context("the props' colliders")?;
-    let things = b.out;
+    if let (Some(v), Some(vg)) = (&valley, &vground) {
+        for s in valley::water::sills(v, vg, &b.surf)? {
+            b.put("weir", s, "bo_stone", "bo_stone")?;
+        }
+        // The table's solids as the designer drew them: their footprints (which the trees keep
+        // clear of, the replaced ones too: a thing stands there) and their names (which the
+        // dressing's rows replace).
+        let table0 = valley::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))?;
+        let footprints: Vec<valley::things::Footprint> = table0.iter().map(|(_, fp)| *fp).collect();
+        let replacing = valley::dressing::replacing(&dressing, &table0)?;
+        let trees = valley::trees::trees(
+            &inputs,
+            v,
+            &ground,
+            &heights,
+            vg,
+            vwater.as_deref().unwrap_or_default(),
+            &footprints,
+            &valley::piece_places(v)?,
+            (valley::trees::UNDER_CELL_M, valley::trees::UNDER_CHANCE),
+        )
+        .context("the valley's trees")?;
+        let base = b.out.models.len() as u8;
+        b.out
+            .models
+            .extend(trees.models.iter().map(|m| m.key.clone()));
+        // The dressing's models after the trees', in the order of their first row.
+        for r in &dressing {
+            if !b.out.models.contains(&r.model) {
+                b.out.models.push(r.model.clone());
+            }
+        }
+        let listed = b.out.models.clone();
+        let index_of = |key: &str| -> Result<u8> {
+            listed
+                .iter()
+                .position(|m| m == key)
+                .map(|k| k as u8)
+                .ok_or_else(|| anyhow!("the land lists no model {key}"))
+        };
+        let (placed, colliders) =
+            valley::dressing::place(&dressing, &replacing.keeps, table, &index_of, &b.surf)
+                .context("the valley's dressing")?;
+        valley_things(&mut b, v, &heights, &replacing.solids, &colliders)
+            .context("what stands on the valley")?;
+        let n_placed = (placed.len(), colliders.len());
+        for s in colliders {
+            b.put("dressing", s, UNSEEN, UNSEEN)?;
+        }
+        b.out.notes.append(&mut dressed);
+        b.out.notes.push(format!(
+            "the valley's dressing: {} things placed by its table, {} boxes of their models \
+             stop a body, {} replaced solids that close the valley stay as their colliders",
+            n_placed.0,
+            n_placed.1,
+            replacing
+                .solids
+                .iter()
+                .zip(&table0)
+                .filter(|(r, (m, _))| **r && m.closing)
+                .count()
+        ));
+        let paint = b.paints.of(valley::trees::SHELL_PAINT)?;
+        let (by_tile, counts) = valley::trees::shells(&inputs, &trees, &ground, &heights, paint)?;
+        for (tile, data) in &mut tiles {
+            if let Some(list) = by_tile.get(&tile.at()) {
+                data.shells = list.clone();
+            }
+        }
+        let blocks: usize = by_tile.values().map(Vec::len).sum();
+        b.out.notes.push(format!(
+            "the woods' far canopy shells: {blocks} blocks of 64 m in {} tiles; {}",
+            by_tile.len(),
+            counts
+                .iter()
+                .map(|c| format!(
+                    "{} {} trees, {} cells, {} edges, {:.1} m",
+                    c.wood, c.trees, c.cells, c.edges, c.mean_height_m
+                ))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ));
+        let (inst, trunks) = valley::trees::place(&trees, &b.surf, base)?;
+        let n = (inst.len(), trunks.len());
+        b.out.instances.extend(inst);
+        for s in trunks {
+            b.put("trunk", s, UNSEEN, UNSEEN)?;
+        }
+        b.out.notes.push(format!(
+            "the valley's growth: {} instances, {} trunks and bushes' boxes",
+            n.0, n.1
+        ));
+        b.out.instances.extend(placed);
+    }
+    if valley.is_some() {
+        let solids: Vec<gm_land::Solid> = b.out.solids.iter().map(|p| p.solid.clone()).collect();
+        let moved = valley::clear_spawns(&mut places, &solids, &b.surf);
+        if !moved.is_empty() {
+            b.out.notes.push(format!(
+                "the valley's spawns clear of solids: {}",
+                moved.join("; ")
+            ));
+        }
+    }
+    let mut things = b.out;
+    if !left.is_empty() {
+        things.notes.push(format!(
+            "the valley's places in no zone of the land, left out: {}",
+            left.join(", ")
+        ));
+    }
     let mut palette: Vec<Paint> = inputs
         .palette
         .iter()
@@ -345,22 +579,132 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
         tiles,
         solids: things.solids.iter().map(|p| p.solid.clone()).collect(),
         looks: things.solids.iter().map(|p| p.look).collect(),
+        beyond_m: Vec::new(),
         instances: things.instances.clone(),
+        within_m: Vec::new(),
         models: things.models.clone(),
-        zones: zones(&inputs)?,
-        waters: waters(&inputs, &ground)?,
+        zones: zones(&inputs, valley.as_ref())?,
+        waters: {
+            let mut w = waters(&inputs, &ground)?;
+            if let (Some(v), Some(vg)) = (&valley, &vground) {
+                w.extend(valley::water::bodies(&ground, &heights, v, vg)?);
+            }
+            w
+        },
         places: places_text(&places)?,
         palette,
-        pieces: vec![gate],
+        pieces,
     };
     Ok(Built {
         inputs,
+        valley,
+        vground,
         ground,
         heights,
         things,
         places,
         source,
     })
+}
+
+/// What stands on the valley (W10 4, 5): `boxes.csv`'s rows, the closing barriers by the
+/// barrier's rule over the ground as built and the tops of the solids near them that a body
+/// gets onto (the pair's, the valley's and `extra`, the dressing's colliders), as the
+/// generator's floor (docs/WORLD.md 16). A solid the dressing `replaced` is not drawn: one
+/// that closes the valley stays as its thing's collider, unseen; any other goes.
+fn valley_things(
+    b: &mut Builder,
+    v: &valley::Valley,
+    heights: &Heights,
+    replaced: &[bool],
+    extra: &[gm_land::Solid],
+) -> Result<()> {
+    use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids};
+    let rule = Rule::of(v)?;
+    let sheet = b.g.sheet;
+    let table = solids(v, &|_, _, z0, z1| Ok((z0, z1)))?;
+    let barriers: Vec<Footprint> = table
+        .iter()
+        .filter(|(m, _)| m.closing)
+        .map(|(_, fp)| *fp)
+        .collect();
+    let reach = rule.reach_m + 2.0;
+    let near = |s: &Stand| {
+        barriers
+            .iter()
+            .any(|fp| fp.dist(s.fp.c[0], s.fp.c[1]) <= reach + s.fp.hl.hypot(s.fp.hw))
+    };
+    let mut stands: Vec<Stand> = b
+        .out
+        .solids
+        .iter()
+        .map(|p| Stand::of(&p.solid))
+        .filter(near)
+        .collect();
+    stands.extend(
+        table
+            .iter()
+            .zip(replaced)
+            .filter(|((m, _), r)| !m.closing && !**r)
+            .map(|((m, _), _)| Stand::of(&m.solid))
+            .filter(near),
+    );
+    stands.extend(extra.iter().map(Stand::of).filter(near));
+    let plat = platforms(&sheet, heights, &rule, &stands);
+    let tops: Vec<(Footprint, f64)> = stands
+        .iter()
+        .zip(&plat)
+        .filter_map(|(s, p)| p.map(|t| (s.fp, t)))
+        .collect();
+    let surf = &b.surf;
+    let adjust = |r: &things::Row, fp: Footprint, z0: f64, z1: f64| -> Result<(f64, f64)> {
+        let top = closing_top(&sheet, heights, &rule, &fp, z1, &tops);
+        let foot = if r.get("part")? == "beam over the opening" {
+            z0
+        } else {
+            let yaw = fp.sin.atan2(fp.cos);
+            let (lo, _) = surf.under(fp.c[0], fp.c[1], 2.0 * fp.hl, 2.0 * fp.hw, yaw);
+            z0.min((lo / 4.0).floor() - 32.0)
+        };
+        Ok((foot, top))
+    };
+    let ruled = solids(v, &adjust)?;
+    let (mut raised, mut most) = (Vec::new(), 0.0f64);
+    for ((m, fp), (t, _)) in ruled.iter().zip(&table) {
+        let (a, b) = (
+            f64::from(m.solid.at[2]) + f64::from(m.solid.top) / 4.0,
+            f64::from(t.solid.at[2]) + f64::from(t.solid.top) / 4.0,
+        );
+        if a > b {
+            raised.push(format!(
+                "{} at ({:.0}, {:.0} m) by {:.0} u",
+                m.kind,
+                fp.c[0],
+                fp.c[1],
+                a - b
+            ));
+            most = most.max(a - b);
+        }
+    }
+    let n_tops = tops.len();
+    if replaced.len() != ruled.len() {
+        anyhow::bail!("the dressing replaced solids of another table");
+    }
+    for ((m, _), gone) in ruled.into_iter().zip(replaced) {
+        if !gone {
+            b.put(m.kind, m.solid, &m.walls, &m.roof)?;
+        } else if m.closing {
+            b.put(m.kind, m.solid, UNSEEN, UNSEEN)?;
+        }
+    }
+    b.out.notes.push(format!(
+        "the valley's closing barriers: {} solids, {} raised over the table by the rule \
+         (the most {most:.0} u: {}); {n_tops} tops near them a body gets onto",
+        barriers.len(),
+        raised.len(),
+        raised.join(", ")
+    ));
+    Ok(())
 }
 
 /// The tiles of the pair (W5 1.2): those that touch Quarry Hills or the City, as the
@@ -388,8 +732,9 @@ fn units(p: P) -> [i32; 2] {
     [(p[0] * 32.0).round() as i32, (p[1] * 32.0).round() as i32]
 }
 
-/// The two zones of the pair (W5 7, 8): their outlines and their air, the one sun's keys too.
-fn zones(inp: &Inputs) -> Result<Vec<Zone>> {
+/// The two zones of the pair (W5 7, 8) and, in the first build, the valley's (W10 6.1):
+/// their outlines and their air, the one sun's keys too.
+fn zones(inp: &Inputs, valley: Option<&valley::Valley>) -> Result<Vec<Zone>> {
     let text = |v: &toml::Value| match v {
         toml::Value::String(s) => s.clone(),
         other => other.to_string(),
@@ -410,6 +755,19 @@ fn zones(inp: &Inputs) -> Result<Vec<Zone>> {
         out.push(Zone {
             key: key.to_string(),
             outline: inp.zone(id)?.iter().map(|&p| units(p)).collect(),
+            air,
+        });
+    }
+    if let Some(v) = valley {
+        let mut air = valley::air(v)?;
+        air.extend(bake.iter().cloned());
+        out.push(Zone {
+            key: v.str(&["zone", "key"])?.to_string(),
+            outline: inp
+                .zone(v.str(&["frame", "zone"])?)?
+                .iter()
+                .map(|&p| units(p))
+                .collect(),
             air,
         });
     }

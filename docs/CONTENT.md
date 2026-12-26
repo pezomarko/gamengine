@@ -1798,7 +1798,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 109 since 14.6f);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -1929,12 +1929,12 @@ scale. The numbers the drawing uses are in LOOK.md 16.8.
 
 | Tree (kit file, cards kept) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) |
 |---|---|---|---|---|---|
-| `oak` (TwistedTree_1, half) | hero | 2,972, 170,369 | 72, 3,523 / 3,319 | 15.3 m, 11.9 m | 68 × 68, to 152 |
-| `oak_b` (TwistedTree_3, half) | hero | 2,975, 168,194 | 72, 3,755 / 3,594 | 14.6 m, 10.2 m | 64 × 60, to 142 |
-| `broadleaf` (CommonTree_4, all) | 1,500 | 1,489, 67,430 | 72, 3,480 / 3,120 | 13.3 m, 5.4 m | 48 × 52, to 324 |
-| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,485, 69,353 | 72, 3,543 / 3,224 | 11.6 m, 6.7 m | 54 × 52, to 204 |
-| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,489, 65,962 | 72, 3,566 / 3,241 | 4.6 m, 2.8 m | 22 × 20, to 76 |
-| `alder` (CommonTree_3, half) | 1,500 | 1,491, 66,102 | 72, 3,692 / 3,574 | 11.4 m, 5.1 m | 38 × 40, to 156 |
+| `oak` (TwistedTree_1, half) | hero | 2,971, 158,825 | 72, 3,615 / 3,523 | 15.3 m, 11.9 m | 68 × 68, to 152 |
+| `oak_b` (TwistedTree_3, half) | hero | 2,975, 160,861 | 72, 3,714 / 3,672 | 14.6 m, 10.2 m | 64 × 60, to 142 |
+| `broadleaf` (CommonTree_4, all) | 1,500 | 1,488, 59,107 | 72, 3,531 / 3,217 | 13.3 m, 5.4 m | 48 × 52, to 324 |
+| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,484, 59,156 | 72, 3,587 / 3,451 | 11.6 m, 6.7 m | 54 × 52, to 204 |
+| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,488, 56,814 | 72, 3,573 / 3,236 | 4.6 m, 2.8 m | 22 × 20, to 76 |
+| `alder` (CommonTree_3, half) | 1,500 | 1,490, 58,866 | 72, 3,715 / 3,597 | 11.4 m, 5.1 m | 38 × 40, to 156 |
 | `pine_c` (Pine_4, all) | hero | 2,973, 153,267 | 72, 3,683 / 3,655 | 14.4 m, 8.2 m | 28 × 28, to 186 |
 | `bush_flowers` (Bush_Common_Flowers, all) | 1,500 | 1,368, 64,131 | none | 1.6 m, 2.0 m (true size) | none: stops nobody |
 | `fern` (Fern_1, all) | `detail` | 288, 7,708 | none | 0.8 m, 2.9 m (true size) | none |
@@ -1966,6 +1966,19 @@ a land places it; rejected: 96, which the valley alone would reach).
   rays from outside the hull inward through the tree's triangles to the first one opaque in the
   tree's own atlas, its colour there, times `gain` (in linear light). Opaque, one-sided, a 64
   atlas, no occlusion bake.
+- `weld=True` (2026-12-26, G2): the bark's corners that share a place are made one point
+  before the collapse. The kit exports its bark split at every hard edge (`TwistedTree_1`:
+  12,768 of its 17,202 edges open, 286 once welded), so a collapse to a quarter of it could
+  only shrink each face on its own: from close by a broad tree's trunk was a tangle of dark
+  shards with sky between them (the land's views V05, V31, V32). The six broad trees take it;
+  `pine_c` keeps nine tenths of its bark, was whole and is not rebuilt, and the bare tree
+  (half of its bark) is faceted but whole. Their leaf cards are set aside before the weld and
+  are the same cards. The six trees fell by 7 to 11 KB each and their crowns moved by -41 to
+  +227 bytes (the crown's trunk and the paint its rays meet; the lumps are the same):
+  desktop -53,605 bytes (4,582,082 for 101 models), phone -53,157 (3,682,837). The crowns'
+  `size` and `gain` were not measured again. Rejected: welding every decimated model (it would
+  rebuild models that are whole and move other seats' bytes); more triangles for the bark
+  (it was the split, not the budget).
 
 **The crowns, settled by looking** (pictures of the game's renderer and their measurements,
 the package's log): four lumps of 16 triangles and a trunk of 8, **72 triangles** each. One
@@ -2013,6 +2026,149 @@ at 40 m the trees are as they were, within 4 % (`W12b-mips-040m-before-after.png
 +78, `bush_flowers` -39, `fern` +13 bytes. The title stands `pine_a`, `pine_b` and `bush`, and
 the town the two pines, so the first session's world share moved by -70 bytes on both tiers;
 their views look the same (`W12b-maps-before-after.png`).
+
+### 14.6e The valley's things (2026-12-25, W14)
+
+The starting valley's land gives its landmarks as plain solids (its land's specification and
+its corrected tables, working documents kept outside the repository): a mill without a wheel,
+a quarry without a crane, a camp of boxes, a rest place with nothing that says "rest here".
+These 29 models are what the landmarks need to be read as what they are from where a walker
+first sees them, in the order a newcomer meets them on the way from the Gateway to the
+church and on the roads out, made by recipe of the kits' own sheets as the town's things are
+(14.6b), or from the stylized nature kit's rocks, grass, flowers, pebbles and mushrooms; and
+the pines' far crowns made anew (below). The pack is **101 models of `[art]
+max_scenery_models` 128**. No code changed: `scenery.py` has the recipes (`valley_things`),
+three helpers for them (`beam`, `rod`, `oval`) and three more rectangles of the village kit's
+sheets (`ASHLAR`, coursed stone; `ROUGH`, rough stone; `TILES`, its round tiles).
+
+| Place | Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|---|
+| a rest place | `shrine`: a pillar of coursed stone 0.8 m square on a step, a niche with a bowl and a candle, a gabled roof of tiles turned slate grey, a stone knob | 1,464, 256 | 58,162 / 57,121 | its pillar |
+| | `log_seat`: a log 1.8 m long on two stones, its top 15 units | 274, 128 | 15,688 / 15,535 | no: stepped over |
+| | `camp_tripod`: three poles over a camp's fire, a chain, the kit's cauldron at 0.42 | 1,477, 128 | 34,435 / 34,086 | no |
+| the mill | `mill_wheel`: 5 m across and 1.2 m wide (W4's), sixteen felloes a rim, eight spokes a side, sixteen paddles, hub and axle; still | 824, 256 | 50,266 / 47,063 | clip |
+| | `sluice`: the head race's gate in two posts under a beam and a windlass | 176, 128 | 11,835 / 10,986 | clip |
+| the farms | `haystack`: 3.8 m across, a pole to 4 m | 114, 128 | 11,436 / 11,219 | yes |
+| | `trough`: planks, 2 m long, the water a hand under its rim | 84, 128 | 8,549 / 7,987 | no: 18 units |
+| | `beehives`: three straw skeps on a plank on stones (`detail`) | 282, 128 | 16,543 / 16,660 | no |
+| | `vine_row`: four metres of a vineyard's row, stakes, a wire, two leaf masses and bunches; opaque and one-sided in flat colours on a 64 atlas, as 14.6c's trees, because the terraces hold hundreds | 200, 64 | 6,361 / 6,238 | no |
+| the monastery | `gate_leaf`: six planks, three iron bands on its face, ledges and a brace behind, 2 by 4.5 m (two side by side close a watch post's gate) | 144, 256 | 28,052 / 23,628 | yes |
+| | `well_ring`: an eight-sided kerb of coursed stone under a coping, the water dark in it, between `well_roof`'s posts | 220, 128 | 12,566 / 12,543 | yes |
+| the quarry | `crane`: a derrick, a mast 12 m on crossed sleepers, a boom slanting 9.5 m out, a stay, back stays, a cut block slung, a windlass; stored at half (placed at 2) | 328, 256 | 39,986 / 34,730 | its mast |
+| | `cut_blocks`: a block 2 by 1 by 1 m and a smaller one | 24, 128 | 8,010 / 6,944 | yes |
+| | `spoil_heap`: broken stone 5 m across, 1.8 m high | 302, 128 | 17,681 / 17,920 | yes |
+| the watch posts | `beacon`: an iron basket 1.3 m square on legs that raise it over the tower's parapet, split logs laid crosswise on coals | 544, 128 | 18,410 / 18,228 | yes |
+| the camps | `tent`: a ridge tent of the kit's cloth, 3 by 2.5 m, the door's flaps tied back, guy ropes | 105, 256 | 33,521 / 28,899 | yes |
+| | `palisade`: seven sharpened stakes, 64 units a length | 236, 128 | 13,081 / 13,336 | yes |
+| rocks | `rock_small` (0.6 m), `rock_b` (1.4 m), `boulder` (2.9 m), `crag` (5.2 m): the kit's three rocks at four sizes (with `rock_a`, 1.5 m, five) | 244 to 522, 128 or 256 | 13,346 to 43,683 | all but the small one |
+| ground cover (`detail`) | `grass_tuft`, `grass_tall`, `flowers`, `reeds` (the kit's cards, cutouts), `pebbles`, `mushrooms` | 155 to 880, 128 or 256 | 5,052 to 22,998 (the cutouts no ETC2) | no |
+| the pines | `pine_a_crown`, `pine_b_crown` (new), `pine_c_crown` (made anew) | 56, 64 | 2,310 to 2,583 / 2,287 to 2,402 | no |
+
+**Where they stand** is a table of the land's (the dressing, kept with its corrected tables
+outside the repository) that the land's generator reads: a row a thing placed by hand at the
+land's places, **each in place of the solids or props that stood for it** (the wheel's, the
+crane's, the tents', the haystacks', the beacons' plain volumes, the shrines' pillars and
+roofs and their bowls, the wells' kerbs, the gates' leaves, the cut blocks, the hollow's
+boulders, the fires' benches): 71 rows; and rules for the strewn things beside the trees'
+(the trees' draw and keep): rocks on the slopes, in the woods and the meadows, ground cover
+in the meadows, the woods, on the banks and the verges, haystacks on the crop terraces, and
+the vineyards' rows parallel to every third terrace's walls: 29,006 things, 25,286 of them
+`detail`, which with the land's 21,433 trees is 50,439 of the 65,536 a zone may place by rule.
+A script of its own counts the table by place and model and finds none inside a solid, a way,
+the water or another thing (and four faults planted in it, each).
+
+**Every light has its thing** (the valley's look, 4.5): the shrine's candle, its `gm_flame`
+of 0.5 at the wick (8 units out, 4 right, 46 up, turned with the yaw), where the land's stood
+10 over the bowl; the beacon's basket under the watch tower's flame of 2, raised on its legs over the parapet so that it shows from the road (the flame 64 up, where the land's stood 40 up); the camps'
+tripods over their fires.
+
+**The pines' far crowns, made** (the architect's answer of 2026-12-25 to W12b: the pine's
+four lumps read bulkier than a slim tiered pine and round from 300 m). A hull of directions
+from the needles' middle rounds a cone into a pear whatever its rings (four of eight, five of
+six were baked and looked at: broad-leaved lollipops on poles); so a conifer's crown is
+three stacked seven-sided cones on a leaning six-sided trunk, the blocked-out pine's form
+(14.6c), fitted to the pine's needles as its own `.glb` holds them: each tier's foot at a
+height of the needles' profile, its radius the 90th percentile of their distance from the
+trunk's line there, its middle theirs; painted flat in the needles' colour, no occlusion,
+opaque and one-sided, 56 triangles (`conifer_crown`, `PINE_CROWNS`). `pine_a` and `pine_b`,
+which the old maps stand at their own size, have crowns in that space, so that the land may
+stand them with `pine_c` on the slopes. Set as the broad crowns are (LOOK.md 16.8), at seven
+heights, front-lit and back-lit: area within 1.2 % of the tree's at 0.9, 1.0 and 1.1 of the
+distance, light 0.975 to 1.01 of it on the mean of the two lights (each light 0.92 to 1.04;
+`pine_a` back-lit is the 0.92). Size and gain: `pine_a` 0.956 / 0.951, `pine_b` 1.083 /
+0.915, `pine_c` 1.0 / 1.0. **A flat crown's light moves in steps**: its 64 atlas is one
+colour a tier, which BC1 stores in 5:6:5, about a tenth of luminance a step at these greens
+(`pine_a` at a gain of 0.951 gives 0.979 of its tree's light, at 0.971 1.096); the gains are
+the nearest step. `pine_c_crown` went from 3,683 to 2,583 bytes (BC1), 3,655 to 2,402 (ETC2).
+
+**Measured** (`gm-tools art build`, the worktree's tip on its branch): desktop **4,030,783 →
+4,635,687 bytes** (+604,904), phone **59 → 81 models, 3,265,920 → 3,735,994** (+470,074;
+seven of the new are `detail`, never fetched by a phone). No map wears them yet, so no first
+session's share moves (`budget check`, by wear). In the game's renderer the crane reads as
+a crane to about 300 m, as a line at 600 m and a speck at 950 m (its members are under a
+pixel there), so from the start of the Dungeon Road the road's mark is the quarry, not the
+crane.
+
+Rejected: a hulled crown for conifers (above); a second signpost (the town's `sign_post` and
+`sign_arm` read on land, seen at the rest places); a bell (the generated `bell` at 2 is in the
+belfry); `Clover_1` (lost in the grass at its size) and `Plant_7_Big` (the kit's purple), for
+`reeds` and `pebbles`; a crane as the land's volumes drew it, a post and a level arm with a
+rope hanging from its end (it read as a gallows); stepping stones (no place of the land
+fords the stream), a lean-to (the tents serve both camps), the herb garden's beds (the land's
+solids, with ground cover), a dry-stone wall's end and the mill bridge's rails (the land's
+walls and parapets are solids that read as walls; see the landmarks' pictures, the package's
+log); a fire under the tripod in the model (the fire is the map's flame, as `campfire_logs`'s).
+
+### 14.6f The valley's buildings (2026-12-26, G1)
+
+The starting valley's buildings stood as the land's flat-coloured boxes (white walls, a red
+gable) beside its three textured pieces. Each is now a model of the pack standing **over its
+box**: the box stays the land's collider and casts the baked shadow, painted `unseen` (the
+land's palette key for colliders not drawn); the model is what is drawn. So a building's row
+has no boxes and `blocks = false`, and nothing about collision changed. The model's origin is
+the box's middle; +X is the box's `len` (the ridge), +Y the side its door is on; its foot is a
+plinth of field stone under its floor (`plinth`, 0.6 to 1.3 m, under the lowest ground of its
+footprint), so that it stands on a slope as the box does. Which box each model stands over,
+with its height, yaw (the box's, or that turned half round to put the door to the yard or the
+Green) and scale, is a table of the land's kept with its corrected tables outside the
+repository (the buildings), in the dressing's form; its `hides` names the box's solids.
+
+Made by recipe (`valley_houses`): walls, roofs, doors, windows and timbers as faces and
+blocks in the game's axes, textured from the village kit's whole sheets, which repeat across
+their edges (plaster, field stone, clay tiles at a fixed size a metre, so stones and tiles keep
+their size on an 18 m wall), and from bands of the trim sheets (boards, straw), the land's own
+tiles' sources. Thatch is two courses whose straw is shaded band by band down the slope (a
+course every 0.8 m read as boards). All but the byre are hero models over 8 m high, stored at
+half and placed at 2. No code changed.
+
+| Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
+|---|---|---|---|---|
+| `cottage` | houses 1 to 8 (10 by 7 m) | plaster on field stone, red tiles, shutters | 1,206, 512 | 144,417 / 129,663 |
+| `cottage_b` | the same, beside a `cottage` | field stone, a jettied timber frame, darker tiles | 1,742, 512 | 145,657 / 130,127 |
+| `farmhouse` | the farms' houses (12 by 7 m) | field stone, a jettied timber frame, red tiles, two chimneys | 2,342, 512 | 157,251 / 141,618 |
+| `byre` | the farms' byres (10 by 6 m) | field stone under thatch, a stable door (at its own size) | 954, 256 | 52,437 / 51,068 |
+| `barn` | the farms' barns (18 by 9 m) | dark boards and battens on field stone under thatch, great doors | 1,906, 512 | 140,182 / 122,653 |
+| `mill_house` | the mill (12 by 9 m) | field stone, dark boards, thatch; a hoist; the wheel's bearing on -Y (placed half round from its box, the door to the yard) | 1,680, 512 | 142,679 / 125,841 |
+| `gatehouse` | the monastery's gate: both towers, their roofs and the beam | two towers of dressed stone, corbelled cornices, slate pyramids, a segmental arch under the head; its origin the opening's middle | 1,128, 512 | 135,388 / 127,343 |
+| `watch_tower` | the two passes' towers and parapets | dressed stone gone grey, a parapet on corbels, low merlons (the dressing's beacon shows over them from the road), a shut door to the valley; its top the box's top | 724, 512 | 130,412 / 123,048 |
+
+Measured (`gm-tools art build`): desktop 4,635,687 → 5,684,110 bytes (+1,048,423), phone 81 →
+89 models, 3,735,994 → 4,687,355 (+951,361); the pack is 109 models of 128. No map or land
+wears them yet, so no first session's share moves. Looked at in the real client on the valley's
+generated land, the boxes painted unseen and the models placed by the table (the package's
+pictures): a farmstead reads as one from 140 m, two cottages side by side are not copies, a
+front at 5 m has its door, shutters, sills and stone course, and the mill stands with the
+dressing's wheel against its east wall and its door to the yard; the gate reads as two towers
+and an arch from the abbey path (103 m), and the watch towers from their roads (158 and 196 m).
+From 34 m under a tower the beacon's basket is behind the parapet; the flame stands over it.
+
+A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave
+some the colour of the island beside them (the mill's battens took the straw's), so they are 16
+and 8 cm. Bands round a tower's corners are on its Y faces only (blocks of two faces
+overlapping at a corner left faces in one plane). Rejected: the kit's wall, window and roof
+pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack outside a
+gable (a body would walk into it: only the box is solid); thatch from the straw's picture alone
+(it read as golden boards).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
@@ -2396,3 +2552,29 @@ rock as they first came (the lattice).
 **Not done.** The land's blending of two tiles a triangle and its projection on steep
 slopes (the land renderer's: hand-over notes in W9's report); a harvest grade of
 `field_crop`; the valley's choice of its 32 layers.
+
+### 15.8 Snow and a stream's water (2026-12-26, G2)
+
+The valley's wear table (LOOK.md 15.5) found two grounds the pack lacked. Plaster
+(`plaster_warm`), roofs (`roof_tile`, `roof_slate`), coursed stone (`stone_wall`, which the
+church and cloister pieces wear) and planks (`wood_plank`) were there already. Both new
+tiles are drawn by `textures.py`, so they need no source. The pack is 49 tiles of 64.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `snow` | 256 | a cool white in soft drifts at three sizes (128, 64, 32 texels), each drift's hollow shaded blue-grey away from the light and its crest lit, a fine grain; flattened over 160 texels, keeping 0.6 | 229 235 244 | `bo_snow` 236 238 240 | none |
+| `water` | 128 | teal water with darker drifts, soft ripples every 24 texels along x in a dark and a light tone, 64 pale glints on their crests; flattened over 64 texels, keeping 0.4; opaque | 61 97 110 | `bo_water` 64 104 132 | ripples along x: laid along the flow |
+
+**Measured.** A tile's four files are 349,552 bytes. The two add 349,552 bytes to the pack on
+a desktop (8,214,472 → 8,564,024, BC1, both levels) and 87,392 on a phone (2,053,712 →
+2,141,104, ETC2, the base chain); the index grows by 309 bytes (7,665 → 7,974) and
+`base.wad` by 108,944 (2,637,292 → 2,746,236, 62 stand-ins). No map wears them yet, so a
+first session's share moves by the index's 309 bytes. **Looked at**: the release client
+drew both on the town lent under names it wears at the same span (the Yard's earth for snow,
+the cobbles for water), offline, headless, 1920x1080: the snow reads as snow, with its
+drifts and blue hollows under the town's lightmap. A mock of a stream 6 m wide, the water
+laid along the flow and lighter where shallow, reads as running water and not as paint.
+
+Rejected: snow with many short wind strokes (it read as scratches); water with hundreds of
+glints (it read as rain on glass); a cut-stone, a plaster or a plank tile of the
+valley's own (the pack's serve, and the church beside the land wears them).

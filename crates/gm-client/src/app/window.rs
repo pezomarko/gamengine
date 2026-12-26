@@ -345,8 +345,65 @@ impl App {
         a.renderer.resize(&a.gpu, (size.width, size.height));
     }
 
-    /// Replace the world (BSP, mesh, renderer) with another map.
+    /// Replace the world (BSP, mesh, renderer) with another map. A land that stood in a
+    /// map's place is let go, and the depth of the frames is a map's again.
     pub(super) fn switch_map(&mut self, bsp: Bsp, hash: u64) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.land.take().is_some() {
+            crate::render::Depth::map();
+            if let Some(a) = &mut self.active {
+                a.renderer.set_depth(&a.gpu, a.view_format);
+                a.avatars.land_light = None;
+            }
+        }
+        self.set_map(bsp, hash);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.rpg.on_land = false;
+        }
+    }
+
+    /// Replace the world with a land (WORLD.md 8): the land a zone runs on, opened whole
+    /// when the zone took the character. The depth of the frames becomes a land's (the
+    /// renderer's pipelines are made again for it; what is on the GPU stays), the map of
+    /// nothing with the land's places stands where the client expects a map, and the
+    /// land's meshes go on the GPU: all before the first frame of the zone, as a map's.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn switch_land(&mut self, mut land: crate::land::Land) {
+        crate::render::Depth::land(land.far);
+        if let Some(a) = &mut self.active {
+            a.renderer.set_depth(&a.gpu, a.view_format);
+        }
+        self.set_map(land.bare_map(), land.hash);
+        self.rpg.on_land = true;
+        // (Without a renderer yet, `activate` takes the land as it takes one of `--land`.)
+        if let Some(a) = &mut self.active {
+            a.renderer.set_land(
+                &a.gpu,
+                a.view_format,
+                &mut land,
+                &self.world.palette,
+                self.opts.land_cell,
+            );
+            if !self.opts.no_scenery {
+                for piece in land.world.pieces() {
+                    a.renderer.scenery.light_from(piece);
+                }
+            }
+            a.avatars.land_light = Some(land.body_light());
+        }
+        log::info!(
+            "switched to the land ({} tiles, {} pieces, drawn to {} units)",
+            land.opened.tiles,
+            land.world.pieces().len(),
+            land.far
+        );
+        self.land = Some(land);
+    }
+
+    /// The map that is loaded becomes `bsp`: its mesh, its props, what is read of its
+    /// entities, the local walk at its start.
+    fn set_map(&mut self, bsp: Bsp, hash: u64) {
         self.rpg.forget_map();
         self.world.map_hash = hash;
         // A map that says what its air is (SOUND.md 3.3) is believed over its name; its

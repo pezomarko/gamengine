@@ -72,6 +72,12 @@ max_nav_build_ms = 500      # flooding the map at zone start; measured 6 (dungeo
 # not built; a tile of the grid (8,192 units, 65,536 cells) floods in 196-240 ms and holds 1.1-1.3
 # MB; the coarse graph of the pair's 301 tiles takes 66 s once; the designer's walk holds 5.0 MB
 # of tiles at most. No land line is proposed here: WORLD.md 13 asks for one.
+# Minds on land (WORLD.md 7, package WN2, 2026-12-25, load 9 to 31): a zone's posts hold their
+# tiles from its start: 64 creatures at sixteen camps round the Great Square 4 tiles (4.6 MB,
+# 0.8 s), spread over Quarry Hills one camp a tile 27 tiles (32.8 MB, 8.2 s before it serves);
+# with 64 awake and 16 bots the minds cost 129 to 331 us a tick, 2 to 5 a mind (max_mind_us);
+# a mind's search on land stops at 20,000 nodes. The line for tiles held is proposed in
+# WORLD.md 13 (WN2).
 max_tick_p99_us = 4000      # 16 humans + 48 companions + 3 creatures; measured 1,830-2,360
 min_clear_s = 45            # the Warden, engaged to dead, for the reference squad
 max_clear_s = 300           # (also the trial's limit)
@@ -232,7 +238,7 @@ texture_side_phone = 256              # ... that a phone never asks for
 max_zone_texture_vram_desktop = 8388608  # 32 x 174,760 = 5.6 MB; the town wears 23 tiles: 4.0 MB (2026-12-24)
 max_zone_texture_vram_phone = 2097152    # 32 x 43,688 = 1.4 MB
 # Scenery: props that stand in a map. "hero" is for the few marked models.
-max_scenery_models = 128             # from 64 on 2026-12-25 by the architect (CONTENT.md 14.6d): the pack is 72 with the valley's seven trees, their seven crowns, a bush and a fern, and the valley's inventory comes to about 113 (ground cover, rocks, the monastery's, the farm's and the mill's parts, the quarry, the camp); a model costs a client bytes only where a map or a land places it (a hero tree 153 to 170 KB, a common tree 66 to 69 KB, a crown 3.2 to 3.7 KB), so the first session's shares do not move. Rejected: 96, which the valley alone would reach; more than 256, which a land's instances cannot index (gm-land)
+max_scenery_models = 128             # from 64 on 2026-12-25 by the architect (CONTENT.md 14.6d): the pack is 72 with the valley's seven trees, their seven crowns, a bush and a fern, and the valley's inventory comes to about 113 (ground cover, rocks, the monastery's, the farm's and the mill's parts, the quarry, the camp); a model costs a client bytes only where a map or a land places it (a hero tree 153 to 170 KB, a common tree 66 to 69 KB, a crown 3.2 to 3.7 KB), so the first session's shares do not move. Rejected: 96, which the valley alone would reach; more than 256, which a land's instances cannot index (gm-land). Measured 101 on 2026-12-25 (the valley's things and the pines' crowns, CONTENT.md 14.6e: desktop 4,635,687 bytes, phone 81 models 3,735,994)
 max_scenery_triangles = 1500
 max_scenery_triangles_hero = 3000
 max_scenery_texture = 256             # per axis

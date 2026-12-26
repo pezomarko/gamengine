@@ -109,6 +109,11 @@ pub struct Options {
     pub zone: String,
     /// Where `<map>.bsp` files live for zone changes.
     pub maps_dir: PathBuf,
+    /// `--lands-dir DIR`: where the lands' directories live, each under its name, for a
+    /// zone that runs on one (WORLD.md 8): a land is found there as a map is found in
+    /// `maps_dir`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub lands_dir: PathBuf,
     pub bench_frames: Option<u32>,
     pub vsync: bool,
     /// Explicit present mode (overrides `vsync`): fifo, relaxed, mailbox, immediate.
@@ -240,7 +245,7 @@ pub struct Options {
     pub scene: Option<scene::bench::Ask>,
 }
 
-const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
+const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N] [--maps-dir DIR] [--lands-dir DIR]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
@@ -250,7 +255,7 @@ const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--la
 [--scene-set NAME] [--scene-style fp] [--scene-hands touch] [--scene-leave SECS] [--scene-points NAME=X,Y,Z;..] [--scene-words A|B] [--scene-thing MODEL] [--scene-given R,G,B] [--scene-ink N] --film DIR [--film-step SECS] [--film-fps N]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
-[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
+[--maps-dir DIR] [--lands-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -282,6 +287,8 @@ impl Default for Options {
             character: String::new(),
             zone: String::new(),
             maps_dir: PathBuf::from("assets/maps/built"),
+            #[cfg(not(target_arch = "wasm32"))]
+            lands_dir: PathBuf::from("target/land"),
             bench_frames: None,
             vsync: true,
             present: None,
@@ -418,6 +425,7 @@ fn parse_args() -> Result<Options, String> {
             "--character" => o.character = value("--character")?,
             "--zone" => o.zone = value("--zone")?,
             "--maps-dir" => o.maps_dir = PathBuf::from(value("--maps-dir")?),
+            "--lands-dir" => o.lands_dir = PathBuf::from(value("--lands-dir")?),
             "--bench" => {
                 o.bench_frames = Some(
                     value("--bench")?
@@ -643,6 +651,15 @@ fn parse_args() -> Result<Options, String> {
              runs no script: run it in a window (a stage slot's, docs/BUILDING.md)"
         ));
     }
+    // A land walked offline is named by its directory; a zone's land is found by the
+    // name the zone says, as its map is (WORLD.md 8): the two are not one flag.
+    if o.land.is_some() && (o.connect.is_some() || o.hub.is_some()) {
+        return Err(
+            "--land walks a land's directory offline; a zone's land is found by its name \
+             under --lands-dir (target/land), as a map is found under --maps-dir"
+                .into(),
+        );
+    }
     // Two ways of moving the crowd: a motion laid out to look at, or a fight to measure.
     if o.crowd_fx.is_some() && o.crowd_state.is_some() {
         return Err("--crowd-fx and --crowd-state both say what the crowd does: give one".into());
@@ -650,7 +667,12 @@ fn parse_args() -> Result<Options, String> {
     // Started from somewhere else than the build's directory (a menu entry, a file
     // manager): what the build ships is looked for beside the program (CLIENT.md 2).
     let root = install_root();
-    for path in [&mut o.map, &mut o.palette, &mut o.maps_dir] {
+    for path in [
+        &mut o.map,
+        &mut o.palette,
+        &mut o.maps_dir,
+        &mut o.lands_dir,
+    ] {
         if path.is_relative() && !path.exists() {
             *path = root.join(&*path);
         }

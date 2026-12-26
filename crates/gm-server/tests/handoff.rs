@@ -259,6 +259,7 @@ async fn login_zone_handoff_logout_round_trip() {
         sell_at: None,
         trade_for: None,
         hire: 0,
+        land: None,
     }));
 
     // Poll the database for the expected locations (event-driven on the hub's side; the test

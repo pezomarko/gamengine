@@ -197,6 +197,10 @@ impl App {
         if let Some((bsp, hash)) = self.world.pending_map.take() {
             self.switch_map(bsp, hash);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = self.world.pending_land.take() {
+            self.switch_land(land);
+        }
         let now = Instant::now();
         let frame_dt = (now - self.clock.last_frame).as_secs_f32();
         self.clock.last_frame = now;
@@ -404,10 +408,13 @@ impl App {
         };
         #[cfg(target_arch = "wasm32")]
         let steps = self.sim.advance(&self.bsp, &input, frame_dt);
-        // The steps that read the keys: a script's key is let go only after one did.
+        // The steps that read the keys: a script's key is let go only after one did; and
+        // where the walk has the body, for a script's `towards`.
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.scene.script_seen.reads += steps as u64;
+            self.scene.script_seen.at = Some(self.sim.curr.origin);
+            self.scene.script_seen.pitch = self.sim.pitch;
         }
         #[cfg(target_arch = "wasm32")]
         let _ = steps;
@@ -747,9 +754,15 @@ impl App {
         }
         a.avatars.begin_frame();
         // On land a body is lit where it stands: within a piece by the piece's own light.
+        // (One light a frame, the own body's place: the local walk's, or in a zone where
+        // the prediction has it.)
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &self.land {
-            a.avatars.land_light = Some(land.body_light_at(self.sim.origin()));
+            let own = match self.online.as_ref().filter(|o| o.client.is_some()) {
+                Some(o) => o.curr_origin,
+                None => self.sim.origin(),
+            };
+            a.avatars.land_light = Some(land.body_light_at(own));
         }
         if self.view.viewport == Viewport::Third {
             // What a near eye sees through (MODES.md 14.3).

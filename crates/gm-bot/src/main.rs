@@ -420,6 +420,27 @@ async fn main() -> anyhow::Result<()> {
             std::process::exit(2);
         }
     };
+    // A land, read once: what the bots stand on (docs/WORLD.md 5), directly or in the zone
+    // a hub sends them to that runs on it.
+    let land: Option<Arc<Land>> = match &args.land {
+        None => None,
+        Some(dir) => {
+            let fail =
+                |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
+            let found = gm_land::LandDir::open(dir).map_err(fail)?;
+            let mut land = Land::new(found.world().map_err(fail)?);
+            land.ways = args
+                .ways
+                .iter()
+                .map(|path| read_way(path))
+                .collect::<anyhow::Result<_>>()?;
+            land.patrol = args.patrol;
+            land.leash = args.leash;
+            land.pace = args.pace;
+            land.walk_gap = args.walk_gap;
+            Some(Arc::new(land))
+        }
+    };
     if let Some(hub) = args.hub {
         if args.user.is_empty() || args.password.is_empty() || args.character.is_empty() {
             anyhow::bail!("--hub needs --user, --password (or GM_BOT_PASSWORD) and --character");
@@ -464,6 +485,11 @@ async fn main() -> anyhow::Result<()> {
                     .map(Duration::from_secs),
                 travel_to: args.travel_to.clone(),
                 maps_dir: args.maps_dir.clone(),
+                // (A zone names its land by its directory's name: WORLD.md 5.)
+                land: land.clone().zip(args.land.as_ref()).map(|(land, dir)| {
+                    let name = dir.file_name().map(|n| n.to_string_lossy().into_owned());
+                    (name.unwrap_or_default(), land)
+                }),
                 bot: BotConfig {
                     name: String::new(),
                     seed: args.seed * 1000 + i as u64,
@@ -538,6 +564,20 @@ async fn main() -> anyhow::Result<()> {
             );
         }
         print_heard(&reports);
+        // Where each was put down and where it left (a return to land: WORLD.md 5).
+        let xyz = |p: &Option<([f32; 3], f32)>| match p {
+            Some((at, yaw)) => format!("{:.2},{:.2},{:.2} yaw={yaw:.2}", at[0], at[1], at[2]),
+            None => "- yaw=-".into(),
+        };
+        for rep in reports.iter().filter(|_| args.land.is_some()) {
+            println!(
+                "place {}: arrived={} left={} travelled={:.0}",
+                rep.name,
+                xyz(&rep.arrived),
+                xyz(&rep.left),
+                rep.travelled
+            );
+        }
         for rep in &reports {
             for line in rep.journey.iter().flat_map(|j| j.lines(&rep.name)) {
                 println!("{line}");
@@ -628,24 +668,9 @@ async fn main() -> anyhow::Result<()> {
         Some(_) => None,
         None => Some(CertificateDer::from(std::fs::read(&args.cert)?)),
     };
-    let world: World = match &args.land {
+    let world: World = match land {
         None => World::Map(Arc::new(Bsp::load(&args.map)?)),
-        Some(dir) => {
-            let fail =
-                |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
-            let land = gm_land::LandDir::open(dir).map_err(fail)?;
-            let mut land = Land::new(land.world().map_err(fail)?);
-            land.ways = args
-                .ways
-                .iter()
-                .map(|path| read_way(path))
-                .collect::<anyhow::Result<_>>()?;
-            land.patrol = args.patrol;
-            land.leash = args.leash;
-            land.pace = args.pace;
-            land.walk_gap = args.walk_gap;
-            World::Land(Arc::new(land))
-        }
+        Some(land) => World::Land(land),
     };
     let bind: SocketAddr = if args.connect.is_ipv4() {
         "0.0.0.0:0".parse().unwrap()
