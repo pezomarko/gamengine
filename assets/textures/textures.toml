@@ -396,6 +396,22 @@ from = "drawn by the script"
 licence = "CC0-1.0"
 pixels_sha256 = "e51cdfe58860f4f710ce3c650f6d3d49ed35485ca34eb0ef8ef115736d6e7390"
 
+[[tile]]
+name = "heather"
+span = 256
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "cbc17867bce47aa6ff51460e30c24c1baaedade0422dd443d3cb049be085a1f0"
+
+[[tile]]
+name = "marsh"
+span = 256
+source = "Brown Mud, by Rob Tuytel (Poly Haven)"
+from = "brown_mud, painted, greyed, mats, creeks and pans drawn"
+licence = "CC0-1.0"
+pixels_sha256 = "7378c4cbfc298fdfc2804a4d923c6a13e32fad5666a4e8e1c14bc16012c525c6"
+
 # Names maps used before there were tiles, and the tile each wears.
 [[alias]]
 name = "floor_stone"

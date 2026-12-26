@@ -2523,3 +2523,32 @@ laid along the flow and lighter where shallow, reads as running water and not as
 Rejected: snow with many short wind strokes (it read as scratches); water with hundreds of
 glints (it read as rain on glass); a cut-stone, a plaster or a plank tile of the
 valley's own (the pack's serve, and the church beside the land wears them).
+
+### 15.9 The country's grounds (2026-12-26, G3)
+
+The country's wear table (LOOK.md 15.6) found four grounds the pack lacked: a moor's
+heather, a salt marsh, a reed bed and a chalk cliff's face. Every other kind of the City,
+Quarry Hills and the six outer zones wears a tile the pack has, tinted. The four come in two
+groups; this is the first. The pack is 51 tiles of 64.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `heather` | 256 | dark peat under low bushes (a speckle at 12 texels, seven in ten set) of fine strokes 2 to 4 texels long in olive, rust and a grey-green, purple bloom in three tones over half of them in drifts of 128; flattened over 96 texels, keeping 0.5 | 101 81 75 | `bo_moor` 120 100 112 | none |
+| `marsh` | 256 | Poly Haven's brown mud, painted and greyed, under grey-green mats (purslane silver, cord grass olive) cut by two thin winding creeks with dark banks and a sheen of water, a few pans that catch the sky, sea lavender dotted; flattened over 96 texels, keeping 0.5 | 104 110 94 | `bo_marsh` 112 128 108 | none |
+
+**Measured.** The two add 349,552 bytes to the pack on a desktop (8,564,024 → 8,913,576,
+BC1, both levels) and 87,392 on a phone (2,141,104 → 2,228,496, ETC2, the base chain); the
+index grows by 312 bytes (7,974 → 8,286) and `base.wad` by 174,224 (2,746,236 → 2,920,460,
+64 stand-ins). No map wears them yet: a first session's share moves by the index alone, the
+rest of the world by the two tiles (`budget check`: desktop 5,714,223, phone 2,624,974).
+**Looked at**: the release client drew both on the town lent under names it wears at the
+same span (the Yard's earth for heather, the masters' rings for marsh), offline, headless,
+1920x1080: the heather reads as low flowering growth over peat, purple and olive, and not
+as gravel; the marsh as grey-green growth with dark water in it. A mock of the six zones'
+ground (the reference country, the zones' air) showed the moor's slope brown-violet to the
+Standing Stones and the marsh grey-green and flat to the sea.
+
+Rejected: heather with its bushes in large clumps and wide gaps (the gaps read as puddles);
+creeks drawn straight between knots (they read as paths) or pale (they read as roads); a
+marsh tile at 8 m (its creeks repeated as a pattern from the road: it is worn at 12 m).
+

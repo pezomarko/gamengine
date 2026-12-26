@@ -17,6 +17,7 @@ Run it through scripts/art/build.py textures, which gives it the pinned Pillow.
 """
 import argparse
 import hashlib
+import math
 import os
 import sys
 
@@ -757,6 +758,67 @@ def water():
     return flatten(blur(out, 1.4), 64, keep=0.4)
 
 
+# --- the country (the six outer zones' grounds, LOOK.md 15.6) -------------------------------
+
+def inside(mask, r, tries=12):
+    """A place where `mask` is set, found by trying (the last try if none is)."""
+    px = mask.load()
+    for _ in range(tries):
+        x, y = r() * SIDE, r() * SIDE
+        if px[int(x) % SIDE, int(y) % SIDE] > 127:
+            return x, y
+    return x, y
+
+
+def meander(seed, at, amp, width, soft=1.2):
+    """A creek across the picture along x from `at`: a smooth wander of about `amp` texels
+    (four sines that come back to themselves across the tile), `width` wide, as a grey mask."""
+    r = rng(seed)
+    waves = [(k, r() * 2 * math.pi, amp / (k * 0.9)) for k in (1, 2, 3, 5)]
+    mask = Image.new("L", (SIDE, SIDE), 0)
+    d = ImageDraw.Draw(mask)
+    pts = [(x, at + sum(a * math.sin(2 * math.pi * k * x / SIDE + p) for k, p, a in waves)) for x in range(0, SIDE + 4, 4)]
+    for oy in (-SIDE, 0, SIDE):
+        d.line([(x, y + oy) for x, y in pts], fill=255, width=width)
+    return blur(mask.convert("RGB"), soft).convert("L")
+
+
+def heather():
+    """Heather moor: low bushes of fine foliage, olive to rust, close set over dark peat that
+    shows between them, purple bloom in drifts over half of them."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (74, 58, 52)), speckle(161, cell=16), 0.4)
+    bush = speckle(162, cell=12).point(lambda v: 255 if v > 70 else 0)
+    bush = blur(bush.convert("RGB"), 2).convert("L")
+    bloom = blur(speckle(163, cell=128).point(lambda v: 255 if v > 100 else 0).convert("RGB"), 14).convert("L")
+    out = blades(base, 164, (((90, 74, 56), 5200), ((124, 106, 76), 5600), ((154, 136, 96), 3600), ((132, 134, 98), 1400)),
+                 lean=10, reach=(2, 4), width=(4, 2), place=lambda r: inside(bush, r))
+    tips = blades(out, 165, (((142, 96, 134), 5200), ((174, 122, 164), 3800), ((204, 154, 190), 1400)),
+                  lean=8, reach=(1, 3), width=(3, 2), place=lambda r: inside(bush, r))
+    out = Image.composite(tips, out, bloom.point(lambda v: v * 4 // 5))
+    return flatten(out, 96, keep=0.5)
+
+
+def marsh():
+    """Salt marsh: low grey-green mats (silver purslane, olive cord grass) over Poly Haven's
+    brown mud made grey, two thin winding creeks with dark banks and a sheen of water, a few
+    pans of standing water, sea lavender here and there."""
+    mud = grade(earth("brown_mud", (0.86, 0.92, 0.98), 1.2, 0.2, 0.25, 0.8), sat=0.5)
+    mats = speckle(171, cell=40).point(lambda v: 255 if v > 80 else 0)
+    creeks = ImageChops.lighter(meander(172, 120, 34, 4), meander(173, 330, 46, 3))
+    mats = ImageChops.subtract(mats, creeks.point(lambda v: 255 if v > 20 else 0).filter(ImageFilter.MaxFilter(9)))
+    mats = blur(mats.convert("RGB"), 1.5).convert("L")
+    out = blades(mud, 175, (((92, 108, 82), 4200), ((122, 138, 106), 5200), ((154, 166, 136), 2600), ((136, 134, 86), 1200)),
+                 lean=12, reach=(3, 5), width=(4, 2), place=lambda r: inside(mats, r, 16))
+    banks = blur(creeks.filter(ImageFilter.MaxFilter(5)).convert("RGB"), 1.5).convert("L")
+    out = Image.composite(grade(mud, (0.9, 0.93, 0.96), 0.85), out, banks.point(lambda v: v * 3 // 4))
+    pans = speckle(176, cell=64).point(lambda v: 255 if v > 212 else 0)
+    water = blur(ImageChops.lighter(pans, creeks.filter(ImageFilter.MinFilter(3))).convert("RGB"), 1.0).convert("L")
+    sheen = overlay(Image.new("RGB", (SIDE, SIDE), (118, 130, 136)), speckle(177, cell=32), 0.25)
+    out = Image.composite(sheen, out, water.point(lambda v: v * 3 // 5))
+    out = flowers(out, 178, (((150, 120, 168), 90, 1),))
+    return flatten(out, 96, keep=0.5)
+
+
 # name, span, source key, what of the source, recipe
 TILES = [
     ("cobble", 128, "village", "T_UnevenBrick", cobble),
@@ -808,6 +870,8 @@ TILES = [
     ("leaves", 256, "nature", "Leaves_NormalTree_C, clusters packed opaque", leaves),
     ("snow", 256, "ours", "drawn by the script", snow),
     ("water", 128, "ours", "drawn by the script", water),
+    ("heather", 256, "ours", "drawn by the script", heather),
+    ("marsh", 256, "ph_mud", "brown_mud, painted, greyed, mats, creeks and pans drawn", marsh),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in
