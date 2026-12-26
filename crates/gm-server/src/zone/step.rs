@@ -24,6 +24,7 @@ impl Run {
         self.settle_parties();
         self.quiet_clients();
         self.hub_bookkeeping();
+        self.step_raid();
         self.practice_bounds();
         self.expire_hires();
         self.refresh_lag();
@@ -238,6 +239,7 @@ impl Run {
         }
         // A build the hub took while a body was on its way and came back (MATRIX.md 25).
         for id in back {
+            self.raid_stays(id);
             self.wear_waiting(id);
         }
     }

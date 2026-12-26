@@ -60,6 +60,8 @@ pub(super) struct Run {
     pub(super) order: order::Order,
     /// The map's doors and chests, and what its chests hold (START.md 5, "Doors").
     pub(super) fixed: fixtures::Fixed,
+    /// The raid this dungeon is in: its clock, and whose places are kept.
+    pub(super) raid: raid::Raid,
     /// The content as loaded, and as a game master tuned it (GM.md 3).
     pub(super) tuning: Tuning,
     pub(super) pack: Arc<ContentPack>,
@@ -135,6 +137,7 @@ impl Run {
         let fixed = fixtures::Fixed::of(&world, &pack, zone.tick);
         let mut director = minds(&cfg, &world, &fixed, &mut zone);
         let order = order::Order::of(&cfg, &world, &pack, &mut zone, &mut director);
+        let raid = raid::Raid::of(&pack, &world.name, cfg.raid_empty);
         let recorder = recorder_of(&cfg, &world, rate);
         let (written_tx, written_rx) = mpsc::unbounded_channel::<Written>();
         upload_leftovers(&cfg);
@@ -169,6 +172,7 @@ impl Run {
             fell: Default::default(),
             order,
             fixed,
+            raid,
             tuning,
             pack,
             zone,

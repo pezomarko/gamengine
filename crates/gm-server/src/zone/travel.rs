@@ -59,13 +59,18 @@ impl Run {
                     web: ticket.web,
                 });
                 self.zone.set_ghost(id, true);
-                self.director.human_left(&mut self.zone, id);
+                let owed = self.director.human_left(&mut self.zone, id);
                 if let Some(slot) = self.hub_slots.get_mut(&id) {
                     slot.ghost_since = Some(Instant::now());
                 }
+                self.raid_left(id, owed);
             }
             Err(e) => {
-                s.send_control(FromZone::TravelRefused(e));
+                if self.raid_refusal_told(id)
+                    && let Some(s) = self.sessions.get(&id)
+                {
+                    s.send_control(FromZone::TravelRefused(e));
+                }
             }
         }
     }

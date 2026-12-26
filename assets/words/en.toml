@@ -3441,6 +3441,8 @@ text = "You are already there."                                 # hub/zones.rs:3
 text = "{place} cannot be reached from a browser. Use the desktop game."   # hub/mod.rs:757
 [said.travel_closed]
 text = "{place} is not open right now. Try again in a moment."   # front.rs:177 "no zone is up to enter"; zone/travel.rs:10 "no hub"
+[said.travel_closing]
+text = "A raid has just ended in {place}. It opens new in {time}, or sooner."   # the way into a dungeon whose clock runs (HubError::Closing)
 [said.travel_lost]
 text = "The way to {place} did not open. You are back where you were."   # zone/step.rs:139 "the other zone never claimed you"
 [said.travel_in_fight]
@@ -3631,6 +3633,30 @@ text = "{name} is gone: what {place} holds is shared out now."   # a chest's dro
 text = "This fight will not count for you, and pays you nothing: {stage} comes first."   # as a later room's fight becomes his
 [said.raid_under_way]
 text = "A raid is under way: {rooms} already won. They stand again when the Dungeon is empty."   # to an arrival; {rooms}: `the Gate and the Hall`
+[said.raid_over]
+text = "{who} is down. {place} closes in {time}, and everybody is taken to {home}."   # the raid's last fight is won (gm-words raid.rs says these)
+[said.raid_old]
+text = "This raid has lasted {long}. {place} closes in {time}, and everybody is taken to {home}."   # raid.toml `longest_s`
+[said.raid_ages]
+text = "This raid has lasted long. In {time} {place} begins to close."   # `warn_s` before that
+[said.raid_closes]
+text = "{place} closes in {time}."                                  # at 60 and 10 seconds left; the altar's answer to a bind in the last seconds
+[said.raid_closing]
+text = "{place} closes in {time}, and everybody is taken to {home}."   # to who arrives while the clock runs
+[said.raid_missed]
+text = "{stage} was won without you, and it is fought once a raid. What comes after it does not count for you this time."   # to one who was lost in its fight and is back
+[said.raid_home]
+text = "{place} is closed. You are taken to {home}."                 # at the clock's end
+[said.raid_home_rite]
+text = "{place} is closed. The altar in {home} serves the Rite as well."   # the same, to one whose next stage is the Rite
+[said.raid_new]
+text = "{place} is new. Its enemies stand again."                   # made new around who could not be taken home
+[said.raid_shut]
+text = "A raid has just ended in {place}. It opens new in a moment."   # to who comes in as everybody is taken home
+[said.raid_idle_soon]
+text = "You have done nothing for a while. In {time} you are taken to {home}."   # raid.toml `idle_s`
+[said.raid_idle]
+text = "You did nothing for {time}. You are taken to {home}."
 [said.room_empty]
 text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
 [said.room_returns_for]

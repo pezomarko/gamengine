@@ -868,6 +868,14 @@ impl Zone {
         }
     }
 
+    /// Everything in the air and on the ground is gone, and every blow on its way with it: a
+    /// dungeon made new (START.md 5, "Doors") begins without what the last raid threw.
+    pub fn clear_thrown(&mut self) {
+        self.projectiles.clear();
+        self.areas.clear();
+        self.swings.clear();
+    }
+
     /// Hold a body's respawn (or release it): a held body stays down until [`Zone::revive`].
     /// Releasing a dead body lets the timed respawn run from now.
     pub fn set_hold(&mut self, id: EntityId, hold: bool) {

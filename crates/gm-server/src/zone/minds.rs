@@ -250,6 +250,7 @@ impl Run {
         info!(encounter = %name, ?state, "encounter");
         if matches!(state, EncounterState::Cleared { .. }) {
             self.chest_ready(&name);
+            self.raid_cleared(&name);
         }
         // Its fight is over: so are the marks of who practised in it (the trials of a
         // clearing were judged before this, `directed_trial`).
