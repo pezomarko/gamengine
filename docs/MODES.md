@@ -1258,6 +1258,38 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `viewport` | V | V |  | V | V |  | V | V |  |
 <!-- keys:end -->
 
+**13.1 The keyboard alone** (2026-12-26). Josip: "Add option to use keyboard only. So wasd
+are current actions, but arrows should turn camera instead. Also, since theres no left and
+right mouse buttons, the keybinds for those should be 1 and 2". It is a box on the Settings
+page (`Settings::keyboard_only`, off to begin with, and not shown under fingers). With it
+on, `keys::binds` leaves out every row of the mouse and every arrow that walks, and puts
+`keys::ALONE` in their place:
+
+| what | action | Classic | first person |
+|---|---|---|---|
+| turn and tilt the view | the arrows | the arrows | the arrows |
+| the left button | `1` attacks | as it was, `1` | `1` fires |
+| the right button | `2` is the second | as it was, `2` | `2` is the sights |
+| what stood on those digits | skills on `3` to `6` | as it was | weapons on `3` to `5`, skills on `6` to `9`, items on `F`, `0`, `H` and `L` |
+
+A held arrow turns the view at 150 degrees a second, and less through a scope. Classic
+loses the wheel's zoom and the click that picks: `Tab` picks. The game does not take the
+pointer (`App::set_grab`): it stays free for the screens, and a click in the world does
+nothing. The sights' key toggles a scoped gun's scope as the right button did
+(`game_key_press`). The hotbar's caps and the Keys page read the same table, so they show
+these keys, and the first lesson says "The arrow keys turn the view." The table above is
+the one with a mouse; `the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs`
+holds this one, `the_keyboard_alone_is_read_as_the_table_says` the input code that reads
+it, and `the_controls_of_the_keyboard_alone_name_no_mouse` the Keys page. On the Settings
+page the Classic style's "invert" and "jolt" boxes share a row under a mouse too, as they
+did under fingers: the page was one unit taller than a window may be with one more box.
+
+Open: the screens are still a pointer's (a menu's button, a vendor's row, the settings'
+own box are clicked: the first switching-on needs a pointer, or the line
+`keyboard_only = true` in the settings file); the lessons after the first still name the
+mouse ("left mouse button", "Click"); a script's `hold` knows no arrow, so no scripted run
+turns the view with one.
+
 **No binding changed.** `app/keys_pin.rs` lists every pair of (style, platform, control)
 and action as it was on 2026-12-23 before the table: 355 pairs (291 of a keyboard and
 mouse on the two keyboards, 64 of fingers). It was written against the old input code

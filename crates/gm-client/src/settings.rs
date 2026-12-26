@@ -42,6 +42,9 @@ pub struct Settings {
     /// The Classic style: one click on an enemy has the character go on striking it (MODES.md
     /// 5.7). Off, unless turned on: every click is a blow.
     pub keep_striking: bool,
+    /// The keyboard alone, for who has no mouse (MODES.md 13.1): the arrows turn the view
+    /// and 1 and 2 are the mouse's buttons. Off, unless turned on.
+    pub keyboard_only: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -120,6 +123,7 @@ impl Default for Settings {
             no_music: false,
             jolt: true,
             keep_striking: false,
+            keyboard_only: false,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -214,6 +218,7 @@ impl Settings {
                 "no_music" => s.no_music = flag()?,
                 "jolt" => s.jolt = flag()?,
                 "keep_striking" => s.keep_striking = flag()?,
+                "keyboard_only" => s.keyboard_only = flag()?,
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -235,7 +240,8 @@ impl Settings {
             "# gamengine client settings (docs/CLIENT.md 8)\n\
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
-             music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nignored = {}\ntaught = {}\n",
+             music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\nignored = {}\n\
+             taught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -251,6 +257,7 @@ impl Settings {
             self.no_music,
             self.jolt,
             self.keep_striking,
+            self.keyboard_only,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -400,6 +407,7 @@ mod tests {
             no_music: true,
             jolt: false,
             keep_striking: true,
+            keyboard_only: true,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -452,6 +460,19 @@ mod tests {
         assert!(!Settings::parse("jolt = true\n").unwrap().keep_striking);
         let on = Settings {
             keep_striking: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// The keyboard alone is for who asked for it (MODES.md 13.1): off in a new file and in
+    /// a file of before the switch; what was switched on stays on.
+    #[test]
+    fn the_keyboard_is_alone_only_for_who_switched_it_on() {
+        assert!(!Settings::default().keyboard_only);
+        assert!(!Settings::parse("jolt = true\n").unwrap().keyboard_only);
+        let on = Settings {
+            keyboard_only: true,
             ..Settings::default()
         };
         assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);

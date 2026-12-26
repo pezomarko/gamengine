@@ -90,6 +90,16 @@ impl Input {
         self.mouse.clear();
     }
 
+    /// The arrows as a turn of the view, right and down positive: what the keyboard alone
+    /// turns with (`Settings::keyboard_only`, MODES.md 13.1).
+    pub(super) fn arrows(&self) -> (f32, f32) {
+        let held = |code: KeyCode| f32::from(u8::from(self.keys.contains(&code)));
+        (
+            held(KeyCode::ArrowRight) - held(KeyCode::ArrowLeft),
+            held(KeyCode::ArrowDown) - held(KeyCode::ArrowUp),
+        )
+    }
+
     /// Forward and side. The walk's keys are every style's (the letters and the arrows:
     /// one of each held together count twice, as they always did).
     pub(super) fn axes(&self) -> (f32, f32) {
@@ -1073,6 +1083,17 @@ impl App {
             self.scene_leave();
         }
         let (style, platform) = (self.style(), self.input.platform());
+        // The scope's key, where it has one (the keyboard alone, MODES.md 13.1), toggles the
+        // scope as the scope's button does (`press_in_game`).
+        let scope = keys::does(
+            keys::Input::Key(code),
+            keys::Action::Scope,
+            Style::Fps,
+            platform,
+        );
+        if scope && self.gun_scope() > 1 {
+            self.input.scoped = !self.input.scoped;
+        }
         for key in screen_keys(code, style, platform) {
             self.ui_key(key);
         }
