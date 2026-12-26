@@ -2644,7 +2644,10 @@ repository: "What the valley wears", G2), with the pair's own rows beside them.
   by `rock_noise_deg`), banded every `strata_m` of height; `snow`, the row the high takes,
   from `snow_from_m` over `snow_over_m` (moved by `snow_noise_m`), off faces steeper than
   `snow_off_from_deg` over `snow_off_over_deg`. A `[[land]]` row (`name`, a land's
-  directory name) replaces the heights and slopes it names for that land.
+  directory name) replaces the heights and slopes it names for that land. A land's name is
+  its directory's, as a zone names it (WORLD.md 8); a copy of a land under another name
+  takes the general rule, and when a land's own row matters the manifest should say the
+  name (the review's RV4, F6: none does today).
 
 A paint the table does not name is drawn as before, in its paint, and so is a wear whose tile
 the pack lacks. **`gm-tools content check`** refuses with a sentence: a tile that is not a row
