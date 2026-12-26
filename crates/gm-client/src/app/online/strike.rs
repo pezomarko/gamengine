@@ -1792,7 +1792,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
             // bolt left it.)
             let in_sight = |p: Vec3| end != End::LeftSight || p.x < 500.0;
             heard_own_bolts(&c, &mut effects, dt, &in_sight);
-            let bodies: Vec<_> = rpg_bodies_of(&c, 1)
+            let bodies: Vec<_> = rpg_bodies_of(&c)
                 .iter()
                 .map(|b| (b.id, b.capsule()))
                 .collect();

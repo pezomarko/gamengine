@@ -682,6 +682,14 @@ impl Online {
             .find(|b| &b.build == build)
             .map_or_else(|| "custom".to_string(), |b| b.name.clone())
     }
+
+    fn tell_unhurt(&mut self) {
+        let (kinds, pack) = (&self.kinds, self.pack.as_ref());
+        if let Some(c) = &mut self.client {
+            let ids = kinds.keys().copied();
+            c.set_unhurt(ids.filter(|&id| unhurt_of(kinds, pack, id)));
+        }
+    }
 }
 
 /// How the client reaches its zone: directly, or with a ticket from the hub.
@@ -2012,6 +2020,7 @@ impl App {
             }
             o.looks.insert(p.id, p.look);
         }
+        o.tell_unhurt();
     }
 
     /// Somebody came in, or changed.
@@ -2030,6 +2039,7 @@ impl App {
             return;
         };
         o.kinds.insert(id, kind);
+        o.tell_unhurt();
         o.names.insert(id, (name, team, model));
         match body {
             Some(body) => o.bodies.insert(id, body),
@@ -2182,6 +2192,7 @@ impl App {
             }
         }
         o.pack = Some(pack);
+        o.tell_unhurt();
         o.bar_wanted = true;
         // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
         self.sound
@@ -2770,7 +2781,7 @@ impl App {
         let o = self.online.as_ref()?;
         let rpg = o.client.as_ref()?.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
         let rpg_bodies = match &o.client {
-            Some(c) if rpg => rpg_bodies_of(c, o.team),
+            Some(c) if rpg => rpg_bodies_of(c),
             _ => Vec::new(),
         };
         self.rpg.keep_on(self.settings.keep_striking);
@@ -3198,7 +3209,7 @@ impl App {
             return false;
         };
         let look = gm_core::sim::view_dir(self.sim.yaw, self.sim.pitch);
-        let bodies = rpg_bodies_of(c, o.team);
+        let bodies = rpg_bodies_of(c);
         let capsules = bodies.iter().map(crate::rpg::Body::capsule);
         let secs = bolt.lifetime as f32 * c.rate.dt();
         let sight = (seen.camera, look);
@@ -3935,7 +3946,7 @@ impl App {
             gm_bsp::Bsp::leaf_in_pvs(row, bsp.leaf_for_point(p))
         };
         heard_own_bolts(c, &mut self.scene.effects, dt, &in_sight);
-        let bodies: Vec<_> = rpg_bodies_of(c, o.team)
+        let bodies: Vec<_> = rpg_bodies_of(c)
             .iter()
             .map(|b| (b.id, b.capsule()))
             .collect();
@@ -4025,7 +4036,7 @@ impl App {
                 if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
-                    let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir), o.team);
+                    let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir));
                     self.scene.effects.launch_from_hand(shot, hand);
                 } else {
                     self.scene.effects.launch(shot);
@@ -4506,7 +4517,7 @@ impl App {
         let Some(o) = &self.online else {
             return Vec::new();
         };
-        let bodies = |c| rpg_bodies_of(c, o.team);
+        let bodies = |c| rpg_bodies_of(c);
         o.client.as_ref().map_or_else(Vec::new, bodies)
     }
 

@@ -17,12 +17,12 @@ use crate::rng::Rng;
 use crate::sim::aim::sight_radius;
 use crate::sim::mover::{
     Action, Company, GuardState, Input, Mover, Nearby, anim, capsule_at, melee_hit_point,
-    step_mover,
+    other_side, step_mover,
 };
 use crate::sim::{
     CONTROL_WINDOW_MS, CREDIT_BURST, DRAIN_DEPTH, HISTORY_TICKS, MAX_FRAMES_PER_TICK,
     MAX_QUEUED_FRAMES, MAX_REWIND_TICKS, PROJECTILE_OWNER_GRACE, RESERVE_FRAMES, RESPAWN_MS,
-    REST_MS, REWIND_ALLOWANCE_TICKS, TEAM_WILD, deep_rest, tick_delta,
+    REST_MS, REWIND_ALLOWANCE_TICKS, deep_rest, tick_delta,
 };
 use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
@@ -1321,6 +1321,7 @@ impl Zone {
                 velocity: o.mover.mv.velocity,
                 team: o.team(),
                 party: o.party,
+                unhurt: o.unhurt,
             })
             .collect();
         // The parties with a person in the zone who does not rest (SKILLS.md 2.1), where
@@ -2197,9 +2198,9 @@ impl Zone {
     }
 
     /// Whether `t` is an enemy of `p`'s: on another team, or, in the wild where everybody
-    /// is on one, of another party.
+    /// is on one, of another party; one that nothing hurts is nobody's.
     fn foes(p: &Player, t: &Player) -> bool {
-        p.team() != t.team() || (t.team() == TEAM_WILD && p.party != t.party)
+        !t.unhurt && other_side((p.team(), p.party), (t.team(), t.party))
     }
 
     /// The living enemy the look from `eye` first meets before the world, within the range
@@ -2482,8 +2483,12 @@ impl Zone {
             else {
                 return;
             };
-            let enemy = src.team() != t.team() || (t.team() == TEAM_WILD && src.party != t.party);
-            if enemy == (s.target == StatusTarget::Allies) {
+            let other = other_side((src.team(), src.party), (t.team(), t.party));
+            let its = match s.target {
+                StatusTarget::Allies => !other,
+                _ => other && !t.unhurt,
+            };
+            if !its {
                 return;
             }
         }
