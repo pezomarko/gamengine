@@ -1696,6 +1696,7 @@ version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "anyhow",
+ "bitcode",
  "clap",
  "glam",
  "gltf",
