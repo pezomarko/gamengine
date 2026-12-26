@@ -17,6 +17,9 @@ struct Args {
     /// arrivals are put at in turn.
     land: Option<PathBuf>,
     arrive_at: Vec<String>,
+    /// On land, for development: creature posts (`gm_creature` entities) to stand beside the
+    /// land's own, read from an entities file (docs/WORLD.md 7, "Minds on land").
+    posts: Option<PathBuf>,
     map_given: bool,
     /// On land: the open sky's numbers (WORLD.md 6), and its probe of what a line of sight
     /// would hide.
@@ -65,7 +68,7 @@ struct Args {
     raid_empty: Option<u16>,
 }
 
-const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--sky-k N] [--sky-far UNITS] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
+const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
 [--wild] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
@@ -88,6 +91,7 @@ fn parse_args() -> Result<Args, String> {
         map: PathBuf::from("assets/maps/built/test_room.bsp"),
         land: None,
         arrive_at: Vec::new(),
+        posts: None,
         map_given: false,
         sky: Default::default(),
         sky_probe: false,
@@ -134,10 +138,16 @@ fn parse_args() -> Result<Args, String> {
             }
             "--land" => args.land = Some(PathBuf::from(value("--land")?)),
             "--arrive-at" => args.arrive_at = names(&value("--arrive-at")?),
+            "--posts" => args.posts = Some(PathBuf::from(value("--posts")?)),
             "--sky-k" => {
                 args.sky.k = value("--sky-k")?
                     .parse()
                     .map_err(|e| format!("--sky-k: {e}"))?
+            }
+            "--sky-full" => {
+                args.sky.full = value("--sky-full")?
+                    .parse()
+                    .map_err(|e| format!("--sky-full: {e}"))?
             }
             "--sky-far" => {
                 args.sky.far = value("--sky-far")?
@@ -246,17 +256,19 @@ fn parse_args() -> Result<Args, String> {
     }
     if args.land.is_none()
         && (!args.arrive_at.is_empty()
+            || args.posts.is_some()
             || args.sky_probe
             || args.sky != gm_server::sky::OpenSky::default())
     {
-        return Err("--arrive-at and --sky-* are a land's: they need --land".into());
+        return Err("--arrive-at, --posts and --sky-* are a land's: they need --land".into());
     }
     if args.sky.far.is_nan() || args.sky.far <= 0.0 {
         return Err("--sky-far must be positive".into());
     }
-    // Creatures and their minds on land are navigation's (WORLD.md 7): not yet.
+    // Creatures walk a land (WORLD.md 7, "Minds on land"); squads not yet: an order to walk
+    // to a point needs the zone's world, and a commander's tiles would be built in the tick.
     if args.land.is_some() && (args.squads || !args.recruits.is_empty()) {
-        return Err("--squads and --recruits need a map: minds do not walk a land yet".into());
+        return Err("--squads and --recruits need a map: squads do not walk a land yet".into());
     }
     if args.web_cert.is_some() != args.web_key.is_some() {
         return Err("--web-cert and --web-key go together".into());
@@ -299,7 +311,11 @@ async fn main() -> anyhow::Result<()> {
     let world = Arc::new(match &args.land {
         None => ZoneWorld::load(&args.map)?,
         Some(dir) => {
-            let (world, secs) = ZoneWorld::load_land(dir)?;
+            let (mut world, secs) = ZoneWorld::load_land(dir)?;
+            if let Some(path) = &args.posts {
+                let added = world.add_posts(path)?;
+                info!(file = %path.display(), posts = added, "development posts on the land");
+            }
             let land = world.land().expect("a land");
             info!(
                 dir = %dir.display(),

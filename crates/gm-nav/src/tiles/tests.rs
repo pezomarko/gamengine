@@ -255,3 +255,54 @@ fn a_tile_is_built_when_asked_for_kept_while_held_and_dropped_after() {
     assert_eq!((st.dropped, st.built - st.rebuilt), (4, 4));
     println!("{st:?}");
 }
+
+/// A road 100 units wide along the north of the tests' land, 200 units north of two points in
+/// its hills: with the road's cost a way between them goes up to the road and along it (a
+/// longer way that costs less); without, it goes straight; on a land with no roads nothing
+/// changes (`roads: None` is every test's above).
+#[test]
+fn a_way_keeps_to_a_road_where_one_goes_its_way() {
+    let road = |_: f32, y: f32| (2050.0..=2150.0).contains(&y);
+    let (a, b) = (
+        Vec3::new(1300.0, 1900.0, 0.0),
+        Vec3::new(2800.0, 1900.0, 0.0),
+    );
+    let way = |roads: Option<&dyn Fn(f32, f32) -> bool>| {
+        let tiles = Tiles::new(SIDE).unwrap();
+        let nav = TiledNav {
+            tiles: &tiles,
+            land: Land { roads, ..land() },
+            edges: EDGE_COST,
+        };
+        let on = |p: Vec3| {
+            let g = ground_of(p.x, p.y).unwrap();
+            Vec3::new(p.x, p.y, g + STAND)
+        };
+        nav.path_between(on(a), on(b)).expect("a way")
+    };
+    let length = |w: &[Vec3]| w.windows(2).map(|p| (p[1] - p[0]).length()).sum::<f32>();
+    let along = |w: &[Vec3]| w.iter().filter(|p| road(p.x, p.y)).count();
+    let (straight, kept) = (way(None), way(Some(&road)));
+    println!(
+        "without the road: {} nodes, {:.0} units, {} on the road; with it: {} nodes, {:.0} units, \
+         {} on the road",
+        straight.len(),
+        length(&straight),
+        along(&straight),
+        kept.len(),
+        length(&kept),
+        along(&kept)
+    );
+    assert_eq!(along(&straight), 0);
+    assert!(straight.iter().all(|p| (p.y - 1900.0).abs() < 100.0));
+    // Most of the way with the road is on it, and it is longer than the straight one, by less
+    // than the road saves.
+    assert!(
+        along(&kept) * 2 > kept.len(),
+        "{} of {}",
+        along(&kept),
+        kept.len()
+    );
+    assert!(length(&kept) > length(&straight));
+    assert!(length(&kept) < length(&straight) / ROAD_COST);
+}

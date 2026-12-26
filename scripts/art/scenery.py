@@ -481,6 +481,7 @@ def recipes():
     model('bo_pine', bo_pine(), **blocked)
     model('bo_tree', bo_tree(), **blocked)
     valley_growth(model)
+    valley_things(model)
     # A far crown is made from its tree's .glb: its sources are the tree's, and it needs to
     # know which of the tree's atlas is leaves.
     for m in r.values():
@@ -511,6 +512,41 @@ def tree(file, leaves, bark, leaf_hsv, bark_tint=BARK_TINT, bark_hsv=BARK_HSV, l
             kit(file, keep=[leaves], hsv=leaf_hsv, **({'tint': leaf_tint} if leaf_tint else {}))]
 
 
+# A conifer's far crown (2026-12-25, W14): made, not hulled from the leaf points as the broad
+# trees' are, because a hull of directions from the needles' middle rounds a cone into a pear
+# and four lumps stack into blobs (W12b: bulkier than a slim tiered pine, round from 300 m).
+# Three stacked seven-sided cones on a six-sided trunk, as the blocked-out pine is (which read
+# as a conifer at 10, 100 and 600 m, W7), fitted to the pine's needles as its own .glb holds
+# them in its stored space: each tier's foot at a height of the needles' profile, its radius
+# the 90th percentile of their distance from the trunk's line there, its middle theirs; painted
+# flat in the needles' colour with no occlusion, opaque and one-sided: 56 triangles. Tiers:
+# (foot, radius, top, x, y) in metres, Blender's axes; `size` draws the radii in or out and
+# `gain` the paint's light, set as the broad crowns' are (LOOK.md 16.8).
+PINE_CROWNS = {
+    'pine_a': dict(tiers=[(1.8, 2.4, 4.6, -0.1, 0.5), (3.6, 2.15, 6.4, 0.1, 0.85), (5.4, 1.85, 7.9, 0.35, 1.05)],
+                   trunk=0.2, needles=(58, 87, 15), bark=(98, 66, 50), size=0.956, gain=0.951),
+    'pine_b': dict(tiers=[(2.5, 2.1, 5.0, -0.2, 0.3), (4.0, 1.6, 6.4, 0.0, 0.35), (5.4, 1.2, 7.35, 0.0, 0.3)],
+                   trunk=0.13, needles=(55, 88, 12), bark=(108, 72, 56), size=1.083, gain=0.915),
+    'pine_c': dict(tiers=[(2.0, 1.85, 4.6, -0.2, 0.25), (3.6, 1.45, 6.0, 0.0, 0.35), (5.2, 1.1, 7.2, 0.0, 0.3)],
+                   trunk=0.14, needles=(45, 69, 13), bark=(92, 72, 66), size=1.0, gain=1.0),
+}
+CONE_OUTS = ([1.0, 0.88, 0.96, 0.9, 1.0, 0.85, 0.94], [0.93, 1.0, 0.87, 0.97, 0.9, 1.0, 0.9],
+             [1.0, 0.9, 0.95, 0.86, 1.0, 0.92, 0.9])
+CONE_MODEL = dict(texture=64, origin=(0.0, 0.0, 0.0), ao=0.0, fill='near', two_sided=False, island_margin=0.16)
+
+
+def conifer_crown(tiers, trunk, needles, bark, size, gain):
+    green = tuple(c * gain for c in flat(*needles))
+    # The trunk leans from the foot to the lowest tier's middle, its ends level (none dips
+    # under the ground).
+    parts = [hull([ring(trunk, 0.0, 6), ring(trunk * 0.7, tiers[0][0] + 0.3, 6, at=(tiers[0][3], tiers[0][4]))], WHITE,
+                  tint=tuple(c * gain for c in flat(*bark)))]
+    for k, (foot, radius, top, x, y) in enumerate(tiers):
+        parts.append(hull([ring(radius * size, foot, 7, at=(x, y), turn=360 / 14 * (k % 2), out=CONE_OUTS[k])], WHITE,
+                          apex=(x, y, top), tint=green))
+    return parts
+
+
 def valley_growth(model):
     """The valley's seven trees, their far crowns, a flowering bush and a fern."""
     def grown(key, parts, leaves, scale, crown, cards=None, **kw):
@@ -522,37 +558,470 @@ def valley_growth(model):
         # set by what captures of tree and crown at the change measured: the same pixels
         # covered and the same light, front-lit and back-lit, at seven of the tree's heights
         # (LOOK.md 16.8), since the mips keep the leaves' share (2026-12-25).
+        if isinstance(crown, dict):
+            # A conifer's: made (above).
+            model(key + '_crown', conifer_crown(**crown), **CONE_MODEL)
+            return
         size, gain = crown
         model(key + '_crown', [], crown=dict(tree=key, lumps=4, rings=2, n=4, cone=0.86, percentile=95, trunk=4,
                                              size=size, gain=gain),
               texture=64, origin=(0.0, 0.0, 0.0), ao=0.0, two_sided=False, island_margin=0.08)
+    # The broad trees' bark is welded before it is collapsed (2026-12-26, G2): the kit's bark
+    # is split at every hard edge (TwistedTree_1: 12,768 of its 17,202 edges open, 286
+    # welded), so a collapse to a quarter of it shrank each face alone and a trunk seen close
+    # was a tangle of dark shards (the land's views V05, V31, V32). The pine keeps nine tenths
+    # of its bark and was whole; it is left as it was.
+    broad = dict(weld=True)
     # The oaks: the kit's big twisted trees (16 to 17 m), their autumn red turned to a deep
     # summer green, half their cards (they fit no class with all), a hero's 3,000 triangles.
     # Scale 1 is 0.9 of the kit's: 15 m and 14.5 m.
     tw = ('Leaves_TwistedTree', 'Bark_TwistedTree')
     grown('oak', tree('sn:TwistedTree_1', *tw, (0.786, 0.83, 0.236), bark_tint=None, bark_hsv=None),
-          tw[0], 0.45, (0.926, 0.788), cards=0.5, triangles=3000, texture=512, hero=True)
+          tw[0], 0.45, (0.926, 0.788), cards=0.5, triangles=3000, texture=512, hero=True, **broad)
     grown('oak_b', tree('sn:TwistedTree_3', *tw, (0.775, 0.83, 0.264), bark_tint=None, bark_hsv=None),
-          tw[0], 0.45, (1.045, 0.772), cards=0.5, triangles=3000, texture=512, hero=True)
+          tw[0], 0.45, (1.045, 0.772), cards=0.5, triangles=3000, texture=512, hero=True, **broad)
     nt = ('Leaves_NormalTree', 'Bark_NormalTree')
     # The broadleaves among the oaks: 13 m and 11.5 m at scale 1 (1.4 and 1.5 of the kit's).
-    grown('broadleaf', tree('sn:CommonTree_4', *nt, (0.535, 0.81, 0.46)), nt[0], 0.7, (0.982, 0.716))
-    grown('broadleaf_b', tree('sn:CommonTree_2', *nt, (0.535, 0.83, 0.42)), nt[0], 0.75, (1.005, 0.816), cards=0.4)
+    grown('broadleaf', tree('sn:CommonTree_4', *nt, (0.535, 0.81, 0.46)), nt[0], 0.7, (0.982, 0.716), **broad)
+    grown('broadleaf_b', tree('sn:CommonTree_2', *nt, (0.535, 0.83, 0.42)), nt[0], 0.75, (1.005, 0.816), cards=0.4,
+          **broad)
     # The orchard's and the garden's fruit tree: 4.6 m at scale 1 (0.65 of the kit's).
-    grown('orchard_tree', tree('sn:CommonTree_5', *nt, (0.524, 0.84, 0.62)), nt[0], 0.325, (1.014, 0.793), cards=0.6)
+    grown('orchard_tree', tree('sn:CommonTree_5', *nt, (0.524, 0.84, 0.62)), nt[0], 0.325, (1.014, 0.793), cards=0.6,
+          **broad)
     # The stream's alder, paler and greyer than the woods so that the stream's line reads
     # from afar: 11.3 m at scale 1.
-    grown('alder', tree('sn:CommonTree_3', *nt, (0.513, 0.69, 0.85)), nt[0], 0.6, (1.02, 0.722), cards=0.5)
+    grown('alder', tree('sn:CommonTree_3', *nt, (0.513, 0.69, 0.85)), nt[0], 0.6, (1.02, 0.722), cards=0.5, **broad)
     # The slopes' third pine (with pine_a and pine_b, whose needles it keeps): 14.3 m, a
     # hero for its bark.
     grown('pine_c', tree('sn:Pine_4', 'Leaves_Pine', 'Bark_NormalTree', (0.5, 1.0, 1.0)), 'Leaves_Pine', 0.7,
-          (0.934, 0.982), triangles=3000, texture=512, hero=True)
+          PINE_CROWNS['pine_c'], triangles=3000, texture=512, hero=True)
     # The wood's edge and the gardens: the kit's flowering bush as it is (1,368 triangles,
     # its flowers its own), at its own size; the wood's floor: the fern, `detail`.
     model('bush_flowers', [kit('sn:Bush_Common_Flowers', hsv=(0.535, 0.81, 0.46), regrade_only=['Leaves_NormalTree'])],
           cutout=True, shared={'Leaves_NormalTree': LEAF_RECT}, rest=BARK_RECT, fill='near')
     model('fern', kit('sn:Fern_1', hsv=(0.553, 0.97, 0.56)), cutout=True, shared={'Leaves': (0.0, 0.0, 1.0, 1.0)},
           fill='near')
+
+
+# The valley's things (docs/CONTENT.md 14.6e): what its landmarks need to be read as what they
+# are, made of the kits' own sheets as the town's things are. More rectangles of the sheets:
+# the village kit's coursed stone (five courses) and its rough stone, its round tiles.
+ASHLAR = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.6, 1.0, 0.98), (3.75, 1.5))
+ROUGH = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.0, 1.0, 0.29), (3.0, 0.9))
+TILES = ('mv:T_RoundTiles_BaseColor.png', (0.0, 0.0, 1.0, 1.0), (1.5, 1.5))
+CANVAS = (0.82, 0.74, 0.6)
+LOG = dict(tint=(0.597, 0.656, 0.718), hsv=(0.5, 0.72, 1.0))
+HAY = (1.0, 0.86, 0.62)
+
+
+def beam(a, b, w, sheet, d=None, **kw):
+    """A square beam `w` across (or `w` by `d`) from the point a to the point b."""
+    d = w if d is None else d
+    v = [b[i] - a[i] for i in range(3)]
+    length = math.sqrt(sum(c * c for c in v))
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, v[2] / length))))
+    yaw = math.degrees(math.atan2(v[1], v[0]))
+    return box((-w / 2, -d / 2, 0.0), (w / 2, d / 2, length), sheet, turn=(0, tilt, yaw), move=tuple(a), **kw)
+
+
+def rod(a, b, r, sheet, n=6, **kw):
+    """A round pole of radius r from the point a to the point b."""
+    v = [b[i] - a[i] for i in range(3)]
+    length = math.sqrt(sum(c * c for c in v))
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, v[2] / length))))
+    yaw = math.degrees(math.atan2(v[1], v[0]))
+    return cylinder(r, 0.0, length, sheet, n=n, turn=(0, tilt, yaw), move=tuple(a), **kw)
+
+
+def oval(a, b, z, n=8, at=(0.0, 0.0), turn=0.0, out=None):
+    """n corners of an ellipse a by b (half-axes along X and Y) at the height z."""
+    out = out or [1.0] * n
+    return [(at[0] + a * k * math.cos(math.radians(turn + 360.0 * i / n)),
+             at[1] + b * k * math.sin(math.radians(turn + 360.0 * i / n)), z) for i, k in enumerate(out)]
+
+
+def log_seat():
+    """A seat by a fire: a log 1.8 m long and 0.44 m across lying along the model's Y, its
+    ends cut, on two stones, so that its top is a seat's height (0.47 m: 15 units)."""
+    r = 0.22
+    return [cylinder(r, -0.9, 0.9, BARK, n=9, caps=False, turn=(0, 90, 0), move=(0.0, 0.0, r + 0.03), **LOG),
+            cylinder(r * 0.94, -0.905, -0.895, WOOD, n=9, turn=(0, 90, 0), move=(0.0, 0.0, r + 0.03)),
+            cylinder(r * 0.94, 0.895, 0.905, WOOD, n=9, turn=(0, 90, 0), move=(0.0, 0.0, r + 0.03)),
+            kit('sn:Pebble_Square_2', centre=True, scale=(0.9, 1.2, 1.0), move=(-0.55, 0.0, 0.0)),
+            kit('sn:Pebble_Round_2', centre=True, scale=(0.9, 1.1, 1.2), turn=(0, 0, 70), move=(0.6, 0.02, 0.0))]
+
+
+def camp_tripod():
+    """Three poles lashed together over the fire, a chain from where they meet and a pot on
+    it, its bottom 0.75 m up: the fire is the map's, under it (`campfire_logs`)."""
+    parts = []
+    for i in range(3):
+        a = math.radians(90 + 120 * i)
+        parts.append(rod((1.0 * math.cos(a), 1.0 * math.sin(a), 0.0), (0.12 * math.cos(a), 0.12 * math.sin(a), 1.92),
+                         0.035, BARK, n=5, **LOG))
+    parts.append(cylinder(0.06, 1.62, 1.82, ROPE, n=6))
+    parts.append(cylinder(0.012, 1.18, 1.75, IRON, n=4, tint=IRON_DARK))
+    parts.append(kit('fp:Cauldron', scale=0.42, move=(0.0, 0.0, 0.75)))
+    return parts
+
+
+def shrine():
+    """A wayside shrine, the rest place's sign: a pillar of coursed stone 0.8 m square on a
+    step, a niche in its front with a bowl and a candle (the light's thing: the flame stands
+    at the wick, below), a cornice, a small gabled roof of tiles 1.4 m square with its gable
+    to the front, a stone knob on the front gable."""
+    s = 0.4
+    parts = [box((-0.52, -0.52, 0.0), (0.52, 0.52, 0.16), STONE),
+             box((-s, -s, 0.16), (s, s, 1.2), ASHLAR),
+             # The niche, 0.5 wide, 0.55 high and 0.3 deep, its floor at 1.2 m.
+             box((-s, -s + 0.3, 1.2), (s, s, 1.75), ASHLAR),
+             box((-s, -s, 1.2), (-0.25, -s + 0.3, 1.75), ASHLAR),
+             box((0.25, -s, 1.2), (s, -s + 0.3, 1.75), ASHLAR),
+             box((-0.3, -s - 0.06, 1.14), (0.3, -s + 0.3, 1.2), STONE),
+             box((-s, -s, 1.75), (s, s, 2.3), ASHLAR),
+             box((-0.47, -0.47, 2.3), (0.47, 0.47, 2.4), STONE)]
+    # The roof: two slabs from a ridge along the model's X (Blender's Y) at 2.85 m to eaves
+    # 0.7 m out at 2.4 m; a gable of stone under each end.
+    pitch = math.degrees(math.atan2(0.45, 0.7))
+    run = math.hypot(0.7, 0.45) + 0.04
+    tile = dict(tint=(0.56, 0.6, 0.66), hsv=(0.5, 0.12, 0.85))
+    parts.append(box((0.0, -0.72, 0.0), (run, 0.72, 0.05), TILES, turn=(0, pitch, 0), move=(0.0, 0.0, 2.85), **tile))
+    parts.append(box((-run, -0.72, 0.0), (0.0, 0.72, 0.05), TILES, turn=(0, -pitch, 0), move=(0.0, 0.0, 2.85), **tile))
+    for y in (-0.47, 0.47):
+        parts.append(prism([(-0.47, 0.0), (0.47, 0.0), (0.47, 0.15), (0.0, 0.45), (-0.47, 0.15)], -0.03, 0.03, ASHLAR,
+                           turn=(90, 0, 0), move=(0.0, y, 2.4)))
+    parts.append(cylinder(0.07, 2.86, 3.02, STONE, n=6, r1=0.03, at=(0.0, -0.66)))
+    parts.append(box((-0.03, -0.72, 2.84), (0.03, 0.72, 2.9), STONE))
+    # In the niche: a bowl and a candle.
+    parts.append(kit('fp:Pot_1', scale=0.42, move=(0.08, -0.22, 1.2)))
+    parts.append(kit('fp:Candle_1', scale=1.5, move=(-0.13, -0.24, 1.2)))
+    return parts
+
+
+def mill_wheel():
+    """The mill's wheel, 5 m across and 1.2 m wide (W4's): two rims of sixteen felloes,
+    eight spokes a side, sixteen paddles between the rims, a hub and its axle. Its plane is
+    the model's XZ (along the race), its axle the model's Y (Blender's X); still (E20)."""
+    big, ring_t, half = 2.5, 0.2, 0.6
+    parts = []
+    n = 16
+    chord = 2 * big * math.sin(math.pi / n) + 0.04
+    for side in (-half + 0.05, half - 0.05):
+        for k in range(n):
+            a = 360.0 * (k + 0.5) / n
+            parts.append(box((-0.05, -chord / 2, big - ring_t), (0.05, chord / 2, big), WOOD_DARK,
+                             turn=(a, 0, 0), move=(side, 0.0, big)))
+        for k in range(8):
+            a = 360.0 * k / 8
+            parts.append(box((-0.045, -0.06, 0.3), (0.045, 0.06, big - ring_t + 0.02), WOOD_DARK,
+                             turn=(a, 0, 0), move=(side, 0.0, big)))
+    for k in range(n):
+        a = 360.0 * k / n
+        parts.append(box((-half + 0.1, -0.03, big - 0.62), (half - 0.1, 0.03, big + 0.04), WOOD,
+                         turn=(a, 0, 0), move=(0.0, 0.0, big)))
+    parts.append(cylinder(0.34, -0.45, 0.45, WOOD_DARK, n=8, turn=(0, 90, 0), move=(0.0, 0.0, big)))
+    parts.append(cylinder(0.11, -0.95, 0.95, IRON, n=8, turn=(0, 90, 0), move=(0.0, 0.0, big), tint=IRON_DARK))
+    return parts
+
+
+def sluice():
+    """The head race's sluice at the weir: two posts and a beam over an opening of 1.4 m,
+    a gate of planks raised a hand in the posts' grooves, its rod through the beam to a
+    windlass on it."""
+    w = 0.7
+    parts = [box((-w - 0.24, -0.12, 0.0), (-w, 0.12, 2.1), WOOD_DARK),
+             box((w, -0.12, 0.0), (w + 0.24, 0.12, 2.1), WOOD_DARK),
+             box((-w - 0.4, -0.16, 2.1), (w + 0.4, 0.16, 2.34), WOOD_DARK)]
+    for i in range(4):
+        x0 = -w + 0.35 * i
+        parts.append(box((x0, -0.05, 0.18), (x0 + 0.35, 0.05, 1.18), PLANK))
+    parts.append(box((-w, -0.07, 1.0), (w, 0.07, 1.12), WOOD_DARK))
+    parts.append(cylinder(0.03, 1.12, 2.62, IRON, n=5, tint=IRON_DARK))
+    parts.append(cylinder(0.09, -0.3, 0.3, WOOD, n=8, turn=(0, 90, 0), move=(0.0, 0.0, 2.5)))
+    for x in (-0.33, 0.33):
+        parts.append(box((x - 0.04, -0.1, 2.34), (x + 0.04, 0.1, 2.6), WOOD_DARK))
+    parts.append(box((0.3, -0.02, 2.48), (0.36, 0.02, 2.82), WOOD))
+    return parts
+
+
+def haystack():
+    """A haystack 3.8 m across and 3.6 m high: a stack swelling from its foot, its top
+    drawn in to a point round a pole, a few wisps uneven (the corners pulled in and out so
+    that turned copies differ)."""
+    rings = [ring(1.72, 0.0, 10, out=[1.0, 0.95, 1.0, 0.97, 1.02, 0.96, 1.0, 0.98, 0.95, 1.0]),
+             ring(1.9, 0.75, 10, turn=18, out=[1.0, 0.97, 1.03, 0.96, 1.0, 1.02, 0.97, 1.0, 0.98, 1.01]),
+             ring(1.86, 1.7, 10, out=[0.98, 1.0, 0.96, 1.02, 1.0, 0.97, 1.03, 0.98, 1.0, 0.97]),
+             ring(1.45, 2.5, 10, turn=18, out=[1.0, 0.95, 1.0, 1.04, 0.97, 1.0, 0.96, 1.02, 1.0, 0.98]),
+             ring(0.85, 3.1, 10, out=[1.0, 1.05, 0.95, 1.0, 1.02, 0.96, 1.0, 1.03, 0.97, 1.0])]
+    return [hull(rings, STRAW, apex=(0.05, -0.04, 3.55), tint=HAY),
+            cylinder(0.05, 3.3, 4.05, BARK, n=5, r1=0.03)]
+
+
+def trough():
+    """A farmyard's water trough of planks, 2 m long, 0.6 m wide and 0.55 m high, the water
+    in it a hand under its rim."""
+    p = []
+    p.append(box((-1.0, -0.3, 0.06), (1.0, -0.24, 0.55), PLANK))
+    p.append(box((-1.0, 0.24, 0.06), (1.0, 0.3, 0.55), PLANK))
+    p.append(box((-1.0, -0.24, 0.06), (-0.93, 0.24, 0.55), PLANK))
+    p.append(box((0.93, -0.24, 0.06), (1.0, 0.24, 0.55), PLANK))
+    p.append(box((-0.93, -0.24, 0.06), (0.93, 0.24, 0.44), WHITE, tint=flat(46, 62, 66)))
+    for x in (-0.75, 0.75):
+        p.append(box((x - 0.07, -0.36, 0.0), (x + 0.07, 0.36, 0.08), WOOD_DARK))
+    return p
+
+
+def beehives():
+    """Three straw skeps on a plank on two stones: the farm's bees."""
+    p = [box((-0.95, -0.24, 0.36), (0.95, 0.24, 0.42), PLANK)]
+    for x in (-0.7, 0.7):
+        p.append(box((x - 0.14, -0.2, 0.0), (x + 0.14, 0.2, 0.36), ROUGH))
+    for i, x in enumerate((-0.6, 0.0, 0.6)):
+        rings = [ring(0.25, 0.42, 9, turn=10 * i), ring(0.26, 0.58, 9, turn=10 * i + 20), ring(0.21, 0.76, 9, turn=10 * i),
+                 ring(0.12, 0.88, 9, turn=10 * i + 20)]
+        rings = [[(px + x, py, pz) for px, py, pz in r] for r in rings]
+        p.append(hull(rings, STRAW, apex=(x, 0.0, 0.93), tint=HAY))
+        p.append(box((x - 0.05, -0.255, 0.42), (x + 0.05, -0.2, 0.48), WHITE, tint=flat(26, 20, 14)))
+    return p
+
+
+VINE_LEAF, VINE_STAKE, GRAPES = flat(62, 90, 38), flat(88, 70, 52), flat(66, 44, 74)
+
+
+def vine_row():
+    """Four metres of a vineyard's row on a terrace: three stakes and a wire, the vines'
+    leaves over it as two uneven masses from 0.5 to 1.7 m, bunches under them. Opaque and
+    one-sided in flat colours on a 64 atlas, as the blocked-out trees are: a terrace holds
+    hundreds (the rule places them), so they cost what a bush's crown would."""
+    p = [cylinder(0.045, 0.0, 1.75, WHITE, n=5, at=(x, 0.0), tint=VINE_STAKE) for x in (-1.95, 0.0, 1.95)]
+    for k, x in enumerate((-0.98, 0.98)):
+        o = [1.0, 0.9, 1.05, 0.92, 1.0, 0.95, 1.04, 0.9] if k else [0.94, 1.0, 0.9, 1.04, 0.92, 1.0, 0.95, 1.02]
+        rings = [oval(0.8, 0.16, 0.5, at=(x, 0.0), out=o), oval(0.98, 0.34, 0.95, at=(x, 0.02), turn=22.5, out=o[::-1]),
+                 oval(0.95, 0.3, 1.42, at=(x, -0.02), out=o), oval(0.6, 0.14, 1.72, at=(x, 0.0), turn=22.5)]
+        p.append(hull(rings, WHITE, tint=VINE_LEAF))
+        for g in (-0.45, 0.4):
+            # A bunch hangs point down: a cone turned over (a turn keeps its faces outward).
+            p.append(hull([ring(0.08, 0.0, 5)], WHITE, apex=(0.0, 0.0, 0.2), turn=(180, 0, 0),
+                          move=(x + g, -0.3 + 0.04 * k, 0.72), tint=GRAPES))
+    return p
+
+
+def gate_leaf():
+    """One leaf of a gate, 2 m wide and 4.5 m high: six planks on edge, three iron bands
+    across its face (the model's +X), two ledges and a brace behind; it stands where the
+    land's leaf stands, open or shut (W10 5.9: the monastery's gate; two side by side close
+    a watch post's gate)."""
+    p = []
+    for i in range(6):
+        x0 = -1.0 + i / 3.0
+        p.append(box((x0, -0.06, 0.0), (x0 + 1 / 3.0, 0.06, 4.5), WOOD_DARK, tint=(0.82, 0.8, 0.78)))
+    for z in (0.55, 2.2, 3.85):
+        p.append(box((-1.0, -0.085, z), (1.0, -0.06, z + 0.13), IRON, tint=IRON_DARK))
+    for z in (0.7, 3.65):
+        p.append(box((-0.95, 0.06, z), (0.95, 0.12, z + 0.2), PLANK))
+    p.append(beam((-0.85, 0.09, 0.85), (0.85, 0.09, 3.7), 0.16, PLANK, d=0.06))
+    return p
+
+
+def well_ring():
+    """A well's kerb, eight-sided, 1.75 m across and 0.9 m high, of coursed stone under a
+    coping, the water dark in it: it stands between the posts of `well_roof` (outer radius
+    28 units)."""
+    def course(r0, r1, z0, z1, sheet):
+        out = []
+        for k in range(8):
+            a0, a1 = math.radians(45.0 * k), math.radians(45.0 * (k + 1))
+            pts = [(r0 * math.cos(a0), r0 * math.sin(a0)), (r1 * math.cos(a0), r1 * math.sin(a0)),
+                   (r1 * math.cos(a1), r1 * math.sin(a1)), (r0 * math.cos(a1), r0 * math.sin(a1))]
+            out.append(prism(pts, z0, z1, sheet))
+        return out
+    k = 1.0 / math.cos(math.pi / 8)   # corner radius over the side's distance
+    return (course(0.6 * k, 0.86 * k, 0.0, 0.78, ASHLAR) + course(0.57 * k, 0.89 * k, 0.78, 0.9, STONE)
+            + [cylinder(0.62 * k, 0.3, 0.32, WHITE, n=8, tint=flat(24, 34, 38))])
+
+
+def crane():
+    """The Old Quarry's crane at its true size (stored at half, below): a derrick, a mast
+    12 m high on crossed sleepers with four braces, a boom from the mast's foot slanting out
+    9.5 m along the model's +X to 10.5 m up, held from the mast's head by a stay, the rope
+    from the boom's head to a cut block slung 5 m up, a windlass at the foot with the rope
+    round it, two back stays to the ground."""
+    p = [box((-2.2, -0.2, 0.0), (2.2, 0.2, 0.4), WOOD_DARK), box((-0.2, -2.2, 0.0), (0.2, 2.2, 0.4), WOOD_DARK),
+         box((-0.28, -0.28, 0.0), (0.28, 0.28, 12.0), WOOD_DARK)]
+    for x, y in ((1.9, 0.0), (-1.9, 0.0), (0.0, 1.9), (0.0, -1.9)):
+        p.append(beam((x, y, 0.4), (x * 0.1, y * 0.1, 3.4), 0.18, WOOD_DARK))
+    # Blender's -Y is the model's +X: the boom reaches 9.5 m that way.
+    head = (0.0, -9.5, 10.5)
+    p.append(beam((0.0, -0.35, 1.6), head, 0.32, WOOD_DARK))
+    p.append(rod((0.0, -0.2, 11.8), (0.0, -9.35, 10.75), 0.03, ROPE, n=4))
+    p.append(rod((0.0, -9.45, 10.35), (0.0, -9.45, 6.4), 0.03, ROPE, n=4))
+    p.append(box((-0.6, -10.1, 5.2), (0.6, -8.8, 6.1), ASHLAR, tint=(0.95, 0.92, 0.86)))
+    for x in (-0.4, 0.4):
+        p.append(box((x - 0.025, -10.12, 5.18), (x + 0.025, -8.78, 6.12), ROPE))
+        p.append(rod((x, -9.45, 6.12), (0.0, -9.45, 6.45), 0.02, ROPE, n=4))
+    for x in (-1.0, 1.0):
+        p.append(rod((0.0, 0.1, 11.9), (x * 3.5, 4.5, 0.02), 0.025, ROPE, n=4))
+        p.append(box((x * 3.5 - 0.05, 4.45, 0.0), (x * 3.5 + 0.05, 4.55, 0.35), WOOD))
+    # The windlass at the foot, on the boom's side: two A-frames and a drum with rope round it.
+    for x in (-0.75, 0.75):
+        p.append(beam((x, -0.9, 0.4), (x, -1.4, 1.4), 0.12, WOOD_DARK))
+        p.append(beam((x, -1.9, 0.4), (x, -1.4, 1.4), 0.12, WOOD_DARK))
+    p.append(cylinder(0.24, -0.7, 0.7, ROPE, n=8, turn=(0, 90, 0), move=(0.0, -1.4, 1.35)))
+    p.append(box((0.68, -1.44, 0.95), (0.74, -1.36, 1.75), WOOD))
+    p.append(rod((0.0, -1.6, 1.4), (0.0, -9.4, 10.3), 0.025, ROPE, n=4))
+    return p
+
+
+def cut_blocks():
+    """A cut block of the quarry's stone, 2 by 1 by 1 m, and a smaller one fallen against
+    it: what the quarry was for."""
+    return [box((-1.0, -0.5, 0.0), (1.0, 0.5, 1.0), STONE, tint=(1.05, 1.0, 0.92)),
+            box((-0.45, -0.32, 0.0), (0.45, 0.32, 0.55), STONE, tint=(1.0, 0.96, 0.88), turn=(0, 0, 24), move=(0.35, -1.0, 0.0))]
+
+
+def spoil_heap():
+    """The quarry's spoil: a low heap of broken stone 5 m across and 1.8 m high, a few
+    larger pieces at its foot."""
+    rings = [ring(2.6, 0.0, 9, out=[1.0, 0.86, 0.95, 1.04, 0.9, 1.0, 0.84, 0.97, 0.92]),
+             ring(2.05, 0.65, 9, turn=20, out=[0.92, 1.0, 0.86, 0.98, 1.05, 0.9, 1.0, 0.88, 0.96]),
+             ring(1.25, 1.35, 9, out=[1.0, 0.9, 1.04, 0.86, 0.95, 1.0, 0.9, 1.06, 0.88])]
+    return [hull(rings, ROUGH, apex=(0.25, -0.15, 1.8), tint=(0.95, 0.92, 0.86)),
+            kit('sn:Pebble_Square_3', centre=True, scale=2.6, turn=(0, 0, 30), move=(2.3, 0.6, 0.0)),
+            kit('sn:Pebble_Square_5', centre=True, scale=2.2, turn=(0, 0, 80), move=(-1.6, -1.9, 0.0)),
+            kit('sn:Pebble_Round_4', centre=True, scale=2.4, turn=(0, 0, 140), move=(-2.2, 1.3, 0.0))]
+
+
+def beacon():
+    """A watch tower's beacon: an iron basket 1.2 m square on four legs, filled with split
+    logs laid crosswise on a bed of coals, raised so that it stands over the tower's parapet
+    (1 m) and shows from the road; the fire is the map's (`gm_flame` over it)."""
+    p = []
+    h0, h1, s = 1.2, 1.85, 0.6
+    for x in (-s, s):
+        for y in (-s, s):
+            p.append(box((x - 0.045, y - 0.045, 0.0), (x + 0.045, y + 0.045, h1 + 0.1), IRON, tint=IRON_DARK))
+    # Two rings of bars bracing the legs under the basket.
+    for z in (0.45, h0):
+        for sx, sy in ((1, 0), (0, 1)):
+            for side in (-s, s):
+                lo = (-s, side - 0.03, z) if sx else (side - 0.03, -s, z)
+                hi = (s, side + 0.03, z + 0.05) if sx else (side + 0.03, s, z + 0.05)
+                p.append(box(lo, hi, IRON, tint=IRON_DARK))
+    for sx, sy in ((1, 0), (0, 1)):
+        for side in (-s, s):
+            lo = (-s, side - 0.03, h1 - 0.05) if sx else (side - 0.03, -s, h1 - 0.05)
+            hi = (s, side + 0.03, h1) if sx else (side + 0.03, s, h1)
+            p.append(box(lo, hi, IRON, tint=IRON_DARK))
+    for k in range(5):
+        t = -s + 0.2 + 0.2 * k
+        p.append(box((t - 0.02, -s, h0), (t + 0.02, s, h0 + 0.04), IRON, tint=IRON_DARK))
+        p.append(box((t - 0.015, -s - 0.015, h0), (t + 0.015, -s + 0.015, h1), IRON, tint=IRON_DARK))
+        p.append(box((t - 0.015, s - 0.015, h0), (t + 0.015, s + 0.015, h1), IRON, tint=IRON_DARK))
+    p.append(box((-s + 0.03, -s + 0.03, h0 + 0.04), (s - 0.03, s - 0.03, h0 + 0.12), COAL, tint=(0.32, 0.28, 0.26)))
+    for k in range(4):
+        z = h0 + 0.2 + 0.15 * k
+        for j in (-1, 1):
+            off = 0.25 * j
+            if k % 2:
+                p.append(cylinder(0.075, -0.55, 0.55, BARK, n=6, turn=(0, 90, 0), move=(0.0, off, z), **LOG))
+            else:
+                p.append(cylinder(0.075, -0.55, 0.55, BARK, n=6, turn=(90, 0, 0), move=(off, 0.0, z), **LOG))
+    return p
+
+
+def tent():
+    """A ridge tent of canvas, 3 m long (the model's X) and 2.5 m wide, its ridge 1.9 m:
+    two poles and a ridge pole, the two slopes pegged to the ground, the back closed, the
+    front's door flaps tied back on a dark opening; guy ropes to pegs at each end."""
+    L, hw, top = 1.5, 1.25, 1.9
+    p = [panel([(hw, -L, 0.05), (hw, L, 0.05), (0.0, L, top), (0.0, -L, top)], CLOTH, 1, 0, tint=CANVAS),
+         panel([(0.0, -L, top), (0.0, L, top), (-hw, L, 0.05), (-hw, -L, 0.05)], CLOTH, 1, 0, tint=CANVAS),
+         panel([(hw, L, 0.05), (-hw, L, 0.05), (0.0, L, top)], CLOTH, 0, 2, tint=CANVAS),
+         panel([(-hw, -L, 0.05), (hw, -L, 0.05), (0.0, -L, top)], CLOTH, 0, 2, tint=(0.7, 0.62, 0.5)),
+         panel([(-0.55, -L - 0.01, 0.05), (0.55, -L - 0.01, 0.05), (0.0, -L - 0.01, 1.45)], WHITE, 0, 2,
+               tint=flat(30, 26, 22))]
+    for side in (1, -1):
+        p.append(panel([(side * 0.55, -L - 0.02, 0.05), (side * 0.95, -L - 0.25, 0.05), (side * 0.1, -L - 0.04, 1.5)],
+                       CLOTH, 0, 2, tint=CANVAS))
+    for y in (-L, L):
+        p.append(cylinder(0.04, 0.0, top + 0.12, WOOD, n=5, at=(0.0, y)))
+        p.append(rod((0.0, y, top + 0.05), (0.0, y + (1.3 if y > 0 else -1.3), 0.02), 0.012, ROPE, n=4))
+        p.append(box((-0.03, y + (1.3 if y > 0 else -1.3) - 0.03, 0.0), (0.03, y + (1.3 if y > 0 else -1.3) + 0.03, 0.2), WOOD))
+    p.append(cylinder(0.035, -L - 0.08, L + 0.08, WOOD, n=5, turn=(90, 0, 0), move=(0.0, 0.0, top + 0.02)))
+    return p
+
+
+def palisade():
+    """Two metres of a camp's palisade along the model's Y: seven sharpened stakes 2.1 to
+    2.4 m high, a rail behind them at 1.4 m."""
+    p = []
+    heights = (2.25, 2.1, 2.35, 2.2, 2.3, 2.12, 2.28)
+    for i, h in enumerate(heights):
+        x = -0.86 + 0.287 * i
+        p.append(cylinder(0.13, 0.0, h, BARK, n=6, at=(x, 0.0), **LOG))
+        p.append(cylinder(0.13, h, h + 0.32, WOOD, n=6, at=(x, 0.0), r1=0.015, caps=False))
+    p.append(box((-1.0, 0.13, 1.32), (1.0, 0.25, 1.46), WOOD_DARK))
+    return p
+
+
+def rock(file, scale, tint=None, turn=0):
+    return kit(file, centre=True, scale=scale, turn=(0, 0, turn), **({'tint': tint} if tint else {}))
+
+
+# A ground cover's cards (the kit's pictures) in the atlas: one picture over it all, or two
+# side by side.
+WHOLE, LEFT, RIGHT = (0.0, 0.0, 1.0, 1.0), (0.0, 0.0, 0.5, 1.0), (0.5, 0.0, 1.0, 1.0)
+
+
+def valley_things(model):
+    """The valley's things (docs/CONTENT.md 14.6e), in the order a newcomer meets them."""
+    near = dict(fill='near')
+    # The far crowns of the two pines the old family has, in their trees' own space (they are
+    # not stored at half), so that the land may stand them with pine_c on the slopes.
+    for t in ('pine_a', 'pine_b'):
+        model(t + '_crown', conifer_crown(**PINE_CROWNS[t]), **CONE_MODEL)
+    # Rest here: the fire's seats and its pot; the shrine.
+    model('log_seat', log_seat(), foot=(0.0, 0.0), texture=128, **near)
+    model('camp_tripod', camp_tripod(), foot=(0.0, 0.0), texture=128, **near)
+    model('shrine', shrine(), foot=(0.0, 0.0), **near)
+    # The mill.
+    model('mill_wheel', mill_wheel(), foot=(0.0, 0.0), **near)
+    model('sluice', sluice(), foot=(0.0, 0.0), texture=128, **near)
+    # The farm.
+    model('haystack', haystack(), foot=(0.0, 0.0), texture=128, **near)
+    model('trough', trough(), foot=(0.0, 0.0), texture=128, **near)
+    model('beehives', beehives(), foot=(0.0, 0.0), texture=128, **near)
+    model('vine_row', vine_row(), foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False,
+          island_margin=0.16)
+    # The monastery's outside.
+    model('gate_leaf', gate_leaf(), foot=(0.0, 0.0), **near)
+    model('well_ring', well_ring(), foot=(0.0, 0.0), texture=128, **near)
+    # The quarry.
+    model('crane', crane(), foot=(0.0, 0.0), scale=0.5, **near)
+    model('cut_blocks', cut_blocks(), texture=128, **near)
+    model('spoil_heap', spoil_heap(), texture=128, **near)
+    # The watch posts.
+    model('beacon', beacon(), foot=(0.0, 0.0), texture=128, **near)
+    # The camps.
+    model('tent', tent(), foot=(0.0, 0.0), **near)
+    model('palisade', palisade(), foot=(0.0, 0.0), texture=128, **near)
+    # Rocks in four sizes, from the kit's three (rock_a is the first's at half).
+    model('rock_small', rock('sn:Rock_Medium_2', 0.2, turn=40), texture=128, **near)
+    model('rock_b', rock('sn:Rock_Medium_3', 0.42, turn=-25), **near)
+    model('boulder', rock('sn:Rock_Medium_2', 0.9, turn=110), **near)
+    model('crag', rock('sn:Rock_Medium_3', 1.6, turn=200), **near)
+    # Ground cover, `detail`: the kit's cards at a size that lies under a body's knee.
+    cover = dict(cutout=True, fill='near')
+    model('grass_tuft', kit('sn:Grass_Common_Short', scale=0.5, hsv=(0.47, 0.9, 1.45)), shared={'Grass': WHOLE}, **cover)
+    model('grass_tall', kit('sn:Grass_Wispy_Tall', scale=0.5, hsv=(0.5, 0.85, 0.78)), shared={'Grass': WHOLE}, **cover)
+    model('flowers', kit('sn:Flower_3_Group', scale=0.34), shared={'Leaves': LEFT, 'Flowers': RIGHT}, **cover)
+    model('reeds', kit('sn:Grass_Common_Tall', scale=0.62, hsv=(0.49, 0.8, 1.2)), shared={'Grass': WHOLE}, **cover)
+    model('pebbles', [kit('sn:Pebble_Round_1', centre=True, scale=0.9, move=(0.0, 0.0, 0.0)),
+                      kit('sn:Pebble_Square_2', centre=True, scale=0.8, turn=(0, 0, 50), move=(0.38, 0.22, 0.0)),
+                      kit('sn:Pebble_Round_4', centre=True, scale=0.7, turn=(0, 0, 120), move=(-0.3, 0.3, 0.0)),
+                      kit('sn:Pebble_Square_6', centre=True, scale=0.6, turn=(0, 0, 200), move=(0.1, -0.4, 0.0))],
+          texture=128, **near)
+    model('mushrooms', kit('sn:Mushroom_Common', scale=0.85), texture=128, **near)
 
 
 def sources_of(m):

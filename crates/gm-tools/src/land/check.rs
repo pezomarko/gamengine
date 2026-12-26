@@ -69,20 +69,32 @@ pub const PAIR: Counts = Counts {
 
 /// What the first build counts (docs/WORLD.md 16): the pair's, the West Pass's 22 stretches
 /// and 4 gate boxes of the test edge left out, and the valley's (W10 10 as this land carries
-/// it): its 1,140 solids, its weirs' 96 sills, the trees' trunks and the bushes' boxes, the
-/// ten models' instances, its places but the goal beyond the shut Narrows.
+/// it): its 1,140 solids less the 39 its dressing replaces, its weirs' 96 sills, the trees'
+/// trunks and the bushes' boxes, the ten models' instances, its dressing's placed and strewn
+/// things and their colliders, its places but the goal beyond the shut Narrows and the 14 props the dressing
+/// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
     // The pair's 2,695 less the test edge's 26 West Pass rows; the valley's 1,140 of its
-    // table's 1,170 rows (a roof on its walls' footprint one solid with them) and its 96
-    // weirs' sills.
-    solids: 3905,
-    // The pair's 14,137; the valley's 22,911 trunks and bushes' boxes and its 24 props'
-    // colliders (the benches, the stands, the carts...).
-    unseen: 37_072,
-    // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order.
+    // table's 1,170 rows (a roof on its walls' footprint one solid with them) less the 39
+    // its dressing replaces (the Narrows' shut gate among them, which stays as its leaves'
+    // collider, unseen), and its 96 weirs' sills.
+    solids: 3866,
+    // The pair's 14,137; the valley's 22,911 trunks and bushes' boxes, its 14 props'
+    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
+    // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
+    // and haystacks) that stop a body.
+    unseen: 37_834,
+    // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
+    // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
+    // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
+    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
+    // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
+    // their first thing: reeds, grass_tall, grass_tuft, flowers, pebbles, mushrooms,
+    // rock_small, rock_b, crag, vine_row.
     instances: &[
-        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297,
+        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -97,7 +109,8 @@ pub const FIRST: Counts = Counts {
     spawns: 154,
     starts: 1,
     stalls: 2,
-    props: 167,
+    // The valley's props less the ten benches and four shrines' bowls its dressing replaces.
+    props: 153,
 };
 
 /// The steepest grade each road may have where it is built (W5 2.4: 8.9% designed on the North
@@ -1686,8 +1699,80 @@ fn grades(world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result<()> {
     Ok(())
 }
 
+/// The first build's dressing (docs/WORLD.md 16, `valley::dressing::check`): no thing of it
+/// inside a solid that is drawn, on a way, in the water or inside another thing.
+pub fn dressing(
+    view: &View,
+    inp: &Inputs,
+    v: &super::valley::Valley,
+    table: &crate::scenery::Table,
+    r: &mut Report,
+) -> Result<()> {
+    use super::valley::dressing::{Boxed, Seen, check, model};
+    let world = world(view)?;
+    let unseen = view
+        .manifest
+        .palette
+        .iter()
+        .position(|p| p.key == super::things::UNSEEN)
+        .map(|k| k as u8);
+    let mut drawn = Vec::new();
+    let mut instances = Vec::new();
+    for (_, d, _) in &view.tiles {
+        for (k, s) in d.solids.iter().enumerate() {
+            if !d.looks.get(k).is_some_and(|l| Some(l.walls) == unseen) {
+                drawn.push(s.clone());
+            }
+        }
+        instances.extend(d.instances.iter().copied());
+    }
+    drawn.sort();
+    drawn.dedup();
+    let seen = Seen {
+        models: &view.manifest.models,
+        instances,
+        props: view
+            .places
+            .iter()
+            .filter(|e| e.classname() == "gm_prop")
+            .collect(),
+        drawn,
+        world: &world,
+    };
+    // A tree's footprint is its trunk: the pair's by its model's box, the valley's by `[trees]
+    // models`' box at its rule's scale (half the placed one, a bush's and a fern's its own).
+    let trees = super::valley::trees::models(v)?;
+    let trunks = |key: &str, placed: f64| -> Option<(Vec<Boxed>, f64)> {
+        if key == "bo_pine" || key == "bo_tree" {
+            let row = model(table, key).ok()?;
+            let boxes = row
+                .boxes
+                .iter()
+                .filter(|b| b.solid.blocks())
+                .map(|b| (b.mins.map(f64::from), b.maxs.map(f64::from)))
+                .collect();
+            return Some((boxes, placed));
+        }
+        let m = trees.iter().find(|m| m.key == key)?;
+        let rule = if m.own_size { placed } else { placed / 2.0 };
+        let boxes = m
+            .trunk
+            .map(|t| vec![([t[0], t[2], 0.0], [t[1], t[3], t[4]])])
+            .unwrap_or_default();
+        Some((boxes, rule))
+    };
+    let (lines, faults) = check(&seen, inp, v, table, &trunks)?;
+    for l in lines {
+        r.say(l);
+    }
+    for f in faults {
+        r.fault(f);
+    }
+    Ok(())
+}
+
 /// `gm-tools land check DIR`.
-pub fn run(dir: &Path, inputs: &Path) -> Result<()> {
+pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
     let t0 = std::time::Instant::now();
     let inp = Inputs::load(inputs)?;
     let view = View::open(dir).with_context(|| format!("reading the land in {}", dir.display()))?;
@@ -1700,7 +1785,12 @@ pub fn run(dir: &Path, inputs: &Path) -> Result<()> {
     {
         let v = super::valley::Valley::load(&inputs.join("../valley"))?;
         let gates = super::valley::open_gateways(&v)?;
-        check_gated(&view, &inp, &FIRST, &gates)
+        let mut report = check_gated(&view, &inp, &FIRST, &gates);
+        let table = crate::scenery::load(scenery)?;
+        if let Err(e) = dressing(&view, &inp, &v, &table, &mut report) {
+            report.fault(format!("dressing: {e:#}"));
+        }
+        report
     } else {
         check(&view, &inp, &PAIR)
     };

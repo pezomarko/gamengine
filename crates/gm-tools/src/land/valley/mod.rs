@@ -9,9 +9,11 @@
 //! and the hollow fill, which also write the band of nodes outside every zone by the valley
 //! (W10 1.4); so the pair's nodes are the pair's, to the bit, in the first build.
 
+pub mod dressing;
 pub mod ground;
 pub mod kinds;
 pub mod lines;
+pub mod strewn;
 pub mod things;
 pub mod trees;
 pub mod water;
@@ -62,9 +64,21 @@ impl Valley {
             let path = dir.join(name);
             std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))
         };
-        let params: toml::Table = read("params.toml")?
+        let mut params: toml::Table = read("params.toml")?
             .parse()
             .with_context(|| format!("parsing {}/params.toml", dir.display()))?;
+        // The strewn things' rules (W14), a table of the designer's own beside params.toml,
+        // are the valley's parameters as `[dressing]`.
+        let rules: toml::Table = read("dressing-rules.toml")?
+            .parse()
+            .with_context(|| format!("parsing {}/dressing-rules.toml", dir.display()))?;
+        for (k, v) in rules {
+            if params.insert(k.clone(), v).is_some() {
+                return Err(anyhow!(
+                    "the valley's dressing-rules.toml and params.toml both have [{k}]"
+                ));
+            }
+        }
         let palette = read("palette.csv")?
             .trim()
             .lines()

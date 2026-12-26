@@ -73,6 +73,10 @@ pub enum LandCmd {
         /// The land's inputs: the roads, the fork, the notch the checks name.
         #[arg(long, default_value = "assets/land/pair")]
         inputs: PathBuf,
+        /// The scenery table's directory: the boxes of the models the land places (the first
+        /// build's dressing is checked by them).
+        #[arg(long, default_value = "assets/scenery")]
+        scenery: PathBuf,
     },
     /// Draw a plan of a land's directory from its files alone, as a PNG.
     Picture {
@@ -190,7 +194,11 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             }
             Ok(())
         }
-        LandCmd::Check { dir, inputs } => check::run(&dir, &inputs),
+        LandCmd::Check {
+            dir,
+            inputs,
+            scenery: table,
+        } => check::run(&dir, &inputs, &table),
         LandCmd::Nav {
             dir,
             tiles,
@@ -402,6 +410,17 @@ fn assemble(
         places.extend(theirs);
         left = out;
     }
+    // The valley's dressing (W14): its placed things take the places of the props they
+    // replace, and its lights move the flames and lights of what they dress.
+    let mut dressed = Vec::new();
+    let dressing = match &valley {
+        Some(v) => {
+            let rows = valley::dressing::rows(v).context("the valley's dressing.csv")?;
+            dressed = valley::dressing::dress_places(&rows, &mut places)?;
+            rows
+        }
+        None => Vec::new(),
+    };
     let paints = Paints::new(&inputs);
     let mut b = Builder {
         inp: &inputs,
@@ -429,11 +448,21 @@ fn assemble(
         .context("the test's edge")?;
     b.trees(table).context("the trees")?;
     b.props(&places, table).context("the props' colliders")?;
+    let mut valley_waters = Vec::new();
     if let (Some(v), Some(vg)) = (&valley, &vground) {
-        for s in valley::water::sills(v, vg, &b.surf)? {
-            b.put("weir", s, "bo_stone", "bo_stone")?;
+        let sills = valley::water::sills(v, vg, &b.surf)?;
+        for s in &sills {
+            b.put("weir", s.clone(), "bo_stone", "bo_stone")?;
         }
-        let footprints = valley_things(&mut b, v, &heights).context("what stands on the valley")?;
+        valley_waters = valley::water::bodies(&ground, &heights, v, vg)?;
+        let vwaters = &valley_waters;
+        // The table's solids as the designer drew them: their footprints (which the trees keep
+        // clear of, the replaced ones too: a thing stands there) and their names (which the
+        // dressing's rows replace).
+        let table0 = valley::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))?;
+        let footprints: Vec<valley::things::Footprint> = table0.iter().map(|(_, fp)| *fp).collect();
+        let replacing = valley::dressing::replacing(&dressing, &table0)?;
+        let pieces_at = valley::piece_places(v)?;
         let trees = valley::trees::trees(
             &inputs,
             v,
@@ -442,14 +471,96 @@ fn assemble(
             vg,
             vwater.as_deref().unwrap_or_default(),
             &footprints,
-            &valley::piece_places(v)?,
+            &pieces_at,
             (valley::trees::UNDER_CELL_M, valley::trees::UNDER_CHANCE),
         )
         .context("the valley's trees")?;
+        // The strewn things (W14's rules), off the solids, the pieces, the placed things, the
+        // water, the ways and the trees.
+        let spots: Vec<P> = trees.trees.iter().map(|t| t.at).collect();
+        let strewn = valley::strewn::strew(
+            v,
+            &valley::strewn::Land {
+                inp: &inputs,
+                g: &ground,
+                h: &heights,
+                vg,
+                water: vwater.as_deref().unwrap_or_default(),
+                waters: vwaters,
+                sills: &sills,
+                kinds: vkinds
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("the valley has no kinds"))?,
+            },
+            &footprints,
+            &pieces_at,
+            &dressing,
+            &spots,
+            table,
+        )
+        .context("the valley's strewn things")?;
         let base = b.out.models.len() as u8;
         b.out
             .models
             .extend(trees.models.iter().map(|m| m.key.clone()));
+        // The dressing's models after the trees', in the order of their first row, then the
+        // strewn things' in the order of their first thing.
+        for m in dressing
+            .iter()
+            .map(|r| &r.model)
+            .chain(strewn.things.iter().map(|t| &t.model))
+        {
+            if !b.out.models.contains(m) {
+                b.out.models.push(m.clone());
+            }
+        }
+        let listed = b.out.models.clone();
+        let index_of = |key: &str| -> Result<u8> {
+            listed
+                .iter()
+                .position(|m| m == key)
+                .map(|k| k as u8)
+                .ok_or_else(|| anyhow!("the land lists no model {key}"))
+        };
+        let (placed, colliders) =
+            valley::dressing::place(&dressing, &replacing.keeps, table, &index_of, &b.surf)
+                .context("the valley's dressing")?;
+        let (mut thrown, mut thrown_solids) = (Vec::with_capacity(strewn.things.len()), Vec::new());
+        for t in &strewn.things {
+            let row = valley::dressing::model(table, &t.model)?;
+            let (i, s) = valley::dressing::stand(
+                row,
+                index_of(&t.model)?,
+                [t.at[0] * 32.0, t.at[1] * 32.0, t.z],
+                t.yaw,
+                t.scale,
+                true,
+                true,
+                &b.surf,
+            )?;
+            thrown.push(i);
+            thrown_solids.extend(s);
+        }
+        let extra: Vec<gm_land::Solid> = colliders.iter().chain(&thrown_solids).cloned().collect();
+        valley_things(&mut b, v, &heights, &replacing.solids, &extra)
+            .context("what stands on the valley")?;
+        let n_placed = (placed.len(), colliders.len());
+        for s in colliders {
+            b.put("dressing", s, UNSEEN, UNSEEN)?;
+        }
+        b.out.notes.append(&mut dressed);
+        b.out.notes.push(format!(
+            "the valley's dressing: {} things placed by its table, {} boxes of their models \
+             stop a body, {} replaced solids that close the valley stay as their colliders",
+            n_placed.0,
+            n_placed.1,
+            replacing
+                .solids
+                .iter()
+                .zip(&table0)
+                .filter(|(r, (m, _))| **r && m.closing)
+                .count()
+        ));
         let paint = b.paints.of(valley::trees::SHELL_PAINT)?;
         let (by_tile, counts) = valley::trees::shells(&inputs, &trees, &ground, &heights, paint)?;
         for (tile, data) in &mut tiles {
@@ -479,6 +590,41 @@ fn assemble(
         b.out.notes.push(format!(
             "the valley's growth: {} instances, {} trunks and bushes' boxes",
             n.0, n.1
+        ));
+        b.out.instances.extend(placed);
+        let n_thrown = (thrown.len(), thrown_solids.len());
+        // Every instance before them at its model's own rule; each strewn one within its reach.
+        b.out.within_m = vec![0; b.out.instances.len()];
+        for t in &strewn.things {
+            let detail = valley::dressing::model(table, &t.model)?.tier == scenery::Tier::Detail;
+            b.out.within_m.push(if detail {
+                valley::strewn::COVER_WITHIN_M
+            } else {
+                valley::strewn::STANDING_WITHIN_M
+            });
+        }
+        b.out.instances.extend(thrown);
+        for s in thrown_solids {
+            b.put("strewn", s, UNSEEN, UNSEEN)?;
+        }
+        b.out.notes.push(format!(
+            "the valley's strewn things: {} by rule ({}), {} boxes of their models stop a body; \
+             of the {} the rules drew, left out: {}",
+            n_thrown.0,
+            strewn
+                .kept
+                .iter()
+                .map(|((r, m), n)| format!("{r} {m} {n}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            n_thrown.1,
+            strewn.drawn.values().sum::<usize>(),
+            strewn
+                .left
+                .iter()
+                .map(|(why, n)| format!("{n} as {why}"))
+                .collect::<Vec<_>>()
+                .join(", ")
         ));
     }
     if valley.is_some() {
@@ -518,14 +664,14 @@ fn assemble(
         tiles,
         solids: things.solids.iter().map(|p| p.solid.clone()).collect(),
         looks: things.solids.iter().map(|p| p.look).collect(),
+        beyond_m: Vec::new(),
         instances: things.instances.clone(),
+        within_m: things.within_m.clone(),
         models: things.models.clone(),
         zones: zones(&inputs, valley.as_ref())?,
         waters: {
             let mut w = waters(&inputs, &ground)?;
-            if let (Some(v), Some(vg)) = (&valley, &vground) {
-                w.extend(valley::water::bodies(&ground, &heights, v, vg)?);
-            }
+            w.append(&mut valley_waters);
             w
         },
         places: places_text(&places)?,
@@ -546,12 +692,16 @@ fn assemble(
 
 /// What stands on the valley (W10 4, 5): `boxes.csv`'s rows, the closing barriers by the
 /// barrier's rule over the ground as built and the tops of the solids near them that a body
-/// gets onto (the pair's and the valley's), as the generator's floor (docs/WORLD.md 16).
+/// gets onto (the pair's, the valley's and `extra`, the dressing's colliders), as the
+/// generator's floor (docs/WORLD.md 16). A solid the dressing `replaced` is not drawn: one
+/// that closes the valley stays as its thing's collider, unseen; any other goes.
 fn valley_things(
     b: &mut Builder,
     v: &valley::Valley,
     heights: &Heights,
-) -> Result<Vec<valley::things::Footprint>> {
+    replaced: &[bool],
+    extra: &[gm_land::Solid],
+) -> Result<()> {
     use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids};
     let rule = Rule::of(v)?;
     let sheet = b.g.sheet;
@@ -577,10 +727,12 @@ fn valley_things(
     stands.extend(
         table
             .iter()
-            .filter(|(m, _)| !m.closing)
-            .map(|(m, _)| Stand::of(&m.solid))
+            .zip(replaced)
+            .filter(|((m, _), r)| !m.closing && !**r)
+            .map(|((m, _), _)| Stand::of(&m.solid))
             .filter(near),
     );
+    stands.extend(extra.iter().map(Stand::of).filter(near));
     let plat = platforms(&sheet, heights, &rule, &stands);
     let tops: Vec<(Footprint, f64)> = stands
         .iter()
@@ -618,10 +770,15 @@ fn valley_things(
         }
     }
     let n_tops = tops.len();
-    let mut footprints = Vec::with_capacity(ruled.len());
-    for (m, fp) in ruled {
-        b.put(m.kind, m.solid, &m.walls, &m.roof)?;
-        footprints.push(fp);
+    if replaced.len() != ruled.len() {
+        anyhow::bail!("the dressing replaced solids of another table");
+    }
+    for ((m, _), gone) in ruled.into_iter().zip(replaced) {
+        if !gone {
+            b.put(m.kind, m.solid, &m.walls, &m.roof)?;
+        } else if m.closing {
+            b.put(m.kind, m.solid, UNSEEN, UNSEEN)?;
+        }
     }
     b.out.notes.push(format!(
         "the valley's closing barriers: {} solids, {} raised over the table by the rule \
@@ -630,7 +787,7 @@ fn valley_things(
         raised.len(),
         raised.join(", ")
     ));
-    Ok(footprints)
+    Ok(())
 }
 
 /// The tiles of the pair (W5 1.2): those that touch Quarry Hills or the City, as the
