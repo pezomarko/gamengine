@@ -520,6 +520,7 @@ fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
                 b.tidy(&format!("{style:?} at {size:?}, touch {touch}"));
                 assert_eq!(b.has(ID), !touch, "{style:?} at {size:?}, touch {touch}");
                 assert_eq!(b.has("settings.meter"), !touch, "{style:?} at {size:?}");
+                assert_eq!(b.has("settings.homing"), !touch, "{style:?} at {size:?}");
                 if touch {
                     continue;
                 }
@@ -537,6 +538,14 @@ fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
                 assert!(b.set.meter);
                 assert_eq!(b.click(COUNT, None), MenuAction::Changed);
                 assert!(!b.set.meter);
+                // The homing upgrade's switch (MODES.md 17) shares the window's row.
+                const HOMING: &str = "settings.homing";
+                let row = b.st.find_id(HOMING).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsHoming)));
+                assert_eq!(b.click(HOMING, None), MenuAction::Changed);
+                assert!(b.set.homing);
+                assert_eq!(b.click(HOMING, None), MenuAction::Changed);
+                assert!(!b.set.homing);
             }
         }
     }

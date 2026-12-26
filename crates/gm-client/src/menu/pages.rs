@@ -573,14 +573,34 @@ fn settings_body<C: Canvas>(
         settings.world_detail = detail as u8;
         changed = true;
     }
-    if offers.fullscreen {
+    // The window's box and the homing upgrade's switch (MODES.md 17) share the last row: the
+    // page has none to spare. A finger has no lock and no sight to let a bolt go by: no
+    // switch there.
+    let homing = !ui.touch;
+    if offers.fullscreen || homing {
         rule(ui, col.take(5.0 * s));
-        changed |= ui.checkbox(
-            id!("settings.fullscreen"),
-            col.take(h),
-            w(W::UiSettingsFullscreen),
-            &mut settings.fullscreen,
-        );
+        let row = col.take(h);
+        let halves = ui::Row::new(row, 8.0 * s).split(2);
+        let (window, switch) = match (offers.fullscreen, homing) {
+            (true, true) => (halves[0], halves[1]),
+            _ => (row, row),
+        };
+        if offers.fullscreen {
+            changed |= ui.checkbox(
+                id!("settings.fullscreen"),
+                window,
+                w(W::UiSettingsFullscreen),
+                &mut settings.fullscreen,
+            );
+        }
+        if homing {
+            changed |= ui.checkbox(
+                id!("settings.homing"),
+                switch,
+                w(W::UiSettingsHoming),
+                &mut settings.homing,
+            );
+        }
     }
     changed
 }
