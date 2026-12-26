@@ -5227,6 +5227,124 @@ fn a_seated_body_rests_after_three_seconds() {
     assert!(p.mover.stamina - st > rested * d.rest_stamina);
 }
 
+/// SKILLS.md 2.1: a rest shared for five seconds deepens: twice its own every five seconds
+/// more, sixteen times at the most.
+#[test]
+fn a_shared_rest_doubles_every_five_seconds_up_to_sixteen_times() {
+    assert_eq!(deep_rest(0.0), 1.0);
+    assert_eq!(deep_rest(5.0), 1.0);
+    assert!((deep_rest(10.0) - 2.0).abs() < 1e-4);
+    assert!((deep_rest(15.0) - 4.0).abs() < 1e-4);
+    assert_eq!(deep_rest(25.0), 16.0);
+    assert_eq!(deep_rest(600.0), 16.0);
+}
+
+/// What a rest that deepened from its fifth second gives in `secs` seconds, in seconds of
+/// the rest's own rate.
+fn deep_seconds(secs: f32) -> f32 {
+    let over = (secs - 5.0).max(0.0);
+    secs.min(5.0) + 5.0 / std::f32::consts::LN_2 * ((over / 5.0).exp2() - 1.0)
+}
+
+/// SKILLS.md 2.1: somebody alone is all of its party. Its rest is the rest's own for five
+/// seconds and deepens then: HP, ST and MP alike.
+#[test]
+fn a_rest_alone_deepens_after_five_seconds() {
+    let (world, mut zone, a) = seated_zone();
+    let idle = [(a, input(0.0, 0.0, 0))];
+    // Three seconds until it rests, and five of the rest's own.
+    run(&mut zone, &world, &idle, 8 * 64);
+    let p = zone.player(a).unwrap();
+    let d = p.sheet.derived;
+    let own = 5.0 - 1.0 / 64.0;
+    assert!((p.rest_shared - own).abs() < 0.1, "{}", p.rest_shared);
+    let hp = 10 + (own * d.rest_health) as i32;
+    assert!((p.health - hp).abs() <= 1, "{} vs {hp}", p.health);
+    assert!((p.mover.focus - own * d.rest_focus).abs() < 0.1);
+    // Ten seconds more: four times as deep at their end.
+    let (focus, health) = (p.mover.focus, p.health);
+    run(&mut zone, &world, &idle, 10 * 64);
+    let p = zone.player(a).unwrap();
+    let gave = deep_seconds(15.0) - deep_seconds(5.0);
+    assert!(gave > 21.0, "{gave}");
+    let hp = (health as f32 + gave * d.rest_health).min(d.health as f32);
+    assert!((p.health as f32 - hp).abs() <= 2.0, "{} vs {hp}", p.health);
+    let mp = (focus + gave * d.rest_focus).min(d.focus);
+    assert!(
+        (p.mover.focus - mp).abs() < 0.3,
+        "{} vs {mp}",
+        p.mover.focus
+    );
+}
+
+/// SKILLS.md 2.1: with somebody of the party on its feet the rest is the rest's own, however
+/// long; it deepens once the last one rests too, for both. A companion is not asked.
+#[test]
+fn a_rest_deepens_only_when_the_whole_party_rests() {
+    let (world, mut zone, a) = seated_zone();
+    let build = zone.content.build("blade").unwrap().clone();
+    let b = zone.add_player_at(build.clone(), 0, Vec3::new(200.0, 0.0, REST_Z), 0.0);
+    zone.set_party(b, a);
+    let sits = input(0.0, 0.0, buttons::SIT);
+    let idle = input(0.0, 0.0, 0);
+    run(&mut zone, &world, &[(a, idle), (b, idle)], 20 * 64);
+    let p = zone.player(a).unwrap();
+    let d = p.sheet.derived;
+    assert_eq!(p.rest_shared, 0.0, "one of the two stands");
+    let own = 17.0 * d.rest_health;
+    assert!((p.health as f32 - 10.0 - own).abs() <= 2.0, "{}", p.health);
+    // The other sits down: three seconds on it rests, and from then the rest is shared.
+    run(&mut zone, &world, &[(a, idle), (b, sits)], 1);
+    run(&mut zone, &world, &[(a, idle), (b, idle)], 9 * 64);
+    for id in [a, b] {
+        let shared = zone.player(id).unwrap().rest_shared;
+        assert!((shared - 6.0).abs() < 0.2, "{id}: {shared}");
+    }
+    // A companion of the one who rests stands by: the rest stays shared.
+    let c = zone.add_player_at(build, 0, Vec3::new(-200.0, 0.0, REST_Z), 0.0);
+    zone.set_party(c, a);
+    zone.set_commander(c, a);
+    run(&mut zone, &world, &[(a, idle), (b, idle), (c, idle)], 64);
+    assert!(zone.player(a).unwrap().rest_shared > 6.5);
+    // Somebody of another party beside them is not asked either.
+    zone.set_commander(c, 0);
+    zone.set_party(c, c);
+    run(&mut zone, &world, &[(a, idle), (b, idle), (c, idle)], 64);
+    assert!(zone.player(a).unwrap().rest_shared > 7.5);
+    // One of the party gets up: the depth is gone for the one who sits on.
+    run(&mut zone, &world, &[(a, idle), (b, sits)], 2);
+    run(&mut zone, &world, &[(a, idle), (b, idle)], 64);
+    assert_eq!(zone.player(a).unwrap().rest_shared, 0.0);
+}
+
+/// SKILLS.md 2.1: damage keeps the rest (2) and takes its depth: a bleed's pulses hold the
+/// rest at its own rate until three seconds after the last.
+#[test]
+fn damage_takes_the_depth_of_a_rest() {
+    use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
+    let (world, mut zone, a) = seated_zone();
+    let idle = [(a, input(0.0, 0.0, 0))];
+    run(&mut zone, &world, &idle, 12 * 64);
+    assert!(zone.player(a).unwrap().rest_shared > 8.0);
+    let bleed = ApplyStatus {
+        status: Status::Bleed,
+        duration: RATE.ms_to_ticks(2000),
+        magnitude: 1.0,
+        max_stacks: 1,
+        stacking: StackRule::Refresh,
+        target: StatusTarget::Hit,
+        dispellable: true,
+    };
+    zone.apply_status(a, a, &bleed);
+    run(&mut zone, &world, &idle, 2 * 64);
+    let p = zone.player(a).unwrap();
+    assert!(p.mover.resting(p.last_input_tick, RATE.dt()), "it rests on");
+    assert_eq!(p.rest_shared, 0.0, "a bleed's pulse is a fight");
+    run(&mut zone, &world, &idle, 5 * 64);
+    let shared = zone.player(a).unwrap().rest_shared;
+    assert!((1.0..3.5).contains(&shared), "{shared}");
+}
+
 #[test]
 fn a_move_stands_a_sitter_up_over_half_a_second() {
     let (world, mut zone, a) = seated_zone();
