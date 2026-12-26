@@ -61,6 +61,9 @@ impl Default for Actions {
 const SHOT_PATIENCE_SECS: f32 = 20.0;
 /// The look goes to another control style's own height at this pace (a time constant).
 const TILT_SECS: f32 = 0.15;
+/// How fast a held arrow turns the view when the keyboard is alone (MODES.md 13.1): a full
+/// turn in a little under two and a half seconds.
+const ARROWS_DEG_PER_S: f32 = 150.0;
 
 impl App {
     /// A frame of a replay (ANTICHEAT.md 3.4): its keys, its time, its scene, and the camera
@@ -272,6 +275,8 @@ impl App {
             self.sim.yaw = self.view.bench_yaw0 + BENCH_CROWD_SWING_DEG * (t * 0.7).sin();
         } else if bench {
             self.sim.yaw += BENCH_YAW_DEG_PER_S * frame_dt;
+        } else if self.lock_frame(frame_dt) {
+            // Locked on (MODES.md 16): the view is held on the enemy, not turned by hand.
         } else if (self.pointer.grabbed || self.pointer.fingers.turning() || self.pointer.dragged)
             && !up
         {
@@ -287,6 +292,29 @@ impl App {
             let by_hand = self.input.mouse_dx.abs() + self.input.mouse_dy.abs();
             self.screens.lessons.turned(by_hand * turn.abs());
             if self.input.mouse_dy != 0.0 {
+                self.view.tilt_to = None;
+            }
+        }
+        // The keyboard alone (`Settings::keyboard_only`, MODES.md 13.1): the table is told
+        // each frame, and the arrows turn the view at a rate of their own, since a held key
+        // has no speed of the hand's.
+        crate::keys::set_keyboard_only(self.settings.keyboard_only);
+        let (right, down) = self.input.arrows();
+        let held = self.view.lock.on.is_some();
+        if self.settings.keyboard_only && !up && !bench && !held && (right, down) != (0.0, 0.0) {
+            let turn = ARROWS_DEG_PER_S * frame_dt / self.view.zoom.max(1.0);
+            let tilt = if self.settings.invert { -turn } else { turn };
+            self.sim.yaw -= right * turn;
+            let (low, high) = if self.rpg_mode() {
+                (crate::rpg::PITCH_MIN, crate::rpg::PITCH_MAX)
+            } else {
+                (-89.0, 89.0)
+            };
+            self.sim.pitch = (self.sim.pitch + down * tilt).clamp(low, high);
+            self.screens
+                .lessons
+                .turned((right.abs() + down.abs()) * turn);
+            if down != 0.0 {
                 self.view.tilt_to = None;
             }
         }

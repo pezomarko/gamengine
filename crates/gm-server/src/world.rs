@@ -215,6 +215,26 @@ pub fn free_spot(
 }
 
 impl ZoneWorld {
+    /// Whether a body at `at` stands on friendly ground by the map's own word (SKILLS.md
+    /// 2.2): inside a `gm_area` with `friendly`, or, on land, in a zone whose air says
+    /// `gm_friendly`. (A whole zone is, by `ZoneConfig::friendly`.)
+    pub fn friendly_at(&self, at: Vec3) -> bool {
+        if self.areas.iter().any(|a| a.friendly && a.contains(at)) {
+            return true;
+        }
+        let Geometry::Land(land) = &self.geometry else {
+            return false;
+        };
+        let said = |zone: &gm_land::regions::Zone| {
+            zone.air
+                .iter()
+                .any(|(key, value)| key == "gm_friendly" && value.trim() != "0")
+        };
+        land.zone_at(at.x, at.y)
+            .and_then(|at| land.zones().get(at.zone))
+            .is_some_and(said)
+    }
+
     /// Where the `n`th arrival on a land is put when nothing else says (WORLD.md 5): a free
     /// spot of the places named, in turn (arrival `n` at the place `n` modulo their number,
     /// from its spawn after the last one's), else of the spawns round the first spawn (within
@@ -294,6 +314,15 @@ impl ZoneWorld {
         let started = Instant::now();
         let fail = |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
         let land = LandDir::open(dir).map_err(fail)?;
+        // The minds' grid takes the land's tiles for its own (WORLD.md 7): a side it cannot
+        // take is refused here, not a panic at the zone's start (review RV2, F8).
+        let side = land.manifest.side;
+        gm_ai::nav::tiles::Tiles::new(side).map_err(|e| {
+            anyhow::anyhow!(
+                "the land in {}: its tiles of {side} units are no navigation grid's. {e}",
+                dir.display()
+            )
+        })?;
         let world = land.world().map_err(fail)?;
         let secs = started.elapsed().as_secs_f64();
         let name = dir
@@ -478,6 +507,33 @@ impl ZoneWorld {
 mod tests {
     use super::*;
 
+    /// A land whose tile side the minds' grid cannot take (gm-land takes any side to 65,536,
+    /// the grid multiples of 32 to 8,192) is refused with a sentence when it is loaded, not a
+    /// panic at the zone's start (review RV2, F8).
+    #[test]
+    fn a_land_whose_tiles_are_no_grid_s_is_refused_when_loaded() {
+        let dir = std::env::temp_dir().join(format!("gm-world-side-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tile = gm_land::Tile::flat([0, 0], 16384, 64, 0).unwrap();
+        gm_land::Source {
+            side: 16384,
+            spacing: 64,
+            tiles: vec![(tile, gm_land::file::TileData::default())],
+            ..gm_land::Source::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let refused = ZoneWorld::load_land(&dir).err().expect("refused");
+        let _ = std::fs::remove_dir_all(&dir);
+        let said = refused.to_string();
+        println!("{said}");
+        assert!(
+            said.contains("16384 units are no navigation grid's"),
+            "{said}"
+        );
+    }
+
     /// A weapon rack one sees lends, whether or not a `gm_rack` marks it; a smith's tools do
     /// not.
     #[test]
@@ -496,6 +552,21 @@ mod tests {
             .collect();
         let of = |x: f32, family: &str| (x, family.to_string());
         assert_eq!(racks, [of(160.0, ""), of(288.0, "bow"), of(284.0, "")]);
+    }
+
+    /// SKILLS.md 2.2: a map says where its friendly ground is with a `gm_area`; today's maps
+    /// say it of none, and a town is friendly as a whole by its zone's word.
+    #[test]
+    fn friendly_ground_is_the_area_that_says_so() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/built/vocab.bsp"
+        );
+        let mut world = ZoneWorld::load(Path::new(path)).expect("vocab.bsp is built");
+        let (yard, square) = (Vec3::new(-560.0, 160.0, 24.0), Vec3::new(0.0, -288.0, 24.0));
+        assert!(!world.friendly_at(yard) && !world.friendly_at(square));
+        world.areas[0].friendly = true;
+        assert!(world.friendly_at(yard) && !world.friendly_at(square));
     }
 
     /// The vocabulary's proving ground (docs/BUILDING.md, "Maps"), as its generator writes

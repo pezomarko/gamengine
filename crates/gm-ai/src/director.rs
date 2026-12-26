@@ -1470,6 +1470,18 @@ impl Director {
         }
     }
 
+    /// On land, the renewal of the tiles' holds when one is due (once a second), any tile it
+    /// builds flooded against `world`. The zone calls it before [`Director::pre_step`] with the
+    /// world its posts' tiles were flooded against, every door open, so that all its tiles
+    /// keep one rule (review RV2, F7); `pre_step` then finds the renewal done. Without that call
+    /// `pre_step` renews against the world it is given, as before.
+    pub fn renew_tiles(&mut self, zone: &Zone, world: &dyn CollisionWorld) {
+        if self.squads.is_empty() && self.creatures.is_empty() {
+            return;
+        }
+        self.renew_land(zone, world);
+    }
+
     /// On land, once a second (docs/WORLD.md 7, "Minds on land"): the tiles round every body
     /// a mind is near held anew (within the sight and a chase's margin of a living creature
     /// with a mind; the nearest to a mind first), and round every commander with a squad as

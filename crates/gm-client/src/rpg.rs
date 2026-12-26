@@ -6,16 +6,17 @@
 
 use glam::{Mat4, Vec3};
 use gm_core::build::{Kit, Sheet};
+use gm_core::collide::Aabb;
 use gm_core::geom::ray_capsule;
 use gm_core::movement::yaw_vectors;
-use gm_core::sim::{Mover, buttons, capsule_at};
+use gm_core::sim::{Mover, buttons, capsule_at, sees};
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::ArchetypeFrame;
 use gm_nav::{NavGrid, Navigator};
 
 mod fight;
 use fight::Field;
-pub use fight::{Sides, Word, harms};
+pub use fight::{Sides, Word};
 
 /// What the pointer is over in the RPG mode (MODES.md 5.5), which picks the cursor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +62,31 @@ impl Body {
     pub fn centre(&self) -> Vec3 {
         self.capsule().center()
     }
+
+    pub fn bounds(&self) -> Aabb {
+        let hull = if self.crouched {
+            Hull::Crouch
+        } else {
+            Hull::Player
+        };
+        Aabb::around(self.origin, hull)
+    }
+
+    pub fn seen_from(&self, world: &dyn CollisionWorld, eye: Vec3) -> bool {
+        sees(world, eye, self.centre(), &self.bounds())
+    }
+}
+
+pub fn enemies_in_sight(
+    world: &dyn CollisionWorld,
+    mover: &Mover,
+    all: &[Body],
+) -> Vec<(u32, f32)> {
+    let (at, eye) = (mover.mv.origin, mover.eye());
+    all.iter()
+        .filter(|b| b.enemy && b.seen_from(world, eye))
+        .map(|b| (b.id, (b.origin - at).length()))
+        .collect()
 }
 
 /// The frame a wire index names (`gm_model::rig::frame_index` the other way).
@@ -668,6 +694,46 @@ mod tests {
         }
     }
 
+    #[test]
+    fn tab_finds_an_enemy_in_every_direction_and_none_behind_a_wall_or_a_body() {
+        let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::COMBAT);
+        let sheet = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 0);
+        let mover = Mover::spawn(Vec3::ZERO, 0.0, &sheet);
+        let found = |walls: Vec<Aabb>, all: &[Body]| {
+            let world = BoxWorld { solids: walls };
+            let mut rpg = Rpg::default();
+            rpg.cycle(&enemies_in_sight(&world, &mover, all));
+            rpg.target
+        };
+        for deg in 0..360 {
+            let way = (deg as f32).to_radians();
+            let (x, y) = (way.cos(), way.sin());
+            for far in [33.0 / x.abs().max(y.abs()), 60.0, 600.0, 1500.0] {
+                let foe = dummy(7, x * far, y * far);
+                let friend = Body {
+                    enemy: false,
+                    ..dummy(8, -40.0 * x, -40.0 * y)
+                };
+                let farther = dummy(9, x * far * -1.5, y * far * -1.5);
+                let all = [farther, friend, foe];
+                assert_eq!(found(vec![], &all), Some(7), "{deg}, {far} off");
+                assert_eq!(
+                    found(vec![foe.bounds()], &all),
+                    Some(7),
+                    "{deg}, {far} off, in a world that holds him"
+                );
+                if far < 600.0 {
+                    continue;
+                }
+                let mid = Vec3::new(x, y, 0.0) * far * 0.5;
+                let wall = Aabb::new(mid - Vec3::splat(40.0), mid + Vec3::splat(40.0));
+                assert_eq!(found(vec![wall], &all), Some(9), "{deg}, {far} off");
+                let other = Aabb::around(mid, Hull::Player);
+                assert_eq!(found(vec![foe.bounds(), other], &all), Some(9), "{deg}");
+            }
+        }
+    }
+
     /// MODES.md 5.6: a tap beside an enemy, or on its name, is at it; one well clear of it
     /// is the ground's; a friend is no reason not to walk; and a wall is a wall.
     #[test]
@@ -809,5 +875,89 @@ mod tests {
         assert_eq!(rpg.target, Some(7));
         assert_eq!(rpg.act, Some((Act::Active(other), 7)));
         assert_eq!(rpg.cast, None);
+    }
+
+    #[test]
+    fn the_click_a_waiting_cast_orders_is_where_it_goes_and_what_it_hits() {
+        use crate::teach::{Click, How};
+        use gm_core::build::{Sheet, Worn};
+        use gm_core::sim::test_content;
+        use gm_core::tick::TickRate;
+        use gm_core::vocab::{Origin, Shape, Verb};
+        let rate = TickRate::COMBAT;
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let content = gm_content::load_dir(std::path::Path::new(dir), rate).expect("the content");
+        let bare = test_content::pack(rate);
+        let build = bare.build("shaman").unwrap().clone();
+        let mut sheet = Sheet::wearing(build, Worn::NONE, &bare, 1);
+        let slot = Rpg::slot_of(&sheet.kit, Act::Active(1)).expect("an active") as usize;
+        let world = BoxWorld::floor();
+        let foe = dummy(7, 2000.0, 0.0);
+        let from = Vec3::new(1800.0, 0.0, 300.0);
+        let mut rpg = Rpg::new();
+        for def in &content.abilities {
+            let key = &def.key;
+            sheet.kit.abilities[slot] = def.ability.clone();
+            let click = How::of(&def.ability).click();
+            rpg.halt();
+            rpg.clear_target();
+            rpg.wait_for_click(Act::Active(1));
+            let (to, on) = match click {
+                Click::Ground => (Vec3::new(2000.0, 0.0, 0.0), None),
+                Click::Enemy | Click::Friend => (foe.centre(), Some(&foe)),
+            };
+            rpg.press_on(&world, from, (to - from).normalize(), on);
+            let spot = rpg.placed.map_or(foe.origin, |(_, at)| at);
+            let reach = if def.ability.range > 0.0 {
+                def.ability.range
+            } else {
+                64.0
+            };
+            let start = Vec3::new(spot.x - reach - 20.0, 0.0, 28.0);
+            let mut mover = Mover::new(start, 0.0);
+            let mut tick = 0;
+            let pressed = loop {
+                let hands = Hands::default();
+                let f = rpg.frame(&world, &sheet, &mover, &[foe], hands, 0.0, tick, rate.hz());
+                if f.ability != 0 {
+                    break f;
+                }
+                assert!(mover.mv.origin.x < 2000.0, "{key}: never pressed");
+                mover.mv.origin.x += 4.0;
+                tick += 1;
+            };
+            let away = (spot - mover.mv.origin).truncate().length();
+            assert!(
+                tick > 0 && away <= reach * 0.95,
+                "{key}: pressed {away} away"
+            );
+            assert_eq!(pressed.target, on.map_or(0, |b| b.id), "{key}");
+            if click != Click::Ground {
+                continue;
+            }
+            assert!(rpg.aim_from(mover.eye()).is_some(), "{key}: aimed there");
+            for step in &def.ability.steps {
+                let hits = match &step.verb {
+                    Verb::AreaEffect(area) if area.harmful() => {
+                        let wide = match area.shape {
+                            Shape::Sphere { radius } | Shape::Cylinder { radius, .. } => radius,
+                            Shape::Cone { length, .. } => length,
+                            Shape::Box { half_extents } => half_extents[0],
+                        };
+                        let there = match area.origin {
+                            Origin::Aim { range } => range - away,
+                            _ => wide - away,
+                        };
+                        wide > 0.0 && there >= 0.0
+                    }
+                    Verb::MeleeArc(arc) => arc.arc_deg >= 360.0,
+                    _ => true,
+                };
+                assert!(
+                    hits,
+                    "{key}: who stands at the click is not hit from {away}"
+                );
+            }
+        }
     }
 }

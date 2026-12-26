@@ -42,6 +42,19 @@ pub struct Settings {
     /// The Classic style: one click on an enemy has the character go on striking it (MODES.md
     /// 5.7). Off, unless turned on: every click is a blow.
     pub keep_striking: bool,
+    /// The keyboard alone, for who has no mouse (MODES.md 13.1): the arrows turn the view
+    /// and 1 and 2 are the mouse's buttons. Off, unless turned on.
+    pub keyboard_only: bool,
+    /// The lock (MODES.md 16): Tab holds the view, and the body with it, on the enemy in
+    /// front, and Tab lets it go. Off, unless turned on.
+    pub target_lock: bool,
+    /// The count (CLIENT.md 4.7): the damage dealt and the healing done by the own hand, in
+    /// the fight and in the stay, on the HUD and said as each ends. Off, unless turned on.
+    pub meter: bool,
+    /// The weapon's homing upgrade (MODES.md 17), a switch of the player's own until a quest
+    /// or a craft gives it: the first move's bolts follow whom they were let go at. Off,
+    /// unless turned on.
+    pub homing: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -120,6 +133,10 @@ impl Default for Settings {
             no_music: false,
             jolt: true,
             keep_striking: false,
+            keyboard_only: false,
+            target_lock: false,
+            meter: false,
+            homing: false,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -214,6 +231,10 @@ impl Settings {
                 "no_music" => s.no_music = flag()?,
                 "jolt" => s.jolt = flag()?,
                 "keep_striking" => s.keep_striking = flag()?,
+                "keyboard_only" => s.keyboard_only = flag()?,
+                "target_lock" => s.target_lock = flag()?,
+                "meter" => s.meter = flag()?,
+                "homing" => s.homing = flag()?,
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -235,7 +256,8 @@ impl Settings {
             "# gamengine client settings (docs/CLIENT.md 8)\n\
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
-             music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nignored = {}\ntaught = {}\n",
+             music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\ntarget_lock = {}\n\
+             meter = {}\nhoming = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -251,6 +273,10 @@ impl Settings {
             self.no_music,
             self.jolt,
             self.keep_striking,
+            self.keyboard_only,
+            self.target_lock,
+            self.meter,
+            self.homing,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -400,6 +426,10 @@ mod tests {
             no_music: true,
             jolt: false,
             keep_striking: true,
+            keyboard_only: true,
+            target_lock: true,
+            meter: true,
+            homing: true,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -452,6 +482,58 @@ mod tests {
         assert!(!Settings::parse("jolt = true\n").unwrap().keep_striking);
         let on = Settings {
             keep_striking: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// The keyboard alone is for who asked for it (MODES.md 13.1): off in a new file and in
+    /// a file of before the switch; what was switched on stays on.
+    #[test]
+    fn the_keyboard_is_alone_only_for_who_switched_it_on() {
+        assert!(!Settings::default().keyboard_only);
+        assert!(!Settings::parse("jolt = true\n").unwrap().keyboard_only);
+        let on = Settings {
+            keyboard_only: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// The homing upgrade's switch (MODES.md 17) is off in a new file and in a file of
+    /// before it; what was switched on stays on.
+    #[test]
+    fn homing_is_only_for_who_switched_it_on() {
+        assert!(!Settings::default().homing);
+        assert!(!Settings::parse("jolt = true\n").unwrap().homing);
+        let on = Settings {
+            homing: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// The count is for who asked for it (CLIENT.md 4.7): off in a new file and in a file of
+    /// before the switch; what was switched on stays on.
+    #[test]
+    fn the_count_is_only_for_who_switched_it_on() {
+        assert!(!Settings::default().meter);
+        assert!(!Settings::parse("jolt = true\n").unwrap().meter);
+        let on = Settings {
+            meter: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// The lock is for who asked for it (MODES.md 16): off in a new file and in a file of
+    /// before the switch; what was switched on stays on.
+    #[test]
+    fn the_lock_is_only_for_who_switched_it_on() {
+        assert!(!Settings::default().target_lock);
+        assert!(!Settings::parse("jolt = true\n").unwrap().target_lock);
+        let on = Settings {
+            target_lock: true,
             ..Settings::default()
         };
         assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);

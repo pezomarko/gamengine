@@ -100,6 +100,9 @@ pub struct ZoneConfig {
     /// A wild zone (COMPANIONS.md 3.1): every human is team 1 and the map's creatures stand
     /// on their posts. Otherwise a team zone, as the arena.
     pub wild: bool,
+    /// The whole zone is friendly ground (SKILLS.md 2.2): a town. A place of any zone can
+    /// be, by its map (`gm_area` with `friendly`, a land's zone with `gm_friendly`).
+    pub friendly: bool,
     /// Companions come along with their commanders (COMPANIONS.md 3.2).
     pub squads: bool,
     /// Preset builds the zone lends to fill squad slots hires left empty (tutorial zones).
@@ -168,6 +171,7 @@ impl Default for ZoneConfig {
             default_build: "blade".into(),
             hub: None,
             wild: false,
+            friendly: false,
             squads: false,
             recruits: Vec::new(),
             arrive_at_entry: false,
@@ -765,8 +769,10 @@ fn character_state(
     link: &HubLink,
     id: EntityId,
     slot: &HubSlot,
+    fell_rest: &HashMap<EntityId, (Vec3, f32)>,
 ) -> Option<CharacterState> {
     let p = zone.player(id)?;
+    let (position, yaw) = rest::saved_place(p, fell_rest);
     // The build the character chose (MATRIX.md 9.1): in a team zone one it asked for is
     // worn at the next respawn, and is what it wears when it next enters anywhere.
     let build = p
@@ -776,8 +782,8 @@ fn character_state(
     Some(CharacterState {
         build,
         zone: Some(link.zone.clone()),
-        position: p.mover.mv.origin.into(),
-        yaw: p.mover.yaw,
+        position: position.into(),
+        yaw,
         viewport: 0,
         play_seconds: slot.play_seconds_before + slot.joined.elapsed().as_secs() as u32,
     })

@@ -159,6 +159,7 @@ impl Run {
         self.armed.remove(&id);
         self.party_waits.remove(&id);
         self.fell_at.remove(&id);
+        self.fell_rest.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
     }
@@ -183,23 +184,16 @@ impl Run {
         let saved = hub
             .and_then(|h| h.origin)
             .filter(|(origin, _)| !self.cfg.arrive_at_entry && origin.is_finite());
-        // On land (WORLD.md 5) where it stood only when a body can stand there now: open,
-        // ground under it, nobody in the way. A map asks for open space alone, as before.
+        // A map resumes a saved place when it is open space, whoever stands there, as before.
         let resume = saved.filter(|(origin, _)| {
             let walled = fixtures::walled(&self.world, &self.fixed);
-            match on_land {
-                true => super::rest::stands_free(&self.zone, &walled, *origin),
-                false => walled.point_contents(Hull::Player, *origin) == Contents::Empty,
-            }
+            !on_land && walled.point_contents(Hull::Player, *origin) == Contents::Empty
         });
-        // A place of its own on the land that is no place to stand any more: the rest place
-        // nearest to it (WORLD.md 5), not where a newcomer or a stranger arrives.
-        let rest = match (resume, saved) {
-            (None, Some((origin, _))) if on_land => {
-                self.rest_spot(origin).map(|(at, yaw, _)| (at, yaw))
-            }
-            _ => None,
-        };
+        // On land (WORLD.md 5): where it stood when a body can stand there now, beside it
+        // when only a body is in the way, else the rest place nearest to it; not where a
+        // newcomer or a stranger arrives.
+        let returned = saved.filter(|_| on_land).and_then(|s| self.land_return(s));
+        let rest = returned.map(|(at, _)| at);
         // A character that has passed nothing yet and has no place of its own here
         // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
         // whoever stands there already. Any passed trial ends that: until the first blow
@@ -236,9 +230,9 @@ impl Run {
         };
         // (Keys for the log: where it left, the rest place nearest to that, a first spawn, a
         // spawn of the land's.)
-        let how = match (resume, rest, first) {
+        let how = match (resume, returned, first) {
             (Some(_), ..) => "left",
-            (None, Some(_), _) => "rest",
+            (None, Some((_, how)), _) => how,
             (None, None, Some(_)) => "first",
             _ => "spawn",
         };
@@ -513,6 +507,7 @@ impl Run {
             self.parties.left(character, Instant::now());
             self.party_waits.remove(&id);
             self.fell_at.remove(&id);
+            self.fell_rest.remove(&id);
             self.trade_asks
                 .retain(|asker, (asked, _)| *asker != id && *asked != id);
             depart(
@@ -626,7 +621,7 @@ impl Run {
         let leaver = self.raid_leaver(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
-            && let Some(state) = character_state(&self.zone, link, id, &slot)
+            && let Some(state) = character_state(&self.zone, link, id, &slot, &self.fell_rest)
         {
             let (link, tx) = (link.clone(), self.event_tx.clone());
             let character = slot.character;
@@ -644,6 +639,7 @@ impl Run {
         }
         self.party_waits.remove(&id);
         self.fell_at.remove(&id);
+        self.fell_rest.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
         self.fell.remove(&id);

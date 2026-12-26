@@ -86,6 +86,9 @@ pub(crate) struct Online {
     pub(super) bar_ask: Option<crate::hub::Pending<crate::hub::Answer>>,
     /// A travel ticket to act on: reconnect to another zone, reloading its map.
     pub(super) pending_travel: Option<(String, ZoneAddr, Vec<u8>)>,
+    /// What this zone was last told of the homing upgrade's switch (MODES.md 17); a zone
+    /// newly joined has heard nothing, which is off.
+    pub(super) homing_said: bool,
     pub(super) zone_name: String,
     /// Events taken from the connection and not handled yet: while the zone's map is
     /// still on its way (a browser fetches it), everything after `Welcome` waits here.
@@ -1057,6 +1060,7 @@ pub(super) fn online(
         bar_wanted: false,
         bar_ask: None,
         pending_travel: None,
+        homing_said: false,
         zone_name: entry.zone_name,
         backlog: VecDeque::new(),
         awaiting_map: None,
@@ -1402,10 +1406,12 @@ impl App {
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
         let ahead = gm_core::sim::view_dir(self.sim.yaw, 0.0);
-        let chosen = self
-            .rpg
-            .target
-            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg);
+        let chosen = match c.sheet.kit.mode {
+            gm_core::vocab::Mode::Rpg => self.rpg.target,
+            // (The action style's lock, MODES.md 16.)
+            gm_core::vocab::Mode::Action => self.view.lock.on,
+            gm_core::vocab::Mode::Fps => None,
+        };
         let front = chosen.or_else(|| {
             seen.others
                 .iter()
@@ -1628,8 +1634,7 @@ impl App {
         };
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
-        o.hud.order = OrderState::default();
-        o.hud.closes = None;
+        o.hud = std::mem::take(&mut o.hud).in_another_zone();
         self.doors.forget();
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already
@@ -1894,6 +1899,7 @@ impl App {
                 target,
                 amount,
             } => {
+                self.tally_healed(source, amount as u32);
                 if let Some(o) = self.online.as_mut()
                     && let Some(c) = o.client.as_ref()
                     && target != c.my_id
@@ -2566,6 +2572,7 @@ impl App {
         }
         self.blow_told(attacker, target, amount);
         self.hud_hit(attacker, target, amount);
+        self.tally_hit(attacker, target, amount);
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
         {
@@ -2707,11 +2714,16 @@ impl App {
         };
         o.net.hang_up();
         o.backlog.clear();
+        let left = o.zone_name.clone();
+        self.tally_leave(&left);
+        let o = self.online.as_mut().expect("it was there");
         self.rpg.halt();
         self.rpg.clear_target();
+        self.view.lock = Default::default();
         match NetClient::connect(to, self.opts.name.clone(), None, self.opts.team, token) {
             Ok(net) => {
                 let old = std::mem::replace(&mut o.net, net);
+                o.homing_said = false;
                 self.session.leaving.push((old, Instant::now()));
                 o.welcome = None;
                 o.client = None;
@@ -2762,7 +2774,16 @@ impl App {
         if rpg && self.rpg.keeps_on {
             self.rpg.sides = rpg_sides_of(o);
         }
+        let homing = self.settings.homing;
+        // The action style's lock (MODES.md 16) names the bolt's target while the upgrade is
+        // on: the zone leads the bolt at it, and it follows.
+        let locked = self.view.lock.on.filter(|_| homing).unwrap_or(0);
         let o = self.online.as_mut()?;
+        // The homing upgrade's switch (MODES.md 17), said when it is not what the zone heard.
+        if o.homing_said != homing {
+            o.homing_said = homing;
+            o.net.send_control(FromClient::Homing(homing));
+        }
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();
         o.accumulator += frame_dt.min(0.25);
@@ -2852,8 +2873,13 @@ impl App {
                 self.view.aim = (input.yaw, input.pitch);
                 input
             } else {
-                self.input
-                    .sim_input(yaw, self.sim.yaw, pitch, dodge, gun, rpg_frame)
+                let mut input =
+                    self.input
+                        .sim_input(yaw, self.sim.yaw, pitch, dodge, gun, rpg_frame);
+                if !rpg && !gun {
+                    input.target = locked;
+                }
+                input
             };
             // A press of an item key that begins no use is said why (MODES.md 11.3):
             // what the predicted body knows (an empty cell, the air, the hands, a
@@ -3262,10 +3288,12 @@ impl App {
         // (the Classic style), else the body the own hand hit or that hit the own body
         // in the last seconds; never the nearest hurt creature, nor one of the own side
         // that a blow met by accident.
-        let chosen = self
-            .rpg
-            .target
-            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg);
+        let chosen = match c.sheet.kit.mode {
+            gm_core::vocab::Mode::Rpg => self.rpg.target,
+            // (The action style's lock, MODES.md 16.)
+            gm_core::vocab::Mode::Action => self.view.lock.on,
+            gm_core::vocab::Mode::Fps => None,
+        };
         self.scene.target_view = chosen.or(o.hud.fought_now()).and_then(|id| {
             let e = others.iter().find(|e| e.id == id && e.alive())?;
             let (aspects, team) = match e.spawn {
@@ -3931,6 +3959,12 @@ impl App {
                 && let Some(gm_core::vocab::Verb::Projectile(p)) =
                     ab.steps.get(*step as usize).map(|s| &s.verb)
             {
+                // A homing bolt (MODES.md 17) is the zone's to fly: it turns after whom it
+                // follows, which a line drawn from the hand cannot. It is drawn as the zone
+                // sends it, a round trip later.
+                if self.settings.homing && c.sheet.kit.primary == Some(*ability) {
+                    continue;
+                }
                 // From where the zone spawns it (`resolve_origin`): the weapon's offset in
                 // the body's frame, else the eyes. Not the camera: in the third person
                 // the eye of the body is well in front of it.
@@ -3951,7 +3985,7 @@ impl App {
                     .rpg_bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
-                    .filter(|b| gm_core::sim::sees(world, c.mover.eye(), b.centre()))
+                    .filter(|b| b.seen_from(world, c.mover.eye()))
                     .map(|b| {
                         let vel = seen
                             .others
@@ -4181,6 +4215,21 @@ impl App {
                     });
                 }
             }
+        } else if let Some(t) = self.view.lock.on
+            && let Some(e) = seen.others.iter().find(|e| e.id == t)
+        {
+            // The ring under whom the action style is locked on (MODES.md 16), as under
+            // the Classic style's target.
+            let feet = e.pos + Vec3::Z * Hull::Player.mins().z;
+            let team = match e.spawn {
+                SpawnInfo::Player { team, .. } => team,
+                _ => 0,
+            };
+            let side = self.online.as_ref().map(|o| side_of(o, t, team));
+            let [r, g, b] = side.unwrap_or_default().glow();
+            self.scene
+                .fx
+                .wall(feet, 20.0, 4.0, [r, g, b, 0.7], [r, g, b, 0.0]);
         }
         self.scene.effects.end();
         self.scene.pops = self.scene.effects.numbers();
@@ -4375,6 +4424,9 @@ impl App {
         };
         let build = &c.sheet.build;
         let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, self.sim.yaw);
+        // Locked on (MODES.md 16), a Classic body looks at whom the view is held on, and
+        // goes round it sideways as the action style's does.
+        let free = free && !self.view.lock.holds;
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish

@@ -912,6 +912,7 @@ pub(super) mod tests {
         world.areas = vec![gm_bsp::Area {
             key: "yard".into(),
             practice: ground,
+            friendly: false,
             min: spawn.origin - Vec3::splat(4096.0),
             max: spawn.origin + Vec3::splat(4096.0),
         }];

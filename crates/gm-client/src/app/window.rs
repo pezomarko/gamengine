@@ -303,6 +303,8 @@ impl App {
     }
 
     pub(super) fn set_grab(&mut self, grab: bool) {
+        // The keyboard alone (MODES.md 13.1) asks for no pointer: it stays the screens'.
+        let grab = grab && !self.settings.keyboard_only;
         let Some(a) = &self.active else { return };
         // In a browser the page asks for the pointer itself: a refusal there is an answer
         // the page takes, not an error left in the console.

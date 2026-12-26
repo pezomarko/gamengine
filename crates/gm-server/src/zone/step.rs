@@ -184,7 +184,8 @@ impl Run {
                 }
                 if slot.ghost_since.is_none()
                     && now.duration_since(slot.last_save) >= SAVE_EVERY
-                    && let Some(state) = character_state(&self.zone, link, id, slot)
+                    && let Some(state) =
+                        character_state(&self.zone, link, id, slot, &self.fell_rest)
                 {
                     slot.last_save = now;
                     let link = link.clone();
@@ -220,7 +221,8 @@ impl Run {
                     slot.as_ref().map(|s| s.character),
                 );
                 if let Some(slot) = slot
-                    && let Some(state) = character_state(&self.zone, link, id, &slot)
+                    && let Some(state) =
+                        character_state(&self.zone, link, id, &slot, &self.fell_rest)
                 {
                     let (link, tx) = (link.clone(), self.event_tx.clone());
                     let character = slot.character;
@@ -276,9 +278,35 @@ impl Run {
         }
     }
 
+    /// Who stands on friendly ground (SKILLS.md 2.2), told to the simulation once a second:
+    /// everybody in a zone that is a town, else whoever is at a place the map marks so.
+    pub(super) fn friendly_ground(&mut self) {
+        if !self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
+            return;
+        }
+        for s in self.sessions.values() {
+            let Some(at) = self.zone.player(s.id).map(|p| p.mover.mv.origin) else {
+                continue;
+            };
+            let friendly = self.cfg.friendly || self.world.friendly_at(at);
+            self.zone.set_friendly(s.id, friendly);
+        }
+    }
+
     /// The minds' pre-step, the simulation step, and the looks that follow it: the gun hand (MODES.md 3.7) and the sheath (LOOK.md 6.7).
     pub(super) fn simulate(&mut self) {
+        self.friendly_ground();
         let t_minds = Instant::now();
+        if self.world.land().is_some() {
+            // On land the tiles a renewal builds are flooded as the posts' were at the start,
+            // every door open (run.rs; review RV2, F7), not against the doors as they stand.
+            let open = self.fixed.all.solids_ways();
+            let ways = gm_core::fixture::FixtureWorld {
+                base: self.world.collision(),
+                solids: &open,
+            };
+            self.director.renew_tiles(&self.zone, &ways);
+        }
         self.director
             .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
         self.phases.minds += t_minds.elapsed();

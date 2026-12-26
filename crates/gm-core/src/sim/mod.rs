@@ -60,6 +60,49 @@ pub const MAX_ABILITIES: usize = 12;
 pub const REGEN_PAUSE_MS: u32 = 1000;
 /// Seated this long, a body rests (SKILLS.md 2).
 pub const REST_MS: u32 = 3000;
+/// A rest deepens (SKILLS.md 2.1) once the body and all the people of its party have rested
+/// for this long with no fight: from then on what the rest gives doubles every
+/// `REST_DOUBLE_MS`, until it is `REST_DEEPEST` times the rest's own.
+pub const REST_DEEP_MS: u32 = 5000;
+pub const REST_DOUBLE_MS: u32 = 5000;
+pub const REST_DEEPEST: f32 = 16.0;
+
+/// A homing bolt (MODES.md 17) turns toward whom it follows at most this fast, degrees a
+/// second: a runner's sidestep it follows, a wall between them it does not go round.
+pub const HOMING_DEG_PER_S: f32 = 240.0;
+
+/// A homing bolt's velocity `dt` on: turned toward `to` (the way to whom it follows) by as
+/// much as `HOMING_DEG_PER_S` lets it, its pace kept.
+pub fn home(vel: glam::Vec3, to: glam::Vec3, dt: f32) -> glam::Vec3 {
+    let speed = vel.length();
+    let (from, to) = (vel.normalize_or_zero(), to.normalize_or_zero());
+    if speed <= 0.0 || to == glam::Vec3::ZERO {
+        return vel;
+    }
+    let angle = from.angle_between(to);
+    let most = (HOMING_DEG_PER_S * dt).to_radians();
+    if angle <= most {
+        return to * speed;
+    }
+    // Round the axis that takes one to the other; straight back, round any that is across.
+    let axis = from.cross(to);
+    let axis = if axis.length_squared() > 1.0e-10 {
+        axis.normalize()
+    } else {
+        from.any_orthonormal_vector()
+    };
+    glam::Quat::from_axis_angle(axis, most) * from * speed
+}
+
+/// How many times its own a rest gives that the party has shared for `secs` seconds
+/// (SKILLS.md 2.1): 1 for the first `REST_DEEP_MS`, then twice as much every
+/// `REST_DOUBLE_MS`, and never more than `REST_DEEPEST`.
+pub fn deep_rest(secs: f32) -> f32 {
+    let over = (secs - REST_DEEP_MS as f32 / 1000.0).max(0.0);
+    (over * 1000.0 / REST_DOUBLE_MS as f32)
+        .exp2()
+        .min(REST_DEEPEST)
+}
 /// Standing up from a seat.
 pub const STAND_MS: u32 = 500;
 /// A kit's use, from the press to the heal (MODES.md 11.3).

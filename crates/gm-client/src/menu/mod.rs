@@ -163,7 +163,7 @@ impl GameMenu {
                 action
             }
             Page::Settings => self.settings(ui, offers, settings),
-            Page::Keys => self.keys(ui, offers),
+            Page::Keys => self.keys(ui, offers, settings),
         }
     }
 }

@@ -1006,6 +1006,11 @@ pub enum FromClient {
     Use {
         fixture: u8,
     },
+    // v54 (MODES.md 17).
+    /// The weapon's homing upgrade is on, or off: the bolts of the first move follow whom
+    /// they were let go at. A player's own switch for now (a quest or a craft is to give
+    /// it); said on arrival and whenever it changes. Not answered.
+    Homing(bool),
 }
 
 /// What a game master may do to a running zone (GM.md 2): tune its timings, make a body
