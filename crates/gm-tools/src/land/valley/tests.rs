@@ -17,7 +17,14 @@ pub fn valley_dir() -> PathBuf {
 pub fn first() -> &'static Built {
     static FIRST: OnceLock<Built> = OnceLock::new();
     FIRST.get_or_init(|| {
-        build_first(&pair_dir(), &valley_dir(), table(), &maps_dir()).expect("the first build")
+        build_first(
+            &pair_dir(),
+            &valley_dir(),
+            table(),
+            &maps_dir(),
+            &maps_dir().join("../../content"),
+        )
+        .expect("the first build")
     })
 }
 

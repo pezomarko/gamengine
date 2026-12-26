@@ -60,10 +60,14 @@ pub struct Row {
     /// The solids it hides (a building's: they stay, drawn only far), by name.
     pub hides: Vec<String>,
     pub light: Option<Light>,
+    /// How far its model is drawn and from where the boxes it hides are (a building's row,
+    /// `reach_m`; empty: `BUILDING_REACH_M`).
+    pub reach_m: u16,
 }
 
 /// A building's reach (the orchestrator's decision of 2026-12-26): its model is drawn within
-/// 256 m, the boxes it hides only beyond, unless its row says otherwise (no row does yet).
+/// 256 m, the boxes it hides only beyond, unless its row says otherwise in `reach_m` (the bell
+/// tower's 1,200 m: it stands as its model from across the valley).
 pub const BUILDING_REACH_M: u16 = 256;
 
 /// A line of a table with quoted cells (a quote in a quoted cell doubled).
@@ -185,8 +189,11 @@ fn hides(thing: &str, text: &str) -> Result<Vec<String>> {
 /// `buildings.csv` (its `hides`).
 fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
     let path = v.dir.join(name);
-    let text =
+    let mut text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    if v.narrows_open && name == "dressing.csv" {
+        text = narrows_open(v, &text)?;
+    }
     let mut lines = text.lines();
     let head = cells(lines.next().ok_or_else(|| anyhow!("{name} is empty"))?);
     let k = |c: &str| {
@@ -206,6 +213,7 @@ fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
         k(what)?,
         k("light")?,
     );
+    let reach = head.iter().position(|h| h == "reach_m");
     let mut out = Vec::new();
     for (n, l) in lines.enumerate() {
         if l.trim().is_empty() {
@@ -237,6 +245,10 @@ fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
             replaces: replaced,
             hides: hidden,
             light: light(&c[li]).with_context(at)?,
+            reach_m: match reach.map(|k| c[k].trim()).filter(|v| !v.is_empty()) {
+                Some(v) => v.parse::<u16>().with_context(at)?,
+                None => BUILDING_REACH_M,
+            },
         });
     }
     Ok(out)
@@ -245,13 +257,22 @@ fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
 /// Which of the table's solids the buildings' rows hide (each stays, drawn only beyond its
 /// model's reach); a name the table does not have is refused.
 pub fn hiding(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<bool>> {
+    Ok(hidden_reaches(rows, table)?
+        .iter()
+        .map(|r| *r > 0)
+        .collect())
+}
+
+/// Each of the table's solids' reach from where it is drawn: its hiding building's reach, 0 for
+/// one no building hides.
+pub fn hidden_reaches(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<u16>> {
     let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (k, (m, _)) in table.iter().enumerate() {
         for n in &m.names {
             by_name.entry(n.as_str()).or_default().push(k);
         }
     }
-    let mut hidden = vec![false; table.len()];
+    let mut hidden = vec![0u16; table.len()];
     for row in rows {
         for name in &row.hides {
             let found = by_name.get(name.as_str()).ok_or_else(|| {
@@ -261,7 +282,7 @@ pub fn hiding(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<bool>> {
                 )
             })?;
             for &k in found {
-                hidden[k] = true;
+                hidden[k] = row.reach_m;
             }
         }
     }
@@ -862,4 +883,55 @@ pub fn check(
         }
     ));
     Ok((lines, faults))
+}
+
+/// The dressing with the Narrows open: the four leaves of its shut gate give way to two pairs
+/// standing open, side by side along each open leaf's box, as the West Pass's (yaw the wall's,
+/// 32 units either side of the box's middle along it).
+fn narrows_open(v: &Valley, text: &str) -> Result<String> {
+    let rows = super::super::things::table_in(&v.dir, "boxes.csv")?;
+    let (_, mids, yaw) = super::narrows_open_rows(rows)?;
+    let shut = "Narrows watch post: gate; shut (its two leaves) at";
+    let mut out = String::new();
+    let mut done = false;
+    let w = {
+        let r = (yaw + 90.0).to_radians();
+        [r.cos(), r.sin()]
+    };
+    let mut foot = None;
+    for l in text.lines() {
+        if !l.contains(shut) {
+            out.push_str(l);
+            out.push('\n');
+            continue;
+        }
+        if foot.is_none() {
+            foot = cells(l).get(5).cloned();
+        }
+        if done {
+            continue;
+        }
+        done = true;
+        let z = foot
+            .clone()
+            .ok_or_else(|| anyhow!("the Narrows' leaves have no foot"))?;
+        let turned = (yaw + 360.0).rem_euclid(360.0);
+        for c in &mids {
+            for (k, side) in [(1, -1.0), (2, 1.0)] {
+                out.push_str(&format!(
+                    "the Narrows watch post,the gate's leaf (open),gate_leaf,{},{},{z},{turned:.2},1,the gate's floor (the leaf's foot),Narrows watch post: gate leaf; open at {} {},,{k} of 2 side by side\n",
+                    (c[0] + side * 32.0 * w[0]).round(),
+                    (c[1] + side * 32.0 * w[1]).round(),
+                    c[0],
+                    c[1]
+                ));
+            }
+        }
+    }
+    if !done {
+        return Err(anyhow!(
+            "dressing.csv has no leaves of the Narrows' shut gate"
+        ));
+    }
+    Ok(out)
 }

@@ -3077,7 +3077,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
 | `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26) | `dbe224b3…64e4959f` |
 | `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26) | `38ef4418…f1a49fbc` |
-| `buildings.csv` | the houses' table: each building's model over its boxes, 24 rows (2026-12-26; its line ends made LF, as the repository keeps text) | `0a7a0c26…2e102ddb` |
+| `buildings.csv` | the houses' table: each building's model over its boxes, 30 rows (2026-12-26; the guest hall, the infirmary, the monastery's barn, the quarry's shelter, the footbridge and the bell tower added that evening: left out, and said, until their models are in the pack; the column `reach_m`, added here, empty but for the bell tower's 1,200) | `e3aa87e7…4267e13e` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
 **The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
@@ -3293,7 +3293,7 @@ and the cover over them dropped by the check alone (the land would fail it).
 **The buildings (2026-12-26, package K4; the houses' table, the orchestrator's decision of that
 day).** `buildings.csv` row for row, its columns `dressing.csv`'s but for `hides`: each
 building an instance of its model at its place, yaw and scale (its foot the row's height: the
-floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`); the
+floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`) or the reach its row names (`reach_m`, the orchestrator's decision of 2026-12-26: the bell tower, 43 m, stands as its model from across the valley at 1,200 m; rejected: one reach for all, which would draw a house's model to 1.2 km); the
 boxes it hides stay as they were, the building's collider with their paints and the barrier's
 rule where they close the valley, each drawn only beyond 256 m (`away`, 14): a building is its
 model near and its box far. A model has no collider of its own. A row whose model the pack does
@@ -3315,6 +3315,12 @@ two since the dressing's seats took the benches' places, 2026-12-26) moves out a
 to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
+**Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
+refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
+`assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
+farmer, the porter, the two watchmen, the Captain: six of 23), so that a zone always runs on it;
+`land check` holds every post to the content. Who stands where, and as what, is the valley's
+design to come; the content is not touched for it. The first build's pin 0xeefabed31c1fe397.
 
 **The check** (`land check`) knows the first build by its zones and reads the valley's inputs
 beside the pair's: its counts, and its open gateways (from `boxes.csv`: the West Pass's) where
@@ -3376,3 +3382,78 @@ solids; the 38 solids and 14 props the dressing replaces; the goal beyond the Na
 reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
 check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
 nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).
+
+## 17. The country: the six outer zones (2026-12-26, package K6)
+
+**What it is (the architect's answers to W8 of 2026-12-24 and Josip's order of 2026-12-26).**
+The six outer zones (High Moor, Old Forest, Lake Country, Salt Marsh, River Mouth, Sea Cliffs)
+are generated from study W8, its tables corrected by W13, blocked out: the land's final shape,
+flat water, roads, landmarks as plain volumes, places, words, air; no creatures, no dressing.
+Two builds hold them: `gm-tools land build lake` (the first build and Lake Country, the fourth
+zone) and `land build country` (all nine). `pair` and `first` are unchanged. As for them, the
+land is not committed: the generator, its inputs and a pin are (`assets/land/six/pin-lake.txt`,
+`pin.txt`).
+
+**The inputs** (`assets/land/six/`, the designer's corrected tables copied byte for byte;
+SHA-256): `params.toml` (every constant of W8 and W13's `[barrier]`, `b8e788cd…7f16e355`),
+`boxes.csv` (293 rows, `455707e8…f5e5d1f8`), `entities.map.txt` (`7fe0e905…46b642d3`),
+`palette.csv` (`3b6e8e6d…eec2a741`), `check-heights.csv` and `fixed-points.csv` (1,575 heights
+and 32 points of the reference, for the tests: `368a9b55…58ab2457`, `79a2c4ae…76171aec`),
+`east-gate.csv`, `south-gate.csv`, `west-gate.csv` (the three gates' pieces: `eb339952…fb3ec7d6`,
+`5a83600c…bc22e038`, `5a689ab5…f292be82`), and `light.csv` (G3's table of each zone's sky, fog
+and light; its line ends made LF, `b1aef282…ddbfe48e`); `areas.csv`, `signposts.csv`, `spawns.csv`, `views.csv`,
+`walk-loop.csv`, `harbour-houses.csv` and `words-proposed.toml` are read by people.
+
+**The ground** (`land/six/ground.rs`) is W8 section 2, its reference's `six.mjs` rule for rule,
+each rule at its place in W8's order (2.16) between the pair's (`Ground::build_with`) and the
+valley's (the hollow fill after the valley's water, before its own fill): the relief's fade at
+the coast, the lake, the tarn and the gorge and on low ground; the peat cuts, the dry beck, the
+ditch and its bank, the charcoal mounds, the wooded rise, the downs' edge; every road but the
+City's streets by W5's template, nearest wins (the pair's three among them), with the gates'
+pads, the Ferry House's pad and the harbour as area edges, five bridges' decks, the ways out's
+decks, square ends at the four dead ends; the gorge, the cliffs, the cove, the shore, low
+ground, the lake's and the tarn's shores; the river deep (2.5 m) outside the City but on the
+City's reaches (W13); the stream and Forest Brook; the level areas, the quay, the pans, the East
+Tunnel's notch; the streets pulled to the three new pads; the hollows filled. It is the whole
+country's in every build that holds one of the six (the ground has no seam by zone); what a
+build opens is the zones it names: their `ZONE` rows, their places (a place, a row of the
+table, by the zone that holds its middle), their solids. Measured: all 1,575 check heights
+within a quarter unit (a test); against a dump of the reference's whole country, 4,569,007 of
+the 4,569,023 nodes outside Quarry Hills, the City and the valley to the quarter unit and of the
+same tag; the 16 others are the river at the City's two water gates, where the pair's weir rule
+(`WEIR_OUT_M`, the architect's of 2026-12-24) stands and the reference's does not.
+
+**Kinds, water, air.** A cell of the six zones or outside every zone takes W8 3's kinds (the
+reference's `render8.mjs` `kindAt`, its 14 new colours after the first build's palette).
+The water: the sea, the lake and the river's reaches as the pair's; the tarn, the stream's
+reaches below the Narrows, Forest Brook's reaches (each the band of its half width between its
+weirs) and the six pans' brine, in every build. A zone's air is its row of `light.csv` (sky,
+sun's colour and strength, dome, least light, fog), W8's ambience `wind`, `gm_music` "none" and
+`gm_danger` "danger-8 D2 A2 C2" (the orchestrator's decision of 2026-12-26), then the one sun's
+other keys.
+
+**The Narrows open.** In a build that holds Lake Country the valley's Narrows gateway stands
+open (`[passes] states`): its shut block gives way to two leaves standing back square to the
+wall, as the West Pass's stand by their piers, and the dressing's four leaves stand open along
+them; the valley's goal `to:lake_country` is in a zone of the land and kept.
+
+**The check** (`land check` knows a build of the country by its zones). Until the water rule
+is built (the architect's answer 1 to W8) the flood does not enter a triangle under water deeper
+than the waist (30 units over its middle) unless a solid's top within the waist of the level
+stands over it (a deck, a jetty). A triangle reached in a zone of the country the build does not
+hold yet is counted and not gone on from (the build `lake`: 803 of Sea Cliffs and River Mouth
+across their open borders). A barrier's shot that ends in another zone is a crossing only into
+or out of the City (more than 12 m past the line) or the valley away from its south-west tip
+(400 m about the City's north-east corner tower, open ground by decision 11): the outer zones
+meet over open borders. The City's two water gates count as gateways: their grilles stand off
+the City's line, so the strip of river between line and grille is Lake Country's or River
+Mouth's and reached from the City's side. Rejected: Lake Country opened with Sea Cliffs bare
+behind a wall of its own (a wall to throw away with the next zone); every zone line closing (the
+country's borders are open by design: W8 10).
+
+**Measured** (release, 2026-12-26, load about 10): the build `lake` 8.0 s, 1,491 files,
+6,974,184 bytes, the pin 0xaa2137a50b120961 (0x1f5f33674d203c9a with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
+triangles reached in the zones, 2,854,957 closed under deep water, 253 places where a body walks,
+1,840 sides of 678 solids, no shot out of the land or across a closed line. Lake Country stands
+24 solids of the table (the Ferry House, its mast, yard, flag, jetties, posts and boats; the East
+Tunnel's piers, lintel, rockfall and dark; the Beacon road's bridge) and 31 places.

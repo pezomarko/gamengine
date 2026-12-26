@@ -19,7 +19,7 @@ use gm_land::{Solid, SolidError};
 use super::super::geom::P;
 use super::super::ground::Sheet;
 use super::super::heights::Heights;
-use super::super::things::{Row, table_in};
+use super::super::things::Row;
 use super::Valley;
 
 /// The barrier's rule (`[barrier]`): its top over the highest walkable ground within its
@@ -390,7 +390,17 @@ pub type Adjust<'a> = &'a dyn Fn(&Row, Footprint, f64, f64) -> Result<(f64, f64)
 /// The rows of `boxes.csv` as solids, in the table's order, each with its footprint; a closing
 /// barrier's foot and top as `adjust` gives them.
 pub fn solids(v: &Valley, adjust: Adjust) -> Result<Vec<(Made, Footprint)>> {
-    let rows = table_in(&v.dir, "boxes.csv")?;
+    solids_of(&v.boxes()?, &kind_of, &closing, adjust)
+}
+
+/// A table of boxes as solids (the valley's `boxes.csv`, the six zones'), each row's kind and
+/// whether it closes a zone by the table's own rules.
+pub fn solids_of(
+    rows: &[Row],
+    kind_of: &dyn Fn(&str, &str) -> &'static str,
+    closing: &dyn Fn(&str, &str) -> bool,
+    adjust: Adjust,
+) -> Result<Vec<(Made, Footprint)>> {
     let mut out = Vec::new();
     let mut k = 0;
     while k < rows.len() {
@@ -458,7 +468,7 @@ pub fn solids(v: &Valley, adjust: Adjust) -> Result<Vec<(Made, Footprint)>> {
             (z0, z1)
         };
         // A walls box and its roof on the same footprint: one solid.
-        let roof = rows.get(k).filter(|n| {
+        let roof = rows.get(k).filter(|_| solid == "box").filter(|n| {
             n.get("thing").ok() == Some(thing)
                 && matches!(n.get("solid").ok(), Some("gable along len" | "pyramid"))
                 && ["cx", "cy", "len", "wid", "yaw"]

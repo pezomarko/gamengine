@@ -13,6 +13,7 @@ mod nav;
 mod picture;
 mod pin;
 mod probe;
+mod six;
 mod surface;
 mod things;
 mod valley;
@@ -45,7 +46,9 @@ pub enum LandCmd {
     Build {
         /// The land: `pair`, the test pair of Quarry Hills and the City; `first`, the first
         /// build of the country: the pair and Monastery Valley beside it (its inputs
-        /// `assets/land/valley/`, the pair's `assets/land/pair/` beside them).
+        /// `assets/land/valley/`, the pair's `assets/land/pair/` beside them); `lake`, the
+        /// first build and Lake Country (the six zones' inputs `assets/land/six/` beside them);
+        /// `country`, all nine zones (docs/WORLD.md 17).
         name: String,
         /// The directory to write the land into.
         #[arg(long)]
@@ -66,6 +69,9 @@ pub enum LandCmd {
         /// The built maps' directory: the pieces the land places (`north_gate.bsp`, `.lit`).
         #[arg(long, default_value = "assets/maps/built")]
         maps: PathBuf,
+        /// The content's tables: a post whose creature `creatures.toml` lacks is left out.
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
     },
     /// Check a land's directory against its specification's own checks (docs/WORLD.md 15).
     Check {
@@ -77,6 +83,9 @@ pub enum LandCmd {
         /// build's dressing is checked by them).
         #[arg(long, default_value = "assets/scenery")]
         scenery: PathBuf,
+        /// The content's tables: every post's creature is held to `creatures.toml`.
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
     },
     /// Draw a plan of a land's directory from its files alone, as a PNG.
     Picture {
@@ -135,23 +144,50 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             inputs,
             scenery: table,
             maps,
+            content,
         } => {
             if out.is_none() && !write_pin && !check {
                 anyhow::bail!("land build: say where (--out DIR), or --pin, or --check");
             }
             let t0 = Instant::now();
             let table = scenery::load(&table)?;
-            let (built, dir) = match name.as_str() {
+            let (built, pin_file) = match name.as_str() {
                 "pair" => {
                     let dir = inputs.unwrap_or_else(|| Path::new("assets/land/pair").into());
-                    (build(&dir, &table, &maps)?, dir)
+                    (build(&dir, &table, &maps)?, dir.join("pin.txt"))
                 }
                 "first" => {
                     let dir = inputs.unwrap_or_else(|| Path::new("assets/land/valley").into());
                     let pair = dir.join("../pair");
-                    (build_first(&pair, &dir, &table, &maps)?, dir)
+                    (
+                        build_first(&pair, &dir, &table, &maps, &content)?,
+                        dir.join("pin.txt"),
+                    )
                 }
-                other => anyhow::bail!("land build: no land {other} (pair, first)"),
+                "lake" | "country" => {
+                    let dir = inputs.unwrap_or_else(|| Path::new("assets/land/six").into());
+                    let open: Vec<&str> = if name == "lake" {
+                        vec!["lc"]
+                    } else {
+                        six::ZONES.iter().map(|(id, _)| *id).collect()
+                    };
+                    let built = build_country(
+                        &dir.join("../pair"),
+                        &dir.join("../valley"),
+                        &dir,
+                        &open,
+                        &table,
+                        &maps,
+                        &content,
+                    )?;
+                    let pin = if name == "lake" {
+                        "pin-lake.txt"
+                    } else {
+                        "pin.txt"
+                    };
+                    (built, dir.join(pin))
+                }
+                other => anyhow::bail!("land build: no land {other} (pair, first, lake, country)"),
             };
             let (files, hash) = built.source.files()?;
             let bytes: usize = files.iter().map(|(_, b)| b.len()).sum();
@@ -190,7 +226,7 @@ pub fn run(cmd: LandCmd) -> Result<()> {
                 println!("land build {name}: written into {}", out.display());
             }
             if write_pin || check {
-                pin::pin(&dir.join("pin.txt"), &files, hash, check)?;
+                pin::pin(&pin_file, &files, hash, check)?;
             }
             Ok(())
         }
@@ -198,7 +234,8 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             dir,
             inputs,
             scenery: table,
-        } => check::run(&dir, &inputs, &table),
+            content,
+        } => check::run(&dir, &inputs, &table, &content),
         LandCmd::Nav {
             dir,
             tiles,
@@ -302,7 +339,22 @@ fn hole_under(tile: &mut Tile, p: &PieceSource) {
 /// Build the land whose inputs are in `dir`, its models' boxes from the scenery `table`, its
 /// pieces' maps from `maps`.
 pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
-    assemble(Inputs::load(dir)?, None, table, maps)
+    assemble(Inputs::load(dir)?, None, None, table, maps, None)
+}
+
+/// The creatures the content has (`creatures.toml`'s keys): a post names one of them.
+pub fn creatures(content: &Path) -> Result<Vec<String>> {
+    let path = content.join("creatures.toml");
+    let t: toml::Table = std::fs::read_to_string(&path)
+        .with_context(|| format!("reading {}", path.display()))?
+        .parse()
+        .with_context(|| format!("parsing {}", path.display()))?;
+    Ok(t.get("creature")
+        .and_then(|c| c.as_array())
+        .ok_or_else(|| anyhow!("{} has no creatures", path.display()))?
+        .iter()
+        .filter_map(|c| c.get("key").and_then(|k| k.as_str()).map(str::to_string))
+        .collect())
 }
 
 /// Build the first build of the country (docs/WORLD.md 16): the pair from its inputs in
@@ -312,18 +364,56 @@ pub fn build_first(
     valley: &Path,
     table: &scenery::Table,
     maps: &Path,
+    content: &Path,
 ) -> Result<Built> {
     let v = valley::Valley::load(valley).context("the valley's inputs")?;
-    assemble(Inputs::load(pair)?, Some(v), table, maps)
+    assemble(
+        Inputs::load(pair)?,
+        Some(v),
+        None,
+        table,
+        maps,
+        Some(&creatures(content)?),
+    )
+}
+
+/// Build a land of the country (docs/WORLD.md 17): the first build and the six zones' ground,
+/// the zones `open` (the plan's ids) opened from their inputs in `six`: `lake` opens Lake
+/// Country, `country` all six.
+pub fn build_country(
+    pair: &Path,
+    valley: &Path,
+    six_dir: &Path,
+    open: &[&str],
+    table: &scenery::Table,
+    maps: &Path,
+    content: &Path,
+) -> Result<Built> {
+    let mut v = valley::Valley::load(valley).context("the valley's inputs")?;
+    let s = six::Six::load(six_dir, open).context("the six zones' inputs")?;
+    v.narrows_open = s.opens("lc");
+    assemble(
+        Inputs::load(pair)?,
+        Some(v),
+        Some(s),
+        table,
+        maps,
+        Some(&creatures(content)?),
+    )
 }
 
 /// A land of the pair's inputs and, in the first build, the valley's.
 fn assemble(
     mut inputs: Inputs,
     valley: Option<valley::Valley>,
+    six: Option<six::Six>,
     table: &scenery::Table,
     maps: &Path,
+    creatures: Option<&[String]>,
 ) -> Result<Built> {
+    if six.is_some() && valley.is_none() {
+        anyhow::bail!("the six zones are built beside the valley");
+    }
     // The first build's palette: the pair's, and after it every colour of the valley the
     // pair's has not (so the pair's kinds keep their indices).
     if let Some(v) = &valley {
@@ -339,11 +429,30 @@ fn assemble(
             rgb: valley::trees::SHELL_RGB,
         });
     }
-    let mut ground = Ground::build(&inputs).context("the ground")?;
-    let vground = match &valley {
-        Some(v) => {
-            Some(valley::ground::apply(&mut ground, &inputs, v).context("the valley's ground")?)
+    // The country's palette: after the first build's, every colour of the six zones the first
+    // build's has not.
+    if let Some(s) = &six {
+        for c in &s.palette {
+            if !inputs.palette.iter().any(|p| p.key == c.key) {
+                inputs.palette.push(c.clone());
+            }
         }
+    }
+    let mut ground = Ground::build_with(&inputs, six.as_ref()).context("the ground")?;
+    let mut filled = None;
+    let vground = match &valley {
+        Some(v) => Some({
+            let inp = &inputs;
+            let s = six.as_ref();
+            valley::ground::apply_with(&mut ground, inp, v, &mut |g| {
+                if let Some(s) = s {
+                    let ed = six::ground::Edges::new(inp)?;
+                    filled = Some(six::ground::fill_hollows(g, inp, s, &ed)?);
+                }
+                Ok(())
+            })
+            .context("the valley's ground")?
+        }),
         None => None,
     };
     let heights = heights::round(&ground)?;
@@ -351,6 +460,15 @@ fn assemble(
     let vwater = match (&valley, &vground) {
         (Some(v), Some(vg)) => Some(valley::water::levels(&ground, v, vg)?.level),
         _ => None,
+    };
+    let skinds = match &six {
+        Some(s) => Some(six::kinds::SixKinds::new(
+            &inputs,
+            s,
+            &ground,
+            six::water::levels(&ground, &inputs, s)?,
+        )?),
+        None => None,
     };
     let vkinds = match (&valley, &vground, &vwater) {
         (Some(v), Some(vg), Some(w)) => {
@@ -383,10 +501,10 @@ fn assemble(
         let mut cells = Vec::with_capacity(per * per);
         for j in j0..j0 + per {
             for i in i0..i0 + per {
-                cells.push(match (&vkinds, &vground) {
-                    (Some(vk), Some(vg)) if ground.zone[sheet.idx(i, j)] == vg.mv => {
-                        vk.of(&ground, vg, &heights, i, j)
-                    }
+                let zone = ground.zone[sheet.idx(i, j)];
+                cells.push(match (&vkinds, &vground, &skinds) {
+                    (Some(vk), Some(vg), _) if zone == vg.mv => vk.of(&ground, vg, &heights, i, j),
+                    (_, _, Some(sk)) if sk.decides(zone) => sk.of(&ground, &heights, i, j),
                     _ => kinds.of(&ground, &heights, i, j),
                 });
             }
@@ -402,13 +520,37 @@ fn assemble(
     let mut places = read_places(&inputs)?;
     let mut left = Vec::new();
     if let Some(v) = &valley {
-        let zones: Vec<Vec<P>> = ["qh", "city", v.str(&["frame", "zone"])?]
+        let mut ids = vec!["qh", "city", v.str(&["frame", "zone"])?];
+        if let Some(s) = &six {
+            ids.extend(s.open.iter().map(String::as_str));
+        }
+        let zones: Vec<Vec<P>> = ids
             .iter()
             .map(|z| inputs.zone(z).map(<[P]>::to_vec))
             .collect::<Result<_>>()?;
         let (theirs, out) = valley::places(v, &zones)?;
         places.extend(theirs);
         left = out;
+    }
+    // A post whose creature the content does not have yet is left out, and said, so that a
+    // zone runs on the land (who stands where, and as what, is the valley's design to come).
+    let mut unknown = Vec::new();
+    if let Some(known) = creatures {
+        places.retain(|e| {
+            if e.classname() != "gm_creature" {
+                return true;
+            }
+            let c = e.get("creature").unwrap_or("");
+            let keep = known.iter().any(|k| k == c);
+            if !keep {
+                unknown.push(format!(
+                    "{c}{}",
+                    e.get("origin")
+                        .map_or(String::new(), |o| format!(" at {o}"))
+                ));
+            }
+            keep
+        });
     }
     // The valley's dressing (W14): its placed things take the places of the props they
     // replace, and its lights move the flames and lights of what they dress.
@@ -468,8 +610,34 @@ fn assemble(
         )),
         None => None,
     };
-    b.test_edge(west.as_ref().map(|(l, a, c)| (l.as_str(), *a, *c)))
-        .context("the test's edge")?;
+    // With all six zones the test's edge goes, all of it (W8 1.3); with Lake Country alone
+    // it stands as in the first build.
+    if six.as_ref().is_none_or(|s| s.open.len() < six::ZONES.len()) {
+        b.test_edge(west.as_ref().map(|(l, a, c)| (l.as_str(), *a, *c)))
+            .context("the test's edge")?;
+    }
+    if let Some(s) = &six {
+        let made = six::things::solids(&inputs, s).context("what stands on the six zones")?;
+        let n = made.len();
+        for (m, _) in made {
+            b.put(m.kind, m.solid, &m.walls, &m.roof)?;
+        }
+        let (theirs, out) = six::things::places(&inputs, s)?;
+        b.out.notes.push(format!(
+            "the six zones ({}): {n} solids of their table, {} places; {} places of the zones \
+             not built, left out",
+            s.open.join(", "),
+            theirs.len(),
+            out.len()
+        ));
+        places.extend(theirs);
+        if let Some(f) = &filled {
+            b.out.notes.push(format!(
+                "the six zones' hollows: {} nodes filled, the most by {:.1} m at ({:.0}, {:.0} m)",
+                f.nodes, f.most, f.at[0], f.at[1]
+            ));
+        }
+    }
     b.trees(table).context("the trees")?;
     b.props(&places, table).context("the props' colliders")?;
     let mut valley_waters = Vec::new();
@@ -487,6 +655,7 @@ fn assemble(
         let footprints: Vec<valley::things::Footprint> = table0.iter().map(|(_, fp)| *fp).collect();
         let replacing = valley::dressing::replacing(&dressing, &table0)?;
         let hidden = valley::dressing::hiding(&buildings, &table0)?;
+        let reaches = valley::dressing::hidden_reaches(&buildings, &table0)?;
         let pieces_at = valley::piece_places(v)?;
         let trees = valley::trees::trees(
             &inputs,
@@ -568,7 +737,7 @@ fn assemble(
             thrown_solids.extend(s);
         }
         let extra: Vec<gm_land::Solid> = colliders.iter().chain(&thrown_solids).cloned().collect();
-        valley_things(&mut b, v, &heights, (&replacing.solids, &hidden), &extra)
+        valley_things(&mut b, v, &heights, (&replacing.solids, &reaches), &extra)
             .context("what stands on the valley")?;
         // The buildings: each its model, no collider of its own (its boxes stay).
         let mut housed = Vec::with_capacity(buildings.len());
@@ -586,8 +755,8 @@ fn assemble(
             housed.push(i);
         }
         b.out.notes.push(format!(
-            "the valley's buildings: {} models over their boxes, drawn within {} m; {} boxes \
-             drawn only beyond it",
+            "the valley's buildings: {} models over their boxes, drawn within their reach ({} m \
+             but where a row says); {} boxes drawn only beyond it",
             housed.len(),
             valley::dressing::BUILDING_REACH_M,
             hidden.iter().filter(|h| **h).count()
@@ -644,9 +813,7 @@ fn assemble(
         // Every instance before them at its model's own rule, the buildings within their
         // reach, each strewn one within its own.
         b.out.within_m = vec![0; b.out.instances.len()];
-        b.out
-            .within_m
-            .extend(housed.iter().map(|_| valley::dressing::BUILDING_REACH_M));
+        b.out.within_m.extend(buildings.iter().map(|r| r.reach_m));
         b.out.instances.extend(housed);
         for t in &strewn.things {
             let detail = valley::dressing::model(table, &t.model)?.tier == scenery::Tier::Detail;
@@ -691,6 +858,12 @@ fn assemble(
         }
     }
     let mut things = b.out;
+    if !unknown.is_empty() {
+        things.notes.push(format!(
+            "posts whose creature the content does not have, left out: {}",
+            unknown.join(", ")
+        ));
+    }
     if !left.is_empty() {
         things.notes.push(format!(
             "the valley's places in no zone of the land, left out: {}",
@@ -726,10 +899,13 @@ fn assemble(
         instances: things.instances.clone(),
         within_m: things.within_m.clone(),
         models: things.models.clone(),
-        zones: zones(&inputs, valley.as_ref())?,
+        zones: zones(&inputs, valley.as_ref(), six.as_ref())?,
         waters: {
             let mut w = waters(&inputs, &ground)?;
             w.append(&mut valley_waters);
+            if let Some(s) = &six {
+                w.extend(six::water::bodies(&inputs, s)?);
+            }
             w
         },
         places: places_text(&places)?,
@@ -757,7 +933,7 @@ fn valley_things(
     b: &mut Builder,
     v: &valley::Valley,
     heights: &Heights,
-    (replaced, hidden): (&[bool], &[bool]),
+    (replaced, hidden): (&[bool], &[u16]),
     extra: &[gm_land::Solid],
 ) -> Result<()> {
     use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids};
@@ -832,7 +1008,7 @@ fn valley_things(
         anyhow::bail!("the dressing replaced solids of another table");
     }
     for (((m, _), gone), far) in ruled.into_iter().zip(replaced).zip(hidden) {
-        if *gone && *far {
+        if *gone && *far > 0 {
             anyhow::bail!(
                 "{:?} is both replaced by the dressing and hidden by a building",
                 m.names
@@ -840,8 +1016,10 @@ fn valley_things(
         }
         if !gone {
             b.put(m.kind, m.solid, &m.walls, &m.roof)?;
-            if *far && let Some(p) = b.out.solids.last_mut() {
-                p.beyond_m = valley::dressing::BUILDING_REACH_M;
+            if *far > 0
+                && let Some(p) = b.out.solids.last_mut()
+            {
+                p.beyond_m = *far;
             }
         } else if m.closing {
             b.put(m.kind, m.solid, UNSEEN, UNSEEN)?;
@@ -884,7 +1062,11 @@ fn units(p: P) -> [i32; 2] {
 
 /// The two zones of the pair (W5 7, 8) and, in the first build, the valley's (W10 6.1):
 /// their outlines and their air, the one sun's keys too.
-fn zones(inp: &Inputs, valley: Option<&valley::Valley>) -> Result<Vec<Zone>> {
+fn zones(
+    inp: &Inputs,
+    valley: Option<&valley::Valley>,
+    six: Option<&six::Six>,
+) -> Result<Vec<Zone>> {
     let text = |v: &toml::Value| match v {
         toml::Value::String(s) => s.clone(),
         other => other.to_string(),
@@ -920,6 +1102,32 @@ fn zones(inp: &Inputs, valley: Option<&valley::Valley>) -> Result<Vec<Zone>> {
                 .collect(),
             air,
         });
+    }
+    // The six zones the build opens, in the plan's order: their air (G3's light.csv and W8's
+    // ambience), the music keys (the orchestrator's of 2026-12-26: no piece of their own, the
+    // round of their fights), the one sun's keys after them (the row's own strength, colour,
+    // dome and least light first: a zone's air takes the first of a key).
+    if let Some(s) = six {
+        for (id, key) in six::ZONES {
+            if !s.opens(id) {
+                continue;
+            }
+            let mut air = s.air(key)?;
+            air.push(("gm_music".into(), six::MUSIC.into()));
+            air.push(("gm_danger".into(), six::DANGER.into()));
+            air.sort();
+            air.extend(
+                bake.iter()
+                    .filter(|(k, _)| !air.iter().any(|(a, _)| a == k))
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            );
+            out.push(Zone {
+                key: key.to_string(),
+                outline: inp.zone(id)?.iter().map(|&p| units(p)).collect(),
+                air,
+            });
+        }
     }
     Ok(out)
 }

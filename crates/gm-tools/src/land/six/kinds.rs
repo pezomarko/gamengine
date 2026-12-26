@@ -1,0 +1,318 @@
+//! The six zones' kinds (W8 section 3): one a cell, decided at its middle from its south-west
+//! node, the first that matches winning, as the reference draws them (`render8.mjs`
+//! `kindAt`): roads and verges, the lake path, the pads, the quay, the cuts, the water's beds,
+//! the channels' banks, snow, chalk and rock, the beaches and the cove, the reeds, the hearths,
+//! then each zone's ground by its drawn moor, woods, fields, marsh and flats. The cells of the
+//! six zones and those outside every zone take them; Quarry Hills', the City's and the
+//! valley's keep their own.
+
+use std::collections::BTreeMap;
+
+use anyhow::{Result, anyhow};
+
+use super::super::geom::{Indexed, P, SegIndex, arcs, bounds, in_poly};
+use super::super::ground::Ground;
+use super::super::heights::Heights;
+use super::super::inputs::{Inputs, points};
+use super::Six;
+use super::ground::{lake_path, tag};
+use super::water::{Levels, body};
+
+/// Above this a cell is snow (m); steeper than this (degrees) rock or chalk.
+const SNOW_M: f64 = 850.0;
+const ROCK_DEG: f64 = 40.0;
+/// A beach by the coast: within 40 m of it, in a zone, under 3 m.
+const COAST_M: f64 = 40.0;
+const BEACH_UNDER_M: f64 = 3.0;
+/// A reed bed: a shore's cell within 60 m of a drawn reed mark.
+const REEDS_M: f64 = 60.0;
+/// The wooded rise's belt: within 30 m of `border.lc_sc`.
+const RISE_M: f64 = 30.0;
+
+struct Outline {
+    poly: Vec<P>,
+    b: [f64; 4],
+}
+
+impl Outline {
+    fn new(poly: Vec<P>) -> Outline {
+        let b = bounds(&poly);
+        Outline { poly, b }
+    }
+
+    fn holds(&self, x: f64, y: f64) -> bool {
+        x >= self.b[0]
+            && x <= self.b[1]
+            && y >= self.b[2]
+            && y <= self.b[3]
+            && in_poly(&self.poly, x, y)
+    }
+}
+
+pub struct SixKinds {
+    index: BTreeMap<String, u8>,
+    zones: [i8; 6],
+    outlines: BTreeMap<&'static str, Outline>,
+    fields: Vec<Outline>,
+    flats_top: Vec<P>,
+    coast: SegIndex,
+    reeds: Vec<P>,
+    rise: SegIndex,
+    path: SegIndex,
+    clearing: ([f64; 2], [f64; 2]),
+    hearths: Vec<(P, f64)>,
+    water: Levels,
+}
+
+impl SixKinds {
+    pub fn new(inp: &Inputs, six: &Six, g: &Ground, water: Levels) -> Result<SixKinds> {
+        let index: BTreeMap<String, u8> = inp
+            .palette
+            .iter()
+            .enumerate()
+            .map(|(k, c)| (c.key.clone(), k as u8))
+            .collect();
+        let mut zones = [0i8; 6];
+        for (k, (id, _)) in super::ZONES.iter().enumerate() {
+            zones[k] = inp.zone_index(id)? as i8;
+        }
+        let mut outlines = BTreeMap::new();
+        for id in [
+            "moor", "marsh", "wood.00", "wood.09", "wood.10", "wood.11", "wood.12",
+        ] {
+            outlines.insert(id, Outline::new(inp.pts(id)?));
+        }
+        let mut fields = Vec::new();
+        for b in inp.plan["land"]["fields"]
+            .as_array()
+            .ok_or_else(|| anyhow!("the plan has no fields"))?
+        {
+            for f in b["fields"]
+                .as_array()
+                .ok_or_else(|| anyhow!("a field block has no fields"))?
+            {
+                fields.push(Outline::new(points(f, "a field")?));
+            }
+        }
+        let flats_top = points(
+            &inp.plan["land"]["tidal_flats"]["top_edge"]["m"],
+            "the flats",
+        )?;
+        let reeds = inp.symbols["reeds.lake"]["rows"]
+            .as_array()
+            .ok_or_else(|| anyhow!("the plan has no reeds.lake"))?
+            .iter()
+            .map(|r| {
+                match (
+                    r.get(0).and_then(|v| v.as_f64()),
+                    r.get(1).and_then(|v| v.as_f64()),
+                ) {
+                    (Some(x), Some(y)) => Ok([x, y]),
+                    _ => Err(anyhow!("a reed mark is not a point")),
+                }
+            })
+            .collect::<Result<Vec<P>>>()?;
+        let hearths = six
+            .list(&["clearing", "hearths"])?
+            .iter()
+            .map(|h| {
+                let at = h.get("at_m").and_then(super::super::valley::pt);
+                let r = h.get("radius_m").and_then(super::super::valley::num);
+                at.zip(r)
+                    .ok_or_else(|| anyhow!("a hearth is not a place and a radius"))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let _ = g;
+        Ok(SixKinds {
+            zones,
+            outlines,
+            fields,
+            flats_top,
+            coast: SegIndex::new(vec![Indexed::new(inp.pts("coast")?, COAST_M)]),
+            reeds,
+            rise: SegIndex::new(vec![Indexed::new(inp.pts("border.lc_sc")?, RISE_M)]),
+            path: {
+                let p = lake_path(six)?;
+                let half = six.f64(&["roads", "path", "width_m"])? / 2.0;
+                let s = arcs(&p);
+                SegIndex::new(vec![Indexed {
+                    pts: p,
+                    s,
+                    reach: half,
+                }])
+            },
+            clearing: (
+                six.pt(&["clearing", "centre_m"])?,
+                six.pt(&["clearing", "semi_axes_m"])?,
+            ),
+            hearths,
+            water,
+            index,
+        })
+    }
+
+    fn key(&self, k: &str) -> u8 {
+        self.index[k]
+    }
+
+    fn inside(&self, id: &str, x: f64, y: f64) -> bool {
+        self.outlines[id].holds(x, y)
+    }
+
+    fn flats_y(&self, x: f64) -> f64 {
+        let f = &self.flats_top;
+        if x <= f[0][0] {
+            return f[0][1];
+        }
+        for k in 1..f.len() {
+            if f[k][0] >= x {
+                return f[k - 1][1]
+                    + (x - f[k - 1][0]) / (f[k][0] - f[k - 1][0]) * (f[k][1] - f[k - 1][1]);
+            }
+        }
+        f[f.len() - 1][1]
+    }
+
+    /// Whether the six zones' kinds decide a cell whose south-west node lies in `zone`.
+    pub fn decides(&self, zone: i8) -> bool {
+        zone < 0 || self.zones.contains(&zone)
+    }
+
+    /// The kind of cell `(i, j)` (its south-west node).
+    pub fn of(&self, g: &Ground, h: &Heights, i: usize, j: usize) -> u8 {
+        let s = &g.sheet;
+        let n = s.idx(i, j);
+        let (x, y) = (s.x(i) + s.step / 2.0, s.y(j) + s.step / 2.0);
+        let m = |k: usize| f64::from(h.q[k]) / 128.0;
+        let (h00, h10, h01, h11) = (m(n), m(n + 1), m(n + s.w), m(n + s.w + 1));
+        let z = h00;
+        let a = ((h00 - h10).powi(2) + (h10 - h11).powi(2)).sqrt();
+        let b = ((h01 - h11).powi(2) + (h00 - h01).powi(2)).sqrt();
+        let steep = (a.max(b) / s.step).atan().to_degrees();
+        let zone = g.zone[n];
+        let t = g.tag[n];
+        let [hm, of, lc, sm, rm, sc] = self.zones;
+        if t == tag::ROAD
+            && let Some(&d) = g.road_at.get(n).filter(|d| !d.is_nan())
+            && let Some(rs) = &g.six_roads
+        {
+            let rd = &rs.roads[usize::from(g.road_of[n]) - 1];
+            return if f64::from(d) <= rd.half {
+                self.key("bo_road")
+            } else {
+                self.key("bo_verge")
+            };
+        }
+        if !self.path.query(x, y).is_empty() {
+            return self.key("bo_road");
+        }
+        match t {
+            tag::GATE_PAD => return self.key("bo_road"),
+            tag::LEVEL => return self.key("bo_yard"),
+            tag::QUAY => return self.key(if z > 2.0 { "bo_paving" } else { "bo_flats" }),
+            tag::PEAT => return self.key("bo_peat"),
+            tag::BECK => return self.key("bo_beckbed"),
+            tag::DITCH => return self.key("bo_mud"),
+            tag::BANK => return self.key("bo_grass"),
+            tag::MOUND => return self.key("bo_charcoal"),
+            _ => {}
+        }
+        let wl = self.water.level[n];
+        if !wl.is_nan() && f64::from(wl) > g.z[n] {
+            return self.key(if self.water.body[n] == body::SEA {
+                "bo_flats"
+            } else {
+                "bo_riverbed"
+            });
+        }
+        if [tag::RIVER, tag::STREAM, tag::BROOK, tag::PAN].contains(&t) {
+            return self.key("bo_earthbank");
+        }
+        if z > SNOW_M {
+            return self.key("bo_snow");
+        }
+        if steep > ROCK_DEG {
+            return self.key(if zone == sc { "bo_chalk" } else { "bo_rock" });
+        }
+        if t == tag::COVE
+            || t == tag::SHORE
+            || (zone >= 0 && z < BEACH_UNDER_M && !self.coast.query(x, y).is_empty())
+        {
+            return self.key("bo_flats");
+        }
+        if (t == tag::LAKE_SHORE || t == tag::TARN_SHORE)
+            && self
+                .reeds
+                .iter()
+                .any(|r| (r[0] - x).hypot(r[1] - y) < REEDS_M)
+        {
+            return self.key("bo_reeds");
+        }
+        if self
+            .hearths
+            .iter()
+            .any(|(at, r)| (x - at[0]).hypot(y - at[1]) < *r)
+        {
+            return self.key("bo_charcoal");
+        }
+        let field = || self.fields.iter().any(|f| f.holds(x, y));
+        let rise = || !self.rise.query(x, y).is_empty();
+        let k = if zone == hm {
+            if self.inside("moor", x, y) {
+                "bo_moor"
+            } else if self.inside("wood.00", x, y) {
+                "bo_forest"
+            } else {
+                "bo_rough"
+            }
+        } else if zone == of {
+            if self.inside("wood.00", x, y) {
+                let (c, a) = self.clearing;
+                if ((x - c[0]) / a[0]).powi(2) + ((y - c[1]) / a[1]).powi(2) <= 1.0 {
+                    "bo_clearing"
+                } else {
+                    "bo_forest"
+                }
+            } else {
+                "bo_grass"
+            }
+        } else if zone == lc {
+            if field() {
+                "bo_field"
+            } else if self.inside("wood.09", x, y) || self.inside("wood.10", x, y) || rise() {
+                "bo_forest"
+            } else {
+                "bo_grass"
+            }
+        } else if zone == sm {
+            if self.inside("marsh", x, y) {
+                "bo_marsh"
+            } else if y < self.flats_y(x) {
+                "bo_flats"
+            } else if self.inside("wood.00", x, y) {
+                "bo_forest"
+            } else {
+                "bo_grass"
+            }
+        } else if zone == rm {
+            if field() {
+                "bo_field"
+            } else if self.inside("wood.11", x, y) {
+                "bo_forest"
+            } else {
+                "bo_grass"
+            }
+        } else if zone == sc {
+            if self.inside("wood.12", x, y) || rise() {
+                "bo_forest"
+            } else {
+                "bo_downs"
+            }
+        } else if z < 0.0 {
+            "bo_flats"
+        } else {
+            "bo_rock"
+        };
+        self.key(k)
+    }
+}

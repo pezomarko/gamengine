@@ -35,6 +35,9 @@ pub struct Valley {
     pub params: toml::Table,
     /// Every colour the valley wears (`palette.csv`).
     pub palette: Vec<Colour>,
+    /// Whether the Narrows' gateway stands open (the builds that hold Lake Country: `[passes]
+    /// states`, "the Narrows open when the six zones' package lands").
+    pub narrows_open: bool,
 }
 
 /// A number of a table: a float or a whole number.
@@ -100,7 +103,19 @@ impl Valley {
             dir: dir.to_path_buf(),
             params,
             palette,
+            narrows_open: false,
         })
+    }
+
+    /// `boxes.csv`'s rows; with the Narrows open, its shut gate's block gives way to its two
+    /// leaves standing open, as the West Pass's stand (`narrows_open_rows`).
+    pub fn boxes(&self) -> Result<Vec<super::things::Row>> {
+        let rows = super::things::table_in(&self.dir, "boxes.csv")?;
+        if self.narrows_open {
+            Ok(narrows_open_rows(rows)?.0)
+        } else {
+            Ok(rows)
+        }
     }
 
     /// A value of `params.toml` by its path; a key with a dot in it (`"road.qhE"`) is one
@@ -411,7 +426,7 @@ pub fn clear_spawns(
 /// west, east, south, north) of its two piers, where a body crosses between Quarry Hills and
 /// the valley by design.
 pub fn open_gateways(v: &Valley) -> Result<Vec<[f64; 4]>> {
-    let rows = super::things::table_in(&v.dir, "boxes.csv")?;
+    let rows = v.boxes()?;
     let mut out = Vec::new();
     for post in ["West Pass watch post", "Narrows watch post"] {
         let open = rows
@@ -438,4 +453,61 @@ pub fn open_gateways(v: &Valley) -> Result<Vec<[f64; 4]>> {
         }
     }
     Ok(out)
+}
+
+/// The Narrows' gateway open (`[passes] states`: "open: no block; the two leaves stand back
+/// against the wall's inner face either side"): its shut block's row gives way to two leaves
+/// as the West Pass's open leaves stand by their piers (128 by 8 units, square to the wall,
+/// 36 units along it from a pier's middle towards the other, 83 units into the valley, from
+/// the block's foot 128 units up). The rows, and each leaf's middle (units) and the wall's
+/// yaw (degrees) for the dressing's leaves.
+pub fn narrows_open_rows(
+    rows: Vec<super::things::Row>,
+) -> Result<(Vec<super::things::Row>, Vec<[f64; 2]>, f64)> {
+    const POST: &str = "Narrows watch post";
+    let piers: Vec<[f64; 2]> = rows
+        .iter()
+        .filter(|r| r.get("thing").ok() == Some(POST) && r.get("part").ok() == Some("gate pier"))
+        .map(|r| Ok([r.num("cx")?, r.num("cy")?]))
+        .collect::<Result<_>>()?;
+    let k = rows
+        .iter()
+        .position(|r| {
+            r.get("thing").ok() == Some(POST)
+                && r.get("part").ok() == Some("gate; shut (its two leaves)")
+        })
+        .ok_or_else(|| anyhow!("boxes.csv has no shut gate at the Narrows"))?;
+    if piers.len() != 2 {
+        return Err(anyhow!("the Narrows' gateway has {} piers", piers.len()));
+    }
+    let shut = rows[k].clone();
+    let yaw = shut.num("yaw")?;
+    let (u, w) = {
+        let r = yaw.to_radians();
+        ([r.cos(), r.sin()], [-r.sin(), r.cos()])
+    };
+    let z0 = shut.num("z0")?;
+    let mut leaves = Vec::new();
+    let mut mids = Vec::new();
+    for (p, q) in [(piers[0], piers[1]), (piers[1], piers[0])] {
+        let dir = ((q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1]).signum();
+        let c = [
+            (p[0] + dir * 36.0 * u[0] + 83.0 * w[0]).round(),
+            (p[1] + dir * 36.0 * u[1] + 83.0 * w[1]).round(),
+        ];
+        mids.push(c);
+        leaves.push(
+            shut.with("part", "gate leaf; open".into())
+                .with("cx", format!("{}", c[0]))
+                .with("cy", format!("{}", c[1]))
+                .with("len", "128".into())
+                .with("wid", "8".into())
+                .with("yaw", format!("{:.2}", yaw + 90.0))
+                .with("z1", format!("{}", z0 + 128.0))
+                .with("state", "open".into()),
+        );
+    }
+    let mut out = rows;
+    out.splice(k..=k, leaves);
+    Ok((out, mids, yaw))
 }
