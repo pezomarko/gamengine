@@ -2048,6 +2048,26 @@ the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, t
 again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
 cover's reach (the same models twice on a meadow, and the cap kept full).
 
+**The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
+palettes has a row or is named bare in the table's last comment (the night's review: the
+moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its
+neighbours' cover 1.5 m off). The moor grows dry tall grass and tufts in its heather (0.15 a
+square metre), the marsh rushes (the tall grass, 0.3), the reed beds tall grass (0.4), the
+dry beck pebbles; the yards, the sand, the fields, the peat, the hearths, the ways and the
+banks stay bare (a path and a yard stay bare: G5's sprinkle on the yards went). The meadow
+takes 0.45, a tenth of it tall grass and smaller flowers (0.6 to 1.0); a wood's floor 0.15
+of tufts, pebbles and smaller mushrooms, not a meadow's. `feet` equals `at_30` in every row
+(the review: a thing appears whole the frame the density at its distance passes its share):
+nothing comes or goes within 30 m as the eye moves, where the old meadow changed 7.6 things
+a metre within 20 m (76 a second at a run); what changes is past 30 m. Measured once at the
+meadow by the stream (90,400, 76,800 units, yaw 10), release builds, 600 frames turning, the
+GTX 1070 Ti, load 5 to 9: 2.43 ms a frame without the cover, 2.49 with the old table (621
+things drawn), 2.53 with this one (1,319 drawn of 6,432 held): +0.10 ms. On the software
+adapter (llvmpipe, 120 frames): 12.1, 22.8 and 27.9 ms. Rejected: the meadow at 0.7 (fuller
+at 30 m, about +0.2 ms by its count, but `bo_grass` is also the Green and the City's Green,
+where it stood as a wall of hay; a kind of their own would let the meadows take it); the
+`reeds` model in the table (the client would hide the banks' reeds the land strews).
+
 ## 9. Budgets (to be proposed with their measurements)
 
 A `[land]` section of `budgets.toml`: bytes a tile and a zone, committed and downloaded;
