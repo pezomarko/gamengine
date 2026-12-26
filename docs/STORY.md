@@ -71,6 +71,8 @@ belongs and is canon.
   from the pope.
 - **Dragons and slaves** (`docs/story/ENEMY.md` 1). The Templars pillaged so well because
   they controlled really mighty dragons, and had a great many orcs as slaves.
+- **The freed orcs** (`docs/story/ENEMY.md` 1). Orcs are a peaceful race, usually. The
+  ones the Templars used as slaves, once freed, are enraged against all humans.
 
 ## 2. The story in one page
 
@@ -294,7 +296,7 @@ smallest to the greatest, its heroes and its place. God made every one of them
 |---|---|---|
 | **The Crown's people** | spearmen, archers, swordsmen, horsemen, monks, griffin riders | The kingdom: the king's host, the twelve kindreds, the Glagolites' priests and monks, the cliff griffins. |
 | **The Faithless** | renegade men | Zvonimir's men, who swore the kingdom away with him and took the gold, and all who joined them. Faces hidden, black iron and rust: already in the game. |
-| **The Khagan's Horde** | orcs, goblins, wolf riders, ogres, cyclopes, trolls, a behemoth | The Avar horde that held the land before the Coming, remembered as giants. It wants the land back. |
+| **The Khagan's Horde** | orcs, goblins, wolf riders, ogres, cyclopes, trolls, a behemoth | The Avar horde that held the land before the Coming, remembered as giants. It wants the land back. Its orcs are a peaceful race enraged: freed slaves of the Templars, who hate every human now. |
 | **Nav, the Unresting** | skeletons, the walking dead, wights, vampires, werewolves, liches, dread riders, a bone dragon | The land's own dead since the curse, and the masters of the Black School who command them. |
 | **The Pit** | imps, hell-hounds, demons, pit lords, devils | The army of the fallen angels, the source of dark and blood magic. The Black School called them up through the abyss and cannot send them back. |
 | **The pope's host** | camp followers, serjeants, crossbowmen, knights of an order, a legate | The pope's Latin church in the land, and his Templars on the road through it. Men, and the Croats' sworn enemies. |

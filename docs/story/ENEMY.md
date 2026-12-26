@@ -48,6 +48,11 @@ On why the sacks succeeded:
 > Why templars were so successfull in pillaging? The were in control of really mighty
 > Dragons and they had a lot of orcs which were used as slaves
 
+And on the orcs:
+
+> When the orcs were freed, because of templars using them as slaves, they became enranged
+> against any humans, not just templars. But orcs are peacfull race usually
+
 ## 2. The canon
 
 - **The First Fallen.** There is one dark lord. He is unknown: nobody has seen him. He may
@@ -77,6 +82,8 @@ On why the sacks succeeded:
 - **Zvonimir** was given a little of the dark knowledge by the pope himself.
 - **Dragons and slaves.** The Templars pillaged so well because they controlled really
   mighty dragons, and had a great many orcs, whom they used as slaves.
+- **The freed orcs.** Orcs are a peaceful race, usually. Because the Templars used them as
+  slaves, the orcs who were freed became enraged against all humans, not only Templars.
 
 ## 3. What follows (the director's)
 
@@ -150,6 +157,13 @@ On why the sacks succeeded:
   bound, and despise the binders as they despise the Black School.
 - **The orc slaves.** The orcs did the host's carrying, its digging and the first of its
   dying at a wall. Where the order took them is the content's to say.
+- **What an orc is, and what the chain made of him.** Left alone an orc keeps wolves and
+  sheep, mends carts and counts well: the Horde's orcs were the khagan's driven people
+  long before they were the Templars' (HOSTS.md 4). A freed orc does not tell a Templar
+  from a farmer. Both have the face that held the whip. The Horde's old lords did not
+  make that rage and did not have to: they point it at the people, and it goes.
+- **A calm orc is still an orc.** One who left the Horde sharpens tools at Klesari
+  (`content/PEOPLE.md`, Tral). He is what the rest were, and could be.
 
 ## 4. How the world tells it
 
@@ -222,6 +236,8 @@ Nothing waits for these.
 - **The research dossier's "Slavs".** Left as the sources have them (section 6).
 - **What a found piece of the old knowledge gives in play,** and how much game time and
   righteousness the blessing asks for.
+- **The orcs.** Who freed them and when, and whether the people can ever make peace with
+  them again.
 
 ## 8. What the content still owes
 
