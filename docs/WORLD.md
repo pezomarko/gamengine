@@ -3534,3 +3534,14 @@ the City's says `gm_air_band = 256` (metres over which the air and the light cha
 wall; a zone that says none has 400). A zone's own keys win over the one sun's: the bake's are
 added only where the zone's air has none. Pins: the pair 0xb8910b0dc05a5d92, the first build
 0x82d2a512ae58c2f2, `lake` 0xa0879e54529d86a2, `country` 0x6922f6dcc265b09b.
+
+**The look's review** (2026-12-26, a designer's walk of the country in the real client; the
+generator's share). Chalk is a steep face within 300 m of the cliffs' line (the cliffs and the
+cove), rock elsewhere: the east mountains' foot inside Sea Cliffs was chalk by the old rule
+("every cell of Sea Cliffs steeper than 40 degrees"), white patches under a grey mountain; the
+cove's walls, partly outside the zone's line, were rock and are chalk. The tarn's water is
+written (its body at 290 m over its outline; `land check` walks 365 reached triangles of its
+bed under that level out of it): that it is not drawn is the client's to look at. The timber
+panel a walker met going out through the East, South and West Gates was the pair's shut gate
+boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
+0x8010eb0429e8105a.
