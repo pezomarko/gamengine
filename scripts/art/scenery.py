@@ -1181,7 +1181,7 @@ def window(side, half, s, z, w, h, frame=WOOD_DARK, shutters=None, sill=STONE, b
     if bars:
         for k in range(1, 4):
             x = s - w / 2 + w * k / 4
-            p.append(wblk(side, half, x - 0.025, x + 0.025, 0.075, 0.1, z, z + h, frame))
+            p.append(wblk(side, half, x - 0.04, x + 0.04, 0.075, 0.1, z, z + h, frame))
     else:
         p.append(wblk(side, half, s - 0.025, s + 0.025, 0.075, 0.1, z, z + h, frame))
         p.append(wblk(side, half, s - w / 2, s + w / 2, 0.075, 0.1, z + h * 0.58 - 0.025, z + h * 0.58 + 0.025, frame))
@@ -1439,7 +1439,9 @@ def boarded(L, W, z0, z1, battens=0.9):
         n = max(1, math.ceil(2 * span / battens - 1e-6))
         for k in range(1, n):
             x = -span + 2 * span * k / n
-            p.append(wblk(side, half, x - 0.05, x + 0.05, 0.0, 0.035, z0, z1, WOOD_DARK, skip=('-z', '+z')))
+            # 16 cm: a batten of 10 cm is under two texels of a hero's atlas, and the bake's
+            # fill gave some the colour of the island beside it (the mill's took the straw's).
+            p.append(wblk(side, half, x - 0.08, x + 0.08, 0.0, 0.04, z0, z1, WOOD_DARK, skip=('-z', '+z')))
     return p
 
 

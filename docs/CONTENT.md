@@ -2129,15 +2129,17 @@ half and placed at 2. No code changed.
 | `cottage` | houses 1 to 8 (10 by 7 m) | plaster on field stone, red tiles, shutters | 1,206, 512 | 144,417 / 129,663 |
 | `cottage_b` | the same, beside a `cottage` | field stone, a jettied timber frame, darker tiles | 1,742, 512 | 145,657 / 130,127 |
 | `farmhouse` | the farms' houses (12 by 7 m) | field stone, a jettied timber frame, red tiles, two chimneys | 2,342, 512 | 157,251 / 141,618 |
-| `byre` | the farms' byres (10 by 6 m) | field stone under thatch, a stable door (at its own size) | 954, 256 | 52,432 / 50,657 |
-| `barn` | the farms' barns (18 by 9 m) | dark boards and battens on field stone under thatch, great doors | 1,906, 512 | 139,630 / 121,412 |
+| `byre` | the farms' byres (10 by 6 m) | field stone under thatch, a stable door (at its own size) | 954, 256 | 52,437 / 51,068 |
+| `barn` | the farms' barns (18 by 9 m) | dark boards and battens on field stone under thatch, great doors | 1,906, 512 | 140,182 / 122,653 |
 
-Measured (`gm-tools art build`): desktop 4,635,687 → 5,275,074 bytes (+639,387), phone 81 → 86
-models, 3,735,994 → 4,309,471 (+573,477); the pack is 106 models of 128. No map or land wears
+Measured (`gm-tools art build`): desktop 4,635,687 → 5,275,631 bytes (+639,944), phone 81 → 86
+models, 3,735,994 → 4,311,123 (+575,129); the pack is 106 models of 128. No map or land wears
 them yet, so no first session's share moves. Looked at in the real client on the valley's
 generated land, the boxes painted unseen and the models placed by the table (the package's
 pictures): a farmstead reads as one from 140 m, two cottages side by side are not copies, and a
-front at 5 m has its door, shutters, sills and stone course. Rejected: the kit's wall, window
+front at 5 m has its door, shutters, sills and stone course. A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave some
+the colour of the island beside them (the mill's battens took the straw's), so they are 16 and
+8 cm. Rejected: the kit's wall, window
 and roof pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack
 outside a gable (a body would walk into it: only the box is solid); thatch from the straw's
 picture alone (it read as golden boards).
