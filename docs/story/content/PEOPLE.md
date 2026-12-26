@@ -505,7 +505,7 @@ The other four of the seven are hired at the Tavern, for a day at a time (REALM.
 - **Where.** A lean-to outside Klesari's fence, by agreement. He sharpens the cutters' tools.
 - **Gives.** The Ridge Camp as it is laid out, and the name of the cyclops. A refusal to fight his own.
 - **Secret.** He was a wolf-keeper. He turned the Shepherd's stolen wolves loose, and that is why he could not stay.
-- **Says.** "I left. That is all. I did not come over to you. I only left." · "Do not ask me to fight them. Ask me where the drummer stands."
+- **Says.** "I left. That is all. I did not come over to you. I only left." · "Do not ask me to fight them. Ask me where the drummer stands." · "We kept wolves and sheep. Then men in white put us in chains. To us, you all wear white."
 
 ### Tvrdan · the Mountain King
 - **Where.** The hall behind the Dwarf Door. He holds Klukas's stone as a pledge.

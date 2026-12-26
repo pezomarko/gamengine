@@ -16,7 +16,8 @@ are used as the land's own fantasy, not as what anyone in 1097 is recorded to ha
 2026-12-26, Josip's seventh instruction (`ENEMY.md`): the Pit is the army of the fallen
 angels (section 6), the pope's host is new (after section 16), the people's healers are
 Glagolites (section 2), and nobody is called a Slav. His notes of 2026-12-25 after it: the
-Templars' bound dragons (section 7) and orc slaves (the pope's host).
+Templars' bound dragons (section 7) and orc slaves (the pope's host), and the orcs as a
+peaceful race enraged by the chain (section 4).
 
 **Read `FLOOD.md` first.** God, the Creator, made everything that is (Josip, 2026-12-24):
 every host of this chapter, from the Horde to the dragons, the elder peoples and the Pit.
@@ -97,6 +98,12 @@ them as giants: their word for a giant is the Avars' name. Here they are that: a
 horde of orcs and goblins under ogre lords, beaten by the Seven, broken by the Franks,
 never ended. **Want:** the land back. **Where:** the high ground of the north and a ruined
 ring-fort; raiding parties everywhere.
+
+**The orcs** (Josip, 2026-12-25; `ENEMY.md`). Orcs are a peaceful race, usually: herders
+and wolf-keepers, whom the khagans drove to war. The Templars took a great many of them as
+slaves. The orcs who were freed are enraged against every human, not only Templars, and
+the Horde's old lords have an army ready-made in them. What the lords want is the land.
+What the orcs want is never to see a human face again.
 
 | Rank | Archetype | Here |
 |---|---|---|
