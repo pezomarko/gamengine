@@ -2653,7 +2653,9 @@ key that no land's palette (`assets/land/*/palette.csv`) has, a key named twice,
 both a tile and a colour or neither, a repeat or a macro outside 0.25 to 256 m, a tint or a
 macro's power outside 0 to 4, a softness outside 0.01 to 1, a flat colour with a repeat, tint,
 macro or turn, a rule that names no ground row, or whose numbers make no slope, height or
-noise. The native client takes the table in when it is built: its build script reads it with
+noise, and a land whose palette (or the lands' together, as the first build is one land)
+would wear more tiles than its array holds (32: the review's RV4, 2026-12-26; the country
+wears 25 today). The native client takes the table in when it is built: its build script reads it with
 gm-content and writes it encoded (bitcode), and the client decodes those bytes, so it links no
 TOML reader (2026-12-26: with the reader linked the client grew by 248,160 bytes more).
 

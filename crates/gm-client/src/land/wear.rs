@@ -16,8 +16,9 @@ use crate::world::Surface;
 /// it and links no TOML reader.
 const TABLE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wear.bin"));
 
-/// The most layers the land's array has (`[art] max_zone_textures`, a map's own).
-pub const MAX_LAYERS: usize = 32;
+/// The most layers the land's array has (`[art] max_zone_textures`, a map's own; `gm-tools
+/// content check` holds every land's table to it).
+pub const MAX_LAYERS: usize = gm_content::wear::MAX_TILES;
 /// Where the ground's tiles begin to fade into its flat colours, and where they are gone,
 /// units: 256 and 512 m.
 pub const TILES_FROM: f32 = 8192.0;

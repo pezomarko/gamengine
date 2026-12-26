@@ -35,6 +35,9 @@ pub const TINT: (f32, f32) = (0.0, 4.0);
 pub const MACRO_K: (f32, f32) = (0.0, 4.0);
 /// How soft a kind's edge against another may be.
 pub const SOFT: (f32, f32) = (0.01, 1.0);
+/// The most tiles one land wears: its texture array's layers (`budgets.toml` `[art]
+/// max_zone_textures`, a map's own).
+pub const MAX_TILES: usize = 32;
 /// The world's units in a metre (docs/VOCABULARY.md).
 pub const UNITS_PER_METRE: f32 = 32.0;
 
@@ -349,6 +352,34 @@ impl Table {
         out.sort_unstable();
         out.dedup();
         out
+    }
+
+    /// The tiles a land whose palette holds `keys` wears by this table: its ground rows'
+    /// own, their steep wears' and what they wear under the rule; its solids' walls and
+    /// roofs; the rule's high ground, rock and snow.
+    pub fn tiles_for(&self, keys: &[&str]) -> std::collections::BTreeSet<&str> {
+        let grounds = self
+            .ground
+            .iter()
+            .filter(|g| keys.contains(&g.kind.as_str()))
+            .flat_map(|g| {
+                let under = g.under.as_deref().and_then(|u| self.ground(u));
+                std::iter::once(&g.wear).chain(&g.steep).chain(under)
+            });
+        let solids = self
+            .solids
+            .iter()
+            .filter(|s| keys.contains(&s.colour.as_str()))
+            .flat_map(|s| [&s.walls, &s.roof]);
+        let rules = [&self.rule.high, &self.rule.rock, &self.rule.snow]
+            .into_iter()
+            .flatten()
+            .filter_map(|k| self.ground(k));
+        grounds
+            .chain(solids)
+            .chain(rules)
+            .filter_map(|w| w.tile.as_deref())
+            .collect()
     }
 
     /// What is wrong with the table: a sentence a problem, none when nothing is. `tile`
@@ -672,6 +703,20 @@ mod tests {
         assert_eq!(bad.len(), 18, "{bad:#?}");
         // An unknown field is refused as TOML.
         assert!(Table::parse("[[ground]]\nkind = \"a\"\nshade = 1\n").is_err());
+    }
+
+    #[test]
+    fn a_lands_tiles_are_its_rows_and_its_rules_and_fit_its_array() {
+        let table = Table::parse(COMMITTED).unwrap();
+        let paints = paints();
+        let all: Vec<&str> = paints.iter().map(String::as_str).collect();
+        let tiles = table.tiles_for(&all);
+        assert!(tiles.len() <= MAX_TILES, "{} tiles: {tiles:?}", tiles.len());
+        // The rule's rock and snow are worn whatever the palette; a paint's own rows only
+        // where the palette has it.
+        let bare = table.tiles_for(&[]);
+        assert!(bare.contains("rock") && bare.contains("snow") && bare.contains("meadow"));
+        assert!(!bare.contains("heather") && table.tiles_for(&["bo_moor"]).contains("heather"));
     }
 
     #[test]
