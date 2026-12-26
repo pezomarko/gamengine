@@ -393,10 +393,11 @@ fn tuned_content(cfg: &ZoneConfig, rate: TickRate) -> (Tuning, Arc<ContentPack>)
     (tuning, pack)
 }
 
-/// Minds (COMPANIONS.md): the nav grid, the creatures on their posts, the squads.
+/// Minds (COMPANIONS.md): the nav grid, the creatures on their posts, the squads. On land
+/// the grid is the land's tiles, each post's held from the start (docs/WORLD.md 7).
 fn minds(
     cfg: &ZoneConfig,
-    world: &ZoneWorld,
+    world: &Arc<ZoneWorld>,
     fixed: &fixtures::Fixed,
     zone: &mut Zone,
 ) -> Director {
@@ -425,6 +426,36 @@ fn minds(
         base: world.collision(),
         solids: &open,
     };
+    if let Some(land) = world.land() {
+        let w = Arc::clone(world);
+        let ground =
+            move |x: f32, y: f32| w.land().and_then(|l| l.ground_at(x, y)).map(|g| g.height);
+        let mut grid = gm_ai::LandGrid::new(land.ground().side(), seeds, Box::new(ground))
+            .expect("a land's tiles are a grid's");
+        if !world.road_kinds.is_empty() {
+            let (w, kinds) = (Arc::clone(world), world.road_kinds.clone());
+            grid = grid.with_roads(Box::new(move |x: f32, y: f32| {
+                w.land()
+                    .and_then(|l| l.ground_at(x, y))
+                    .and_then(|g| g.kind)
+                    .is_some_and(|k| kinds.contains(&k))
+            }));
+        }
+        let mut director = Director::on_land(zone, &ways, &world.name, grid, &posts, cfg.seed);
+        if minded {
+            let grid = director.land().expect("on land");
+            let (held, bytes) = grid.held();
+            info!(
+                tiles_held = held,
+                tiles_mb = format_args!("{:.1}", bytes as f64 / 1048576.0),
+                tiles_ms = format_args!("{:.0}", grid.stats.posts_ms),
+                creatures = director.minds(),
+                "minds ready on land"
+            );
+        }
+        director.events.clear();
+        return director;
+    }
     let mut director = Director::new(
         zone,
         &ways,

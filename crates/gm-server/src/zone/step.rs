@@ -460,6 +460,18 @@ impl Run {
         );
         self.phases.fill(&mut self.report);
         self.report.minds = self.director.minds();
+        if let Some(grid) = self.director.land() {
+            let (held, bytes) = grid.held();
+            let stats = grid.tiles().stats();
+            self.report.tiles_held = held;
+            self.report.tiles_bytes = bytes;
+            self.report.tiles_peak_bytes = stats.peak_bytes;
+            self.report.tiles_built = stats.built;
+            self.report.tiles_unheld = grid.stats.unheld;
+            self.report.tiles_renew_max_ms = grid.stats.renew_max_ms;
+            self.report.mind_searches = grid.stats.searches;
+            self.report.mind_searches_gave_up = grid.stats.gave_up;
+        }
         let (probed, hidden) = std::mem::take(&mut self.probed);
         self.report.sky_probed = probed;
         self.report.sky_hidden_share = hidden as f64 / probed.max(1) as f64;
@@ -492,6 +504,13 @@ impl Run {
             send_us = format_args!("{:.0}", self.report.send_us_mean),
             minds = self.report.minds,
             minds_us = format_args!("{:.0}", self.report.minds_us_mean),
+            tiles_held = self.report.tiles_held,
+            tiles_mb = format_args!("{:.1}", self.report.tiles_bytes as f64 / 1048576.0),
+            tiles_built = self.report.tiles_built,
+            tiles_unheld = self.report.tiles_unheld,
+            tiles_renew_ms = format_args!("{:.0}", self.report.tiles_renew_max_ms),
+            searches = self.report.mind_searches,
+            gave_up = self.report.mind_searches_gave_up,
             record_us = format_args!("{:.0}", self.report.record_us_mean),
             sight_us = format_args!("{:.0}", self.report.sight_us_mean),
             replay_ring_bytes = self.report.replay_ring_bytes,

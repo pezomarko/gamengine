@@ -859,6 +859,20 @@ pub struct ZoneReport {
     /// per tick over the window (COMPANIONS.md 14).
     pub minds: usize,
     pub minds_us_mean: f64,
+    /// On land (docs/WORLD.md 7, "Minds on land"): the tiles the minds' grid holds now and
+    /// their bytes, the most bytes it held at once, the tiles built since the start, the
+    /// tiles a mind's search asked for that nobody held yet (read as without a floor), and
+    /// the longest renewal of the holds, milliseconds.
+    pub tiles_held: usize,
+    pub tiles_bytes: usize,
+    pub tiles_peak_bytes: usize,
+    pub tiles_built: usize,
+    pub tiles_unheld: usize,
+    pub tiles_renew_max_ms: f64,
+    /// On land, the minds' searches since the start, and those that gave up at their cap
+    /// (`gm_ai::director::MIND_EXPANSIONS`).
+    pub mind_searches: u64,
+    pub mind_searches_gave_up: u64,
     /// Encounters, totals since start.
     pub encounters_engaged: u64,
     pub encounters_reset: u64,

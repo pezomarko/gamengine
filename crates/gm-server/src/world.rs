@@ -61,6 +61,9 @@ pub struct ZoneWorld {
     /// The `gm_spawn`s keyed `first` (START.md 4): where a character that has never
     /// landed a blow arrives when it has no place of its own here.
     pub first_spawns: Vec<Spawn>,
+    /// On land, the ground's kinds (its palette's indices) that are a road's
+    /// (`gm_nav::tiles::ROAD_KINDS`): its minds' ways pay less along them (docs/WORLD.md 7).
+    pub road_kinds: Vec<u8>,
     /// On land: where a body gets up (docs/WORLD.md 5, [`rest_places_in`]); none on a map,
     /// whose bodies get up at a free spawn of their team.
     pub rest_places: Vec<RestPlace>,
@@ -297,7 +300,13 @@ impl ZoneWorld {
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "land".into());
-        Ok((ZoneWorld::from_land(world, &name, land.hash), secs))
+        let mut zone = ZoneWorld::from_land(world, &name, land.hash);
+        zone.road_kinds = (0..)
+            .zip(&land.manifest.palette)
+            .filter(|(_, p)| gm_ai::nav::tiles::ROAD_KINDS.contains(&p.key.as_str()))
+            .map(|(k, _)| k)
+            .collect();
+        Ok((zone, secs))
     }
 
     pub fn from_land(land: LandWorld, name: &str, hash: u64) -> ZoneWorld {
@@ -344,6 +353,7 @@ impl ZoneWorld {
             creature_posts: gm_bsp::creature_posts_in(places),
             forges: gm_bsp::forge_posts_in(places),
             shrines: gm_bsp::points_in(places, "gm_shrine"),
+            road_kinds: Vec::new(),
             geometry,
             name: name.to_string(),
             hash,
@@ -407,6 +417,55 @@ impl ZoneWorld {
         spawns
             .get((n / places.len()) % spawns.len().max(1))
             .copied()
+    }
+
+    /// Creature posts for development on a land (docs/WORLD.md 7, "Minds on land"): the
+    /// `gm_creature` entities of an entities file (a map's entity text), stood beside the
+    /// land's own posts; how many. Each stands on the land's ground under its `x` and `y` (40
+    /// units over it: its `z` is not read), and one whose body would stand in something is
+    /// refused. A land's shipped posts are its places; a file with any other entity is
+    /// refused, so that nothing else of a land is changed this way.
+    pub fn add_posts(&mut self, path: &Path) -> anyhow::Result<usize> {
+        let Some(land) = self.land() else {
+            anyhow::bail!("development posts are a land's");
+        };
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| anyhow::anyhow!("reading {}: {e}", path.display()))?;
+        let entities = gm_bsp::entity::parse_entities(&text)
+            .map_err(|e| anyhow::anyhow!("parsing {}: {e}", path.display()))?;
+        if let Some(other) = entities.iter().find(|e| e.classname() != "gm_creature") {
+            anyhow::bail!(
+                "{}: a development posts file holds only `gm_creature` entities, not `{}`",
+                path.display(),
+                other.classname()
+            );
+        }
+        let mut posts = gm_bsp::creature_posts_in(&entities);
+        if posts.len() != entities.len() {
+            anyhow::bail!(
+                "{}: {} of its {} posts name no creature or no origin",
+                path.display(),
+                entities.len() - posts.len(),
+                entities.len()
+            );
+        }
+        for p in &mut posts {
+            let Some(ground) = land.ground_at(p.origin.x, p.origin.y) else {
+                anyhow::bail!("{}: a post off the land at {}", path.display(), p.origin);
+            };
+            p.origin.z = ground.height + 40.0;
+            if land.point_contents(Hull::Player, p.origin) != Contents::Empty {
+                anyhow::bail!(
+                    "{}: the post of {} at {} stands in something",
+                    path.display(),
+                    p.creature,
+                    p.origin
+                );
+            }
+        }
+        let n = posts.len();
+        self.creature_posts.extend(posts);
+        Ok(n)
     }
 
     /// The map of a zone that is known to run on one (tests, tools). Panics otherwise.
