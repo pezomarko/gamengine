@@ -803,10 +803,11 @@ the stage's key. `J` again, Escape and *Close* put it away. Every other window g
 it, the HUD's plates and the chat log are not drawn under it, and the world goes on.
 
 **The way.** A medallion a stage (`journey.stage.<key>`), in the pack's order, from their
-number alone: `path.rs` has no position of any stage and the data has none. In a frame of 800
-by 440 dots or more the stages fall from the top left to the bottom right, more gently over
-the description's corner; in a smaller one (1280×720, a phone) they stand in two rows, the
-second walked back. In it the face of whoever is met there (the bundle's portrait of the
+number alone: `path.rs` has no position of any stage and the data has none. In a frame of 840
+by 470 dots or more the stages fall from the top left to the bottom right, more gently over
+the description's corner; in a smaller one (1280×720, 1600×900, a phone) they stand in two
+rows, the second walked back: on a shorter or narrower descent the box of the picked one
+lies on the words of its neighbours. In it the face of whoever is met there (the bundle's portrait of the
 creature: `medal::MET`, a picture's choice and nothing more; a stage without one shows the
 ability its pass opens, else the glyph of its kind); round it a ring: green and ticked when
 done, red in a gold halo where the character stands, dark with a padlock over a dimmed face

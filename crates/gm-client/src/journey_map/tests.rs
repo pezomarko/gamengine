@@ -9,8 +9,21 @@ use gm_net::control::Journey;
 
 /// The frames the map is held to: every screen's.
 fn sizes() -> impl Iterator<Item = (f32, f32)> {
-    SIZES.into_iter()
+    SIZES.into_iter().chain(MORE)
 }
+
+const MORE: [(f32, f32); 10] = [
+    (960.0, 540.0),
+    (1600.0, 880.0),
+    (1600.0, 900.0),
+    (1600.0, 1000.0),
+    (1600.0, 1200.0),
+    (1680.0, 940.0),
+    (1680.0, 1050.0),
+    (1706.0, 1000.0),
+    (1920.0, 900.0),
+    (1920.0, 940.0),
+];
 
 /// The bundle's manifest, for the faces.
 fn manifest() -> Manifest {
@@ -198,6 +211,57 @@ fn the_map_is_whole_at_every_size() {
             }
         }
     }
+}
+
+const LONGEST_NAME: &str = "hammer_sweep";
+
+#[test]
+fn the_picked_one_s_box_covers_no_other_stage_s_words() {
+    for size in sizes() {
+        for passed in 0..=7 {
+            for pick in 0..7 {
+                let mut b = Bench::new("soldier", passed);
+                b.size = size;
+                b.map.picked = Some(pick);
+                for def in &mut b.scene.pack.abilities {
+                    def.key = LONGEST_NAME.into();
+                }
+                let mut canvas = canvas(size);
+                b.frame_on(&mut canvas, &UiInput::default(), false);
+                let covered = covered(&b, &canvas, pick);
+                assert!(
+                    covered.is_empty(),
+                    "{passed} passed, {pick} picked at {size:?}: the box lies on {covered:?}"
+                );
+            }
+        }
+    }
+}
+
+fn covered(b: &Bench, canvas: &Recorder, pick: usize) -> Vec<String> {
+    let id = stage_id(&b.scene.pack.stages[pick]);
+    let place = b.st.find_id(id.as_str()).expect("the place").rect;
+    let mine = |r: Rect| (r.centre().0 - place.centre().0).abs() <= 2.0;
+    let boxes: Vec<Rect> = canvas
+        .rects
+        .iter()
+        .filter(|(r, color)| *color == palette::PAPER_SHADE && mine(*r))
+        .filter(|(r, _)| r.y >= place.y && r.y + r.h <= place.y + place.h)
+        .map(|(r, _)| *r)
+        .collect();
+    assert!(!boxes.is_empty(), "no box round {pick}");
+    let tags = [W::UiTravelHere, W::UiTravelNext].map(w);
+    b.st.seen
+        .iter()
+        .filter(|s| s.kind == SeenKind::Label && s.id.is_none() && !mine(s.rect))
+        .filter(|s| !tags.contains(&s.text.as_str()))
+        .filter(|s| {
+            boxes
+                .iter()
+                .any(|r| r.meet(s.rect).is_some_and(|m| m.w > 1.0 && m.h > 1.0))
+        })
+        .map(|s| s.text.clone())
+        .collect()
 }
 
 /// No two texts of the frame lie on each other, and all of them are on the card.
