@@ -4060,8 +4060,11 @@ impl App {
         let flames = flames.iter().map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
         let beds: Vec<(Vec3, f32, f32, f32)> = forges.chain(camps).chain(flames).collect();
         for (n, (bed, yaw, spread, tall)) in beds.into_iter().enumerate() {
-            // A fire smaller than a campfire has smaller glints and embers that rise less.
-            let small = (spread / 3.0).clamp(0.35, 1.0);
+            // A fire smaller than a campfire has smaller glints and embers that rise less,
+            // by its size all the way down: a candle's flame (0.5) is a sixth of a
+            // campfire's (until 2026-12-26 nothing went under a third, and a candle's flame
+            // and its embers stood bigger than the candle, G4's report).
+            let small = (spread / 3.0).clamp(0.05, 1.0);
             let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
             let across = Vec3::new(-yaw.sin(), yaw.cos(), 0.0);
             if (bed - eye).length() > 1600.0 {
@@ -4082,8 +4085,9 @@ impl App {
                     [1.0, 0.55 + 0.25 * flicker, 0.12, 0.55 * flicker],
                 );
             }
-            // Embers: each on its own loop up out of the mouth, drifting as it rises.
-            for k in 0..6 {
+            // Embers: each on its own loop up out of the mouth, drifting as it rises; a
+            // flame smaller than a torch's throws none.
+            for k in 0..if small < 0.3 { 0 } else { 6 } {
                 let kf = k as f32;
                 let phase = (t * 0.55 + kf * 0.17 + seed * 0.1).fract();
                 let rise = 70.0 * phase * small;

@@ -1825,6 +1825,20 @@ scripts/dev/land-stack.sh stop
 A client on it is the client's package ("the client online on land"): the zone's `Welcome`
 names the land by its directory's name (`pair`) and carries its hash.
 
+**The journey on land (2026-12-26, WORLD.md 16).** `start --journey` plays the first build as
+the journey's Town, beside today's: the zone's id and its map's name are `town` (the land is
+served from `target/land/town`, a link to `target/land/first`, built when missing), and the
+Dungeon and the Arena stand beside it as map zones with play.sh's doors. A new character
+arrives at the Gateway; `--people N` (any N > 0) stands play.sh's five sellers on the Green's
+stall grid. A client of the checkout finds the land under its default `--lands-dir`.
+
+```sh
+scripts/dev/land-stack.sh start --slot 22 --journey --fresh   # about 6 s with the sellers
+scripts/dev/land-stack.sh bot --slot 22 -- --user nova@bots.test --register --character Nova \
+  --body soldier --zone "" --behaviour wander --secs 6        # arrives at the Gateway
+scripts/dev/land-stack.sh stop --slot 22
+```
+
 `scripts/check-land-stack.sh` is the check of a return: the stack fresh in a directory of the
 run's own (`PORT`, 26440 by default, and the nineteen after it), a bot that logs in as a player
 does, arrives at the West Pass, walks the first 200 m of the designer's walk and leaves, then

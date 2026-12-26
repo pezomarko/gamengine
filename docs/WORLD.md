@@ -938,6 +938,14 @@ zone on land, `position` and `yaw` are in the land's one frame), when a body can
 that place, by the rule above. A newcomer's first arrival is at the land's `first` spawns (the
 pair has none: there the places of `--arrive-at`, else the first spawn). On a map nothing
 changes: a saved position is resumed when it is open space, whoever stands there.
+A character that leaves while down is saved at the rest spot it would have got up at (the one
+nearest to where it fell when it fell), not where it fell (2026-12-26, review RV2, F5): it came
+back standing where it fell, with full pools.
+When the place is open ground and only a body is in the way, it stands beside it, at a free
+spot round it as arrivals are spread (below), facing as it faced, and goes to the rest place only
+when none is free within 640 units (2026-12-26, the architect's, review RV2, F6). Rejected: the
+rest place for a place another body stands on (until then the rule: the player lost the place,
+and after a zone's crash two saves up to 30 s old can overlap).
 
 **Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
 of its own is put at the first free spot near each spawn of its place in turn (gm-core's
@@ -1203,6 +1211,11 @@ bit.
   proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
   again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
   pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
+  flooded at the start, every door open and what is solid of a fixture whatever its state
+  (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
+  them against the doors as they stood, and a tile flooded while a door was shut had no way
+  through it until it was dropped. Latent: no land has a fixture yet.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
@@ -1221,6 +1234,10 @@ bit.
   there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
   found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
   tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+- **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
+  review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
+  the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped
+  lands' tiles are 8,192 units.
 - **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
   renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
   all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).
@@ -1267,7 +1284,9 @@ venomers chase to 385 of their tether of 384; the sentinel (722) and the cutthro
 kits have Dash). 2026-12-26, on main's fights (merged): the east cutthroat dashed twice a second
 apart and slid to 416 units of its leash of 400 before it walked back (the sentinel 740), so the
 test allows a dash's slide, 64 units, past the leash. Rejected: stopping a dash at the leash,
-a change to the fighter that maps share. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
+a change to the fighter that maps share. Since 2026-12-26 (review RV2) the test asserts what the
+land needs, that the sentinel and the cutthroats stay on the ground their posts hold (the leash
+and the chase's margin, 256 units); how far a dash slides is the maps' fighter's. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
 its mark; the same shot across a hill 300 units high, the two at its feet, ends in the hill, as
 the line of sight does: a mind's sight and a bolt ask the land's collider as a map's ask the
 map's.
@@ -2018,6 +2037,13 @@ and the world is made of the rest; a neighbour that cannot be read is as the lan
 to a tile meshed beside it (one damaged tile stopped every world from being made, with a
 warning every frame, and kept its eight neighbours from being meshed).
 
+**A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
+from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
+only its top showed, a blue notch (the Spring's 30 m fall, V35). Its foot now stands out
+from the edge as far as a straight sheet down to the lower water must to clear the ground
+under it, a quarter, a half and three quarters down (the nearest of none, half and all the
+way to where that water was found, and 64 and 128 units past it); a weir's stays upright.
+
 **Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
 that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
 instances of the land: the client grows them from the kind of ground under each cell of
@@ -2039,6 +2065,36 @@ land's instances of those models undrawn. Measured once, V06 on the integrated G
 12.19 ms (p99 16.05) with 440 things drawn of 5,354 held, at the designer's density.
 Rejected: a denser stored rule or a wider index (the decision); growing on the GPU (a pass
 of its own for 0.3 ms).
+
+**The switch turned (2026-12-26, package G9).** No land's rule strews the five models now:
+the valley's `cover_meadows`, `cover_woods` and `cover_verges` left `dressing-rules.toml`
+(the pair's and the six zones' rules never strewed them; the banks' reeds stay a rule, for
+they need the water's edge the generator knows), and `on` is true. The valley's instances
+went from 62,016 to 37,714 in the country's build (24,302 of the zone's 65,536 given back),
+the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, the country
+10,090,054 to 9,781,929); the first build's, the lake's and the country's pins were taken
+again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
+cover's reach (the same models twice on a meadow, and the cap kept full).
+
+**The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
+palettes has a row or is named bare in the table's last comment (the night's review: the
+moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its
+neighbours' cover 1.5 m off). The moor grows dry tall grass and tufts in its heather (0.15 a
+square metre), the marsh rushes (the tall grass, 0.3), the reed beds tall grass (0.4), the
+dry beck pebbles; the yards, the sand, the fields, the peat, the hearths, the ways and the
+banks stay bare (a path and a yard stay bare: G5's sprinkle on the yards went). The meadow
+takes 0.45, a tenth of it tall grass and smaller flowers (0.6 to 1.0); a wood's floor 0.15
+of tufts, pebbles and smaller mushrooms, not a meadow's. `feet` equals `at_30` in every row
+(the review: a thing appears whole the frame the density at its distance passes its share):
+nothing comes or goes within 30 m as the eye moves, where the old meadow changed 7.6 things
+a metre within 20 m (76 a second at a run); what changes is past 30 m. Measured once at the
+meadow by the stream (90,400, 76,800 units, yaw 10), release builds, 600 frames turning, the
+GTX 1070 Ti, load 5 to 9: 2.43 ms a frame without the cover, 2.49 with the old table (621
+things drawn), 2.53 with this one (1,319 drawn of 6,432 held): +0.10 ms. On the software
+adapter (llvmpipe, 120 frames): 12.1, 22.8 and 27.9 ms. Rejected: the meadow at 0.7 (fuller
+at 30 m, about +0.2 ms by its count, but `bo_grass` is also the Green and the City's Green,
+where it stood as a wall of hay; a kind of their own would let the meadows take it); the
+`reeds` model in the table (the client would hide the banks' reeds the land strews).
 
 ## 9. Budgets (to be proposed with their measurements)
 
@@ -3201,8 +3257,8 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `walk-loop-valley.csv` | the loop through the valley, for the walk | `1462d724…ef66e220` |
 | `views.csv` | 37 standard views | `5df177f0…c4fcaa4e` |
 | `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
-| `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26) | `dbe224b3…64e4959f` |
-| `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26) | `38ef4418…f1a49fbc` |
+| `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26; the three rules of ground cover gone that night, G9) | `38dadb93…abb90cec` |
+| `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26; G9 as above) | `b52db22a…4ccbcaa7` |
 | `buildings.csv` | the houses' table: each building's model over its boxes, 30 rows (2026-12-26; the guest hall, the infirmary, the monastery's barn, the quarry's shelter, the footbridge and the bell tower added that evening: left out, and said, until their models are in the pack; the column `reach_m`, added here, empty but for the bell tower's 1,200) | `e3aa87e7…4267e13e` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
@@ -3414,7 +3470,10 @@ frames of the headless bench turning 20 degrees a second, the client not honouri
 load 12 to 18): 12.1 and 12.4 ms at the median before the strewn things, 17.6 and 17.6 ms
 after, turn about; 9.1 million triangles a frame before, 14.9 million after. Rejected: the
 rules' 3 m about the sills (half the banks' reeds go); the rocks kept as the designer had them
-and the cover over them dropped by the check alone (the land would fail it).
+and the cover over them dropped by the check alone (the land would fail it). Since 2026-12-26
+(package G9) the meadows', the woods' and the verges' ground cover is no rule here (section 8,
+"Ground cover grown round the eye": the client grows it); the rules left draw 4,265 things
+with the designer's trees, the table's 4,267 less the two rocks above.
 
 **The buildings (2026-12-26, package K4; the houses' table, the orchestrator's decision of that
 day).** `buildings.csv` row for row, its columns `dressing.csv`'s but for `hides`: each
@@ -3557,6 +3616,24 @@ solids; the 38 solids and 14 props the dressing replaces; the goal beyond the Na
 reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
 check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
 nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).
+
+**The journey on land** (2026-12-26, package K9; study W6 1, 5, 7 and 8, its nine decisions
+taken as it recommends). The newcomer's first half hour played in the valley, beside today's
+Town, which keeps working on `main` untouched until the switch-over: the switch is which stack is
+started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the words).
+- **The stack** (`scripts/dev/land-stack.sh start --journey`, BUILDING.md). The first build is
+  served under the zone id the journey names, `town`, and under the map name `town`: a trial's
+  `map` is read against the zone's map name (the hub's `zones.rs`, the zone's own), and a land's
+  map name is its directory's, so the stack serves `target/land/town`, a link to the first
+  build. W6's D8 (keep the id `town`) taken for the map name too; rejected: a flag for a land's
+  map name (a second name for one directory, and the client finds a land by the name its zone
+  gives), and the trials' `map` changed (rows the Town plays by). The Dungeon and the Arena stand
+  beside it as map zones, started with play.sh's doors. A new character arrives at the
+  Gateway's eight `first` spawns; the valley's people are its places (22 creatures stand: the
+  masters, the dummies, the smith, the two camps; the Captain waits for his row); play.sh's
+  five sellers are stood on the Green's stall grid and keep their stalls there. On land a
+  keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
+  Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

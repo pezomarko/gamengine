@@ -422,16 +422,17 @@ impl BotRun {
             other => anyhow::bail!("unexpected handshake message {other:?}"),
         };
         let world: World = load_map(&map_name)?.into();
-        // On land a bot walks, wanders or fights where it stands: what thinks with a map's
-        // posts, market and journey needs a map (docs/WORLD.md 7: minds on land are
-        // navigation's).
+        // On land a bot walks, wanders, keeps a stall or fights where it stands: what thinks
+        // with a map's posts and rooms needs a map (docs/WORLD.md 7: minds on land are
+        // navigation's). A keeper of a stall (`stall_tile`) walks to the land's market as
+        // on a map, and does not stroll (docs/WORLD.md 16, "The journey on land").
         let on_map = matches!(world, World::Map(_));
+        let keeps = cfg.stall_tile.is_some();
         if !on_map
-            && (cfg.stall_tile.is_some()
+            && ((cfg.behaviour == Behaviour::Stroll && !keeps)
                 || matches!(
                     cfg.behaviour,
-                    Behaviour::Stroll
-                        | Behaviour::Raid
+                    Behaviour::Raid
                         | Behaviour::Yard
                         | Behaviour::Journey
                         | Behaviour::Home
@@ -532,9 +533,7 @@ impl BotRun {
             }
             _ => None,
         };
-        let tiles: Vec<glam::Vec3> = map
-            .map(|m| m.stall_grids())
-            .unwrap_or_default()
+        let tiles: Vec<glam::Vec3> = market_of(&world)
             .iter()
             .flat_map(|g| {
                 (0..g.rows).flat_map(move |row| {
@@ -1522,6 +1521,37 @@ fn build_name(pack: &gm_core::build::ContentPack, b: &gm_core::build::Build) -> 
         .iter()
         .find(|nb| &nb.build == b)
         .map_or_else(|| "custom".to_string(), |nb| nb.name.clone())
+}
+
+/// The market a keeper of a stall walks to: every stall grid of a map; on land the one grid
+/// nearest to where newcomers arrive (its first `first` spawn, else its first spawn), so that
+/// a keeper of the first build keeps its stall on the valley's Green and not 3 km off in the
+/// City (docs/WORLD.md 16, "The journey on land").
+fn market_of(world: &World) -> Vec<gm_bsp::StallGrid> {
+    let land = match world {
+        World::Map(map) => return map.stall_grids(),
+        World::Land(land) => land,
+    };
+    let places = land.world.places();
+    let grids = gm_bsp::stall_grids_in(places);
+    let spawns = || {
+        places
+            .iter()
+            .filter(|e| matches!(e.classname(), "gm_spawn" | "info_player_start"))
+    };
+    let arrive = spawns()
+        .find(|e| e.f32("first").unwrap_or(0.0) != 0.0)
+        .or_else(|| spawns().next())
+        .and_then(|e| e.origin());
+    let Some(at) = arrive else {
+        return grids;
+    };
+    let far = |g: &gm_bsp::StallGrid| (g.origin - at).truncate().length();
+    grids
+        .into_iter()
+        .min_by(|a, b| far(a).total_cmp(&far(b)))
+        .into_iter()
+        .collect()
 }
 
 /// The first tile from `from` on (round the market) that no stall of `spots` stands on,

@@ -314,6 +314,15 @@ impl ZoneWorld {
         let started = Instant::now();
         let fail = |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
         let land = LandDir::open(dir).map_err(fail)?;
+        // The minds' grid takes the land's tiles for its own (WORLD.md 7): a side it cannot
+        // take is refused here, not a panic at the zone's start (review RV2, F8).
+        let side = land.manifest.side;
+        gm_ai::nav::tiles::Tiles::new(side).map_err(|e| {
+            anyhow::anyhow!(
+                "the land in {}: its tiles of {side} units are no navigation grid's. {e}",
+                dir.display()
+            )
+        })?;
         let world = land.world().map_err(fail)?;
         let secs = started.elapsed().as_secs_f64();
         let name = dir
@@ -497,6 +506,33 @@ impl ZoneWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A land whose tile side the minds' grid cannot take (gm-land takes any side to 65,536,
+    /// the grid multiples of 32 to 8,192) is refused with a sentence when it is loaded, not a
+    /// panic at the zone's start (review RV2, F8).
+    #[test]
+    fn a_land_whose_tiles_are_no_grid_s_is_refused_when_loaded() {
+        let dir = std::env::temp_dir().join(format!("gm-world-side-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tile = gm_land::Tile::flat([0, 0], 16384, 64, 0).unwrap();
+        gm_land::Source {
+            side: 16384,
+            spacing: 64,
+            tiles: vec![(tile, gm_land::file::TileData::default())],
+            ..gm_land::Source::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let refused = ZoneWorld::load_land(&dir).err().expect("refused");
+        let _ = std::fs::remove_dir_all(&dir);
+        let said = refused.to_string();
+        println!("{said}");
+        assert!(
+            said.contains("16384 units are no navigation grid's"),
+            "{said}"
+        );
+    }
 
     /// A weapon rack one sees lends, whether or not a `gm_rack` marks it; a smith's tools do
     /// not.
