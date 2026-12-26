@@ -30,6 +30,9 @@ pub(in crate::app) struct Watched {
     hint: Option<ui::Rect>,
     /// The camera he had as the scene was called: the lead's.
     lead_view: Option<(Vec3, f32, f32)>,
+    /// The black frame of the staging and the one of the end have been drawn.
+    cut_in: bool,
+    cut_out: bool,
 }
 
 impl Watched {
@@ -109,6 +112,8 @@ impl App {
             freed: false,
             hint: None,
             lead_view: None,
+            cut_in: false,
+            cut_out: false,
         });
     }
 
@@ -205,10 +210,23 @@ impl App {
             o.client.as_ref().is_some_and(|c| c.own_alive)
         });
         w.now = w.playing.picture(w.t);
-        if w.watching() && (w.playing.over(w.t) || !alive) {
+        // The two cuts are made in a whole dark however the frames fall: the first frame
+        // from the staging on (the cast on its marks, the scene's eye) and the first past
+        // the end (after it: the watcher's own eye) are black. (A row's dark is whole at
+        // those two moments alone, and a frame seldom falls on a moment.)
+        let over = w.playing.over(w.t);
+        if w.watching() && w.t >= 0.0 && !std::mem::replace(&mut w.cut_in, true) {
+            w.now.dark = 1.0;
+        }
+        let last = over && !std::mem::replace(&mut w.cut_out, true);
+        if w.watching() && last {
+            w.now.dark = 1.0;
+        } else if w.watching() && (over || !alive) {
             w.left = true;
             self.scene_eye_back(&w);
         }
+        let id = w.playing.start.id;
+        log::debug!("scene {id}: t {:.3}, dark {:.2}", w.t, w.now.dark);
         // (A lost word of its end: nobody is held by a scene longer than a row may last.)
         let lost = w.t > w.playing.row.lasts + 2.0;
         if !(w.left && (w.freed || lost)) {
