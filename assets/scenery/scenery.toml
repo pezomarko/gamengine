@@ -1838,3 +1838,32 @@ mins = [-48, -48, 0]
 maxs = [48, 48, 60]
 blocks = false
 boxes = []
+
+[street_arch]
+source = ["mv:T_Brick_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the arch over the heart's street (W10 5.3) over its boxes: two piers of 128 by 96 units either side of an opening of 256, and the beam over it; the origin the opening's middle, +X along the arch, the same from both sides; at scale 2 the floor is 32 units over the origin, the arch springs 112 over the floor and its crown is the beam's underside, 160, the coping 224; stored at half size, so placed at 2; collision is the land's boxes"
+hero = true
+triangles = 202
+texture = 512
+bytes = 122937
+etc_bytes = 112660
+cutout = false
+mins = [-132, -28, 0]
+maxs = [132, 28, 149]
+blocks = false
+boxes = []
+
+[porter_lodge]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_Plaster_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor", "mv:T_UnevenBrick_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the porter's lodge inside the monastery's wall west of the gate (W10 5.9) over its box of 256 by 160 units: pale plaster on field stone under slate, its door on +Y (the court) at the end nearer the gate; its floor 19 units over the origin, its eaves 96 and its ridge 176 over the floor; at its own size (placed at 1); collision is the land's box"
+triangles = 468
+texture = 256
+bytes = 43390
+etc_bytes = 41978
+cutout = false
+mins = [-140, -95, 0]
+maxs = [140, 95, 218]
+blocks = false
+boxes = []

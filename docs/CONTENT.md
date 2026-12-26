@@ -1794,7 +1794,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 113 since 14.6f);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2108,21 +2108,26 @@ The starting valley's buildings stood as the land's flat-coloured boxes (white w
 gable) beside its three textured pieces. Each is now a model of the pack standing **over its
 box**: the box stays the land's collider and casts the baked shadow, painted `unseen` (the
 land's palette key for colliders not drawn); the model is what is drawn. So a building's row
-has no boxes and `blocks = false`, and nothing about collision changed. The model's origin is
-the box's middle; +X is the box's `len` (the ridge), +Y the side its door is on; its foot is a
-plinth of field stone under its floor (`plinth`, 0.6 to 1.3 m, under the lowest ground of its
-footprint), so that it stands on a slope as the box does. Which box each model stands over,
-with its height, yaw (the box's, or that turned half round to put the door to the yard or the
-Green) and scale, is a table of the land's kept with its corrected tables outside the
-repository (the buildings), in the dressing's form; its `hides` names the box's solids.
+has no boxes and `blocks = false`, and nothing about collision changed. A house's origin is the
+box's middle; +X is the box's `len` (the ridge), +Y the side its door is on; its foot is a
+plinth of field stone under its floor (0.6 to 1.5 m, under the lowest ground of its footprint),
+so that it stands on a slope as the box does. The gate, the arch, the bridge and the Dungeon's
+front are one model over several boxes, their origin the opening's (the deck's) middle; a watch
+tower's top is its box's top, where the dressing's beacon stands. Which boxes each model stands
+over, with its height, yaw (the box's, or that turned half round to put the door to the yard,
+the Green or the court) and scale, is a table of the land's kept with its corrected tables
+outside the repository (the buildings), in the dressing's form; its `hides` names the boxes'
+solids (`part at x y`, a part's name may hold "; "), which stay solid: unlike the dressing's
+`replaces`, they are not dropped. The Dungeon's dark mouth is not hidden: the front's opening
+shows it.
 
-Made by recipe (`valley_houses`): walls, roofs, doors, windows and timbers as faces and
-blocks in the game's axes, textured from the village kit's whole sheets, which repeat across
-their edges (plaster, field stone, clay tiles at a fixed size a metre, so stones and tiles keep
-their size on an 18 m wall), and from bands of the trim sheets (boards, straw), the land's own
-tiles' sources. Thatch is two courses whose straw is shaded band by band down the slope (a
-course every 0.8 m read as boards). All but the byre are hero models over 8 m high, stored at
-half and placed at 2. No code changed.
+Made by recipe (`valley_houses`): walls, roofs, doors, windows and timbers as faces and blocks
+in the game's axes, textured from the village kit's whole sheets, which repeat across their
+edges (plaster, field stone, clay tiles at a fixed size a metre, so stones and tiles keep their
+size on an 18 m wall), and from bands of the trim sheets (boards, straw), the land's own tiles'
+sources. Thatch is two courses whose straw is shaded band by band down the slope (a course
+every 0.8 m read as boards). The models over 8 m high are stored at half and placed at 2; the
+byre, the lodge, the butt and the crates are at their own size. No code changed.
 
 | Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
 |---|---|---|---|---|
@@ -2138,19 +2143,22 @@ half and placed at 2. No code changed.
 | `mill_bridge` | the mill bridge's deck and parapets | dressed stone, the deck paved with field stone at the deck's walked top, coped parapets, a flat arch of 14 m with voussoirs springing at the water, abutments into the banks | 202, 512 | 123,554 / 117,660 |
 | `range_butt` | the Training Yard's butt | three courses of straw bales across its face (to the targets), earth and turf over and behind, posts at its ends (at its own size) | 396, 256 | 40,206 / 38,059 |
 | `crate_stack` | the crouch course's crates | four of the village kit's crates in a block whose top is the box's (a crouched jump lands on it; at its own size) | 920, 256 | 48,900 / 46,711 |
+| `street_arch` | the arch over the heart's street: its piers and beam | dressed stone, plinths, imposts, a segmental arch with pale voussoirs under the beam, a coping and a raised block; its origin the opening's middle | 202, 512 | 122,937 / 112,660 |
+| `porter_lodge` | the porter's lodge (8 by 5 m) | pale plaster on field stone under slate, its door to the court near the gate (at its own size) | 468, 256 | 43,390 / 41,978 |
 
-Measured (`gm-tools art build`): desktop 4,635,687 → 6,019,426 bytes (+1,383,739), phone 81 →
-93 models, 3,735,994 → 5,002,047 (+1,266,053); the pack is 113 models of 128. No map or land
-wears them yet, so no first session's share moves. Looked at in the real client on the valley's
-generated land, the boxes painted unseen and the models placed by the table (the package's
-pictures): a farmstead reads as one from 140 m, two cottages side by side are not copies, a
-front at 5 m has its door, shutters, sills and stone course, and the mill stands with the
-dressing's wheel against its east wall and its door to the yard; the gate reads as two towers
-and an arch from the abbey path (103 m), and the watch towers from their roads (158 and 196 m);
-the Dungeon's door from its view (7 m) has its arch over the dark mouth; the mill bridge is a
-bridge of stone from the road and from the bank (the bank hides most of its arch); the Training
-Yard's butt shows its straw to the archers. From 34 m under a tower the beacon's basket is
-behind the parapet; the flame stands over it.
+Measured (`gm-tools art build`): desktop 4,635,687 → 6,185,753 bytes (+1,550,066), phone 81 →
+95 models, 3,735,994 → 5,156,685 (+1,420,691); the pack is 115 models of 128 (14 of them this
+package's). No map or land wears them yet, so no first session's share moves. Looked at in the
+real client on the valley's generated land, the boxes painted unseen and the models placed by
+the table (the package's pictures): a farmstead reads as one from 140 m, two cottages side by
+side are not copies, a front at 5 m has its door, shutters, sills and stone course, and the
+mill stands with the dressing's wheel against its east wall and its door to the yard; the gate
+reads as two towers and an arch from the abbey path (103 m), and the watch towers from their
+roads (158 and 196 m); the Dungeon's door from its view (7 m) has its arch over the dark mouth;
+the mill bridge is a bridge of stone from the road and from the bank (the bank hides most of
+its arch); the Training Yard's butt shows its straw to the archers; from the arrival (V01) the
+heart reads as a village round its arch. From 34 m under a tower the beacon's basket is behind
+the parapet; the flame stands over it.
 
 A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave
 some the colour of the island beside them (the mill's battens took the straw's), so they are 16
@@ -2158,7 +2166,12 @@ and 8 cm. Bands round a tower's corners are on its Y faces only (blocks of two f
 overlapping at a corner left faces in one plane). Rejected: the kit's wall, window and roof
 pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack outside a
 gable (a body would walk into it: only the box is solid); thatch from the straw's picture alone
-(it read as golden boards).
+(it read as golden boards). Left as boxes, for want of slots (the package's 14): the guest
+hall, the infirmary and the monastery's barn (40 by 14 and 36 by 12 m, which a model would
+stand over only at a third of its size), the quarry's shelter, the footbridge, the east gate's
+and the Gateway's posts, and every wall. The table's rows are meant as places' props
+(`gm_prop`), drawn to a prop's reach (LOOK.md 16.3); as a land's instances, the trees' path, a
+building would end at seven of its heights, having no far crown.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

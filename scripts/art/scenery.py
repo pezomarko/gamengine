@@ -1917,6 +1917,49 @@ def crate_stack():
     return p
 
 
+def street_arch():
+    """The arch over the heart's street (W10 5.3), between the Yard and the Green: two piers 4
+    by 3 m to 7 m either side of an opening 8 m wide, a head over it from 5 m whose underside
+    is a segmental arch springing at 3.5 m with a ring of pale voussoirs, imposts, plinths,
+    a coping and a raised block over the middle. The same from both sides; the origin is the
+    opening's middle; +X along the arch."""
+    P = 1.0
+    sheet, kw = DRESSED, dict(tint=(1.02, 0.99, 0.95))
+    p = []
+    for e in (1, -1):
+        x0, x1 = sorted((e * 4.0, e * 8.0))
+        quads = [[(x0, -1.5, 0.0), (x1, -1.5, 0.0), (x1, -1.5, P + 7.0), (x0, -1.5, P + 7.0)],
+                 [(x0, 1.5, 0.0), (x1, 1.5, 0.0), (x1, 1.5, P + 7.0), (x0, 1.5, P + 7.0)],
+                 [(e * 8.0, -1.5, 0.0), (e * 8.0, 1.5, 0.0), (e * 8.0, 1.5, P + 7.0), (e * 8.0, -1.5, P + 7.0)],
+                 [(e * 4.0, -1.5, 0.0), (e * 4.0, 1.5, 0.0), (e * 4.0, 1.5, P + 3.5), (e * 4.0, -1.5, P + 3.5)]]
+        p.append(faces(quads, sheet, away=(e * 6.0, 0.0, P + 3.0), **kw))
+        # The plinth and the impost, round the pier's three outer faces and its inner face.
+        for z0, z1, d in ((0.0, P + 0.6, 0.14), (P + 3.3, P + 3.55, 0.12)):
+            p.append(blk((x0 - d, -1.5 - d, z0), (x1 + d, 1.5 + d, z1), STONE))
+    # The head: its faces from the arch's crown up, the arch under it.
+    p.append(faces([[(-4.0, s * 1.5, P + 5.0), (4.0, s * 1.5, P + 5.0), (4.0, s * 1.5, P + 7.0), (-4.0, s * 1.5, P + 7.0)]
+                    for s in (1, -1)], sheet, away=(0, 0, P + 6.0), **kw))
+    p += arch(-4.0, 4.0, 0.0, P + 3.5, P + 5.0, 3.0, ring=0.6)
+    p.append(blk((-8.2, -1.7, P + 7.0), (8.2, 1.7, P + 7.3), STONE))
+    p.append(blk((-2.4, -0.7, P + 7.3), (2.4, 0.7, P + 8.1), sheet, skip=('-z',), **kw))
+    p.append(blk((-2.6, -0.85, P + 8.1), (2.6, 0.85, P + 8.3), STONE))
+    return p
+
+
+def porter_lodge():
+    """The porter's lodge inside the monastery's wall west of the gate (W10 5.9): 8 by 5 m, one
+    storey of pale plaster on field stone, eaves 3 m and ridge 5.5 m, slate; its door on +Y
+    (the court) at the end nearer the gate, a window beside it and one in each gable, a
+    small chimney. Its back is a hand from the wall's inner face."""
+    w = dict(shutters=BLUE)
+    o = [('+y', 'door', -2.2, 0.0, 1.0, 2.1), ('+y', 'window', 1.2, 0.9, 0.9, 1.0, w),
+         ('+x', 'window', 0.0, 0.9, 0.8, 0.9, w), ('-x', 'window', 0.0, 0.9, 0.8, 0.9)]
+    slate = (PANTILES, SLATE)
+    return house(8.0, 5.0, 0.6, 3.0, 5.5, (PLASTER, dict(hsv=(0.5, 0.75, 1.08))), slate,
+                 cap=(0.24, 0.15, PANTILES, dict(tint=(0.44, 0.47, 0.52), hsv=(0.5, 0.12, 0.85))), openings=o,
+                 chimneys=[(-2.9, -0.5, 0.6, 0.55, 6.2)])
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -1935,6 +1978,9 @@ def valley_houses(model):
     # The Training Yard's butt and the crouch course's crates, at their own size.
     model('range_butt', range_butt(), origin=(0.0, 0.0, 0.0), fill='near')
     model('crate_stack', crate_stack(), origin=(0.0, 0.0, 0.0), fill='near')
+    # The heart's arch over the street; the porter's lodge by the monastery's gate.
+    model('street_arch', street_arch(), **house_kw)
+    model('porter_lodge', porter_lodge(), origin=(0.0, 0.0, 0.0), fill='near')
 
 
 def sources_of(m):
