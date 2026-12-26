@@ -54,7 +54,7 @@ RATE = 22_050
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "bank")
 SCORES = os.path.join(os.path.dirname(HERE), "scores")
-C1_CACHE = "/home/jrakic/.cache/gamengine/music/zones-c"
+C1_CACHE = os.path.join(sm.CACHE, "zones-c")   # the first study's arrays, in the cache (sampler.py)
 PEAK = 0.8
 # A note is stored at half the rate when, over the whole note AND in its first 40 ms (the
 # pluck or the stroke, where the top of a sound is), what lies above 5,512 Hz is this far

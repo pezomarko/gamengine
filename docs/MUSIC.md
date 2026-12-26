@@ -11,9 +11,10 @@ written from the page alone) made a rule of the game by the architect's answers 
 Code follows this document; a change to either goes in one commit. What is built
 (2026-12-24, package M1): sections 2 to 6 as code both builds share
 (`gm-model/src/music/`), the streams made from their scores and the bank, checked by the
-fast lane (13). Sections 7 to 11 are rules for the client's mixer, its next package; the
-reader already answers what they ask of it (which notes a piece wants at a moment: 7 and 8).
-Nobody has heard a note of it: the director is the ear, and judges from files (13.3).
+fast lane (13). Sections 7 to 11 are built in the client (2026-12-25, package M2): one
+conductor of their rules, run natively in the mixer's callback and in a browser on the frame
+ahead of its audio clock (`gm-client/src/sound/music.rs`, `music_web.rs`; 15 says how). The
+director is the ear, and judges from files (13.3, 13.5).
 
 ## 1. Principles
 
@@ -209,9 +210,24 @@ files it was cut from). Its twenty notes are cut from 40 files of three librarie
 *Versilian Community Sample Library* (CC0 1.0), 19 long tones of *VocalSet* (CC BY 4.0: the
 four choir notes, credited in `assets/content/LICENSES.md`). The composer's scripts that cut
 it are kept in `scripts/music/` as the record of how (as they ran on 2026-12-24: Python with
-numpy, scipy and the WORLD vocoder, the libraries in a cache of that machine). It is not
-rebuilt in the fast lane (the libraries are not fetched there); its hash is checked there
-(13.2). A new bank is a new pin, built by those scripts, and its own commit.
+numpy, scipy, soundfile and the WORLD vocoder, `pyworld`). It is not rebuilt in the fast lane
+(the libraries are not fetched there); its hash is checked there (13.2). A new bank is a new
+pin, built by those scripts, and its own commit.
+
+**Rebuilt on another machine** (since 2026-12-25): the scripts read the libraries from a cache
+outside the repository, the directory `GM_MUSIC_CACHE` names (by default
+`~/.cache/gamengine/music`). It holds `instruments/VSCO-2-CE`, `instruments/VCSL` and
+`instruments/VocalSet`, each the library as its address in `assets/music/sources.toml` gives
+it (the files at the paths `assets/music/SOURCES.sha256` lists, under `instruments/`), and the
+scripts' own tables in `analysis/`: the choir's, `analysis/choir_zones.json`, is the copy kept
+beside the scripts (`scripts/music/choir_zones.json`, as `choirbuild.py` writes it from
+VocalSet's long tones; without it the sampler has no choir), and the zones' pitches are
+measured and written there on the first run. `python -I
+scripts/music/bank.py build --out DIR` cuts the bank into `DIR` (its `music.gmb`, `bank.toml`
+and `SOURCES.sha256` are the three files committed here); `verify --out DIR` checks the
+libraries and a fresh cut against `DIR`. The same libraries give the same bytes: on
+2026-12-25 a fresh cut with the cache named by the variable and by its default was
+`music.gmb` to the byte (the package's log).
 
 ## 5. How a note is played
 
@@ -388,6 +404,9 @@ passed, `death` when the own body died.
   then the place's piece begins from tick 0.
 - A sting that begins while another sounds: the older one's reader stops and its held voices
   are let go. Its notes are D, E, G and A only, so it is right over any piece.
+- (2026-12-25, M2.) A trial whose pass opens a cell sends both words at once: an `unlock` within
+  a `trial`'s length (6.4 s) of it is not played, the trial's sting stands for both (else the
+  unlock would cut the trial off at its first note).
 
 ## 10. Levels
 
@@ -397,10 +416,16 @@ passed, `death` when the own body died.
    **default 70**, its gain `(music / 100) ^ 2` as the master's is (0.49 at 70: -6.2 dB),
    and a box "no music". The music's voices are summed, multiplied by it, and added to the
    game's sounds **before** the master gain and the soft clip (SOUND.md 4), which stay the
-   last things. With the box ticked no stream is read and the bank is not fetched.
+   last things. With the box ticked no stream is read and the bank is not fetched (natively
+   not read from the installation until the box is unticked). Kept as `music` and `no_music`
+   (CLIENT.md 8), on the settings page beside the sound's own: the two volumes on one row,
+   the two boxes on the row below (2026-12-26; a row of its own until then).
 3. **At the default** a piece plays at about -26 LUFS before the master: 2 dB over the wind
    (-28.4) and the own steps (-28.3), 4 to 14 dB under a fight's cues; a sting's loudest
-   moment is then -21 to -23 LUFS, about a hit.
+   moment is then -21 to -23 LUFS, about a hit. **The air of a place** (since 2026-12-25,
+   SOUND.md 3.3) lies under it: its kinds from -42.2 LUFS (`hall`) to -28.4 (`pass`), every one
+   2 dB or more under the music at the default, the valley's `vale` 7 dB under; nothing ducks
+   the air, and the music's ducks do not touch it.
 4. **Ducking**:
 
    | When | What goes down | How much | Down over | Back up over |
@@ -428,13 +453,19 @@ passed, `death` when the own body died.
 **A place's piece is data** (decided 2026-12-24): a map names its music in its worldspawn as
 it names its air, **`gm_music`** (a piece's key, or `none`), and a round with
 **`gm_danger`** (8.2); on the land they are among a zone's keys of the air (WORLD.md 2.4).
-`music "holy"` is a key of `gm_area`. Until a map or a zone says it, by name:
+`music "holy"` is a key of `gm_area`. The client reads them as it reads the air
+(`gm_bsp::music`): a map loaded says its own over its name. A fight is what the client already
+knows as one: an encounter it was told of engaged (`FromZone::Encounter`), the lock the HUD's
+fight holds; the own body's death and its standing again are its `own_alive`. Since
+2026-12-25 the town says `gm_music "valley"`, the dungeon `gm_music "dungeon"` and the arena
+`gm_music "none"` with `gm_danger "danger-8 D2 A2 C2"` (their generators, rebuilt: only their
+entities and this machine's light drift changed). Until a map or a zone says it, by name:
 
 | Place | Piece | A fight |
 |---|---|---|
 | the map `title` | `title` | none there |
-| Monastery Valley (`monastery_valley`) | `valley`; `holy` inside the monastery's walls | `danger-6` on D, A, C |
-| the City (`city`; the map `town` until the land replaces it) | `city` | `danger-8` on G, D, F |
+| Monastery Valley (`monastery_valley`; the map `town` until the valley takes it over: the town is where the valley's first half hour is played, decided 2026-12-24, the architect's brief M2) | `valley`; `holy` inside the monastery's walls | `danger-6` on D, A, C |
+| the City (`city`, on the land) | `city` | `danger-8` on G, D, F |
 | the map `dungeon` | `dungeon` | `danger-8` on A, E, G |
 | High Moor, Quarry Hills, Old Forest, Lake Country, Salt Marsh, River Mouth, Sea Cliffs | **none: the air alone** (decided 2026-12-24: a place without music of its own does not borrow another's) | the round alone, `danger-8` |
 | the maps `arena`, `test_room`, `vocab` | none | none |
@@ -547,6 +578,34 @@ begins a comment (directly after a note's letter it is a sharp).
 - Python's rounding is kept: a gain in half decibels, a place in 64ths and a tempo are
   rounded a half to even.
 
+### 13.5 The music heard in a run (2026-12-25, package M2)
+
+The real client on stage slot 34 (muted; windowed on the slot's Xvfb, the software GPU), with
+`--sound-dump` and `--sound-trace` (`music` lines: each voice, its bank note, ratio, gains and
+whose; what began, stopped, came in and went out), by a UI script: the title, the town, a fight
+at the training ground and out of it, the dungeon and its gate's fights. The files are the
+teams' `audio/M2/run.wav` (287 s at 22,050 Hz) and `run.tsv`. What played, from the trace, and
+what this page says should (the seconds are the WAV's):
+
+| s | What played | What the page says |
+|---|---|---|
+| 0.15 | `title` from its first tick | 11: the front screens' piece; 15.5: 150 ms after the order |
+| 10.82 | the welcome: the title fades over a second (7.7, `Sound::quiet`) | 7.7 |
+| 10.97 | `valley` from its first tick (the town says it) | 7.1, 11 |
+| 13.47 | the yard engaged at the entry: the round in, the piece 3 dB down | 8.2: the first bar line at least 150 ms away: 2.5 s, bar 1 |
+| 43.70 | the yard reset: the round out over two bars, 14 more of its notes | 8.2 |
+| 59.17 | the dungeon's welcome: the valley fades; `dungeon` from 59.32, two held notes leading in before it | 7.6, 7.7, 5.3 |
+| 82.66, 139.32, 192.66, 252.66 | the gate engaged: the round in | 8.2: bars 7, 24, 40 and 58 of 3.333 s from the piece's first tick |
+| 112.85, 167.03, 225.72 | the gate cleared: the round out | 8.2 |
+
+781 notes, at most 23 of the music's voices at once, none taken, none dropped. The dump's title
+(0.2 to 10 s, before the first click) is `gm-tools music render title --rate 22050` times the
+music's gain (0.49), through the soft clip and 16 bits, to one step: the largest difference
+-90.3 dBFS, its RMS -143.7, the music's -41.4. **Not heard in a run**: a death (the yard's
+sparring masters stop at 9 of 114 health and the dungeon's squad won its gate three times in
+three runs), a sting (no stage opened and no trial passed in them), the choir (no map has a
+holy place yet): their rules are held by the player's tests (`sound::music::tests`).
+
 ## 14. What a gate checks
 
 1. The reader: `test-vector.gms` gives the events of 2.3 and, driven for one sitting, the
@@ -562,13 +621,66 @@ begins a comment (directly after a note's letter it is a sharp).
 6. The sizes: the streams (6,885 bytes), the bank (1,950,828 bytes, `budgets.toml`
    `[sound] max_music_bank_bytes`, 2 MiB: its own line, outside a first session's files).
 
-## 15. Open
+## 15. The player (decided 2026-12-25, package M2)
 
-For the client's package: where the reader runs (the mixer's callback, which allocates
-nothing and reads five to seven bytes a note from a slice, or the frame thread, giving
-voices their start 150 ms ahead); the bank in memory as `i16` (1.95 MB) or `f32` (3.9 MB);
-what the block costs with 32 more voices; the bytes the player adds to the native client
-and both browser builds.
+What the client's package found open, as built (`gm-client/src/sound/music.rs`):
+
+1. **The rules are one conductor**, run a block of 512 samples at a time on the music's own
+   clock: it reads every happening up to the block's end and the reading ahead (3.5), queues
+   the voices, and says each bus's gain (a piece's `base`, its `holy`, its round, the sting).
+   **Natively it runs in the mixer's callback** (the dump's frame clock without a device), whose
+   count of samples is the clock: a frame that stalls moves no note. **In a browser it runs on
+   the frame**, 0.1 s ahead of the audio context's clock, and every voice is started by that
+   clock at its sample (6.4); 15.6 says what may differ.
+2. **The bank natively stays `i16` as read** (1,950,828 bytes; the nine streams' events 14,280
+   more, read); a browser holds it as its own audio buffers, `f32`, twice it.
+3. **The voices read ahead wait in a queue of 64 places** (`gm_model::music::queue`, made
+   once): the fullest moment of the set has 13 waiting at once (the valley with its
+   choir, the round and a trial's sting, at 44,100 Hz). A voice that finds it full
+   is not played, and counted.
+4. **The block's cost** (release, 44,100 Hz, the whole valley with its choir and the round and
+   a trial's sting, every game voice busy; AMD Ryzen 9 9950X, load 20 to 35): **96 to 105 µs**
+   a 512-frame block with 20 or more of the music's voices and the game's 32, of which the
+   game's 32 alone are 46 to 54; 121 to 130 in the ten blocks with 29. Under SOUND.md 8's 200,
+   by half; the music is about 50 µs of it.
+5. **Times.** A piece's first tick is the reading ahead (150 ms) after the order that begins
+   it, so that no held voice loses its lead; a sting's too (9: "at once" is 150 ms). An order
+   takes hold at the next sample rendered; a gain moves in a straight line between two points
+   of a block (its first sample, or the order's, and its end): "ramped inside the block"
+   (10.4). The old piece's way out is `cos` of a quarter turn over 3 s (7.6); every other fade
+   and duck is a straight line in amplitude (a duck from 1 to 0.708 or to 0.355), to nothing
+   or back; the ducks of 10.4 multiply, which is to add their decibels.
+6. **In a browser** (`music_web.rs`): the conductor runs on the frame, at the audio context's
+   rate, up to 0.1 s ahead of its clock, its samples the context's time; each voice its
+   `AudioBufferSourceNode` (a buffer a bank note at the note's rate, `playbackRate` the ratio,
+   a held note's loop as `loopStart` and `loopEnd`), started at its sample by the context's
+   clock, into a gain (its gain in both ears as one, and its letting go a `setTargetAtTime`
+   with the release's time constant, `n / 6.9078` samples: the same curve) and a
+   `StereoPannerNode` at its track's place (the panner's law is 5.4's), into its bus's gain,
+   whose points are the native player's at every block's ends. A ledger of 32 stands for the
+   pool: the same rule gives out the same voices (a taken voice dies in half a millisecond
+   there too). **A stretch without frames** (a hidden tab, a frame over 0.1 s, a join of a
+   zone; since 2026-12-25, review RA4's M1): what should have begun before the audio clock's
+   present is not started late and together; a note that is over is counted
+   (`music_late=` in the report) and dropped, a held one whose end is to come starts at the
+   present and is held to its end, as the holy layer's catch-up does (8.1). The frames of a
+   join drive the sound as the front screens' do, so the welcome's piece begins at its first
+   tick in both builds. **A zone left** is told to the conductor by the frame's side itself
+   (`Music::quiet` sends `Order::Quiet` in both builds; until review RA4's M2 a browser was
+   never told). **The bank and the streams** are fetched under the build's stamp (WEB.md 5);
+   on the front screens a browser asks only its own cache for them (a request that never
+   goes to the network: if they are there the title's piece plays, as on every visit after
+   the first), and the site from the first frame in a zone, behind the session's files
+   (WEB.md 4.2): a first visit's front screens are silent. A fetch that fails is asked
+   again after 2, 4, 8, 16 and 32 s, and given up after six. What may differ from the native
+   player, and has **not been measured** (no gate captures a browser's audio): the browser's
+   own resampling (not linear) and its ramps between the same points; an order is 0.1 s
+   later in a browser. A run of the sound's gate with a piece playing in each browser build
+   is owed (review RA4's S3).
+7. **Pieces at once**: the place's and two on their way out; a fourth frees the one whose
+   fade ends first. The holy layer's catch-up (8.1) keeps the last 16 held notes it read
+   while out; coming in, those whose end is to come start: at their time if it is to come,
+   at once from their first sample if it has passed.
 
 ## 16. Review log
 

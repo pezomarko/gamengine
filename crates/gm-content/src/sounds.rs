@@ -10,7 +10,7 @@
 use std::path::Path;
 
 use gm_model::manifest::{SoundLayer, SoundLine, SoundSetEntry};
-use gm_model::sound::{Beat, Cue, PLACES, VERBS};
+use gm_model::sound::{Beat, Cue, KINDS, PLACES, VARY_BY, VERBS};
 
 use crate::looks::{AbilityLook, valid_key};
 
@@ -22,10 +22,15 @@ pub const PITCHES: (f32, f32) = (0.25, 4.0);
 pub const MAX_VARY: f32 = 0.5;
 /// The most of one line that may start in a frame: the voices (SOUND.md 4).
 pub const MAX_MOST: u8 = 32;
+/// The longest a line may wait after its beat (a reload's last click is 2.58 s in).
+pub const MAX_AFTER_MS: u16 = 10_000;
+/// The farthest a line may be heard: four times every sound's 2,048 (SOUND.md 3.1).
+pub const MAX_FAR: f32 = 8192.0;
 
 /// The fields of a line, and of its layer.
-const FIELDS: [&str; 8] = [
-    "patch", "pitch", "vary", "gain", "at", "stop", "most", "layer",
+const FIELDS: [&str; 12] = [
+    "patch", "pitch", "vary", "gain", "at", "stop", "most", "layer", "after_ms", "reach", "kind",
+    "vary_by",
 ];
 const LAYER_FIELDS: [&str; 3] = ["patch", "pitch", "gain"];
 
@@ -64,9 +69,19 @@ pub struct Line {
     /// At most this many of it start in one frame, the nearest; 0: no more than the frame's.
     pub most: u8,
     pub layer: Option<Layer>,
+    /// Milliseconds after its beat it starts (`after_ms`); 0: with it.
+    pub after_ms: u16,
+    /// Its reach: the units at which it is at half its gain, and the farthest it is heard;
+    /// none: every sound's (SOUND.md 3.1).
+    pub reach: Option<(f32, f32)>,
+    /// The kind of blow it is for (`gm_model::sound::KINDS`); none: every blow.
+    pub kind: Option<String>,
+    /// Its `vary` spreads by whose it is alone (`vary_by = "body"`).
+    pub by_body: bool,
 }
 
-/// A set: its key and its lines, a beat at most once.
+/// A set: its key and its lines, a beat once or as a list of lines (each played when its
+/// blow's kind is its own, after its delay).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SoundSet {
     pub key: String,
@@ -74,8 +89,14 @@ pub struct SoundSet {
 }
 
 impl SoundSet {
+    /// A beat's first line.
     pub fn line(&self, beat: Beat) -> Option<&Line> {
         self.lines.iter().find(|l| l.beat == beat)
+    }
+
+    /// Every line of a beat, in the table's order.
+    pub fn lines_of(&self, beat: Beat) -> impl Iterator<Item = &Line> {
+        self.lines.iter().filter(move |l| l.beat == beat)
     }
 }
 
@@ -265,6 +286,46 @@ fn line_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -
         },
     };
     let layer = t.get("layer").and_then(|v| layer_of(&owner, v, problems));
+    let after_ms = match t.get("after_ms") {
+        None => 0,
+        Some(v) => match v.as_integer() {
+            Some(n) if (0..=MAX_AFTER_MS as i64).contains(&n) => n as u16,
+            _ => {
+                problems.push(format!(
+                    "{owner}: after_ms {v} is not a whole number of milliseconds from 0 to \
+                     {MAX_AFTER_MS}"
+                ));
+                0
+            }
+        },
+    };
+    let reach = t.get("reach").and_then(|v| reach_of(&owner, v, problems));
+    let kind = match t.get("kind") {
+        None => None,
+        Some(v) => match v.as_str() {
+            Some(k) if KINDS.contains(&k) => Some(k.to_string()),
+            _ => {
+                problems.push(format!(
+                    "{owner}: kind {v} is no kind of blow ({})",
+                    KINDS.join(", ")
+                ));
+                None
+            }
+        },
+    };
+    let by_body = match t.get("vary_by") {
+        None => false,
+        Some(v) => match v.as_str() {
+            Some(by) if VARY_BY.contains(&by) => by == "body",
+            _ => {
+                problems.push(format!(
+                    "{owner}: vary_by {v} is neither of {}",
+                    VARY_BY.join(", ")
+                ));
+                false
+            }
+        },
+    };
     Some(Line {
         beat: b,
         patch: patch?,
@@ -275,7 +336,62 @@ fn line_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -
         stop,
         most,
         layer,
+        after_ms,
+        reach,
+        kind,
+        by_body,
     })
+}
+
+/// A line's reach: `{ half = 768, far = 4096 }`, the units at which it is at half its gain
+/// and the farthest it is heard, `half` over 0 and no more than `far`, `far` to `MAX_FAR`.
+fn reach_of(owner: &str, v: &toml::Value, problems: &mut Vec<String>) -> Option<(f32, f32)> {
+    let Some(t) = v.as_table() else {
+        problems.push(format!(
+            "{owner}: reach is a table: {{ half = 768, far = 4096 }} (units)"
+        ));
+        return None;
+    };
+    for k in t.keys() {
+        if !["half", "far"].contains(&k.as_str()) {
+            problems.push(format!("{owner}: `{k}` is no field of a reach (half, far)"));
+        }
+    }
+    let (Some(half), Some(far)) = (
+        t.get("half").and_then(number),
+        t.get("far").and_then(number),
+    ) else {
+        problems.push(format!(
+            "{owner}: a reach says both `half` and `far`, in units"
+        ));
+        return None;
+    };
+    if !(far > 0.0 && far <= MAX_FAR && half > 0.0 && half <= far) {
+        problems.push(format!(
+            "{owner}: reach half {half} far {far}: half over 0 and no more than far, far to \
+             {MAX_FAR}"
+        ));
+        return None;
+    }
+    Some((half, far))
+}
+
+/// A beat's lines: one table, or a list of them (several timed lines, or a line a kind).
+fn lines_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -> Vec<Line> {
+    match v {
+        toml::Value::Array(items) => {
+            if items.is_empty() {
+                problems.push(format!(
+                    "{FILE}: set {set}, beat {beat}: an empty list: a beat's list holds its lines"
+                ));
+            }
+            items
+                .iter()
+                .filter_map(|item| line_of(set, beat, item, problems))
+                .collect()
+        }
+        _ => line_of(set, beat, v, problems).into_iter().collect(),
+    }
 }
 
 impl SoundSets {
@@ -355,11 +471,10 @@ impl SoundSets {
             }
             let mut lines = Vec::new();
             for (beat, v) in row.iter().filter(|(k, _)| k.as_str() != "key") {
-                if let Some(line) = line_of(key, beat, v, &mut problems) {
-                    lines.push(line);
-                }
+                lines.extend(lines_of(key, beat, v, &mut problems));
             }
-            // (The table's own order of the beats, not TOML's: the contract's.)
+            // (The table's own order of the beats, not TOML's: the contract's; a beat's
+            // lines in their list's order.)
             lines.sort_by_key(|l| l.beat as u8);
             sets.sets.push(SoundSet {
                 key: key.to_string(),
@@ -424,6 +539,11 @@ impl SoundSets {
                             pitch: y.pitch,
                             gain: y.gain,
                         }),
+                        after_ms: l.after_ms,
+                        half: l.reach.map_or(0.0, |r| r.0),
+                        far: l.reach.map_or(0.0, |r| r.1),
+                        kind: l.kind.clone(),
+                        by_body: l.by_body,
                     })
                     .collect(),
             })
@@ -568,6 +688,80 @@ caught = { patch = "impact", pitch = 1.2, vary = 0.05, gain = 0.6, most = 3 }
             (entry.lines[2].patch.as_str(), entry.lines[2].most),
             ("impact", 3)
         );
+    }
+
+    /// SOUND.md 2.1 (AP6b, the Soldier's kit): a line's delay, its reach, the kind of blow
+    /// it is for and its spread by the body are read as written; a beat may be a list of
+    /// lines, kept in the list's order; all of it travels to the manifest.
+    #[test]
+    fn a_line_s_delay_reach_kind_and_spread_are_read() {
+        let sets = load(
+            r#"
+[[set]]
+key = "firebolt"
+release = { patch = "gunshot", vary = 0.03, vary_by = "body", reach = { half = 768, far = 4096 } }
+reload = [
+  { patch = "click", pitch = 0.8, gain = 0.4, after_ms = 50, reach = { half = 128, far = 400 } },
+  { patch = "ram", gain = 0.45, after_ms = 950 },
+]
+blocked = [
+  { patch = "shield_wood", pitch = 1.1, gain = 0.7, kind = "slash", layer = { patch = "shield_iron", pitch = 1.0, gain = 0.55 } },
+  { patch = "blunt_hit", pitch = 0.6, gain = 0.5, kind = "heavy" },
+]
+"#,
+            Some("firebolt"),
+        )
+        .unwrap();
+        let set = sets.get("firebolt").unwrap();
+        let release = set.line(Beat::Release).unwrap();
+        assert_eq!(
+            (release.reach, release.by_body),
+            (Some((768.0, 4096.0)), true)
+        );
+        type Timed = (Cue, u16, Option<(f32, f32)>);
+        let reload: Vec<Timed> = set
+            .lines_of(Beat::Reload)
+            .map(|l| (l.patch, l.after_ms, l.reach))
+            .collect();
+        assert_eq!(
+            reload,
+            [
+                (Cue::Click, 50, Some((128.0, 400.0))),
+                (Cue::Ram, 950, None)
+            ]
+        );
+        let kinds: Vec<Option<&str>> = set
+            .lines_of(Beat::Blocked)
+            .map(|l| l.kind.as_deref())
+            .collect();
+        assert_eq!(kinds, [Some("slash"), Some("heavy")]);
+        let entry = sets
+            .entries()
+            .into_iter()
+            .find(|e| e.key == "firebolt")
+            .unwrap();
+        let by_beat = |b: &str| {
+            entry
+                .lines
+                .iter()
+                .filter(|l| l.beat == b)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(by_beat("reload").len(), 2);
+        assert_eq!(
+            (
+                by_beat("reload")[0].after_ms,
+                by_beat("reload")[0].half,
+                by_beat("reload")[0].far
+            ),
+            (50, 128.0, 400.0)
+        );
+        assert_eq!(
+            (by_beat("reload")[1].half, by_beat("reload")[1].far),
+            (0.0, 0.0)
+        );
+        assert_eq!(by_beat("blocked")[1].kind.as_deref(), Some("heavy"));
+        assert!(by_beat("release")[0].by_body);
     }
 
     /// CONTENT.md 5.1: a row that names a set the table does not have is refused, by the row.
@@ -738,6 +932,61 @@ caught = { patch = "impact", pitch = 1.2, vary = 0.05, gain = 0.6, most = 3 }
                 "[patches]\nfire = 1\n".to_string(),
                 "sounds.toml",
                 "`patches` is no part of the table",
+            ),
+            (
+                set("cast = { patch = \"cast\", after_ms = 20000 }"),
+                "beat cast",
+                "after_ms 20000",
+            ),
+            (
+                set("cast = { patch = \"cast\", after_ms = 1.5 }"),
+                "beat cast",
+                "after_ms 1.5",
+            ),
+            (
+                set("cast = { patch = \"cast\", reach = 4096 }"),
+                "beat cast",
+                "reach is a table",
+            ),
+            (
+                set("cast = { patch = \"cast\", reach = { half = 900, far = 400 } }"),
+                "beat cast",
+                "reach half 900 far 400",
+            ),
+            (
+                set("cast = { patch = \"cast\", reach = { far = 400 } }"),
+                "beat cast",
+                "both `half` and `far`",
+            ),
+            (
+                set("cast = { patch = \"cast\", reach = { half = 100, far = 9000 } }"),
+                "beat cast",
+                "far 9000",
+            ),
+            (
+                set("cast = { patch = \"cast\", reach = { half = 100, far = 400, near = 2 } }"),
+                "beat cast",
+                "`near` is no field of a reach",
+            ),
+            (
+                set("cast = { patch = \"cast\", kind = \"fire\" }"),
+                "beat cast",
+                "kind \"fire\" is no kind of blow",
+            ),
+            (
+                set("cast = { patch = \"cast\", vary_by = \"tick\" }"),
+                "beat cast",
+                "vary_by \"tick\" is neither",
+            ),
+            (
+                set("reload = []"),
+                "set firebolt, beat reload",
+                "an empty list",
+            ),
+            (
+                set("reload = [ \"click\" ]"),
+                "set firebolt, beat reload",
+                "a line is a table",
             ),
         ] {
             refused(&more, None, row, what);

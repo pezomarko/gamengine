@@ -21,6 +21,9 @@
 "gm_sun_color" "255 210 150"
 "gm_fog_density" "0.00008"
 "gm_fog_color" "96 86 72"
+"gm_music" "none"
+"gm_danger" "danger-8 D2 A2 C2"
+"gm_ambience" "wind"
 {
 ( 1024 768 -16 ) ( 1024 -768 -16 ) ( 1024 -768 0 ) sand 0 0 0 1 1
 ( -1024 -768 0 ) ( -1024 -768 -16 ) ( -1024 768 -16 ) sand 0 0 0 1 1

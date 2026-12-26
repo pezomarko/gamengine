@@ -57,12 +57,17 @@ mod tests {
             let p = cue.patch();
             let s = render(&p);
             assert!(!s.is_empty(), "{}", p.name);
-            let secs = s.len() as f32 / RATE as f32;
+            let secs = s.len() as f32 / p.rate();
+            // A loop is its own length; a one-shot at most 0.6 s, the air's 3 (the bell's
+            // strokes ring 2.6 s: SOUND.md 2.2).
+            let most = if p.name == "bell" { 3.0 } else { 0.6 };
             if p.looped {
-                assert!((3.5..=4.0).contains(&secs), "{}: {secs} s", p.name);
+                assert_eq!(s.len(), p.loop_len as usize, "{}", p.name);
+                assert!((1.9..=4.0).contains(&secs), "{}: {secs} s", p.name);
             } else {
-                assert!(secs <= 0.6 + 1e-3, "{}: {secs} s", p.name);
+                assert!(secs <= most + 1e-3, "{}: {secs} s", p.name);
             }
+            assert!([1, 2, 4].contains(&p.div), "{}", p.name);
             let peak = s.iter().fold(0.0_f32, |m, v| m.max(v.abs()));
             let want = 0.8 * p.level;
             assert!(
@@ -79,7 +84,9 @@ mod tests {
 
     #[test]
     fn a_loop_joins_without_a_step() {
-        for cue in [Cue::Wind, Cue::Murmur, Cue::Drone] {
+        let loops: Vec<Cue> = Cue::ALL.into_iter().filter(|c| c.is_loop()).collect();
+        assert_eq!(loops.len(), 6, "the air's six loops");
+        for cue in loops {
             let s = render(&cue.patch());
             let inside = s
                 .windows(2)
@@ -117,9 +124,11 @@ mod tests {
             (Cue::Click, 0xb7e468bbdc311a7b),
             (Cue::Blip, 0x09772684c57ad8ff),
             (Cue::Chime, 0x32ba7d90847eecbb),
-            (Cue::Wind, 0x9067feb98da578c5),
-            (Cue::Murmur, 0xb74bbd25495d6f5b),
-            (Cue::Drone, 0xc3909e9fa05989be),
+            // The air's (SOUND.md 2.2): the composer's tables' hashes of the floats
+            // (`audio/air/patches/NAME.txt`, the same render made by his model of this code).
+            (Cue::Wind, 0x57d593cc6c834af2),
+            (Cue::Murmur, 0xecb47cf2e1250417),
+            (Cue::Drone, 0xfacad692bf8b1288),
             // The first two kits' (AP7a), read off their first render.
             (Cue::FireCharge, 0x1cf84e10e46038ca),
             (Cue::FireRelease, 0x9601c59db4b8f1a1),
@@ -138,6 +147,16 @@ mod tests {
             (Cue::Gunshot, 0x95fa52051024883b),
             (Cue::Ram, 0xe47d0cf8dbf2f7f6),
             (Cue::Crack, 0xdc9c499417044f31),
+            (Cue::Leaves, 0xafdcb72fea12245b),
+            (Cue::Water, 0x7d497d0ce378d21a),
+            (Cue::Howl, 0xffeabf6bb41dba40),
+            (Cue::Bell, 0xf1f2e70b1566709f),
+            (Cue::Anvil, 0xfc9050ea307ee340),
+            (Cue::Slosh, 0x0a31e7572c73c305),
+            (Cue::Creak, 0x3b7e6e918d0380cc),
+            (Cue::Chirp, 0x76c7b8ee90aa8087),
+            (Cue::Pipe, 0xe59e74368781565e),
+            (Cue::Ember, 0x8c6b8bb4c8b0bf54),
         ];
         let mut wrong = Vec::new();
         for (cue, want) in pinned {
@@ -152,6 +171,53 @@ mod tests {
             wrong.join(",\n"),
             fingerprint_all(&a)
         );
+    }
+
+    /// SOUND.md 2.2: the air's thirteen patches held in 16 bits are, sample for sample, what
+    /// the composer's tables say (the hash of the 16-bit samples, little-endian, as he took
+    /// it), and as long and as many bytes as AIR.md 7 says: 951,896 bytes as floats, 475,948
+    /// held.
+    #[test]
+    fn the_air_s_patches_are_the_composer_s_in_16_bits_too() {
+        let held16 = |q: &[i16]| {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for s in q {
+                for b in s.to_le_bytes() {
+                    h ^= u64::from(b);
+                    h = h.wrapping_mul(0x0000_0100_0000_01b3);
+                }
+            }
+            h
+        };
+        let air: [(Cue, u64, usize); 13] = [
+            (Cue::Wind, 0x1e09f97e5d990009, 16_923),
+            (Cue::Leaves, 0x7dd1da29a0fc0efd, 59_756),
+            (Cue::Water, 0x9543fd892487f415, 63_900),
+            (Cue::Murmur, 0x18bbac74b9ebe00a, 35_611),
+            (Cue::Drone, 0xd99476e260788690, 11_025),
+            (Cue::Howl, 0xafeb49bca2754eb5, 14_277),
+            (Cue::Bell, 0x09c7df2ae3981efa, 14_321),
+            (Cue::Anvil, 0x3d2188bced678179, 8_236),
+            (Cue::Slosh, 0xfc077cdea3e84dec, 3_087),
+            (Cue::Creak, 0x0442430912eb60ad, 4_190),
+            (Cue::Chirp, 0xb08b99dde576725b, 1_720),
+            (Cue::Pipe, 0x90a6d42d6215f59f, 4_410),
+            (Cue::Ember, 0x1ad38087ba485cb7, 518),
+        ];
+        let (mut floats, mut held) = (0, 0);
+        let mut wrong = Vec::new();
+        for (cue, want, len) in air {
+            let r = render(&cue.patch());
+            assert_eq!(r.len(), len, "{}", cue.name());
+            let q = hold(&r);
+            if held16(&q) != want {
+                wrong.push(format!("{}: 0x{:016x}", cue.name(), held16(&q)));
+            }
+            floats += 4 * r.len();
+            held += 2 * q.len();
+        }
+        assert!(wrong.is_empty(), "16-bit hashes differ: {wrong:?}");
+        assert_eq!((floats, held), (951_896, 475_948));
     }
 
     /// SOUND.md 8: the 2 MiB line counts what a native client holds, 16 bits a sample (the
@@ -205,7 +271,8 @@ mod tests {
     /// `DIR/float/NAME.wav` (32-bit floats: the render the pins hash, what a browser holds),
     /// `DIR/16bit/NAME.wav` (the 16-bit samples the native mixer holds), `DIR/patches.toml` (the
     /// parts as the code has them, in the designers' tables' terms) and `DIR/patches.tsv` (each
-    /// patch's length, bytes, peak, RMS and 16-bit distance). Plays nothing.
+    /// patch's rate, length, bytes, peak, RMS and 16-bit distance). Every WAV says 22,050 Hz
+    /// in its header, the patch's own rate or not (5,512.5 Hz is no WAV's). Plays nothing.
     #[test]
     #[ignore = "files for the ear, by hand"]
     fn every_patch_is_written() {
@@ -237,7 +304,7 @@ mod tests {
         };
         let mut toml = String::from("# The patches as gm_model::sound has them (AP7a).\n");
         let mut tsv = String::from(
-            "patch\tsamples\tms\tbytes_16bit\tbytes_float\tpeak\trms_dbfs\tunder_rms_db\t\
+            "patch\trate\tsamples\tms\tbytes_16bit\tbytes_float\tpeak\trms_dbfs\tunder_rms_db\t\
              under_peak_db\tmost_change\tfingerprint\n",
         );
         for cue in Cue::ALL {
@@ -255,11 +322,12 @@ mod tests {
                 .sqrt();
             let (under_rms, under_peak, most) = distance(&render);
             tsv.push_str(&format!(
-                "{}\t{}\t{:.3}\t{}\t{}\t{peak}\t{:.2}\t{under_rms:.2}\t{under_peak:.2}\t{most:e}\t\
+                "{}\t{}\t{}\t{:.3}\t{}\t{}\t{peak}\t{:.2}\t{under_rms:.2}\t{under_peak:.2}\t{most:e}\t\
                  0x{:016x}\n",
                 p.name,
+                p.rate(),
                 render.len(),
-                render.len() as f64 * 1000.0 / RATE as f64,
+                render.len() as f64 * 1000.0 / f64::from(p.rate()),
                 shorts.len(),
                 floats.len(),
                 20.0 * rms.log10(),

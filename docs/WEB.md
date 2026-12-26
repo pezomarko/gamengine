@@ -607,6 +607,29 @@ was built, and nothing was drawn until the last had come; now the first frame wa
 5.5 KB. A page served without the tiles' files draws the town whole in its average
 colours and lightmaps, and says in the log which files did not come.
 
+### 4.2 The music's bank (2026-12-25, MUSIC.md 15)
+
+The music's bank (`assets/music/music.gmb`, 1,950,828 bytes) and its nine streams
+(`assets/built/music/<name>.gms`, 6,885 bytes) are fetched once, by every client, **behind a
+first session's files**: not before the event loop with the map and the content, but on the
+first frame in a zone after the person's gesture has made the sound's context (5 of
+SOUND.md), when the map, its tiles' first frames and the content are in; never while "No
+music" is ticked. On the front screens a browser asks only its own cache for them (a
+cache-only request, `only-if-cached`, that never goes to the network: decided 2026-12-25 on
+review RA4's S4), so the title's piece plays on every visit after the first and a first
+visit's front screens are silent. They are fetched under the build's stamp (5), and a fetch
+that fails is asked again after 2, 4, 8, 16 and 32 s (a file the site does not have, a 404,
+is not). The music is silent until they have come, and then the place's piece begins at its
+first tick. They become the browser's own audio buffers (the bank's 975,189 samples as `f32`,
+3,900,756 bytes). The 1,950,828 bytes fetched are let go, and so, once the buffers are made,
+are the bank's 16-bit samples (1,950,378 bytes; since 2026-12-25, package M3: until then they
+stayed in the wasm's memory beside the buffers): the ledger that takes voices reads only
+what was measured of each note when the bank was read (its rate, length, loop and levels:
+MUSIC.md 6.3), and `Bank::let_go_samples` keeps that. The transport's brotli is what packs
+them. `scripts/build-web.sh`
+copies them to the site; a site that does not have them plays without music and says so
+once in the log (`music: none`).
+
 ## 5. The page
 
 `index.html` holds a stage with a canvas (`role="application"`, labelled with the game's
@@ -712,9 +735,14 @@ email and character, the mouse, the size of text; never a password.
 
 **A new build reaches every browser** (2026-10-06): `scripts/build-web.sh` writes the
 build's stamp (twelve hex digits of the wasm's, the glue's, the loader's, the page's, the
-words' and the faces' hash) on the page's `<script src="boot.js?v=...">` and on its two
-faces' URLs, and `boot.js` carries it to the module it imports, to the wasm it hands `init`
-(`module_or_path`) and to the words it fetches. A browser revalidates the page itself
+words', the faces', and since 2026-12-25 the content's manifest and atlas's and the music's
+bank and streams' hash) on the page's `<script src="boot.js?v=...">` and on its two faces'
+URLs, and `boot.js` carries it to the module it imports, to the wasm it hands `init`
+(`module_or_path`) and to the words it fetches, and leaves it in `globalThis.gmStamp` for the
+files the client fetches itself under it (`web::stamped`): the content's `manifest.gmc` and
+`ui.gma` (a cached manifest of another format is refused, and a fight is drawn without an
+effect: review of pull request 237) and the music's bank and nine streams (review RA4's S6).
+Those that carry a hash of their own keep it instead (the zone's map, the tiles, the props). A browser revalidates the page itself
 on every visit; the files under it are cached by heuristics (a file not changed in three
 days is kept for hours) and would otherwise be an old client against a new zone, which is
 `Reject("This page is out of date. Reload it to play.")` and a ticket spent for nothing
