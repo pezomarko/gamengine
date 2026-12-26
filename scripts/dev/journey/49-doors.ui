@@ -35,8 +35,9 @@ key Enter
 wait screen game
 
 step back to the stairs
-# (It arrives a few steps in, with its back to them.)
-hold S 1.6
+# (The zone gives an arrival one of the first room's nine places, in three rows, and only the
+# middle row is in line with the stairs: straight back from the others is the wall beside them.)
+go to gm_goal:to:town 60
 expect #notice.prompt says "Back to the Town"
 pointer 4 4
 wait frames 3
