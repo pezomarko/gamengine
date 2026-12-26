@@ -756,10 +756,85 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<ValleyGround> {
     level_areas(g, inp, v, &mut vg)?;
     channel(g, v, &vg)?;
     fill(g, v, &mut vg)?;
+    decks(g, v, mv)?;
     vg.band = (0..n)
         .filter(|&k| g.zone[k] < 0 && g.z[k] != before[k])
         .count();
     Ok(vg)
+}
+
+/// How far under a bridge's deck the ground under and beside it is kept (2026-12-26, the
+/// designer's finding at the mill bridge: the ground poked up through the deck): a quarter
+/// metre, inside the deck's slab.
+pub const DECK_COVER_M: f64 = 0.25;
+
+/// A bridge's deck as `boxes.csv` has it (a row whose `walk` is `deck`): its middle (metres),
+/// its half length and width (metres), its yaw (radians), its walked top (metres).
+#[derive(Clone, Copy, Debug)]
+pub struct DeckBox {
+    pub c: P,
+    pub hl: f64,
+    pub hw: f64,
+    pub yaw: f64,
+    pub top: f64,
+}
+
+/// The bridges' decks of `boxes.csv`.
+pub fn deck_boxes(v: &Valley) -> Result<Vec<DeckBox>> {
+    let mut out = Vec::new();
+    for r in super::super::things::table_in(&v.dir, "boxes.csv")? {
+        if r.get("walk")? != "deck" {
+            continue;
+        }
+        out.push(DeckBox {
+            c: [r.num("cx")? / 32.0, r.num("cy")? / 32.0],
+            hl: r.num("len")? / 64.0,
+            hw: r.num("wid")? / 64.0,
+            yaw: r.num("yaw")?.to_radians(),
+            top: r.num("z1")? / 32.0,
+        });
+    }
+    Ok(out)
+}
+
+/// The ground at the bridges' decks (last, after every rule): every node of the valley under
+/// a deck, or beside it within a cell, kept `DECK_COVER_M` under its walked top, so that no
+/// ground stands through it; and every node within a cell beyond either end, as wide, at the
+/// walked top, so that the way meets the deck level (at the mill bridge's west end it met it
+/// about half a metre low).
+fn decks(g: &mut Ground, v: &Valley, mv: i8) -> Result<()> {
+    let s = g.sheet;
+    for d in deck_boxes(v)? {
+        let (sn, c) = d.yaw.sin_cos();
+        let reach = d.hl.hypot(d.hw) + 2.0 * s.step;
+        let Some(([i0, i1], [j0, j1])) = s.nodes_in([
+            d.c[0] - reach,
+            d.c[0] + reach,
+            d.c[1] - reach,
+            d.c[1] + reach,
+        ]) else {
+            continue;
+        };
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                let k = s.idx(i, j);
+                if g.zone[k] != mv {
+                    continue;
+                }
+                let (dx, dy) = (s.x(i) - d.c[0], s.y(j) - d.c[1]);
+                let (u, w) = ((dx * c + dy * sn).abs(), (-dx * sn + dy * c).abs());
+                if w > d.hw + s.step {
+                    continue;
+                }
+                if u <= d.hl {
+                    g.z[k] = g.z[k].min(d.top - DECK_COVER_M);
+                } else if u <= d.hl + s.step {
+                    g.z[k] = d.top;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The Old Quarry (W10 2.8): W5's level tiers on `quarry.3` and its two steps, cut only, and

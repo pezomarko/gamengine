@@ -57,8 +57,14 @@ pub struct Row {
     /// Whether it stands on the ground (not on a tower's top, a gate's floor or a race's bed).
     pub on_ground: bool,
     pub replaces: Vec<Replaced>,
+    /// The solids it hides (a building's: they stay, drawn only far), by name.
+    pub hides: Vec<String>,
     pub light: Option<Light>,
 }
+
+/// A building's reach (the orchestrator's decision of 2026-12-26): its model is drawn within
+/// 256 m, the boxes it hides only beyond, unless its row says otherwise (no row does yet).
+pub const BUILDING_REACH_M: u16 = 256;
 
 /// A line of a table with quoted cells (a quote in a quoted cell doubled).
 fn cells(line: &str) -> Vec<String> {
@@ -144,22 +150,52 @@ fn light(text: &str) -> Result<Option<Light>> {
 
 /// The rows of the valley's `dressing.csv`.
 pub fn rows(v: &Valley) -> Result<Vec<Row>> {
-    let path = v.dir.join("dressing.csv");
+    read(v, "dressing.csv", "replaces")
+}
+
+/// The rows of the valley's `buildings.csv` (the houses' table, 2026-12-26): as `dressing.csv`'s
+/// but for `hides`, each part of the row's thing ("walls at 75583 71810") a solid of
+/// `boxes.csv` that stays, the building's collider, drawn only beyond its model's reach.
+pub fn buildings(v: &Valley) -> Result<Vec<Row>> {
+    read(v, "buildings.csv", "hides")
+}
+
+/// `hides`: the row's thing's parts, each ending in its place, joined by "; " (a part may hold
+/// a "; " of its own: "front; pier at 72384 110464"), as solids' names.
+fn hides(thing: &str, text: &str) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for tok in text.split("; ").filter(|t| !t.trim().is_empty()) {
+        if !cur.is_empty() {
+            cur.push_str("; ");
+        }
+        cur.push_str(tok);
+        if ends_at(&cur).is_some() {
+            out.push(format!("{thing}: {cur}"));
+            cur.clear();
+        }
+    }
+    if !cur.is_empty() {
+        bail!("{cur:?} says no place");
+    }
+    Ok(out)
+}
+
+/// A table of things placed by hand: `dressing.csv` (`what` its `replaces`) or
+/// `buildings.csv` (its `hides`).
+fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
+    let path = v.dir.join(name);
     let text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let mut lines = text.lines();
-    let head = cells(
-        lines
-            .next()
-            .ok_or_else(|| anyhow!("dressing.csv is empty"))?,
-    );
-    let col = |k: &str| {
+    let head = cells(lines.next().ok_or_else(|| anyhow!("{name} is empty"))?);
+    let k = |c: &str| {
         head.iter()
-            .position(|h| h == k)
-            .ok_or_else(|| anyhow!("dressing.csv has no column {k}"))
+            .position(|h| h == c)
+            .ok_or_else(|| anyhow!("{name} has no column {c}"))
     };
-    let k = |name: &str| col(name);
-    let (model, x, y, z, yaw, scale, on, rep, li) = (
+    let (thing, model, x, y, z, yaw, scale, on, rep, li) = (
+        k("thing")?,
         k("model")?,
         k("x_u")?,
         k("y_u")?,
@@ -167,7 +203,7 @@ pub fn rows(v: &Valley) -> Result<Vec<Row>> {
         k("yaw_deg")?,
         k("scale")?,
         k("stands_on")?,
-        k("replaces")?,
+        k(what)?,
         k("light")?,
     );
     let mut out = Vec::new();
@@ -178,16 +214,18 @@ pub fn rows(v: &Valley) -> Result<Vec<Row>> {
         let line = n + 2;
         let c = cells(l);
         if c.len() != head.len() {
-            bail!(
-                "dressing.csv line {line} has {} cells of {}",
-                c.len(),
-                head.len()
-            );
+            bail!("{name} line {line} has {} cells of {}", c.len(), head.len());
         }
         let num = |k: usize| -> Result<f64> {
             c[k].trim()
                 .parse::<f64>()
-                .with_context(|| format!("dressing.csv line {line}, column {}", head[k]))
+                .with_context(|| format!("{name} line {line}, column {}", head[k]))
+        };
+        let at = || format!("{name} line {line}");
+        let (replaced, hidden) = if what == "hides" {
+            (Vec::new(), hides(&c[thing], &c[rep]).with_context(at)?)
+        } else {
+            (replaces(&c[rep]).with_context(at)?, Vec::new())
         };
         out.push(Row {
             line,
@@ -196,11 +234,38 @@ pub fn rows(v: &Valley) -> Result<Vec<Row>> {
             yaw: num(yaw)?,
             scale: num(scale)?,
             on_ground: c[on].starts_with("ground"),
-            replaces: replaces(&c[rep]).with_context(|| format!("dressing.csv line {line}"))?,
-            light: light(&c[li]).with_context(|| format!("dressing.csv line {line}"))?,
+            replaces: replaced,
+            hides: hidden,
+            light: light(&c[li]).with_context(at)?,
         });
     }
     Ok(out)
+}
+
+/// Which of the table's solids the buildings' rows hide (each stays, drawn only beyond its
+/// model's reach); a name the table does not have is refused.
+pub fn hiding(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<bool>> {
+    let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (k, (m, _)) in table.iter().enumerate() {
+        for n in &m.names {
+            by_name.entry(n.as_str()).or_default().push(k);
+        }
+    }
+    let mut hidden = vec![false; table.len()];
+    for row in rows {
+        for name in &row.hides {
+            let found = by_name.get(name.as_str()).ok_or_else(|| {
+                anyhow!(
+                    "buildings.csv line {}: it hides {name:?}, which boxes.csv does not have",
+                    row.line
+                )
+            })?;
+            for &k in found {
+                hidden[k] = true;
+            }
+        }
+    }
+    Ok(hidden)
 }
 
 /// Which of the table's solids the rows replace, and which rows replace a solid that closes
@@ -460,7 +525,7 @@ struct Judged<'a> {
 
 /// What a model's footprint is for the check (the designer's `foot`): its boxes that stop a
 /// body, or else all its boxes, or else its bounds.
-fn foot(row: &scenery::Row) -> Vec<Boxed> {
+pub fn foot(row: &scenery::Row) -> Vec<Boxed> {
     let conv = |b: &scenery::Brush| (b.mins.map(f64::from), b.maxs.map(f64::from));
     let blocking: Vec<Boxed> = row
         .boxes
@@ -478,12 +543,12 @@ fn foot(row: &scenery::Row) -> Vec<Boxed> {
 }
 
 /// A point of a footprint: x, y, and the heights it spans (units).
-type Sample = [f64; 4];
+pub type Sample = [f64; 4];
 
 /// A footprint's points every 0.25 m as placed (8 units over the scale), its boxes drawn in
 /// by `inset` placed units first (what only touches is not inside), each at its box's heights
 /// (the designer's `samples`).
-fn samples(boxes: &[Boxed], at: [f64; 3], yaw: f64, s: f64, inset: f64) -> Vec<Sample> {
+pub fn samples(boxes: &[Boxed], at: [f64; 3], yaw: f64, s: f64, inset: f64) -> Vec<Sample> {
     let (sn, c) = yaw.to_radians().sin_cos();
     let mut out = Vec::new();
     for (lo, hi) in boxes {
@@ -512,15 +577,46 @@ fn samples(boxes: &[Boxed], at: [f64; 3], yaw: f64, s: f64, inset: f64) -> Vec<S
     out
 }
 
+/// Whether a point of a footprint is inside a solid: in its footprint, and its heights over
+/// the solid's base and under its top (its roof's ridge or apex) by more than a unit.
+pub fn inside(s: &Solid, p: &Sample) -> bool {
+    let rise = match s.roof {
+        gm_land::solid::Roof::Flat => 0,
+        gm_land::solid::Roof::Gable { rise, .. } | gm_land::solid::Roof::Apex { rise, .. } => rise,
+    };
+    let z = f64::from(s.at[2]);
+    let (base, top) = (
+        z + f64::from(s.base) / 4.0,
+        z + f64::from(s.top + rise) / 4.0,
+    );
+    if p[3] <= base + 1.0 || p[2] >= top - 1.0 {
+        return false;
+    }
+    let q = [
+        (p[0] - f64::from(s.at[0])) * 4.0,
+        (p[1] - f64::from(s.at[1])) * 4.0,
+    ];
+    let n = s.corners.len();
+    (0..n).all(|e| {
+        let (a, b) = (s.corners[e], s.corners[(e + 1) % n]);
+        let (a, b) = (
+            [f64::from(a[0]), f64::from(a[1])],
+            [f64::from(b[0]), f64::from(b[1])],
+        );
+        (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0.0
+    })
+}
+
 /// Points kept by cells of 256 units, each with its owner.
-struct Grid(BTreeMap<(i64, i64), Vec<(Sample, usize)>>);
+#[derive(Default)]
+pub struct Grid(BTreeMap<(i64, i64), Vec<(Sample, usize)>>);
 
 impl Grid {
     fn key(x: f64, y: f64) -> (i64, i64) {
         ((x / 256.0).floor() as i64, (y / 256.0).floor() as i64)
     }
 
-    fn add(&mut self, p: Sample, who: usize) {
+    pub fn add(&mut self, p: Sample, who: usize) {
         self.0
             .entry(Self::key(p[0], p[1]))
             .or_default()
@@ -529,7 +625,7 @@ impl Grid {
 
     /// The owners of the points within 6 units of `p` whose heights overlap its own by more
     /// than a unit (the designer's test).
-    fn near(&self, p: &Sample, mut f: impl FnMut(usize)) {
+    pub fn near(&self, p: &Sample, mut f: impl FnMut(usize)) {
         let (i, j) = Self::key(p[0], p[1]);
         for a in i - 1..=i + 1 {
             for b in j - 1..=j + 1 {
@@ -552,8 +648,12 @@ pub struct Seen<'a> {
     pub models: &'a [String],
     pub instances: Vec<Instance>,
     pub props: Vec<&'a Entity>,
-    /// The solids that are drawn as themselves, each once.
+    /// The solids that are drawn as themselves, each once (a building's boxes among them,
+    /// drawn far: they are what a thing beside a building is judged against).
     pub drawn: Vec<Solid>,
+    /// The buildings' models (`buildings.csv`): a building is its boxes to the check, so its
+    /// instance is neither judged nor another thing.
+    pub houses: Vec<String>,
     pub world: &'a gm_land::LandWorld,
 }
 
@@ -610,6 +710,9 @@ pub fn check(
             f64::from(i.scale) / 1000.0,
         );
         whose.push(key.clone());
+        if seen.houses.contains(key) {
+            continue;
+        }
         if let Some((boxes, rule_scale)) = trunks(key, s) {
             for p in samples(&boxes, at, yaw, rule_scale, 0.0) {
                 others.add(p, k);
@@ -660,35 +763,7 @@ pub fn check(
             .get(&Grid::key(p[0], p[1]))
             .into_iter()
             .flatten()
-            .any(|&k| {
-                let s = &seen.drawn[k];
-                let rise = match s.roof {
-                    gm_land::solid::Roof::Flat => 0,
-                    gm_land::solid::Roof::Gable { rise, .. }
-                    | gm_land::solid::Roof::Apex { rise, .. } => rise,
-                };
-                let z = f64::from(s.at[2]);
-                let (base, top) = (
-                    z + f64::from(s.base) / 4.0,
-                    z + f64::from(s.top + rise) / 4.0,
-                );
-                if p[3] <= base + 1.0 || p[2] >= top - 1.0 {
-                    return false;
-                }
-                let q = [
-                    (p[0] - f64::from(s.at[0])) * 4.0,
-                    (p[1] - f64::from(s.at[1])) * 4.0,
-                ];
-                let n = s.corners.len();
-                (0..n).all(|e| {
-                    let (a, b) = (s.corners[e], s.corners[(e + 1) % n]);
-                    let (a, b) = (
-                        [f64::from(a[0]), f64::from(a[1])],
-                        [f64::from(b[0]), f64::from(b[1])],
-                    );
-                    (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) >= 0.0
-                })
-            })
+            .any(|&k| inside(&seen.drawn[k], p))
     };
     let tier = |key: &str| model(table, key).map(|r| r.tier).ok();
     let mut by_kind: BTreeMap<&str, usize> = BTreeMap::new();
@@ -757,7 +832,7 @@ pub fn check(
             *by_kind.entry(kind).or_default() += 1;
         }
         if !hit.is_empty() {
-            if said < 24 {
+            if said < 200 {
                 faults.push(format!(
                     "dressing: the {key} at ({:.1}, {:.1} m): {}",
                     at[0] / 32.0,
@@ -768,8 +843,8 @@ pub fn check(
             said += 1;
         }
     }
-    if said > 24 {
-        faults.push(format!("dressing: and {} things more", said - 24));
+    if said > 200 {
+        faults.push(format!("dressing: and {} things more", said - 200));
     }
     lines.push(format!(
         "dressing: {} things of the dressing checked against the drawn solids, the valley's \

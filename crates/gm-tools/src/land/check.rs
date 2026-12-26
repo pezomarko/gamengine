@@ -70,8 +70,8 @@ pub const PAIR: Counts = Counts {
 /// What the first build counts (docs/WORLD.md 16): the pair's, the West Pass's 22 stretches
 /// and 4 gate boxes of the test edge left out, and the valley's (W10 10 as this land carries
 /// it): its 1,140 solids less the 39 its dressing replaces, its weirs' 96 sills, the trees'
-/// trunks and the bushes' boxes, the ten models' instances, its dressing's things and their
-/// colliders, its places but the goal beyond the shut Narrows and the 14 props the dressing
+/// trunks and the bushes' boxes, the ten models' instances, its dressing's placed and strewn
+/// things and their colliders, its buildings over their boxes, its places but the goal beyond the shut Narrows and the 14 props the dressing
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
@@ -81,16 +81,23 @@ pub const FIRST: Counts = Counts {
     // collider, unseen), and its 96 weirs' sills.
     solids: 3866,
     // The pair's 14,137; the valley's 22,911 trunks and bushes' boxes, its 14 props'
-    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
-    // and the 47 boxes of the dressing's models that stop a body.
-    unseen: 37_110,
+    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
+    // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
+    // and haystacks) that stop a body.
+    unseen: 37_834,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
-    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder.
+    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
+    // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
+    // their first thing: reeds, grass_tall, grass_tuft, flowers, pebbles, mushrooms,
+    // rock_small, rock_b, crag, vine_row; then the buildings' in the order of their first row
+    // in `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn, mill_house, porter_lodge,
+    // gatehouse, watch_tower, dungeon_front, mill_bridge, range_butt, crate_stack, street_arch.
     instances: &[
-        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 3, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 5,
+        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852, 4,
+        4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -1695,6 +1702,48 @@ fn grades(world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result<()> {
     Ok(())
 }
 
+/// The first build's bridges (docs/WORLD.md 16, 2026-12-26): no ground stands above a deck of
+/// `boxes.csv` (the ground under it sampled every half metre over its footprint), so that none
+/// shows through it.
+pub fn decks(world: &LandWorld, v: &super::valley::Valley, r: &mut Report) -> Result<()> {
+    let decks = super::valley::ground::deck_boxes(v)?;
+    let mut said = Vec::new();
+    for d in &decks {
+        let (sn, c) = d.yaw.sin_cos();
+        let (mut worst, mut at) = (f64::NEG_INFINITY, [0.0; 2]);
+        let n = |h: f64| (2.0 * h).ceil() as i64;
+        for a in -n(d.hl)..=n(d.hl) {
+            for b in -n(d.hw)..=n(d.hw) {
+                let (u, w) = (
+                    (a as f64 / 2.0).clamp(-d.hl, d.hl),
+                    (b as f64 / 2.0).clamp(-d.hw, d.hw),
+                );
+                let p = [d.c[0] + u * c - w * sn, d.c[1] + u * sn + w * c];
+                let Some(g) = world.ground_at((p[0] * 32.0) as f32, (p[1] * 32.0) as f32) else {
+                    continue;
+                };
+                let over = f64::from(g.height) - d.top * 32.0;
+                if over > worst {
+                    (worst, at) = (over, p);
+                }
+            }
+        }
+        if worst > 0.01 {
+            r.fault(format!(
+                "bridges: the ground stands {worst:.1} u above the deck at ({:.1}, {:.1} m)",
+                at[0], at[1]
+            ));
+        }
+        said.push(format!("{:.1} u", -worst));
+    }
+    r.say(format!(
+        "bridges: {} decks, the ground under each at the highest under its top by {}",
+        decks.len(),
+        said.join(" and ")
+    ));
+    Ok(())
+}
+
 /// The first build's dressing (docs/WORLD.md 16, `valley::dressing::check`): no thing of it
 /// inside a solid that is drawn, on a way, in the water or inside another thing.
 pub fn dressing(
@@ -1733,6 +1782,10 @@ pub fn dressing(
             .filter(|e| e.classname() == "gm_prop")
             .collect(),
         drawn,
+        houses: super::valley::dressing::buildings(v)?
+            .into_iter()
+            .map(|r| r.model)
+            .collect(),
         world: &world,
     };
     // A tree's footprint is its trunk: the pair's by its model's box, the valley's by `[trees]
@@ -1782,6 +1835,14 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
         let v = super::valley::Valley::load(&inputs.join("../valley"))?;
         let gates = super::valley::open_gateways(&v)?;
         let mut report = check_gated(&view, &inp, &FIRST, &gates);
+        match world(&view) {
+            Ok(w) => {
+                if let Err(e) = decks(&w, &v, &mut report) {
+                    report.fault(format!("bridges: {e:#}"));
+                }
+            }
+            Err(e) => report.fault(format!("bridges: {e}")),
+        }
         let table = crate::scenery::load(scenery)?;
         if let Err(e) = dressing(&view, &inp, &v, &table, &mut report) {
             report.fault(format!("dressing: {e:#}"));
