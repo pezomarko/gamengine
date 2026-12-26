@@ -466,13 +466,12 @@ mod tests {
         assert_eq!(start.words, ["Break Armor"]);
         assert_eq!(start.cast.len(), 1, "he alone: nobody of a party is near");
         assert!(run.zone.player(id).unwrap().staged.is_some());
-        // (The frame stands on the floor under the map's point: the yard's is his own.)
-        let feet = here.z + Hull::Player.mins().z;
-        assert!(
-            (start.frame.origin[2] - feet).abs() < 1.0,
-            "{:?}",
-            start.frame
-        );
+        // The frame stands on the floor under the map's point, not at the point's own
+        // height (the Town's `gm_altar` is 32 units over its floor).
+        let (up, down) = (here + Vec3::Z * 32.0, here - Vec3::Z * 64.0);
+        let floor = run.world.collision().trace(Hull::Point, up, down).end.z;
+        assert!(floor < here.z - 8.0, "the yard's point is over its floor");
+        assert!((start.frame.origin[2] - floor).abs() < 0.01);
 
         // Held by it, he is shown no second one; without a Signature it names that he is
         // bound.

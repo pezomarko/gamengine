@@ -1759,7 +1759,8 @@ for what the dungeon's packages fill: the core carries the dungeon's messages as
   a float, appended): where a name's line stands, as a share of the screen's height from the
   top; 0.73 where the row says nothing. The rows are in the content pack and the pack is on
   the wire, so a client of v51 would misread the `Content`: one number. Nothing else of a
-  scene's messages changed.
+  scene's messages changed. (The six rows as made final are 4,234 bytes in the wire's coding,
+  `gm-tools scene-pack`; they were 4,584 by the same tool: three mirrored sets of marks went.)
 - **The rite is shown by a scene, and its word comes first.** After a bind the hub performed
   the zone sends, in this order: `Scene` (the row `rite`, when the scene can be played: 3.7),
   `Bound { form }`, then what the reading brings as before (`Journey`, `Worn`, `Unlocked`).
