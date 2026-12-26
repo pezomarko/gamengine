@@ -3620,7 +3620,7 @@ text = "The coin for this went to {who}: a stage pays an account once."   # the 
 [said.room_shut]
 text = "{place} is shut to you until {stage} is yours."            # at the edge of a room behind one's own stage's
 [said.out_of_turn]
-text = "{stage} comes first, and it is fought once a raid. Leave with your party: the Dungeon is new when it is empty."   # the hub's refusal of a pass that came too early
+text = "{stage} comes first and is fought once a raid. Leave together: an empty Dungeon is made new."   # the hub's refusal of a pass that came too early
 
 # ---------- doors, chests and the raid (START.md 5, "Doors"; gm-words fixture.rs says them) ----------
 [said.door_wait]
@@ -3632,31 +3632,31 @@ text = "{name} is gone: what {place} holds is shared out now."   # a chest's dro
 [said.raid_not_yours]
 text = "This fight will not count for you, and pays you nothing: {stage} comes first."   # as a later room's fight becomes his
 [said.raid_under_way]
-text = "A raid is under way: {rooms} already won. They stand again when the Dungeon is empty."   # to an arrival; {rooms}: `the Gate and the Hall`
+text = "A raid is under way: {place} already won. They stand again when the Dungeon is empty."   # to an arrival; {place}: `the Gate and the Hall`
 [said.raid_over]
-text = "{who} is down. {place} closes in {time}, and everybody is taken to {home}."   # the raid's last fight is won (gm-words raid.rs says these)
+text = "{who} is down. {place} closes in {time}, and everybody is taken to {to}."   # the raid's last fight is won (gm-words raid.rs says these)
 [said.raid_old]
-text = "This raid has lasted {long}. {place} closes in {time}, and everybody is taken to {home}."   # raid.toml `longest_s`
+text = "This raid has lasted {limit}. {place} closes in {time}, and everybody is taken to {to}."   # raid.toml `longest_s`
 [said.raid_ages]
 text = "This raid has lasted long. In {time} {place} begins to close."   # `warn_s` before that
 [said.raid_closes]
 text = "{place} closes in {time}."                                  # at 60 and 10 seconds left; the altar's answer to a bind in the last seconds
 [said.raid_closing]
-text = "{place} closes in {time}, and everybody is taken to {home}."   # to who arrives while the clock runs
+text = "{place} closes in {time}, and everybody is taken to {to}."   # to who arrives while the clock runs
 [said.raid_missed]
-text = "{stage} was won without you, and it is fought once a raid. What comes after it does not count for you this time."   # to one who was lost in its fight and is back
+text = "{stage} was won without you. Nothing after it counts for you until the Dungeon is new."   # to one who was lost in its fight and is back
 [said.raid_home]
-text = "{place} is closed. You are taken to {home}."                 # at the clock's end
+text = "{place} is closed. You are taken to {to}."                 # at the clock's end
 [said.raid_home_rite]
-text = "{place} is closed. The altar in {home} serves the Rite as well."   # the same, to one whose next stage is the Rite
+text = "{place} is closed. The altar in {to} serves the Rite as well."   # the same, to one whose next stage is the Rite
 [said.raid_new]
 text = "{place} is new. Its enemies stand again."                   # made new around who could not be taken home
 [said.raid_shut]
 text = "A raid has just ended in {place}. It opens new in a moment."   # to who comes in as everybody is taken home
 [said.raid_idle_soon]
-text = "You have done nothing for a while. In {time} you are taken to {home}."   # raid.toml `idle_s`
+text = "You have done nothing for a while. In {time} you are taken to {to}."   # raid.toml `idle_s`
 [said.raid_idle]
-text = "You did nothing for {time}. You are taken to {home}."
+text = "You did nothing for {time}. You are taken to {to}."
 [said.room_empty]
 text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
 [said.room_returns_for]

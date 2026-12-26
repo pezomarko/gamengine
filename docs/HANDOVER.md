@@ -76,6 +76,11 @@ a model nothing reads, and `map check` refuses it.
 - **Places**: `gm_area`, a POINT with `origin`, `size "X Y Z"`, `key`, optionally
   `practice "1"` and `fog_density` / `fog_color`. The corner's label is the words key
   `place.<key>.name`.
+- **Doors and chests** (since 2026-12-26, START.md 5, "Doors"; BUILDING.md "The vocabulary"): a map
+  whose rooms are fought in order places a `gm_fixture` door in the way out of each and a chest in
+  each (its `encounter` the room's fight, its `opens` the door). Then nobody is held by a box of his
+  own, and the rest of this point is asked only of what stays true of a room: its creature posts
+  and its shrine inside it, no overlap. `gm-tools content check` says what a map's fixtures lack.
 - **The rooms of the journey** (since 2026-12-24, START.md 5, "In order"): an area whose `key` is a
   fought stage's (`gate`, `hall`, `antechamber`, `warden`), and the one the goal `rite` stands in,
   is that stage's room. To a character who may not enter yet the box is a wall, so it must close
@@ -464,8 +469,8 @@ Rows marked * were seen on earlier captures and not looked at again.
 The ring the HUD draws under a boss is not widened with him: the number it needs is
 `app::looks::drawn_scale(pack, kind)`.
 
-A body that falls stays on the ground until its encounter's creatures stand again (600 s at
-the Gate): the client draws it for as long. A sink and fade after some seconds would be in
+A body that falls stays on the ground until its encounter's creatures stand again (in the
+dungeon: until it is made new, START.md 5, "Doors"): the client draws it for as long. A sink and fade after some seconds would be in
 `crates/gm-client/src/avatars.rs` and the snapshot's dead stance.
 
 ### 2.4 Budgets

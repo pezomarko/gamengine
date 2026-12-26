@@ -10,6 +10,7 @@ mod dungeon;
 mod fixtures;
 mod glb;
 mod hubcli;
+mod kinds;
 mod land;
 mod mapbuild;
 mod mapcheck;

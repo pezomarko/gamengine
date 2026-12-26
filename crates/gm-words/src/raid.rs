@@ -10,7 +10,7 @@ fn said(key: W, place: &str, home: &str, ms: u32) -> String {
     let (place, time) = (capital(the(place)), num::secs(ms));
     let args = [
         ("place", place.as_str().into()),
-        ("home", the(home).into()),
+        ("to", the(home).into()),
         ("time", time.as_str().into()),
     ];
     say(key, &args)
@@ -25,7 +25,7 @@ pub fn over(who: &str, place: &str, home: &str, ms: u32) -> String {
     let args = [
         ("who", who.into()),
         ("place", place.as_str().into()),
-        ("home", the(home).into()),
+        ("to", the(home).into()),
         ("time", time.as_str().into()),
     ];
     say(W::SaidRaidOverText, &args)
@@ -36,9 +36,9 @@ pub fn old(long: u32, place: &str, home: &str, ms: u32) -> String {
     let (long, time) = (num::secs(long), num::secs(ms));
     let place = capital(the(place));
     let args = [
-        ("long", long.as_str().into()),
+        ("limit", long.as_str().into()),
         ("place", place.as_str().into()),
-        ("home", the(home).into()),
+        ("to", the(home).into()),
         ("time", time.as_str().into()),
     ];
     say(W::SaidRaidOldText, &args)
@@ -79,7 +79,7 @@ pub fn home(place: &str, home: &str, rite: bool) -> String {
         true => W::SaidRaidHomeRiteText,
         false => W::SaidRaidHomeText,
     };
-    let args = [("place", place.as_str().into()), ("home", the(home).into())];
+    let args = [("place", place.as_str().into()), ("to", the(home).into())];
     say(key, &args)
 }
 
@@ -97,13 +97,13 @@ pub fn shut(place: &str) -> String {
 /// Who does nothing is taken home, in so long; and he is.
 pub fn idle_soon(home: &str, ms: u32) -> String {
     let time = num::secs(ms);
-    let args = [("time", time.as_str().into()), ("home", the(home).into())];
+    let args = [("time", time.as_str().into()), ("to", the(home).into())];
     say(W::SaidRaidIdleSoonText, &args)
 }
 
 pub fn idle(home: &str, ms: u32) -> String {
     let time = num::secs(ms);
-    let args = [("time", time.as_str().into()), ("home", the(home).into())];
+    let args = [("time", time.as_str().into()), ("to", the(home).into())];
     say(W::SaidRaidIdleText, &args)
 }
 
@@ -130,8 +130,7 @@ mod tests {
             (closes(d, 10_000), "The Dungeon closes in 10 s."),
             (
                 missed("gate"),
-                "The Gate was won without you, and it is fought once a raid. What comes after it \
-                 does not count for you this time.",
+                "The Gate was won without you. Nothing after it counts for you until the Dungeon is new.",
             ),
             (
                 closing(d, t, 161_000),

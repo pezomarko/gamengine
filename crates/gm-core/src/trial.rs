@@ -373,6 +373,7 @@ mod tests {
             hold_s: 0,
             squad_harm: 1000,
             acts: Acts::default(),
+            beside: Acts::default(),
         }
     }
 

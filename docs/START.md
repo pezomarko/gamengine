@@ -847,8 +847,8 @@ arriving (somebody was struck in his first).
     it new, clock and all. (Rejected: keeping it against the stranger, who would stand in the
     half-won dungeon of somebody who may never come back.) What he owed of the wash is his again
     with the venom; and who was lost in a fight that was then won without him is told on his return
-    that nothing after that room counts for him this time ("The Gate was won without you, and it is
-    fought once a raid. ...").
+    that nothing after that room counts for him this time ("The Gate was won without you. Nothing
+    after it counts for you until the Dungeon is new.").
   - **Three minutes after the Warden** (`close_s`; the owner, 2026-12-25: "3 min -> auto teleport to
     town -> everything respawns for the next raiders"). The clock starts as the raid's last
     encounter (`ends`) is cleared. Everybody inside, and whoever arrives after, is told the time

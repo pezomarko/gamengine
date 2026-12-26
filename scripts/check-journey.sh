@@ -11,12 +11,12 @@
 #       --port: the first of the ports used (hub, town, arena, a dungeon a body and one each for
 #       the others below); default random. --mode: the control style (default: what each body is offered first).
 #   Beside them, for what three who play alone and pass cannot show (the review of 2026-12-24, S-12):
-#     dasher      somebody in a hurry, who must get nowhere (START.md 5, "In order")
-#     runner      somebody who runs from the Gate's fight to the next room's line, and leaves by the stairs
+#     dasher      somebody in a hurry, who must get nowhere (START.md 5, "Doors")
+#     runner      somebody who runs from the Gate's fight to the next room's door, and leaves by the stairs
 #                 (COMPANIONS.md 9.4): nobody of the fight goes past the line, and the door is a door
 #     stands, sips  two who must not pass: one does nothing in the Gate's fight, one drinks its kits there
 #     tester      "test, then commit" (START.md 3.1): a point, the element and the style changed at the rack
-#     pair        two new characters in ONE dungeon, one a stage behind the other: both end with all of it
+#     pair        two new characters in ONE dungeon, one a stage behind the other: both end with all of it, in a raid or two
 #   (--cases: these alone; with --bodies none a case plays by itself, for whoever works on it.)
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run WIPES) and psql.
 #   Before it, offline (SKIP_TESTS=1 leaves it out): who plays his part passes at every stage in seven
@@ -215,6 +215,11 @@ wore() { first_or_last "build New$1:" ' warden_bound=[tf]' "$1"; }
 taught() { first_or_last "lesson New$1:" ' yielded=true ' "$1"; }
 # The last time it asked at an altar, if it ever did.
 altar() { plain "$tmp/$1"-play*.log | grep "^journey New$1:" | grep -v ' rite=no ' | tail -1 || true; }
+# The dungeon's clock as a body was told it: the seconds it began with, and those left when
+# the rite was done.
+clock() { first_or_last "clock New$1:" ' bound_left=[0-9]' "$1"; }
+# The zones of its first play, in order.
+visited() { plain "$tmp/$1-play1.log" | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p' | head -1; }
 # 1 when some play of its says it asked an altar for the rite and was told that it is done.
 asked_for_it() { if [[ "$(plain "$tmp/$1"-play*.log | grep -c "^journey New$1: .* rite=done ")" -ge 1 ]]; then echo 1; else echo 0; fi; }
 knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (locked) or what else was said
@@ -225,18 +230,23 @@ knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (lo
 cost() { [[ -s "$tmp/$1.pid" ]] && kill "$(cat "$tmp/$1.pid")" 2>/dev/null || true; }
 
 # ---- one body's journey ----
-dungeon() { zone "dungeon-$1" dungeon "$2" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry; }
+# (A bot that ends its session has lost its line, for all the zone knows, and its raid would be
+# kept two minutes for it: here the dungeon is new as soon as nobody is in it, START.md 5, "Doors".)
+dungeon() { zone "dungeon-$1" dungeon "$2" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry --raid-empty-secs 0; }
 
 play() { # BODY DUNGEON-PORT: until the Warden has fallen to it, TRIES times at most
-  local body=$1 port=$2 n
+  # (A second try is a second raid in the same zone: nobody is in it meanwhile, so it is new.)
+  # The first of the bodies does not leave when it is bound: it waits by the altar for the end
+  # of the dungeon's clock, which takes it to the Town.
+  local body=$1 port=$2 n how=journey
+  [[ "$body" == "${BODY[0]}" ]] && how=home
   for n in $(seq 1 "$TRIES"); do
-    if [[ "$n" -gt 1 ]]; then cost "dungeon-$body"; sleep 1; dungeon "$body" "$port" || return 0; fi
     local from=(--zone "dungeon-$body" --secs "$DUNGEON_LIMIT")
     if [[ "$(passed "$body" yard)" == 0 ]]; then
       from=(--zone town --travel-to "dungeon-$body" --travel-after "$TOWN_LIMIT" --secs $((TOWN_LIMIT + DUNGEON_LIMIT)))
     fi
     echo "$n" >"$tmp/$body.tries"
-    bot "$body" "play$n" "${from[@]}" --behaviour journey --seed $((SEED + n - 1)) || true
+    bot "$body" "play$n" "${from[@]}" --behaviour "$how" --seed $((SEED + n - 1)) || true
     [[ "$(passed "$body" warden)" == 1 ]] && break
   done
   # Felled, and the time ran out on the way to the altar behind him: the town has one too.
@@ -268,7 +278,7 @@ judge_town() {
   check "$body" "the Yard opens the second move" "" "$(is "$(field "$y" opened)" second)" "the next reading opened $(field "$y" opened)"
   check "$body" "the Yard says what it opened" "" "$([[ "$(field "$y" unlocked)" == second:?* ]] && echo 1 || echo 0)" "$(field "$y" unlocked)"
   check "$body" "the Yard pays $YARD silver, once" "" "$(is "$(paid "$body" 2)" "$YARD")" "$(paid "$body" 2) silver"
-  check "$body" "travels from the town to the dungeon" "" "$(is "$(plain "$tmp/$body-play1.log" | grep -c 'travel ticket')" 1)" "by the town's ticket"
+  check "$body" "travels from the town to the dungeon" "" "$(is "$(visited "$body" | sed 's/", "/ /g' | awk '{ print $1 " " $2 }' | tr -d '[]"')" "town:town dungeon-$body:dungeon")" "$(visited "$body")"
 }
 
 judge_dungeon() {
@@ -322,6 +332,19 @@ judge_dungeon() {
   check "$body" "the bind, told and on the books" J5 "$(is "$(field "$w" rite) $(field "$w" bound) $(passed "$body" rite)" "done true 1")" \
     "rite $(field "$w" rite), bound $(field "$w" bound), $(passed "$body" rite) row"
   check "$body" "the Signature woke" J5 "$(is "$(field "$w" form)" "$(q "select essence_form from characters where name = 'New$body'")")" "$(field "$w" form)"
+  # Three minutes after the Warden (START.md 5, "Doors"): time enough to be bound behind him;
+  # who is still there at their end is taken to the Town, and has asked for nothing.
+  local c; c="$(clock "$body")"
+  check "$body" "the Warden's fall starts the clock of three minutes" "" "$(is "$(field "$c" closes_in)" 180)" "$(field "$c" closes_in) s"
+  check "$body" "bound behind the Warden, before its end" "" "$(some "$(field "$c" bound_left)" -)" "with $(field "$c" bound_left) s left"
+  if [[ "$body" == "${BODY[0]}" ]]; then
+    local home; home="$(plain "$tmp/$body"-play*.log | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p' | tail -1)"
+    check "$body" "at its end it is in the Town, and never asked" "" "$([[ "$home" == *"\"dungeon-$body:dungeon\", \"town:town\"]" ]] && echo 1 || echo 0)" "${home:-nowhere}"
+  fi
+  # And the next raid finds a new dungeon: every chest guarded, every door shut.
+  local doors=""
+  enter "$body" new --zone "dungeon-$body" --secs 3 --behaviour hold && doors="$(plain "$tmp/$body-new.log" | sed -n "s/^doors New$body: //p")"
+  check "$body" "the dungeon is new for the next raid" "" "$([[ "$doors" =~ ^0(,0)+$ ]] && echo 1 || echo 0)" "its doors and chests: ${doors:-nothing}"
   local r; r="$(stage "$body" rite)"
   check "$body" "the rite says what it opened" J5 "$([[ "$(field "$r" unlocked)" == *signature:* && "$(field "$r" unlocked)" == *arena:* ]] && echo 1 || echo 0)" "$(field "$r" unlocked)"
   within "$body" "the Warden in time" "$(field "$(stage "$body" warden)" secs)" "$MAX_WARDEN"
@@ -386,21 +409,21 @@ raid() { plain "$tmp/$1-$2.log" | grep '^raid ' | tail -1 || true; } # BODY LOG:
 among() { if [[ ",$(tr -d '[]' <<<"$2")," == *",$1"[,:]* ]]; then echo 1; else echo 0; fi; } # WORD LIST
 
 # ---- somebody in a hurry ----
-# START.md 5, "In order" (the owner, 2026-12-24: "the dungeon can be dashed through to the
+# START.md 5, "Doors" (the owner, 2026-12-24: "the dungeon can be dashed through to the
 # warden"): a character runs past every creature for the last room, with the Yard behind it
-# and again with the Gate behind it. Each time the room after its own stage's is as far as it
-# gets, and nothing of what it ran past is on the hub's books.
+# and again with the Gate behind it. Each time the first door is as far as it gets (its key
+# lies in the chest the Gate's man guards), and nothing is on the hub's books.
 dasher() { # DUNGEON-PORT
-  local body=dasher at held trials
+  local body=dasher at r trials
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
   dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   made "$body" soldier "$body" || { closed "$body"; return; }
-  for at in "yard hall" "gate antechamber"; do
-    stands_at "$body" "${at% *}"
+  for at in yard gate; do
+    stands_at "$body" "$at"
     trials="$(passes "$body")"
-    enter "$body" "after-${at% *}" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" || true
-    held="$(field "$(raid "$body" "after-${at% *}")" held_at)"
-    check "$body" "with the ${at% *} behind it, held at the ${at#* }" "" "$(among "${at#* }" "$held")" "held at ${held:-nothing}"
+    enter "$body" "after-$at" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" || true
+    r="$(raid "$body" "after-$at")"
+    check "$body" "with the $at behind it, the first door stops it" "" "$(is "$(field "$r" cleared)" "[]")" "cleared $(field "$r" cleared)"
     check "$body" "and nothing on the books" "" "$(is "$(passes "$body")" "$trials")" "$(passes "$body")"
   done
   check "$body" "no coin and no Essence" "" "$(is "$(coin "$body") $(q "select coalesce(essence_form, 'none') from characters where name = 'New$body'")" "0 none")" "$(coin "$body") silver"
@@ -409,11 +432,12 @@ dasher() { # DUNGEON-PORT
 
 # ---- somebody who runs from the fight ----
 # COMPANIONS.md 9.4 (a new player, 2026-12-25: "the Warden fought on in a room I could not
-# enter"): one who has begun the Gate's fight runs on to the Hall, which is shut to it, and
-# waits there with its back to the line. The Shield-bearer comes after it as far as his room
-# goes and turns (a shove or a lunge may put him a step out of it; the way to the Hall is
-# 256 units); neither he nor one of the squad is seen in the Hall. Then it goes back past
-# him to the stairs it came in by, and that door takes it to the town, with no list.
+# enter"): one who has begun the Gate's fight runs on to the door of the Hall, which is shut
+# (START.md 5, "Doors": its key lies in the chest he guards), and waits there with its back
+# to it. The Shield-bearer comes after it as far as his room goes and turns (a shove or a
+# lunge may put him a step out of it); neither he nor one of the squad is seen beyond the
+# door. Then it goes back past him to the stairs it came in by, and that door takes it to
+# the town, with no list.
 runner() { # DUNGEON-PORT
   local body=runner l zones
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
@@ -421,10 +445,10 @@ runner() { # DUNGEON-PORT
   made "$body" soldier "$body" || { closed "$body"; return; }
   enter "$body" line --zone "dungeon-$body" --secs 120 --behaviour lure --seed "$SEED" || true
   l="$(plain "$tmp/$body-line.log" | grep '^lure ' | head -1 || true)"
-  check "$body" "runs to the Hall's line and waits there" "" "$([[ "$(field "$l" held_at)" == "[hall]" ]] && awk -v s="$(field "$l" stood)" 'BEGIN { exit !(s > 5) }' && echo 1 || echo 0)" "at $(field "$l" held_at) for $(field "$l" stood) s"
+  check "$body" "runs to the Hall's door and waits there" "" "$(awk -v s="$(field "$l" stood)" 'BEGIN { print (s > 5) ? 1 : 0 }')" "for $(field "$l" stood) s"
   check "$body" "the Shield-bearer comes after it" "" "$(awk -v n="$(field "$l" came)" 'BEGIN { print (n > 60) ? 1 : 0 }')" "$(field "$l" came) units from his post"
   check "$body" "and turns where his room ends" "" "$(awk -v n="$(field "$l" out)" 'BEGIN { print (n != "" && n <= 64) ? 1 : 0 }')" "$(field "$l" out) units out of it"
-  check "$body" "nobody of the fight is past the line" "" "$(awk -v n="$(field "$l" over)" 'BEGIN { print (n != "" && n <= 1.5) ? 1 : 0 }')" "$(field "$l" over) units past it"
+  check "$body" "nobody of the fight is past the door" "" "$(awk -v n="$(field "$l" over)" 'BEGIN { print (n != "" && n <= 1.5) ? 1 : 0 }')" "$(field "$l" over) units past it"
   zones="$(plain "$tmp/$body-line.log" | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p' | head -1)"
   check "$body" "the stairs take it to the town" "" "$([[ "$zones" == '["dungeon-runner:dungeon", "town:town"]' ]] && echo 1 || echo 0)" "${zones:-nowhere}"
   closed "$body"
@@ -502,9 +526,10 @@ tester() {
 }
 
 # ---- two people in one dungeon ----
-# Two new characters in ONE dungeon, one a stage ahead of the other (START.md 5, "In order"):
-# each is held at the room after its own stage, the Gate stands again for the one behind, and
-# both end with all four. They play as strangers who met: a party, a lent squad each.
+# Two new characters in ONE dungeon, one a stage ahead of the other (START.md 5, "Doors"):
+# they raid as strangers who met, a party, a lent squad each. Nothing stands up for the one
+# behind: the Gate is fought once, by both, and a room he misses he makes up in another raid,
+# in the same zone: it is made new when both have left it.
 pair() { # DUNGEON-PORT
   local book=pair who n s back pids
   : >"$tmp/$book.steps"
@@ -518,19 +543,14 @@ pair() { # DUNGEON-PORT
     enter behind "$log" --zone "dungeon-$book" --seed $((SEED + 1)) --sociable "$@" & pids+=("$!")
     for who in "${pids[@]}"; do wait "$who" || true; done
   }
-  both dash --secs 60 --behaviour dash
-  for s in "ahead antechamber" "behind hall"; do
-    back="$(field "$(raid "${s% *}" dash)" held_at)"
-    check "$book" "the one ${s% *} is held at the ${s#* }" "" "$(among "${s#* }" "$back")" "held at ${back:-nothing}"
-  done
   for n in $(seq 1 "$TRIES"); do
     echo "$n" >"$tmp/$book.tries"
     both "play$n" --secs "$DUNGEON_LIMIT" --behaviour journey
     [[ "$(passed ahead warden)$(passed behind warden)" == 11 ]] && break
   done
   check "$book" "the two are one party" "" "$([[ "$(plain "$tmp"/behind-play*.log | grep -c ' party name=Newbehind party=.*Newahead')" -ge 1 ]] && echo 1 || echo 0)" "as the zone told the one behind"
-  back="$(plain "$tmp"/behind-*.log | sed -n 's/.* called_back=\[\([^]]*\)\].*/\1/p' | paste -sd, -)"
-  check "$book" "the Gate stands again for the one behind" "" "$(among gate "$back")" "called back for it: ${back:-nothing}"
+  back="$(plain "$tmp"/behind-*.log "$tmp"/ahead-*.log | sed -n 's/.* called_back=\[\([^]]*\)\].*/\1/p' | paste -sd, - | tr -d ,)"
+  check "$book" "nothing stood up for either of them" "" "$(is "$back" "")" "called back: ${back:-nothing}"
   for who in ahead behind; do
     for s in "gate|the Gate" "hall|the Hall" "antechamber|the Antechamber" "warden|the Warden"; do
       check "$book" "the one $who has ${s#*|}" "" "$(passed "$who" "${s%|*}")" "$(passes "$who")"
