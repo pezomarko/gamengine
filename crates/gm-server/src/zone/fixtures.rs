@@ -62,6 +62,13 @@ pub(super) struct Fixed {
     waits: HashMap<EntityId, (usize, Tick)>,
     /// Travels that wait for a drop's report: who, where to, and since when.
     leaving: Vec<(EntityId, String, Instant)>,
+    /// The wash a character still owed when his body left (a dropped line between the
+    /// Antechamber's fight and its shrine): kept for the body he comes back in, until the
+    /// dungeon is made new.
+    owed: HashMap<CharacterId, gm_ai::director::OwedWash>,
+    /// The bodies that came back owing one: the shrine takes it from them without the
+    /// venom, which went with the body that had it.
+    back: HashSet<EntityId>,
 }
 
 /// The map's world with what is solid of its fixtures now: what every body, bolt, blow,
@@ -213,10 +220,40 @@ impl Run {
         self.fixed.all.renew(tick);
         self.fixed.unguarded(&self.world, tick);
         self.fixed.waits.clear();
+        self.fixed.owed.clear();
+        self.fixed.back.clear();
         let ids: Vec<EntityId> = self.sessions.keys().copied().collect();
         for id in ids {
             self.tell_fixtures(id);
         }
+    }
+
+    /// A body leaves the director's care (its line dropped, it travels, another took its
+    /// place): the director forgets it, and what it still owed of a wash is kept by its
+    /// character (`character`: whose it was, where the hub's slot is gone already).
+    pub(super) fn human_gone(&mut self, id: EntityId, character: Option<CharacterId>) {
+        let owed = self.director.human_left(&mut self.zone, id);
+        self.fixed.back.remove(&id);
+        let slot = self.hub_slots.get(&id).map(|slot| slot.character);
+        let character = character.or(slot);
+        if let (false, Some(character)) = (owed.is_empty(), character) {
+            self.fixed.owed.insert(character, owed);
+        }
+    }
+
+    /// An arrival whose character left owing a wash owes it again in this body.
+    pub(super) fn owes_again(&mut self, id: EntityId) {
+        let character = self.hub_slots.get(&id).map(|slot| slot.character);
+        if let Some(owed) = character.and_then(|c| self.fixed.owed.remove(&c)) {
+            self.director.owes_again(id, owed);
+            self.fixed.back.insert(id);
+        }
+    }
+
+    /// Whether the shrine has a wash to take from a body without venom on it, and takes
+    /// it as asked: he came back owing one.
+    pub(super) fn came_back_owing(&mut self, id: EntityId) -> bool {
+        self.fixed.back.remove(&id)
     }
 
     /// `DirectorEvent::Encounter { state: Cleared }`: the chest its creatures guarded is
@@ -252,7 +289,8 @@ impl Run {
             return Err(String::new());
         };
         let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
-        if !p.alive || p.ghost || !self.fixed.all.in_reach(fixture, feet) {
+        // (Who is in a scene is held: his `E` is for nothing until it is over.)
+        if !p.alive || p.ghost || p.staged.is_some() || !self.fixed.all.in_reach(fixture, feet) {
             return Err(String::new());
         }
         let (all, placed) = (&self.fixed.all, &self.fixed.all.placed()[fixture]);
@@ -624,5 +662,204 @@ impl Run {
             .map(|i| all.placed()[i].room.as_str())
             .collect();
         (!rooms.is_empty()).then(|| said::under_way(&rooms))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::zone::practice::tests::a_yard;
+    use gm_ai::director::LootGrant;
+    use gm_core::vocab::Mode;
+    use gm_net::transport::{Identity, server_config};
+
+    const DUNGEON: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/maps/built/dungeon.bsp"
+    );
+    const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+
+    /// A wild zone of the dungeon with the shipped content and no hub behind it, where only
+    /// the encounters `kept` have anybody on their posts, and a Soldier in it with a hub's
+    /// slot (character 7) who stands before the Gate's chest.
+    fn a_dungeon(kept: &[&str]) -> (Run, EntityId) {
+        let mut world = ZoneWorld::load(std::path::Path::new(DUNGEON)).expect("the dungeon");
+        world
+            .creature_posts
+            .retain(|p| kept.contains(&p.encounter.as_str()));
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let content = std::path::Path::new(CONTENT);
+        let cfg = ZoneConfig {
+            wild: true,
+            content: gm_content::load_dir(content, TickRate::COMBAT).expect("content"),
+            looks: gm_content::looks::Looks::load_dir(content).expect("looks"),
+            ..ZoneConfig::default()
+        };
+        let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
+        let def = run.pack.bodies.iter().find(|b| b.key == "soldier").unwrap();
+        let choice = control::BodyChoice {
+            body: "soldier".into(),
+            mode: Mode::Action,
+            attributes: def.suggested,
+            aspects: gm_core::matrix::Aspects::NONE,
+            actives: Vec::new(),
+        };
+        let build = choice.build(&run.pack).unwrap();
+        let id = run.zone.add_player_at(build, 1, Vec3::ZERO, 0.0);
+        // A hub's slot as the yard's tests make one.
+        let (mut yard, in_yard) = a_yard(false, "soldier", Mode::Action, "starter_sword");
+        let slot = yard.hub_slots.remove(&in_yard).unwrap();
+        run.hub_slots.insert(id, slot);
+        stand_at(&mut run, id, "chest_gate");
+        (run, id)
+    }
+
+    /// The body is put before a fixture, in its reach: a door's on its party's side.
+    fn stand_at(run: &mut Run, id: EntityId, key: &str) {
+        let fixture = run.fixed.all.named(key).unwrap();
+        let placed = &run.fixed.all.placed()[fixture];
+        let before = match run.fixed.all.is(fixture) {
+            Some(FixtureIs::Door) => -40.0,
+            _ => 40.0,
+        };
+        let feet = placed.to_map(Vec3::X * before);
+        let yaw = placed.yaw;
+        run.zone
+            .put_at(id, feet - Vec3::Z * Hull::Player.mins().z, yaw);
+    }
+
+    fn step(run: &mut Run) {
+        run.zone.step(&walled(&run.world, &run.fixed));
+        run.step_fixtures();
+        let events: Vec<ZoneEvent> = run.zone.events.drain(..).collect();
+        run.scenes_step(&events);
+    }
+
+    /// `E` at the fixture, and the zone runs until whatever it started is over (a scene
+    /// of the pack, and the fixture's own motion).
+    fn press(run: &mut Run, id: EntityId, key: &str) {
+        let fixture = run.fixed.all.named(key).unwrap();
+        stand_at(run, id, key);
+        run.on_use(id, fixture as u8);
+        for _ in 0..run.zone.rate.ms_to_ticks(12_000) {
+            step(run);
+        }
+    }
+
+    fn state(run: &Run, key: &str) -> u8 {
+        let fixture = run.fixed.all.named(key).unwrap();
+        assert!(run.fixed.all.at_rest(fixture, run.zone.tick), "{key} moves");
+        run.fixed.all.state(fixture).unwrap()
+    }
+
+    fn refused(run: &mut Run, id: EntityId, key: &str) -> String {
+        let fixture = run.fixed.all.named(key).unwrap();
+        stand_at(run, id, key);
+        run.may_use(id, fixture).expect_err("it is refused")
+    }
+
+    /// The table of `E` (START.md 5, "Doors"), on the shipped dungeon: a chest nobody guards
+    /// is ready from the start and one that is guarded says so; a door says where its key
+    /// lies; out of reach nothing is said; a chest opens, then its door, each through the
+    /// scene the pack has for it, and the door is a wall until it stands open; an open
+    /// chest says what its key is for while that door is shut, and that it is empty after.
+    #[tokio::test]
+    async fn e_opens_a_ready_chest_and_then_its_door_and_says_why_not() {
+        let (mut run, id) = a_dungeon(&["warden"]);
+        let ready = ["chest_gate", "chest_hall", "chest_antechamber"];
+        assert!(ready.iter().all(|c| state(&run, c) == chest::READY));
+        assert_eq!(state(&run, "chest_warden"), chest::GUARDED);
+        assert_eq!(refused(&mut run, id, "chest_warden"), said::guarded());
+        assert_eq!(
+            refused(&mut run, id, "door_hall"),
+            said::locked(Some("chest_gate"))
+        );
+        // Out of reach (he stands at the door): no word, and nothing happens.
+        let chest = run.fixed.all.named("chest_gate").unwrap();
+        assert_eq!(run.may_use(id, chest), Err(String::new()));
+        run.on_use(id, chest as u8);
+        assert_eq!(state(&run, "chest_gate"), chest::READY);
+
+        let walls = run.fixed.all.solids_at(run.zone.tick).len();
+        press(&mut run, id, "chest_gate");
+        assert_eq!(state(&run, "chest_gate"), chest::OPEN);
+        // (Through the pack's scene: he was told its start, with the name of the key.)
+        let shown = |(to, msg): &(EntityId, FromZone)| match msg {
+            FromZone::Scene(start) if *to == id => Some(start.words.clone()),
+            _ => None,
+        };
+        let scenes: Vec<Vec<String>> = run.scenes.said.iter().filter_map(shown).collect();
+        assert_eq!(scenes, [[said::key("door_hall").to_string()]]);
+        assert_eq!(
+            refused(&mut run, id, "chest_gate"),
+            said::empty(Some("door_hall"))
+        );
+        // The door: shut and a wall while he asks; open, and one wall fewer, afterwards.
+        assert_eq!(state(&run, "door_hall"), door::SHUT);
+        assert_eq!(run.fixed.all.solids_at(run.zone.tick).len(), walls);
+        press(&mut run, id, "door_hall");
+        assert_eq!(state(&run, "door_hall"), door::OPEN);
+        assert_eq!(run.fixed.all.solids_at(run.zone.tick).len(), walls - 1);
+        assert_eq!(refused(&mut run, id, "door_hall"), "");
+        assert_eq!(refused(&mut run, id, "chest_gate"), said::empty(None));
+        // The next door is no business of this key.
+        assert_eq!(
+            refused(&mut run, id, "door_antechamber"),
+            said::locked(Some("chest_hall"))
+        );
+    }
+
+    /// What the Warden drops is his chest's from his fall on, by character, and goes out
+    /// once: when the chest is opened. An opened chest holds nothing more.
+    #[tokio::test]
+    async fn the_wardens_drop_is_held_by_his_chest_and_goes_out_once() {
+        let (mut run, id) = a_dungeon(&["warden"]);
+        let grant = || LootGrant {
+            human: id,
+            items: vec!["warden_plate".into()],
+            coin: 2,
+        };
+        let chest = run.fixed.all.named("chest_warden").unwrap();
+        assert!(run.hold_loot("warden", 77, vec![grant()]).is_ok());
+        assert_eq!(run.fixed.owing(7), [chest]);
+        // Guarded still (the test felled nobody): nothing goes out for his `E`.
+        stand_at(&mut run, id, "chest_warden");
+        run.on_use(id, chest as u8);
+        assert_eq!(run.fixed.owing(7), [chest]);
+        run.chest_ready("warden");
+        press(&mut run, id, "chest_warden");
+        assert_eq!(state(&run, "chest_warden"), chest::OPEN);
+        assert!(run.fixed.owing(7).is_empty() && run.fixed.held.is_empty());
+        assert_eq!(run.report.loot_items, 1, "his part was given, once");
+        // A kill told after the chest is open is not the chest's to hold.
+        assert_eq!(
+            run.hold_loot("warden", 78, vec![grant()]),
+            Err(vec![grant()])
+        );
+    }
+
+    /// Who leaves before the chest is opened has his share on the way out (the hub pays
+    /// who was in the zone last), and so have the others it owes: once.
+    #[tokio::test]
+    async fn who_leaves_before_the_chest_is_opened_has_his_share_as_he_goes() {
+        let (mut run, id) = a_dungeon(&["warden"]);
+        let grant = LootGrant {
+            human: id,
+            items: vec!["warden_plate".into()],
+            coin: 2,
+        };
+        assert!(run.hold_loot("warden", 77, vec![grant]).is_ok());
+        let given = run.give(run.fixed.owing(7)[0], Some("Somebody"));
+        let plate = vec![(7, "warden_plate".to_string())];
+        assert_eq!(given, Some((77, plate, vec![(7, 2)])));
+        // Nothing is left to give: not as he goes, not as the zone stops.
+        assert!(!run.settle_for(id) && run.fixed.held.is_empty());
+        run.settle_at_the_end().await;
+        assert_eq!(run.report.loot_items, 1);
     }
 }

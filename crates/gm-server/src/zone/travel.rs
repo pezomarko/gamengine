@@ -59,7 +59,7 @@ impl Run {
                     web: ticket.web,
                 });
                 self.zone.set_ghost(id, true);
-                self.director.human_left(&mut self.zone, id);
+                self.human_gone(id, None);
                 if let Some(slot) = self.hub_slots.get_mut(&id) {
                     slot.ghost_since = Some(Instant::now());
                 }
