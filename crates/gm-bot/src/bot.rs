@@ -700,7 +700,12 @@ impl BotRun {
             if let (Some((nav, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
                 let hz = self.rate.hz();
-                let steer = navigator.steer(nav, self.world.collision(), me, goal, 12.0, tick, hz);
+                let shut = self.client.fixtures().solids_at(self.client.zone_tick());
+                let walled = gm_core::fixture::FixtureWorld {
+                    base: self.world.collision(),
+                    solids: &shut,
+                };
+                let steer = navigator.steer(nav, &walled, me, goal, 12.0, tick, hz);
                 self.brain.toward = Some(steer.toward);
             }
             // (Before the first snapshot the body is still at the origin.)

@@ -200,7 +200,7 @@ books() { # label, coin that moved in trades, hires
   [[ -n "$line" ]] || { fail "the hub's audit said nothing"; return; }
   echo "$line"
   equal "$(echo "$line" | sed -n 's/.* unsound=\([0-9-]*\).*/\1/p')" 0 "$1: balances that disagree with the ledger"
-  [[ "$KILL" == 0 ]] || equal "$(echo "$line" | sed -n 's/.* drop=\([0-9]*\).*/\1/p')" "$KILL" "$1: coin from the kill"
+  [[ "$KILL" == 0 ]] || equal "$(echo "$line" | sed -n 's/.* drop=\([0-9]*\).*/\1/p')" "$((KILL * ${RAIDS_DONE:-1}))" "$1: coin from the Warden's fall, a raid"
   [[ -z "${2:-}" ]] || equal "$(echo "$line" | sed -n 's/.* trade=\([0-9]*\).*/\1/p')" "$2" "$1: coin that changed hands in trades"
   [[ -z "${3:-}" ]] || equal "$(echo "$line" | sed -n 's/.* hire=\([0-9]*\).*/\1/p')" "$3" "$1: coin the avatars' owners were paid"
 }
@@ -225,17 +225,40 @@ else
   #    and are of it there. They clear it together, each with the zone's recruits, and the
   #    hub splits what the Warden drops between them.
   #    The Yard is behind both, as behind anybody who comes to the dungeon; from the Gate on
-  #    each walks it in order (docs/START.md 5, "In order"): one that had no part in a room
-  #    stays for it, and the other with him, so a room may be cleared twice.
+  #    each walks it in order (docs/START.md 5, "In order" and "Doors").
   for who in Ana Bojan; do past_the_yard "$who" || { echo "FAIL: $who may not enter"; exit 1; }; done
-  "${bojan[@]}" --zone dungeon --secs 420 --behaviour raid --sociable > "$tmp/bojan-dungeon.log" 2>&1 &
-  bojan_pid=$!; pids+=("$bojan_pid")
-  ana_ok=1
-  "${ana[@]}" --zone dungeon --secs 420 --behaviour raid > "$tmp/ana-dungeon.log" 2>&1 || ana_ok=0
-  bojan_ok=1; wait $bojan_pid || bojan_ok=0
-  [[ "$ana_ok" == 1 && "$bojan_ok" == 1 ]] || { show "$tmp/ana-dungeon.log" 5; show "$tmp/bojan-dungeon.log" 5; fail "the two did not both finish the dungeon"; }
+  # A raid or two (START.md 5, "Doors": who is behind his party). Nothing stands up in a
+  # raid, so one of the two who had no part in a room (the other's squad won it in nine
+  # seconds) has the rest of that raid for nothing; beside his mate he has it in the next,
+  # in a dungeon made new: here, its zone ended and started. Both must have the four by then.
   # A list with what comes twice named once, where it came first.
   once() { tr -d '[]' | tr ',' '\n' | awk 'NF && !seen[$0]++' | paste -sd, - | sed 's/.*/[&]/'; }
+  raids_of() { plain "$tmp"/"$1"-dungeon-[0-9].log | /usr/bin/grep -a '^raid ' || true; }
+  # Everything a body passed in its raids so far, each once.
+  passed_in_all() { raids_of "$1" | while read -r line; do field "$line" trials_passed; done | paste -sd, - | once; }
+  all_four="[gate,hall,antechamber,warden]"
+  RAIDS_DONE=0
+  for try in 1 2; do
+    if [[ $try == 2 ]]; then
+      echo "one of the two missed a room (ana $(passed_in_all ana), bojan $(passed_in_all bojan)): a second raid, in a dungeon made new"
+      kill "$dungeon_pid" 2>/dev/null || true; wait "$dungeon_pid" 2>/dev/null || true
+      sleep 1
+      target/release/gm-server --map assets/maps/built/dungeon.bsp --listen 127.0.0.1:$((hp + 4)) --cert-out "$tmp/dungeon.der" \
+        "${link[@]}" --zone-id dungeon --zone-secret "$tmp" --squads --recruits "$RECRUITS" --arrive-at-entry \
+        --report-secs 5 > "$tmp/dungeon-2.log" 2>&1 &
+      dungeon_pid=$!; pids+=("$dungeon_pid")
+      shown "$tmp/dungeon-2.log" "zone running" $dungeon_pid 15 || { show "$tmp/dungeon-2.log"; echo "FAIL: the dungeon did not come up again"; exit 1; }
+    fi
+    "${bojan[@]}" --zone dungeon --secs 420 --behaviour raid --sociable > "$tmp/bojan-dungeon-$try.log" 2>&1 &
+    bojan_pid=$!; pids+=("$bojan_pid")
+    ana_ok=1
+    "${ana[@]}" --zone dungeon --secs 420 --behaviour raid > "$tmp/ana-dungeon-$try.log" 2>&1 || ana_ok=0
+    bojan_ok=1; wait $bojan_pid || bojan_ok=0
+    RAIDS_DONE=$try
+    for who in ana bojan; do cp "$tmp/$who-dungeon-$try.log" "$tmp/$who-dungeon.log"; done
+    [[ "$ana_ok" == 1 && "$bojan_ok" == 1 ]] || { show "$tmp/ana-dungeon.log" 5; show "$tmp/bojan-dungeon.log" 5; fail "the two did not both finish the dungeon"; break; }
+    [[ "$(passed_in_all ana)" == "$all_four" && "$(passed_in_all bojan)" == "$all_four" ]] && break
+  done
   both=0; coins=0; drops=0
   # (By its key: the sentence is the table's, and is reworded there.)
   no_role="$(words_of said.trials_for_one.text)" || fail "the sentence of the role trials is not in the words table"
@@ -245,29 +268,36 @@ else
     equal "$(party_of "$tmp/$who-dungeon.log" last)" "Ana,Bojan" "$who: of the party in the dungeon, as the claim said"
     equal "$(field "$raid" done)" true "$who: the dungeon was finished"
     # (The ladder of 2026-10-22, SKILLS.md 5, put the hall's pack and the antechamber's
-    # between the gate and the Warden: each is an encounter of its own.)
-    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g' | once)" "[gate,hall,antechamber,warden]" "$who: encounters cleared"
+    # between the gate and the Warden: each is an encounter of its own. Each is fought once
+    # a raid: nothing stands up.)
+    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g')" "$all_four" "$who: encounters cleared, each once"
     # (A component is `layer/name`; the bandage he gives each one beside them, ECONOMY.md
-    # 12.2, is `kit` and is not counted here.)
-    loot="$(field "$raid" loot | tr -d '[]')"
-    n="$(echo "$loot" | tr ',' '\n' | /usr/bin/grep -c / || true)"
+    # 12.2, is `kit` and is not counted here. The drop is shared among those whose turn the
+    # Warden's stage is: who missed a room in the first raid has his part in the second.)
+    n=0; c=0
+    while read -r line; do
+      [[ -n "$line" ]] || continue
+      loot="$(field "$line" loot | tr -d '[]')"
+      n=$((n + $(echo "$loot" | tr ',' '\n' | /usr/bin/grep -c / || true)))
+      one="$(field "$line" coin)"; number "$one" || one=0
+      c=$((c + one))
+    done < <(raids_of "$who")
     atleast "$n" 1 "$who: components from the Warden"
-    c="$(field "$raid" coin)"; number "$c" || c=0
     drops=$((drops + n)); coins=$((coins + c))
     # The ladder's steps and the Warden's fall are trials with no conditions, passed by
-    # everyone who was there (SKILLS.md 5; gm-ai/tests/party.rs says the same). The
+    # everyone who was there in his turn (SKILLS.md 5; gm-ai/tests/party.rs says the same). The
     # Warden's four role trials are for one player and a squad (COMPANIONS.md 11, PARTY.md 2):
     # a `warden_*` in this list is a party that passed one.
-    equal "$(field "$raid" trials_passed | once)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
+    equal "$(passed_in_all "$who")" "$all_four" "$who: trials passed in $RAIDS_DONE raid(s) (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
     # (To the log's end, not -q: a grep that leaves at its match kills the sed that still
     # writes, and pipefail calls that "not told": 7 to 16 of 300 readings of one log.)
-    if [[ -n "$no_role" ]] && plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aF "$no_role" > /dev/null; then
+    if [[ -n "$no_role" ]] && plain "$tmp"/"$who"-dungeon-[0-9].log | /usr/bin/grep -aF "$no_role" > /dev/null; then
       both=$((both + 1))
     fi
   done
   equal "$both" 2 "people told at the pull that a party passes no role trial"
-  equal "$drops" 3 "components the Warden dropped, split between the two"
-  equal "$coins" "$KILL" "silver the Warden dropped, split between the two"
+  equal "$drops" $((3 * RAIDS_DONE)) "components the Warden dropped in $RAIDS_DONE raid(s), split between the two"
+  equal "$coins" $((KILL * RAIDS_DONE)) "silver the Warden dropped in $RAIDS_DONE raid(s), split between the two"
   secs="$(field "$(plain "$tmp/ana-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)" secs)"
   atmost "$secs" "$(budget party max_secs_dungeon_together)" "seconds two people and their squads took for the dungeon"
   books "after the dungeon"

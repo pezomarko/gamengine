@@ -786,14 +786,19 @@ arriving (somebody was struck in his first).
     key lies in the Gate's chest."), the wash ("Wash the venom off at the shrine first.", to one
     who won the Antechamber and carries its venom: his party is not held by him), the fight (2 s
     after the last BLOW he gave or took, `Player::struck_at`: a venom's pulse is none; and no
-    engaged ledger). The press opens it by its kind's own motion (a lid 1.0 s, the leaves 1.2 s);
-    where the kind names a scene of the pack the scene does it (docs/SCENES.md), and what is given
-    never waits for one.
+    engaged ledger). The press starts the scene the kind names for the state it is in (`chest`,
+    `chest_warden`, `door` of `scenes.toml`, docs/SCENES.md; shown are the key's name and model, or
+    the place beyond the door): the fixture changes at the scene's `state` beat and a chest gives
+    at its `gift`, each once whatever ends the scene, and one that nobody watches (bots) is over
+    the next tick. A kind without a scene opens by its own motion (a lid 1.0 s, the leaves 1.2 s).
+    Who is in a scene presses nothing.
   - **What a chest pays** is what its room paid before and nothing more (ECONOMY.md 12.1): the
     Warden's drop, worked out at his fall as it always was and held by his chest, by character,
     until it is opened; or until somebody it owes leaves (a travel waits for the hub's answer, 8 s
     at most; a dropped line and a stopping zone report first), when all of it goes out and the
-    others are told why. The hub pays who is in the zone, on his way out of it or was in it last.
+    others are told why. The wash a character still owes when his line drops is kept for the
+    body he comes back in (the shrine takes it without the venom, which went with the old body),
+    until the dungeon is made new. The hub pays who is in the zone, on his way out of it or was in it last.
     **A fight that does not count for him pays him nothing**: the drop is shared among those whose
     turn the Warden's stage is. The Hall's spoils stay on its pass.
   - **Nothing stands up while raiders are inside**: the dungeon's creatures have no return of their
@@ -830,6 +835,11 @@ arriving (somebody was struck in his first).
     12 s, the venomers stand on a gallery, and beside somebody quick it is over before a newcomer
     has landed a blow. Two newcomers together fare worse than on main's measure (87 against 94 of
     96: the Gate, the Hall and the Antechamber three each); not taken apart yet.
+  - **Ways** (the squad's, the creatures', the bots'): flooded over the map and what is solid of
+    the fixtures whatever their state, 12 units wider (`Fixtures::solids_ways`): a way that
+    brushes a chest or a post of the Warden's door put a body against its corner for good. A shut
+    door is not in it: a way through one ends at its wall. Minds steer against the walls their
+    bodies meet (the bots build them from what the zone told them).
   - Rejected: calling a room back once for who missed it (the owner's "no standing up"); a pass
     written early that counts later; the books' order relaxed inside a raid; a door before the Gate
     (no guard, so no chest and no key to teach with); the Gate's portcullis as a door (it stands

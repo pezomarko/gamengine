@@ -131,7 +131,7 @@ pub fn flood(world: &Bsp, kinds: &[FixtureKind]) -> NavGrid {
         .chain(world.creature_posts().into_iter().map(|p| p.origin))
         .collect();
     let placed = gm_bsp::fixtures::placed(&world.fixtures(), kinds);
-    let open = Fixtures::new(placed, kinds).solids_open();
+    let open = Fixtures::new(placed, kinds).solids_ways();
     let ways = FixtureWorld {
         base: world,
         solids: &open,
@@ -382,6 +382,14 @@ impl Raid {
                 SpawnInfo::Projectile { .. } => {}
             }
         }
+        // Its mind walks against what its body walks against: the map and what is solid of
+        // its doors and chests now, as the zone told it (a straight line of the bare map
+        // runs through a chest, and through the post of a wide door).
+        let shut = client.fixtures().solids_at(client.zone_tick());
+        let walled = FixtureWorld {
+            base: world,
+            solids: &shut,
+        };
         let senses = Senses {
             tick: client.tick.wrapping_add(1),
             hz: client.rate.hz(),
@@ -393,7 +401,7 @@ impl Raid {
             party: me,
             bodies: &self.bodies,
             areas: &self.areas,
-            world,
+            world: &walled,
             nav: &self.nav,
             pack,
         };
