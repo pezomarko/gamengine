@@ -1527,6 +1527,15 @@ fn piece_view(view_proj: Mat4, place: &PiecePlace, far: f32, density: f32) -> Op
     Some((own.as_mat4(), density as f32))
 }
 
+/// How many indices a tile's ground is drawn with at `step`: its own list's where it has
+/// holes (`own`), else the steps' shared list's. None where every cell of that step is a
+/// hole: the tile's ground is not drawn there, for an empty list cannot be bound (review
+/// RV1, finding 2: wgpu panics, "buffer slice can not be empty").
+fn ground_indices(own: Option<&[u32; STEPS]>, shared: &[u32; STEPS], step: usize) -> Option<u32> {
+    let count = own.map_or(shared[step], |own| own[step]);
+    (count > 0).then_some(count)
+}
+
 /// The step a tile's ground is drawn at, `distance` units from the eye: the first whose
 /// cells cover `cell_pixels` pixels there, `pixels` being those a unit covers one unit off.
 fn step_at(distance: f64, spacing: f64, pixels: f64, cell_pixels: f64) -> usize {
@@ -1857,6 +1866,7 @@ impl Drawn {
         if let Some(trees) = &mut self.trees {
             trees.begin();
         }
+        let shared = self.steps.each_ref().map(|s| s.1);
         for (k, tile) in self.tiles.iter().enumerate() {
             let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
             let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
@@ -1869,13 +1879,13 @@ impl Drawn {
                     pixels,
                     self.cell_pixels as f64,
                 );
-                self.ground_draws.push((k as u32, step as u8));
-                seen.tiles += 1;
-                seen.by_step[step] += 1;
-                seen.triangles += match &tile.holed {
-                    Some(own) => own[step].1,
-                    None => self.steps[step].1,
-                } / 3;
+                let own = tile.holed.as_ref().map(|own| own.each_ref().map(|l| l.1));
+                if let Some(count) = ground_indices(own.as_ref(), &shared, step) {
+                    self.ground_draws.push((k as u32, step as u8));
+                    seen.tiles += 1;
+                    seen.by_step[step] += 1;
+                    seen.triangles += count / 3;
+                }
             }
             if let Some(solids) = &tile.solids {
                 let low = corner + Vec3::from(solids.low).as_dvec3();
@@ -2955,5 +2965,74 @@ mod tests {
             "a click on the ground beside the body is a walk to {:?}",
             rpg.walk
         );
+    }
+
+    /// A land of two tiles of 64 cells, the west one level ground and every cell of the
+    /// east one a hole (a piece as large as a tile stands there); its start in the west.
+    fn holed_land() -> gm_land::Source {
+        let west = Tile::flat([0, 0], 8192, 128, 0).unwrap();
+        let mut east = Tile::flat([1, 0], 8192, 128, 0).unwrap();
+        for j in 0..64 {
+            for i in 0..64 {
+                east.set_hole(i, j, true);
+            }
+        }
+        gm_land::Source {
+            side: 8192,
+            spacing: 128,
+            tiles: vec![(west, TileData::default()), (east, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [16384, 0], [16384, 8192], [0, 8192]],
+                "0.00001",
+            )],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"4096 4096 200\"\n}\n"
+                .into(),
+            ..Default::default()
+        }
+    }
+
+    /// Review RV1, finding 2: a tile whose every cell is a hole has empty lists of its own
+    /// at every step, and a frame does not draw its ground at any (binding an empty list
+    /// ended the client the moment the tile came into view).
+    #[test]
+    fn a_tile_that_is_all_hole_is_drawn_at_no_step() {
+        let dir = std::env::temp_dir().join(format!("gm-client-land-holed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        holed_land().write(&dir).unwrap();
+        let land = Land::open(&dir, None, FAR).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let mesh = land.mesh.as_ref().unwrap();
+        let shared: [u32; STEPS] = std::array::from_fn(|step| {
+            let m = 64 >> step;
+            step_indices(m, |_, _| false).len() as u32
+        });
+        let counts = |at: [i32; 2]| {
+            let tile = mesh.tiles.iter().find(|t| t.at == at).unwrap();
+            let own = tile
+                .holed
+                .as_ref()
+                .map(|own| own.each_ref().map(|l| l.len() as u32));
+            (0..STEPS)
+                .map(|step| ground_indices(own.as_ref(), &shared, step))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(counts([1, 0]), [None; STEPS]);
+        assert_eq!(
+            counts([0, 0]),
+            shared.map(Some).to_vec(),
+            "the level tile is drawn at every step"
+        );
+    }
+
+    /// The same land written where `GM_HOLED_LAND` says, for a run of the client itself:
+    /// `gm-client --offline --headless --land $GM_HOLED_LAND --start 4096,4096,200,0 ..`
+    /// looks east at the tile that is all hole.
+    #[test]
+    #[ignore = "writes a land for a run of the client"]
+    fn write_the_land_with_a_tile_that_is_all_hole() {
+        let dir = std::path::PathBuf::from(std::env::var("GM_HOLED_LAND").expect("GM_HOLED_LAND"));
+        let _ = std::fs::remove_dir_all(&dir);
+        holed_land().write(&dir).unwrap();
     }
 }
