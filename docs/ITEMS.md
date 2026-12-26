@@ -584,6 +584,18 @@ on the screen (a purchase refused for coin says what it costs and what one has),
 stall and the purse are asked for again. At one's own stall the button is **Take back**. A
 thing at a stall is bought by its button, never by Enter or a double click.
 
+**The inventory beside it** (2026-12-26). Josip: "When clicking e to talk with vendor, it
+opens vendors window of items what is he offering. At that action, also open the
+characters inventory". A stall opens with the character's own inventory left of its
+window (`Bag::beside_stall`): the same window as 6.1, with the purse, the bar and the same
+buttons, so what was bought is looked at and worn without leaving the stall. Its own
+button puts it away and the stall stays; the inventory's key (`I`) shows and hides it
+there; Escape and the stall's button close both. The gear's window is not opened from it
+(it stands beside the inventory's own page). Where a frame has no room for the two side by
+side (under 566 dots across: two windows of 270, the gap, the frame's edges), the stall
+stands alone as before. The smith's shop and the forge (6.6) are another screen and were
+not changed.
+
 ### 6.5 What is not a screen yet
 
 Decomposing, dropping and picking up, buy orders, the town board (a search over every

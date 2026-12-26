@@ -1247,6 +1247,57 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
     );
 }
 
+/// ITEMS.md 6 (the owner, 2026-12-26: "At that action, also open the characters
+/// inventory"): a stall opens with the character's own inventory beside it, left of it,
+/// neither over the other; a thing of the inventory is picked and worn from there; the
+/// inventory's own button puts it away and the stall stays; a frame too narrow for both
+/// has the stall alone.
+#[test]
+fn the_inventory_stands_beside_a_stall() {
+    let hub = shop();
+    let mut run = Run::new(false);
+    let mut bag = Bag::stall(&hub, S, ME, 5, "Smith", run.t);
+    run.look(&mut bag, &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.on("stall.close") && run.on("bag.close"));
+    let (stall, pack) = (run.at("#stall.close"), run.at("#bag.close"));
+    let apart = stall.0 - pack.0;
+    assert!((270.0 * 2.0..290.0 * 2.0).contains(&apart), "{apart}");
+    assert!(
+        pack.0 > 270.0 * 2.0 - 40.0,
+        "the inventory is in the frame: {pack:?}"
+    );
+    assert!(run.shows("Smith's stall") && run.shows("You have 2 gold 15 silver"));
+    // What is carried is picked and worn from where it stands.
+    run.click(&mut bag, "#bag.item.sword.2", &hub);
+    run.click(&mut bag, "#bag.item.sword", &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.on("bag.wear"), "{}", run.st.dump());
+    let worn = run.click(&mut bag, "#bag.wear", &hub);
+    assert_eq!(worn, BagAction::Wear { item: 1 });
+    assert_eq!(bag.page, Page::Stall);
+    assert_eq!(bag.worn(&hub, 1, Ok(())), None);
+    // Its own button puts it away; the stall stays, and says so to nobody.
+    let closed = run.click(&mut bag, "#bag.close", &hub);
+    assert_eq!(closed, BagAction::None);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.close").is_none() && run.on("stall.close"));
+    assert_eq!(bag.page, Page::Stall);
+    // Shown again (the inventory's key), it is there as it was.
+    bag.show_grid = true;
+    run.look(&mut bag, &hub);
+    assert!(run.on("bag.close"));
+    // A frame too narrow for both has the stall alone, whole.
+    let mut narrow = Run {
+        size: (800.0, 720.0),
+        ..Run::new(false)
+    };
+    let mut bag = Bag::stall(&hub, S, ME, 5, "Smith", narrow.t);
+    narrow.look(&mut bag, &hub);
+    narrow.look(&mut bag, &hub);
+    assert!(narrow.on("stall.close") && narrow.st.find_id("bag.close").is_none());
+}
+
 #[test]
 fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     let hub = shop();
