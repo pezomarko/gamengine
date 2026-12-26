@@ -775,7 +775,8 @@ it comes from, the table's line, the rules line (`describe::rules_line`), its ke
 (`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
 and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
 table's lines the tracker says); on the row of the stage the tracker is on, how far its
-place is (`hud_view::way_now`, past "here"); for the picked stage what makes it one's own, in
+place is (`hud_view::way_now`, past "here"; nothing for one this raid can no longer give, whose
+task under the list is then the tracker's, START.md 5); for the picked stage what makes it one's own, in
 words and never in the trial's number (`stagecard.part_how`; where the trial asks for the
 wash, `stagecard.wash`), only where the trial asks for a part; "Show the way"
 (`sheet.way`): the window closes on the world and
@@ -803,10 +804,11 @@ the stage's key. `J` again, Escape and *Close* put it away. Every other window g
 it, the HUD's plates and the chat log are not drawn under it, and the world goes on.
 
 **The way.** A medallion a stage (`journey.stage.<key>`), in the pack's order, from their
-number alone: `path.rs` has no position of any stage and the data has none. In a frame of 800
-by 440 dots or more the stages fall from the top left to the bottom right, more gently over
-the description's corner; in a smaller one (1280×720, a phone) they stand in two rows, the
-second walked back. In it the face of whoever is met there (the bundle's portrait of the
+number alone: `path.rs` has no position of any stage and the data has none. In a frame of 840
+by 470 dots or more the stages fall from the top left to the bottom right, more gently over
+the description's corner; in a smaller one (1280×720, 1600×900, a phone) they stand in two
+rows, the second walked back: on a shorter or narrower descent the box of the picked one
+lies on the words of its neighbours. In it the face of whoever is met there (the bundle's portrait of the
 creature: `medal::MET`, a picture's choice and nothing more; a stage without one shows the
 ability its pass opens, else the glyph of its kind); round it a ring: green and ticked when
 done, red in a gold halo where the character stands, dark with a padlock over a dimmed face
@@ -824,7 +826,10 @@ Gate."; its name, its task (`stage.<key>.do`), its face; what it gives, with the
 these hands would get and that ability's line; how it is won (`stage.<key>.win`: true of
 every body and naming no key; under it, where the trial asks for an own part, the sentence
 the tracker says of taking part); and where. **Where** is the map's word (`gm_goal`, never a
-coordinate): the stage's own mark in this map with how far, or "Here"; else the place of the
+coordinate): the stage's own mark in this map with how far, or "Here"; for a stage this raid
+can no longer give (START.md 5) the way out with how far ("Town · 72 m"), its task then being
+the tracker's ("The Hall fell without your part. ...") and its *To win it* when the dungeon is
+new; else the place of the
 world it is in and how far the way there is (the mark `to:<zone>`); else, in a map with
 neither, that Travel takes one there. The Rite is at an altar: the altar of the map one
 stands in counts, whatever place the pack names. With the Antechamber's fight won and its wash
@@ -1545,6 +1550,7 @@ client itself:
 | `music`, `no_music` | the music's own volume (MUSIC.md 10.2): 0 to 100 (70 to begin with, its gain `(music / 100)^2` under the master), and the "No music" box (nothing read, the bank not fetched); on the page beside the sound's: the two volumes on one row, the two boxes on the row below (since 2026-12-26, so that the music adds no height to the page, which under fingers is as high as it may be with the Classic style's box; rejected: a row of its own, 2026-12-25, which that box left no room for) |
 | `jolt` | the camera's jolt for heavy blows given and taken (4.6, FEEL.md 3.6): `true` to begin with, `false` turns it off |
 | `keep_striking` | the Classic style: one click on an enemy has the character go on striking it (4.6, MODES.md 5.7): `false` to begin with |
+| `keyboard_only` | the keyboard alone, for who has no mouse: the arrows turn the view and `1` and `2` are the mouse's buttons (4.6, MODES.md 13.1): `false` to begin with |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 | `taught` | the lessons each character has had here (4.10), the hands' by control style: `Ana: look.action move.action weak; Brann: look.classic` |
 

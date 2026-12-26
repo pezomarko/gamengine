@@ -15,7 +15,7 @@ pub(crate) use layout::*;
 mod state;
 pub(crate) use state::*;
 mod doors;
-pub(crate) use doors::Keys;
+pub(crate) use doors::{Keys, Won, out_of_here};
 mod order;
 pub(crate) use order::OrderState;
 mod after;

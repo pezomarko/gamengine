@@ -481,3 +481,66 @@ fn a_key_is_pressed_by_the_name_on_its_cap() {
     assert_eq!(pressed(KeyCode::ControlRight, None), None);
     assert_eq!(pressed(KeyCode::F12, None), None);
 }
+
+/// The keyboard alone (MODES.md 13.1): no row asks for a mouse, the arrows turn the view and
+/// walk nowhere, 1 and 2 are the mouse's two buttons, no key does a second thing it did not
+/// do before, and everything but the pointer's own two actions can still be done.
+#[test]
+fn the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs() {
+    let twice = |style, platform| {
+        let all: Vec<&Bind> = binds(style, platform).collect();
+        let mut pairs = Vec::new();
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                if a.input == b.input && a.action != b.action {
+                    pairs.push(format!("{:?} {:?} {:?}", a.input, a.action, b.action));
+                }
+            }
+        }
+        pairs
+    };
+    for style in Style::ALL {
+        for platform in [Platform::Native, Platform::Browser] {
+            set_keyboard_only(false);
+            let before = twice(style, platform);
+            let could: Vec<Action> = binds(style, platform).map(|b| b.action).collect();
+            set_keyboard_only(true);
+            let what = format!("{style:?} on {platform:?}");
+            assert!(
+                binds(style, platform).all(|b| matches!(b.input, Input::Key(_))),
+                "{what}"
+            );
+            for arrow in [
+                KeyCode::ArrowUp,
+                KeyCode::ArrowDown,
+                KeyCode::ArrowLeft,
+                KeyCode::ArrowRight,
+            ] {
+                let does: Vec<Action> = actions(Input::Key(arrow), style, platform).collect();
+                assert_eq!(does, [Action::Look], "{what}: {arrow:?}");
+            }
+            let one = Input::Key(KeyCode::Digit1);
+            assert!(does(one, Action::Attack, style, platform), "{what}");
+            let second = if style == Style::Fps {
+                Action::Scope
+            } else {
+                Action::Second
+            };
+            let two = Input::Key(KeyCode::Digit2);
+            assert!(does(two, second, style, platform), "{what}");
+            for pair in twice(style, platform) {
+                assert!(before.contains(&pair), "{what}: {pair}");
+            }
+            for action in could {
+                let pointers = matches!(action, Action::Pick | Action::Zoom);
+                assert!(
+                    pointers || first(action, style, platform).is_some(),
+                    "{what}: {action:?} has no key"
+                );
+            }
+        }
+    }
+    // Fingers are as they were.
+    assert!(binds(Style::Action, Platform::Touch).any(|b| b.input == Input::Swipe));
+    set_keyboard_only(false);
+}

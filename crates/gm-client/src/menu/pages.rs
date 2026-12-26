@@ -467,8 +467,9 @@ fn settings_body<C: Canvas>(
         settings.sensitivity = sensitivity_of(speed + step);
         changed = true;
     }
-    // The Classic style has a box of its own; under fingers, where the page is as high as it
-    // may be, two that stand under each other elsewhere share a row for it.
+    // The Classic style has a box of its own; the page is as high as it may be (under a
+    // mouse since the keyboard alone has a box too, MODES.md 13.1), so two that stand under
+    // each other elsewhere share a row for it.
     let classic = offers.style == keys::Style::Rpg;
     let half = |r: Rect, k: f32| {
         Rect::new(
@@ -479,7 +480,7 @@ fn settings_body<C: Canvas>(
         )
     };
     let row = col.take(h);
-    let (invert, jolt) = if classic && ui.touch {
+    let (invert, jolt) = if classic {
         (half(row, 0.0), half(row, 1.0))
     } else {
         (row, col.take(h))
@@ -508,6 +509,16 @@ fn settings_body<C: Canvas>(
             col.take(h),
             w(W::UiSettingsKeepStriking),
             &mut settings.keep_striking,
+        );
+    }
+    // The keyboard alone (MODES.md 13.1), for who has no mouse: off unless turned on here.
+    // A finger has no keyboard to be alone.
+    if !ui.touch {
+        changed |= ui.checkbox(
+            id!("settings.keyboard_only"),
+            col.take(h),
+            w(W::UiSettingsKeyboardOnly),
+            &mut settings.keyboard_only,
         );
     }
     rule(ui, col.take(5.0 * s));

@@ -1175,6 +1175,7 @@ impl ClientState {
                 Nearby {
                     id,
                     centre: pos + Vec3::Z * (hull.mins().z + hull.maxs().z) * 0.5,
+                    bounds: Aabb::around(pos, hull),
                     velocity: Vec3::ZERO,
                     team,
                     party: 0,

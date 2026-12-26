@@ -4,6 +4,7 @@
 //! zone's word (`Journey`): the same two things the HUD's tracker reads.
 
 use gm_core::build::StageDef;
+use gm_words::order::stage_gone;
 use gm_words::{Arg, W, find, num, say, w};
 
 use super::window::{MyCharacter, SheetAction, SheetView};
@@ -119,7 +120,11 @@ impl MyCharacter {
         // What the picked stage asks, with the place when it is elsewhere, and under it
         // how it is won.
         let rest = row.rest();
-        let task = crate::words::objective(&stage.key, &stage.zone, v.zone);
+        let lost = v.lost.get(index).copied().flatten();
+        let task = match lost {
+            Some(why) => Some(stage_gone(&stage.key, why)),
+            None => crate::words::objective(&stage.key, &stage.zone, v.zone),
+        };
         let task = task.as_deref().unwrap_or(&stage.task);
         let y = rest.y + 3.0 * s;
         let ink = if walk.passed(stage) {

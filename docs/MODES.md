@@ -343,6 +343,13 @@ picture hangs at the pointer, on a plate: the system's cell cursor is a thin cro
 player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
 finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
 its caster; with somebody picked the key asks at him at once.)
+(2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
+things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
+of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is
+struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapon, and Dispel,
+which strips what helps its target. **Whom to heal** for a dart that heals. **The ground** for
+everything else: an area aimed at a place (Seal of Silence, Quake, Sanctuary), what goes off all
+round the body (Frost Nova, Whirlwind), what is one's own.)
 
 The range is the client's to judge, before it presses (it walks until the target is within
 95% of it). The zone does not judge it again on the press: its live picture and the
@@ -351,6 +358,15 @@ go there found the target "out of range", skipped the turn and swung the camera'
 beside a target to the left or right (the director's bug). Now a target in sight is turned
 to and led at, at any distance; only an aimed area still asks for its own range to be put
 under the target, else it goes where the body faces.
+
+**In sight** is one question everywhere (`gm_core::sim::sees`: a target-action's turn, the guard,
+the magnet of 4.2, Tab, the walk into range): a line from the eyes to the middle of the body, which
+ends a unit before that body's own box, wherever it meets it. A wall, a shut door or another body
+in between hides; the body never hides itself. (Until 2026-12-26 the line ended a fixed 20 units
+before the middle. The box is 32 by 32 and its corner 22.6 from the middle, more along a line that
+slopes, so near the map's diagonals an enemy stood in his own way: from 34 to 56 degrees off an
+axis at 60 units, from 30 to 60 beside him, the blow went the camera's way and the magnet did not
+turn. Rejected: a larger number, which a slope or a crouch outgrows again.)
 
 **The guard faces an enemy** (2026-12-26; a new player held Ctrl at the Sparring Master, who
 walks round his pupil, and read "Face him" at every blow). While a block is held, and from a
@@ -530,8 +546,8 @@ Built as sections 2 and 4 say, with these readings:
   `dagger_3`: Launched 300 u/s up for 0.9 s). The second cut's knockback is 60, not the
   first's 150: a chain's early blows must not carry the body out of the third's reach.
 - **The magnet** is `assist` on a melee arc (30° on the chains' arcs): the nearest enemy
-  within reach and a half and in sight, with the line of sight traced to twenty units
-  short of the body's centre, since the mover's world holds the other bodies as solids.
+  within reach and a half and in sight (5.3: the mover's world holds the other bodies as
+  solids, so the line ends where the body's own box begins).
   The zone reads friend and foe by team and party; the client, which is not told
   parties, reads everyone on another team as an enemy and, in the wild, everyone: a
   swing predicted toward an ally there is corrected by the zone's reading.
@@ -1250,6 +1266,38 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `preset4` | F4 | F4 |  | F4 | F4 |  | F4 | F4 |  |
 | `viewport` | V | V |  | V | V |  | V | V |  |
 <!-- keys:end -->
+
+**13.1 The keyboard alone** (2026-12-26). Josip: "Add option to use keyboard only. So wasd
+are current actions, but arrows should turn camera instead. Also, since theres no left and
+right mouse buttons, the keybinds for those should be 1 and 2". It is a box on the Settings
+page (`Settings::keyboard_only`, off to begin with, and not shown under fingers). With it
+on, `keys::binds` leaves out every row of the mouse and every arrow that walks, and puts
+`keys::ALONE` in their place:
+
+| what | action | Classic | first person |
+|---|---|---|---|
+| turn and tilt the view | the arrows | the arrows | the arrows |
+| the left button | `1` attacks | as it was, `1` | `1` fires |
+| the right button | `2` is the second | as it was, `2` | `2` is the sights |
+| what stood on those digits | skills on `3` to `6` | as it was | weapons on `3` to `5`, skills on `6` to `9`, items on `F`, `0`, `H` and `L` |
+
+A held arrow turns the view at 150 degrees a second, and less through a scope. Classic
+loses the wheel's zoom and the click that picks: `Tab` picks. The game does not take the
+pointer (`App::set_grab`): it stays free for the screens, and a click in the world does
+nothing. The sights' key toggles a scoped gun's scope as the right button did
+(`game_key_press`). The hotbar's caps and the Keys page read the same table, so they show
+these keys, and the first lesson says "The arrow keys turn the view." The table above is
+the one with a mouse; `the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs`
+holds this one, `the_keyboard_alone_is_read_as_the_table_says` the input code that reads
+it, and `the_controls_of_the_keyboard_alone_name_no_mouse` the Keys page. On the Settings
+page the Classic style's "invert" and "jolt" boxes share a row under a mouse too, as they
+did under fingers: the page was one unit taller than a window may be with one more box.
+
+Open: the screens are still a pointer's (a menu's button, a vendor's row, the settings'
+own box are clicked: the first switching-on needs a pointer, or the line
+`keyboard_only = true` in the settings file); the lessons after the first still name the
+mouse ("left mouse button", "Click"); a script's `hold` knows no arrow, so no scripted run
+turns the view with one.
 
 **No binding changed.** `app/keys_pin.rs` lists every pair of (style, platform, control)
 and action as it was on 2026-12-23 before the table: 355 pairs (291 of a keyboard and

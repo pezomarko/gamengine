@@ -568,3 +568,37 @@ fn every_cell_shows_and_holds_what_it_did() {
         }
     }
 }
+
+/// The keyboard alone (MODES.md 13.1), through the input code that reads the table: an
+/// arrow walks nowhere and turns the view, 1 and 2 are the mouse's two buttons, a mouse's
+/// button is nothing, and the letters walk as they did.
+#[test]
+fn the_keyboard_alone_is_read_as_the_table_says() {
+    let did = |mode, browser, input| {
+        let all: Vec<String> = probe(mode, browser, input).into_iter().collect();
+        all.join(" ")
+    };
+    crate::keys::set_keyboard_only(true);
+    for browser in [false, true] {
+        for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
+            let at = format!("{mode:?}, browser {browser}");
+            for arrow in [ArrowUp, ArrowDown, ArrowLeft, ArrowRight] {
+                assert_eq!(did(mode, browser, K(arrow)), "", "{at}: {arrow:?}");
+            }
+            assert_eq!(did(mode, browser, K(KeyW)), "Forward", "{at}");
+            assert_eq!(did(mode, browser, K(Digit1)), "Attack", "{at}");
+            // (The scope is toggled by a press, which is the app's: `game_key_press`.)
+            let two = if mode == Mode::Fps { "" } else { "Second" };
+            assert_eq!(did(mode, browser, K(Digit2)), two, "{at}");
+            for button in [Lmb, Rmb] {
+                assert_eq!(did(mode, browser, M(button)), "", "{at}: {button:?}");
+            }
+        }
+    }
+    let mut i = Input::default();
+    i.keys.extend([ArrowLeft, ArrowDown]);
+    assert_eq!(i.arrows(), (-1.0, 1.0));
+    crate::keys::set_keyboard_only(false);
+    assert_eq!(did(Mode::Action, false, K(ArrowUp)), "Forward");
+    assert_eq!(did(Mode::Action, false, M(Lmb)), "Attack");
+}

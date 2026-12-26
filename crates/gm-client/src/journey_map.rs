@@ -7,6 +7,7 @@
 
 use gm_core::build::{AfterDef, StageDef};
 use gm_model::manifest::Manifest;
+use gm_words::order::{self, Gone};
 use gm_words::{Arg, W, find, say, w};
 use winit::keyboard::KeyCode;
 
@@ -37,6 +38,12 @@ pub struct Way {
     pub far: Option<f32>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lost {
+    pub why: Gone,
+    pub out: String,
+}
+
 /// What the map is shown each frame.
 pub struct MapView<'a> {
     pub walk: Walk<'a>,
@@ -47,6 +54,7 @@ pub struct MapView<'a> {
     pub zone: &'a str,
     /// The way to each stage, in the stages' order; `None`: this map has no mark for it.
     pub ways: &'a [Option<Way>],
+    pub lost: &'a [Option<Lost>],
     /// The trial whose fight is won and that waits for the wash at the shrine: the way to
     /// its stage is then the way to the shrine.
     pub washing: Option<&'a str>,
