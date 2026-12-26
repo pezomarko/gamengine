@@ -22,6 +22,7 @@ mod posed;
 mod propsmap;
 mod replay;
 mod scenery;
+mod scenes;
 mod tiles;
 mod title;
 mod town;
@@ -87,6 +88,12 @@ enum Cmd {
     Replay {
         #[command(subcommand)]
         cmd: replay::ReplayCmd,
+    },
+    /// Scenes (docs/SCENES.md 8.2): the scene table against the tables its beats name,
+    /// and against the built maps: every mark of every anchor, every shot's eye.
+    Scenes {
+        #[command(subcommand)]
+        cmd: scenes::ScenesCmd,
     },
     /// Words (docs/WORDS.md 6): check the words table against its lint and the content,
     /// write the browser's blob.
@@ -475,5 +482,6 @@ fn main() -> Result<()> {
         Cmd::Mod { cmd } => hubcli::moderate(cmd),
         Cmd::Hub { cmd } => hubcli::hub(cmd),
         Cmd::Replay { cmd } => replay::run(cmd),
+        Cmd::Scenes { cmd } => scenes::run(cmd),
     }
 }

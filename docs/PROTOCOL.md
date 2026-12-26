@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v49 (the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v51 (scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1708,3 +1708,45 @@ rule). *Rejected:* the relation of weapon and ability in the client's bundle (a 
 - No field is new and no length changes; a replay of an older build has neither and plays as it did.
 - *Rejected:* `IDLE` for the time of getting up (no new number, but a client that takes it at its
   word lets a body walk that the zone still holds down).
+
+## 57. Changes in v51 (scenes, and the dungeon's doors, 2026-12-26)
+
+`PROTOCOL_VERSION` 51 (SCENES.md 4; START.md 5, "Doors"). One number for the scenes' core and
+for what the dungeon's packages fill: the core carries the dungeon's messages as types.
+
+- **`FromZone::Scene(Start)`**, appended: a scene begins, to each player of its cast, at the
+  zone's call. `gm_core::scene::Start`: `id` (the zone's running number), `row` (the row's place
+  in the pack's scenes; the `again` row when that is played) and `set` (which of its sets of
+  marks), `t0` (the server tick of the staging, a `lead` after the call), `frame` (the anchor's:
+  origin, yaw, scale, as floats), `fixture` (the anchor fixture's place among the map's) or
+  `body` (the body it is about), `cast` (a `Seat` a body: its id, what it is of the cast, its
+  mark and slot, the place the zone puts it at and its facing; mark 255: it kept its own place),
+  `words` (what fills `{0}`, `{1}` of the row's sentences: at most 3), `thing` (a model's key;
+  empty: none), `ink` (the opener's first element, or 255), `given` (a colour the starter hands
+  the scene). Nobody else is told of a scene.
+- **`FromZone::SceneEnd { id, why }`**: it is over; `why` is `Done` (its time), `AllLeft` (nobody
+  watched), `Danger`, `Cut` (the zone's), `Empty` (no cast left).
+- **`FromClient::SceneLeave { id }`**: the player leaves the watching. Not answered.
+- **`GmOp::Scene { key }`**, appended (GM.md 2).
+- **The snapshot's flags are 12 bits** (were 10): bit 10 **`PLACED`**, a parity that flips each
+  time the zone puts the body somewhere else: between two records whose bits differ a client
+  does not glide the body (7.3). Bit 11 **`STAGED`**: a scene holds the body: no target, no aim
+  to judge; on the own record: the prediction holds, runs no frame and sends neutral ones that
+  look the way the zone turned the body (7.2); a stance on such a record seats nobody.
+  `gm-replay`'s `SNAPSHOT_CODEC` is 2: a replay of an older build is not read.
+- **`anim` 18, `KNEEL`, is sent** for a body a scene holds in that stance (v50 kept the number).
+- **The content pack has `scenes`** (`gm_core::scene::SceneDef`, SCENES.md 2), and the pack is on
+  the wire: the six rows are 4,583 bytes of the `Content`, which is 15,782 bytes at 20 Hz with
+  them (15,940 at 64 Hz), of the 65,535 a message holds (measured with the pack of content 70).
+- **For the dungeon** (filled by its own packages; nothing sends or reads them yet):
+  `FromClient::Use { fixture }` (`E` at a fixture, by its place among the map's `gm_fixture`s);
+  `FromZone::Fixtures(Vec<FixtureNow>)` (all of them, to an arrival and when the dungeon is made
+  new); `FromZone::Fixture { index, now }` (one changed); `FromZone::Closing(Option<u32>)` (the
+  dungeon closes in so many milliseconds); `FixtureNow { state, since, over, ease }`: the state
+  a fixture is in or on its way to, the zone tick the change began at, how many ticks its parts
+  take, how they ease. A door is a wall until `since + over`.
+- *Rejected:* an onlooker told of a scene (he sees what the world shows: bodies on their
+  seats, their stances, the fixture move); a flag set for the one tick of a put (a body whose
+  distance band leaves that tick out would glide: a parity); the cast's places quantised as a
+  snapshot's are (a scene is told once; the zone puts a body exactly where the message says);
+  a message of its own for the hold (the own record says it, and says it to a bot too).

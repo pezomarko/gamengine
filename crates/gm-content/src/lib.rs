@@ -7,6 +7,7 @@
 pub mod item_words;
 pub mod items;
 pub mod looks;
+pub mod scenes;
 pub mod sounds;
 pub mod tuning;
 pub mod words;
@@ -1800,7 +1801,7 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
             }),
         }
     };
-    let pack = load_all(
+    let mut pack = load_all(
         &read("abilities.toml", false)?,
         &read("builds.toml", false)?,
         &read("creatures.toml", true)?,
@@ -1809,6 +1810,8 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
         &read("journey.toml", true)?,
         rate,
     )?;
+    // The scenes (docs/SCENES.md 3): a table of their own, read beside the six.
+    pack.scenes = scenes::load(&read("scenes.toml", true)?)?;
     if dir.join("items.toml").exists() {
         let items = items::load_items(dir)?;
         check_start(&pack, &items)?;

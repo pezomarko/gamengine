@@ -15,6 +15,7 @@ mod practice;
 mod press;
 mod rite;
 mod run;
+mod scenes;
 mod shrine;
 mod smithy;
 mod snapshot;
