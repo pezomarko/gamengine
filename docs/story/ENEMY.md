@@ -3,9 +3,9 @@
 Who stands behind the story's enemies, what he holds, and what his knights did to Pomer.
 Section 1 is Josip's; the rest is the director's reading of it, and says where it chooses.
 
-Status (2026-12-26): v0. Canon by Josip's word (STORY.md 1, the seventh instruction);
-nothing built. The other chapters were brought in step the same day. Section 8 has what the
-content still owes.
+Status (2026-12-26): v0. Canon by Josip's word (STORY.md 1, the seventh instruction, and
+his notes that followed it the same day); nothing built. The other chapters were brought in
+step the same day. Section 8 has what the content still owes.
 
 ## 1. What Josip set down (2026-12-26)
 
@@ -28,6 +28,21 @@ His first sentence answers two entries the chapters had under Rejected: "one dar
 behind everything", and "the old gods as the enemy, or the Church as the enemy"
 (COSMOLOGY.md 8).
 
+More followed the same day, from his notes of 2026-12-25, one at a time. On the old
+knowledge:
+
+> The main reason pope is so strong is because his master has access to ancient giant and
+> vile human knowledge. That knowledge was vast, and it covered magic, astronomy, astrology,
+> mathematics, physics, telekinesis and loads of stuff. That knowledge is hidden from all
+> but master of pope. And that master uses them to bring darkness into this world.
+
+> Regarding that knowledge, since nothing is without Gods approval, it can still be found
+> in any place in the world, either by finding a rare artifact, special giant location,
+> some old neutral very strong and wise monk, through blessing of god if the player
+> achieved enough gametime and was righteous enough to deserve it
+
+> Also zvonimir was gifted with a bit of dark knowledge directly from pope
+
 ## 2. The canon
 
 - **The First Fallen.** There is one dark lord. He is unknown: nobody has seen him. He may
@@ -46,6 +61,15 @@ behind everything", and "the old gods as the enemy, or the Church as the enemy"
   recovering.
 - **Why the kingdom is falling.** That is the big reason Croatia lost to foreign powers.
 - **Croats.** The people are Croats, and the story never calls them Slavs.
+- **The old knowledge.** The Giants and the vile men of the first age had a vast
+  knowledge: magic, astronomy, astrology, mathematics, physics, telekinesis and much else.
+  It is hidden from all but the pope's master. He uses it to bring darkness into the
+  world, and it is the main reason the pope is so strong.
+- **It can still be found.** Nothing is without God's approval, so the knowledge can
+  still be found, anywhere in the world: in a rare artifact, at a special place of the
+  Giants, from some old, neutral, very strong and wise monk, or through the blessing of
+  God, if the player has played long enough and been righteous enough to deserve it.
+- **Zvonimir** was given a little of the dark knowledge by the pope himself.
 
 ## 3. What follows (the director's)
 
@@ -95,6 +119,23 @@ behind everything", and "the old gods as the enemy, or the Church as the enemy"
   not said.
 - **Gvozd.** History's end stands (CAMPAIGN.md 6). The king rides with what four sacks
   left him.
+- **One knowledge, two uses.** What the first age knew is not dark in itself. The Giants
+  lifted and men measured by it (FLOOD.md 2), and the blocks no engine could set are its
+  work. The vile turned it, and the First Fallen has all of it now: dark magic and blood
+  magic are what he makes of it. The pope has what his master lends him, and no more.
+- **A piece found is found by God's leave.** It is whole, not dark, and what its finder
+  does with it is on the finder's books.
+- **The four ways, as the game has them.** An artifact is a named thing, carried and not
+  worn (`content/INDEX.md` 3). A special place of the Giants is one of the traces of
+  LAND.md, "What the Mudflood left", or a new one. The monk is of no church and no host,
+  which is Josip's "neutral": he is not for hire, and stronger than anybody he lets find
+  him. He is not placed yet. The content has two near him, the Hermit of the Ponor and
+  the monk of the Vale who counts the years. The blessing asks for game time and for
+  righteousness: the game counts neither yet, and righteousness will be read from what a
+  character did (REALM.md 8).
+- **The traitor's share.** The pope gave Zvonimir a little of the dark knowledge with the
+  crown, unseen beside the four gifts the legate handed over. It is why a dying man's word
+  could cut a strand of the Knot and shut Nav (COSMOLOGY.md 6).
 
 ## 4. How the world tells it
 
@@ -128,8 +169,9 @@ STORY.md 3, law 1, wants it sorted.
 - **The story's own, by Josip's word.** That the First Fallen holds the pope. That the
   pope's church and his Templars are the Croats' sworn enemies. That there were Templars
   before 1096: the order of that name was founded in Jerusalem about 1119. That they came
-  four times and sacked Pomer each time. No source says any of it, and Pomer itself is the
-  story's city (LAND.md 2).
+  four times and sacked Pomer each time. That the first age left a knowledge, that the
+  pope's master holds it, and that the traitor had a little of it. No source says any of
+  it, and Pomer itself is the story's city (LAND.md 2).
 
 ## 6. Rejected
 
@@ -164,6 +206,8 @@ Nothing waits for these.
 - **Whether the old seven are the enemy too.** Section 6 reads his words as no.
 - **Whether the pope knows who holds him.**
 - **The research dossier's "Slavs".** Left as the sources have them (section 6).
+- **What a found piece of the old knowledge gives in play,** and how much game time and
+  righteousness the blessing asks for.
 
 ## 8. What the content still owes
 
@@ -171,3 +215,5 @@ Nothing waits for these.
   entry in `content/BESTIARY.md` yet: no Templar is posted anywhere, and none has a fight.
 - **Quests.** Pomer's quests were written before the fourth sack. None is about it yet.
 - **The Templars' house** is not placed.
+- **The old knowledge.** No artifact, place of the Giants or monk gives a piece of it yet,
+  and nothing counts game time or righteousness.

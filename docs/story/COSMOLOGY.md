@@ -171,7 +171,8 @@ is the enemy of the Croats, and what holds the pope is in `ENEMY.md` (Josip, 202
 He had married Jelena, the sister of the foreign king in the north, and through her that
 king's house has its claim to the crown. And he swore the people's kingdom away to it: that
 is the bargain. His own men swore it with him and took the gold. The homeland was one
-strand of the Knot, his to hold for the people, and he sold it.
+strand of the Knot, his to hold for the people, and he sold it. With the crown the pope
+gave him a little of the dark knowledge (Josip, 2026-12-25; `ENEMY.md` 3).
 
 In 1089 he called the people to the Five Churches, and to the pope's war over the sea.
 Their first covenant forbade it, and they owed nothing to a king who had sworn them away.
@@ -184,7 +185,8 @@ only that he died; the people say they killed him, and the world is as the peopl
 The legend gives his dying words: that the faithless Croats shall never again have a lord
 of their own tongue, and shall always be subject to a foreign one. The faithless were his
 own men, and the name has stayed on them (HOSTS.md 3). The curse was his last treason: what
-he had sworn away living, he cursed away dying. In the world it did three things.
+he had sworn away living, he cursed away dying. It held because of the dark knowledge the
+pope had given him. In the world it did three things.
 
 1. **It cut the homeland's strand.** A king held that strand for the people, and no king
    after Zvonimir holds it whole. The last of the old line lived two years. Petar Svačić

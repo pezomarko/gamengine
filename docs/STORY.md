@@ -62,6 +62,14 @@ time recently, and that is the big reason the kingdom is losing to foreign power
 people are Croats: "all mention if Slavs and similar should be replaced with Croats". The
 chapters were brought in step the same day.
 
+His notes of 2026-12-25 followed the same day, one at a time. Each is quoted where it
+belongs and is canon.
+
+- **The old knowledge** (`docs/story/ENEMY.md` 1). The Giants and the vile men of the first
+  age had a vast knowledge. The pope's master alone holds it, and it is why the pope is so
+  strong. Pieces of it can still be found, by God's leave. Zvonimir had a little of it
+  from the pope.
+
 ## 2. The story in one page
 
 **Before all of it** (Josip, 2026-12-24; `docs/story/FLOOD.md`). Ten thousand years ago God
@@ -195,6 +203,11 @@ men. The pope, the Templars and the four sacks are sorted the same way in
 - **The Fallen.** One dark lord, unknown: the first angel that fell, with an army of fallen
   angels behind him. All dark magic and all blood magic come from them, and he holds the
   pope (`docs/story/ENEMY.md`).
+- **The old knowledge.** What the Giants and the vile men of the first age knew: magic,
+  the stars, number, the weight of things, moving a thing without a hand. The dark lord
+  holds all of it and hides it. A piece can still be found, because nothing is without
+  God's approval: in a rare artifact, at a place of the Giants, from an old monk who takes
+  no side, or by God's blessing on a long and righteous life (`docs/story/ENEMY.md`).
 - **The six elements** each have a power behind them, older than the kingdom: fire of the
   hearth and the forge, frost of the winter that is drowned every spring, thorn of the
   green year, thunder of the one above, stone of the one below, wind of the one who scatters.
