@@ -109,6 +109,20 @@ raid_checks() {
   atmost "$(field "$line" unexplained)" $(( ${secs%.*} / 10 + 1 )) "unexplained corrections in ${secs%.*} s"
 }
 
+# What a zone log says of the Gate's chest (its states: gm_core::fixture::chest, 1 ready, 2
+# open): how many were opened, and when, from the zone's start.
+chest_seen() { # LOG
+  plain "$1" | awk '
+    function at(stamp,  p) { split(substr(stamp, 12), p, ":"); return p[1] * 3600 + p[2] * 60 + p[3] }
+    /zone running/ { start = at($1) }
+    /a fixture changed its state/ && / fixture=chest_gate / {
+      t = at($1) - start; if (t < 0) t += 86400
+      if (/ state=1 /) ready = sprintf("its guards down at %.0f s", t)
+      if (/ state=2 / && !opened++) when = sprintf("opened at %.0f s", t) }
+    END { printf "SEEN: the Gate\047s chest, opened: %d of 1 (%s, %s)\n", (opened ? 1 : 0),
+            ready ? ready : "its guards never fell", when ? when : "NEVER OPENED: nobody got past the first room" }'
+}
+
 # The worst window of a zone log with $2 players: tick p99, microseconds per mind, overruns.
 zone_checks() {
   local log="$1" players="$2" windows
@@ -177,6 +191,11 @@ if [[ $mode == offline ]]; then
   equal "$(echo "$lines" | grep -c ' squad=3 ')" "$LEADERS" "leaders with a full squad"
   # A leader that never saw a creature's health never got to the gate: it is stuck.
   equal "$(echo "$lines" | grep -vc ' creature_health_seen=0 ')" "$LEADERS" "leaders that reached the gate"
+  # And how far the crowd came: the Gate's chest holds the key to the Hall, so while it is shut
+  # nobody is past the first room, and the tick below is that room's alone. Said, not judged: a
+  # chest's scene begins only out of a fight, and a crowd in one room may never stand still
+  # (with 16 leaders it was never opened in a minute, five runs of five, 2026-12-26).
+  chest_seen "$tmp/load.log"
   worst_rx="$(echo "$lines" | sed -n 's/.* rx_bytes_per_s=\([0-9]*\).*/\1/p' | sort -g | tail -1)"
   atmost "$worst_rx" "$MAX_BPS" "bytes/s down of the worst leader among $LEADERS"
   zone_checks "$tmp/load.log" "$LEADERS"
