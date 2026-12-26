@@ -82,6 +82,41 @@ Open: members of the party in another zone are not known to this one; nothing on
 says how deep the rest is; whether a town should rest differently (Josip's tenth note) and
 what a fight between players does to it (his seventeenth).
 
+### 2.2 Friendly ground: a town rests a body on its feet (2026-12-26)
+
+Josip: "When in towns, or other friendly areas, the regeneration can happen, but linear
+and while not sitting also".
+
+- **On friendly ground** a body that does not rest (on its feet, walking, or seated for
+  less than `REST_MS`) has the rest's own rate all the same: `rest_health` and `rest_focus`
+  a second, and ST up to `rest_stamina` (the mover gives the standing rate, the zone what
+  the rest's is more). Linear: it is never deep (2.1), since the depth is of a rest. Not
+  while the body dealt or took damage in the last `REST_MS`: the Yard's fights are fights.
+- A rest on friendly ground is a rest as anywhere, and deepens as anywhere when the party
+  shares it. (The director's reading of "but linear": what is linear is what comes on
+  one's feet. If a town is to have no deep rest at all, it is one condition more.)
+- **Where it is**:
+  1. a whole zone, by its keeper's word: `ZoneConfig::friendly`, `gm-server --friendly` or
+     `--no-friendly`. Unsaid, a zone at the town's rate (`--hz 20`, `TickRate::TOWN`) is:
+     every town of today's stacks is started so, and no other zone is;
+  2. a place of any map: a `gm_area` with `friendly "1"` (`gm_bsp::Area::friendly`);
+  3. a zone of a land: `gm_friendly "1"` among its air's keys (WORLD.md 2.4).
+  No map and no land says 2 or 3 yet: they are for whoever builds a camp, an inn or a
+  village.
+- Core: `Player::friendly`, set by `Zone::set_friendly`; the server tells it once a second
+  for every person (`Run::friendly_ground`, `ZoneWorld::friendly_at`). A companion and a
+  creature are not told, and have none. On the wire nothing changed: HP is the zone's, and
+  ST and MP reach a client as the deep rest's do.
+- The sheet says it: "Mana returns while you sit; in a town also on your feet."
+
+Tests: `gm-core` (twenty seconds on one's feet, ten of them walking, give the rest's own
+rate and no depth; a bleed holds it until three seconds after its last pulse; off the
+ground nothing but stamina), `gm-bsp` (the area's key), `gm-server` (the area that says
+so).
+
+Open: nothing on the HUD says that the ground is friendly; a person is told a second late
+at most; whether the Arena's lobby or a dungeon's gate should be friendly.
+
 ## 3. Skills
 
 Engine:

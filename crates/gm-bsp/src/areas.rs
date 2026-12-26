@@ -3,7 +3,9 @@
 //!
 //! - `gm_area`: an axis-aligned box. `origin` is its centre, `size` its full extents
 //!   (`"X Y Z"`), `key` the place's key (`yard`, `square`: what a corner label names) and
-//!   `practice "1"` marks a practice ground, where the zone lifts the ladder's locks.
+//!   `practice "1"` marks a practice ground, where the zone lifts the ladder's locks;
+//!   `friendly "1"` marks friendly ground (SKILLS.md 2.2), where a body regains what a rest
+//!   gives on its feet too.
 //! - `gm_goal`: a point with a `key`, the mark of a journey's stage (the stage's own key:
 //!   `arrival`, `yard`, `gate`, `hall`, `antechamber`, `warden`, `rite`) or of the way to
 //!   another zone (`to:<zone>`).
@@ -21,6 +23,8 @@ pub struct Area {
     pub key: String,
     /// A practice ground (START.md 3.3).
     pub practice: bool,
+    /// Friendly ground (SKILLS.md 2.2).
+    pub friendly: bool,
     pub min: Vec3,
     pub max: Vec3,
 }
@@ -73,6 +77,7 @@ pub fn areas_in(entities: &[Entity]) -> Vec<Area> {
             Some(Area {
                 key: e.get("key").unwrap_or("").to_string(),
                 practice: flag(e, "practice"),
+                friendly: flag(e, "friendly"),
                 min: origin - half,
                 max: origin + half,
             })
@@ -139,7 +144,7 @@ mod tests {
         let entities = parse_entities(
             r#"{ "classname" "worldspawn" }
             { "classname" "gm_area" "key" "yard" "practice" "1" "origin" "100 -200 64" "size" "400 200 128" }
-            { "classname" "gm_area" "key" "square" "origin" "0 0 64" "size" "64 64 128" }
+            { "classname" "gm_area" "key" "square" "friendly" "1" "origin" "0 0 64" "size" "64 64 128" }
             { "classname" "gm_area" "key" "flat" "origin" "0 0 0" "size" "10 10 0" }
             { "classname" "gm_area" "key" "nowhere" "size" "10 10 10" }"#,
         )
@@ -163,6 +168,8 @@ mod tests {
             (areas[1].key.as_str(), areas[1].practice),
             ("square", false)
         );
+        // Friendly ground is what says so (SKILLS.md 2.2).
+        assert!(areas[1].friendly && !yard.friendly);
     }
 
     #[test]
