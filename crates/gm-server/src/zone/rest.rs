@@ -130,9 +130,11 @@ impl Run {
     }
 
     /// `ZoneEvent::Killed`, on land: where the body fell, for where it gets up, and the rest
-    /// spot nearest to that as it is now, where the character is saved while it is down.
+    /// spot nearest to that as it is now, where the character is saved while it is down. A
+    /// human's body only: a creature or a companion gets up where its mind puts it, and nothing
+    /// was ever read of what was kept for one (review RV6, 9).
     pub(super) fn note_fall(&mut self, victim: EntityId) {
-        if self.world.land().is_none() {
+        if self.world.land().is_none() || self.director.kind_of(victim) != gm_ai::BodyKind::Human {
             return;
         }
         let Some(fell) = self.zone.player(victim).map(|p| p.mover.mv.origin) else {
@@ -707,5 +709,22 @@ mod tests {
             assert!(!run.at_its_door(far, to), "{to} 200 units off");
         }
         assert!(run.at_its_door(far, "arena"), "a zone with no door here");
+    }
+
+    /// A creature that falls on land has no rest spot worked out or kept for it; a human's
+    /// body has both until it gets up (review RV6, 9).
+    #[tokio::test]
+    async fn on_land_only_a_human_s_fall_is_kept() {
+        let mut run = a_run(land_of("falls", |spawn| {
+            spawn([1000, 1000], 0, "\"rest\" \"r1\"")
+                + "{\n\"classname\" \"gm_creature\"\n\"creature\" \"cutthroat\"\n\"encounter\" \"camp\"\n\"origin\" \"5000 5000 40\"\n}\n"
+        }));
+        let creatures = run.director.creatures_of(&run.zone, "camp");
+        let (creature, _) = creatures.first().copied().expect("the camp's creature");
+        let human = a_body(&mut run, Vec3::new(3000.0, 3000.0, 40.0));
+        kill(&mut run, creature);
+        kill(&mut run, human);
+        assert!(!run.fell_at.contains_key(&creature) && !run.fell_rest.contains_key(&creature));
+        assert!(run.fell_at.contains_key(&human) && run.fell_rest.contains_key(&human));
     }
 }

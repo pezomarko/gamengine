@@ -928,6 +928,10 @@ same wait at **the rest place nearest to where it fell**, by the distance on the
 - **Only a body that fell is moved** (2026-12-26, review RV2, F1): gm-core tells a living
   body's change of build and a game master's respec as a respawn too, and those stand where
   they are. Until then such a body was stood at the rest place nearest to it.
+- **Only a human's fall is kept** (2026-12-27, review RV6, 9): where a body fell and the rest
+  spot it is saved at are worked out and kept for a human's body alone; a creature or a
+  companion gets up where its mind puts it, and what was kept for one (a trace a spawn, an
+  entry nothing removed) was never read.
 
 **A return to land (2026-12-25, package WS2; docs/HUB.md 3.11).** A character that left the game
 on the land arrives where it stood, facing as it faced (the hub's record: `pos_zone` names the
