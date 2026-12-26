@@ -311,7 +311,8 @@ fn one_fight(world: &mut ZoneWorld, content: &mut ContentPack) {
     world.fixtures = vec![FixturePost {
         key: "chest_warden".into(),
         kind: "chest_warden".into(),
-        origin: spawn.origin + right * 60.0 - Vec3::Z * 24.0,
+        // (In reach from the way in and from where he falls.)
+        origin: spawn.origin + ahead * 25.0 + right * 50.0 - Vec3::Z * 24.0,
         yaw: 0.0,
         scale: 1.0,
         room: String::new(),
@@ -799,6 +800,11 @@ mod with_a_hub {
             (zone, self.go(who, way).await.expect("let in"))
         }
 
+        async fn coin(&self, who: &Someone) -> i64 {
+            let paid = sqlx::query_scalar(COIN).bind(who.character);
+            paid.fetch_one(self.db.pool()).await.unwrap()
+        }
+
         async fn is_in(&self, who: &Someone) -> Option<String> {
             self.db.zone_of(who.character).await.unwrap()
         }
@@ -871,12 +877,7 @@ mod with_a_hub {
         );
         assert!(in_town.seen.lock().unwrap().alive);
         // His chest was never opened: the two silver are hers all the same.
-        let coin: i64 = sqlx::query_scalar(COIN)
-            .bind(ana.character)
-            .fetch_one(stand.db.pool())
-            .await
-            .unwrap();
-        assert!(coin >= 2, "{coin} silver");
+        assert_eq!(stand.coin(&ana).await, 2);
         // The door opens, and what is behind it is new.
         ms(1500).await;
         his.say(FromClient::Travel("dungeon".into()));
@@ -887,6 +888,40 @@ mod with_a_hub {
         );
         assert_eq!(his.clock(), None);
         his.fells_the_warden().await;
+    }
+
+    /// She opens the Warden's chest as the clock runs out: its scene is cut at the end, the
+    /// chest is open and what it held is hers, once, before she is taken home.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_scene_that_plays_at_the_end_is_cut_and_gives_what_it_gives() {
+        let Some(stand) = stand_up(|_, _| {}).await else {
+            return;
+        };
+        let ana = stand.made("Ana", &[]).await;
+        let hers = stand.enter(&ana, "dungeon").await;
+        hers.fells_the_warden().await;
+        // (The chest asks two quiet seconds; the clock has eight.)
+        ms(6800).await;
+        hers.say(FromClient::Use { fixture: 0 });
+        let scene = |m: &FromZone| matches!(m, FromZone::Scene(_)).then_some(());
+        let (began, ()) = hers.hears(2, "the chest's scene", scene).await;
+        let over = |m: &FromZone| match m {
+            FromZone::SceneEnd { why, .. } => Some(*why),
+            _ => None,
+        };
+        let (cut, why) = hers.hears(3, "the scene's end", over).await;
+        let (left, _) = hers.hears(5, "a ticket", ticket).await;
+        println!("began {began:?}, {why:?} at {cut:?}, taken {left:?}");
+        assert_eq!(why, gm_core::scene::Ending::Cut);
+        assert!(began < cut && cut < left);
+        assert_eq!(hers.chest(), [chest::OPEN]);
+        let shares = |s: &Seen| {
+            let all = s.heard.iter();
+            all.filter(|(_, m)| matches!(m, FromZone::Loot { .. }))
+                .count()
+        };
+        assert_eq!(shares(&hers.seen.lock().unwrap()), 1);
+        assert_eq!(stand.coin(&ana).await, 2);
     }
 
     /// Somebody lies dead as the clock ends: he is taken home as anybody is, and stands in the

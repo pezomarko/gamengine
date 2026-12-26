@@ -600,6 +600,9 @@ impl Run {
             info!(home = %def.home, "the dungeon closes: everybody is taken home");
             now
         });
+        // Whatever scene plays, now or begun by a press while they wait: what it gives is given,
+        // and its cast is free to go.
+        self.scenes_end_all();
         let waits = now.duration_since(began) < self.raid.wait();
         // What a chest still holds goes to the hub before anybody it owes does.
         let every = Duration::from_secs(1);
@@ -726,6 +729,8 @@ impl Run {
     /// The dungeon made new: every encounter, chest and door as at the start, nothing thrown,
     /// nobody's fight remembered, and the raid that was here over.
     fn renew(&mut self) {
+        // (A scene still playing would open its chest in the next raid.)
+        self.scenes_end_all();
         // (Only a fight that was on has been thrown away: the rooms nobody fought in are told
         // and counted as nothing.)
         let posts = self.world.creature_posts.iter();
