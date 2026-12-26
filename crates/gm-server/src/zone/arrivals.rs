@@ -329,6 +329,9 @@ impl Run {
             });
         }
         self.sessions.insert(id, session);
+        // The states of the map's doors and chests (START.md 5, "Doors"), before the body's
+        // first step: its prediction walks against the same walls as the zone's mover.
+        self.tell_fixtures(id);
     }
 
     /// The squad (COMPANIONS.md 3.2): hired avatars first, then the zone's recruits for

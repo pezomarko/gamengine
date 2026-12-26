@@ -312,6 +312,14 @@ impl Run {
         if state == EncounterState::Engaged && self.director.bare(&self.zone, &name) {
             zone_line(s, self.order.bare_words(base));
         }
+        // A fight whose stage is not his yet (START.md 5, "Doors": he walked through a door
+        // somebody opened, and an earlier room is still before him): it will not count for
+        // him and pays him nothing, and he is told so as it begins, not on its card.
+        if state == EncounterState::Engaged
+            && let Some(first) = self.out_of_his_turn(human, base)
+        {
+            zone_line(s, gm_words::fixture::not_yours(&first));
+        }
         // A fight that has role trials: they are for one player and a squad, and a
         // party of people is told so when it begins, not after the kill. (The ladder's
         // steps have no such condition and pass everyone who did its part: START.md 5.)
@@ -329,6 +337,21 @@ impl Run {
         if trials && of_a_party {
             zone_line(s, words::w(words::W::SaidTrialsForOneText));
         }
+    }
+
+    /// The stage that comes first for a human, by its key, when the fight of `encounter` is
+    /// a later stage's than his journey has reached (the books would refuse its pass).
+    fn out_of_his_turn(&self, human: EntityId, encounter: &str) -> Option<String> {
+        let journey = &self.hub_slots.get(&human)?.journey;
+        if journey.bound {
+            return None;
+        }
+        let pack = &self.zone.content;
+        let fight =
+            |t: &&gm_core::trial::TrialDef| t.map == self.world.name && t.encounter == encounter;
+        let at = (pack.stages.iter())
+            .position(|s| pack.trials.iter().filter(fight).any(|t| t.key == s.trial))?;
+        Some(pack.shut_by(at, &journey.passed)?.key.clone())
     }
 
     /// `DirectorEvent::Loot`.

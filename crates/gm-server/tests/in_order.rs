@@ -193,14 +193,6 @@ impl Stand {
     }
 }
 
-/// The Hall and the Antechamber have nobody on their posts: somebody else cleared them a
-/// moment ago.
-fn two_rooms_emptied(world: &mut ZoneWorld) {
-    let gone = ["hall", "antechamber"];
-    let posts = &mut world.creature_posts;
-    posts.retain(|p| !gone.contains(&p.encounter.as_str()));
-}
-
 impl Stand {
     /// `name` with `trials` behind him: the state the owner was in, or a newcomer's.
     async fn made(&self, name: &str, trials: &[&str]) -> i64 {
@@ -214,42 +206,63 @@ impl Stand {
     }
 }
 
-/// The owner's run: the Gate is won, the two rooms after it are empty, and he goes straight
-/// for the Warden. Nothing of it may be ahead of his journey: no Warden's pass, no Essence.
-/// (On main 7222bbe he had both 24 s after entering, two role trials and two silver.) He is
-/// stopped at the door of the room after his own stage's.
+/// Every room before the Warden's has nobody on its posts: somebody else won them a moment
+/// ago. Their chests stand ready (nobody guards them) and whoever comes opens them and the
+/// doors behind them.
+fn three_rooms_emptied(world: &mut ZoneWorld) {
+    let gone = ["gate", "hall", "antechamber"];
+    let posts = &mut world.creature_posts;
+    posts.retain(|p| !gone.contains(&p.encounter.as_str()));
+}
+
+/// The owner's run of 2026-12-24, in a dungeon with doors (START.md 5, "Doors"): the Gate is
+/// his, the rooms before the Warden were won by somebody else, and he goes straight for the
+/// Warden. The doors do not hold him (they are everybody's, and a chest nobody guards is
+/// ready): he reaches the Warden and fells him. Nothing of it may be ahead of his journey: no
+/// Warden's pass, no Essence, and no share of what the Warden drops; and he was told so as
+/// that fight began. (On main 7222bbe he had the pass, the Essence, two role trials and two
+/// silver 24 s after entering.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn nobody_reaches_the_warden_through_rooms_somebody_else_emptied() {
+async fn who_is_behind_reaches_the_warden_through_open_doors_and_has_nothing_of_him() {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up(true, two_rooms_emptied).await else {
+    let Some(stand) = stand_up(true, three_rooms_emptied).await else {
         return;
     };
     let hasty = stand.made("Hasty", &["arrival", "yard", "gate"]).await;
-    let ran = stand.play("Hasty", Behaviour::Dash, 60).await;
+    let ran = stand.play("Hasty", Behaviour::Dash, 120).await;
     let b = &ran.reports[0];
     println!(
-        "{:.1} s, held at {:?}, cleared {:?}, results {:?}, trials {:?}",
-        b.secs, b.held_at, b.cleared, b.results, ran.trials
+        "{:.1} s, held at {:?}, cleared {:?}, results {:?}, trials {:?}, heard {:?}",
+        b.secs, b.held_at, b.cleared, b.results, ran.trials, b.heard
     );
+    assert!(b.held_at.is_empty(), "no line of his own holds him");
+    assert!(b.cleared.iter().any(|(name, _)| name == "warden"));
     let essence = stand.essence(hasty).await;
     assert_eq!(
         (ran.trials, essence),
         (["arrival", "gate", "yard"].map(String::from).to_vec(), None),
         "something of the Warden's is his ahead of his journey"
     );
-    assert_eq!(b.held_at, ["antechamber"]);
-    assert!(!b.cleared.iter().any(|(name, _)| name == "warden"));
-    assert_eq!(ran.coin, 0);
+    assert_eq!(
+        ran.coin, 0,
+        "a fight that does not count for him pays him nothing"
+    );
+    let said = gm_words::fixture::not_yours("hall");
+    let told = |(from, text): &(u32, String)| *from == 0 && *text == said;
+    assert!(b.heard.iter().any(told), "{:?}", b.heard);
+    let warden = b.results.iter().find(|r| r.key == "warden");
+    let warden = warden.expect("a verdict on the Warden");
+    assert!(!warden.passed, "{warden:?}");
+    assert_eq!(warden.failure, Some(TrialFailure::OutOfTurn { first: 3 }));
 }
 
 /// The backstop: he came in with the whole way behind him, and the hub's books lost the Hall
-/// and the Antechamber under him (nobody honest gets there: the zone holds him before the
-/// room). He fells the Warden, the hub writes nothing of it, and he is told what comes
+/// and the Antechamber under him. He fells the Warden, the hub writes nothing of it, and he is told what comes
 /// first, and that he has not passed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_pass_before_its_turn_is_refused_and_said_so() {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up(true, two_rooms_emptied).await else {
+    let Some(stand) = stand_up(true, three_rooms_emptied).await else {
         return;
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber"];
@@ -265,7 +278,7 @@ async fn a_pass_before_its_turn_is_refused_and_said_so() {
         let done = sqlx::query(gone).bind(hasty).bind(two);
         done.execute(stand.db.pool()).await.unwrap();
     };
-    let (ran, ()) = tokio::join!(stand.play("Hasty", Behaviour::Dash, 90), lost);
+    let (ran, ()) = tokio::join!(stand.play("Hasty", Behaviour::Dash, 120), lost);
     let b = &ran.reports[0];
     println!(
         "{:.1} s, cleared {:?}, results {:?}, heard {:?}",
@@ -277,11 +290,12 @@ async fn a_pass_before_its_turn_is_refused_and_said_so() {
         (ran.trials, essence),
         (["arrival", "gate", "yard"].map(String::from).to_vec(), None)
     );
-    // The zone has read the books again: his stage is the Hall, and he is out of the
-    // Warden's room for good (one fight, no more).
+    // One fight, no more: nothing stands up in a raid.
     let fights = b.cleared.iter().filter(|(name, _)| name == "warden");
     assert_eq!(fights.count(), 1, "{:?}", b.cleared);
-    // The Warden drops his own two silver; the pass that was not written paid nothing.
+    // The Warden's two silver are in his chest (worked out at the kill, when the zone still
+    // read the whole way on his books), and his when he opens it; the pass that was not
+    // written paid nothing.
     assert_eq!(ran.coin, 2);
     let warden = b.results.iter().find(|r| r.key == "warden");
     let warden = warden.expect("a verdict on the Warden");
@@ -300,13 +314,15 @@ async fn a_pass_before_its_turn_is_refused_and_said_so() {
     );
 }
 
-/// What a new player met on 2026-12-25 (B-18): he runs from the Warden to the altar's mouth,
-/// which is shut to him, and waits. The Warden comes after him as far as his own chamber
-/// goes and turns there, his squad stays with him, and nobody of them all is ever seen in
-/// the room he may not enter. Then he walks back to the stairs he came in by, and the door
-/// there is one (B-20): it answers him, though no other zone is up to let him in.
+/// What a new player met on 2026-12-25 (B-18): he runs from the Warden to the altar's mouth
+/// and waits. A door shuts it now (START.md 5, "Doors": its key is in the Warden's chest,
+/// which he guards). The Warden comes after him as far as his own chamber goes and turns
+/// there, his squad stays with him, and nobody of them all is ever seen beyond that door.
+/// Then he walks back to the stairs he came in by, through the doors he opened on his way,
+/// and the door there is one (B-20): it answers him, though no other zone is up to let him
+/// in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
+async fn who_runs_to_a_shut_door_has_his_whole_fight_on_his_side_of_it() {
     let _database = DATABASE.lock().await;
     // (The rooms before the Warden's are empty: this is about his, and the way back is long.)
     let only_the_warden = |world: &mut ZoneWorld| {
@@ -327,7 +343,10 @@ async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
         "{:.1} s, held at {:?}, {saw:?}, deaths {}, health {}, resets {}, heard {:?}",
         b.secs, b.held_at, b.own_deaths, b.final_health, b.resets, b.heard
     );
-    assert_eq!(b.held_at, ["altar_room"]);
+    assert!(
+        b.held_at.is_empty(),
+        "the door is everybody's wall, not his alone"
+    );
     // (Fifteen seconds, unless what the Warden throws after him has him down before.)
     assert!(saw.stood > 5.0, "{} s at the line", saw.stood);
     assert!(saw.over <= 1.5, "{} units over the line", saw.over);
@@ -345,39 +364,47 @@ async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
     assert!(answer, "the door answers: {:?}", b.heard);
 }
 
-/// A room somebody else has cleared stands again for one who needs it, and he is told: the
-/// Gate falls to one who has the whole journey behind him; a newcomer comes in after him,
-/// finds nobody there, and passes the Gate all the same. (Alone, both: what falls falls to
-/// him.)
+/// A raid is fought once (START.md 5, "Doors"): the Gate falls to one who has the whole
+/// journey behind him and stays in the dungeon; a newcomer comes in after him, is told that a
+/// raid is under way and what was won, finds nobody at the Gate, and passes nothing: nothing
+/// stands up while a raider is inside. (On main the Gate came back for him within twenty
+/// seconds.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_newcomer_does_not_wait_for_a_room_somebody_else_cleared() {
+async fn a_newcomer_in_a_raid_under_way_is_told_so_and_nothing_stands_up_for_him() {
     let _database = DATABASE.lock().await;
     let Some(stand) = stand_up(false, |_| {}).await else {
         return;
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber", "warden"];
     stand.made("Before", &whole).await;
-    let before = stand.play("Before", Behaviour::First, 60).await;
+    stand.made("After", &["arrival", "yard"]).await;
+    // (He who was first stays for as long as the second looks: the dungeon is not empty.)
+    let first = stand.play("Before", Behaviour::First, 75);
+    let second = async {
+        tokio::time::sleep(Duration::from_secs(45)).await;
+        stand.play("After", Behaviour::First, 25).await
+    };
+    let (before, after) = tokio::join!(first, second);
     let cleared = &before.reports[0].cleared;
     assert!(
         cleared.iter().any(|(name, _)| name == "gate"),
         "{cleared:?}"
     );
-    stand.made("After", &["arrival", "yard"]).await;
-    let after = stand.play("After", Behaviour::First, 60).await;
     let b = &after.reports[0];
     println!(
-        "{:.1} s, returning {:?}, cleared {:?}, trials {:?}",
-        b.secs, b.returning, b.cleared, after.trials
+        "{:.1} s, returning {:?}, cleared {:?}, trials {:?}, heard {:?}",
+        b.secs, b.returning, b.cleared, after.trials, b.heard
     );
-    let first = b.returning.first().cloned().flatten();
-    let first = first.expect("he is told that they come back");
-    assert_eq!((first.stage.as_str(), first.who.as_str()), ("gate", ""));
-    // (Up to twenty seconds, when the first one has only just cleared it.)
-    assert!((1..=20_000).contains(&first.in_ms), "{first:?}");
-    assert!(!first.bare, "the Gate drops nothing anyway");
     assert!(
-        after.trials.iter().any(|t| t == "gate"),
+        b.returning.is_empty(),
+        "nothing is on its way back: {:?}",
+        b.returning
+    );
+    let said = gm_words::fixture::under_way(&["gate"]);
+    let told = |(from, text): &(u32, String)| *from == 0 && *text == said;
+    assert!(b.heard.iter().any(told), "{:?}", b.heard);
+    assert!(
+        !after.trials.iter().any(|t| t == "gate"),
         "{:?}",
         after.trials
     );
