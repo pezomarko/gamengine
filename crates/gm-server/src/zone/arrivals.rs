@@ -1,5 +1,7 @@
 //! Bodies that come and go: a join, a leave, a claim by another zone, the hub's kicks.
 
+use gm_core::trace::CollisionWorld as _;
+
 use super::*;
 
 /// A client's `Join` as the network delivered it (`ClientEvent::Join`).
@@ -27,7 +29,7 @@ impl Run {
             control,
             reply,
         } = a;
-        let placed = match self.make_room(hub.as_ref()) {
+        let placed = match self.make_room(hub.as_ref(), &name) {
             Ok(()) => self.place_arrival(build.as_ref(), team, hub.as_ref()),
             Err(why) => Err(why),
         };
@@ -65,13 +67,14 @@ impl Run {
         self.admit(session, team, model, hub_gm);
         self.raise_squad(id, hired);
         self.welcome(id);
+        self.raid_joined(id);
         self.report.joins += 1;
     }
 
     /// Room for a character's new body: its old body here goes (a reconnect the hub
-    /// allowed), unless a fight holds it or the fight it left is not over; and the zone
-    /// is not full.
-    fn make_room(&mut self, hub: Option<&HubJoin>) -> Result<(), String> {
+    /// allowed), unless a fight holds it or the fight it left is not over; the zone is not
+    /// full; and a dungeon is the one he belongs in (`raid.rs`).
+    fn make_room(&mut self, hub: Option<&HubJoin>, name: &str) -> Result<(), String> {
         // The same character again: drop the old body first, so that it does not count
         // against the room it frees. Not while that body is in a fight (PARTY.md 2): a
         // new body would be alive where it is dead and held, so the fight goes on with
@@ -97,7 +100,7 @@ impl Run {
         if self.sessions.len() >= self.cfg.max_players {
             return Err(w(W::SaidPlaceFullText).into());
         }
-        Ok(())
+        self.raid_door(hub, name)
     }
 
     /// The old body of a character that joins again: what it wore is kept for the new
@@ -125,11 +128,13 @@ impl Run {
             self.keep_build(character, slot.build_seq, build);
         }
         // (Its party's reading is kept the same way, by `parties`.)
+        let leaver = self.raid_leaver(old);
         self.parties.left(character, Instant::now());
-        self.director.human_left(&mut self.zone, old);
+        self.human_gone(old, None);
+        self.raid_lost(leaver);
         self.zone.remove_player(old);
         if let Some(s) = self.sessions.remove(&old) {
-            s.conn.close(4, b"character joined again");
+            s.kick(w(W::SaidKickedTakenText), 4);
         }
         self.forget_body(old);
         // (The old session's own leave finds nothing left to announce.)
@@ -180,10 +185,11 @@ impl Run {
             .filter(|(origin, _)| !self.cfg.arrive_at_entry && origin.is_finite());
         // On land (WORLD.md 5) where it stood only when a body can stand there now: open,
         // ground under it, nobody in the way. A map asks for open space alone, as before.
-        let resume = saved.filter(|(origin, _)| match on_land {
-            true => super::rest::stands_free(&self.zone, self.world.collision(), *origin),
-            false => {
-                self.world.collision().point_contents(Hull::Player, *origin) == Contents::Empty
+        let resume = saved.filter(|(origin, _)| {
+            let walled = fixtures::walled(&self.world, &self.fixed);
+            match on_land {
+                true => super::rest::stands_free(&self.zone, &walled, *origin),
+                false => walled.point_contents(Hull::Player, *origin) == Contents::Empty,
             }
         });
         // A place of its own on the land that is no place to stand any more: the rest place
@@ -206,25 +212,27 @@ impl Run {
                 let spawns = &self.world.first_spawns;
                 let n = self.report.joins as usize % spawns.len().max(1);
                 let s = spawns.get(n)?;
+                let walled = fixtures::walled(&self.world, &self.fixed);
                 // On land spread over the first spawns and the ground round them (review
                 // RW2, F3); on a map round the one spawn, as before.
                 if on_land
-                    && let Some(spot) =
-                        crate::world::free_spot(&self.zone, self.world.collision(), spawns, n)
+                    && let Some(spot) = crate::world::free_spot(&self.zone, &walled, spawns, n)
                 {
                     return Some(spot);
                 }
-                let at = self
-                    .zone
-                    .spot_near(self.world.collision(), s.origin, Hull::Player);
+                let at = self.zone.spot_near(&walled, s.origin, Hull::Player);
                 Some((at, s.yaw))
             });
         // On land, the place the zone was told to put arrivals at, or its first spawn
         // (WORLD.md 5); on a map nothing, and a free spawn of the team below.
         let land = || {
             let n = self.report.joins as usize;
-            self.world
-                .land_arrival_spot(&self.zone, &self.cfg.arrive_at, n)
+            self.world.land_arrival_spot(
+                &self.zone,
+                &fixtures::walled(&self.world, &self.fixed),
+                &self.cfg.arrive_at,
+                n,
+            )
         };
         // (Keys for the log: where it left, the rest place nearest to that, a first spawn, a
         // spawn of the land's.)
@@ -252,7 +260,11 @@ impl Run {
             }
             None => self
                 .zone
-                .add_player(self.world.collision(), build.clone(), team)
+                .add_player(
+                    &fixtures::walled(&self.world, &self.fixed),
+                    build.clone(),
+                    team,
+                )
                 .map_err(|e| unfit(&e))?,
         };
         Ok((id, build, team))
@@ -354,6 +366,10 @@ impl Run {
             });
         }
         self.sessions.insert(id, session);
+        // The states of the map's doors and chests (START.md 5, "Doors"), before the body's
+        // first step: its prediction walks against the same walls as the zone's mover.
+        self.tell_fixtures(id);
+        self.owes_again(id);
     }
 
     /// The squad (COMPANIONS.md 3.2): hired avatars first, then the zone's recruits for
@@ -369,10 +385,12 @@ impl Run {
                 recruit: false,
                 hire: Some(h.hire),
             };
-            if let Some(c) =
-                self.director
-                    .add_companion(&mut self.zone, self.world.collision(), id, spec)
-            {
+            if let Some(c) = self.director.add_companion(
+                &mut self.zone,
+                &fixtures::walled(&self.world, &self.fixed),
+                id,
+                spec,
+            ) {
                 self.hire_expiry.insert(c, h.expires_at);
                 if let Some(m) = h.model.filter(|m| {
                     m.frame == crate::session::frame_index(h.build.frame)
@@ -392,8 +410,12 @@ impl Run {
                 recruit: true,
                 hire: None,
             };
-            self.director
-                .add_companion(&mut self.zone, self.world.collision(), id, spec);
+            self.director.add_companion(
+                &mut self.zone,
+                &fixtures::walled(&self.world, &self.fixed),
+                id,
+                spec,
+            );
         }
     }
 
@@ -479,7 +501,7 @@ impl Run {
             if self.director.engaged(id) {
                 self.left_fights.insert(character, id);
             }
-            self.director.human_left(&mut self.zone, id);
+            self.human_gone(id, None);
             self.zone.remove_player(id);
             if let Some(s) = self.sessions.remove(&id) {
                 s.kick(w(W::SaidKickedElsewhereText), 0);
@@ -599,6 +621,9 @@ impl Run {
             // The body is still here: it leaves at the claim or the timeout.
             return;
         }
+        // What a chest still holds for him goes to the hub before his leaving does.
+        self.settle_for(id);
+        let leaver = self.raid_leaver(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
             && let Some(state) = character_state(&self.zone, link, id, &slot)
@@ -621,7 +646,9 @@ impl Run {
         self.fell_at.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
-        self.director.human_left(&mut self.zone, id);
+        self.fell.remove(&id);
+        self.human_gone(id, leaving_character);
+        self.raid_lost(leaver);
         let body = self.zone.remove_player(id);
         if body.is_some() {
             depart(

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::economy::{Holding, fits};
-use crate::rite::Refused;
+use crate::rite::{Refused, others_of};
 use gm_core::vocab::Mode;
 
 /// A refusal of the rite as the zone is answered it: a sentence for its player
@@ -46,11 +46,17 @@ pub(super) async fn view(
     if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
         return Err(HubError::Unauthorized);
     }
-    let shown = hub
+    let mut shown = hub
         .econ
         .rite_view(character, wakes_in(hub))
         .await
         .map_err(econ_err)?;
+    let card = &mut shown.card;
+    if card.essence.is_none() {
+        let kinds = hub.cfg.items.templates.iter().filter(|t| !t.retired);
+        let kinds = kinds.map(|t| t.id.as_str());
+        card.others = others_of(kinds, card.build.mode, &card.forms, wakes_in(hub));
+    }
     Ok(EconReply::Rite {
         card: shown.card,
         build_seq: shown.build_seq,

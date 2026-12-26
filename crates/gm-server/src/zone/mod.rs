@@ -4,6 +4,7 @@ mod arrivals;
 mod build;
 mod conduct;
 mod events;
+mod fixtures;
 mod gear;
 #[cfg(test)]
 mod look_tests;
@@ -13,9 +14,11 @@ mod order;
 mod outcomes;
 mod practice;
 mod press;
+mod raid;
 mod rest;
 mod rite;
 mod run;
+mod scenes;
 mod shrine;
 mod smithy;
 mod snapshot;
@@ -59,7 +62,7 @@ use crate::recorder::{Recorder, RecorderConfig, Written};
 use crate::session::{PvsCache, Session, TickTable};
 use gm_hub_proto::protocol::{
     CharacterId, CharacterState, GearReading, ModelId, ModelRef, PartyNews, PartyReading,
-    PartyReply, SayTo, StackReading, StallSummary, ZonePartyOp, ZoneTicket, now_secs,
+    PartyReply, PartyState, SayTo, StackReading, StallSummary, ZonePartyOp, ZoneTicket, now_secs,
 };
 use gm_net::input::InputDatagram;
 use gm_net::link::Link;
@@ -130,6 +133,10 @@ pub struct ZoneConfig {
     /// Where the game masters' tuning is read from at the start and written after every
     /// change (GM.md 3); none: a tuning lives as long as the zone.
     pub tuning_file: Option<std::path::PathBuf>,
+    /// How long a lost raider's place is kept, in seconds, in place of what the raid's row
+    /// says (START.md 5, "Doors"; `--raid-empty-secs`): 0, a dungeon whose last raider's
+    /// line dropped is new at once.
+    pub raid_empty: Option<u16>,
     /// How long the zone waits for the hub's answer to a change of build before it tells
     /// the player that the answer is late (`HUB_PATIENCE`, as for a buy or a wear; a test
     /// does not wait ten seconds).
@@ -172,6 +179,7 @@ impl Default for ZoneConfig {
             keeper_looks: Vec::new(),
             gm_names: Vec::new(),
             tuning_file: None,
+            raid_empty: None,
             build_patience: HUB_PATIENCE,
         }
     }
@@ -554,6 +562,9 @@ fn squad_entries(director: &Director, zone: &Zone, commander: EntityId) -> Vec<S
                 gm_ai::Doing::Fight(id) => control::Doing::Fight(id),
                 gm_ai::Doing::Heal(id) => control::Doing::Heal(id),
                 gm_ai::Doing::Wait(id) => control::Doing::Wait(id),
+                gm_ai::Doing::Holds(id) => control::Doing::Holds(id),
+                gm_ai::Doing::Spent => control::Doing::Spent,
+                gm_ai::Doing::Rests => control::Doing::Rests,
             },
         })
         .collect()

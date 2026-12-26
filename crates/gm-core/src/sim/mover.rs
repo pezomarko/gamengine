@@ -67,6 +67,17 @@ pub mod anim {
     pub const USE: u8 = 15;
     /// Sitting (SKILLS.md 2).
     pub const SIT: u8 = 16;
+    /// Getting up from it, for the `STAND_MS` that takes: still seated in every rule
+    /// ([`sits`]), and seen to rise by everybody.
+    pub const RISE: u8 = 17;
+    /// On the knees before an altar (LOOK.md 13.14). No zone says it yet: a client draws
+    /// whoever sits before an altar so, and a scene may name it.
+    pub const KNEEL: u8 = 18;
+
+    /// A body the rules hold to be seated: down, or not yet up.
+    pub fn sits(state: u8) -> bool {
+        matches!(state, SIT | RISE | KNEEL)
+    }
 
     /// The stances of a running script: the ones a body's `acting` ability goes with.
     pub fn acts(state: u8) -> bool {
@@ -459,10 +470,18 @@ impl Mover {
     }
 
     pub fn reset_actions(&mut self) {
+        self.let_go();
+        self.statuses.clear();
+        self.seat = Seat::Up;
+    }
+
+    /// Whatever the body is in the middle of ends: a move, a guard, a dash and the moment it
+    /// cannot be touched in, a reload, a kit's use. What was done to it stays, and one that
+    /// sits goes on sitting.
+    pub fn let_go(&mut self) {
         self.script = None;
         self.dash = None;
         self.guard = GuardState::None;
-        self.statuses.clear();
         self.evade_until = 0;
         self.iframes_until = 0;
         self.command_until = 0;
@@ -473,7 +492,6 @@ impl Mover {
             g.spray = 0;
         }
         self.use_until = None;
-        self.seat = Seat::Up;
     }
 }
 
@@ -1236,6 +1254,71 @@ fn turn_between(a: f32, b: f32) -> f32 {
         d += 360.0;
     }
     d
+}
+
+/// What a press of a slot would come to on a frame (`press_now`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    /// The ability begins.
+    Begins,
+    /// Its cooldown runs.
+    Cooling,
+    /// The purse it is paid from has too little in it.
+    NoStamina,
+    NoFocus,
+    /// The hands are at something else, or the body can do nothing now.
+    Busy,
+}
+
+/// What a press of `slot` would come to on the frame `now`: `step_mover`'s own answer, tried
+/// on a copy, for whoever presses in a player's place (MODES.md 5.3, the order to fight). An
+/// open chain's next stage is what the press plays.
+pub fn press_now<W: CollisionWorld + ?Sized>(
+    world: &W,
+    sheet: &Sheet,
+    m: &Mover,
+    slot: u8,
+    now: Tick,
+    dt: f32,
+) -> Press {
+    let kit = &sheet.kit;
+    let next = m
+        .chain
+        .filter(|(from, _, until)| *from == slot && tick_delta(now, *until) < 0);
+    let plays = next.map_or(slot, |(_, next, _)| next) as usize;
+    let Some(ab) = kit.abilities.get(plays).filter(|_| plays < MAX_ABILITIES) else {
+        return Press::Busy;
+    };
+    let helpless = m.statuses.staggered() || m.statuses.downed();
+    let free = !helpless && m.using_item(now).is_none() && !m.commanding(now) && !m.seated();
+    let mut tried = *m;
+    let input = Input::default();
+    if free
+        && try_activate(
+            world,
+            sheet,
+            &mut tried,
+            slot as usize,
+            now,
+            dt,
+            &input,
+            Company::NONE,
+        )
+    {
+        return Press::Begins;
+    }
+    let (stamina, focus) = cost_of(sheet, ab);
+    if tick_delta(now, m.cooldowns[plays]) < 0 {
+        Press::Cooling
+    } else if !free || m.script.is_some() {
+        Press::Busy
+    } else if m.stamina < stamina {
+        Press::NoStamina
+    } else if m.focus < focus {
+        Press::NoFocus
+    } else {
+        Press::Busy
+    }
 }
 
 /// Start the pressed slot's ability, or what its chain or its target make of it.

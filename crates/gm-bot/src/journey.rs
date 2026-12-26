@@ -16,10 +16,12 @@ use gm_ai::{Body, Engage, Fighter, KitPlan, NavGrid, Senses, Use};
 use gm_bsp::Bsp;
 use gm_core::build::{Build, ContentPack, opens};
 use gm_core::sim::Input;
+use gm_core::trial::Round;
 use gm_core::vocab::EntityId;
 use gm_net::client::{ClientState, RenderEntity};
 use gm_net::control::{
-    BodyKind, FromClient, FromZone, PracticeAsk, PracticeState, RITE, RiteCard, WARDEN, Wash,
+    BodyKind, FromClient, FromZone, Lesson, PracticeAsk, PracticeState, RITE, RiteCard, Turned,
+    WARDEN, Wash,
 };
 use gm_net::snapshot::SpawnInfo;
 
@@ -30,10 +32,12 @@ use crate::tester::{Tester, word_of};
 const YARD: &str = "yard";
 /// Somebody else this near a master's post is fighting him.
 const TAKEN: f32 = 240.0;
-/// Where a kit that shoots stands against a master: inside his sight (220), out of his arm.
+/// Where a kit that shoots stands against a master: out of his arm till he has come.
 const RANGE: f32 = 190.0;
 /// The zone's answer to an ask is waited for this long, then the step is given up.
 const ANSWER_S: u32 = 6;
+/// A rack that lends nothing is asked this often.
+const RACK_ASKS: u8 = 5;
 /// The bind's answer: the zone itself waits ten seconds for the hub's before it says that it
 /// is late (`FromZone::RiteLate`), and then the wait begins again.
 const BIND_S: u32 = 15;
@@ -90,6 +94,13 @@ pub struct JourneyReport {
     /// Seconds from the join to its first blow on a creature.
     pub blow_s: Option<f32>,
     pub stages: Vec<StageLine>,
+    /// What the Yard's teacher asked for, in order, how its blow was turned, and whether he
+    /// yielded (START.md 5); and the blows creatures landed on it in the town before anybody
+    /// had taken it for a pupil: nobody in the Yard strikes first.
+    pub rounds: Vec<&'static str>,
+    pub turned: Option<Turned>,
+    pub yielded: bool,
+    pub struck_first: u32,
     pub practice: Asked,
     /// The weapon the rack lent, and the cells still locked with it in hand.
     pub lent: String,
@@ -114,6 +125,10 @@ pub struct JourneyReport {
     pub called_back: Vec<String>,
     pub passed: Vec<String>,
     pub deaths: u32,
+    /// The dungeon's clock (START.md 5, "Doors"): the seconds left as it was first told, and
+    /// how many of them were left when the rite was done.
+    pub clock: Option<u32>,
+    pub bound_left: Option<u32>,
     /// Everything this map had for it is done, and what it was at when it ended.
     pub done: bool,
     pub doing: &'static str,
@@ -198,6 +213,18 @@ impl JourneyReport {
             self.bound_unasked,
             self.called_back.join(","),
         ));
+        out.push(format!(
+            "clock {who}: closes_in={} bound_left={}",
+            or_dash(self.clock),
+            or_dash(self.bound_left),
+        ));
+        out.push(format!(
+            "lesson {who}: rounds={} turned={} yielded={} struck_first={}",
+            list(self.rounds.iter().map(|r| r.to_string())),
+            or_dash(self.turned.map(|t| format!("{t:?}").to_lowercase())),
+            self.yielded,
+            self.struck_first,
+        ));
         out.extend(self.stages.iter().map(|s| {
             format!(
                 "stage {who} {}: passed={} secs={} at={:.0} tries={} own={} last_blow={} wash={} opened={} unlocked={} coin={} kits={} shot={} booked={} why={}",
@@ -273,6 +300,10 @@ pub struct Newcomer {
     kit: Vec<u16>,
     seed: u64,
     raid: Option<Raid>,
+    /// It does not leave a dungeon whose clock runs (`Behaviour::Home`): it is taken home.
+    pub stays: bool,
+    /// The tick at which the dungeon closes.
+    closes: Option<u32>,
     /// It tries things out at the rack ("test, then commit").
     pub tester: Option<Tester>,
     kinds: HashMap<EntityId, BodyKind>,
@@ -283,8 +314,12 @@ pub struct Newcomer {
     altar: Option<Vec3>,
     /// How often it has asked the altar for the card.
     asked: u8,
+    /// How often the rack had nothing for it.
+    empty: u8,
     /// The master's post it is on its way to or fighting at.
     post: Option<Vec3>,
+    /// The master who teaches it, and what his round asks for (START.md 5).
+    teacher: Option<(EntityId, Round)>,
     /// Whom it last exchanged a blow with, and when.
     fighting: Option<(EntityId, u32)>,
     /// The cells its kit has locked, as last told.
@@ -325,20 +360,29 @@ impl Newcomer {
                 .find(|g| g.key == key)
                 .map(|g| g.origin)
         };
-        let masters = of(YARD);
+        let masters: Vec<Vec3> = posts
+            .iter()
+            .filter(|p| {
+                let named = gm_ai::post_name(pack, map, &p.creature, &p.encounter);
+                gm_ai::encounter_base(&named) == YARD
+            })
+            .map(|p| p.origin)
+            .collect();
         let raids = masters.is_empty();
         Newcomer {
             step: if raids { Step::Raid } else { Step::Blow },
-            nav: (!raids || goal(RITE).is_some()).then(|| flood(world)),
+            nav: (!raids || goal(RITE).is_some()).then(|| flood(world, &pack.fixtures)),
             fighter: None,
             kit: Vec::new(),
             seed,
             // (As a newcomer plays: he has no key to order his squad with.)
             raid: raids.then(|| {
-                let mut raid = Raid::new(world, seed);
+                let mut raid = Raid::new(world, &pack.fixtures, seed);
                 raid.silent = true;
                 raid
             }),
+            stays: false,
+            closes: None,
             tester: None,
             kinds: HashMap::new(),
             dummies: of("dummy"),
@@ -352,7 +396,9 @@ impl Newcomer {
             rack: goal("rack"),
             altar: goal(RITE),
             asked: 0,
+            empty: 0,
             post: None,
+            teacher: None,
             fighting: None,
             locked,
             stages: pack
@@ -372,9 +418,27 @@ impl Newcomer {
         }
     }
 
+    /// The Yard and nothing else (`Behaviour::Yard`): it walks past the rack.
+    pub fn pass_the_rack(&mut self) {
+        self.rack = None;
+    }
+
     /// Everything this map had for it is behind it.
     pub fn done(&self) -> bool {
         self.step == Step::Done
+    }
+
+    /// It has nothing left to do here, and goes by itself.
+    pub fn leaves(&self) -> bool {
+        self.done() && !(self.stays && self.closes.is_some())
+    }
+
+    /// `FromZone::Closing`.
+    fn on_closing(&mut self, left: Option<u32>) {
+        self.closes = left.map(|ms| self.tick + ms / 1000 * self.hz);
+        if let Some(ms) = left {
+            self.report.clock.get_or_insert(ms.div_ceil(1000));
+        }
     }
 
     /// The report as it stands.
@@ -479,11 +543,13 @@ impl Newcomer {
                     tester.hear(answer);
                 }
             }
+            FromZone::Closing(left) => self.on_closing(*left),
             FromZone::Returning(Some(back)) if back.who.is_empty() => {
                 if !self.report.called_back.contains(&back.stage) {
                     self.report.called_back.push(back.stage.clone());
                 }
             }
+            FromZone::Teaches { by, lesson } => self.on_lesson(*by, *lesson),
             FromZone::Practice(answer) => self.on_practice(answer),
             FromZone::Rite(answer) => self.on_card(answer),
             FromZone::RiteLate if matches!(self.step, Step::Bind(_)) => {
@@ -494,6 +560,8 @@ impl Newcomer {
                     .and_then(|f| pack.abilities.get(f as usize))
                     .map(|a| a.key.clone());
                 self.report.rite = Asked::Done;
+                let left = |at: u32| at.saturating_sub(self.tick) / self.hz;
+                self.report.bound_left = self.closes.map(left);
                 self.step = Step::Books(self.tick);
             }
             _ => {}
@@ -519,6 +587,9 @@ impl Newcomer {
         let other = if attacker == me { target } else { attacker };
         if attacker == target || (attacker != me && target != me) || !self.is_creature(other) {
             return;
+        }
+        if target == me && self.raid.is_none() && self.report.rounds.is_empty() {
+            self.report.struck_first += 1;
         }
         self.fighting = Some((other, self.tick));
         if attacker == me && self.report.blow_s.is_none() {
@@ -553,6 +624,32 @@ impl Newcomer {
         } else if trial == YARD && self.step == Step::Master {
             self.step = Step::Books(self.tick);
         }
+    }
+
+    /// What a master said: whose pupil it is, and what he wants now.
+    fn on_lesson(&mut self, by: EntityId, lesson: Lesson) {
+        self.report.yielded |= lesson == Lesson::Yields;
+        let (asks, name) = match lesson {
+            Lesson::Early | Lesson::Late => {
+                if let Some(fighter) = self.fighter.as_mut() {
+                    fighter.minds(lesson == Lesson::Late);
+                }
+                return;
+            }
+            Lesson::Strike { .. } => (Round::Strike, "strike"),
+            Lesson::Turn => (Round::Turn, "turn"),
+            Lesson::Skill { after } => {
+                self.report.turned = Some(after);
+                (Round::Skill, "skill")
+            }
+            Lesson::Yields | Lesson::BreaksOff => {
+                self.teacher = None;
+                return;
+            }
+            _ => return,
+        };
+        self.report.rounds.push(name);
+        self.teacher = Some((by, asks));
     }
 
     /// One that comes back to the town goes on where it stands: past the Yard there is
@@ -636,9 +733,17 @@ impl Newcomer {
                     }));
                     self.step = Step::Take(self.tick);
                 }
+                // The zone has it a step short of the rack still, where nothing is lent. It
+                // practises already, and a fight fought so proves nothing: ended, and asked again.
                 None => {
-                    self.report.practice = Asked::Refused("the rack lends nothing".into());
-                    self.step = Step::Master;
+                    self.say.push(FromClient::Practice(PracticeAsk::End));
+                    self.empty += 1;
+                    self.step = if self.empty < RACK_ASKS {
+                        Step::Rack
+                    } else {
+                        self.report.practice = Asked::Refused("the rack lends nothing".into());
+                        Step::Master
+                    };
                 }
             },
             (Step::Take(_), Ok(Some(state))) if !state.weapon.is_empty() => {
@@ -818,9 +923,14 @@ impl Newcomer {
                 let of_post = |b: &&Body| {
                     b.alive && b.creature.is_some() && self.home_of(b, pack) == Some(goal)
                 };
-                bodies.iter().filter(of_post).min_by(|a, b| {
-                    let far = |x: &Body| (x.pos - goal).length();
-                    far(a).total_cmp(&far(b))
+                // (The master who teaches it is him wherever he has followed it to.)
+                let own = self.teacher.filter(|_| self.step == Step::Master);
+                let him = bodies.iter().find(|b| Some(b.id) == own.map(|(by, _)| by));
+                him.or_else(|| {
+                    bodies.iter().filter(of_post).min_by(|a, b| {
+                        let far = |x: &Body| (x.pos - goal).length();
+                        far(a).total_cmp(&far(b))
+                    })
                 })
             })
             .flatten();
@@ -852,18 +962,24 @@ impl Newcomer {
         if let Some(target) = target {
             let id = target.id;
             let shoots = matches!(fighter.plan.primary, Some((_, Use::Shot { .. })));
-            return Some(fighter.fight(
-                &senses,
-                &Engage {
-                    target,
-                    tether: None,
-                    flank: self.step == Step::Master,
-                    range: if shoots { RANGE } else { 0.0 },
-                    artillery: None,
-                    ally: &|b| b.creature.is_none(),
-                    hostile: &|b| b.id == id,
-                },
-            ));
+            let engage = Engage {
+                lane: None,
+                target,
+                tether: None,
+                within: &[],
+                flank: self.step == Step::Master,
+                range: if shoots { RANGE } else { 0.0 },
+                artillery: None,
+                ally: &|b| b.creature.is_none(),
+                hostile: &|b| b.id == id,
+            };
+            if self.step != Step::Master {
+                return Some(fighter.fight(&senses, &engage));
+            }
+            // (He asks for blows first: a master it has not struck yet is told nothing else.)
+            let said = self.teacher.filter(|(by, _)| *by == id);
+            let asks = said.map_or(Round::Strike, |(_, asks)| asks);
+            return Some(fighter.learn(&senses, &engage, asks));
         }
         // Nobody there (he fell to somebody else and is on his way back): wait near.
         let arrive = match self.step {
@@ -1031,8 +1147,12 @@ mod tests {
         assert_eq!(yard.opened, opens::SECOND);
         assert!(matches!(n.step, Step::Books(_)));
         let lines = n.finish().lines("Nova One");
-        assert!(lines[3].starts_with("stage Nova_One yard: passed=true secs=12 "));
-        assert!(lines[3].contains(" opened=second "), "{}", lines[3]);
+        let yard = lines
+            .iter()
+            .find(|l| l.starts_with("stage Nova_One yard: "));
+        let yard = yard.expect("the Yard's line");
+        assert!(yard.contains(": passed=true secs=12 "), "{yard}");
+        assert!(yard.contains(" opened=second "), "{yard}");
     }
 
     #[test]

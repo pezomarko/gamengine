@@ -49,7 +49,7 @@ pub(crate) fn lanes_and_chat(
     ui.touch = touch;
     let at = HudLayout::of(size, ui.scale, touch);
     if let Some(chat) = chat {
-        chat.frame_in(&mut ui, &mut Vec::new(), at.chat);
+        chat.frame_in(&mut ui, &mut Vec::new(), at.chat, at.chat_top);
     }
     let card = notices.frame(&mut ui, &at, frame);
     ui.end();
@@ -214,6 +214,7 @@ fn lives_are_the_lanes_own_and_run_only_while_the_lane_is_drawn() {
         action: Action::Use,
         name: "Smith".into(),
         does: "Talk".into(),
+        why_not: None,
     };
     n.prompt(Some(smith.clone()));
     n.tick(3600.0, all);
@@ -449,6 +450,42 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
     }
 }
 
+/// PLAY-C C-31: a visitor stood in a dark room without a word of what it was.
+#[test]
+fn an_offline_walk_says_what_it_is_and_names_the_way_back() {
+    for (size, touch) in SIZES
+        .map(|s| (s, false))
+        .into_iter()
+        .chain([((1560.0, 720.0), true)])
+    {
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (mut state, input) = (UiState::default(), UiInput::default());
+        let mut ui = Ui::begin(&mut canvas, &mut state, &input, "game", PANEL_HIGH);
+        ui.touch = touch;
+        let at = HudLayout::of(size, ui.scale, touch);
+        let hands = if touch {
+            Platform::Touch
+        } else {
+            Platform::Native
+        };
+        let frame = Frame {
+            playing: false,
+            platform: hands,
+            ..open(0.0)
+        };
+        super::walk(&mut ui, &at, &frame);
+        ui.end();
+        tidy_in(&canvas, &state, PANEL_HIGH, true);
+        let said = state.find_id("notice.teach").expect("the sentence");
+        assert!(said.text.starts_with("You are offline"), "{}", said.text);
+        // (Under fingers no key: the word on the button.)
+        let key = if touch { "Menu" } else { "Esc" };
+        assert!(said.text.ends_with(key), "{}", said.text);
+        let r = said.rect;
+        assert!(r.x >= 0.0 && r.x + r.w <= size.0, "{size:?}: {r:?}");
+    }
+}
+
 /// The rooms themselves, not only what this test's sample says in them: a longer line of the
 /// zone ran in under the unlock's banner at 1440p.
 #[test]
@@ -475,6 +512,7 @@ fn a_prompt_says_the_key_the_name_and_what_it_does() {
         action: Action::Use,
         name: String::new(),
         does: say(W::UseStall, &[("name", "Keeper".into())]),
+        why_not: None,
     }));
     let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
     let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), false);
@@ -487,13 +525,45 @@ fn a_prompt_says_the_key_the_name_and_what_it_does() {
     let at = HudLayout::of((1920.0, 1080.0), 2.0, false);
     assert_eq!(at.first_person().prompt.0, 960.0);
     assert!(at.prompt.0 > 960.0);
+    // Where the key would be refused the reason is under it, on the same plate.
+    n.prompt(Some(Prompt {
+        action: Action::Use,
+        name: String::new(),
+        does: "Open the chest".into(),
+        why_not: Some("Its guards still stand.".into()),
+    }));
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.2), false);
+    let refused = state.find_id("notice.prompt").expect("the prompt");
+    assert_eq!(refused.text, "Open the chest");
+    let why = state.find_id("notice.prompt.why").expect("the reason");
+    assert_eq!(why.text, "Its guards still stand.");
+    assert!(state.shows("E"));
+    assert!(why.rect.y >= refused.rect.y && refused.rect.h > prompt.rect.h);
+    let foot = |r: &crate::ui::Rect| r.y + r.h;
+    assert!((foot(&why.rect) - foot(&refused.rect)).abs() <= 4.0);
+}
+
+/// A line of the zone's is of the moment: held back by a card for longer than it is true, it
+/// is in the log alone. What a player is given is told after the card, however long it was up.
+#[test]
+fn a_line_of_the_zone_s_does_not_outlive_its_moment_behind_a_card() {
+    let mut n = Notices::default();
+    let under_a_card = |lane| lane != Lane::Toast;
+    n.echo("closes", Tone::Plain, "The Dungeon closes in 10 s.");
+    n.toast("coin", Tone::Good, "+2 silver");
+    n.tick(3.0, under_a_card);
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast).len(), 2);
+    n.tick(3.0, under_a_card);
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast), [("coin".to_string(), 1)]);
 }
 
 #[test]
 fn a_zone_newly_come_to_is_named_once() {
     let mut n = Notices::default();
-    n.arrive("town");
-    n.arrive("town");
+    n.arrive("town", "town");
+    n.arrive("town", "yard");
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
     let mut canvas = Recorder::with_bundle(1280.0, 720.0);
@@ -504,17 +574,22 @@ fn a_zone_newly_come_to_is_named_once() {
     );
     assert_eq!(n.take_said(), ["You arrive at the Town."]);
     n.tick(PLACE_SECS + 0.1, all);
-    n.arrive("town");
+    n.arrive("town", "town");
     n.tick(0.0, all);
     assert!(ids(&n, Lane::Banner).is_empty());
-    n.arrive("dungeon");
+    n.arrive("dungeon", "dungeon");
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner), [("place.dungeon".to_string(), 1)]);
-    // Left and come back to: it is said again.
+    // Left and come back to: it is said again; and a body that arrives at a place of the
+    // journey's reads that place's one name, on the sign and in the log.
     n.clear();
-    n.arrive("dungeon");
+    n.take_said();
+    n.arrive("town", "yard");
     n.tick(0.0, all);
-    assert_eq!(ids(&n, Lane::Banner).len(), 1);
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(30.0), false);
+    let sign = state.find_id("notice.banner").map(|b| b.text.as_str());
+    assert_eq!(sign, Some("The Yard"));
+    assert_eq!(n.take_said(), ["You arrive at the Yard."]);
 }
 
 #[test]
@@ -536,4 +611,43 @@ fn the_zone_s_own_line_is_a_toast_too_and_is_in_the_log_once() {
     chat.heard(None, "not now".into(), &[]);
     chat.told(w(W::UiStallBought).to_string());
     assert_eq!(chat.zone_said(within), Some("not now"));
+}
+
+/// A-13: a press of a locked cell is answered over the bar, where the eyes are: one line a
+/// press, the next in its place, the lesson behind it with its clock.
+#[test]
+fn a_press_that_did_nothing_is_answered_in_the_lesson_s_place() {
+    for (size, touch) in SIZES
+        .map(|s| (s, false))
+        .into_iter()
+        .chain([((1560.0, 720.0), true)])
+    {
+        let mut n = Notices::default();
+        n.teach(Some(("move", w(W::TeachMoveText).to_string())));
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), touch);
+        let strip = state.find_id("notice.teach").expect("the lesson").rect;
+        n.answer_press("Briar Patch is earned at the Gate.");
+        n.answer_press("Illusion Slash is earned at the Gate.");
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.1), touch);
+        assert!(
+            state.find_id("notice.teach").is_none(),
+            "{size:?}: both at once"
+        );
+        let line = state.find_id("notice.answer").expect("the answer");
+        assert_eq!(line.text, "Illusion Slash is earned at the Gate.");
+        assert_eq!((line.rect.y, line.rect.h), (strip.y, strip.h), "{size:?}");
+        assert!(line.rect.x >= 0.0 && line.rect.x + line.rect.w <= size.0);
+        tidy_in(&canvas, &state, crate::ui::PANEL_HIGH, true);
+        assert_contrast(&canvas, "the answer", 4.5, &[]);
+        // Gone by itself; the lesson had none of that time.
+        for frame in 1..30 {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            lanes_on(&mut canvas, &mut n, &open(0.1 + frame as f32 * 0.1), touch);
+        }
+        assert!(n.answered().is_none());
+        assert_eq!(n.teaching(), Some("move"));
+        assert!(n.take_said().is_empty(), "no line of the log");
+    }
 }

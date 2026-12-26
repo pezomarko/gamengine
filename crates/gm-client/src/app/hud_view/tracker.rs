@@ -50,22 +50,22 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
     let room = w - 2.0 * PAD.0 * s;
     let small = ui.line_of(Style::Small);
     let mut y = (PAD.1 + 18.0 + 2.0) * s;
+    if !count_beside(ui, t, room) {
+        y += small - 2.0 * s;
+    }
     y += lines_of(ui, Style::Text, room, &t.task) * ui.line_of(Style::Text) - 2.0 * s;
     for note in &t.notes {
         y += 3.0 * s + lines_of(ui, Style::Small, room, note) * small - 2.0 * s;
     }
+    y += t.keys.len() as f32 * (KEY_ROW + 4.0) * s;
     if let Some(share) = &t.share {
-        let row = if share.part.is_some() {
-            12.0 + 1.0
-        } else {
-            0.0
-        };
+        let row = if share.bar.is_some() { 12.0 + 1.0 } else { 0.0 };
         y += (3.0 + row) * s + lines_of(ui, Style::Small, room, &share.line) * small - 2.0 * s;
     }
-    if let Some((_, _, words)) = &t.earns {
+    if let Some((_, kind, words)) = &t.earns {
         y += 3.0 * s;
         let side = 16.0 * s;
-        let tx = ui.measure(Style::Small, w_earns()) + 4.0 * s + side + 4.0 * s;
+        let tx = earns_from(ui, kind);
         let n = lines_of(ui, Style::Small, room - tx, words);
         let top = if n > 1.0 {
             y
@@ -75,6 +75,29 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
         y = (y + side).max(top + n * small - 3.0 * s);
     }
     y + (4.0 + 4.0 + 16.0) * s
+}
+
+/// Which of how many the stage is, in words.
+fn count_words(t: &TrackerFacts) -> Option<String> {
+    t.count
+        .map(|(n, max)| say(W::UiHudStageOf, &[("n", n.into()), ("max", max.into())]))
+}
+
+/// Whether the count stands on the title's own row: beside the longest name ("The
+/// Antechamber") there is no room, and it takes a row under it. (Until 2026-12-25 that one
+/// name was set in another face than the six others.)
+fn count_beside<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, room: f32) -> bool {
+    count_words(t).is_none_or(|count| {
+        let title = ui.measure(Style::Title, &t.title) + 6.0 * ui.scale;
+        title + ui.measure(Style::Small, &count) <= room
+    })
+}
+
+/// How far from the row's start what is earned is said: after the label, and after the
+/// picture where it is of a kind that has one.
+fn earns_from<C: ui::Canvas>(ui: &Ui<'_, C>, kind: &str) -> f32 {
+    let pictured = if kind.is_empty() { 0.0 } else { 16.0 + 4.0 };
+    ui.measure(Style::Small, w_earns()) + (4.0 + pictured) * ui.scale
 }
 
 fn w_earns() -> &'static str {
@@ -97,25 +120,32 @@ fn tracker_body<C: ui::Canvas>(
     let mut y = at.y + PAD.1 * s;
     // The stage (a fixed string: the title face) and which of how many, on one foot.
     let title_h = 18.0 * s;
-    let count = t
-        .count
-        .map(|(n, max)| say(W::UiHudStageOf, &[("n", n.into()), ("max", max.into())]));
-    let cw = count.as_ref().map_or(0.0, |c| ui.measure(Style::Small, c));
-    let title = if ui.measure(Style::Title, &t.title) + 6.0 * s + cw <= room {
-        Style::Title
-    } else {
-        Style::Head
-    };
-    text_mid(ui, title, Ink::Bone, x, (y, title_h), &t.title);
-    if let Some(count) = &count {
-        let foot = y + ((title_h + ascent(ui, title)) * 0.5).round();
-        let cy = foot - ascent(ui, Style::Small);
-        ui.text(Style::Small, Ink::Dim, right - cw, cy, count);
+    text_mid(ui, Style::Title, Ink::Bone, x, (y, title_h), &t.title);
+    let beside = count_beside(ui, t, room);
+    if let Some(count) = count_words(t) {
+        let (cx, cy) = if beside {
+            let foot = y + ((title_h + ascent(ui, Style::Title)) * 0.5).round();
+            let cw = ui.measure(Style::Small, &count);
+            (right - cw, foot - ascent(ui, Style::Small))
+        } else {
+            (x, y + title_h + s)
+        };
+        ui.text(Style::Small, Ink::Dim, cx, cy, &count);
     }
     y += title_h + 2.0 * s;
+    if !beside {
+        y += ui.line_of(Style::Small) - 2.0 * s;
+    }
     y = lines(ui, Style::Text, Ink::Bone, (x, y), room, &t.task);
     for note in &t.notes {
         y = lines(ui, Style::Small, Ink::Bad, (x, y + 3.0 * s), room, note);
+    }
+    for (i, key) in t.keys.iter().enumerate() {
+        y += 3.0 * s;
+        let chip = Rect::new(x, y, room, KEY_ROW * s);
+        tracker_key(ui, chip, key);
+        saw(ui, Id::n("hud.tracker.key", i + 1), &key.name, chip);
+        y += (KEY_ROW + 1.0) * s;
     }
     if let Some(share) = &t.share {
         y += 3.0 * s;
@@ -126,14 +156,12 @@ fn tracker_body<C: ui::Canvas>(
         let label = w_earns();
         let side = 16.0 * s;
         let lw = ui.measure(Style::Small, label);
-        let tx = x + lw + 4.0 * s + side + 4.0 * s;
+        let tx = x + earns_from(ui, kind);
         text_mid(ui, Style::Small, Ink::Dim, x, (y, side), label);
-        ui.icon(
-            Rect::new(x + lw + 4.0 * s, y, side, side),
-            icon.as_deref(),
-            kind,
-            ui::IconState::Ready,
-        );
+        if !kind.is_empty() {
+            let at = Rect::new(x + lw + 4.0 * s, y, side, side);
+            ui.icon(at, icon.as_deref(), kind, ui::IconState::Ready);
+        }
         // One line beside the picture, in its middle; a second under it where one is
         // too few.
         let wrapped = ui::wrap_measured(words, right - tx, |t| ui.measure(Style::Small, t));
@@ -172,6 +200,32 @@ fn lines<C: ui::Canvas>(
     y + wrapped.len() as f32 * line - 2.0 * ui.scale
 }
 
+/// How high the chip of a raid's key is, in dots: its picture is a square of it.
+const KEY_ROW: f32 = 24.0;
+
+/// A key the raid holds: its picture, its name, and whose it is. It lands in gold.
+fn tracker_key<C: ui::Canvas>(ui: &mut Ui<'_, C>, row: Rect, key: &KeyFacts) {
+    let s = ui.scale;
+    let [r, g, b, _] = ui::palette::GOLD;
+    if key.fresh > 0.0 {
+        ui.canvas
+            .rect(row.x, row.y, row.w, row.h, [r, g, b, 0.55 * key.fresh]);
+    }
+    let tint = [1.0, 1.0, 1.0, key.there];
+    let pictured = ui.canvas.icon(row.x, row.y, row.h, &key.icon, tint);
+    let x = row.x + if pictured { row.h + 5.0 * s } else { 0.0 };
+    let (name, whose) = match key.there < 1.0 {
+        true => (Ink::Off, Ink::Off),
+        false => (Ink::Bone, Ink::Dim),
+    };
+    text_mid(ui, Style::Text, name, x, (row.y, 13.0 * s), &key.name);
+    let raids = w(W::UiHudRaidsKey);
+    if x + ui.measure(Style::Small, raids) <= row.x + row.w {
+        let under = (row.y + 13.0 * s, 11.0 * s);
+        text_mid(ui, Style::Small, whose, x, under, raids);
+    }
+}
+
 /// The own part of the fight: once it counts, its number and a bar of it; and the sentence
 /// of what would count, or that it does.
 fn tracker_share<C: ui::Canvas>(
@@ -181,25 +235,16 @@ fn tracker_share<C: ui::Canvas>(
     share: &ShareFacts,
 ) -> f32 {
     let s = ui.scale;
-    let Some(part) = share.part else {
+    let Some((words, full, mark)) = &share.bar else {
         return lines(ui, Style::Small, Ink::Bone, (x, y), room, &share.line);
     };
-    // (A part that counts is never told as nothing, however small.)
-    let pct = num::pct((part.max(10)) as f32 / 1000.0);
-    let words = say(W::UiHudShare, &[("pct", pct.as_str().into())]);
     let row_h = 12.0 * s;
-    let lw = text_mid(ui, Style::Small, Ink::Bone, x, (y, row_h), &words);
-    // The bar is of the whole of the party's work.
+    let lw = text_mid(ui, Style::Small, Ink::Bone, x, (y, row_h), words);
+    // The bar is of the whole of the party's work, with a mark where the stage is his; or of
+    // the acts that make it his.
     let bar = Rect::new(x + lw + 6.0 * s, y, room - lw - 6.0 * s, row_h);
     if bar.w >= 30.0 * s {
-        ui.meter(
-            bar,
-            "",
-            part as f32 / 1000.0,
-            "",
-            ui::palette::INK_RED,
-            None,
-        );
+        ui.meter(bar, "", *full, "", ui::palette::INK_RED, *mark);
     }
     let y = y + row_h + s;
     lines(ui, Style::Small, Ink::Dim, (x, y), room, &share.line)
@@ -301,9 +346,10 @@ pub(super) fn way_of<C: ui::Canvas>(
     goal: &GoalFacts,
     still: &[Rect],
 ) -> Option<Way> {
-    (goal.dist > HERE_UNITS).then(|| {
-        goal_in_frame(ui, vp, goal, still).unwrap_or_else(|| goal_at_edge(ui, vp, goal, still))
-    })
+    if goal.dist <= HERE_UNITS {
+        return None;
+    }
+    goal_in_frame(ui, vp, goal, still).or_else(|| goal_at_edge(ui, vp, goal, still))
 }
 
 /// The mark and its words while the objective is in the frame. `None` while it is out of
@@ -331,6 +377,13 @@ fn goal_in_frame<C: ui::Canvas>(
             ("dist", num::metres(goal.dist).as_str().into()),
         ],
     );
+    if phone(ui) {
+        // A phone's frame has the tracker say where and how far, a hand's breadth away: the
+        // mark alone stands in the world.
+        let (mark, _) = way_clear((mark, mark), still, s, (fw, fh))?;
+        let words = Rect::new(mark.x, mark.y, mark.w, 0.0);
+        return Some(Way::There { mark, words, said });
+    }
     let tw = ui.measure(Style::Small, &said);
     let h = 13.0 * s;
     let px = (x - tw * 0.5 - 5.0 * s).clamp(0.0, (fw - tw - 10.0 * s).max(0.0));
@@ -344,13 +397,15 @@ const GOAL_ARROW: f32 = 16.0;
 
 /// The plate while the objective is not in the frame: on the edge of the side it is on, a
 /// little over the middle, where the prompt's and the bar's rows stay clear; beside a
-/// finger's buttons, under a long squad's plate or a toast, and over none of them.
+/// finger's buttons, under a long squad's plate or a toast, and over none of them. `None`
+/// where the windows leave it no place at that edge (half of a word looked out from under a
+/// trade's).
 fn goal_at_edge<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
     goal: &GoalFacts,
     still: &[Rect],
-) -> Way {
+) -> Option<Way> {
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let to_right = (vp * (goal.at + Vec3::Z * 40.0).extend(1.0)).x > 0.0;
@@ -363,22 +418,35 @@ fn goal_at_edge<C: ui::Canvas>(
         MARGIN * s
     };
     let plate = Rect::new(x.round(), (fh * 0.43).round(), w.round(), 32.0 * s);
+    // (Two of a finger's buttons side by side are as far as it goes from its edge.)
     let clear = slid(plate, still, 4.0 * s, fw + fh, (fw, fh));
-    Way::Edge {
-        plate: clear.unwrap_or(plate),
-        to_right,
-    }
+    let plate = clear.filter(|at| (at.x - plate.x).abs() <= 130.0 * s)?;
+    Some(Way::Edge { plate, to_right })
 }
 
 /// The way to the objective (LOOK.md 3.5): a gold mark over the place with its name and
 /// how far while it is in the frame, a plate with a chevron at the nearer edge while it is
 /// not (behind the camera: the side it is on). `way`: where (`way_of`).
-pub(super) fn hud_goal<C: HudCanvas>(ui: &mut Ui<'_, C>, goal: &GoalFacts, way: Way) {
+/// With a sight (`aimed`) the mark thins while the sight is on it: it hid whom one shot at.
+pub(super) fn hud_goal<C: HudCanvas>(ui: &mut Ui<'_, C>, goal: &GoalFacts, way: Way, aimed: bool) {
     let s = ui.scale;
     let dist = num::metres(goal.dist);
     let (plate, to_right) = match way {
         Way::Edge { plate, to_right } => (plate, to_right),
         Way::There { mark, words, said } => {
+            let under = |r| sight_on(ui.size(), s, r);
+            if aimed && (under(mark) || under(words)) {
+                ui.canvas.image(
+                    mark.x,
+                    mark.y,
+                    mark.w,
+                    mark.h,
+                    "waypoint",
+                    [1.0, 1.0, 1.0, 0.3],
+                );
+                saw(ui, Id::lit("hud.goal"), &said, words);
+                return;
+            }
             goal_mark(ui, mark, words, &said);
             return;
         }
@@ -440,6 +508,10 @@ fn goal_mark<C: HudCanvas>(ui: &mut Ui<'_, C>, at: Rect, plate: Rect, words: &st
         let inner = at.inset(5.0 * s);
         ui.canvas
             .rect(inner.x, inner.y, inner.w, inner.h, ui::FOCUS);
+    }
+    if plate.h <= 0.0 {
+        saw(ui, Id::lit("hud.goal"), words, at);
+        return;
     }
     ui.plate(plate);
     text_mid(

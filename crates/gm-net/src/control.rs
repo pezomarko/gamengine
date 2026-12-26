@@ -2,6 +2,7 @@
 
 use bitcode::{Decode, Encode};
 use gm_core::build::{Build, ContentPack, Reward, Worn};
+use gm_core::scene::{Ending, Start};
 
 /// How near somebody of the town (the smith, ITEMS.md 6.6) a body must stand to deal
 /// with them: the zone enforces it, the client offers the key by it. (The trainer's
@@ -96,6 +97,9 @@ pub enum PracticeAsk {
     /// Show the Essence form of the weapon in hand as the signature, or stop.
     Form(bool),
     End,
+    /// What hangs on the racks in reach, and what each thing would bring this body:
+    /// answered by `Rack`, and nothing begins by it. v47.
+    Look,
 }
 
 /// The practice state of the own body, as the zone holds it (START.md 3.3).
@@ -110,6 +114,44 @@ pub struct PracticeState {
     pub rack: Vec<String>,
 }
 
+/// A thing on a practice rack, as the body that looks at it would have it (START.md 3.3).
+/// v47.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct RackThing {
+    /// Its template's key: what `PracticeAsk::Take` names.
+    pub template: String,
+    /// It goes into the left hand (a shield, a focus); else into the right.
+    pub left: bool,
+    /// It takes both hands: with it the left is empty.
+    pub both: bool,
+    /// Why this body's hands cannot take it now; `None`: `Take` gives it.
+    pub no: Option<RackNo>,
+    pub brings: Brings,
+}
+
+/// Why a thing on the rack is not for these hands. v47.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum RackNo {
+    /// The control style's hands do not hold it.
+    Style,
+    /// It is for the left hand, and what is in the right takes both.
+    BothHands,
+}
+
+/// What a thing in hand puts on the bar for one body: indexes into the pack's abilities,
+/// `None` where it changes nothing. (The zone knows which weapon brings what; a client reads
+/// no item content.) v47.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct Brings {
+    pub attack: Option<u16>,
+    pub second: Option<u16>,
+    pub guard: Option<u16>,
+    /// The weapon's skill, by the body's element.
+    pub skill: Option<u16>,
+    /// The form the Essence would wake in it at the rite.
+    pub signature: Option<u16>,
+}
+
 /// A weapon the character carries that takes an Essence form (START.md 3.2): what a
 /// `Bind` may name.
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
@@ -122,6 +164,16 @@ pub struct RiteForm {
     pub form: String,
     /// It is the weapon in the right hand: the signature would be on the bar at once.
     pub in_hand: bool,
+}
+
+/// What the Essence would become in a kind of weapon the character does not carry (START.md
+/// 3.2): said on the card and named by no `Bind`.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct RiteOther {
+    /// The key of a template of that kind: the content's first.
+    pub template: String,
+    /// The key of the ability it would become.
+    pub form: String,
 }
 
 /// What the rite's card shows (START.md 3.2), from the hub, as it was when `Altar` was
@@ -146,6 +198,10 @@ pub struct RiteCard {
     /// hands of the build's control style take (a First Person build's: what shoots); the one
     /// in hand first. Empty when `essence` is some: nothing is chosen then.
     pub forms: Vec<RiteForm>,
+    /// Every other form the Essence may take in the hands of the build's control style, with
+    /// a weapon it takes it in: none of `forms`, each once, in the content's order. One who
+    /// wants one of these goes and gets that weapon first. Empty when `essence` is some. v45.
+    pub others: Vec<RiteOther>,
     /// The weapon in hand takes none (a firearm), or the hand is empty: the place to
     /// say that one may bind without an Essence and wake it later.
     pub in_hand_takes_none: bool,
@@ -155,16 +211,43 @@ pub struct RiteCard {
     pub essence: Option<String>,
 }
 
-/// One who fought beside the candidate of a trial (START.md 5): its share of the damage
-/// the candidate's party dealt to the encounter and of the party's credited healing, per
-/// mille.
+/// What somebody did in a fight, in points of health, as `PartMix` counts its kinds: a row of
+/// "Who did what", whose four numbers are all of its work. v46.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct Did {
+    pub damage: u32,
+    pub guarded: u32,
+    pub healed: u32,
+    pub helped: u32,
+}
+
+impl Did {
+    pub fn work(&self) -> u32 {
+        [self.guarded, self.healed, self.helped]
+            .into_iter()
+            .fold(self.damage, u32::saturating_add)
+    }
+}
+
+impl From<gm_core::encounter::Did> for Did {
+    fn from(did: gm_core::encounter::Did) -> Did {
+        Did {
+            damage: did.damage,
+            guarded: did.guarded,
+            healed: did.healed,
+            helped: did.helped,
+        }
+    }
+}
+
+/// One of the candidate's side in a trial's fight (START.md 5), itself among them. v46 (until
+/// then the others alone, each by a share of the damage and of the healing).
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
-pub struct Helper {
+pub struct OfSide {
     pub name: String,
     /// A companion (lent or hired), not a player.
     pub companion: bool,
-    pub damage: u16,
-    pub healing: u16,
+    pub did: Did,
 }
 
 /// Which share of a role trial was short (`TrialFailure::Role`), in `Lens`'s order.
@@ -217,9 +300,78 @@ pub enum TrialFailure {
     },
 }
 
-/// The act a stage asks for beside its fight (START.md 5, the Antechamber): something
-/// harmful washed or cleansed off the body while it lasts, or a wash at a shrine once it is
-/// won. v41.
+/// The round of a teacher's fight that is on, or comes when he gets up (START.md 5, the Yard):
+/// which of how many, from one, and what it asks for. v49.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct Round {
+    pub n: u8,
+    pub of: u8,
+    pub asks: gm_core::trial::Round,
+    /// Blows landed or turned in the round of striking, and how many it asks for.
+    pub done: u8,
+    pub need: u8,
+}
+
+/// What a teacher says to a body (START.md 5, the Yard): the client has the words, by the
+/// guard and the skill its body has. The last four are about the own guard, and stand over the
+/// own head. v49.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum Lesson {
+    /// The stage before his comes first: the blow did nothing.
+    NotYet,
+    /// He has another pupil: the blow did nothing.
+    Busy,
+    /// He is on his knee after a lesson, for a while yet.
+    Rests,
+    /// The body stands off his ground: the blow did nothing.
+    Outside,
+    /// The first round, as the fight begins; `practice`: with something of the practice
+    /// ground's in it, which proves nothing.
+    Strike {
+        practice: bool,
+    },
+    /// The round of a turned blow.
+    Turn,
+    /// The round of the body's skill, and how the blow of the round before was turned.
+    Skill {
+        after: Turned,
+    },
+    Yields,
+    /// The pupil left his ground, or did nothing for long.
+    BreaksOff,
+    /// The guard was over before the blow, or came after it.
+    Early,
+    Late,
+    /// The own swing was running.
+    Striking,
+    /// The guard was up and looked another way.
+    Aside,
+}
+
+/// How a teacher's shown blow was turned. v49.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum Turned {
+    /// It was not (a trial whose rounds are in another order).
+    No,
+    Blocked,
+    Parried,
+    /// The body was out of its shape when it landed.
+    Left,
+}
+
+impl Lesson {
+    /// About the own guard: a word over the own head, not one of the teacher's.
+    pub fn own(self) -> bool {
+        matches!(
+            self,
+            Lesson::Early | Lesson::Late | Lesson::Striking | Lesson::Aside
+        )
+    }
+}
+
+/// What only a shrine takes off, in the fight of a stage that waits for a clean body
+/// (START.md 5, the Antechamber): not on it, on it and to be washed off, or washed off.
+/// v41; since v48 `Owed` stands only while the venom is on the body.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
 pub enum Wash {
     #[default]
@@ -229,12 +381,12 @@ pub enum Wash {
 }
 
 impl Wash {
-    /// Of a trial that asks (`TrialDef::wash`) and what the ledger says of its candidate.
-    pub fn of(asked: bool, washed: bool) -> Wash {
-        match (asked, washed) {
-            (false, _) => Wash::NotAsked,
-            (true, false) => Wash::Owed,
-            (true, true) => Wash::Done,
+    /// Of a trial that asks (`TrialDef::wash`) and how its candidate stands.
+    pub fn of(asked: bool, standing: &gm_core::trial::Standing) -> Wash {
+        match (asked, standing.venom, standing.washed) {
+            (true, true, _) => Wash::Owed,
+            (true, false, true) => Wash::Done,
+            _ => Wash::NotAsked,
         }
     }
 }
@@ -317,6 +469,43 @@ impl From<[u32; 4]> for PartMix {
     }
 }
 
+/// The own acts that told in a fight (`gm_core::encounter::Entry::acts`), and how many of a kind
+/// make its stage one's own whatever the share (`TrialDef::acts`; 0: no number will). v48.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct Acts {
+    /// Blows of its own that landed.
+    pub struck: u16,
+    /// Blows it took while it held the fight.
+    pub guarded: u16,
+    /// Heals that were needed.
+    pub mended: u16,
+    pub need_struck: u16,
+    pub need_guarded: u16,
+    pub need_mended: u16,
+}
+
+impl Acts {
+    pub fn of(did: [u32; 4], need: gm_core::trial::Acts) -> Acts {
+        let [struck, guarded, mended, _] = did.map(|n| n.min(u16::MAX as u32) as u16);
+        Acts {
+            struck,
+            guarded,
+            mended,
+            need_struck: need.struck,
+            need_guarded: need.guarded,
+            need_mended: need.mended,
+        }
+    }
+
+    pub fn did(&self) -> [u16; 3] {
+        [self.struck, self.guarded, self.mended]
+    }
+
+    pub fn need(&self) -> [u16; 3] {
+        [self.need_struck, self.need_guarded, self.need_mended]
+    }
+}
+
 /// The own part in the fight this body is in, while a trial of that fight asks for one
 /// (START.md 5): the zone's measure, which a client cannot make from `Hit` and `Healed`
 /// (it does not see which blows counted, nor support). v40.
@@ -326,9 +515,11 @@ pub struct TakingPart {
     pub key: String,
     /// Its own work, per mille of its party's work, now.
     pub part: u16,
-    /// The trial's `own`: `part >= need` is "you took part" (the last blow would be too).
+    /// What the trial asks of him (`TrialDef::asks`): `part >= need` is "you took part" (the
+    /// last blow would be too, and `acts`).
     pub need: u16,
     pub mix: PartMix,
+    pub acts: Acts,
     /// The blows aimed at this body count for it right now: it holds the fight.
     pub holding: bool,
     /// What its kit makes it (`SquadEntry::role`): which sentence says what counts. v41.
@@ -336,6 +527,8 @@ pub struct TakingPart {
     pub wash: Wash,
     /// The fight is won, and the stage waits for the wash: this stands until it is done.
     pub over: bool,
+    /// The round of a teacher's fight. v49.
+    pub round: Option<Round>,
 }
 
 /// A trial's verdict on this client, with what a result card shows (START.md 5).
@@ -353,18 +546,25 @@ pub struct TrialResult {
     /// helped: `mix`), per mille of the work of its whole party (itself, its party's
     /// people, their companions): what the trial's `own` asks of.
     pub own_part: u16,
+    /// How much of it was asked of him (`TrialDef::asks`; 0: no part). v48.
+    pub need: u16,
     /// What that work was made of. v40.
     pub mix: PartMix,
+    pub acts: Acts,
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
-    /// Who fought beside it, by damage, at most `MAX_HELPERS`.
-    pub helpers: Vec<Helper>,
+    /// Health its own blows took off its own side in the fight (friendly fire is always on): a
+    /// number of its own, never work. v46.
+    pub own_side: u16,
+    /// Who did what: the candidate first, then everybody of its party who was in the fight, by
+    /// what they did. v46.
+    pub side: Vec<OfSide>,
     /// What this pass pays: the stage's reward on a first pass, nothing otherwise.
     pub reward: Reward,
     pub failure: Option<TrialFailure>,
-    /// What the candidate's kit makes it (`SquadEntry::role`): which sentence says what
-    /// would have counted. v41.
+    /// What the candidate's kit makes it (`SquadEntry::role`; 4: a tank without a guard, v48):
+    /// which sentence says what would have counted. v41.
     pub role: u8,
     pub wash: Wash,
     /// Seconds until the creatures stand there again, as the zone knows it; `None`: they
@@ -372,8 +572,8 @@ pub struct TrialResult {
     pub back: Option<u16>,
 }
 
-/// The most helpers a `TrialResult` names.
-pub const MAX_HELPERS: usize = 5;
+/// The most a side can be: a full party, each with all the companions one can lead.
+pub const MAX_SIDE: usize = 30;
 
 /// How a blow was delivered (`gm_core::sim::HitKind`), on the wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
@@ -415,6 +615,8 @@ pub struct Death {
     pub advice: Advice,
     /// Kits left on the item bar.
     pub kits_left: u8,
+    /// The bandages it has used are given back where it gets up (START.md 5). v48.
+    pub bandages: bool,
 }
 
 /// A moment of a fight worth a word the first time (START.md 5): told to the two
@@ -545,6 +747,13 @@ pub enum Doing {
     Heal(u32),
     /// It holds back from this body until its commander has opened the fight.
     Wait(u32),
+    /// The fight with this body is on, and it holds the line in it for its commander: it
+    /// guards and heals and does no harm until he has taken part. v48.
+    Holds(u32),
+    /// Somebody of its party is hurt and it has no MP left to mend with, in a fight. v48.
+    Spent,
+    /// The same with the fight over: it sits until it can. v48.
+    Rests,
 }
 
 /// What an encounter did (COMPANIONS.md 9).
@@ -635,6 +844,22 @@ pub const CHANNEL_WHISPERED: u8 = 3;
 pub fn stall_in_reach(stall: [f32; 3], feet: [f32; 3]) -> bool {
     let (dx, dy, dz) = (feet[0] - stall[0], feet[1] - stall[1], feet[2] - stall[2]);
     dx * dx + dy * dy <= STALL_REACH * STALL_REACH && dz.abs() <= STALL_REACH_UP
+}
+
+/// The scenery that is a weapon rack to whoever sees it (`assets/scenery/scenery.toml`): the
+/// Yard's long rack, and the stands beside it. (`tool_rack` is a smith's.)
+const RACK_PROPS: [&str; 2] = ["rack_long", "weapon_stand"];
+
+/// Whether an entity of a map is a weapon rack (START.md 3.3): a `gm_rack`, or a `gm_prop` of
+/// a model one takes for a rack, marked or not (of the three in the Yard one was marked, and
+/// the other two answered nobody, 2026-12-25). The zone lends at each and the client offers
+/// each, by this one rule; both only inside a practice ground.
+pub fn is_rack(classname: &str, model: Option<&str>) -> bool {
+    match classname {
+        "gm_rack" => true,
+        "gm_prop" => model.is_some_and(|m| RACK_PROPS.contains(&m)),
+        _ => false,
+    }
 }
 
 /// What a client says to its zone (PROTOCOL.md 8).
@@ -770,6 +995,17 @@ pub enum FromClient {
     Bind {
         item: Option<i64>,
     },
+    // v51 (docs/SCENES.md 5; START.md 5, "Doors").
+    /// The player leaves the watching of scene `id`: his eye is his again; his body keeps
+    /// its mark until the scene ends. Not answered.
+    SceneLeave {
+        id: u16,
+    },
+    /// `E` at a fixture: its place among the map's `gm_fixture`s, in entity order.
+    /// Answered by a line when it is refused.
+    Use {
+        fixture: u8,
+    },
 }
 
 /// What a game master may do to a running zone (GM.md 2): tune its timings, make a body
@@ -787,6 +1023,13 @@ pub enum GmOp {
     Heal { everyone: bool },
     /// This build now, not at the next respawn (validated as a respec is).
     Respec(Build),
+    /// Play a row of the scene table, by its key, before the own body, with whoever its
+    /// cast's rule names (docs/SCENES.md 8.1; v51).
+    Scene { key: String },
+    /// A fixture of the map (START.md 5, "Doors"), by its place among the map's
+    /// `gm_fixture`s, is put in a state at once, whatever its rules: for a test, a capture,
+    /// the scenes' bench (v51).
+    Fixture { fixture: u8, state: u8 },
 }
 
 /// What the zone answers a game master (GM.md 2).
@@ -1060,6 +1303,49 @@ pub enum FromZone {
     /// be taken back any more, and nothing is refused. Said once; `Bound` follows when it
     /// was done, or a line of the zone when it was not.
     RiteLate,
+    // v47 (START.md 3.3).
+    /// The answer to `PracticeAsk::Look`: everything on the racks in reach, what the hands
+    /// can take first; or why this body may take nothing now, in words for the player.
+    Rack(Result<Vec<RackThing>, String>),
+    // v49 (START.md 5, the Yard).
+    /// The teacher `by` has something to say to this body.
+    Teaches {
+        by: u32,
+        lesson: Lesson,
+    },
+    // v51 (docs/SCENES.md 5).
+    /// A scene begins, to each player of its cast, at the zone's call: a lead before the
+    /// cast is put on its marks at `t0`. Again to one of them who comes back while it
+    /// plays. Nobody else is told of a scene.
+    Scene(Start),
+    /// The scene is over, to its cast's players: every body is free where it stands.
+    SceneEnd {
+        id: u16,
+        why: Ending,
+    },
+    // v51 (START.md 5, "Doors"; filled by the dungeon's packages).
+    /// Every fixture of the map as it is now, in entity order: to an arrival before its
+    /// first snapshot, and when the dungeon is made new.
+    Fixtures(Vec<FixtureNow>),
+    /// One fixture changed.
+    Fixture {
+        index: u8,
+        now: FixtureNow,
+    },
+    /// The dungeon closes in so many milliseconds; `None`: no clock runs.
+    Closing(Option<u32>),
+}
+
+/// One fixture of the map as everybody draws and collides with it (START.md 5, "Doors"):
+/// the state it is in or on its way to, by its place among its kind's states, the zone
+/// tick the change began at, how many ticks its parts take to get there, and how they
+/// ease (`gm_core::scene::Ease` as a number). A door is a wall until `since + over`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct FixtureNow {
+    pub state: u8,
+    pub since: u32,
+    pub over: u16,
+    pub ease: u8,
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;
@@ -1426,19 +1712,33 @@ mod tests {
                 first: true,
                 secs: 35,
                 own_part: 120,
+                need: 250,
                 mix: PartMix {
                     fought: 0,
                     guarded: 700,
                     mended: 250,
                     helped: 50,
                 },
+                acts: Acts {
+                    struck: 3,
+                    guarded: 14,
+                    mended: 2,
+                    need_struck: 25,
+                    need_guarded: 12,
+                    need_mended: 6,
+                },
                 last_blow: false,
                 party_deaths: 0,
-                helpers: vec![Helper {
+                own_side: 27,
+                side: vec![OfSide {
                     name: "Ironclad".into(),
                     companion: true,
-                    damage: 610,
-                    healing: 0,
+                    did: Did {
+                        damage: 98,
+                        guarded: 40,
+                        healed: 0,
+                        helped: 5,
+                    },
                 }],
                 reward: Reward {
                     coin: 30,
@@ -1463,6 +1763,7 @@ mod tests {
                 heavy: false,
                 advice: Advice::Cleanse,
                 kits_left: 2,
+                bandages: true,
             }),
             FromZone::Moment {
                 kind: MomentKind::Parried,
@@ -1475,6 +1776,26 @@ mod tests {
                 rack: vec!["sword".into(), "greatsword".into()],
             }))),
             FromZone::Practice(Err("walk up to the rack first".into())),
+            FromZone::Rack(Ok(vec![
+                RackThing {
+                    template: "sword".into(),
+                    brings: Brings {
+                        attack: pack.find("sword"),
+                        second: pack.find("kick"),
+                        guard: None,
+                        skill: pack.find("dash"),
+                        signature: Some(7),
+                    },
+                    ..RackThing::default()
+                },
+                RackThing {
+                    template: "shield".into(),
+                    left: true,
+                    no: Some(RackNo::BothHands),
+                    ..RackThing::default()
+                },
+            ])),
+            FromZone::Rack(Err("walk up to the rack first".into())),
             FromZone::Rite(Ok(RiteCard {
                 ready: true,
                 bound: false,
@@ -1484,6 +1805,10 @@ mod tests {
                     template: "sword".into(),
                     form: "break_armor".into(),
                     in_hand: true,
+                }],
+                others: vec![RiteOther {
+                    template: "bow".into(),
+                    form: "arrow_rain".into(),
                 }],
                 in_hand_takes_none: false,
                 essence: None,
@@ -1496,12 +1821,26 @@ mod tests {
                 part: 131,
                 need: 10,
                 mix: PartMix::from([0, 1000, 0, 0]),
+                acts: Acts::default(),
                 holding: true,
                 role: 1,
                 wash: Wash::Owed,
                 over: false,
+                round: Some(Round {
+                    n: 2,
+                    of: 3,
+                    asks: gm_core::trial::Round::Turn,
+                    done: 5,
+                    need: 5,
+                }),
             })),
             FromZone::Part(None),
+            FromZone::Teaches {
+                by: 9,
+                lesson: Lesson::Skill {
+                    after: Turned::Parried,
+                },
+            },
         ];
         let mut buf = Vec::new();
         for m in &msgs {

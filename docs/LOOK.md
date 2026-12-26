@@ -254,7 +254,7 @@ carries bone even on a card (`theme::ground_on`).
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
-  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `chip_good`, `chip_bad`, `row_on`;
+  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `tag_foe`, `chip_good`, `chip_bad`, `row_on`;
 - buttons and choices: `button`, `button_hot`, `button_down`, `button_off`, the one lead
   button of a screen `button_lead` (`_hot`, `_down`, `_off`: gold with a darker foot, ink
   words), `focus_ring`, `seg`, `seg_on` (on a card `seg_paper` and `seg_on_paper`: there the
@@ -366,7 +366,9 @@ its row's end free; the body's name after it in small print (`body.<key>.name`);
 row's end the binding's mark, "Unbound" as ink on gold and "Bound" in dim (from the zone's
 `Journey`; a preset, which has no journey, has none); then health, stamina and mana, each
 a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after it in one
-column, never on the fill. Mana shows from the first second.
+column, never on the fill. Mana shows from the first second. A name too long for its place
+in small print ends in dots, here, in the squad's rows and on the one fought (2026-12-25;
+one of 24 letters ran in under "Unbound").
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
 the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
@@ -374,7 +376,8 @@ the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its 
 thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
 the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
-face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole for a person's health).
+face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole
+for a person's health, and in a narrow frame the row is as high as its name).
 On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
 
 **What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
@@ -387,8 +390,12 @@ that holds:
 |---|---|
 | its health is 0 | "Down", in red |
 | `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
-| `Heal(id)` | "heals Ironclad", "heals you", "heals itself" |
+| a healer who is mending nobody else, while there is venom on the player | "this one needs the shrine" (2026-12-25: no companion takes it off) |
+| `Heal(id)`: a heal is on its way, or she is finding a clear line for one | "heals Ironclad", "heals you", "heals itself" |
+| `Spent`: somebody is wounded and there is no MP for it, in a fight (v48) | "out of MP, cannot heal" |
+| `Rests`: the same with no fight on (v48) | "sits to get MP back" |
 | `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
+| `Holds(id)`: the same once that fight is on, whoever struck first (v48) | "holds the line for you" |
 | `Hold`, `Move` | "holding here", "on the way" |
 | `Follow`, within 8 m (once there, until 10) | "at your side" |
 | `Follow`, further | "follows you, 23 m" |
@@ -454,7 +461,10 @@ cell shown; a locked one does nothing.
 The own statuses as chips from the bar's left end, over the key caps: the status's picture
 (20 dots; it brings its own red or green rim), its name from the table (`status.<key>.name`:
 "Slowed"), the whole seconds it still lasts, the stacks as `×2`; a harm's chip in the red
-line and a boon's in the green (`chip_bad`, `chip_good`). A row that would pass the bar's
+line and a boon's in the green (`chip_bad`, `chip_good`). Several of one effect are one chip
+with their number and the time of the longest (2026-12-25, B-51: five "Bleeding" in a row);
+one that does not pass by itself says what takes it off in place of a time ("Venom ×2 to the
+shrine"). A row that would pass the bar's
 right end goes on above.
 
 ### 3.4 Top middle: the one fought
@@ -481,52 +491,79 @@ not written yet. One that cannot be hurt has no health there or over its head.
 On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
 debug build holds to what is drawn; not by `Ui::dry_run`, which compiles the toolkit's
 drawing again for the canvas that draws nothing): the stage's name in the
-title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<key>.do`, with
+title face and "Stage n of N" (counted from `journey.toml`; on a row of its own under the one
+name too long to share, "The Antechamber", which until 2026-12-25 was set in another face
+instead); the task (`stage.<key>.do`, with
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
 ability it opens for this body and this weapon filled in; the cell's name alone where that
-is not known yet; no such row where the line is empty: nothing is earned at the arrival, what
+is not known yet; no picture where it is coin or the way on; no such row where the line is empty: nothing is earned at the arrival, what
 one has one came with); under a rule, where the objective is and how far in metres, or "Here",
-and the journey map's key. The stage is the first of the journey whose trial the zone's
+and the journey map's key. While a window stands over any of it the paper is not drawn (its
+last line looked out from under the inventory's edge until 2026-12-25), and keeps its place:
+what hangs under it, a toast, a finger's *Menu*, does not move. Under a card on paper, which
+dims the whole frame, it stays. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
-the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
+the kit's locks point at, as the old line read them. After the last stage the paper goes on with
+the steps of `[[after]]` (`hud_view/after.rs`; START.md 5, since 2026-12-25), and past those
+says `stage.after.do`.
 The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
-blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
+blow on a dummy in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
-**The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
+**The own part** (START.md 5; as it is since 2026-12-25, package J18). Only while the
 stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
-`HudState::part`; the client counts nothing). Two states (`ShareFacts`):
+`HudState::part`; the client counts nothing). Four states (`ShareFacts`):
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
   on your guard, and the fight is yours", a healer of his wounded, the others of their own blows.
-- It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
-  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
-  never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
-  sentence is the shrine's.
+- Something does, and not enough: how far he is, by the way he is nearest to (`Own::by`). By
+  the share: "Your part 4%", a bar of the whole with a mark where the stage is his, "A tenth
+  makes it yours."; by his acts: "5 of 8", a bar of those, "8 make it yours."
+- Enough so far, by his share alone: "Enough so far. Stay in the fight." A share falls again as
+  his squad works on (100% after his first blow, 3% at the end of a fight he left): it is no
+  promise.
+- It is his whatever comes, by his acts: "Your part 31%" with its bar, and the sentence that says so by the one or two
+  things most of the part is made of ("you healed your side and took their blows"); or, by his
+  acts, "You healed 9 times. That makes it yours." In the Antechamber, while there is venom on
+  him, the sentence is the shrine's.
 
-The sentences are `gm_words::part`'s, which the zone and the result card say too. **What the
-trial asks is never drawn**: no number and no mark on the bar. Between fights nothing is
-said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
+A part is never rounded up to what is asked (9.9 is "9%"), and one that is not nothing is 1% at
+the least. The sentences are `gm_words::part`'s, which the zone and the result card say too.
+(For a day what the trial asks was never drawn, and a player had a green tick at 3%: B-7,
+B-25.) Between fights nothing is said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
 is `stage.antechamber.do_2` and the way leads to the nearest shrine.
 Until then the tracker drew the threshold ("0% of your party's work, or the last blow, makes
 it yours") under the part of the *last* verdict, which stood there until the zone was left:
 the review build's player read it through the whole of the Warden's fight. The client had no
 arm for `FromZone::Part` at all.
 
-**What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
-task, in the red ink, a line each while it is true: in the room of its own stage while that room's
-enemies are on their way back for it, "Its enemies are back in 4 s.", counted down here from the
-zone's one word (`Returning`); within 3 m of a room that is shut to this character, "The Hall is
-shut to you until the Gate is yours.". One who ran through the empty room to its door reads both. Both are said once as a toast as well: the first when
-the body comes up against the edge, the second when it begins ("The Hall is empty. Its enemies come
-back for you."; to the others in the room "The enemies of the Hall come back for Ana.").
-**The edge itself is drawn** (`fx::ward`): a pale blue sheet on the faces of the shut room's box
-the body stands before, from 8 m off, brightest where the body would meet it, 6 m to either side
-and 4 m up, faintly moving. It is depth-tested, so of a box as wide as its room only the opening
-shows. Nobody else sees it. Rejected: the wall unseen (the owner's first question would be what
-stopped him); a door model (the map's, and one state for everybody).
+**The shrine at work** (2026-12-25, B-11; `app/shrine.rs`): while there is venom on the own body
+the water in the map's bowls (`shrine_bowl`, by a `gm_shrine`) shines and motes rise off it;
+when the venom goes, a ring of that light climbs the body and what was in him goes up off him,
+green and then clear, for the second the zone keeps the stage's card back. Drawn of what a
+fire and a blast are drawn of (`fx.rs`), every frame, kept nowhere.
+
+**What stands in the way** (2026-12-26; START.md 5, "Doors"; `hud_view/doors.rs`). While a shut
+door lies before the room of one's own stage, that door is the task and the mark of the way
+stands on it: "The door to the Hall is locked. Its key lies in the Gate's chest." while that
+room's guards stand; "Open the chest." with the mark on the chest once they are down; "Open the
+door to the Hall." once the raid holds the key. Which door it is follows from the journey (the
+first shut one whose room is an earlier stage's), not from the map. One whose journey is walked
+is shown the two that can be done and is sent to no fight. The washing of the venom goes before
+all of it.
+
+**The raid's key** is a chip under the task: its picture (24 dots; `fixture/key_brass`,
+`fixture/key_skull`, baked from the models: CONTENT.md 5.3), its name, and "the raid's". It
+lands in gold for half a second, on the first frame the HUD is drawn with it (after a scene, for
+who watched one), and goes over a third of a second with its door. Under it, in the red ink, the
+clock from the Warden's fall: "The Dungeon closes in 2:41."
+
+**Until 2026-12-25** a room was shut to one body, and its edge was drawn to him alone as a pale
+sheet (`fx::ward`) with "The Hall is shut to you until the Gate is yours." under the task. The
+owner asked for real doors in its place; the sheet has no caller and goes with the rest of that
+line.
 
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
@@ -539,10 +576,27 @@ CLIENT.md 4.5.2): the tracker and the way are then that stage's until it is pass
 2026-12-24 the screens ask it for the present stage only, which clears it. The tracker's
 paper opens the journey's map under a finger, and under the Classic style's free pointer.
 
+**The way is a man where the stage is one** (2026-12-25, YARD-2). A stage whose trial names a
+creature (`TrialDef::creature`: the Yard's Sparring Master) has its mark over the head of the
+nearest of them in sight, and over the one who teaches the own body while he does, with his name
+on the plate; the map's `gm_goal` only until one is in sight. (Three men of one name stood in
+one picture and the mark hung in the air between two of them.)
+
+**The teacher** (2026-12-25; START.md 5; `hud_view/teacher.rs`). What the Sparring Master says
+stands on paper over his head (`hud_speech`): what he asks for until it is done, anything else
+for five seconds, and it is a line of the chat's log. It lies over his name's plate, clear of the
+plates that stand still, and the names keep off it. While his round is on the tracker's task is
+the round's, in the keys of the hands ("Turn one of his blows: hold X when he swings."), and in
+place of the own part, which is the whole in a fight that is one's own alone, "Round 2 of 3". Why
+a guard failed floats up over the own head as a hurt does, in the same face: "Early", "Late",
+"Mid-swing", "Face him" (in the first person under the aim). No sound is new.
+
 ### 3.6 Kept, and not the HUD's
 
-The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and magazine
-(13, MODES.md 3.8; the magazine on a plate bottom right with "Reloading" beside it). The
+The hurt edge, the sight of First Person and Action (MODES.md 15.3; none in the Classic style),
+the combo's count, the gun's scope and magazine (13, MODES.md 3.8; the magazine on a plate
+bottom right with "Reloading" beside it, and under fingers, whose buttons that corner is, at
+the end of the row over the bar). The
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
 what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
@@ -564,15 +618,26 @@ the plate whoever it was, so the smith had the red rule of an enemy, and a stran
 had the red frame.)
 
 **A name does not go under a plate.** The HUD's plates that stand still (the own body's, the
-squad's, the one fought's, the tracker, the bar, the magazine's, a finger's buttons) and what the
-screens laid over the HUD in the frame before (what the game says, the chat's log) are listed
+squad's, the statuses' chips, the one fought's, the tracker, the bar, the magazine's, a finger's
+buttons) and what the
+screens laid over the HUD in the frame before (what the game says, the chat's log, the windows) are listed
 before the first name is placed (`clear.rs`, `plates`). A name whose head is behind one of them is
 moved off it by the least that will do (it stops at the plate's edge), and one that would have to
 go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
 body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
 that they are the plate at the frame's edge, which itself stands beside whatever is at that
-edge: a finger's *Menu* and *Sit*, a toast, a long squad; the names keep clear of that one too. The numbers in the air are not moved:
+edge: a finger's *Menu* and *Sit*, a toast, a long squad (and is not drawn where a window leaves
+it no place); the names keep clear of that one too. The numbers in the air are not moved:
 they last a second and belong to a wound.
+
+**A phone's frame has a few names, not all of them** (2026-12-25; a finger's frame under 950 dots wide, `few_tags`). It is
+780 dots across where a desk's is 960 and more, and the playtest's picture of the Yard was ten
+plates at once, each five times as wide as the dummy it named. There the one picked has its name,
+however far it is, and of the rest the three nearest within eight metres; in the small face as it
+is (every other small print under fingers is in the text's), without the element's picture, which
+the plate of the one fought tells. A name that finds no room over its head is left out: moved
+beside it or under it, as a desk's is, it lay on the body it named. And the way's mark stands
+without its words: the tracker says where and how far, a hand's breadth away.
 
 ## 4. The screens as grids
 
@@ -629,6 +694,14 @@ which drew the near leg wide. The light stays flat (a key and a rim light of the
 own come with the stage it will stand on). *Why it is dated:* from Phase 14 until this
 day the body was turned by 180 degrees, its back to the camera; the grey mannequin has no
 face, so nobody saw it until the bodies got heads on 2026-10-23.
+
+**Before the game it sways** (2026-12-25; creation and the characters, CLIENT.md 4.2; the
+equipment window's body turns as above). Whoever took his time over the texts looked at a
+cloak. It goes between 28 and -20 degrees, to and fro once in 14 s (`SWAY`, `SWAY_S`), and
+shows its back only to a drag, which takes over and stays, as before. Until a body's own
+model is here (a browser fetches it) nobody stands there (`Content::look_to_come`): what
+stands in for its frame is somebody else (a Huntress on the list of characters was the
+Soldier with her bow).
 
 ## 6. Props in hands
 
@@ -732,7 +805,9 @@ the prop in the hand as everybody sees it.
 crossbow, the musket: 6.3) lay across the view, its muzzle to the left of the look. A
 template's `fit_view` (CONTENT.md 3.1) is a second fit in the same terms, applied to the
 built prop in the view only (`gm_model::pose::view_fit`: the same matrix in model space,
-after the attach): the crossbow and the musket are turned back by their 100° and 88°, the
+after the attach): the crossbow and the musket are turned back by their 100° and 88° (the
+crossbow since 2026-12-25 a quarter about its bore too, and a little lower and further out: its
+`fit` had been rolled by that quarter the day before, and in the view it stood on edge), the
 pistol by its 88° and brought 0.3 m nearer the eye, a short thing. A prop no template
 fits is drawn as built.
 
@@ -1237,7 +1312,7 @@ of its health where the frame knows the health and its whole (the squad's, a cre
 The cube over the head is gone.
 
 **2026-12-24 (UI-06, `hud_view/world.rs`).** A name is small print in bone on a plate
-(`tag`; the own side's in the blue line, `tag_ally`): the side is the plate's line and the
+(`tag`; the own side's in the blue line, `tag_ally`; since 2026-12-25 a foe's in the red line, `tag_foe`): the side is the plate's line and the
 ring at the feet, not the colour of the words. Before the name: the picture of the body's
 element where it has one. Under it the health, where known. The name is the table's for a
 creature and a townsman (`creature.<key>.name`, `person.<role>.name`) and for a companion
@@ -1256,6 +1331,8 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   a chevron of the way its arm points as the frame sees it (left, right, away, back). The
   boards of one post stack. In sight: nothing in the ray's way but what stands within 40 u
   of the board itself (its own post).
+- **The practice ground's racks** (2026-12-25, CLIENT.md 4.5.3) have their name over them the same
+  way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
 - **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
   body one whole gold line, a companion of the own squad a dashed blue one, the body whose
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
@@ -1516,7 +1593,9 @@ offset all along. Now the streak is never longer than the bolt has flown since i
 first seen (`Effects::bolts`, by the entity's id; the own tracer from where it was let
 go), so it starts as a head at the hand and grows a tail. The own tracer also leaves from
 where the zone will spawn the bolt (`Origin::Weapon`'s offset in the body's yaw frame, as
-`resolve_origin`), not from a point in front of the eye.
+`resolve_origin`), not from a point in front of the eye. (In First Person the zone lets it go
+from the eye since 2026-12-25, and it is drawn from the weapon to the point under the sight:
+MODES.md 15.2.)
 
 **The own bolt is one bolt** (2026-12-24). Until then the own tracer flew for 0.16 s and the
 zone's bolt took over. The two were on one line to a fifth of a unit, and not in one time: the
@@ -1596,37 +1675,59 @@ zone had it turn six times. So:
 - **the own body is drawn going where it is steered** (`facing::Course`), and by its velocity only
   once the two have been more than 20° apart for 0.4 s, which is a slide along a wall. A touch of
   a corner or a shoulder turns the velocity for 0.1 to 0.3 s, and the body was swung to the wall
-  and back; and a side-step is one from the frame the key is down.
+  and back; and a side-step is one from the frame the key is down. The slide is believed bit by
+  bit, the whole of it after another 0.8 s, and let go of over 0.4 (2026-12-25): believed at
+  once, the body swung 20 to 30 degrees along the wall and back where the slide ended half a
+  second later. Tried on the frames of twelve runs before it was written: 9.7 twitches a minute
+  as it was, 1.5 so, none of them over 3 degrees; the price is that 5.2 % of the running frames
+  are drawn more than 45° off the way the body truly goes, where it was 4.1 %.
 
 Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
 a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the
 side-step apart (a runner along a wall was drawn wagging as the view swept). How it is measured is
-CLIENT.md 9.2. Before (main 7222bbe, what the owner played, with the instrument) and after
-(42969bc1), on a quiet laptop of four cores and the software GPU at 480 × 270, 24 to 49 frames a
-second:
+CLIENT.md 9.2.
 
-| Body | seconds | twitches a minute, drawn | as told | stride breaks a minute | stance changes in the seconds at one speed | uneven, % |
-|---|---|---|---|---|---|---|
-| Town strollers | 929, 501 | 609.7 → 0.2 | 0.3 → 0.0 | 0.0 → 0.0 | 25 in 705 s → 0 in 382 s | 23 → 5 |
-| Sellers going to their stalls | 216, 213 | 14.2 → 2.5 | 2.2 → 1.7 | 0.0 → 0.0 | 0 in 4 s → 0 in 2 s | 22 → 7 |
-| Seller at her stall | 464, 251 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
-| Sparring masters at ease | 103, 103 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
-| Arena duelists | 220, 223 | 574.6 → 68.4 | 399.0 → 50.4 | 25.0 → 0.0 | 1 in 44 s → 2 in 30 s | 76 → 45 |
-| Lent companions behind a walking commander | 173, 58 | 225.9 → 40.2 | 114.0 → 73.1 | 0.0 → 0.0 | 2 in 6 s → 0 in 1 s | 88 → 111 |
-| Own body, Action, running a circle | 131, 45 | 37.0 → 2.6 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 92 s → 0 in 37 s | 15 → 15 |
-| Own body, Classic, keys, a circle | 131, 45 | 33.0 → 5.4 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 96 s → 0 in 33 s | 16 → 15 |
-| Own body, Classic, clicks | 62, 21 | 5.8 → 5.8 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 8 s → 0 in 2 s | 12 → 10 |
-| Own body, Action, lines and stops | 19, 19 | 3.1 → 6.3 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 2 s → 0 in 2 s | 17 → 9 |
-| Own body, Classic, lines and stops | 19, 19 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 1 s → 0 in 1 s | 8 → 9 |
+Measured on a quiet laptop of four cores and the software GPU at 480 × 270, 24 to 49 frames a
+second, three runs a scene: main as the owner played it on 2026-12-24 (7222bbe), with the rules
+above (d7782c42), main the next morning (701756d9), and that with the eased slide and the squads'
+new way of following (COMPANIONS.md 4.1):
 
-The town runs at 20 Hz, the arena and the dungeon, where the squad walks a box, at 64. *As told* are the
-twitches in what the zone said of the body's look: a duelist and a companion do look about, and
-what is drawn cannot be calmer than that by much. Read with care: the squads walk under other
-rules since (COMPANIONS.md, the same day), a squad's speed is hardly ever steady, and the rows of
-the own body count what a run bumped into. Split (`walks.py --own`): in the open 6 twitches in 180
-seconds of circles before and none in 66 after; at 82 touches of a wall or a shoulder 147, and at
-27 touches 6. A walk by clicks and a start from standing are no better than they were (one or two
-twitches in 20 seconds, before and after).
+| Twitches a minute, drawn (told) | 7222bbe | d7782c42 | 701756d9 | with what follows |
+|---|---|---|---|---|
+| Town strollers | 609.7 (0.3) in 929 s | 0.3 (0.0) in 1225 s | 0.5 (0.0) in 1227 s | 0.5 (0.0) in 1464 s |
+| Sellers going to their stalls | 14.2 (2.2) in 216 s | 2.5 (1.7) in 214 s | 2.5 (3.1) in 213 s | 2.5 (1.7) in 213 s |
+| Sparring masters at ease | 0.0 (0.0) in 103 s | 0.0 (0.0) in 103 s | 0.0 (0.0) in 103 s | 0.0 (0.0) in 103 s |
+| Arena duelists | 574.6 (399.0), 25.0 breaks in 220 s | 89.5 (87.5), 0.3 breaks in 216 s | 79.1 (60.3) in 224 s | 78.2 (58.6), 0.3 breaks in 229 s |
+| Lent companions behind a walking commander | 225.9 (114.0) in 173 s | 38.9 (68.1) in 173 s | 37.1 (65.5) in 173 s | see below |
+| Own body, Action, running a circle | 37.0 (0.0) in 131 s | 11.5 (0.0) in 136 s | 12.7 (0.0) in 137 s | 0.9 (0.0) in 136 s |
+| Own body, Classic, keys, a circle | 33.0 (0.0) in 131 s | 10.5 (0.0) in 137 s | 11.8 (0.0) in 137 s | 2.7 (0.0) in 136 s |
+| Own body, Classic, clicks | 5.8 (0.0) in 62 s | 2.9 (0.0) in 62 s | 8.7 (0.0) in 62 s | 7.7 (0.0) in 62 s |
+| Own body, Action, lines and stops | 3.1 (0.0) in 19 s | 6.2 (0.0) in 19 s | 6.3 (0.0) in 19 s | 6.3 (0.0) in 19 s |
+| Own body, Classic, lines and stops | 0.0 (0.0) in 19 s | 0.0 (0.0) in 19 s | 0.0 (0.0) in 19 s | 0.0 (0.0) in 19 s |
+| Another player, Action, lines | – | 12.0 (12.0), 3.0 breaks in 20 s | 9.0 (3.0), 3.0 breaks in 20 s | 9.0 (3.0) in 20 s |
+| Another player, Classic, lines | – | 0.0 (0.0) in 20 s | 0.0 (0.0) in 20 s | 0.0 (0.0) in 20 s |
+| Another player, First Person, lines | – | 6.1 (0.0) in 20 s | 6.2 (0.0) in 20 s | 6.1 (0.0) in 20 s |
+
+The strides broke 25 times a minute on the first duelists, and since then once or twice in a whole
+run of all scenes. *As told* are the twitches in what the zone said of the look. (The first version
+of this table had the own body's circles at 2.6 and 5.4 a minute with d7782c42: one run a scene,
+and a lucky one. In the open the own body has hardly any on every build; at a touch of a wall or
+a shoulder it had 1.8, then 0.5, and has 0.1 now.)
+
+The squad's walk is a hard one: about the dungeon's first room, half a second this way and half a
+second that, with a stop. It was measured again on a second quiet machine, 701756d9 beside the new
+way of following, four walks each at 37 and 36 frames a second: by the zone's own records, from the
+player's first step to his last, his three companions turned back 256 times and 126; drawn, 35.0
+and 24.2 a minute. Half of it is gone, not all: what is left is mostly somebody stepping out of the
+player's way and looking his way again.
+
+**Which of them are honest** (`walks.py --why`). A twitch is somebody's own when the look the zone
+told turned back too (a duelist's eyes on a foe who dodges), or when the body turned to its aim for
+a blow or a cast and back; what is left is only the drawing's. Of the duelists' 79 a minute 40 are
+the look's, 27 a blow's or a cast's (a Classic caster who runs from his foe turns right round for
+each), and 12 the drawing's; those were 170 on the first build. Rules tried on the frames for the
+last twelve (a side-step believed after 0.1 to 0.25 s, a slower turn, a longer facing on) gained
+two of them at best and turned a fighter later: not taken.
 
 ### 13.10 The gun in the hand (2026-10-07, the director played the gun mode)
 
@@ -1697,6 +1798,105 @@ snapshots. The spark of a stranger's hit, which was never seen (its health is no
 wire), comes with the message now; since 2026-12-24 the stranger is lit by it too, and
 every one of these is shown on the drawn blow, not as the message comes (FEEL.md 3.5).
 
+### 13.14 The rite is played (2026-12-25, RITE-2)
+
+Three seconds between the hub's answer and its banner (START.md 3.2), made of what there was:
+no clip, no effect recipe and no sound is new. Since 2026-12-26 it is the row `rite` of the
+scenes' table, played by the zone and drawn by the scenes' player (docs/SCENES.md 2.4, 5): the
+times, the eye, the light and the name below are that row's numbers, taken from the client's
+own act of main a45ea720 (`act.rs`, gone), and its films before and after are the proof.
+
+| Seconds | What is seen |
+|---|---|
+| 0 to 0.22 | out of the dark: the card is gone, the eye has changed its place behind it, two bars come in (a tenth of the frame each) |
+| 0 | he is on his mark, 112 units before the stone and turned to it; his party's witnesses and his squad stand in ranks beside him |
+| 0.1 | he kneels (`anim::KNEEL`, said by the zone); nobody else does |
+| 0.25 to 1.1 | the altar's fires rise to some 50 units in the colour of his first element (candle light without one); a light stands on the stone; 22 points of light, each on a thread in that colour, go over from it to his hands |
+| 1.1 | the Signature by its name in the title's face, half as large again as a card's headline (90 px), alone, three quarters down; a flash in his hands and a disc on the floor; the chime |
+| 2.5 | he gets up |
+| 2.78 to 3 | into the dark, and back to the own eye with the HUD, the banner and the cell lit |
+
+**The eye** is the first of eight places round the two that sees the man's head and the altar's top
+past every wall with nobody before them: 58 degrees off straight behind him, 136 units out from
+the point it looks at (45% of the way from him to the stone, 27 over the floor) and 62 over the
+floor, drawn in to three quarters of that, the lens closing from 1.15 to 1.3. Where a place is
+too narrow for all eight the rite is seen from his own eyes. First Person is
+seen from outside for it: one sees the man one has bound. No ring lies at anybody's feet: the
+rings are the HUD's. **The altar** is the prop nearest to
+`gm_altar` whose model's name begins with `altar`; its fires are the `gm_flame`s within five
+metres, and where the map has none (the dungeon's altar) the two candles on the cloth.
+
+**A foe's plate** (13.4) has the red line of its frame and its ring (`tag_foe`, from
+`scripts/dev/skin-gen.py`), since the same day: in the Arena friend and foe were told apart by the
+blue line's absence alone (B-35).
+
+**The kneel has a name** (2026-12-25, SIT-1): it is the stance `anim::KNEEL`, the pose every
+sitting body had until that day (knees up, the hands before them), to the pixel. The owner found
+it right here and not for resting (13.15). **The zone says it** (since 2026-12-26): the rite's row
+poses the bound man with the stance `kneel`, so whoever looks on sees him kneel as he does
+himself, and a scene that wants somebody on his knees names the stance. Whoever sits down at an
+altar by himself rests (13.15), whichever way he is turned. (Until then no zone said it: the
+client drew the kneel of whoever sat before an altar turned to its stone, within 25 degrees,
+and of the own squad while the own act was played. That special case went with the act.)
+
+### 13.15 A body at rest (2026-12-25, SIT-1)
+
+The owner: "resting sit should look better, similar to pirate king online, the more relaxed pose,
+1 foot forward, other bent, opposite arm resting on bent knee and the other arm behind the back,
+like leaning on it". Built to the pose of that game's sitting men: **the left leg stretched ahead
+on its heel, the right one bent with the knee up and the right hand hanging over it, the left arm
+out behind with its palm on the ground, the back leaning on it**, the head level. (Until then a
+body sat with both knees up and its hands before them: now the kneel, 13.14.)
+
+- **It is solved, not posed** (`gm_model::rest`). `Fit` is measured once a model from its own
+  joints and mesh: how far the skin stands off the joint at the seat, the sole, the heel, the palm
+  and the knee. The pose then puts each of them on the floor and bends the limbs to reach
+  (two-bone reaches), leaning the back until the arm just gets to the ground. On the eight bodies
+  the four are within 0.2 units of it, by a test on the shipped meshes. A table of angles could do
+  that for one body.
+- **The floor it has** (`avatars::ground_under`): a trace under each of the four, kept while the
+  body stays. On a slope or a step (to 16 units) the heel and the hand go to their own floor.
+- **Down in 0.7 s, up in the 0.5 the mover takes.** The feet stay where they stood, the hand goes
+  back for the ground, the seat comes down behind the heels, the one leg slides out; the same way
+  up. The rest itself still begins after three seconds (SKILLS.md 2). So that others see it, the
+  zone says `anim::RISE` for as long as a body gets up (PROTOCOL.md 56): until then it said `SIT`
+  and the body stood up in one frame's fade when it was over.
+- **It lives**: it breathes on the planted hand; now and then the head turns to something, stays
+  on it and comes back, and the stretched foot rolls. Two slow waves of no common period, each
+  body in its own time, so a squad that sat down together does not nod together.
+- **A shield is on the left arm out of a fight too** (6.7): such a body sits the other way round,
+  the shield on its knee, and leans on the free hand. Everybody else sits as above: which side is
+  one argument (`mirrored`), and no row of data asks for it yet.
+- **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
+  never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
+  knee stood across its bearer's face. The own hands of First Person keep theirs.
+- **What hangs on the back** is turned across it, about its middle, no further than brings its end
+  off the ground (`rest::attach_back`); a dagger hangs as it did.
+- **It stays turned the way it sat down** (`app::facing`), whatever its player looks at: the camera
+  goes round it, and he sees his own face. Until then a body on the ground swung round with the
+  view. Up again, it turns to where he looks.
+- **First Person** draws no body of one's own, sitting or standing; everybody else's is this one.
+
+Known: the Sorceress's coat tail hangs stiff from the hips (the rig has no bone for it) and its
+lower end is in the ground under her. A clip row for the stance `sit` would go before all of this,
+as before every procedural pose (MODELS.md 9.1). **A squad still gets up and goes round** a commander
+who sits and turns his view (its places lie by the way he looks), and one of it may sit down as he
+gets up. Both have a fix of a few lines in `companion.rs`, tried and taken out again the same day:
+it changed the course of every raid from its first rest on (as many were cleared), which wants a
+measure of its own.
+
+*Rejected:* a table of angles for the eight bodies (it is right on one height of floor and one
+length of arm, and every new body needs another); a clip (the planted hand would slide on a body
+of other proportions, and the floor is not in it); a word on the wire for "this one performs the
+rite" (whoever kneels is known by where he sits and what he faces); the weapon laid on the ground
+beside the body (nobody's hand would put it there).
+
+**Looking at it**: `gm-tools content pose sit --out F.png` draws the eight bodies on their own
+meshes from four sides on a line that is the ground, and prints how far each part of them is over
+it (`kneel` for 13.14's; `--moments 9` the way down; `--slope 15`; `--mirrored`; `--back
+greatsword`; `--looks KEY,KEY`). In the game's renderer: `--crowd-state sit`, `sit-rise` (down for
+three seconds, then up), `kneel` (CONTENT.md 9).
+
 ### 13.12 The font's character set (2026-10-08, the co-owner played in the browser)
 
 The inventory read `kit ?3` and `kit ?3 of 5`. The game writes `kit ×3 of 5` (the item
@@ -1755,6 +1955,13 @@ WLD-5); the air comes first because it is the largest surface of every frame.
   nothing kept): a torch's (size 1) a third of a campfire's across and a tongue, not a bed
   of coals. The glow on the walls is the `light` entity the generator writes beside it.
   Offline the map's fires burn too.
+  (2026-12-25, playtest C-4, "the sparks are hard yellow squares": an ember was a `streak` four
+  units long and four across, and a ribbon ends square, so what hung in the air was a tile. It
+  was so in every build, native, WebGPU and WebGL2 alike, and had nothing to do with textures or
+  blending: the effects have no texture, only triangles with a colour at each corner. An ember is
+  two `glint`s now, a glow and a hotter middle that fade to nothing at their edges. The rays of a
+  blow's spark and the edge of a blade's sweep are the same square ribbon's: the effects'
+  recipes'.)
 - **Anisotropy.** The world's textures are sampled with 8 taps of it on a GPU and 1 on a
   CPU adapter.
 
@@ -2440,6 +2647,26 @@ their pixels and the switch was a tree's branches turning into a crown; and insi
 the designer's pine the integrated GPU took 3.28 ms with it against 2.49 at seven heights,
 as the land's drawing measured); a fade between the two (blending, or a dither through
 `discard`, which the middle band is there to avoid).
+
+### 16.9 Doors and chests (2026-12-26)
+
+`gm-client/src/fixtures.rs` and `app/doors.rs`. A `gm_fixture` (START.md 5, "Doors") is drawn by
+the scenery's own pipeline: a rigid model a body and a part, at any matrix
+(`Scenery::thing(model, matrix, light)`), one draw a model whatever stands how. The kind's row
+says the parts and where each hangs; how far each is open is `gm_core::fixture::Fixtures::part`
+at the tick the frame shows, so everybody sees one lid at one angle, and a client that arrives
+later sees it at rest. A fixture's light is the map's about its foot, read once, as a prop's.
+The scenes' player puts a key in the air by the same call.
+
+**A state is told by light and by the leaves, not by a second model** (the designer's boards). A
+chest that may be opened has a standing light over its lid (10 wide, 96 high, breathing over two
+seconds, three glints rising in it), gold, the Warden's blood red; the lock of a door whose key
+the raid holds shines once a second in the key's colour. Both are drawn from the states alone,
+of `FxMesh`'s wall and glint. A guarded chest and an open one have none.
+
+**Rejected**: a light of the fixture's own in the room (the map's light is baked); a door that
+hides the room behind it from the potentially visible set (the leaves hide it by their depth;
+what it would save is not measured).
 
 ## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
 

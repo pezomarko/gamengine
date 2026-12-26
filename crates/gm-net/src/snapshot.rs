@@ -73,8 +73,13 @@ pub mod flags {
     /// In the RPG mode (MODES.md 5.1, v15): the body does not turn with its camera, so a
     /// client draws it standing the way it last went or was turned, not the frame's yaw.
     pub const RPG: u16 = 1 << 9;
+    /// Put somewhere else by the zone (docs/SCENES.md 4.4, v51): a parity, which flips at
+    /// every put. Between two samples whose bits differ a client does not glide the body.
+    pub const PLACED: u16 = 1 << 10;
+    /// In a scene (docs/SCENES.md 4.3, v51): held by the zone, unhurt, no target.
+    pub const STAGED: u16 = 1 << 11;
     /// How many bits of flags the wire carries.
-    pub const BITS: u32 = 10;
+    pub const BITS: u32 = 12;
 }
 
 mod mask {

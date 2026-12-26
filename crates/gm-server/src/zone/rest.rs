@@ -107,7 +107,8 @@ impl Run {
     pub(super) fn rest_spot(&self, near: Vec3) -> Option<(Vec3, f32, String)> {
         self.world.land()?;
         let place = rest_place_for(&self.world.rest_places, near, &self.fighters())?;
-        let (origin, yaw) = spot_in(&self.zone, self.world.collision(), place);
+        let walled = super::fixtures::walled(&self.world, &self.fixed);
+        let (origin, yaw) = spot_in(&self.zone, &walled, place);
         Some((origin, yaw, place.key.clone()))
     }
 

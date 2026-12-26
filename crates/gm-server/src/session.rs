@@ -15,6 +15,7 @@ use gm_core::vocab::{ArchetypeFrame, EntityId, Status};
 use gm_hub_proto::protocol::{ModelId, ModelRef};
 use gm_net::MAX_DATAGRAM_PAYLOAD;
 use gm_net::control::{BodyKind, FromZone};
+use gm_net::input::InputFrame;
 use gm_net::quant;
 use gm_net::snapshot::{EntityState, GunsWire, OwnState, Snapshot, SpawnInfo, StatusWire, flags};
 use tokio::sync::mpsc;
@@ -181,6 +182,10 @@ pub struct Session {
     /// any has arrived yet.
     pub last_input_at: u64,
     pub had_input: bool,
+    /// When its player last did something (a key, a turn, a press: a client sends a frame
+    /// every tick whoever sits before it), and his last frame.
+    pub played_at: Instant,
+    last_frame: Option<InputFrame>,
     /// Damage this client's body dealt and took, and the hits it landed.
     pub damage_dealt: u64,
     pub damage_taken: u64,
@@ -215,11 +220,16 @@ pub struct Interest {
 
 /// A client that sends no input for this long is kicked (WEB.md 3.3): a QUIC connection
 /// stays alive on keep-alives alone, so a hidden browser tab or a frozen client would
-/// otherwise stand in the world for good.
-pub const INPUT_IDLE_SECS: u64 = 10;
+/// otherwise stand in the world for good. Two minutes: a player who answers a message in
+/// another tab comes back to his character where it stood. (Ten seconds until 2026-12-25;
+/// a client whose line is gone is still dropped after `transport::IDLE_TIMEOUT`.)
+pub const INPUT_IDLE_SECS: u64 = 120;
 /// A client that has joined may take this long to send its first input: a browser fetches
 /// the zone's map after `Welcome` and predicts nothing until it has it.
-pub const FIRST_INPUT_SECS: u64 = 60;
+pub const FIRST_INPUT_SECS: u64 = 120;
+/// A client that has sent no input for this long has gone quiet: its body lets go of what it
+/// was doing (`Zone::quiet`) and stands, to be hurt like any other.
+pub const QUIET_SECS: u64 = 2;
 /// How long a kicked client has to read its `Kick` before the connection is closed.
 pub const KICK_GRACE: Duration = Duration::from_millis(500);
 
@@ -301,6 +311,8 @@ impl Session {
             part_told: None,
             last_input_at: 0,
             had_input: false,
+            played_at: Instant::now(),
+            last_frame: None,
             damage_dealt: 0,
             damage_taken: 0,
             hits_landed: 0,
@@ -328,6 +340,19 @@ impl Session {
     /// an `Attack` order may only name such a body (COMPANIONS.md 5.3).
     pub fn sees(&self, id: EntityId) -> bool {
         self.history.back().is_some_and(|s| s.find(id).is_some())
+    }
+
+    /// A frame of its player's: he plays when it is not the one before it. (Whom the frame is
+    /// aimed at may change by itself, as others walk by.)
+    pub fn plays(&mut self, frame: &InputFrame) {
+        let frame = InputFrame {
+            target: 0,
+            ..*frame
+        };
+        if self.last_frame != Some(frame) {
+            self.last_frame = Some(frame);
+            self.played_at = Instant::now();
+        }
     }
 
     /// May this player make a stall request now? `true` reserves it: `end_stall_request`
@@ -790,6 +815,14 @@ pub fn player_state(p: &Player, own: bool) -> EntityState {
     if p.sheet.kit.mode == gm_core::vocab::Mode::Rpg {
         f |= flags::RPG;
     }
+    // A scene's (docs/SCENES.md 4.3, 4.4): a body the zone put somewhere else is not
+    // glided there, and one it holds is no target and shows the scene's stance.
+    if p.placed {
+        f |= flags::PLACED;
+    }
+    if p.staged.is_some() {
+        f |= flags::STAGED;
+    }
     EntityState {
         id: p.id,
         spawn: SpawnInfo::Player {
@@ -801,8 +834,8 @@ pub fn player_state(p: &Player, own: bool) -> EntityState {
         yaw: quant::yaw_to_wire(p.mover.yaw),
         pitch: quant::pitch_to_wire(p.mover.pitch),
         vel: own.then(|| quant::quantize_vel3(p.mover.mv.velocity.into())),
-        anim: p.anim,
-        acting: p.acting,
+        anim: p.staged.unwrap_or(p.anim),
+        acting: if p.staged.is_some() { 0 } else { p.acting },
         health: own.then_some(p.health.clamp(0, u16::MAX as i32) as u16),
         flags: f,
         status: p.mover.statuses.mask(),

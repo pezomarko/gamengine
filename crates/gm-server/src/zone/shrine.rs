@@ -1,11 +1,13 @@
 //! The shrine (SKILLS.md 5): `E` beside a `gm_shrine` post, by the stall's rule of reach,
-//! washes every harmful status off a living body. Always answered with a line. A stage whose
-//! lesson it is (the Antechamber: `TrialDef::wash`) passes by it: `Director::washed`. A press
-//! on the run waits for the steps before it (`press.rs`).
+//! washes every harmful status off a living body and its squad, venom too, which does not pass
+//! by itself. Always answered with a line. A stage that waits for a clean body (the Antechamber:
+//! `TrialDef::wash`) is his a moment after: `Director::washed`. A press on the run waits for
+//! the steps before it (`press.rs`).
 
 use super::press::Press;
 use super::words::{W, w};
 use super::*;
+use gm_core::vocab::Status;
 
 impl Run {
     /// `ClientEvent::Shrine`.
@@ -22,8 +24,11 @@ impl Run {
             None => w(W::SaidNotNowText),
             Some(_) if !here => w(W::SaidShrineFarText),
             Some(p) => {
+                let venom = p.mover.statuses.has(Status::Venom);
                 let took = p.mover.statuses.cleanse();
-                let owed = self.director.washed(&self.zone, id, took);
+                // (One who came back in a new body owes the wash of the one he left in.)
+                let owes = venom || self.came_back_owing(id);
+                let owed = owes && self.director.washed(&mut self.zone, id);
                 w(match (owed, took) {
                     (true, _) => W::SaidShrineOwedText,
                     (_, true) => W::SaidShrineDoneText,

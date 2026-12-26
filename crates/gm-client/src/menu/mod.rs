@@ -63,6 +63,8 @@ pub enum MenuAction {
     Changed,
     /// A page's fullscreen, on or off (WEB.md 3.7): the browser is asked by the page.
     PageFullscreen,
+    /// Out of the offline walk, to the page's form or the screen it was begun from.
+    PageTitle,
 }
 
 /// What the menu may offer: a client that joined a zone directly has no hub to travel
@@ -76,6 +78,8 @@ pub struct Offers {
     pub gm: bool,
     pub travel: bool,
     pub leave: bool,
+    /// In a person's offline walk: back to the first page (`Walk`).
+    pub title: bool,
     pub fullscreen: bool,
     /// In a browser: whether the page is fullscreen now, so that the menu offers the
     /// other (WEB.md 3.7). `None` natively, where fullscreen is a setting.
@@ -86,6 +90,9 @@ pub struct Offers {
     /// played, and what the hands are on.
     pub style: keys::Style,
     pub platform: Platform,
+    /// The body played has a dash (`keys::dodges`): the action style plays it on the jump's
+    /// key, and the Keys page says so.
+    pub dash: bool,
 }
 
 /// Where the menu is open: the zone played, whose character, and the journey's stages
@@ -100,6 +107,9 @@ pub struct Place<'a> {
 pub struct GameMenu {
     pub page: Page,
     pub travel: Travel,
+    /// Its page was opened from the game (`F1`): put away, it leads back there and not to
+    /// the menu's first page.
+    alone: bool,
 }
 
 impl Default for GameMenu {
@@ -107,6 +117,7 @@ impl Default for GameMenu {
         GameMenu {
             page: Page::Main,
             travel: Travel::default(),
+            alone: false,
         }
     }
 }
@@ -120,6 +131,16 @@ impl GameMenu {
         GameMenu {
             page: Page::Travel,
             travel,
+            alone: false,
+        }
+    }
+
+    /// The page of the keys alone, as `F1` opens it. Closing it closes the menu.
+    pub fn at_controls() -> GameMenu {
+        GameMenu {
+            page: Page::Keys,
+            alone: true,
+            ..GameMenu::default()
         }
     }
 

@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use gm_core::build::{AbilityDef, StageDef};
+use gm_core::build::{AbilityDef, ContentPack, StageDef};
 use gm_core::sim::tick_delta;
 use gm_core::vocab::{AreaEffect, DamageType, Status, Trigger, Verb};
 use gm_net::client::ClientState;
@@ -16,6 +16,16 @@ use crate::id;
 use crate::keys::{self, Action, Platform};
 use crate::notice::Frame;
 use crate::ui::{Canvas, IconState, Ink, Key, LAYER_INK, LAYER_PLATES, Rect, Style, Ui};
+
+/// Whether a character that fell in `zone` has nothing before it but the rite, which is
+/// performed there: the Town has an altar as well, and it is told so.
+pub(crate) fn at_the_rite(pack: &ContentPack, zone: &str, passed: &[String]) -> bool {
+    let next = pack.current_stage(passed);
+    next.is_some_and(|(_, s)| s.trial == gm_net::control::RITE && s.zone == zone)
+}
+
+/// The most lines of advice the card has.
+pub(crate) const TRIES: usize = 2;
 
 /// The rows of "What hit you", and how many blows the log keeps for them.
 pub(crate) const ROWS: usize = 3;
@@ -259,7 +269,7 @@ pub(crate) fn sentence_of(killer: Option<&Who>, by: Option<&str>, over_time: boo
 /// one, or nothing.
 fn advised(advice: Advice, effect: &str, style: keys::Style, platform: Platform) -> Option<String> {
     let touch = platform == Platform::Touch;
-    let guards = !keys::cap(Action::Guard, style, platform).is_empty();
+    let guards = keys::first(Action::Guard, style, platform).is_some();
     Some(match advice {
         Advice::UseKit if touch => w(W::AdviceNeverHealedTouch).to_string(),
         Advice::UseKit => w(W::AdviceNeverHealed).to_string(),
@@ -362,6 +372,8 @@ pub(crate) struct Facts {
     pub rise: Rise,
     /// The build is still free, and there is a page to change it on: the button is there.
     pub unbound: bool,
+    /// The bandages used are given back where one gets up.
+    pub bandages: bool,
 }
 
 impl Facts {
@@ -425,21 +437,23 @@ fn buttons<C: Canvas>(
     if !up {
         let id = id!("death.close");
         let words = w(W::DeathClose);
-        if plain(ui, &id, foot, false, words, super::ESCAPE, unarmed(armed)) {
+        if plain(ui, &id, foot, false, words, keys::ESCAPE, unarmed(armed)) {
             action = CardAction::Done;
         }
     }
     // What is left of the foot: that nothing is lost by it.
     let line = ui.line_of(Style::Small);
-    let lines = crate::ui::wrap_measured(w(W::DeathLoseNothing), foot.w, |t| {
-        ui.measure(Style::Small, t)
-    });
+    let kept = match facts.bandages {
+        true => [w(W::DeathLoseNothing), w(W::DeathBandages)].join(" "),
+        false => w(W::DeathLoseNothing).to_string(),
+    };
+    let lines = crate::ui::wrap_measured(&kept, foot.w, |t| ui.measure(Style::Small, t));
     let y = foot.y + ((foot.h - line * lines.len() as f32) * 0.5).round();
     ui.words(
         Style::Small,
         Ink::Dim,
         Rect::new(foot.x, y, foot.w, 0.0),
-        w(W::DeathLoseNothing),
+        &kept,
     );
     if armed {
         if up {

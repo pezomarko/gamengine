@@ -75,7 +75,9 @@ fn many_arrivals_at_a_place_of_a_land_each_get_a_spot_of_their_own() {
     let places = vec!["square".to_string()];
     let mut at: Vec<Vec3> = Vec::new();
     for n in 0..76 {
-        let (spot, yaw) = world.land_arrival_spot(&zone, &places, n).unwrap();
+        let (spot, yaw) = world
+            .land_arrival_spot(&zone, world.collision(), &places, n)
+            .unwrap();
         zone.add_player_at(build.clone(), 0, spot, yaw);
         at.push(spot);
     }
@@ -136,7 +138,9 @@ fn square_case(n: usize) -> (usize, usize, usize) {
     let spawns = world.spawns_of("great_square").len();
     let mut at: Vec<(u32, Vec3)> = Vec::new();
     for k in 0..n {
-        let (spot, yaw) = world.land_arrival_spot(&zone, &places, k).unwrap();
+        let (spot, yaw) = world
+            .land_arrival_spot(&zone, world.collision(), &places, k)
+            .unwrap();
         let id = zone.add_player_at(build.clone(), 0, spot, yaw);
         at.push((id, spot));
     }

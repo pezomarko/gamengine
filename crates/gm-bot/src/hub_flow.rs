@@ -53,10 +53,32 @@ pub struct HubFlowConfig {
     pub hire: usize,
     /// Keep the stall: whatever the character carries that can be worn and is not, is put
     /// up for sale at this price as it comes to hand (ITEMS.md 7).
-    pub sell_at: Option<i64>,
+    pub sell_at: Option<Ask>,
     /// In a trade the zone opened: offer one thing the character carries, and accept when
     /// the other side offers this much coin or more (PARTY.md 9).
-    pub trade_for: Option<i64>,
+    pub trade_for: Option<Ask>,
+}
+
+/// What a bot asks for a thing it sells: one number whatever the thing is (a gate's), or
+/// what the content says the thing is worth (the play stack's sellers: ECONOMY.md 12.2,
+/// the one price ladder; `ItemContent::worth`).
+#[derive(Clone, Debug)]
+pub enum Ask {
+    Silver(i64),
+    Ladder(std::sync::Arc<gm_content::items::ItemContent>),
+}
+
+impl Ask {
+    /// The ask for `item`; `None`: the ladder has no price for it, and it is not sold.
+    pub fn of(&self, item: &gm_hub_proto::protocol::ItemSummary) -> Option<i64> {
+        match self {
+            Ask::Silver(price) => Some(*price),
+            Ask::Ladder(items) => {
+                let parts = item.components.iter().map(|(_, m)| m.as_str());
+                items.worth(&item.template, parts, item.quantity)
+            }
+        }
+    }
 }
 
 /// A character made as the creation screen makes one (START.md 3): the body, and what the
@@ -315,7 +337,7 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
     // was refused is tried again only every ten seconds (a thing that can never be listed
     // must not spend the account's requests), and the task ends with this function
     // however that ends.
-    let _keeper = cfg.sell_at.map(|price| {
+    let _keeper = cfg.sell_at.clone().map(|ask_for| {
         let hub = hub.clone();
         Keeper(tokio::spawn(async move {
             let ask = |op: EconOp| HubRequest::Econ {
@@ -332,11 +354,15 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
                 else {
                     continue;
                 };
-                // What can be worn, and every stack (MODES.md 11.4: the quartermaster).
-                for item in items
+                // What can be worn, and every stack (MODES.md 11.4: the quartermaster),
+                // the cheapest first; what the ladder has no price for is not sold.
+                let mut wares: Vec<(i64, &gm_hub_proto::protocol::ItemSummary)> = items
                     .iter()
                     .filter(|i| !i.worn && (i.place != PLACE_NONE || i.cap > 0))
-                {
+                    .filter_map(|i| Some((ask_for.of(i)?, i)))
+                    .collect();
+                wares.sort_by_key(|(price, item)| (*price, item.id));
+                for (price, item) in wares {
                     if refused
                         .get(&item.id)
                         .is_some_and(|at| at.elapsed() < Duration::from_secs(10))
@@ -363,7 +389,7 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
     // A trader sells in the window the zone opens: one thing it carries, for the coin it
     // wants. It looks at the trade twice a second, as a person's window does once.
     let (trades_tx, mut trades_rx) = tokio::sync::mpsc::unbounded_channel::<i64>();
-    let _trader = cfg.trade_for.map(|want| {
+    let _trader = cfg.trade_for.clone().map(|ask_for| {
         let hub = hub.clone();
         Keeper(tokio::spawn(async move {
             let ask = |op: EconOp| HubRequest::Econ {
@@ -373,6 +399,8 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
             };
             while let Some(trade) = trades_rx.recv().await {
                 let mut offered = false;
+                // What it wants for the thing it offered; nothing accepts before that.
+                let mut want = i64::MAX;
                 for _ in 0..240 {
                     tokio::time::sleep(Duration::from_millis(500)).await;
                     let Ok(HubResponse::Econ(EconReply::TradeView {
@@ -397,18 +425,24 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
                     }
                     if !offered {
                         // The newest thing it carries (whoever runs the bot knows which
-                        // that is); until the hub has taken the offer, nothing is
-                        // accepted, and a bot with nothing to offer accepts nothing.
+                        // that is), a part or a made thing before any stack (a kill's
+                        // bandage is newer than its parts); until the hub has taken the
+                        // offer, nothing is accepted, and a bot with nothing to offer
+                        // accepts nothing.
                         if let Ok(HubResponse::Econ(EconReply::Holder { items, .. })) =
                             hub.request(&ask(EconOp::Inventory)).await
-                            && let Some(item) =
-                                items.iter().filter(|i| !i.worn).max_by_key(|i| i.id)
+                            && let Some((price, item)) = items
+                                .iter()
+                                .filter(|i| !i.worn)
+                                .filter_map(|i| Some((ask_for.of(i)?, i)))
+                                .max_by_key(|(_, i)| (i.cap == 0, i.id))
                         {
                             let offer = EconOp::TradeOfferItem {
                                 trade,
                                 item: item.id,
                             };
                             offered = hub.request(&ask(offer)).await.is_ok();
+                            want = price;
                             info!(trade, item = item.id, template = %item.template, done = offered, "offered");
                         } else {
                             info!(trade, "nothing to offer");
@@ -427,13 +461,14 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
     let name = cfg.character.clone();
     let mut remaining = cfg.play;
     let first_run = cfg.travel_after.unwrap_or(cfg.play).min(cfg.play);
+    let new = matches!(cfg.bot.behaviour, Behaviour::Journey | Behaviour::Home);
     let mut bot_cfg = cfg.clone();
     bot_cfg.bot.social.trades = Some(trades_tx);
     bot_cfg.bot.travel_to = cfg.travel_to.clone();
     bot_cfg.bot.travel_after_ticks = cfg
         .travel_after
         // (A newcomer travels when it is done: for it this is the most it may take.)
-        .filter(|_| cfg.bot.behaviour != Behaviour::Journey)
+        .filter(|_| !new)
         .map(|d| (d.as_secs_f64() * TickRate::COMBAT.hz() as f64) as u32)
         .unwrap_or(0);
     let (report, exit, map) =
@@ -442,23 +477,29 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
     out.enter_ms = out.enter_ms.max(0.0);
     out.zones.push(format!("{}:{}", ticket.zone, map));
     out.reports.push(report);
-    remaining = remaining.saturating_sub(match cfg.bot.behaviour {
-        // (A newcomer leaves when it is done; the time it was allowed here is not added to
-        // what it has in the next zone.)
-        Behaviour::Journey if cfg.travel_after.is_none() => t1.elapsed(),
-        Behaviour::Journey => t1.elapsed().max(first_run),
-        _ => first_run,
+    // (A newcomer leaves when it is done; the time it was allowed here is not added to what
+    // it has in the next zone.)
+    remaining = remaining.saturating_sub(if !new {
+        first_run
+    } else if cfg.travel_after.is_none() {
+        t1.elapsed()
+    } else {
+        t1.elapsed().max(first_run)
     });
-    if let BotExit::Travel(next) = exit {
+    // (Once by its own asking; and once more when a zone takes it home, START.md 5.)
+    let mut exit = exit;
+    while let BotExit::Travel(next) = exit {
         let t2 = Instant::now();
         let mut no_travel = bot_cfg.clone();
         no_travel.bot.travel_to = None;
         no_travel.bot.travel_after_ticks = 0;
-        let (report, _exit, map) = play_ticket(&next, &no_travel, &name, remaining).await?;
+        let (report, then, map) = play_ticket(&next, &no_travel, &name, remaining).await?;
         out.travel_ms = t2.elapsed().as_secs_f64() * 1000.0 - remaining.as_secs_f64() * 1000.0;
         out.travel_ms = out.travel_ms.max(0.0);
         out.zones.push(format!("{}:{}", next.zone, map));
         out.reports.push(report);
+        remaining = remaining.saturating_sub(t2.elapsed());
+        exit = then;
     }
     drop(_keeper);
     drop(_trader);

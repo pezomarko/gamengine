@@ -708,8 +708,19 @@ mod tests {
         run.on_build_set(old, WHO, Ok(the_hub_s(&wanted, None)), false);
         assert_eq!(run.zone.player(old).unwrap().sheet.build, wanted);
 
+        // Whoever still looks through the old body has read why it goes.
+        let (link, _endpoints, _ours) = snapshot::tests::a_link().await;
+        let (control, mut said) = mpsc::channel(8);
+        let session = Session::new(old, "Old".into(), link, control);
+        run.sessions.insert(old, session);
+
         run.drop_rejoined(old, WHO);
         assert!(run.zone.player(old).is_none());
+        assert!(run.sessions.is_empty());
+        let FromZone::Kick(why) = said.try_recv().expect("it is told") else {
+            panic!("something else is said first");
+        };
+        assert_eq!(why, words::w(W::SaidKickedTakenText));
         let id = a_body(&mut run, &was, 0);
         run.catch_up_build(id, WHO, 0);
         assert_eq!(run.zone.player(id).unwrap().sheet.build, wanted);
