@@ -245,6 +245,25 @@ mod tests {
     /// A level land of 8,192 units a side: a newcomer's first spawn, `r1` (two spawns facing
     /// 90) in the south-west, `r2` (two facing 180) in the north-east, a door's arrival.
     fn rested_land(name: &str) -> ZoneWorld {
+        land_of(name, |spawn| {
+            [
+                spawn([1000, 1000], 0, "\"first\" \"1\""),
+                spawn([2000, 2000], 90, "\"rest\" \"r1\""),
+                spawn([2100, 2000], 90, "\"rest\" \"r1\""),
+                spawn([6000, 6000], 180, "\"rest\" \"r2\""),
+                spawn([6100, 6000], 180, "\"rest\" \"r2\""),
+                spawn([4000, 7000], 270, "\"rest\" \"from:door\""),
+            ]
+            .concat()
+        })
+    }
+
+    /// A level land of 8,192 units a side, its places the spawns `places` writes with the
+    /// spawn it is given (`at`, `angle`, its keys' line).
+    fn land_of(
+        name: &str,
+        places: impl Fn(&dyn Fn([i32; 2], i32, &str) -> String) -> String,
+    ) -> ZoneWorld {
         let dir = std::env::temp_dir().join(format!("gm-rest-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -257,15 +276,7 @@ mod tests {
                 at[0], at[1]
             )
         };
-        let places = [
-            spawn([1000, 1000], 0, "\"first\" \"1\""),
-            spawn([2000, 2000], 90, "\"rest\" \"r1\""),
-            spawn([2100, 2000], 90, "\"rest\" \"r1\""),
-            spawn([6000, 6000], 180, "\"rest\" \"r2\""),
-            spawn([6100, 6000], 180, "\"rest\" \"r2\""),
-            spawn([4000, 7000], 270, "\"rest\" \"from:door\""),
-        ]
-        .concat();
+        let places = places(&spawn);
         Source {
             side: 4096,
             spacing: 64,
@@ -603,5 +614,80 @@ mod tests {
         assert_eq!(key(&places, [3500.0, 0.0, 40.0], &[[4100.0, 0.0]]), "b");
         // A fighter beyond the reach of every place changes nothing.
         assert_eq!(key(&places, [3500.0, 0.0, 40.0], &[[2000.0, 3000.0]]), "b");
+    }
+
+    /// One that comes from a zone behind a door (the hub's record of its place is that
+    /// zone's) stands at that door's spawns (W6's E4, WORLD.md 16): by the zone's id, or by
+    /// its id to the first '-' (a copy of the zone); one with no place here that comes from no
+    /// door arrives at the land's `first` spawns (the valley's Gateway).
+    #[tokio::test]
+    async fn on_land_one_that_comes_from_behind_a_door_stands_at_the_door() {
+        // (The land's first spawn is a rest place's, as the first build's is the pair's.)
+        let mut run = a_run(land_of("door", |spawn| {
+            [
+                spawn([6000, 6000], 180, "\"rest\" \"r2\""),
+                spawn([1000, 1000], 0, "\"first\" \"1\""),
+                spawn([4000, 7000], 270, "\"rest\" \"from:door\""),
+            ]
+            .concat()
+        }));
+        let door = Spawn {
+            origin: Vec3::new(4000.0, 7000.0, 40.0),
+            yaw: 270.0,
+            team: 0,
+        };
+        assert_eq!(run.door_spawns("door"), [door]);
+        assert_eq!(run.door_spawns("door-2"), [door]);
+        assert!(run.door_spawns("dungeon").is_empty());
+        let join = |from: Option<&str>| crate::net::HubJoin {
+            character: 7,
+            origin: None,
+            from: from.map(str::to_string),
+            play_seconds: 0,
+            model: None,
+            squad: Vec::new(),
+            gear: gm_hub_proto::protocol::GearReading {
+                seq: 1,
+                gear: Default::default(),
+                templates: Default::default(),
+                stacks: Vec::new(),
+                bar: vec![None; 4],
+                essence: None,
+                locked: 0,
+                journey: gm_hub_proto::protocol::Journey {
+                    passed: vec!["arrival".into(), "yard".into()],
+                    bound: false,
+                },
+                build_seq: 0,
+            },
+            party: Default::default(),
+            gm: false,
+            build_seq: 0,
+        };
+        let (id, _, _) = run
+            .place_arrival(None, 0, Some(&join(Some("door"))))
+            .unwrap();
+        let p = run.zone.player(id).unwrap();
+        println!(
+            "from the door's zone: {} facing {}",
+            p.mover.mv.origin, p.mover.yaw
+        );
+        assert!(
+            p.mover
+                .mv
+                .origin
+                .truncate()
+                .distance(door.origin.truncate())
+                < 1.0
+        );
+        // One from a zone with no door here, and one with no place anywhere, arrive where
+        // newcomers do (the land's `first` spawn), not round the land's first spawn.
+        for from in [Some("arena"), None] {
+            let (id, _, _) = run.place_arrival(None, 0, Some(&join(from))).unwrap();
+            let p = run.zone.player(id).unwrap();
+            println!("from {from:?}: {}", p.mover.mv.origin);
+            let gateway = Vec2::new(1000.0, 1000.0);
+            assert!(p.mover.mv.origin.truncate().distance(gateway) <= 160.0);
+        }
     }
 }

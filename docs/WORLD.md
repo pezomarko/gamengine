@@ -3609,6 +3609,18 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   left to their package. Run on the journey's stack (release, load about 1): the first blow
   4.5 s after the arrival, the Yard passed and booked, a sword lent at the rack, the walk from
   the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
+- **Where a character arrives on the land** (W6 5.1 and its E4). One that comes from a zone
+  behind a door (the hub's record of its place is that zone's: the join now carries the zone a
+  position of another zone belongs to, read from the claim, no change of the wire) stands at
+  that door: the spawns keyed `from:<zone>` (the valley's nine `from:dungeon` in the quarry,
+  facing out), or for a zone whose id is a copy, `from:<its id to the first '-'>`; spread over
+  them as arrivals are; the zone's log says `how="door"`. One with no place of its own here that
+  comes from no door (a character that played elsewhere, or whose place is no place to stand
+  and has no rest place near) arrives where newcomers do, at the land's `first` spawns, the
+  Gateway; until then it stood round the land's first spawn, which in the first build is the
+  pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
+  joins with no hub, a bot on its own, arrives as before. One that left the land comes back
+  where it left, as before (a return, section 5).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
