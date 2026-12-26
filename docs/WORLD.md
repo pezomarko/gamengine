@@ -3172,13 +3172,13 @@ floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_
 boxes it hides stay as they were, the building's collider with their paints and the barrier's
 rule where they close the valley, each drawn only beyond 256 m (`away`, 14): a building is its
 model near and its box far. A model has no collider of its own. A row whose model the pack does
-not have yet is left out and said (on this branch 6 of the 24: the porter's lodge, the
-Dungeon's front, the mill bridge, the Training Yard's butt and crates, the street's arch); a
-part it hides that `boxes.csv` does not have is refused with a sentence. The check judges a
+not have yet is left out and said; a part it hides that `boxes.csv` does not have is refused
+with a sentence. The check judges a
 building by its boxes (a thing beside a cottage is judged against the cottage's box, drawn
-far), not by its model's bounds. Measured on the first build: 18 buildings (eight cottages,
-the two farms' houses, byres and barns, the mill's house, the monastery's gatehouse, the two
-watch towers), 28 boxes drawn only far, 403 bytes more; the check green. Until the client
+far), not by its model's bounds. Measured on the first build: 24 buildings (eight cottages,
+the two farms' houses, byres and barns, the mill's house, the porter's lodge, the monastery's
+gatehouse, the two watch towers, the Dungeon's front, the mill bridge, the Training Yard's butt
+and crates, the street's arch), 40 boxes drawn only far; the check green. Until the client
 honours `away` and `near` a box is drawn near as well, over its model (the upper farm's
 yard shows the byre's pale box walls over the model's stone), which the orchestrator accepted
 for a merge.
@@ -3240,7 +3240,9 @@ bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twic
 trees and their trunks are most of them. With the dressing's placed things (2026-12-26):
 41,005 solids (3,866 drawn as themselves), 47,658 instances, 494 places, 7,258,025 bytes, the
 pin 0x49d0d55d431a1c7e; with its strewn things too: 41,729 solids, 75,980 instances, 7,632,689
-bytes, the pin 0xddd4ad507222f30f.
+bytes, the pin 0xddd4ad507222f30f; with the buildings and the decks: 76,004 instances,
+7,633,235 bytes, the pin 0x73058abdac12e831 (the pair's, with its raised gate,
+0x32c7d3f7ac3d53f3).
 
 **Where the land differs from the tables** (each by the land as built): the six barriers the
 rule raises (above); the 96 weirs' sills (not in the table); the two spawns moved out of
