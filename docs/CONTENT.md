@@ -2159,12 +2159,13 @@ byre, the lodge, the butt and the crates are at their own size. No code changed.
 | `street_arch` | the arch over the heart's street: its piers and beam | dressed stone, plinths, imposts, a segmental arch with pale voussoirs under the beam, a coping and a raised block; its origin the opening's middle | 202, 512 | 122,937 / 112,660 |
 | `porter_lodge` | the porter's lodge (8 by 5 m) | pale plaster on field stone under slate, its door to the court near the gate (at its own size) | 468, 256 | 43,390 / 41,978 |
 
-Measured (`gm-tools art build`): desktop 4,635,687 → 6,185,753 bytes (+1,550,066), phone 81 →
-95 models, 3,735,994 → 5,156,685 (+1,420,691); the pack is 115 models of 128 (14 of them this
-package's). No map or land wears them yet, so no first session's share moves. Looked at in the
-real client on the valley's generated land, the boxes painted unseen and the models placed by
-the table (the package's pictures): a farmstead reads as one from 140 m, two cottages side by
-side are not copies, a front at 5 m has its door, shutters, sills and stone course, and the
+Measured (`gm-tools art build`, on main merged, whose broad trees were built again the same
+day): the 14 models are 1,550,066 bytes on a desktop and 1,420,691 on a phone; desktop
+4,582,082 → 6,132,148 bytes, phone 81 → 95 models, 3,682,837 → 5,103,528; the pack is 115
+models of 128. No map or land wears them yet, so no first session's share moves. Looked at in
+the real client on the valley's generated land, the boxes painted unseen and the models placed
+by the table (the package's pictures): a farmstead reads as one from 140 m, two cottages side
+by side are not copies, a front at 5 m has its door, shutters, sills and stone course, and the
 mill stands with the dressing's wheel against its east wall and its door to the yard; the gate
 reads as two towers and an arch from the abbey path (103 m), and the watch towers from their
 roads (158 and 196 m); the Dungeon's door from its view (7 m) has its arch over the dark mouth;
