@@ -303,6 +303,18 @@ build does not name the preset it was made from, and all five would be one prese
 look anyway); the look in the hub's stall summary (a migration and a protocol byte for
 five rows that a flag says).
 
+**The valley's people** (2026-12-26, package G6; study W6 3). Four creatures of
+`creatures.toml` stand at the starting valley's posts and are spoken to, made as the smith
+is (`npc`, `still`, `sight` 0, a `role` named by `person.<role>` of en.toml, no wares, no
+loot): the miller in the weaponsmith's look and empty-handed, the farmer in the keeper's
+look with a scythe, the porter in the quartermaster's look and empty-handed (the staff the pack has carries a green orb: a caster's, not a porter's), and the watchman
+(two posts) in the Ironclad's look with a spear, at the Ironclad's size (`colossus`). A
+look named by a creature's row may still be a `[[look]]` a zone gives a trader: two of the
+Green's sellers wear the miller's and the farmer's looks 650 m and more from them. No new
+body can be built on the package's machine; a look of each trade's own is an art ask.
+*Not tried:* a hood and a robe on the porter, to read as the monastery's (the overlays are cut
+for the frame, not for the quartermaster's model). The captain is the valley's boss and comes with its encounters.
+
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
 and written as `avatars/<body>.gmm` (`AvatarEntry.body`), and every character of the body
@@ -2753,3 +2765,18 @@ table only the native land reads; it moves there with the land's browser build);
 the land's files (one table serves the pair and the valley, whose palettes share their keys);
 a wear read from the palettes' `tile when dressed` column (prose for people; some rows name
 two tiles).
+
+## 17. The ground cover a client grows (2026-12-26, the client track, K8)
+
+`assets/content/cover.toml` says what grows on a kind of ground round the eye (WORLD.md 8,
+"Ground cover grown round the eye"): the models it grows (the pack's detail scenery, each
+with its scale's range), and for each kind its models' shares of the count, its things a
+square metre at the feet (to `feet_m`, 8 m), at `mid_m` (30 m) and where it is gone. The
+values are the designer's (G5, "Ground cover grown round the eye: what grows where", kept
+outside the repository); the scales are the land's strewn rules' of that day. Read by
+gm-content (`cover`), encoded at build time by gm-client's build script as the wear table
+is, and held by `gm-tools content check` to the lands' palettes and to the pack's scenery
+(a model of tier `detail`). `on` is the switch: false while the land strews the same models
+(the generator's commit takes them out of its rules; then it turns true). Rocks, haystacks,
+vine rows and reeds at a bank stay placed by the land. Rejected: the table in the bundle's
+manifest (as for the wear table, the native land alone reads it).

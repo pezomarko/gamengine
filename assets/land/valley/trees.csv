@@ -26,9 +26,9 @@ rule,model,count
 "woods wood.08",broadleaf,350
 "orchard",orchard_tree,920
 "stream",alder,125
-"meadow",oak,165
+"meadow",oak,166
 "slopes",pine_c,10
-"single",oak,1
+"single",oak,75
 "monastery garden",orchard_tree,2
 "understorey",bush,1333
 "understorey",bush_flowers,1216
