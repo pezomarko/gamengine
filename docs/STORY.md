@@ -73,6 +73,9 @@ belongs and is canon.
   they controlled really mighty dragons, and had a great many orcs as slaves.
 - **The freed orcs** (`docs/story/ENEMY.md` 1). Orcs are a peaceful race, usually. The
   ones the Templars used as slaves, once freed, are enraged against all humans.
+- **The character is nobody** (`docs/story/REALM.md` 8). The world is here with or without
+  the player. It is unforgiving: choices are permanent, and a bad deed costs three times
+  the reputation that a good deed earns. It is law 9 of section 3.
 
 ## 2. The story in one page
 
@@ -185,6 +188,10 @@ men. The pope, the Templars and the four sacks are sorted the same way in
    and the pope is the enemy's (Josip, 2026-12-26; `docs/story/ENEMY.md`).
 8. **Names are data.** Every name here is a row for the words table, in a form its lint
    accepts, and nothing is renamed in the game until Josip says which names he takes.
+9. **The character is nobody, and the world does not wait** (Josip, 2026-12-25). Whoever
+   walks in at the gate is nobody: the world was here before the player and will be here
+   without him. It is unforgiving. A choice is permanent. A good deed earns a good name,
+   and a bad deed costs three times what a good one earns (`docs/story/REALM.md` 8).
 
 ## 4. The shape of the world
 
