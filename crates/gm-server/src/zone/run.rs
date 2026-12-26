@@ -78,6 +78,9 @@ pub(super) struct Run {
     /// On land: whom each body struck or was struck by, and the tick of the last blow
     /// between the two; the open sky sends them first while the fight lock holds (WORLD.md 6).
     pub(super) fights: HashMap<EntityId, Vec<(EntityId, u64)>>,
+    /// On land: where each dead body fell, until it gets up (WORLD.md 5: at the rest place
+    /// nearest to it).
+    pub(super) fell_at: HashMap<EntityId, Vec3>,
     /// The sky's probe: the bodies looked at, and those no line of sight reached.
     pub(super) probed: (u64, u64),
     pub(super) pvs: PvsCache,
@@ -186,6 +189,7 @@ impl Run {
             started_unix: now_secs(),
             sessions: BTreeMap::new(),
             fights: HashMap::new(),
+            fell_at: HashMap::new(),
             probed: (0, 0),
             pvs: PvsCache::default(),
             table: TickTable::default(),
