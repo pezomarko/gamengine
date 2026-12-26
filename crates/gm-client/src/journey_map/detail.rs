@@ -2,7 +2,7 @@
 //! it gives, how it is won, where it is; and the way to it.
 
 use super::*;
-use crate::ui::IconState;
+use crate::ui::{IconState, Seen};
 use gm_words::num;
 
 /// What is said of a place, whichever it is.
@@ -73,7 +73,7 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
             Some(_) => order::new_when().to_string(),
             None => find("stage", &stage.key, "win").unwrap_or("").to_string(),
         },
-        small: part.into_iter().collect(),
+        small: part.filter(|_| lost(v, i).is_none()).into_iter().collect(),
         icon: None,
     };
     // What else there is to do at the place (the Yard: any weapon off the rack).
@@ -295,12 +295,17 @@ fn head<C: Canvas>(
         let was = ui.set_ground(Ground::Wood);
         ui.icon(r.inset(3.0 * s), key, kind, IconState::Ready);
         ui.set_ground(was);
+        ui.saw(Seen {
+            id: Some(id!("journey.portrait")),
+            rect: r,
+            ..Seen::default()
+        });
         at.cut_right(side + 6.0 * s);
         foot = r.y + r.h;
     }
     let (over, ink) = &said.over;
-    ui.text(Style::Text, *ink, at.x, at.y, over);
-    at.cut_top(ui.line_of(Style::Text) - s);
+    let over = ui.words(Style::Text, *ink, Rect { h: 0.0, ..at }, over);
+    at.cut_top(over - s);
     ui.text(Style::Title, Ink::Bone, at.x, at.y, said.name);
     at.cut_top(ui.line_of(Style::Title) - 2.0 * s);
     at.h = 0.0;
