@@ -26,6 +26,7 @@ pub fn beats(zone: &gm_hub::HubClient) {
     let beat = gm_hub::protocol::HubRequest::Heartbeat {
         players: 0,
         tick_mean_us: 0.0,
+        closing: None,
     };
     tokio::spawn(async move {
         while zone.ok(&beat).await.is_ok() {

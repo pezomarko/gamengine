@@ -210,7 +210,6 @@ impl Run {
     /// The dungeon made new (D3 calls it, after `Director::renew`): every fixture in its
     /// first state at once, a chest without guards `ready`, nothing held, and whoever is
     /// here told.
-    #[expect(dead_code, reason = "the raid's making new calls it: zone/raid.rs, D3")]
     pub(super) fn renew_fixtures(&mut self) {
         let tick = self.zone.tick;
         let chests: Vec<usize> = self.fixed.held.keys().copied().collect();
@@ -580,7 +579,6 @@ impl Run {
 
     /// Every chest gives what it holds, now (the raid closes; the zone stops; the dungeon
     /// is made new). `true`: a report is still out; D3's sweep asks again until it is not.
-    #[expect(dead_code, reason = "the raid's closing calls it: zone/raid.rs, D3")]
     pub(super) fn settle_chests(&mut self) -> bool {
         let chests: Vec<usize> = self.fixed.held.keys().copied().collect();
         for chest in chests {

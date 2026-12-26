@@ -519,7 +519,6 @@ impl Run {
 
     /// Every scene is over now (the dungeon closes, is made new, the zone stops): what
     /// each gives is given.
-    #[allow(dead_code)] // (The dungeon's clock calls it: START.md 5.)
     pub(super) fn scenes_end_all(&mut self) {
         while let Some(playing) = self.scenes.playing.pop() {
             self.scene_over(playing, Ending::Cut);

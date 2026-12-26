@@ -15,6 +15,7 @@ use gm_core::vocab::{ArchetypeFrame, EntityId, Status};
 use gm_hub_proto::protocol::{ModelId, ModelRef};
 use gm_net::MAX_DATAGRAM_PAYLOAD;
 use gm_net::control::{BodyKind, FromZone};
+use gm_net::input::InputFrame;
 use gm_net::quant;
 use gm_net::snapshot::{EntityState, GunsWire, OwnState, Snapshot, SpawnInfo, StatusWire, flags};
 use tokio::sync::mpsc;
@@ -181,6 +182,10 @@ pub struct Session {
     /// any has arrived yet.
     pub last_input_at: u64,
     pub had_input: bool,
+    /// When its player last did something (a key, a turn, a press: a client sends a frame
+    /// every tick whoever sits before it), and his last frame.
+    pub played_at: Instant,
+    last_frame: Option<InputFrame>,
     /// Damage this client's body dealt and took, and the hits it landed.
     pub damage_dealt: u64,
     pub damage_taken: u64,
@@ -302,6 +307,8 @@ impl Session {
             part_told: None,
             last_input_at: 0,
             had_input: false,
+            played_at: Instant::now(),
+            last_frame: None,
             damage_dealt: 0,
             damage_taken: 0,
             hits_landed: 0,
@@ -329,6 +336,19 @@ impl Session {
     /// an `Attack` order may only name such a body (COMPANIONS.md 5.3).
     pub fn sees(&self, id: EntityId) -> bool {
         self.history.back().is_some_and(|s| s.find(id).is_some())
+    }
+
+    /// A frame of its player's: he plays when it is not the one before it. (Whom the frame is
+    /// aimed at may change by itself, as others walk by.)
+    pub fn plays(&mut self, frame: &InputFrame) {
+        let frame = InputFrame {
+            target: 0,
+            ..*frame
+        };
+        if self.last_frame != Some(frame) {
+            self.last_frame = Some(frame);
+            self.played_at = Instant::now();
+        }
     }
 
     /// May this player make a stall request now? `true` reserves it: `end_stall_request`

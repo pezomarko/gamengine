@@ -490,6 +490,10 @@ pub enum HubRequest {
     Heartbeat {
         players: u32,
         tick_mean_us: f32,
+        /// A raid is over in this zone and everybody is taken out of it in so many
+        /// milliseconds (START.md 5, "Doors"): nobody is sent there meanwhile
+        /// (`HubError::Closing`). Said at once when it changes. v37.
+        closing: Option<u32>,
     },
     Claim {
         token: SessionToken,
@@ -1289,6 +1293,11 @@ pub enum HubError {
     },
     /// The character's build was fixed at the rite (MATRIX.md 25). v25.
     Bound,
+    /// A raid has just ended in the zone (START.md 5, "Doors"): it is made new in so many
+    /// seconds at the latest, and nobody is sent there until then. v37.
+    Closing {
+        secs: u32,
+    },
 }
 
 impl std::fmt::Display for HubError {
@@ -1311,6 +1320,9 @@ impl std::fmt::Display for HubError {
             }
             HubError::Bound => {
                 write!(f, "your build was bound at the rite and cannot change")
+            }
+            HubError::Closing { secs } => {
+                write!(f, "a raid has ended there: it opens new in {secs} s")
             }
         }
     }
@@ -1510,7 +1522,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 36;
+pub const HUB_VERSION: u8 = 37;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

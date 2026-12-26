@@ -70,6 +70,10 @@ pub struct HubLink {
     pub client: HubClient,
     pub zone: ZoneId,
     verifier: Mutex<TokenVerifier>,
+    /// While a raid's clock runs (`zone/raid.rs`): when it ends, and what is said to be left
+    /// at the least; and the word to the heartbeat that this has changed.
+    closing: Mutex<Option<(Instant, Duration)>>,
+    changed: tokio::sync::Notify,
 }
 
 /// What a verified token says about the joiner.
@@ -140,6 +144,8 @@ impl HubLink {
             client,
             zone: cfg.zone.clone(),
             verifier: Mutex::new(TokenVerifier::new(public_key, &cfg.zone)?),
+            closing: Mutex::new(None),
+            changed: tokio::sync::Notify::new(),
         }))
     }
 
@@ -691,17 +697,36 @@ impl HubLink {
         }
     }
 
-    /// Heartbeat every 5 s with the latest player count and tick time, for as long as
-    /// the connection lives (`lost` says when it does not).
+    /// The way into this zone is shut for `left`, and for `least` at any moment until it is
+    /// said to be open again (`None`): the hub is told at once, and by every heartbeat.
+    pub fn set_closing(&self, left: Option<(Duration, Duration)>) {
+        let until = left.map(|(left, least)| (Instant::now() + left, least));
+        *self.closing.lock().unwrap() = until;
+        self.changed.notify_one();
+    }
+
+    fn closing_ms(&self) -> Option<u32> {
+        let (at, least) = (*self.closing.lock().unwrap())?;
+        let left = at.saturating_duration_since(Instant::now()).max(least);
+        Some(left.as_millis().min(u32::MAX.into()) as u32)
+    }
+
+    /// Heartbeat every 5 s with the latest player count and tick time, and at once when the
+    /// way in opens or shuts, for as long as the connection lives (`lost` says when it does
+    /// not).
     pub fn spawn_heartbeat(self: &Arc<Self>, stats: Arc<Mutex<(u32, f32)>>) {
         let link = self.clone();
         tokio::spawn(async move {
             loop {
-                tokio::time::sleep(Duration::from_secs(5)).await;
+                tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_secs(5)) => {}
+                    _ = link.changed.notified() => {}
+                }
                 let (players, tick_mean_us) = *stats.lock().unwrap();
                 let beat = HubRequest::Heartbeat {
                     players,
                     tick_mean_us,
+                    closing: link.closing_ms(),
                 };
                 match link.client.ok(&beat).await {
                     Ok(()) => {}

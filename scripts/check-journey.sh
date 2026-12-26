@@ -215,6 +215,11 @@ wore() { first_or_last "build New$1:" ' warden_bound=[tf]' "$1"; }
 taught() { first_or_last "lesson New$1:" ' yielded=true ' "$1"; }
 # The last time it asked at an altar, if it ever did.
 altar() { plain "$tmp/$1"-play*.log | grep "^journey New$1:" | grep -v ' rite=no ' | tail -1 || true; }
+# The dungeon's clock as a body was told it: the seconds it began with, and those left when
+# the rite was done.
+clock() { first_or_last "clock New$1:" ' bound_left=[0-9]' "$1"; }
+# The zones of its first play, in order.
+visited() { plain "$tmp/$1-play1.log" | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p' | head -1; }
 # 1 when some play of its says it asked an altar for the rite and was told that it is done.
 asked_for_it() { if [[ "$(plain "$tmp/$1"-play*.log | grep -c "^journey New$1: .* rite=done ")" -ge 1 ]]; then echo 1; else echo 0; fi; }
 knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (locked) or what else was said
@@ -225,18 +230,23 @@ knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (lo
 cost() { [[ -s "$tmp/$1.pid" ]] && kill "$(cat "$tmp/$1.pid")" 2>/dev/null || true; }
 
 # ---- one body's journey ----
-dungeon() { zone "dungeon-$1" dungeon "$2" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry; }
+# (A bot that ends its session has lost its line, for all the zone knows, and its raid would be
+# kept two minutes for it: here the dungeon is new as soon as nobody is in it, START.md 5, "Doors".)
+dungeon() { zone "dungeon-$1" dungeon "$2" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry --raid-empty-secs 0; }
 
 play() { # BODY DUNGEON-PORT: until the Warden has fallen to it, TRIES times at most
-  local body=$1 port=$2 n
+  # (A second try is a second raid in the same zone: nobody is in it meanwhile, so it is new.)
+  # The first of the bodies does not leave when it is bound: it waits by the altar for the end
+  # of the dungeon's clock, which takes it to the Town.
+  local body=$1 port=$2 n how=journey
+  [[ "$body" == "${BODY[0]}" ]] && how=home
   for n in $(seq 1 "$TRIES"); do
-    if [[ "$n" -gt 1 ]]; then cost "dungeon-$body"; sleep 1; dungeon "$body" "$port" || return 0; fi
     local from=(--zone "dungeon-$body" --secs "$DUNGEON_LIMIT")
     if [[ "$(passed "$body" yard)" == 0 ]]; then
       from=(--zone town --travel-to "dungeon-$body" --travel-after "$TOWN_LIMIT" --secs $((TOWN_LIMIT + DUNGEON_LIMIT)))
     fi
     echo "$n" >"$tmp/$body.tries"
-    bot "$body" "play$n" "${from[@]}" --behaviour journey --seed $((SEED + n - 1)) || true
+    bot "$body" "play$n" "${from[@]}" --behaviour "$how" --seed $((SEED + n - 1)) || true
     [[ "$(passed "$body" warden)" == 1 ]] && break
   done
   # Felled, and the time ran out on the way to the altar behind him: the town has one too.
@@ -268,7 +278,7 @@ judge_town() {
   check "$body" "the Yard opens the second move" "" "$(is "$(field "$y" opened)" second)" "the next reading opened $(field "$y" opened)"
   check "$body" "the Yard says what it opened" "" "$([[ "$(field "$y" unlocked)" == second:?* ]] && echo 1 || echo 0)" "$(field "$y" unlocked)"
   check "$body" "the Yard pays $YARD silver, once" "" "$(is "$(paid "$body" 2)" "$YARD")" "$(paid "$body" 2) silver"
-  check "$body" "travels from the town to the dungeon" "" "$(is "$(plain "$tmp/$body-play1.log" | grep -c 'travel ticket')" 1)" "by the town's ticket"
+  check "$body" "travels from the town to the dungeon" "" "$(is "$(visited "$body" | sed 's/", "/ /g' | awk '{ print $1 " " $2 }' | tr -d '[]"')" "town:town dungeon-$body:dungeon")" "$(visited "$body")"
 }
 
 judge_dungeon() {
@@ -322,6 +332,19 @@ judge_dungeon() {
   check "$body" "the bind, told and on the books" J5 "$(is "$(field "$w" rite) $(field "$w" bound) $(passed "$body" rite)" "done true 1")" \
     "rite $(field "$w" rite), bound $(field "$w" bound), $(passed "$body" rite) row"
   check "$body" "the Signature woke" J5 "$(is "$(field "$w" form)" "$(q "select essence_form from characters where name = 'New$body'")")" "$(field "$w" form)"
+  # Three minutes after the Warden (START.md 5, "Doors"): time enough to be bound behind him;
+  # who is still there at their end is taken to the Town, and has asked for nothing.
+  local c; c="$(clock "$body")"
+  check "$body" "the Warden's fall starts the clock of three minutes" "" "$(is "$(field "$c" closes_in)" 180)" "$(field "$c" closes_in) s"
+  check "$body" "bound behind the Warden, before its end" "" "$(some "$(field "$c" bound_left)" -)" "with $(field "$c" bound_left) s left"
+  if [[ "$body" == "${BODY[0]}" ]]; then
+    local home; home="$(plain "$tmp/$body"-play*.log | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p' | tail -1)"
+    check "$body" "at its end it is in the Town, and never asked" "" "$([[ "$home" == *"\"dungeon-$body:dungeon\", \"town:town\"]" ]] && echo 1 || echo 0)" "${home:-nowhere}"
+  fi
+  # And the next raid finds a new dungeon: every chest guarded, every door shut.
+  local doors=""
+  enter "$body" new --zone "dungeon-$body" --secs 3 --behaviour hold && doors="$(plain "$tmp/$body-new.log" | sed -n "s/^doors New$body: //p")"
+  check "$body" "the dungeon is new for the next raid" "" "$([[ "$doors" =~ ^0(,0)+$ ]] && echo 1 || echo 0)" "its doors and chests: ${doors:-nothing}"
   local r; r="$(stage "$body" rite)"
   check "$body" "the rite says what it opened" J5 "$([[ "$(field "$r" unlocked)" == *signature:* && "$(field "$r" unlocked)" == *arena:* ]] && echo 1 || echo 0)" "$(field "$r" unlocked)"
   within "$body" "the Warden in time" "$(field "$(stage "$body" warden)" secs)" "$MAX_WARDEN"
@@ -394,14 +417,17 @@ among() { if [[ ",$(tr -d '[]' <<<"$2")," == *",$1"[,:]* ]]; then echo 1; else e
 # squad wins the Gate's room again and it may go on as anybody may, room by room; it does not
 # stand before the Warden in its minute, and nothing of his is on the books.
 dasher() { # DUNGEON-PORT
-  local body=dasher at r trials
+  local body=dasher at r trials secs
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
   dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   made "$body" soldier "$body" || { closed "$body"; return; }
   for at in yard gate; do
     stands_at "$body" "$at"
     trials="$(passes "$body")"
-    enter "$body" "after-$at" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" || true
+    # (With the Yard behind it its squad holds for thirty seconds and then wins the Gate without
+    # it, in half a minute more: it is gone before that, having stood at the door long enough.)
+    secs=60; [[ "$at" == yard ]] && secs=40
+    enter "$body" "after-$at" --zone "dungeon-$body" --secs "$secs" --behaviour dash --seed "$SEED" || true
     r="$(raid "$body" "after-$at")"
     if [[ "$at" == yard ]]; then
       check "$body" "with the yard behind it, the first door stops it" "" "$(is "$(field "$r" cleared)" "[]")" "cleared $(field "$r" cleared)"
@@ -514,8 +540,7 @@ tester() {
 # Two new characters in ONE dungeon, one a stage ahead of the other (START.md 5, "Doors"):
 # they raid as strangers who met, a party, a lent squad each. Nothing stands up for the one
 # behind: the Gate is fought once, by both, and a room he misses he makes up in another raid,
-# in a dungeon made new. (Until a dungeon is made new by itself when it is empty, which is the
-# next package's, this ends and starts their zone between two raids, as `play` does.)
+# in the same zone: it is made new when both have left it.
 pair() { # DUNGEON-PORT
   local book=pair who n s back pids
   : >"$tmp/$book.steps"
@@ -531,7 +556,6 @@ pair() { # DUNGEON-PORT
   }
   for n in $(seq 1 "$TRIES"); do
     echo "$n" >"$tmp/$book.tries"
-    cost "dungeon-$book"; sleep 1; dungeon "$book" "$1" || break
     both "play$n" --secs "$DUNGEON_LIMIT" --behaviour journey
     [[ "$(passed ahead warden)$(passed behind warden)" == 11 ]] && break
   done

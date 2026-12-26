@@ -135,6 +135,9 @@ struct ZoneEntry {
     conn: Link,
     /// Trials that open the zone; empty = open to all (COMPANIONS.md 11).
     requires: Vec<String>,
+    /// Until when nobody is sent there: a raid is over in it (START.md 5, "Doors"). The
+    /// zone's heartbeats say so and take it back.
+    closing: Option<Instant>,
 }
 
 /// The most trials a zone may name as its key.
@@ -907,6 +910,20 @@ impl Hub {
         Ok(())
     }
 
+    /// Whether a raid is over in `zone` and it takes nobody until it is new (START.md 5,
+    /// "Doors"). Asked for a handoff, and for a login of a character that was not there
+    /// last: one that lost its line in the raid goes back into it.
+    fn not_closing(&self, zone: &str) -> Result<(), HubError> {
+        let st = self.state.lock().unwrap();
+        let until = st.zones.get(zone).and_then(|z| z.closing);
+        match until.and_then(|at| at.checked_duration_since(Instant::now())) {
+            Some(left) => Err(HubError::Closing {
+                secs: left.as_secs_f32().ceil() as u32,
+            }),
+            None => Ok(()),
+        }
+    }
+
     /// The gate of a zone (COMPANIONS.md 11): a character that passed none of the trials the
     /// zone names is not let in, by `Enter` or by a handoff.
     async fn gate(&self, zone: &ZoneId, character: CharacterId) -> Result<(), HubError> {
@@ -1183,7 +1200,8 @@ async fn handle(
         HubRequest::Heartbeat {
             players,
             tick_mean_us,
-        } => zones::heartbeat(hub, auth, players, tick_mean_us).await,
+            closing,
+        } => zones::heartbeat(hub, auth, players, tick_mean_us, closing).await,
         HubRequest::Claim { token } => zones::claim(hub, auth, token).await,
         HubRequest::Release { character } => zones::release(hub, auth, character).await,
         HubRequest::Save {
