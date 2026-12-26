@@ -297,7 +297,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             doors.set(i, chest::READY, Motion::NONE, 0);
         }
     }
-    let (base, open) = (world, doors.solids_open());
+    let (base, open) = (world, doors.solids_ways());
     let ways = FixtureWorld {
         base,
         solids: &open,

@@ -412,7 +412,7 @@ fn minds(
     // The minds' ways are planned with every door open (a way through a shut door ends at
     // its wall; none is planned round it) and with what is solid of a fixture whatever its
     // state: a chest, the posts of a wide door.
-    let open = fixed.all.solids_open();
+    let open = fixed.all.solids_ways();
     let ways = gm_core::fixture::FixtureWorld {
         base: world.collision(),
         solids: &open,

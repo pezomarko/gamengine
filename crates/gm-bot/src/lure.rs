@@ -189,9 +189,16 @@ impl Lure {
         if self.report.at_the_door {
             return Some(Input::default());
         }
+        // (Against the map and what is solid of its fixtures now: the way back runs past the
+        // posts of the Warden's door.)
+        let shut = client.fixtures().solids_at(client.zone_tick());
+        let walled = gm_core::fixture::FixtureWorld {
+            base: world,
+            solids: &shut,
+        };
         let steer = self
             .navigator
-            .steer(raid.nav(), world, me, goal, 12.0, tick, hz);
+            .steer(raid.nav(), &walled, me, goal, 12.0, tick, hz);
         // Whoever comes after it stands in its way back, in a doorway as like as not: round
         // him, on the side he is not, and on the other when that is a wall.
         let way = (steer.toward - me) * Vec3::new(1.0, 1.0, 0.0);
