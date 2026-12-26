@@ -240,7 +240,7 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             }
             for e in &built.places {
                 if let Some(o) = e.origin() {
-                    by[zone_of(o.x as f32, o.y as f32)].3 += 1;
+                    by[zone_of(o.x, o.y)].3 += 1;
                 }
             }
             println!(
