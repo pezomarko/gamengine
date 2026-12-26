@@ -1054,8 +1054,7 @@ mod tests {
         Cue(Cue, f32, [f32; 2], u32),
         Stop(u32),
         Quiet,
-        /// A line that started nothing in the mixer's voices: a cue the frame's cap cut, a
-        /// script's step.
+        /// A line that started nothing in the mixer's voices: a cue the frame's cap cut.
         Nothing,
         /// A line of the music or the air (`music`, `air`, `air-at`): their voices are in
         /// the dump and not the trace's to render again.
@@ -1075,7 +1074,7 @@ mod tests {
         // (A trace before 2026-12-24 has no `voice` column: no voice of it is stopped.)
         let id = field(14).parse().unwrap_or(0);
         match field(4) {
-            "cut" | "step" | "rule" => Ok(Traced::Nothing),
+            "cut" => Ok(Traced::Nothing),
             "quiet" => Ok(Traced::Quiet),
             "stop" => Ok(Traced::Stop(id)),
             rule @ ("music" | "air" | "air-at") => Ok(Traced::NotACue(rule)),
@@ -1111,6 +1110,16 @@ mod tests {
             read(cue).unwrap(),
             format!("{:?}", Traced::Cue(Cue::StepA, 1.25, [0.5, 0.25], 9))
         );
+        // (Another body's footstep: its rule is `step`, a cue like any other.)
+        let step =
+            "7\t0.1\t2205\t0.1\tstep\tstep_b\t0.9\t0.28\t0.14\tbody\t13\t-598.5\t-66.2\t24.0\t-";
+        assert_eq!(
+            read(step).unwrap(),
+            format!("{:?}", Traced::Cue(Cue::StepB, 0.9, [0.28, 0.14], 0))
+        );
+        let cut =
+            "7\t0.1\t2205\t0.1\tcut\tstep_b\t0.9\t0.28\t0.14\tbody\t13\t-598.5\t-66.2\t24.0\t-";
+        assert_eq!(read(cut).unwrap(), "Nothing");
         let stop = "8\t0.2\t4410\t0.2\tstop\tcharge\t-\t-\t-\t-\t-\t-\t-\t-\t9";
         assert_eq!(read(stop).unwrap(), "Stop(9)");
         let quiet = "9\t0.3\t6615\t0.3\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-";

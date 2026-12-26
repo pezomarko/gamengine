@@ -361,9 +361,13 @@ A piece is one stream of kind 0; 11 says which piece a place has. The reader doe
    (this point until today: "two pieces may sound over each other", written before a
    border was walked); the old piece played to its phrase's end (the valley's sections
    are eight bars, twenty seconds, a half of one ten: a body is well into the next zone
-   under the wrong piece, and a stream marks no phrases); a blend by the distance from the line, as the
-   air's over 400 m (a piece is not a level: two pieces half and half is both of the
-   above for as long as a body walks along the line); a fade in (1).
+   under the wrong piece, and a stream marks no phrases); a blend by the distance from
+   the line, as the air's over 400 m (a piece is not a level: two pieces half and half
+   is both of the above for as long as a body walks along the line); a fade in (1). In
+   the country as built the valley and the City share no line (the hills lie between),
+   so every border walked today is a piece's and none's: the piece fades into the air,
+   or begins out of it at once. The wait is for the walk back over a line, and for the
+   day two zones with pieces meet.
 7. **A zone left** (`Sound::quiet`): the music's voices fade over one second, every reader
    stops, and the next welcome begins the next place's piece.
 8. **The own body dies**: 9.
