@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
-use super::mixer::{Mixer, Queue, wav_bytes};
+use super::mixer::{Mixer, Queue, one_ear, wav_bytes};
 use super::synth::RATE;
 
 /// What the callback measured of itself: microseconds per block, the largest and the sum
@@ -183,7 +183,8 @@ impl Device {
 
 /// Render as many stereo frames as `out` holds (in blocks that fit the scratch), and
 /// spread them over the device's channels: the first two get left and right, the rest
-/// get nothing (a surround device plays the pair in front).
+/// get nothing (a surround device plays the pair in front); a device of one channel gets
+/// both ears as one (`mixer::one_ear`).
 fn render_into<T: Copy + Default>(
     mixer: &mut Mixer,
     queue: &Queue,
@@ -209,10 +210,13 @@ fn render_into<T: Copy + Default>(
             .chunks_exact_mut(channels)
             .enumerate()
         {
-            frame[0] = convert(block[2 * i]);
-            if channels > 1 {
-                frame[1] = convert(block[2 * i + 1]);
+            let (left, right) = (block[2 * i], block[2 * i + 1]);
+            if channels == 1 {
+                frame[0] = convert(one_ear(left, right));
+                continue;
             }
+            frame[0] = convert(left);
+            frame[1] = convert(right);
             for extra in frame.iter_mut().skip(2) {
                 *extra = T::default();
             }
@@ -274,5 +278,58 @@ impl Dump {
     pub fn finish(&self) -> std::io::Result<f32> {
         std::fs::write(&self.path, wav_bytes(RATE, &self.samples))?;
         Ok(self.seconds())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sound::mixer::{CLIP, Command, hold_all};
+    use crate::sound::synth::{Cue, render_all};
+
+    /// SOUND.md 4 (review RV3's F8): a device of one channel (a headset in call mode, a
+    /// speakerphone) plays both ears. A cue hard to the right, which is nothing in the left
+    /// ear, is heard there: each frame is the two ears' sum at 0.707 through the soft clip,
+    /// so that a sound in the middle is as loud as it was told and two ears at the ceiling
+    /// stay under it.
+    #[test]
+    fn a_device_of_one_channel_plays_both_ears() {
+        let patches = Arc::new(hold_all(&render_all()));
+        let play = |channels: usize| -> Vec<f32> {
+            let mut mixer = Mixer::new(patches.clone(), 44_100);
+            let queue = Queue::default();
+            queue.send(Command::Cue {
+                cue: Cue::Chime,
+                left: 0.0,
+                right: 1.0,
+                pitch: 1.0,
+                id: 0,
+            });
+            let mut stereo = vec![0.0_f32; 2 * 8192];
+            let mut out = vec![0.0_f32; channels * 4096];
+            render_into(&mut mixer, &queue, &mut stereo, channels, &mut out, |v| v);
+            out
+        };
+        let (two, one) = (play(2), play(1));
+        let loudest = |ear: usize| {
+            two.chunks_exact(2)
+                .fold(0.0_f32, |most, f| most.max(f[ear].abs()))
+        };
+        assert_eq!(loudest(0), 0.0, "hard right: nothing in the left ear");
+        assert!(loudest(1) > 0.05, "and a chime in the right");
+        let heard = one.iter().fold(0.0_f32, |most, s| most.max(s.abs()));
+        assert!(
+            heard > 0.7 * loudest(1) * 0.99,
+            "one channel hears what is to the right: {heard} of {}",
+            loudest(1)
+        );
+        for (i, (mono, ears)) in one.iter().zip(two.chunks_exact(2)).enumerate() {
+            assert_eq!(*mono, one_ear(ears[0], ears[1]), "frame {i}");
+        }
+        // In the middle (each ear at 0.707 of it) a sound is what it was; two ears at the
+        // ceiling stay under it.
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        assert!((one_ear(0.5 * half, 0.5 * half) - 0.5).abs() < 1e-6);
+        assert!(one_ear(CLIP, CLIP) < CLIP && one_ear(-CLIP, -CLIP) > -CLIP);
     }
 }

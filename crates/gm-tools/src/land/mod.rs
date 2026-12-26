@@ -1187,17 +1187,19 @@ fn zones(
         });
     }
     // The six zones the build opens, in the plan's order: their air (G3's light.csv and W8's
-    // ambience), the music keys (the orchestrator's of 2026-12-26: no piece of their own, the
-    // round of their fights), the one sun's keys after them (the row's own strength, colour,
-    // dome and least light first: a zone's air takes the first of a key).
+    // ambience), the music keys (the zone's own of its `[air]` table, else the orchestrator's
+    // of 2026-12-26: no piece of its own, the round of its fights), the one sun's keys after
+    // them (the row's own strength, colour, dome and least light first: a zone's air takes
+    // the first of a key).
     if let Some(s) = six {
         for (id, key) in six::ZONES {
             if !s.opens(id) {
                 continue;
             }
             let mut air = s.air(key)?;
-            air.push(("gm_music".into(), six::MUSIC.into()));
-            air.push(("gm_danger".into(), six::DANGER.into()));
+            let (music, danger) = s.music(key)?;
+            air.push(("gm_music".into(), music));
+            air.push(("gm_danger".into(), danger));
             air.sort();
             air.extend(
                 bake.iter()
