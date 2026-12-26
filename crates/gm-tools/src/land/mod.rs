@@ -214,6 +214,42 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             for n in &built.things.notes {
                 println!("land build {name}: {n}");
             }
+            // By zone (the zone that holds a thing's origin): what stands and what is placed.
+            let mut by: Vec<(String, usize, usize, usize)> = built
+                .source
+                .zones
+                .iter()
+                .map(|z| (z.key.clone(), 0, 0, 0))
+                .chain([("outside".to_string(), 0, 0, 0)])
+                .collect();
+            let zone_of = |x: f32, y: f32| {
+                built
+                    .source
+                    .zones
+                    .iter()
+                    .position(|z| z.holds(x, y))
+                    .unwrap_or(built.source.zones.len())
+            };
+            for s in &built.source.solids {
+                let k = zone_of(s.at[0] as f32, s.at[1] as f32);
+                by[k].1 += 1;
+            }
+            for i in &built.source.instances {
+                let k = zone_of(i.at[0] as f32 / 4.0, i.at[1] as f32 / 4.0);
+                by[k].2 += 1;
+            }
+            for e in &built.places {
+                if let Some(o) = e.origin() {
+                    by[zone_of(o.x as f32, o.y as f32)].3 += 1;
+                }
+            }
+            println!(
+                "land build {name}: by zone, solids, instances, places: {}",
+                by.iter()
+                    .map(|(k, a, b, c)| format!("{k} {a}, {b}, {c}"))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            );
             if let Some(out) = out {
                 for (path, b) in &files {
                     let full = out.join(path);

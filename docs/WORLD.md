@@ -3460,10 +3460,22 @@ else; a barrier's shots are fired at the City's wall and the valley's edge only 
 edge is falls into deep water and the mountains' slope, which the flood judges; the outer zones
 meet over open borders), and a body that goes past the world's edge falls on until it stands:
 into deep water it is carried back, dry it is out. Measured (release, load about 10): the build
-9.3 s, 1,491 files, 7,020,400 bytes, 393 MB at its peak, the pin 0x0245d2cf2ca4d1e7; `land
+9.0 s, 1,491 files, 7,020,373 bytes on disk, 395 MB at its peak, the pin 0x0245d2cf2ca4d1e7; `land
 check` green in 30.1 s (313 MB): 7,023,899 triangles reached in the nine zones, 14,053 outside
 them where a body may stand, none elsewhere; 311 places where a body walks from Quarry Hills'
 fork (every zone's arrival among them: each reaches every other on foot); 1,865 sides of 501
 solids, no shot across the City's or the valley's line; every water's reached bed walked out
 of. Not yet: the trees by rule (W8 4.5 to 9.5: 63,825, the Old Forest's 47,594; the drawing's
 package measures them), the gates, the rest places.
+
+**The country's three numbers** (release, 2026-12-26 21:55, load 10 to 13, Ryzen 9 9950X): the
+build 9.0 s and 7,020,373 bytes (1,491 files); one zone process holding it (`gm-server --land`,
+no players, 17 s in) resident 63.2 MB, the land loaded at 45.1 MB; by zone, what stands, what is
+placed by rule and the places: Quarry Hills 13,751 solids, 13,433 instances, 28 places; the
+City 2,533, 652, 67; Monastery Valley 24,926, 61,919, 353; High Moor 81, 0, 15; Old Forest 103,
+0, 21; Lake Country 138, 0, 52; Salt Marsh 3, 0, 14; River Mouth 142, 0, 48; Sea Cliffs 7, 0,
+17; outside every zone 153 solids (the gorge's crags, the ways out's decks). Against the lines:
+instances 65,536 a zone by rule (W4; the valley's 61,919 the most), the country's places in one
+list (55 areas of `MAX_AREAS` 64, 78 signs of 256, 29 goals of 64, 197 props of 1,024 posts),
+no line for solids; `budgets.toml`'s `max_zone_scenery_instances` 400 is read by no gate and
+passed by the valley, not by the six zones (none yet). `land build` prints the counts by zone.
