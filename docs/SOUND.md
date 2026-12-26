@@ -743,6 +743,13 @@ scales what it measured to 512 frames. It renders from:
   cues are counted all the same, and `--sound-dump FILE` (7) renders it from the frame
   clock at 22,050 Hz into a WAV instead (at full gain, without the air: what the gate
   measures; with `GM_DUMP_AIR=1` in its environment the air is in it too, for the ear).
+  The music is in a dump wherever a place names a piece, unless the settings say
+  `no_music = true`, as the gate's do (said here since 2026-12-26, review RV3's F5: the
+  sentence was "the cues alone"). A trace with `music`, `air` or `air-at` lines is not
+  the cues' alone, and the two checks by hand say so in words where they panicked in an
+  `unwrap`: `the_trace_renders_its_dump_again` refuses it with the line's rule and what
+  to run instead, `the_fight_s_ceiling_by_hand` leaves those lines out and says with its
+  result how many, and that the ceiling it gives is the cues' and not the run's.
 
 The callback measures itself (`Meter`: microseconds per block, the largest, the frames)
 and the report of 7 gives microseconds per 512 frames; the budget is in 8.

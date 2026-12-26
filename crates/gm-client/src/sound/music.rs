@@ -355,6 +355,12 @@ impl Log {
         self.read = self.read.max(self.next.saturating_sub(SAID));
     }
 
+    /// (For a test of the trace's lines outside this module.)
+    #[cfg(test)]
+    pub fn say_for_a_test(&mut self, at: i64, s: Said) {
+        self.say(at, s);
+    }
+
     /// What was said since the last time, oldest first.
     pub fn take(&mut self) -> Option<(i64, Said)> {
         (self.read < self.next).then(|| {
