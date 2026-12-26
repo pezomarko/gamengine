@@ -1207,6 +1207,11 @@ bit.
   proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
   again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
   pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
+  flooded at the start, every door open and what is solid of a fixture whatever its state
+  (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
+  them against the doors as they stood, and a tile flooded while a door was shut had no way
+  through it until it was dropped. Latent: no land has a fixture yet.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
