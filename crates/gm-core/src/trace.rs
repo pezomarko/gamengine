@@ -158,7 +158,7 @@ pub trait CollisionWorld {
     /// (START.md 5, "Doors"). Whoever keeps the answer of a sweep keeps it no longer than
     /// these stay as they are. None unless a world says otherwise; one that wraps another
     /// answers as the other does. (The bodies are another matter: they are nobody's walls.)
-    fn fixtures(&self) -> &[Aabb] {
+    fn fixture_boxes(&self) -> &[Aabb] {
         &[]
     }
 }
@@ -172,7 +172,7 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for &W {
         (**self).slide_steps_off()
     }
 
-    fn fixtures(&self) -> &[Aabb] {
-        (**self).fixtures()
+    fn fixture_boxes(&self) -> &[Aabb] {
+        (**self).fixture_boxes()
     }
 }

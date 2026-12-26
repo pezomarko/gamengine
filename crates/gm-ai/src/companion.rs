@@ -286,8 +286,8 @@ struct Ways {
 impl Ways {
     /// [`shuts_a_way`] of place `i`, which is at `at`.
     fn shut(&mut self, world: &dyn CollisionWorld, i: u8, at: Vec3) -> bool {
-        if self.fixtures != world.fixtures() {
-            self.fixtures = world.fixtures().to_vec();
+        if self.fixtures != world.fixture_boxes() {
+            self.fixtures = world.fixture_boxes().to_vec();
             self.known = Default::default();
         }
         let known = &mut self.known[i as usize];
@@ -1174,8 +1174,8 @@ mod tests {
             self.world.trace(hull, start, end)
         }
 
-        fn fixtures(&self) -> &[Aabb] {
-            self.world.fixtures()
+        fn fixture_boxes(&self) -> &[Aabb] {
+            self.world.fixture_boxes()
         }
     }
 

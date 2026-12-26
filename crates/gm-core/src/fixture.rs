@@ -631,7 +631,7 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for FixtureWorld<'_, W> {
         self.base.slide_steps_off()
     }
 
-    fn fixtures(&self) -> &[Aabb] {
+    fn fixture_boxes(&self) -> &[Aabb] {
         self.solids
     }
 }
@@ -723,7 +723,7 @@ mod tests {
         let mut f = hall();
         assert_eq!(f.solids().len(), 2, "the chest's box and the door's wall");
         assert_eq!(
-            f.world(&Air).fixtures(),
+            f.world(&Air).fixture_boxes(),
             f.solids(),
             "and its world says so"
         );

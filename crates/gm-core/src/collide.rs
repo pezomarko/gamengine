@@ -259,8 +259,8 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for Composite<'_, W> {
         self.world.slide_steps_off()
     }
 
-    fn fixtures(&self) -> &[Aabb] {
-        self.world.fixtures()
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.world.fixture_boxes()
     }
 }
 
@@ -435,8 +435,8 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
         self.world.slide_steps_off()
     }
 
-    fn fixtures(&self) -> &[Aabb] {
-        self.world.fixtures()
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.world.fixture_boxes()
     }
 }
 
