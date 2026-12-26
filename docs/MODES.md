@@ -801,8 +801,13 @@ table's sentences (`said.item_*`, `NotUsed::said`, 2026-12-24): what is in the w
 press again. "Your hands are busy with a move. Use it when the move is over."; "You are
 reloading. ..."; "You are using one already."; "Not in the air. ..."; "You are staggered. ...";
 "You are at full health."; "You have no Bandage left."; for a key with nothing set on it, how
-to set something. (Until that day the four words of the code stood there: `hands busy`, one word
-for a blow, a reload and a use under way.) The kits carried show in
+to set something; "Not while you are dead." (since 2026-12-26). (Until 2026-12-24 the four words
+of the code stood there: `hands busy`, one word for a blow, a reload and a use under way.) While
+the inventory or a stall is open the sentence stands in its window's own line: a toast is not
+drawn under a window (CLIENT.md 4.7). The inventory's **Use** asks the next tick for the cell
+itself (`Input::use_asked`) and presses no key: a window that is up lets go of every key and
+button meant for the game, each frame (`Input::let_go`), and until 2026-12-26 it let go of that
+press too, so Use did nothing. The kits carried show in
 their cell, `×3`, in every mode. No regeneration still (3.1).
 
 ### 11.4 The quartermaster
@@ -1151,6 +1156,18 @@ browser (Shift and Ctrl trade places, WEB.md 3.4), fingers (5.6). Who reads it:
   finger's words in the table below (`bar`, `second`, `tap`) are this document's and the
   log's; a phone's screens say what a finger does in sentences (`ui.fingers`, a lesson's
   `text_touch`), since a key cap with `bar` in it told nobody anything.
+- **A key is bound by its place, and its cap shows what is printed there** (2026-12-26). The
+  hands of a QWERTZ, an AZERTY or a Dvorak keyboard lie where a US keyboard's do, so no
+  binding moves; the letter in the cap, in a lesson and on the Controls page is the one on
+  the player's own key: sitting down is `Y` on a QWERTZ keyboard, the walk `Z Q S D` on an
+  AZERTY one. In a browser the page asks `navigator.keyboard.getLayoutMap()` at the start
+  and each time the window gets the focus back (`gmLayout`, WEB.md 5), and
+  `keys::set_layout` keeps it for `keys::cap_of`, where every cap comes from. The letters'
+  26 places only: digits, Space, Ctrl, the arrows and the mouse are called the same
+  everywhere. The US letter stays where the browser does not say (Firefox, Safari), where
+  the key prints something else than ASCII (a Cyrillic keyboard has the Latin letter on it
+  as well), and in the desktop client: winit 0.30 has no way to ask for the layout. The
+  table below is a US keyboard's.
 - Later: the teaching lines (`{key:name}`, the names of `keys::ACTIONS`) and the creation
   cards.
 

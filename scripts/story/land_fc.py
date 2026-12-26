@@ -193,7 +193,7 @@ PEOPLE = [
  ('tugomir', 'Tugomir', 'Tugomir', "Head of the Tugomirici, captain of the Watch. His kindred keeps Tuga's stone.", 'the_watch'),
  ('tvrdoslav', 'Tvrdoslav', 'Tvrdoslav', 'The watchman with the bell. He rings it every hundred breaths, in the fog.', 'assembly_mound'),
  ('galdot', 'Galdot', 'Galdot', 'A Kept who talks. He sits on the Mound by day, and throws no shadow.', 'assembly_mound'),
- ('gilem', 'Gilem', 'Gilem', 'A Templar lost in the fog, with a starving horse. He was at the sack of Pomer.', 'kings_road'),
+ ('gilem', 'Gilem', 'Gilem', 'A Templar lost in the fog since last winter, with a starving horse.', 'kings_road'),
  ('hrvatin', 'Hrvatin', 'Hrvatin', 'A farmer of the north road, at the roadside by the Watch. He has one hand.', 'the_watch'),
  ('stana', 'Stana', 'Stana', 'Of the Tugomirici, keeper of their hall. She sends the Watch its relief each week.', 'tugomirici_hall'),
  ('dobroslava', 'Dobroslava', 'Dobroslava', 'A widow of the Jamometici. Her hall has twelve empty places.', 'jamometici_hall'),

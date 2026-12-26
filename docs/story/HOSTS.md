@@ -322,8 +322,9 @@ Templars, who cross it on the way to the Holy Land and have sacked Pomer four ti
 are the Croats' sworn enemies. The First Fallen holds the pope, and few of these know it.
 **Want:** one church under the pope, the people's letters scraped out, and the road
 through Pomer open. **Where:** the bishop's church in Pomer, where nobody is fought; the
-road the Templars came by; a column lost in the fog at the Five Churches; the house the
-traitor gave the pope.
+road the Templars came by; the bands that never left after the fourth sack, with their
+dragons; a column lost in the fog at the Five Churches; the house the traitor gave the
+pope.
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -333,7 +334,7 @@ traitor gave the pope.
 | IV | knight | a brother-knight: white mantle, red cross, a charge down a marked lane |
 | V | preceptor | the master of one house of the order, or the captain of a column |
 | VI | legate | the pope's hand in a land: he says what is to burn, and the knights burn it |
-| VII | the Master of the Temple | he led the fourth passage, and rode on with the host to the Holy Land |
+| VII | the Master of the Temple | he leads a passage himself, and rides on with the host to the Holy Land. None has been seen in the land since the fourth sack |
 
 **With them, and not of them** (Josip, 2026-12-25; `ENEMY.md`): really mighty dragons,
 which the order controls, and a great many orcs, whom it uses as slaves. That is why the

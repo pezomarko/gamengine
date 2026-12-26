@@ -619,7 +619,8 @@ string, leaves the options in `globalThis.gmOptions` and imports the build; the 
 reports to the page through `globalThis.gmStatus(kind, text)` (`status`, `error`, `ended`,
 `stats`, `done`, since Phase 10 `login`, `login-wait`, `screen` and `say`, and since 3.6 `field` and
 `no-field`, the text field of the canvas that has the keys, and since 3.7 `fullscreen`); and what the client leaves for
-the page (`globalThis.gmFields`) and the page for the client (`gmLogin`, `gmTyped`).
+the page (`globalThis.gmFields`) and the page for the client (`gmLogin`, `gmTyped`, and since
+2026-12-26 `gmLayout`: the 26 letters printed on the places `KeyA` to `KeyZ`, MODES.md 13).
 
 **The page is the title and the login of the game, the same picture in HTML** (mockup 01,
 2026-12-24): the wordmark and the pitch on the left over the shaded scene, the window on
