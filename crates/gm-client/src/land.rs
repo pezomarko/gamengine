@@ -405,6 +405,40 @@ struct TileInstance {
     more: [f32; 4],
 }
 
+/// A solid drawn only when the eye is farther than its distance (WORLD.md 14, "Drawn near,
+/// drawn far": a building's box, its model drawn near).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FarSolid {
+    /// Its run of its tile's solid indices.
+    first: u32,
+    count: u32,
+    /// The middle of its footprint at its base: x and y from the tile's corner, z as it is.
+    at: [f32; 3],
+    /// From how far off it is drawn, units.
+    beyond: f32,
+}
+
+/// The runs of a tile's solid indices a frame draws for an eye at `eye` (relative to the
+/// tile's corner): those drawn at every distance, then each solid drawn only far whose
+/// point the eye is farther from than its distance, runs that meet made one.
+fn shown_runs(always: u32, far: &[FarSolid], eye: DVec3) -> Vec<(u32, u32)> {
+    let mut runs: Vec<(u32, u32)> = Vec::new();
+    if always > 0 {
+        runs.push((0, always));
+    }
+    for f in far {
+        let at = DVec3::new(f.at[0] as f64, f.at[1] as f64, f.at[2] as f64);
+        if at.distance(eye) <= f.beyond as f64 {
+            continue;
+        }
+        match runs.last_mut() {
+            Some(last) if last.0 + last.1 == f.first => last.1 += f.count,
+            _ => runs.push((f.first, f.count)),
+        }
+    }
+    runs
+}
+
 /// One tile's meshes, before they are on the GPU.
 struct TileMesh {
     at: [i32; 2],
@@ -420,6 +454,10 @@ struct TileMesh {
     holed: Option<[Vec<u16>; STEPS]>,
     solids: Vec<SolidVertex>,
     solid_indices: Vec<u32>,
+    /// How many of those indices are drawn at every distance (the solids drawn at every
+    /// distance, the water), and the solids after them drawn only far.
+    always: u32,
+    far: Vec<FarSolid>,
     /// What its solids reach: x and y from its corner, z as it is.
     solid_bounds: ([f32; 3], [f32; 3]),
     solids_made: usize,
@@ -1329,6 +1367,9 @@ impl TileMesh {
         let mut solid_indices = Vec::new();
         let mut bounds = ([f32::MAX; 3], [f32::MIN; 3]);
         let mut solids_made = 0;
+        // The solids drawn only far (WORLD.md 14, "Drawn near, drawn far"): kept apart, and
+        // put after the others and the water, each a run of indices of its own.
+        let (mut far_vertices, mut far_indices, mut far) = (Vec::new(), Vec::new(), Vec::new());
         for (index, solid) in data.solids.iter().enumerate() {
             let look = data.looks.get(index).copied();
             if look.is_some_and(|l| Some(l.walls as usize) == unseen) {
@@ -1337,7 +1378,18 @@ impl TileMesh {
             if first_to_carry(solid, held, side) != Some(tile.at()) {
                 continue;
             }
+            let beyond = data.beyond(index);
+            // A collider only: never drawn.
+            if beyond == gm_land::file::NEVER {
+                continue;
+            }
             solids_made += 1;
+            let (vertices, indices): (&mut Vec<SolidVertex>, &mut Vec<u32>) = if beyond > 0 {
+                (&mut far_vertices, &mut far_indices)
+            } else {
+                (&mut solids, &mut solid_indices)
+            };
+            let first_index = indices.len() as u32;
             let worn = |list: &[wear::Worn], index: Option<u8>| {
                 index
                     .and_then(|i| list.get(i as usize))
@@ -1385,14 +1437,14 @@ impl TileMesh {
                         .floor()
                 };
                 let (least_u, least_v) = (least(0), least(1));
-                let base = solids.len() as u32;
+                let base = vertices.len() as u32;
                 for (v, uv) in face.corners.iter().zip(&uv) {
                     let pos = [origin[0] + v[0], origin[1] + v[1], origin[2] + v[2]];
                     for (a, at) in pos.iter().enumerate() {
                         bounds.0[a] = bounds.0[a].min(*at);
                         bounds.1[a] = bounds.1[a].max(*at);
                     }
-                    solids.push(SolidVertex {
+                    vertices.push(SolidVertex {
                         pos,
                         normal: [
                             (n[0] * 127.0).round() as i8,
@@ -1405,8 +1457,23 @@ impl TileMesh {
                     });
                 }
                 for k in 1..face.corners.len() as u32 - 1 {
-                    solid_indices.extend([base, base + k, base + k + 1]);
+                    indices.extend([base, base + k, base + k + 1]);
                 }
+            }
+            if beyond > 0 {
+                // Measured to the middle of its footprint at its base, where the model
+                // that stands for it near has its foot.
+                let (lo, hi) = solid.bounds_quarters();
+                far.push(FarSolid {
+                    first: first_index,
+                    count: indices.len() as u32 - first_index,
+                    at: [
+                        ((lo[0] + hi[0]) as f64 / 8.0 - cx as f64) as f32,
+                        ((lo[1] + hi[1]) as f64 / 8.0 - cy as f64) as f32,
+                        lo[2] as f32 / 4.0,
+                    ],
+                    beyond: f32::from(beyond) * gm_content::wear::UNITS_PER_METRE,
+                });
             }
         }
         // The water: each body whose level stands over the tile's lowest ground, as far
@@ -1488,6 +1555,13 @@ impl TileMesh {
                 fall.paint,
             );
         }
+        let always = solid_indices.len() as u32;
+        let offset = solids.len() as u32;
+        solids.extend(far_vertices);
+        solid_indices.extend(far_indices.iter().map(|k| k + offset));
+        for f in &mut far {
+            f.first += always;
+        }
         TileMesh {
             at: tile.at(),
             instance: TileInstance {
@@ -1506,11 +1580,13 @@ impl TileMesh {
             holed,
             solids,
             solid_indices,
+            always,
+            far,
             solid_bounds: bounds,
             solids_made,
             water_triangles,
             falls: wet.falls.get(&tile.at()).map_or(0, Vec::len),
-            grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances),
+            grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances, &data.within_m),
             kinds: kind_block,
         }
     }
@@ -1576,7 +1652,9 @@ struct Block {
 struct SolidsGpu {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
-    count: u32,
+    /// The indices drawn at every distance, and the solids drawn only far after them.
+    always: u32,
+    far: Vec<FarSolid>,
     /// What they reach: x and y from the tile's corner, z as it is.
     low: [f32; 3],
     high: [f32; 3],
@@ -1641,7 +1719,8 @@ pub struct Drawn {
     /// This frame's: the tiles whose ground is drawn, whether past the tiles' reach, and
     /// their step; the tiles whose solids are.
     ground_draws: Vec<(u32, bool, u8)>,
-    solid_draws: Vec<u32>,
+    /// A tile and a run of its solid indices.
+    solid_draws: Vec<(u32, u32, u32)>,
     /// The trees, where the land has any and the pack their models.
     trees: Option<trees::Trees>,
     pub seen: Seen,
@@ -2280,7 +2359,8 @@ impl Drawn {
                         wgpu::BufferUsages::INDEX,
                         bytemuck::cast_slice(&t.solid_indices),
                     ),
-                    count: t.solid_indices.len() as u32,
+                    always: t.always,
+                    far: t.far,
                     low: t.solid_bounds.0,
                     high: t.solid_bounds.1,
                 }),
@@ -2403,9 +2483,11 @@ impl Drawn {
                 let low = corner + Vec3::from(solids.low).as_dvec3();
                 let high = corner + Vec3::from(solids.high).as_dvec3();
                 if gap(eye, low, high) <= far && in_view(&planes, low, high) {
-                    self.solid_draws.push(k as u32);
                     seen.solid_meshes += 1;
-                    seen.triangles += solids.count / 3;
+                    for (first, count) in shown_runs(solids.always, &solids.far, eye - corner) {
+                        self.solid_draws.push((k as u32, first, count));
+                        seen.triangles += count / 3;
+                    }
                 }
             }
             // Its trees, where the tile comes within the crown band's end (a crown
@@ -2421,7 +2503,7 @@ impl Drawn {
         // indices are bound once.
         self.ground_draws
             .sort_by_key(|&(k, past, step)| (past, step, k));
-        seen.draws = seen.tiles + seen.solid_meshes + 1;
+        seen.draws = seen.tiles + self.solid_draws.len() as u32 + 1;
         if let Some(trees) = &mut self.trees {
             trees.finish(gpu);
             seen.trees = [trees.seen.models, trees.seen.crowns];
@@ -2507,11 +2589,15 @@ impl Drawn {
             pass.set_pipeline(&self.solid_pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_vertex_buffer(1, self.instances.slice(..));
-            for &k in &self.solid_draws {
+            let mut bound = None;
+            for &(k, first, count) in &self.solid_draws {
                 if let Some(solids) = &self.tiles[k as usize].solids {
-                    pass.set_vertex_buffer(0, solids.vertices.slice(..));
-                    pass.set_index_buffer(solids.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..solids.count, 0, k..k + 1);
+                    if bound != Some(k) {
+                        pass.set_vertex_buffer(0, solids.vertices.slice(..));
+                        pass.set_index_buffer(solids.indices.slice(..), wgpu::IndexFormat::Uint32);
+                        bound = Some(k);
+                    }
+                    pass.draw_indexed(first..first + count, 0, k..k + 1);
                 }
             }
         }
@@ -3640,5 +3726,58 @@ mod tests {
         // Each tile's square is two triangles' parts at the lake's level.
         assert!(land.opened.water_triangles >= 2, "{:?}", land.opened);
         assert!(land.world.water_at(10.0, 10.0).is_some());
+    }
+
+    /// WORLD.md 14, "Drawn near, drawn far": a solid with a distance of 100 m is drawn
+    /// only when the eye is farther than that from it (at 150 m, not at 50), one that is
+    /// a collider only is never drawn, one without a distance always is.
+    #[test]
+    fn a_solid_drawn_only_far_is_drawn_past_its_distance_and_never_near() {
+        use gm_land::make;
+        let tiles = vec![(
+            Tile::flat([0, 0], 8192, 128, 0).unwrap(),
+            TileData::default(),
+        )];
+        // A house at x 4,096 drawn only past 100 m, a shed beside it always, a collider
+        // that is never drawn.
+        let house = make::block([4096.0, 4096.0], [96.0, 64.0], 0.0, 0.0, 200.0).unwrap();
+        let shed = make::block([4600.0, 4096.0], [32.0, 32.0], 0.0, 0.0, 100.0).unwrap();
+        let gate = make::block([3600.0, 4096.0], [32.0, 32.0], 0.0, 0.0, 100.0).unwrap();
+        let dir = std::env::temp_dir().join(format!("gm-client-land-away-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        gm_land::Source {
+            side: 8192,
+            spacing: 128,
+            tiles,
+            solids: vec![house, shed, gate],
+            beyond_m: vec![100, 0, gm_land::file::NEVER],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"4096 2000 200\"\n}\n"
+                .into(),
+            ..Default::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let land = Land::open(&dir, None, FAR).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let tile = &land.mesh.as_ref().unwrap().tiles[0];
+        // The collider is not drawn; the house is the one solid drawn only far, after the
+        // shed's indices.
+        assert_eq!((tile.solids_made, tile.far.len()), (2, 1));
+        let house = tile.far[0];
+        assert_eq!(
+            (house.first, house.at),
+            (tile.always, [4096.0, 4096.0, 0.0])
+        );
+        assert_eq!(house.first + house.count, tile.solid_indices.len() as u32);
+        let eye_at = |metres: f64| DVec3::new(4096.0, 4096.0 - metres * 32.0, 56.0);
+        // 50 m off only the shed; 150 m off the shed and the house, one run.
+        assert_eq!(
+            shown_runs(tile.always, &tile.far, eye_at(50.0)),
+            [(0, tile.always)]
+        );
+        assert_eq!(
+            shown_runs(tile.always, &tile.far, eye_at(150.0)),
+            [(0, tile.solid_indices.len() as u32)]
+        );
     }
 }

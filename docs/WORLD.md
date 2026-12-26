@@ -1853,6 +1853,16 @@ repository: "What the valley wears", G2); the drawing follows them where it says
 - **The solids** go through a pipeline that reads a layer where a vertex names one (a
   vertex is 28 bytes: its place on its tile in repeats, and the tint and the layer in its
   paint); until the solids' part every vertex names none.
+- **Drawn near, drawn far** (14): an instance with a reach is drawn within it as its whole
+  model and not past it (never as a crown, and no further than the adapter's crown band, a
+  CPU's 96 m); a solid with a distance is drawn only when the eye is farther than that from
+  the middle of its footprint at its base, where the model that stands for it near has its
+  foot. Such a solid's faces come after its tile's other solids and its water, a run of
+  indices each, so a frame draws a tile's solids in one draw or a few; a collider only is
+  never drawn. The switch is hard, no fade. Measured on the first build with the valley's
+  strewn things (61,895 instances in the zone, ground cover to 60 m, rocks, haystacks and
+  vines to 400 m), V06 on the integrated GPU as above, load 5 to 7: 16.3 and 16.5 ms a frame
+  without the reach, 12.1 and 12.2 ms with it (3.10 to 2.50 million triangles).
 
 **Measured** (release builds, headless, 1920x1080, the integrated GPU (RADV, the Ryzen 9
 9950X's), V06 of the valley's views, 600 frames turning; before is the branch's base, 219a11ea,

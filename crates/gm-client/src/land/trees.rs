@@ -94,12 +94,16 @@ pub struct Instance {
 
 const INSTANCE_BYTES: u64 = std::mem::size_of::<Instance>() as u64;
 
-/// A run of a tile's instances: those of one model that stand in one block.
+/// A run of a tile's instances: those of one model and one reach that stand in one block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Block {
     pub model: u8,
     pub first: u32,
     pub count: u32,
+    /// How far from the eye they are drawn, units, as their whole models and no further
+    /// (the tile's `near`: a building's model, ground cover, a strewn rock); 0 by their
+    /// model's own bands.
+    reach: f32,
     /// What their feet reach, the land's frame, and their largest and smallest scale.
     low: [f32; 3],
     high: [f32; 3],
@@ -115,8 +119,14 @@ pub struct Grove {
 }
 
 impl Grove {
-    /// The instances of a tile's file whose corner is `corner` and side `side`.
-    pub fn of(corner: [i64; 2], side: u32, placed: &[gm_land::file::Instance]) -> Grove {
+    /// The instances of a tile's file whose corner is `corner` and side `side`, with their
+    /// reaches in metres (`TileData::within_m`: none, or one each; 0 their model's bands).
+    pub fn of(
+        corner: [i64; 2],
+        side: u32,
+        placed: &[gm_land::file::Instance],
+        within_m: &[u16],
+    ) -> Grove {
         let across = (side / BLOCK).max(1) as i64;
         let block_of = |i: &gm_land::file::Instance| {
             let cell = |a: usize| {
@@ -127,21 +137,26 @@ impl Grove {
             };
             (cell(1) * across + cell(0)) as u32
         };
-        let mut order: Vec<(u8, u32, &gm_land::file::Instance)> =
-            placed.iter().map(|i| (i.model, block_of(i), i)).collect();
-        order.sort_by_key(|&(model, block, i)| (model, block, *i));
+        let reach_of = |k: usize| within_m.get(k).copied().unwrap_or(0);
+        let mut order: Vec<(u8, u32, u16, &gm_land::file::Instance)> = placed
+            .iter()
+            .enumerate()
+            .map(|(k, i)| (i.model, block_of(i), reach_of(k), i))
+            .collect();
+        order.sort_by_key(|&(model, block, reach, i)| (model, block, reach, *i));
         let mut grove = Grove::default();
         let mut last = None;
-        for (model, block, i) in order {
+        for (model, block, reach, i) in order {
             let at = i.at.map(|q| q as f32 * 0.25);
             let scale = f32::from(i.scale) * 0.001;
             let (sin, cos) = (f32::from(i.yaw) * 0.1).to_radians().sin_cos();
-            if last != Some((model, block)) {
-                last = Some((model, block));
+            if last != Some((model, block, reach)) {
+                last = Some((model, block, reach));
                 grove.blocks.push(Block {
                     model,
                     first: grove.instances.len() as u32,
                     count: 0,
+                    reach: f32::from(reach) * gm_content::wear::UNITS_PER_METRE,
                     low: at,
                     high: at,
                     scale,
@@ -330,6 +345,28 @@ fn pick(
             continue;
         }
         let farthest = reach(eye, feet_low, feet_high);
+        let run = &grove.instances[block.first as usize..(block.first + block.count) as usize];
+        let of_model = &mut taken[block.model as usize];
+        // A reach of its own (WORLD.md 14, "Drawn near, drawn far"): its whole model within
+        // it, nothing past it (and no further than the crown band's end, which is an
+        // adapter's, a CPU's 96 m).
+        if block.reach > 0.0 {
+            let within = block.reach.min(crown_end as f32) as f64;
+            if nearest > within {
+                continue;
+            }
+            if farthest <= within {
+                of_model[0].extend_from_slice(run);
+                continue;
+            }
+            looked_at += run.len() as u32;
+            for i in run {
+                if foot([i.at[0], i.at[1], i.at[2]]).distance(eye) <= within {
+                    of_model[0].push(*i);
+                }
+            }
+            continue;
+        }
         // Where its trees change from the model to the crown: no nearer than the smallest
         // of them does, no farther than the largest, the scatter with both.
         let change = |scale: f32| bands.model.min(shape.change * scale) as f64;
@@ -337,8 +374,6 @@ fn pick(
             !shape.has_crown || farthest <= change(block.least) * (1.0 - SCATTER as f64 / 2.0);
         let all_crowns =
             shape.has_crown && nearest > change(block.scale) * (1.0 + SCATTER as f64 / 2.0);
-        let run = &grove.instances[block.first as usize..(block.first + block.count) as usize];
-        let of_model = &mut taken[block.model as usize];
         if farthest <= crown_end && (all_models || all_crowns) {
             of_model[all_crowns as usize].extend_from_slice(run);
             continue;
@@ -750,7 +785,7 @@ mod tests {
                 scale: 2000,
             },
         ];
-        let grove = Grove::of(corner, side, &placed);
+        let grove = Grove::of(corner, side, &placed, &[]);
         assert_eq!(grove.instances.len(), 4);
         // The pines' two blocks, then the broadleaf's: each a run of the instances.
         assert_eq!(
@@ -776,8 +811,8 @@ mod tests {
         // The same trees given in another order are the same grove.
         let mut turned = placed;
         turned.reverse();
-        assert_eq!(Grove::of(corner, side, &turned), grove);
-        assert!(Grove::of(corner, side, &[]).is_empty());
+        assert_eq!(Grove::of(corner, side, &turned, &[]), grove);
+        assert!(Grove::of(corner, side, &[], &[]).is_empty());
         // A tile smaller than a block is one block.
         let small = Grove::of(
             [0, 0],
@@ -788,6 +823,7 @@ mod tests {
                 yaw: 0,
                 scale: 1000,
             }],
+            &[],
         );
         assert_eq!(small.blocks.len(), 1);
     }
@@ -803,7 +839,7 @@ mod tests {
                 scale: 2000,
             })
             .collect();
-        Grove::of([0, 0], 32_768, &placed)
+        Grove::of([0, 0], 32_768, &placed, &[])
     }
 
     /// An eye 100 units over the row's start, looking along `towards`.
@@ -915,5 +951,35 @@ mod tests {
             reach(DVec3::new(50.0, 50.0, 5.0), low, high),
             DVec3::new(50.0, 50.0, 5.0).length()
         );
+    }
+
+    /// WORLD.md 14, "Drawn near, drawn far": an instance with a reach of 100 m is drawn as
+    /// its whole model within it and not at all past it, its crown never; one without
+    /// keeps its model's bands.
+    #[test]
+    fn an_instance_with_a_reach_is_drawn_within_it_as_its_model_and_not_past_it() {
+        // Two trees on the row's line, one 50 m from the eye and one 150 m, both with a
+        // reach of 100 m, and a third at 150 m without one.
+        let placed = [50, 150, 150].map(|m| Placed {
+            model: 0,
+            at: [m * 32 * 4, 500 * 4, 0],
+            yaw: 0,
+            scale: 2000,
+        });
+        let grove = Grove::of([0, 0], 32_768, &placed, &[100, 100, 0]);
+        let (eye, planes) = view(glam::Vec3::X);
+        let mut taken = [[Vec::new(), Vec::new()]];
+        pick(
+            &grove,
+            &[Some(pine(true))],
+            &BANDS,
+            ([0.0, 0.0], eye, &planes),
+            &mut taken,
+        );
+        let feet = |k: usize| taken[0][k].iter().map(|i| i.at[0]).collect::<Vec<_>>();
+        // The near one as its model; of those at 150 m only the one without a reach, and
+        // as its crown (past seven of its heights).
+        assert_eq!(feet(0), [50.0 * 32.0]);
+        assert_eq!(feet(1), [150.0 * 32.0]);
     }
 }
