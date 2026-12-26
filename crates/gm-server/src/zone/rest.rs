@@ -127,12 +127,16 @@ impl Run {
     /// where gm-core's respawn put it (a spawn of the land at random). The rest of the
     /// respawn (its pools, its pending build, what it carries) is gm-core's, and the move
     /// comes before anybody is sent a snapshot of the body up. On a map nothing changes.
+    ///
+    /// Only a body that fell is moved (it has an entry in `fell_at`, which every `Killed`
+    /// writes): gm-core tells a living body's change of build (`Zone::set_build`) and a game
+    /// master's respec (`Zone::respec_now`) as a `Respawned` too, and those stand where they
+    /// are (review RV2, F1).
     pub(super) fn stand_at_rest(&mut self, id: EntityId) {
         if self.world.land().is_none() {
             return;
         }
-        let fell = self.fell_at.remove(&id);
-        let Some(fell) = fell.or_else(|| self.zone.player(id).map(|p| p.mover.mv.origin)) else {
+        let Some(fell) = self.fell_at.remove(&id) else {
             return;
         };
         // The body is up already where the respawn put it: it is nobody's obstacle while
@@ -391,6 +395,58 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A body that changes its build where it stands (MATRIX.md 25, `Run::apply_build` ->
+    /// `Zone::set_build`) is told as a `Respawned`, and so is a game master's respec
+    /// (`Zone::respec_now`). Neither fell: on land it stays where it is (review RV2, F1).
+    #[tokio::test]
+    async fn on_land_a_change_of_build_leaves_the_body_where_it_stands() {
+        let mut run = a_run(rested_land("build"));
+        // In the open, 2,100 units from `r2` and 2,700 from `r1`.
+        let id = a_body(&mut run, Vec3::new(4500.0, 4500.0, 40.0));
+        for _ in 0..16 {
+            run.simulate();
+            let events: Vec<ZoneEvent> = run.zone.events.drain(..).collect();
+            run.outcomes(events);
+        }
+        let stood = run.zone.player(id).unwrap().mover.mv.origin;
+        let mut wanted = run.zone.player(id).unwrap().sheet.build.clone();
+        wanted.attributes.agi -= 2;
+        wanted.attributes.con += 2;
+        assert!(
+            run.zone.set_build(id, wanted).unwrap(),
+            "the build is taken"
+        );
+        let events: Vec<ZoneEvent> = run.zone.events.drain(..).collect();
+        assert!(events.contains(&ZoneEvent::Respawned(id)));
+        run.outcomes(events);
+        let p = run.zone.player(id).unwrap();
+        println!(
+            "a change of build at {stood}: the body stands at {}",
+            p.mover.mv.origin
+        );
+        assert_eq!(
+            p.mover.mv.origin, stood,
+            "a change of build moved the body to a rest place"
+        );
+        // A game master's respec, the same way.
+        let was = run.zone.player(id).unwrap().sheet.build.clone();
+        let mut back = was.clone();
+        back.attributes.agi += 2;
+        back.attributes.con -= 2;
+        run.zone.respec_now(id, back).unwrap();
+        let events: Vec<ZoneEvent> = run.zone.events.drain(..).collect();
+        run.outcomes(events);
+        let p = run.zone.player(id).unwrap();
+        println!(
+            "a game master's respec at {stood}: the body stands at {}",
+            p.mover.mv.origin
+        );
+        assert_eq!(
+            p.mover.mv.origin, stood,
+            "a game master's respec moved the body to a rest place"
+        );
     }
 
     fn place(key: &str, at: &[[f32; 2]]) -> RestPlace {
