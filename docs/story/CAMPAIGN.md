@@ -9,6 +9,8 @@ instruction (STORY.md 1). Personal names are provisional until the lexicon
 (`research/06-lexicon.md`) has checked them. Nothing here is built but act I.
 Brought in step with the content (`content/INDEX.md` 5) on 2026-12-25: each change is a
 dated line or a Rejected entry.
+2026-12-26: the Knot's strands are God, family and homeland, by Josip's sixth instruction
+(COSMOLOGY.md 4). Sections 5 and 6 say what is paid back, and what is kept, in those words.
 
 ## 1. What a book is
 
@@ -125,8 +127,8 @@ The Five Churches open when the five Hands are dead and five stones speak.
   put down. The bell in Pomer rings once.
 
 That is the victory: the traitor is answered and beaten. The curse is not lifted by it
-(COSMOLOGY.md 6). The earth will not take him, and what he cursed away is paid back strand
-by strand, by people who keep their word.
+(COSMOLOGY.md 6). The earth will not take him, and what he cursed away is paid back thread
+by thread, by people who keep their word.
 
 ## 6. Act IV: Gvozd
 
@@ -143,11 +145,12 @@ river in the north, and Petar rides to meet it at the wooded mountain, as he did
 - **The ride.** Everyone sworn may ride. What the server did in acts II and III rides too:
   the stones that speak, the dwarves' guns, the Vila's archers, or none of them.
 - **The battle is lost.** The king dies on the mountain that is named for him afterwards.
-- **What is kept.** The king's strand ends there. If enough are sworn, the Knot holds on
-  two strands and the people are the third (COSMOLOGY.md 4). The crown goes north to the
-  foreign king, who is crowned with it: a crown that came from a foreign hand goes back to
-  one, and the bargain and the curse are spent on it. The people keep their tongue, their
-  law and their land, and the next stone cut in the people's letters says so.
+- **What is kept.** The line of the people's kings ends there. If enough are sworn, the
+  Knot holds: God and family held through the curse, and the sworn hold the homeland's
+  strand themselves (COSMOLOGY.md 4). The crown goes north to the foreign king, who is
+  crowned with it: a crown that came from a foreign hand goes back to one, and the bargain
+  and the curse are spent on it. The people keep their tongue, their law and their land,
+  and the next stone cut in the people's letters says so.
 
 After Gvozd, Pomer has no king. A council of the twelve kindreds holds the city, the bishop
 from the north has stopped waiting, and the hosts of act II are all still there.

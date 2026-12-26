@@ -11,6 +11,8 @@ Status (2026-12-24): v0, the content lead's. Nothing is built but the Warden. Wr
 director's rulings of that day: Zvonimir is the Traitor King and is fought; the Faithless
 are his men; a true Giant is ground to fight on, never a body to fight. Second round
 (2026-12-25): brought in step with the quests added since; INDEX.md 11 has the list.
+2026-12-26: the Knot's strands are God, family and homeland, by Josip's word of that day
+(`../COSMOLOGY.md` 4). Nemir unsays those three, and Gvozd's proof names the homeland's.
 
 ## How to read an entry
 
@@ -646,7 +648,7 @@ five rooms · rank V each · the five churches, by day · **For** one or a few
 ### Nemir
 `nemir` · rank VII · the lesson-room of the School · **For** twelve
 - **Where and why.** The traitor's interpreter. He set no hand to the bargain: he spoke it, to the foreign lords in their tongue, and called the war at the assembly. He is found at his lesson, the Unsaying of the whole Knot: a people's oath said backwards. His tongue is gold, and his weapon is the word.
-- **The fight.** **Unsaying** (he names an ability and one of you → that one has lost it; another of the twelve who has the same ability uses it within the count, and it is said back. Each saying-back cuts him, as a parry cuts his fellows). Then the Knot, backwards, one strand at a time. *The land* (he chants → marked ground is gone from under you; break the chant). *The people* (he chants → nobody's name can be seen, and nobody can be healed by another until it is broken). *The king* (he says the bargain itself, in the tongue it was sworn in → each word binds one of you, Rooted and Silenced; those still free say the people's oath at the knot-stone of his lectern to unbind them).
+- **The fight.** **Unsaying** (he names an ability and one of you → that one has lost it; another of the twelve who has the same ability uses it within the count, and it is said back. Each saying-back cuts him, as a parry cuts his fellows). Then the Knot, backwards, one strand at a time. *Homeland* (he chants → marked ground is gone from under you; break the chant). *Family* (he chants → nobody's name can be seen, and nobody can be healed by another until it is broken). *God* (no word unsays him, so he says the bargain itself, in the tongue it was sworn in → each word binds one of you, Rooted and Silenced; those still free say the people's oath at the knot-stone of his lectern to unbind them).
   *The twelfth.* At his last tenth the door opens for eleven. The School keeps one. He points, and that one fights their own shade alone while the eleven finish him. If the twelfth wins, the School has had no fee, and takes its master's pupil instead.
 - **Roles.** A rota has no squads. The twelve need abilities in common: an ability that only one of you has cannot be said back.
 - **Proves.** The School is broken for the night. The way to the stone.
@@ -702,7 +704,7 @@ an event · the King's Road and the mountain · **For** everyone sworn · once, 
 - **What is kept.** Each character chooses one thing to carry off the mountain, through the rout: the king's body, his banner, a wounded man of the host, or the crown, which goes north to the foreign king because that was the bargain's end. The choice is on the character's books for good, and Pomer afterwards is what the choices add up to.
 - **Roles.** No holder, no mender, no striker. A line, and who stands next to whom.
 - **The eight bodies.** Six of the eight lines end here or beside it (QUESTS.md). The Soldier covers the man on his left (PM-B18). The Whelp keeps the standard up on his own spear (PM-B30). The Huntress finds a way down that horses cannot follow (PM-B24). The Thief reaches the king's ring before the strippers do (PM-B32). The Elder leaves her book to be copied before she rides (PM-B28). The Brute carries the gravestone up afterwards (PM-B22). None of it moves the end.
-- **Proves.** That the character was there. If enough are sworn the Knot holds on two strands, and the next stone cut in the people's letters says so.
+- **Proves.** That the character was there. If enough are sworn the Knot holds, the homeland's strand in the people's own hands, and the next stone cut in the people's letters says so.
 - **Drops.** Nothing. **Stands again.** It does not. It happens once on each server. Afterwards it is a dream that comes to those who sleep at the King's Grave, and can be walked there by those who came late.
 - **Says.** The king, at the muster: "I know how it ends. I am going anyway. So are you, or you would not be here." · On the road: "No. Whatever it is, no." · On the mountain: "Keep the tongue. Keep the law. The rest was only ever a crown."
 - **New.** A calendar event with a fixed end and a personal choice; a dream that replays it.
