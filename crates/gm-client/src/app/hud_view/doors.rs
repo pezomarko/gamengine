@@ -72,6 +72,19 @@ impl Step {
     }
 }
 
+/// The fight of `encounter` is won in this raid, and has been for five seconds (the pass of
+/// one who took part is written by then): who still has it before him waits for a dungeon
+/// made new.
+pub(super) fn won_without_him(all: &Fixtures, tick: u32, encounter: &str, second: u32) -> bool {
+    let its =
+        |i: &usize| all.is(*i) == Some(FixtureIs::Chest) && all.placed()[*i].encounter == encounter;
+    let Some(chest) = (0..all.len()).find(its) else {
+        return false;
+    };
+    let now = all.now()[chest];
+    now.state != chest::GUARDED && gm_core::sim::tick_delta(tick, now.since) > 5 * second as i32
+}
+
 /// How long the chip of a key is lit as it lands, and how long it takes to go.
 const LANDS: Duration = Duration::from_millis(500);
 const GOES: Duration = Duration::from_millis(300);
@@ -208,6 +221,17 @@ mod tests {
         all.set(2, door::OPEN, Motion::NONE, 30);
         assert_eq!(step(&all, Some(1)), None);
         assert_eq!(step(&all, Some(2)), Some(Step::Locked(1, 0)));
+    }
+
+    #[test]
+    fn a_room_won_is_told_to_who_has_it_before_him_still() {
+        let mut all = two_rooms();
+        let won = |all: &Fixtures, tick| won_without_him(all, tick, "", 64);
+        assert!(!won(&all, 1000));
+        all.set(0, chest::READY, Motion::NONE, 1000);
+        assert!(!won(&all, 1100), "the pass is on its way");
+        assert!(won(&all, 1400));
+        assert!(!won_without_him(&all, 1400, "nobody", 64));
     }
 
     #[test]

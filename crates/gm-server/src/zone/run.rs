@@ -54,6 +54,8 @@ pub(super) struct Run {
     /// Who pressed `E` a few steps before the body was there for the zone, and until which
     /// tick the press waits for them (`press.rs`).
     pub(super) early_presses: BTreeMap<(EntityId, press::Press), gm_core::tick::Tick>,
+    /// The scenes that are being played, and who has seen which (docs/SCENES.md 4).
+    pub(super) scenes: scenes::Scenes,
     /// The hub's characters who fell and are not up again.
     pub(super) fell: std::collections::BTreeSet<EntityId>,
     /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
@@ -166,6 +168,7 @@ impl Run {
             left_fights: HashMap::new(),
             practised: Default::default(),
             early_presses: BTreeMap::new(),
+            scenes: Default::default(),
             fell: Default::default(),
             order,
             fixed,

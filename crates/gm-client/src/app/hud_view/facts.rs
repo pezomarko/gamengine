@@ -501,6 +501,18 @@ impl HudFacts {
                     let far = (goal.dist > HERE_UNITS).then_some(goal.dist);
                     t.place = Some((goal.name.clone(), far));
                 }
+                // His stage's room was won and is not his: it is fought once a raid.
+                let fight = stage.and_then(|(_, s)| pack.trials.iter().find(|t| t.key == s.trial));
+                let hz = c.rate.hz();
+                if step.is_none()
+                    && fight.is_some_and(|f| {
+                        f.map == o.zone_name
+                            && o.hud.part_of(&f.key).is_none()
+                            && doors::won_without_him(doors, c.zone_tick(), &f.encounter, hz)
+                    })
+                {
+                    t.notes.push(w(W::StagecardBackNew).to_string());
+                }
                 t.keys = o.hud.keys.facts(doors, pack);
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // (An ability's picture is asked for by its key, as a cell's is.)

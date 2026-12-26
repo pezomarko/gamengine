@@ -244,9 +244,10 @@ impl SceneDef {
                     bad(no_such_role);
                 }
                 places.push(&s.look);
+                places.extend(&s.see);
             }
             BeatKind::Thing(t) => {
-                if t.secs <= 0.0 || t.size.iter().any(|s| *s <= 0.0) {
+                if t.secs <= 0.0 || t.size.iter().any(|s| *s < 0.0) || t.size == [0.0, 0.0] {
                     bad("a thing needs `secs` and a `size` over 0");
                 }
                 places.extend([&t.from, &t.to]);

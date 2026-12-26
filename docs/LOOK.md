@@ -1861,18 +1861,23 @@ body sat with both knees up and its hands before them: now the kneel, 13.14.)
 - **A shield is on the left arm out of a fight too** (6.7): such a body sits the other way round,
   the shield on its knee, and leans on the free hand. Everybody else sits as above: which side is
   one argument (`mirrored`), and no row of data asks for it yet.
+- **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
+  never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
+  knee stood across its bearer's face. The own hands of First Person keep theirs.
 - **What hangs on the back** is turned across it, about its middle, no further than brings its end
   off the ground (`rest::attach_back`); a dagger hangs as it did.
 - **It stays turned the way it sat down** (`app::facing`), whatever its player looks at: the camera
   goes round it, and he sees his own face. Until then a body on the ground swung round with the
-  view. Up again, it turns to where he looks. For the same reason a squad keeps its places while
-  its commander sits and looks about (it got up and walked round him), and none of it sits down
-  any more as he gets up.
+  view. Up again, it turns to where he looks.
 - **First Person** draws no body of one's own, sitting or standing; everybody else's is this one.
 
 Known: the Sorceress's coat tail hangs stiff from the hips (the rig has no bone for it) and its
 lower end is in the ground under her. A clip row for the stance `sit` would go before all of this,
-as before every procedural pose (MODELS.md 9.1).
+as before every procedural pose (MODELS.md 9.1). **A squad still gets up and goes round** a commander
+who sits and turns his view (its places lie by the way he looks), and one of it may sit down as he
+gets up. Both have a fix of a few lines in `companion.rs`, tried and taken out again the same day:
+it changed the course of every raid from its first rest on (as many were cleared), which wants a
+measure of its own.
 
 *Rejected:* a table of angles for the eight bodies (it is right on one height of floor and one
 length of arm, and every new body needs another); a clip (the planted hand would slide on a body

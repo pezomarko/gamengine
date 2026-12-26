@@ -774,6 +774,14 @@ pub fn player_state(p: &Player, own: bool) -> EntityState {
     if p.sheet.kit.mode == gm_core::vocab::Mode::Rpg {
         f |= flags::RPG;
     }
+    // A scene's (docs/SCENES.md 4.3, 4.4): a body the zone put somewhere else is not
+    // glided there, and one it holds is no target and shows the scene's stance.
+    if p.placed {
+        f |= flags::PLACED;
+    }
+    if p.staged.is_some() {
+        f |= flags::STAGED;
+    }
     EntityState {
         id: p.id,
         spawn: SpawnInfo::Player {
@@ -785,8 +793,8 @@ pub fn player_state(p: &Player, own: bool) -> EntityState {
         yaw: quant::yaw_to_wire(p.mover.yaw),
         pitch: quant::pitch_to_wire(p.mover.pitch),
         vel: own.then(|| quant::quantize_vel3(p.mover.mv.velocity.into())),
-        anim: p.anim,
-        acting: p.acting,
+        anim: p.staged.unwrap_or(p.anim),
+        acting: if p.staged.is_some() { 0 } else { p.acting },
         health: own.then_some(p.health.clamp(0, u16::MAX as i32) as u16),
         flags: f,
         status: p.mover.statuses.mask(),

@@ -469,7 +469,9 @@ impl Analyser {
                 pos: Vec3::from(quant::dequantize_pos3(e.pos)),
                 yaw: quant::wire_to_yaw(e.yaw),
                 pitch: quant::wire_to_pitch(e.pitch),
-                alive: e.flags & flags::ALIVE != 0,
+                // (A body a scene holds is turned by the zone: its angles are no aim, as a
+                // body's that is down are none. docs/SCENES.md 4.4.)
+                alive: e.flags & flags::ALIVE != 0 && e.flags & flags::STAGED == 0,
                 crouched: e.flags & flags::CROUCHED != 0,
                 lag: self.lags.get(&e.id).copied(),
             });
