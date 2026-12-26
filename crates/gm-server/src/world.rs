@@ -46,6 +46,9 @@ pub struct ZoneWorld {
     pub areas: Vec<Area>,
     /// The `gm_goal`s (START.md 3.3): what the journey's rooms are cut by.
     pub goals: Vec<Goal>,
+    /// The `gm_fixture`s (START.md 5, "Doors"): the doors and chests the map places, in
+    /// its order; a fixture's place here is its number on the wire.
+    pub fixtures: Vec<gm_bsp::FixturePost>,
     /// Where a practising body takes a weapon: the `gm_rack`s, and every weapon rack one
     /// sees (`control::is_rack`).
     pub racks: Vec<Rack>,
@@ -146,6 +149,7 @@ impl ZoneWorld {
         ZoneWorld {
             areas: gm_bsp::areas::areas_in(places),
             goals: gm_bsp::areas::goals_in(places),
+            fixtures: gm_bsp::fixture_posts_in(places),
             racks: racks_of(places),
             altars: gm_bsp::points_in(places, "gm_altar"),
             stones: gm_bsp::scenery::props_in(places)

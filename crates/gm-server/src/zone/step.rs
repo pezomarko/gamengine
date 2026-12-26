@@ -139,7 +139,8 @@ impl Run {
                 let idle = self.scheduler.tick().saturating_sub(s.last_input_at);
                 let quiet = crate::session::QUIET_SECS;
                 if !ghost && s.had_input && (quiet * hz..(quiet + 1) * hz).contains(&idle) {
-                    self.zone.quiet(*id, self.world.collision());
+                    self.zone
+                        .quiet(*id, &fixtures::walled(&self.world, &self.fixed));
                 }
                 if !ghost && (secs * hz..(secs + 1) * hz).contains(&idle) {
                     info!(entity = *id, name = %s.name, "kicked: no input");
@@ -228,7 +229,8 @@ impl Run {
                         let _ = tx.send(ClientEvent::LeftSaved { character }).await;
                     });
                 }
-                self.director.human_left(&mut self.zone, id);
+                // (What he owed of a wash was kept when he became a ghost: `Run::human_gone`.)
+                let _ = self.director.human_left(&mut self.zone, id);
                 self.zone.remove_player(id);
                 for s in self.sessions.values() {
                     s.send_control(FromZone::PlayerLeft(id));
@@ -276,10 +278,11 @@ impl Run {
     pub(super) fn simulate(&mut self) {
         let t_minds = Instant::now();
         self.director
-            .pre_step(&mut self.zone, self.world.collision());
+            .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
         self.phases.minds += t_minds.elapsed();
         let t_sim = Instant::now();
-        self.zone.step(self.world.collision());
+        self.zone.step(&fixtures::walled(&self.world, &self.fixed));
+        self.step_fixtures();
         self.phases.sim += t_sim.elapsed();
         // The weapon switched to in the gun mode (MODES.md 3.7) is what the hand shows
         // (LOOK.md 6.2): everyone is told when it changes.
@@ -370,7 +373,7 @@ impl Run {
             let t_sight = Instant::now();
             self.sight.tick(
                 &self.zone,
-                self.world.collision(),
+                &fixtures::walled(&self.world, &self.fixed),
                 !self.cfg.wild,
                 &|id| self.sessions.contains_key(&id),
                 &mut recorded,

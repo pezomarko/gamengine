@@ -22,7 +22,7 @@
 #   --leave SECS      he leaves the watching so long after the call
 #   --words 'A|B'     what the starter hands the scene ({0}, {1}); --thing MODEL; --ink 0..5
 #   --points 'keyhole=-4,9,42;inside=0,0,14'   where the anchor's model has its named points,
-#                     in the anchor's frame (until a fixture of the map says it itself)
+#                     in the anchor's frame (in place of its kind's own)
 #   --rows FILE       a scenes.toml to play in place of assets/content/scenes.toml (a draft)
 #   --size WxH        1920x1080
 #   --step SECS       the sheet's frames, 0.25 apart; --fps N: the film's, 30 (0: no film)

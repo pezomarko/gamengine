@@ -31,9 +31,12 @@ pub(crate) struct HudState {
     pub shown: Vec<String>,
     /// What the smith would make of what is carried, while the step to him is on.
     pub smith: super::smith::Smith,
-    /// The rooms shut to the own character, and the ones filling again (START.md 5, "In
-    /// order").
+    /// The rooms filling again (START.md 5, "In order").
     pub order: OrderState,
+    /// The raid's keys as the tracker has shown them, and when the place closes (START.md 5,
+    /// "Doors").
+    pub keys: Keys,
+    pub closes: Option<Instant>,
 }
 
 /// Whether a body only stands and takes blows (a training dummy): what the first lesson asks
@@ -101,7 +104,6 @@ impl App {
             }
             o.hud.journey = Some(journey);
         }
-        self.keep_order();
     }
 
     /// `FromZone::Unlocked`: a pass opened cells of the kit: lit for a moment.

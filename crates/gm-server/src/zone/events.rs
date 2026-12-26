@@ -78,6 +78,8 @@ impl Run {
             } => self.on_smith_bought(id, material, result),
             ClientEvent::Infuse { id, fee } => self.on_infuse(id, fee),
             ClientEvent::Shrine { id } => self.on_shrine(id),
+            ClientEvent::Use { id, fixture } => self.on_use(id, fixture),
+            ClientEvent::KillAnswered { reference } => self.on_kill_answered(reference),
             ClientEvent::SceneLeave { id, scene } => self.scene_leave(id, scene),
             ClientEvent::Practice { id, ask } => self.on_practice(id, ask),
             ClientEvent::Altar { id } => self.on_altar(id),

@@ -35,72 +35,67 @@ hold A 1.4
 hold D 1.4
 sleep 1.5
 @rpg key Tab
+# (At him again before each pair, to where the hand reaches: he walks, and turns to whoever
+# hurts him most. Until 2026-12-26 the script stood still for sixteen blows and fifteen
+# seconds, and fell.)
+@action repeat 6
+@fps repeat 5
+@action go to "Shield-bearer" 72
+@action look at "Shield-bearer"
+@fps go to "Shield-bearer" 72
+@fps look at "Shield-bearer"
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
+@action sleep 0.35
+@fps sleep 0.35
+@action look at "Shield-bearer"
+@fps look at "Shield-bearer"
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
+@action sleep 0.35
+@fps sleep 0.35
+@action end
+@fps end
+# (The Classic style's: three shots from afar, and Escape lets the fight go,
+# which else goes on by itself. Ten in a row turn him on her, and she
+# fell twice of two; three alone were once 3% of the fight, and a tenth makes it hers: three
+# more follow when the squad has him.)
+@rpg repeat 3
+@rpg go to "Shield-bearer" 300
 @rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
+@rpg sleep 1.1
+@rpg end
+@rpg key Escape
+@rpg wait frames 2
+# (His part is done, and the squad ends it: he bandaged and on his guard, those who have
+# none out of the way.
+# A wait of a script's own gives up after thirty seconds.)
+key F
+sleep 1
+@action hold X 6
+@fps hold S 2.4
+@fps sleep 4
+@rpg hold S 2.4
+@rpg sleep 4
+@rpg repeat 4
+@rpg hold A 1.2
+@rpg hold D 1.2
+@rpg end
+@rpg key Tab
+@rpg repeat 3
+@rpg go to "Shield-bearer" 300
 @rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-# (The squad ends it; a wait of a script's own gives up after thirty seconds.)
-sleep 15
+@rpg sleep 1.1
+@rpg end
+@rpg key Escape
+@rpg wait frames 2
+@rpg hold S 1.2
+key F
+sleep 1
+@action hold X 9
+@fps sleep 9
+# (With a bow the fight has taken 54 s and more: the squad's blows are most of it.)
+@rpg sleep 18
 
 step the card
 wait screen result
@@ -115,4 +110,46 @@ wait frames 2
 shot 55-gate-who-did-what
 key Enter
 wait screen game
+
+# What the guards guarded (START.md 5, "Doors"): the chest, the raid's key, the door. (By the
+# middle of the room first: a walk of a script goes round nothing.)
+step the chest they guarded
+expect #hud.tracker says "The Hall"
+go to gm_goal:gate 48
+look at gm_fixture:chest_gate 4
+pointer 4 4
+wait frames 8
+shot 56-chest-ready
+go to gm_fixture:chest_gate 62
+look at gm_fixture:chest_gate 12
+expect #notice.prompt says "Open the chest"
+wait frames 8
+shot 57-chest-prompt
+# (Two seconds after the last blow at the soonest: the card stood longer.)
+key E
+# (The chest's scene, docs/SCENES.md: the key on its way to his hands.)
+wait screen scene
+sleep 2
+shot 57-chest-scene
+wait screen game
+expect #hud.tracker.key.1 says "The Hall's key"
+expect #notice.prompt.why says "It is empty"
+wait frames 3
+shot 58-the-raid-s-key
+
+step the door it opens
+go to gm_goal:gate 48
+go to gm_fixture:door_hall 60
+look at gm_fixture:door_hall 3
+expect #notice.prompt says "Open the door to the Hall"
+wait frames 8
+shot 59-door-prompt
+key E
+wait screen scene
+sleep 2.2
+shot 59-door-opening
+wait screen game
+wait gone "The Hall's key"
+wait frames 3
+shot 59-door-open
 quit

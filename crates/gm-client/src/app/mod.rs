@@ -69,8 +69,9 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
-/// The world a body, a camera and a shadow meet: the map, or natively the land that
-/// stands in its place (WORLD.md 4). It borrows the two fields alone.
+/// The world a body, a camera, a line of sight and a shadow meet: the map, or natively the
+/// land that stands in its place (WORLD.md 4), with what is solid of its doors and chests
+/// (START.md 5, "Doors"). It borrows those fields alone.
 macro_rules! solid {
     ($app:expr) => {{
         #[cfg(not(target_arch = "wasm32"))]
@@ -80,12 +81,16 @@ macro_rules! solid {
         };
         #[cfg(target_arch = "wasm32")]
         let world: &dyn CollisionWorld = &$app.bsp;
-        world
+        gm_core::fixture::FixtureWorld {
+            base: world,
+            solids: &$app.doors.solids,
+        }
     }};
 }
 
 mod backdrop;
 mod doll;
+mod doors;
 mod faces;
 mod facing;
 mod first_person;
@@ -491,6 +496,8 @@ struct App {
     /// What is seen at them.
     waters: shrine::Shrines,
     campfires: Vec<Vec3>,
+    /// Its doors and chests (START.md 5, "Doors").
+    doors: doors::Doors,
     /// The map's weapon racks and its practice grounds (START.md 3.3).
     racks: rack_view::Racks,
     /// The map's altars (START.md 3.2).

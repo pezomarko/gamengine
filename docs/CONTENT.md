@@ -53,6 +53,12 @@ assets/content/
   journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   scenes.toml                 the scenes (SCENES.md 2, 2026-12-26): a row a staged moment the zone plays:
                               its marks, its eye's stands, its timeline of beats; in the pack a zone sends
+  fixtures.toml               the kinds of fixture a map places (START.md 5, "Doors", 2026-12-26): a door or a
+                              chest; its models (`assets/fixtures/models.toml` has their sizes), its parts with
+                              their hinges, what of it is solid, how it moves into each state, the scene `E`
+                              starts in a state, the points a scene aims at; in the pack a zone sends
+  raid.toml                   a raid's numbers by map (START.md 5): which encounter ends it, the seconds until
+                              it closes and when that is said, how long an empty dungeon waits; in the pack
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
@@ -696,6 +702,12 @@ the table has the six verbs' sets, and every set's beats, fields, patches, place
 are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
 (`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
 
+`check` also holds the fixtures to what else names them (`gm-tools/src/kinds.rs`, 2026-12-26):
+every kind's body, parts and key are models of `assets/fixtures/models.toml`; a door's opening
+is the one its leaves were made for, and its leaves hang where the model's hinge is; every
+`gm_fixture` of a built map names a kind of the pack, a chest's `encounter` has posts on that
+map and its `opens` is a door of it; a raid's `ends` is an encounter of its map.
+
 ### 5.2 `build`
 
 For every model: `gm_ingest` by kind (3.1's fit for props), the `.gmm` written by key. For
@@ -748,7 +760,9 @@ CI. The rule that makes it so is SOUND.md 2's: IEEE basics only (add, multiply, 
 `powf`, `sin` or anything from the platform's libm, whose last bits differ between
 machines. A test pins the icons' hashes as it pins the patches'. The view is orthographic,
 the model's longest axis from bottom-left to top-right (as every RPG draws a sword), lit
-from the top-left, filling 28 of the 32 dots, on transparent. A creature's or avatar's
+from the top-left, filling 28 of the 32 dots, on transparent. **A door's key** (2026-12-26; `icon_of_key`,
+the keys of `assets/fixtures/models.toml`: 14.8) stands upright, its ring over its bit, lit and
+filled the same way: `fixture/<key>` in the icon sheets, from the model and from no hand. A creature's or avatar's
 portrait is the head and shoulders from the front, the same way (from the collarbones to
 the hair since 2026-12-23: at the HUD's 36 dots the face was too small to tell whose it
 was, over a bare chest and the arms of the T-pose). **One portrait a look**

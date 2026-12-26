@@ -429,8 +429,10 @@ draws, for a player of the cast who watches:
 - **Things** (`scene::ThingNow`: a model's key and where it is, as a matrix: its place,
   its raise from the first of `up` to the second over the beat, its spin about the world's
   up and its roll about its own +X, both added up from beat to beat, its size). The model
-  is the fixtures' to draw (`Scenery::thing`, agreed with the dungeon's client builder);
-  until that is in the client, and while a model is on its way, a point of light.
+  is drawn by the fixtures' own call (`Scenery::thing`), in the room's light or its own
+  where that is darker (`own_light`: a key rose out of a dark room's chest as a black
+  shape); while a model is on its way, a point of light. The row's models are asked for as
+  the scene begins.
 - **Effects** (`scene/light.rs`, over `FxMesh`'s public calls; `fx.rs` is not edited):
   `glow`, `sparks`, `fires`, `flash`, each a function of the row's numbers and the time.
   An effect is whole by `ease(since / rise) * ease((secs - since) / fall)`; threads leave
@@ -468,8 +470,12 @@ the rite's package 52ee5f35 on the mini, the same pinned tools): WebGPU 2,404,18
 **Not built**: a `clip` by key over a stance (no row has one); a cue at a place; the
 game's own lines over a scene (a lost connection; the dungeon's closing at 60 and 10
 seconds, which no zone sends yet); `says` beyond a line (nobody hands the scene the
-speaker's name); a fixture's named points (`anchor:keyhole`: the anchor until the
-fixtures' drawing says where they are).
+speaker's name).
+
+**A fixture's named points** (`anchor:keyhole`, `anchor:inside`) are its kind's `points`
+(`assets/content/fixtures.toml`), in the anchor's frame. **The eye's stands are looked for in
+the map as it is built, without its doors and chests**: a shut door a scene is about would
+stand in the way of its own lock.
 
 ## 6. Fixtures: the seam with the dungeon (START.md 5, "Doors")
 
@@ -525,7 +531,9 @@ seated as the runner seats it (`seating` over what can be stood on at this ancho
 set chosen as `Run::set_for` chooses it) and drawn by the player above. It prints a line a
 film: `scene: chest cast 1+3: staged 4 of 4 (players 1 of 1) on the row's marks, shot 0
 stand 0, cues 3, ended Done at 4.40, 21 frames`. `gm-tools scene-pack` writes the rows in
-the wire's coding for it (a client reads no content). **The gate**,
+the wire's coding for it (a client reads no content), and the kinds of fixtures beside them
+(`FILE.kinds`): the bench draws the map's doors and chests, the anchor's going to the state of
+the row's beats. **The gate**,
 `scripts/check-scenes.sh` (nightly; 3 min 32 s on a quiet six-core machine with the
 build of two crates, 2026-12-26): `gm-tools scenes check --maps`, then every row on the
 bench at every fixture of the Dungeon whose key begins with the row's and at both altars,

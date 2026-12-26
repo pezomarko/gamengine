@@ -1,5 +1,7 @@
 //! Bodies that come and go: a join, a leave, a claim by another zone, the hub's kicks.
 
+use gm_core::trace::CollisionWorld as _;
+
 use super::*;
 
 /// A client's `Join` as the network delivered it (`ClientEvent::Join`).
@@ -126,7 +128,7 @@ impl Run {
         }
         // (Its party's reading is kept the same way, by `parties`.)
         self.parties.left(character, Instant::now());
-        self.director.human_left(&mut self.zone, old);
+        self.human_gone(old, None);
         self.zone.remove_player(old);
         if let Some(s) = self.sessions.remove(&old) {
             s.kick(w(W::SaidKickedTakenText), 4);
@@ -176,7 +178,8 @@ impl Run {
         let resume = hub.and_then(|h| h.origin).filter(|(origin, _)| {
             !self.cfg.arrive_at_entry
                 && origin.is_finite()
-                && self.world.collision().point_contents(Hull::Player, *origin) == Contents::Empty
+                && fixtures::walled(&self.world, &self.fixed).point_contents(Hull::Player, *origin)
+                    == Contents::Empty
         });
         // A character that has passed nothing yet and has no place of its own here
         // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
@@ -189,9 +192,11 @@ impl Run {
             .and_then(|_| {
                 let spawns = &self.world.first_spawns;
                 let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
-                let at = self
-                    .zone
-                    .spot_near(self.world.collision(), s.origin, Hull::Player);
+                let at = self.zone.spot_near(
+                    &fixtures::walled(&self.world, &self.fixed),
+                    s.origin,
+                    Hull::Player,
+                );
                 Some((at, s.yaw))
             });
         // On land, the place the zone was told to put arrivals at, or its first spawn
@@ -199,9 +204,11 @@ impl Run {
         let land = || {
             let n = self.report.joins as usize;
             let s = self.world.land_arrival(&self.cfg.arrive_at, n)?;
-            let at = self
-                .zone
-                .spot_near(self.world.collision(), s.origin, Hull::Player);
+            let at = self.zone.spot_near(
+                &fixtures::walled(&self.world, &self.fixed),
+                s.origin,
+                Hull::Player,
+            );
             Some((at, s.yaw))
         };
         let id = match resume.or(first).or_else(land) {
@@ -211,7 +218,11 @@ impl Run {
             }
             None => self
                 .zone
-                .add_player(self.world.collision(), build.clone(), team)
+                .add_player(
+                    &fixtures::walled(&self.world, &self.fixed),
+                    build.clone(),
+                    team,
+                )
                 .map_err(|e| unfit(&e))?,
         };
         Ok((id, build, team))
@@ -313,6 +324,10 @@ impl Run {
             });
         }
         self.sessions.insert(id, session);
+        // The states of the map's doors and chests (START.md 5, "Doors"), before the body's
+        // first step: its prediction walks against the same walls as the zone's mover.
+        self.tell_fixtures(id);
+        self.owes_again(id);
     }
 
     /// The squad (COMPANIONS.md 3.2): hired avatars first, then the zone's recruits for
@@ -328,10 +343,12 @@ impl Run {
                 recruit: false,
                 hire: Some(h.hire),
             };
-            if let Some(c) =
-                self.director
-                    .add_companion(&mut self.zone, self.world.collision(), id, spec)
-            {
+            if let Some(c) = self.director.add_companion(
+                &mut self.zone,
+                &fixtures::walled(&self.world, &self.fixed),
+                id,
+                spec,
+            ) {
                 self.hire_expiry.insert(c, h.expires_at);
                 if let Some(m) = h.model.filter(|m| {
                     m.frame == crate::session::frame_index(h.build.frame)
@@ -351,8 +368,12 @@ impl Run {
                 recruit: true,
                 hire: None,
             };
-            self.director
-                .add_companion(&mut self.zone, self.world.collision(), id, spec);
+            self.director.add_companion(
+                &mut self.zone,
+                &fixtures::walled(&self.world, &self.fixed),
+                id,
+                spec,
+            );
         }
     }
 
@@ -438,7 +459,7 @@ impl Run {
             if self.director.engaged(id) {
                 self.left_fights.insert(character, id);
             }
-            self.director.human_left(&mut self.zone, id);
+            self.human_gone(id, None);
             self.zone.remove_player(id);
             if let Some(s) = self.sessions.remove(&id) {
                 s.kick(w(W::SaidKickedElsewhereText), 0);
@@ -557,6 +578,8 @@ impl Run {
             // The body is still here: it leaves at the claim or the timeout.
             return;
         }
+        // What a chest still holds for him goes to the hub before his leaving does.
+        self.settle_for(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
             && let Some(state) = character_state(&self.zone, link, id, &slot)
@@ -579,7 +602,7 @@ impl Run {
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
         self.fell.remove(&id);
-        self.director.human_left(&mut self.zone, id);
+        self.human_gone(id, leaving_character);
         let body = self.zone.remove_player(id);
         if body.is_some() {
             depart(

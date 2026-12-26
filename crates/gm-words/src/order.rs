@@ -111,7 +111,8 @@ mod tests {
         );
         assert_eq!(
             out_of_turn("yard"),
-            "The Yard comes first. Win there, then fight here again."
+            "The Yard comes first and is fought once a raid. Leave together: an empty Dungeon is \
+             made new."
         );
         assert_eq!(
             [rite_waits("hall"), rite_waits("arrival")],

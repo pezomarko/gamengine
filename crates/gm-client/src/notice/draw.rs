@@ -262,7 +262,11 @@ fn saw<C: Canvas>(ui: &mut Ui<'_, C>, id: Id, text: &str, rect: Rect, style: Sty
     });
 }
 
-/// The prompt at a thing: its key as a key, its name, what the key does there.
+/// How much of a refused prompt's key is drawn (STORYBOARDS: at 45%, the reason whole).
+const REFUSED: f32 = 0.45;
+
+/// The prompt at a thing: its key as a key, its name, what the key does there; dim, with the
+/// reason under it, where the key would be refused.
 fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'_>) {
     let s = ui.scale;
     let (gap, pad, h) = (6.0 * s, 9.0 * s, 24.0 * s);
@@ -277,19 +281,37 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
     for (_, text) in &words {
         wide += ui.measure(Style::Text, text) + gap;
     }
+    let refused = p.why_not.as_deref();
+    let under = refused.map_or(0.0, |_| ui.line_of(Style::Small) + 4.0 * s);
+    let why = refused.map_or(0.0, |why| ui.measure(Style::Small, why) + 2.0 * pad);
     let (cx, top) = at.prompt;
-    let r = held(cx, top, wide - gap, h, at.prompt_room.0, at.prompt_room.1);
+    let room = at.prompt_room;
+    let r = held(cx, top, (wide - gap).max(why), h + under, room.0, room.1);
     ui.plate(r);
     let mut x = r.x + pad;
     if let Some(cap) = cap {
-        x += ui.keycap_in_game(x, r.y + ((h - CAP_DOTS * s) * 0.5).round(), cap) + gap;
+        let y = r.y + ((h - CAP_DOTS * s) * 0.5).round();
+        x += gap
+            + match refused {
+                Some(_) => ui.keycap_refused(x, y, cap, REFUSED),
+                None => ui.keycap_in_game(x, y, cap),
+            };
     }
     let y = r.y + drop_in(ui, Style::Text, h);
     // With no name the sentence is the prompt's own words, in the plain ink.
     let alone = words.len() == 1;
     for (ink, text) in &words {
-        let ink = if alone { Ink::Bone } else { *ink };
+        let ink = match (refused, alone) {
+            (Some(_), _) => Ink::Off,
+            (None, true) => Ink::Bone,
+            (None, false) => *ink,
+        };
         x += ui.text(Style::Text, ink, x, y, text) + gap;
+    }
+    if let Some(why) = refused {
+        ui.text(Style::Small, Ink::Bone, r.x + pad, r.y + h - 2.0 * s, why);
+        let line = Rect::new(r.x, r.y + h - 2.0 * s, r.w, under);
+        saw(ui, id!("notice.prompt.why"), why, line, Style::Small);
     }
     let said = [p.name.as_str(), p.does.as_str()]
         .into_iter()

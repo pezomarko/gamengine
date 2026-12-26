@@ -512,7 +512,16 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
 
   In a room he has passed, in a fight that is no stage's, for a human whose journey nobody told
   the director (a zone without a hub) nothing holds. **Each commander opens for his own squad**:
-  another person of the party, or his squad, is nobody's lent help and waits for nobody.
+  another person of the party is nobody's lent help and waits for nobody.
+
+  **Every lent squad of the party holds for one who still learns** (2026-12-26, with the doors:
+  START.md 5, "Doors", who is behind his party). While somebody of a commander's party whose
+  journey lacks the fight's stage stands in its room and has not taken part, that commander's
+  squad holds the line as well (`Director::learns`, `held_back`), by the same rules and until
+  the same moments: a veteran's three do not win the room before a newcomer has struck. A mate
+  who stands elsewhere (at the campfire) holds nobody. Until then only his own squad held, and
+  beside a strong partner a newcomer was in time for fewer fights than alone (the measure is
+  START.md's).
 - **What its blows do in a lesson** (9.3, 2026-12-25): `squad_harm` of the stage's trial, per mille
   of what they would do, on `Player::harm` of each lent companion for as long as the stage is its
   commander's to win and he is there (`Director::measure_harm`). The three rooms before the
@@ -551,10 +560,25 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   while nobody of the fight stands in its room (9.4), or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
   Every creature is put back on its post at once and restored (alive, health, statuses,
   cooldowns, threat); the ledger is discarded; the dead are released.
+- **In a raid nothing returns** (2026-12-26; START.md 5, "Doors"). The dungeon's creatures have
+  `respawn_s = 0`: a room that is won stays won, with its chest and its door as they are, until
+  the dungeon is empty and made new (`Director::renew`: every encounter back on its posts and
+  whole whatever its phase, no ledger, no wash owed, nobody a sparring partner remembers). A
+  room that WON is whole again by the resets below, as it always was. A boss's drop is worked
+  out at his fall, as section 10 says, among those of the ledger **whose turn his stage is**
+  (the books would refuse the others his pass: a friend who is behind can walk to him through
+  doors somebody opened, and is paid nothing), and the chest he guarded holds it until it is
+  opened (`gm-server/src/zone/fixtures.rs`).
 - **Cleared**: loot (section 10), trial verdicts (section 11), the dead are released.
   Creatures with `respawn_s` return to their posts that much later (not onto a body: a post
   that is stood on waits) and the encounter is idle again. Sooner, for somebody who needs
   them:
+- **Since 2026-12-26 the dungeon has doors** (START.md 5, "Doors"): no room is shut to one body
+  there, nothing is called back and nothing is lent, and no other map has two fights in a row.
+  What 9.3 and the first four points of 9.4 say is therefore asked of no map of the game: the
+  code stands (the zone tells the director that nothing is shut and nothing is needed where a
+  map has fixtures) and goes with the package that takes it out. "A room keeps its own" and "a
+  fight is not thrown away over somebody who stands in it" stand as they are.
 - **Walked in order** (9.3, 2026-12-24; START.md 5 has the rule and why;
   `gm-ai/src/director/order.rs`). `Director::set_rooms` is told which encounter is fought in which
   room of the journey, `set_order` which rooms are shut to a human and which one it needs.

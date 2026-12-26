@@ -10,6 +10,7 @@
 //! so its party stands at -X. A chest's is the middle of its footprint, +X its front.
 
 use glam::Vec3;
+use gm_core::fixture::{FixtureKind, Placed};
 
 use crate::{Bsp, Entity};
 
@@ -117,6 +118,28 @@ pub fn fixture_posts_in(entities: &[Entity]) -> Vec<FixturePost> {
         .collect()
 }
 
+/// The fixtures of a map as the game keeps them (`gm_core::fixture::Fixtures`): each post
+/// with its kind's place among `kinds` (the pack's) and the fixture a chest's key is for.
+/// A post whose kind the pack does not have keeps its place, since a fixture's number is
+/// its place among the map's, with a kind that is none: it is a name and nothing else, and
+/// the content's check says so.
+pub fn placed(posts: &[FixturePost], kinds: &[FixtureKind]) -> Vec<Placed> {
+    let place = |p: &FixturePost| Placed {
+        key: p.key.clone(),
+        kind: kinds
+            .iter()
+            .position(|k| k.key == p.kind)
+            .unwrap_or(usize::MAX),
+        origin: p.origin,
+        yaw: p.yaw,
+        scale: p.scale,
+        room: p.room.clone(),
+        encounter: p.encounter.clone(),
+        opens: posts.iter().position(|door| door.key == p.opens),
+    };
+    posts.iter().map(place).collect()
+}
+
 impl Bsp {
     /// The `gm_fixture`s of the map ([`fixture_posts_in`]): a fixture's place here is its
     /// number everywhere.
@@ -195,6 +218,36 @@ mod tests {
         assert_eq!(
             (c.yaw, c.encounter.as_str(), c.opens.as_str()),
             (180.0, "hall", "door_antechamber")
+        );
+    }
+
+    #[test]
+    fn a_post_is_placed_with_its_kind_and_the_door_its_key_is_for() {
+        let kind = |key: &str| FixtureKind {
+            key: key.into(),
+            ..FixtureKind::default()
+        };
+        let chest = entity(&[
+            ("classname", "gm_fixture"),
+            ("key", "chest_hall"),
+            ("kind", "chest_plain"),
+            ("origin", "296 112 -160"),
+            ("opens", "door_antechamber"),
+            ("encounter", "hall"),
+        ]);
+        let posts = fixture_posts_in(&[chest, door("door_antechamber", "0"), door("odd", "0")]);
+        let mut all = placed(&posts, &[kind("door_dungeon"), kind("chest_plain")]);
+        assert_eq!((all[0].kind, all[0].opens), (1, Some(1)));
+        assert_eq!(all[0].encounter, "hall");
+        assert_eq!(
+            (all[1].kind, all[1].opens, all[1].room.as_str()),
+            (0, None, "hall")
+        );
+        assert_eq!(all[1].to_map(Vec3::X * 8.0), posts[1].to_map(Vec3::X * 8.0));
+        all.truncate(1);
+        assert_eq!(
+            placed(&posts, &[]).iter().map(|p| p.kind).max(),
+            Some(usize::MAX)
         );
     }
 

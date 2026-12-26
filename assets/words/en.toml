@@ -1679,6 +1679,54 @@ name = "Altar"
 the = "the altar"
 line = "The Rite is performed here."
 
+# ---------- the doors and the chests of a map (START.md 5, "Doors"), by the key its
+# `gm_fixture` has; `door` and `chest`: any other's (gm-words fixture.rs) ----------
+[fixture.door]
+does = "Open the door"
+the = "the door"
+key = "The key"
+beyond = "The Way On"
+
+[fixture.chest]
+does = "Open the chest"
+the = "the chest"
+
+[fixture.door_hall]
+does = "Open the door to the Hall"
+the = "the door to the Hall"
+key = "The Hall's key"
+beyond = "The Hall"
+
+[fixture.door_antechamber]
+does = "Open the door to the Antechamber"
+the = "the door to the Antechamber"
+key = "The Antechamber's key"
+beyond = "The Antechamber"
+
+[fixture.door_warden]
+does = "Open the door to the Warden"
+the = "the door to the Warden"
+key = "The Warden's key"
+beyond = "The Warden's Chamber"
+
+[fixture.door_altar]
+does = "Open the door to the altar"
+the = "the door to the altar"
+key = "The Altar's key"
+beyond = "The Altar"
+
+[fixture.chest_gate]
+the = "the Gate's chest"
+
+[fixture.chest_hall]
+the = "the Hall's chest"
+
+[fixture.chest_antechamber]
+the = "the Antechamber's chest"
+
+[fixture.chest_warden]
+the = "the Warden's chest"
+
 # ---------- things a goal of the journey points at (a map's gm_goal keys that are no area) ----------
 [place.shrine]
 name = "Shrine"
@@ -1877,7 +1925,7 @@ name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
 teaches = "Leaving a blow that shows on the ground"
 gives = "{cell}: {unlock}"
-gives_none = "The way to the Hall (your weapon has no skill)"
+gives_none = "The Hall's key (your weapon has no skill)"
 win = "When a ring shows under you, step out of it. His shield covers only his front."
 done = "The Gate is open"
 again = "The Shield-bearer is back at the Gate and whole again."
@@ -1897,7 +1945,7 @@ name = "The Antechamber"
 do = "Kill the venomers. Only the shrine washes off their venom."
 do_2 = "The venomers are dead. Wash off their venom at the shrine."
 teaches = "An effect that stays until you wash it off"
-gives = "The way to the Warden"
+gives = "The key to the Warden's door"
 win = "Turn the stones they throw on your guard. Then wash their venom off at the shrine."
 done = "The Antechamber is clear"
 again = "The venomers are back in the Antechamber and whole again."
@@ -2291,6 +2339,7 @@ why_not_there = "Your squad won this before you were in it."
 why_too_little = "Your squad did the work while you stood by."
 why_carried = "Your squad carried this one."                   # he did something, and less than is asked
 back_in = "They stand again in {secs}."
+back_new = "They stand again when the Dungeon is made new."    # in a raid nothing stands up while raiders are inside
 back_now = "They stand there again."
 # The Antechamber's lesson, while venom is on him.
 wash = "Their venom does not pass. Wash it off at the shrine."
@@ -3186,6 +3235,8 @@ view_third = "Third person"
 # The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,
 # the numbers' tags, the squad's rows and a seller's tag.
 stage_of = "Stage {n} of {max}"
+closes_in = "The Dungeon closes in {time}."   # the tracker, from the Warden's fall (START.md 5, "Doors")
+raids_key = "the raid's"      # under the name of a key the raid holds (START.md 5, "Doors")
 earns = "Earns"
 here = "Here"
 goal = "{place} · {dist}"
@@ -3581,7 +3632,19 @@ text = "The coin for this went to {who}: a stage pays an account once."   # the 
 [said.room_shut]
 text = "{place} is shut to you until {stage} is yours."            # at the edge of a room behind one's own stage's
 [said.out_of_turn]
-text = "{stage} comes first. Win there, then fight here again."   # the hub's refusal of a pass that came too early
+text = "{stage} comes first and is fought once a raid. Leave together: an empty Dungeon is made new."   # the hub's refusal of a pass that came too early
+
+# ---------- doors, chests and the raid (START.md 5, "Doors"; gm-words fixture.rs says them) ----------
+[said.door_wait]
+text = "{name} is not at the door. Press again to go on without them."   # the first E at a door while a mate is elsewhere in the dungeon
+[said.fixture_busy]
+text = "Not now."                                                 # E while a scene plays in the room
+[said.chest_shared_early]
+text = "{name} is gone: what {place} holds is shared out now."   # a chest's drop goes out before it is opened, because one it owes leaves; {place}: `the Warden's chest`
+[said.raid_not_yours]
+text = "This fight will not count for you, and pays you nothing: {stage} comes first."   # as a later room's fight becomes his
+[said.raid_under_way]
+text = "A raid is under way: {place} already won. They stand again when the Dungeon is empty."   # to an arrival; {place}: `the Gate and the Hall`
 [said.room_empty]
 text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
 [said.room_returns_for]
@@ -3592,6 +3655,22 @@ text = "They carry nothing this time."                              # after eith
 text = "Its enemies are back in {secs}."                          # the tracker's countdown, right under the stage's task
 [said.room_bare_fight]
 text = "The enemies of {place} came back early. They carry nothing this time."   # as a fight with the called-back Warden begins
+
+# ---------- at a door or a chest (START.md 5, "Doors"; gm-words fixture.rs) ----------
+[said.chest_guarded]
+text = "Its guards still stand."
+[said.chest_wash]
+text = "Wash the venom off at the shrine first."
+[said.chest_empty]
+text = "It is empty. {name} is the raid's."                        # an open chest whose door is still shut
+[said.chest_bare]
+text = "It is empty."
+[said.door_locked]
+text = "Locked. Its key lies in {place}."
+[said.door_shut]
+text = "Locked."                                                  # a door no chest of the map has the key of
+[said.way_locked]
+text = "{the} is locked. Its key lies in {place}."               # the tracker, to one whose stage lies behind it
 
 # ---------- a fight that is thrown away (COMPANIONS.md 9.4; the stages' `again` begin the sentence) ----------
 [said.fight_again_squad]
@@ -3678,7 +3757,7 @@ text = "The shrine washes it away."
 [said.shrine_clean]
 text = "Nothing ails you."
 [said.shrine_owed]
-text = "The venom is off you, and the room is yours."   # the Antechamber's fight was won and this was left
+text = "The venom is off you. The Antechamber is yours, and its chest opens for you."   # the Antechamber's fight was won and this was left
 
 # ---------- the squad (gm-ai director.rs:468-520; FromZone::OrderRefused; online.rs:655 "order refused: {why}") ----------
 [said.order_no_stance]

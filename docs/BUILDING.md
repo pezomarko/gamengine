@@ -917,7 +917,7 @@ Sparring Master and his three rounds in every style, the banner of the second mo
 after it; there is no part 37 any more), `40-market.ui`
 (a stall), `45-signpost.ui` (the card of the ways out), `48-door.ui` (a door that is shut says
 why), `49-doors.ui` (in at the Dungeon's door and out by its stairs), `50-dungeon.ui` (the
-lent squad), `54-gate-won.ui` (the Gate to its result's card), `60-geared.ui` (after `play.sh
+lent squad), `54-gate-won.ui` (the Gate to its result's card, then its chest, the raid's key and the door to the Hall), `60-geared.ui` (after `play.sh
 give`: things in the bag, a weapon worn), `65-rite.ui` (the rite at the town's altar),
 `70-arena.ui` (the character's page after it, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
@@ -1015,7 +1015,7 @@ scripts/dev/scene.sh chest --rows my-draft.toml --map town --at area:square:90 -
 | `--hands touch` | the way out as a phone draws it (a button), at a phone's scale |
 | `--leave SECS` | he leaves the watching so long after the call: his own camera from then on, and the film's line says `AllLeft` |
 | `--words 'A\|B'`, `--thing MODEL`, `--ink 0..5` | what the starter hands the scene: its `{0}` and `{1}`, the model of a `thing = "given"`, the opener's element |
-| `--points 'keyhole=-4,9,42;inside=0,0,14'` | the anchor's model's named points in the anchor's frame, until a fixture's own drawing says them |
+| `--points 'keyhole=-4,9,42;inside=0,0,14'` | the anchor's named points in its frame, in place of its kind's own (`points` of `fixtures.toml`) |
 | `--rows FILE` | a `scenes.toml` played in place of the game's: a draft |
 | `--size WxH`, `--step SECS`, `--fps N` | 1920x1080; the sheet's frames 0.25 s apart; the film 30 a second (`--fps 0`: the sheet alone) |
 | `--out DIR`, `--bin DIR`, `--keep` | where (`target/scenes`); whose binaries (`target/release`, else `target/debug`); keep the film's frames |
@@ -1040,8 +1040,8 @@ shot's stands the eye took, `own eyes` when none saw the scene.)
 
 What the bench is not: the zone. Who is held, what a scene gives, how it ends under danger
 are the runner's tests (`gm-server`). What it does not draw: the map's own fires and
-waters, props in hands, names; and a fixture's model (the chest, the leaves, the key) is a
-point of light until the fixtures' drawing is in the client.
+waters, props in hands, names. The map's doors and chests are drawn, and the one the scene is
+about moves as the row says.
 
 **The live film** is how a scene looks over a real connection:
 
@@ -1064,7 +1064,8 @@ at 2.84`). About 90 s a film on the reference machine under load (two characters
 clients on the software GPU at 15 to 22 frames a second).
 
 A client reads no content (its zone sends it the pack), so the bench is handed the rows by
-`gm-tools scene-pack --out FILE` (the pack's scenes in the wire's coding), which
+`gm-tools scene-pack --out FILE` (the pack's scenes in the wire's coding, and the fixtures'
+kinds in `FILE.kinds`), which
 `scene.sh` runs first.
 
 Measured (2026-12-26, a quiet six-core machine, software GPU, 1920x1080): the rite's film
@@ -1354,10 +1355,10 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_creature` | `creature`, `encounter` (`name#2` is another post of trial `name`), `angle` | zone, `gm-ai`, bots (`Bsp::creature_posts()`) | posts |
 | `gm_stall_grid` | `cols`, `rows`, `pitch`, `tile`, `angle`, `base_x`, `base_y` | zone, bots (`Bsp::stall_grids()`) | the market: `origin` is the centre of the first tile, at most 512 tiles a map |
 | `gm_forge`, `gm_shrine`, `gm_campfire` | `gm_forge`: `angle` | zone and client (`Bsp::forge_posts()`, `Bsp::points()`) | the smithy; `E` cleanses; rest |
-| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room, and **its box is a wall to who may not enter yet** (START.md 5, "In order"): it reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
+| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room: its creatures keep to it, a `gm_fixture` names it as the room its party stands in, and on a map WITHOUT fixtures its box is a wall to who may not enter yet (START.md 5, "In order"; no map of the game is such a one since the dungeon has doors). It reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
 | `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go; the area a stage's goal stands in is its room when no area bears the stage's key (the altar's) |
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
-| `gm_fixture` (2026-12-25) | `key` (its name, unique in the map), `kind` (a row of the content's fixtures), `angle`, `scale` (1), `room` (the `gm_area` its party stands in), `marks` (a named set of a scene's marks, for a place with little room); a chest: `encounter` (the fight that guards it), `opens` (the `key` of the door its key is for) | `Bsp::fixtures()`: nobody yet (the zone, the client, the bots and the scenes with the packages that follow; START.md 5, "Doors") | a door or a chest: a thing with a state and parts that move. A door's origin is the middle of its sill on the plane it shuts, `angle` the way on (its party stands behind it); a chest's the middle of its footprint, `angle` its front. A fixture's place among the map's `gm_fixture`s is its number everywhere. **No brush stands for one**: what of it is solid, and when, is its kind's. The dungeon's generator derives every one from its rooms and stairs (`DOORS`, `CHESTS` in `dungeon.rs`): four doors, each in the mouth of the stair that leaves a room, and four chests, each by the door its key is for |
+| `gm_fixture` (2026-12-25) | `key` (its name, unique in the map), `kind` (a row of the content's fixtures), `angle`, `scale` (1), `room` (the `gm_area` its party stands in), `marks` (a named set of a scene's marks, for a place with little room); a chest: `encounter` (the fight that guards it), `opens` (the `key` of the door its key is for) | `Bsp::fixtures()`, `gm_bsp::fixtures::placed`: the zone (`zone/fixtures.rs`), the client's prediction and the bots (`gm_net::client::ClientState::set_fixtures`), the offline harness of `gm-ai`, the scenes (START.md 5, "Doors") | a door or a chest: a thing with a state and parts that move. A door's origin is the middle of its sill on the plane it shuts, `angle` the way on (its party stands behind it); a chest's the middle of its footprint, `angle` its front. A fixture's place among the map's `gm_fixture`s is its number everywhere. **No brush stands for one**: what of it is solid, and when, is its kind's. The dungeon's generator derives every one from its rooms and stairs (`DOORS`, `CHESTS` in `dungeon.rs`): four doors, each in the mouth of the stair that leaves a room, and four chests, each by the door its key is for |
 | `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::doors()`) | a door: the prompt at it, and `E` goes through (CLIENT.md 4.7). A `gm_goal` `to:<zone>` is one too where no `gm_travel` leads to that zone |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
 | `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |

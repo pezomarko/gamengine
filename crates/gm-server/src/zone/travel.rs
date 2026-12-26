@@ -11,6 +11,11 @@ impl Run {
             }
             return;
         };
+        // A chest that still holds his share gives it first, and the hub's answer is waited
+        // for (START.md 5, "Doors"): the travel is asked again when it has come.
+        if self.travel_waits(id, &to_zone) {
+            return;
+        }
         let Some(slot) = self.hub_slots.get(&id) else {
             return;
         };
@@ -54,7 +59,7 @@ impl Run {
                     web: ticket.web,
                 });
                 self.zone.set_ghost(id, true);
-                self.director.human_left(&mut self.zone, id);
+                self.human_gone(id, None);
                 if let Some(slot) = self.hub_slots.get_mut(&id) {
                     slot.ghost_since = Some(Instant::now());
                 }

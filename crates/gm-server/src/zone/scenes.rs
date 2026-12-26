@@ -717,10 +717,19 @@ impl Run {
     }
 
     /// A scene's `state` beat: the anchor fixture goes to that state of its kind, its
-    /// parts moving there over so many ticks. The dungeon's fixtures take this over
-    /// (START.md 5, "Doors": `fixtures.set`); until they are on main it is kept.
+    /// parts moving there over so many ticks (START.md 5, "Doors": `Run::fixture_set`, which
+    /// tells everybody; a door is a wall until that motion is over). What was asked is kept
+    /// as well, for the scenes' own tests.
     fn fixture_state(&mut self, index: u8, state: &str, over: u32, ease: Ease) {
         info!(fixture = index, state, over, "a scene moves a fixture");
+        let fixture = index as usize;
+        if let Some(to) = self.fixed.all.is(fixture).and_then(|is| is.state(state)) {
+            let motion = gm_core::fixture::Motion {
+                ticks: over.min(u16::MAX as u32) as u16,
+                ease,
+            };
+            self.fixture_set(fixture, to, motion);
+        }
         self.scenes
             .states
             .push((index, state.to_string(), over, ease));

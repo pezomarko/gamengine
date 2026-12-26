@@ -26,7 +26,9 @@ impl Run {
             Some(p) => {
                 let venom = p.mover.statuses.has(Status::Venom);
                 let took = p.mover.statuses.cleanse();
-                let owed = venom && self.director.washed(&mut self.zone, id);
+                // (One who came back in a new body owes the wash of the one he left in.)
+                let owes = venom || self.came_back_owing(id);
+                let owed = owes && self.director.washed(&mut self.zone, id);
                 w(match (owed, took) {
                     (true, _) => W::SaidShrineOwedText,
                     (_, true) => W::SaidShrineDoneText,

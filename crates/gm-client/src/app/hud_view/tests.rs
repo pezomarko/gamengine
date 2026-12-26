@@ -121,6 +121,7 @@ fn fight() -> HudFacts {
             count: Some((3, 7)),
             task: "Kill the Shield-bearer at the Gate.".to_string(),
             notes: Vec::new(),
+            keys: Vec::new(),
             share: Some(ShareFacts {
                 line: gm_words::part::it_counts([700, 300, 0, 0]),
                 bar: Some(("Your part 31%".into(), 0.31, Some(0.1))),
@@ -164,6 +165,7 @@ fn arrival() -> HudFacts {
         count: Some((2, 7)),
         task: "Strike the Sparring Master. He teaches you three things.".to_string(),
         notes: Vec::new(),
+        keys: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
         place: Some(("Sparring Master".to_string(), Some(1024.0))),
@@ -177,15 +179,26 @@ fn arrival() -> HudFacts {
     facts
 }
 
-/// Somebody who ran through the emptied Hall to the door it opens (START.md 5, "In
-/// order"): the tracker says what shuts it and when the Hall's enemies are back.
+/// Somebody in a second raid with the Warden down (START.md 5, "Doors"): the longest line a
+/// shut door has, two keys that are the raid's, one of them just landed, and the clock.
 fn held() -> HudFacts {
-    use gm_words::order;
+    use gm_words::fixture;
     let mut facts = arrival();
     let tracker = facts.tracker.as_mut().expect("a tracker");
     tracker.title = "The Hall".to_string();
-    tracker.task = "Kill the cutthroats in the Hall.".to_string();
-    tracker.notes = vec![order::back_in(4_000), order::shut("antechamber", "hall")];
+    tracker.task = fixture::way_locked("door_antechamber", "chest_antechamber");
+    let clock = Instant::now() + std::time::Duration::from_secs(161);
+    tracker.notes = vec![super::doors::closes_in(clock)];
+    let key = |door: &str, icon: &str, fresh| KeyFacts {
+        icon: icon.to_string(),
+        name: fixture::key(door).to_string(),
+        fresh,
+        there: 1.0,
+    };
+    tracker.keys = vec![
+        key("door_antechamber", "fixture/key_brass", 0.0),
+        key("door_warden", "fixture/key_skull", 0.2),
+    ];
     facts
 }
 

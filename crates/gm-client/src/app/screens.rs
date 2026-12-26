@@ -91,20 +91,25 @@ impl App {
             action: keys::Action::Sit,
             name: String::new(),
             does: w(W::UseCampfire).to_string(),
+            why_not: None,
         })
     }
 
     /// What `E` would do where the body stands, as the prompt lane says it (CLIENT.md
-    /// 4.7): the shrine (SKILLS.md 5), the forge, the smith, then a stall (ITEMS.md 6.6).
+    /// 4.7): the shrine (SKILLS.md 5), a chest or a door (START.md 5, "Doors"), the forge, the smith, then a stall (ITEMS.md 6.6).
     pub(super) fn use_prompt(&self) -> Option<Prompt> {
         let at = |name: &str, does: String| Prompt {
             action: keys::Action::Use,
             name: name.to_string(),
             does,
+            why_not: None,
         };
         if self.in_reach(self.shrines.iter().copied()) {
             let name = crate::words::place("shrine").0;
             return Some(at(name, w(W::UseShrine).to_string()));
+        }
+        if let Some((_, prompt)) = self.fixture_prompt() {
+            return Some(prompt);
         }
         self.session.hub.as_ref()?;
         if let Some(does) = self.altar_does() {
@@ -156,6 +161,7 @@ impl App {
             action: keys::Action::Use,
             name: String::new(),
             does: w(does).to_string(),
+            why_not: None,
         }
     }
 
@@ -185,13 +191,15 @@ impl App {
             .is_some_and(|menu| menu.travel.refused(reason))
     }
 
-    /// `E`: the shrine, the forge, the smith or the stall the body stands at.
+    /// `E`: the shrine, the chest or the door, the forge, the smith or the stall the body stands at.
     pub(super) fn open_use(&mut self) {
         if self.in_reach(self.shrines.iter().copied()) {
             if let Some(o) = &mut self.online {
                 o.net.send_control(FromClient::Shrine);
             }
             self.screens.lessons.washed();
+        } else if let Some((fixture, _)) = self.fixture_prompt() {
+            self.use_fixture(fixture);
         } else if self.altar_does().is_some() {
             self.ask_altar();
         } else if self.rack_in_reach() && self.owner().is_some() {
@@ -997,6 +1005,8 @@ impl App {
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Hold(held, down) => self.script_hold(held, down),
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Fixture(key, state) => self.script_fixture(&key, &state),
                 // The frame being made now is the one kept (`App::present`).
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Shot(name) => {

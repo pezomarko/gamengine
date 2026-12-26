@@ -612,6 +612,7 @@ impl Ledger {
             afflicted: me.afflicted,
             washed: me.washed,
             venom: false,
+            beside: false,
         })
     }
 }

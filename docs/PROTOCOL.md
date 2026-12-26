@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v52 (where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v53 (the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -455,7 +455,21 @@ companions do not collide, either way** (`Player::commander` in the zone); every
 collides with both, and so do two companions of one squad. A client knows its own by `Squad`
 (section 8), which it is told already, and leaves them out of the boxes it predicts against
 (`ClientState::set_squad`): no wire change. A client of before that date is corrected as it walks
-into one. Hitboxes for damage are the archetype capsules
+into one.
+
+**A shut door is a wall to the prediction at the ticks it is one to the zone** (2026-12-26;
+START.md 5, "Doors"; `ClientState::fixtures`). A `Fixture` is told as its motion begins and says
+when it is over (`since + over`), so the client knows the tick a door goes before it goes. It
+takes the own frame `k` to run at the zone's tick `newest + (k - last_input_tick)` of the newest
+snapshot, a frame a tick, and asks for each frame, the replayed ones too, what is solid at that
+tick (`Fixtures::solids_at`). Held by a test with a zone 0, 5 and 12 ticks away each way: a body
+that runs into a shut door and on through it is corrected 0 times, and passes in the same frame
+on both sides. On a stage with 80 ms each way: 0 corrections against the shut door; walking
+through as it opens 0 or 1 explained one in three runs, as through a door already open. A change
+of state with no motion is known half a round trip late (one correction of three frames): the
+zone opens nothing so.
+
+Hitboxes for damage are the archetype capsules
 (VOCABULARY.md 3). Projectiles are swept as spheres against the world (point hull) and against
 capsules.
 
@@ -1769,3 +1783,39 @@ for what the dungeon's packages fill: the core carries the dungeon's messages as
   name as the zone's words table has it, or "You are bound". No message is new.
 - *Rejected:* a flag on `Bound` that says "a scene follows" (the order says it, and a `Scene`
   that is lost on the way costs a banner told a moment early, nothing else).
+
+## 59. Changes in v53 (the dungeon's doors and chests, 2026-12-26)
+
+`PROTOCOL_VERSION` 53 (START.md 5, "Doors"). Section 57's five messages were carried inert
+since v51; this is what the dungeon's side fills them with. The number moves for what is new
+on the wire: the content pack has the fixtures' kinds and the raids' numbers
+(`ContentPack::{fixtures, raids}`) and a trial has `beside`, so a client of v52 would misread
+the `Content`; and a game master has `GmOp::Fixture`.
+
+- **`FromZone::Fixtures(Vec<FixtureNow>)`**: every `gm_fixture` of the map as it is now, in the
+  map's order (a fixture's place there is its number everywhere): to an arrival, right after its
+  session exists and before it steps, and to everybody when a dungeon is made new. A map without
+  fixtures sends none.
+- **`FromZone::Fixture { index, now }`**: one changed. `FixtureNow { state, since, over, ease }`:
+  the state by its number among its kind's (`gm_core::fixture::FixtureIs::states`: a door `shut`,
+  `open`; a chest `guarded`, `ready`, `open`), the zone's tick it was set at, the ticks its parts
+  take to get there, and how (`gm_core::scene::Ease` as a number). **A door is a wall while
+  `tick < since + over`** and none from then on, in the zone's world and in every client's: both
+  build the same boxes from the same four numbers (`gm_core::fixture::Fixtures`), so the
+  prediction walks into a shut door and through an open one with no correction (measured by the
+  client's builder with a zone up to 190 ms away; one correction where `over` is 0, so a press
+  always carries its kind's own motion).
+- **`FromClient::Use { fixture }`**: `E` at one. The zone answers a refusal with a line
+  (`gm_words::fixture`), as an altar does; a press that is taken is answered by the `Fixture`
+  everybody gets. Limited as the other presses are (`net.rs`).
+- **`GmOp::Fixture { fixture, state }`** (appended): a game master puts a fixture in a state at
+  once, whatever its rules.
+- **`Content`**: the pack has `fixtures: Vec<FixtureKind>` (a kind's parts, their places and axes,
+  how far each has moved in each state, the boxes that are solid, the scene a press starts, its
+  key's model and colour, the points a scene aims at) and `raids: Vec<RaidDef>`, after `scenes`; a `TrialDef` has `beside`.
+- **`FromZone::Returning`** is never sent on a map with fixtures (nothing returns in a raid); the
+  variant stands until a number moves for another reason. `TrialResult::back` is `None` there.
+- **`FromZone::Closing`** is not sent yet (the raid's clock is the next package's).
+- The raid's key has no message: it is "the chest whose key is for a door is open, and the door
+  is shut" (`Fixtures::key_held`), which every client reads from the states.
+

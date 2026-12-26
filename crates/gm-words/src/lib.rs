@@ -17,6 +17,7 @@
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
+pub mod fixture;
 pub mod lint;
 pub mod lists;
 pub mod num;

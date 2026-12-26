@@ -4019,7 +4019,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 1100.0,
             boss: true,
             scale: 1.3,
-            respawn_s: 120,
+            respawn_s: 0,
             loot: Some(Loot {
                 components: 3,
                 standard: vec![
@@ -4152,7 +4152,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 700.0,
             boss: false,
             scale: 1.0,
-            respawn_s: 600,
+            respawn_s: 0,
             loot: None,
             still: false,
             npc: false,
@@ -4181,7 +4181,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 400.0,
             boss: false,
             scale: 1.0,
-            respawn_s: 600,
+            respawn_s: 0,
             loot: None,
             still: false,
             npc: false,
@@ -4210,7 +4210,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 640.0,
             boss: false,
             scale: 1.0,
-            respawn_s: 600,
+            respawn_s: 0,
             loot: None,
             still: false,
             npc: false,
@@ -4239,6 +4239,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         hold_s: 0,
         squad_harm: 1000,
         acts: Default::default(),
+        beside: Default::default(),
     };
     let acts = |struck, guarded, mended| crate::trial::Acts {
         struck,
@@ -4268,6 +4269,11 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "yard" | "gate" => acts(8, 5, 2),
             "hall" => acts(2, 5, 2),
             _ => acts(6, 6, 2),
+        },
+        // Beside one of the party who has the stage: one act that told (not the Warden's).
+        beside: match key {
+            "gate" | "hall" | "antechamber" => acts(1, 1, 1),
+            _ => Default::default(),
         },
         // The Antechamber's lesson is the shrine; the sparring master rests, beaten.
         wash: key == "antechamber",

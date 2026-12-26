@@ -10,6 +10,7 @@ use gm_ai::{AreaSight, Body, Manner, Mate, NavGrid, Raider, Request, Role, Sense
 use gm_bsp::Bsp;
 use gm_core::build::ContentPack;
 use gm_core::collide::Aabb;
+use gm_core::fixture::{FixtureKind, FixtureWorld, Fixtures};
 use gm_core::sim::Input;
 use gm_core::vocab::{ArchetypeFrame, EntityId, Verb};
 use gm_net::client::{ClientState, RenderEntity};
@@ -28,12 +29,27 @@ pub struct Order {
     needs: Option<String>,
 }
 
+/// A fixture's state as the zone said it.
+pub(crate) fn now(wire: &control::FixtureNow) -> gm_core::fixture::Now {
+    gm_core::fixture::Now {
+        state: wire.state,
+        since: wire.since,
+        over: wire.over,
+        ease: wire.ease,
+    }
+}
+
 impl Order {
     pub fn needs(&self) -> Option<&str> {
         self.needs.as_deref()
     }
 
     pub fn of(world: &Bsp, map: &str, pack: &ContentPack, journey: &Journey) -> Order {
+        // A map with doors shuts no room to one body (START.md 5, "Doors"): its doors are
+        // everybody's, nothing comes back, and a missed stage is made up in another raid.
+        if !world.fixtures().is_empty() {
+            return Order::default();
+        }
         let rooms = world.rooms(pack, map);
         let shut = gm_bsp::shut_rooms(&rooms, pack, &journey.passed, journey.bound);
         let shut: Vec<&gm_bsp::Room> = shut.iter().map(|(i, _)| &rooms[*i]).collect();
@@ -102,8 +118,11 @@ pub(crate) fn frame_of(index: u8) -> ArchetypeFrame {
     }
 }
 
-/// The nav grid flooded from the map's spawns and creature posts, as the zone does.
-pub fn flood(world: &Bsp) -> NavGrid {
+/// The nav grid flooded from the map's spawns and creature posts, as the zone does: over the
+/// map and what is solid of its fixtures whatever their state (a chest, the posts of a wide
+/// door; `kinds`: the pack's). A door is not in it: a way through a shut one ends at its
+/// wall, and none is planned round it.
+pub fn flood(world: &Bsp, kinds: &[FixtureKind]) -> NavGrid {
     let seeds: Vec<Vec3> = world
         .entities
         .iter()
@@ -111,12 +130,18 @@ pub fn flood(world: &Bsp) -> NavGrid {
         .filter_map(|e| e.origin())
         .chain(world.creature_posts().into_iter().map(|p| p.origin))
         .collect();
-    NavGrid::build(world, &seeds)
+    let placed = gm_bsp::fixtures::placed(&world.fixtures(), kinds);
+    let open = Fixtures::new(placed, kinds).solids_ways();
+    let ways = FixtureWorld {
+        base: world,
+        solids: &open,
+    };
+    NavGrid::build(&ways, &seeds)
 }
 
 impl Raid {
-    pub fn new(world: &Bsp, seed: u64) -> Raid {
-        Raid::of(world, seed, None)
+    pub fn new(world: &Bsp, kinds: &[FixtureKind], seed: u64) -> Raid {
+        Raid::of(world, kinds, seed, None)
     }
 
     /// The posts of one encounter alone (`only`: its name before any `#`, as a trial names
@@ -146,12 +171,12 @@ impl Raid {
 
     /// A raid on the posts of one encounter alone: the Yard's masters, say, among a town's
     /// dummies and people.
-    pub fn of(world: &Bsp, seed: u64, only: Option<&str>) -> Raid {
+    pub fn of(world: &Bsp, kinds: &[FixtureKind], seed: u64, only: Option<&str>) -> Raid {
         let (posts, only) = Raid::posts_of(world, only);
         Raid {
             order: Order::default(),
             stays: None,
-            nav: flood(world),
+            nav: flood(world, kinds),
             raider: None,
             posts,
             shrines: world.points("gm_shrine"),
@@ -357,6 +382,14 @@ impl Raid {
                 SpawnInfo::Projectile { .. } => {}
             }
         }
+        // Its mind walks against what its body walks against: the map and what is solid of
+        // its doors and chests now, as the zone told it (a straight line of the bare map
+        // runs through a chest, and through the post of a wide door).
+        let shut = client.fixtures().solids_at(client.zone_tick());
+        let walled = FixtureWorld {
+            base: world,
+            solids: &shut,
+        };
         let senses = Senses {
             tick: client.tick.wrapping_add(1),
             hz: client.rate.hz(),
@@ -368,7 +401,7 @@ impl Raid {
             party: me,
             bodies: &self.bodies,
             areas: &self.areas,
-            world,
+            world: &walled,
             nav: &self.nav,
             pack,
         };
@@ -400,6 +433,8 @@ impl Raid {
                 },
             })
             .collect();
+        // A room's chest when it is ready, then the door the raid holds the key of.
+        raider.errand = gm_ai::raider::errand(client.fixtures(), client.zone_tick());
         let (input, request) = raider.think(&senses, &mates);
         if client.tick.is_multiple_of(client.rate.hz()) {
             tracing::debug!(
@@ -427,6 +462,9 @@ impl Raid {
                 },
             },
             Request::Wash => FromClient::Shrine,
+            Request::Use(fixture) => FromClient::Use {
+                fixture: fixture as u8,
+            },
         });
         (input, control)
     }

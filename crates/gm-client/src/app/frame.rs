@@ -556,7 +556,7 @@ impl App {
 
     /// The third person's eye for this frame (MODES.md 14).
     pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
-        let shot = self.view.rig.frame(solid!(self), seat, frame_dt);
+        let shot = self.view.rig.frame(&solid!(self), seat, frame_dt);
         self.view.own_drawn = shot.body;
         self.view.pitch = shot.pitch;
         shot.eye
@@ -811,7 +811,7 @@ impl App {
         // The bodies' shadows on the ground, under everything else the effects draw
         // (LOOK.md 14).
         let mut shadows = crate::fx::FxMesh::default();
-        crate::fx::blobs(solid!(self), &a.avatars.shadows, camera, &mut shadows);
+        crate::fx::blobs(&solid!(self), &a.avatars.shadows, camera, &mut shadows);
         a.renderer.fx.verts.splice(0..0, shadows.verts);
         // The offline crowd's fight over them, and what the frame's effects come to
         // (LOOK.md 13.6).
@@ -900,30 +900,37 @@ impl App {
         // (Under the journey's map, a card across the frame, its plates and the names over
         // the bodies would only stick out at the edges.)
         let mapped = self.screens.journey.is_some();
+        if let Some(o) = &mut self.online {
+            o.hud_keys();
+        }
         let facts = match &self.online {
-            Some(o) if !mapped => HudFacts::read(
-                o,
-                &FrameSeen {
-                    manifest: self.content.manifest.as_ref(),
-                    marks: &self.hud_kept.marks,
-                    squad: &self.scene.squad_view,
-                    party: &self.scene.party_view,
-                    target: self.scene.target_view,
-                    own_name: &self.opts.character,
-                    scoped: self.input.scoped,
-                    falls_short: self.scene.falls_short,
-                    fingers,
-                    hovered,
-                    waits: self.rpg.cast,
-                    pointer: cursor,
-                },
-            ),
+            // (Nothing before the zone has said where the body is: for half a second after a
+            // travel the plates said 0 health, and a way from nowhere.)
+            Some(o) if !mapped && o.client.as_ref().is_some_and(ClientState::synced) => {
+                HudFacts::read(
+                    o,
+                    &FrameSeen {
+                        manifest: self.content.manifest.as_ref(),
+                        marks: &self.hud_kept.marks,
+                        squad: &self.scene.squad_view,
+                        party: &self.scene.party_view,
+                        target: self.scene.target_view,
+                        own_name: &self.opts.character,
+                        scoped: self.input.scoped,
+                        falls_short: self.scene.falls_short,
+                        fingers,
+                        hovered,
+                        waits: self.rpg.cast,
+                        pointer: cursor,
+                    },
+                )
+            }
             _ => HudFacts::default(),
         };
         // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
         let mut tags = std::mem::take(&mut self.scene.tags);
         let bodies = mark_tags(
-            &self.bsp,
+            &solid!(self),
             &self.hud_kept.marks,
             self.online.as_ref(),
             camera,

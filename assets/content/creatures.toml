@@ -49,7 +49,7 @@ actives = ["quake", "stomp"]
 sight = 900
 leash = 1100
 boss = true
-respawn_s = 120
+respawn_s = 0
 [creature.loot]
 components = 3
 standard = ["core/iron", "frame/ash", "catalyst/basalt"]
@@ -150,7 +150,7 @@ guard = "shield_wall"
 actives = ["tremor"]
 sight = 400
 leash = 700
-respawn_s = 600
+respawn_s = 0
 
 [[creature]]
 key = "cutthroat"
@@ -165,7 +165,7 @@ secondary = "throwing_knife"
 actives = ["dash"]
 sight = 520
 leash = 400
-respawn_s = 600
+respawn_s = 0
 
 [[creature]]
 key = "venomer"
@@ -180,4 +180,4 @@ secondary = "kick"
 actives = ["hurled_stone"]
 sight = 420
 leash = 640
-respawn_s = 600
+respawn_s = 0

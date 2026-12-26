@@ -214,6 +214,15 @@ pub enum ClientEvent {
     Shrine {
         id: EntityId,
     },
+    /// `E` at a fixture (START.md 5, "Doors"): a door or a chest, by its number.
+    Use {
+        id: EntityId,
+        fixture: u8,
+    },
+    /// The hub answered the report of a kill's drop, or will not (`reference`: the kill's).
+    KillAnswered {
+        reference: i64,
+    },
     /// The practice ground (START.md 3.3): the locks lifted, a rack's weapon, its form.
     Practice {
         id: EntityId,
@@ -911,6 +920,7 @@ impl Client {
             | FromClient::SmithBuy { .. }
             | FromClient::Infuse { .. }
             | FromClient::Shrine
+            | FromClient::Use { .. }
             | FromClient::Practice(_)
             | FromClient::Altar
             | FromClient::Bind { .. }
@@ -1034,6 +1044,7 @@ fn asked(id: EntityId, msg: FromClient) -> ClientEvent {
         },
         FromClient::Infuse { fee } => ClientEvent::Infuse { id, fee },
         FromClient::Shrine => ClientEvent::Shrine { id },
+        FromClient::Use { fixture } => ClientEvent::Use { id, fixture },
         FromClient::Practice(ask) => ClientEvent::Practice { id, ask },
         FromClient::Altar => ClientEvent::Altar { id },
         FromClient::Bind { item } => ClientEvent::Bind { id, item },

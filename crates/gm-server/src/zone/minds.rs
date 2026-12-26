@@ -8,8 +8,11 @@ impl Run {
     /// The director's own step after the simulation's, and what it did.
     pub(super) fn direct(&mut self, events: &[ZoneEvent]) {
         let t_minds = Instant::now();
-        self.director
-            .post_step(&mut self.zone, self.world.collision(), events);
+        self.director.post_step(
+            &mut self.zone,
+            &fixtures::walled(&self.world, &self.fixed),
+            events,
+        );
         self.phases.minds += t_minds.elapsed();
         for ev in std::mem::take(&mut self.director.events) {
             match ev {
@@ -245,6 +248,9 @@ impl Run {
             }
         };
         info!(encounter = %name, ?state, "encounter");
+        if matches!(state, EncounterState::Cleared { .. }) {
+            self.chest_ready(&name);
+        }
         // Its fight is over: so are the marks of who practised in it (the trials of a
         // clearing were judged before this, `directed_trial`).
         if state != EncounterState::Engaged {
@@ -305,6 +311,14 @@ impl Run {
         if state == EncounterState::Engaged && self.director.bare(&self.zone, &name) {
             zone_line(s, self.order.bare_words(base));
         }
+        // A fight whose stage is not his yet (START.md 5, "Doors": he walked through a door
+        // somebody opened, and an earlier room is still before him): it will not count for
+        // him and pays him nothing, and he is told so as it begins, not on its card.
+        if state == EncounterState::Engaged
+            && let Some(first) = self.out_of_his_turn(human, base)
+        {
+            zone_line(s, gm_words::fixture::not_yours(&first));
+        }
         // A fight that has role trials: they are for one player and a squad, and a
         // party of people is told so when it begins, not after the kill. (The ladder's
         // steps have no such condition and pass everyone who did its part: START.md 5.)
@@ -324,6 +338,21 @@ impl Run {
         }
     }
 
+    /// The stage that comes first for a human, by its key, when the fight of `encounter` is
+    /// a later stage's than his journey has reached (the books would refuse its pass).
+    fn out_of_his_turn(&self, human: EntityId, encounter: &str) -> Option<String> {
+        let journey = &self.hub_slots.get(&human)?.journey;
+        if journey.bound {
+            return None;
+        }
+        let pack = &self.zone.content;
+        let fight =
+            |t: &&gm_core::trial::TrialDef| t.map == self.world.name && t.encounter == encounter;
+        let at = (pack.stages.iter())
+            .position(|s| pack.trials.iter().filter(fight).any(|t| t.key == s.trial))?;
+        Some(pack.shut_by(at, &journey.passed)?.key.clone())
+    }
+
     /// `DirectorEvent::Loot`.
     pub(super) fn directed_loot(
         &mut self,
@@ -333,6 +362,12 @@ impl Run {
     ) {
         // The kill's reference: unique across restarts of this zone process.
         let reference = ((self.started_unix & 0xffff_ffff) << 24) as i64 | kill as i64;
+        // A chest its creatures guarded holds the drop until it is opened (START.md 5,
+        // "Doors"): the same grants, by character, told and reported then.
+        let grants = match self.hold_loot(&encounter, reference, grants) {
+            Ok(()) => return,
+            Err(grants) => grants,
+        };
         let mut items: Vec<(CharacterId, String)> = Vec::new();
         let mut coins: Vec<(CharacterId, i64)> = Vec::new();
         for g in &grants {
@@ -354,17 +389,7 @@ impl Run {
         }
         // One report per kill, repeated until the hub answers; the hub pays a
         // reference once (ECONOMY.md 9).
-        if let Some(link) = self.cfg.hub.clone()
-            && (!items.is_empty() || !coins.is_empty())
-        {
-            tokio::spawn(async move {
-                match link.grant_kill(reference, items, coins).await {
-                    Ok(true) => {}
-                    Ok(false) => info!(reference, "the kill was already paid"),
-                    Err(e) => warn!(reference, "the drop of a kill is lost: {e}"),
-                }
-            });
-        }
+        self.report_kill(reference, items, coins);
     }
 
     /// `DirectorEvent::Trial`: a trial judged its candidate. The client is told the
