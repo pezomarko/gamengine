@@ -1163,16 +1163,16 @@ boxes = [
 ]
 
 [pine_c_crown]
-source = ["sn:Pine_4"]
+source = ["fp:T_Trim_Cloth_BaseColor"]
 licence = "CC0-1.0"
-place = "the far crown of pine_c: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
-triangles = 72
+place = "the far crown of pine_c: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); in its tree's own space, stored at half like its tree; made, not hulled: three stacked cones fitted to the needles (CONTENT.md 14.6e); opaque, one-sided, no collider (its tree's row has them)"
+triangles = 56
 texture = 64
-bytes = 3683
-etc_bytes = 3655
+bytes = 2583
+etc_bytes = 2402
 cutout = false
-mins = [-55, -56, 0]
-maxs = [43, 59, 226]
+mins = [-64, -60, 0]
+maxs = [42, 53, 231]
 blocks = false
 boxes = []
 
@@ -1204,5 +1204,457 @@ etc_bytes = 0
 cutout = true
 mins = [-43, -46, 0]
 maxs = [43, 46, 27]
+blocks = false
+boxes = []
+
+[pine_a_crown]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the far crown of pine_a: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); in its tree's own space (stored at its size, as pine_a is); made, not hulled: three stacked cones fitted to the needles (CONTENT.md 14.6e); opaque, one-sided, no collider (its tree's row has them)"
+triangles = 56
+texture = 64
+bytes = 2310
+etc_bytes = 2287
+cutout = false
+mins = [-92, -70, 0]
+maxs = [45, 71, 253]
+blocks = false
+boxes = []
+
+[pine_b_crown]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the far crown of pine_b: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); in its tree's own space (stored at its size, as pine_b is); made, not hulled: three stacked cones fitted to the needles (CONTENT.md 14.6e); opaque, one-sided, no collider (its tree's row has them)"
+triangles = 56
+texture = 64
+bytes = 2460
+etc_bytes = 2309
+cutout = false
+mins = [-78, -72, 0]
+maxs = [51, 67, 236]
+blocks = false
+boxes = []
+
+[shrine]
+source = ["fp:Candle_1", "fp:Pot_1", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor"]
+licence = "CC0-1.0"
+place = "the valley's four wayside shrines (W10 5.10: R5, R7, R8, R11), in place of the pillar and roof solids and of `shrine_bowl`: the niche faces +X, to the way; the light's thing is its candle: a `gm_flame` of 0.5 at the wick, 8 units out, 4 right (-Y), 46 up, turned with the yaw; the `gm_shrine` 1.4 m before it"
+triangles = 1464
+texture = 256
+bytes = 58162
+etc_bytes = 57121
+cutout = false
+mins = [-24, -25, 0]
+maxs = [24, 25, 97]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-13, -13, 0], maxs = [13, 13, 74] },
+  { solid = "shadow_only", mins = [-23, -24, 74], maxs = [23, 24, 91] },
+]
+
+[log_seat]
+source = ["mv:T_WoodTrim_BaseColor", "sn:Bark_NormalTree", "sn:Pebble_Round_2", "sn:Pebble_Square_2"]
+licence = "CC0-1.0"
+place = "a campfire's seat (W10 5.10: two at each fire, 2.5 m off, in the benches' place): a log 1.8 m long along the model's Y on two stones, its top 15 units (a seat's height, walked over: no collider)"
+triangles = 274
+texture = 128
+bytes = 15688
+etc_bytes = 15535
+cutout = false
+mins = [-7, -29, 0]
+maxs = [7, 29, 15]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-6, -28, 0], maxs = [6, 28, 14] },
+]
+
+[camp_tripod]
+source = ["fp:Cauldron", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "over a camp's fire (the camps of Orchard Wood and Ridge Wood): stands at the `campfire_logs`' origin, the pot's bottom 24 units over the ground, in its flame; three poles 1 m out, no collider (the fire's row has one)"
+triangles = 1477
+texture = 128
+bytes = 34435
+etc_bytes = 34086
+cutout = false
+mins = [-33, -29, 0]
+maxs = [17, 29, 63]
+blocks = false
+boxes = []
+
+[mill_wheel]
+source = ["fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the mill's wheel (W10 5.4), in place of the wheel's plain volume: 5 m across, 1.2 m wide, its plane the model's XZ (along the race), its axle along Y (0.3 m of it into the house's wall); the origin under the rim's lowest point, 0.3 m over the tail race's bed; still (W6 E20)"
+triangles = 824
+texture = 256
+bytes = 50266
+etc_bytes = 47063
+cutout = false
+mins = [-82, -31, 0]
+maxs = [82, 31, 164]
+blocks = true
+boxes = [
+  { solid = "clip", mins = [-80, -19, 0], maxs = [80, 19, 160] },
+]
+
+[sluice]
+source = ["fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the head race's sluice at the mill's weir (W10 2.5, [mill] race: where the race leaves the pond): the opening across the model's Y, 1.4 m, its foot on the race's bed; the gate raised a hand"
+triangles = 176
+texture = 128
+bytes = 11835
+etc_bytes = 10986
+cutout = false
+mins = [-6, -36, 0]
+maxs = [6, 36, 91]
+blocks = true
+boxes = [
+  { solid = "clip", mins = [-5, -35, 0], maxs = [5, 35, 75] },
+]
+
+[haystack]
+source = ["fp:T_Trim_Props_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "the farms' haystacks (W10 5.5), in place of the box and pyramid solids, and strewn on fields by the land's rule (dressing): 3.8 m across, 4 m to the pole's top; any yaw"
+triangles = 114
+texture = 128
+bytes = 11436
+etc_bytes = 11219
+cutout = false
+mins = [-63, -59, 0]
+maxs = [61, 59, 130]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-52, -52, 0], maxs = [52, 52, 96] },
+  { solid = "shadow_only", mins = [-26, -26, 96], maxs = [26, 26, 116] },
+]
+
+[trough]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a farmyard's water trough, 2 m long along the model's Y; its top 18 units (walked over: no collider)"
+triangles = 84
+texture = 128
+bytes = 8549
+etc_bytes = 7987
+cutout = false
+mins = [-12, -32, 0]
+maxs = [12, 32, 18]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-11, -31, 0], maxs = [11, 31, 17] },
+]
+
+[beehives]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a farm's bees: three skeps on a plank, 1.9 m along the model's Y, the entrances to +X; detail: never on a phone, never solid"
+tier = "detail"
+triangles = 282
+texture = 128
+bytes = 16543
+etc_bytes = 16660
+cutout = false
+mins = [-9, -31, 0]
+maxs = [9, 31, 30]
+blocks = false
+boxes = []
+
+[vine_row]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "four metres of a vineyard's row on the terraces (strewn by the land's rule along a terrace, rows 2.5 m apart): the row along the model's Y, stakes at -62, 0 and 62; opaque and one-sided in flat colours on a 64 atlas, as the blocked-out trees; stops nobody (a terrace stays passable)"
+triangles = 200
+texture = 64
+bytes = 6361
+etc_bytes = 6238
+cutout = false
+mins = [-12, -64, 0]
+maxs = [13, 64, 56]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-10, -62, 16], maxs = [10, 62, 54] },
+]
+
+[gate_leaf]
+source = ["fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a gate's leaf, 2 m wide along the model's Y and 4.5 m high, its iron bands on +X: the monastery's gate (W10 5.9: one a leaf, open against the towers' inner faces), two side by side a leaf of a watch post's gate (at 0.89: 4 m high); in place of the leaves' solids"
+triangles = 144
+texture = 256
+bytes = 28052
+etc_bytes = 23628
+cutout = false
+mins = [-4, -32, 0]
+maxs = [3, 32, 144]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-3, -32, 0], maxs = [3, 32, 144] },
+]
+
+[well_ring]
+source = ["fp:T_Trim_Cloth_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a well's kerb (the Green's, the court's, W10 5.3 and 5.9), in place of the eight-sided kerb solid: 1.75 m across, 0.9 m high, between the posts of `well_roof` at the same origin and yaw (outer radius 28 at the flats)"
+triangles = 220
+texture = 128
+bytes = 12566
+etc_bytes = 12543
+cutout = false
+mins = [-31, -31, 0]
+maxs = [31, 31, 29]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-27, -27, 0], maxs = [27, 27, 29] },
+]
+
+[crane]
+source = ["fp:T_Trim_Furniture_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Old Quarry's crane on its north rim (W10 5.6), in place of the post and jib volumes: a derrick, the mast at the origin, the boom out along +X (yaw -90: over the face to the south); 12 m high and 10 m out at scale 2; stored at half size (a model reaches at most 256 units), so placed at 2"
+triangles = 328
+texture = 256
+bytes = 39986
+etc_bytes = 34730
+cutout = false
+mins = [-73, -57, 0]
+maxs = [162, 57, 192]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-5, -5, 0], maxs = [5, 5, 192] },
+  { solid = "shadow_only", mins = [141, -10, 83], maxs = [161, 10, 97] },
+]
+
+[cut_blocks]
+source = ["mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Old Quarry's cut stone (W10 5.6), in place of the cut blocks' solids: a block 2 by 1 by 1 m along the model's Y, a smaller one at its +X side"
+triangles = 24
+texture = 128
+bytes = 8010
+etc_bytes = 6944
+cutout = false
+mins = [-32, -32, 0]
+maxs = [32, 32, 32]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-31, -31, 0], maxs = [0, 31, 32] },
+]
+
+[spoil_heap]
+source = ["mv:T_RockTrim_BaseColor", "sn:Pebble_Round_4", "sn:Pebble_Square_3", "sn:Pebble_Square_5"]
+licence = "CC0-1.0"
+place = "the Old Quarry's spoil heaps at the pit's mouth and on its benches: 5 m across, 1.8 m high; any yaw"
+triangles = 302
+texture = 128
+bytes = 17681
+etc_bytes = 17920
+cutout = false
+mins = [-79, -91, 0]
+maxs = [79, 91, 58]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-40, -38, 0], maxs = [40, 37, 40] },
+]
+
+[beacon]
+source = ["fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "each watch tower's beacon on its top (W10 5.10 and 13), in place of the beacon's solid: an iron basket 1.3 m square filled with logs; raised on its legs so that the basket stands over the parapet (1 m) and shows from the road; the light's thing: a `gm_flame` of 2 over it, 64 up"
+triangles = 544
+texture = 128
+bytes = 18410
+etc_bytes = 18228
+cutout = false
+mins = [-21, -21, 0]
+maxs = [21, 21, 63]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-20, -20, 0], maxs = [20, 20, 62] },
+]
+
+[tent]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the camps' tents (W10 5.11: three in Orchard Wood, two in Ridge Wood), in place of the tents' solids: 3 m long along the model's X, 2.5 m wide, the ridge 1.9 m, the door at +X, guy ropes to pegs 1.3 m off each end"
+triangles = 105
+texture = 256
+bytes = 33521
+etc_bytes = 28899
+cutout = false
+mins = [-91, -40, 0]
+maxs = [91, 40, 65]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-47, -30, 0], maxs = [47, 30, 36] },
+]
+
+[palisade]
+source = ["mv:T_WoodTrim_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "a camp's palisade: 64 units a length along the model's Y (lengths end to end), stakes 2.1 to 2.4 m, the rail on its -X side (inside)"
+triangles = 236
+texture = 128
+bytes = 13081
+etc_bytes = 13336
+cutout = false
+mins = [-8, -32, 0]
+maxs = [4, 32, 86]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-7, -32, 0], maxs = [4, 32, 72] },
+]
+
+[rock_small]
+source = ["sn:Rock_Medium_2"]
+licence = "CC0-1.0"
+place = "a small stone, 0.6 m (the woods' floor, the meadows, a path's verge: strewn by the land's rule); 13 units high: walked over, no collider"
+triangles = 244
+texture = 128
+bytes = 13346
+etc_bytes = 12322
+cutout = false
+mins = [-10, -11, 0]
+maxs = [10, 11, 13]
+blocks = false
+boxes = []
+
+[rock_b]
+source = ["sn:Rock_Medium_3"]
+licence = "CC0-1.0"
+place = "a rock 1.4 m across (strewn by the land's rule on the slopes and in the woods; the Spring's hollow)"
+triangles = 522
+texture = 256
+bytes = 43683
+etc_bytes = 39065
+cutout = false
+mins = [-24, -22, 0]
+maxs = [24, 22, 32]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-20, -18, 0], maxs = [20, 18, 28] },
+]
+
+[boulder]
+source = ["sn:Rock_Medium_2"]
+licence = "CC0-1.0"
+place = "a boulder 2.9 m across and 1.7 m high: the Captain's hollow (W10 5.11, in place of the boulders' solids) and the slopes"
+triangles = 244
+texture = 256
+bytes = 35349
+etc_bytes = 29275
+cutout = false
+mins = [-47, -39, 0]
+maxs = [47, 39, 55]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-42, -34, 0], maxs = [42, 34, 48] },
+]
+
+[crag]
+source = ["sn:Rock_Medium_3"]
+licence = "CC0-1.0"
+place = "an outcrop 5.2 m across and 3.7 m high: the slopes above 330 m and the quarry's rim, by the land's rule"
+triangles = 522
+texture = 256
+bytes = 43478
+etc_bytes = 39606
+cutout = false
+mins = [-81, -83, 0]
+maxs = [81, 83, 119]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-70, -72, 0], maxs = [70, 72, 100] },
+]
+
+[grass_tuft]
+source = ["sn:Grass_Common_Short"]
+licence = "CC0-1.0"
+place = "ground cover: a tuft of grass 0.7 m high (the meadows, the woods' edge, the verges: strewn by the land's rule); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 155
+texture = 256
+bytes = 5052
+etc_bytes = 0
+cutout = true
+mins = [-6, -6, 0]
+maxs = [6, 6, 22]
+blocks = false
+boxes = []
+
+[grass_tall]
+source = ["sn:Grass_Wispy_Tall"]
+licence = "CC0-1.0"
+place = "ground cover: dry grass 0.8 m high (the meadows' rougher parts, the slopes); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 622
+texture = 256
+bytes = 10717
+etc_bytes = 0
+cutout = true
+mins = [-13, -13, 0]
+maxs = [13, 13, 27]
+blocks = false
+boxes = []
+
+[flowers]
+source = ["sn:Flower_3_Group"]
+licence = "CC0-1.0"
+place = "ground cover: flowers 0.7 m high (the meadows, the monastery's garden); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 755
+texture = 256
+bytes = 14612
+etc_bytes = 0
+cutout = true
+mins = [-9, -9, 0]
+maxs = [9, 9, 23]
+blocks = false
+boxes = []
+
+[reeds]
+source = ["sn:Grass_Common_Tall"]
+licence = "CC0-1.0"
+place = "ground cover: tall grass 1.2 m high along the stream's banks and the fishpond's; detail: never on a phone, never solid"
+tier = "detail"
+triangles = 326
+texture = 256
+bytes = 7939
+etc_bytes = 0
+cutout = true
+mins = [-10, -9, 0]
+maxs = [10, 9, 38]
+blocks = false
+boxes = []
+
+[pebbles]
+source = ["sn:Pebble_Round_1", "sn:Pebble_Round_4", "sn:Pebble_Square_2", "sn:Pebble_Square_6"]
+licence = "CC0-1.0"
+place = "ground cover: four flat stones over a metre (the paths' verges, the quarry's floor); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 405
+texture = 128
+bytes = 19478
+etc_bytes = 19266
+cutout = false
+mins = [-15, -17, 0]
+maxs = [15, 17, 4]
+blocks = false
+boxes = []
+
+[mushrooms]
+source = ["sn:Mushroom_Common"]
+licence = "CC0-1.0"
+place = "ground cover: a clump of mushrooms 0.4 m high (the woods' floor, beside the ferns); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 880
+texture = 128
+bytes = 22998
+etc_bytes = 23381
+cutout = false
+mins = [-11, -8, 0]
+maxs = [11, 8, 13]
 blocks = false
 boxes = []
