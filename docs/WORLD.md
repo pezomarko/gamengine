@@ -325,7 +325,9 @@ line), not at the line. The sun's direction is the country's, because shadows ar
 map's worldspawn has today (docs/HANDOVER.md 1.6: `gm_sky_zenith`, `gm_sky_horizon`,
 `_sunlight*`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color`, `gm_ambience`), any key
 kept, so `Zone::worldspawn` hands them to the reader of a map's air
-(`gm_bsp::atmosphere::atmosphere_in`) unchanged. `LandWorld::zone_at` gives the first zone
+(`gm_bsp::atmosphere::atmosphere_in`) unchanged. (2026-12-26: `gm_friendly "1"` among them
+says the zone is friendly ground, SKILLS.md 2.2: the zone's keeper reads it,
+`ZoneWorld::friendly_at`; no land says it yet.) `LandWorld::zone_at` gives the first zone
 whose outline holds a point and the point's distance from that zone's line. Whether a
 point is inside is decided exactly (the point taken to 1/256 of a unit, each crossing of
 the outline by the sign of a product of whole numbers), so a point on the line two zones

@@ -71,7 +71,7 @@ line = "Spent by your guard, by bows and by the body's moves. It returns by itse
 [stat.mana]
 name = "Mana"
 format = "{n}"
-line = "Spent by spells. It returns only while you sit and rest."
+line = "Spent by spells. It returns while you sit and rest, and in a town on your feet too."
 
 [stat.rest_health]
 name = "Health while resting"
@@ -86,7 +86,7 @@ line = "Stamina returns faster while you sit."
 [stat.rest_mana]
 name = "Mana while resting"
 format = "+{rate}/s"
-line = "Mana returns only while you sit."
+line = "Mana returns while you sit; in a town also on your feet."
 
 [stat.weapon_damage]
 name = "Weapon damage"

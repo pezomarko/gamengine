@@ -73,6 +73,10 @@ pub struct Player {
     /// For how long the body and all the people of its party have rested with no fight,
     /// seconds: what deepens the rest (SKILLS.md 2.1).
     pub rest_shared: f32,
+    /// The body stands on friendly ground (SKILLS.md 2.2): a town, or a place its map marks
+    /// so. The zone's keeper says it ([`Zone::set_friendly`]); there the rest's own rate
+    /// comes to a body on its feet too.
+    pub friendly: bool,
     pub alive: bool,
     pub respawn_at: Tick,
     pub anim: u8,
@@ -265,13 +269,33 @@ impl Player {
     /// `deep_rest` times its own, HP, ST and MP alike. The mover gave ST and MP their own
     /// rate (`step_mover`, which a client predicts); what the depth adds is the zone's, as
     /// HP is, and a client takes it as it takes a blocked blow's stamina.
+    ///
+    /// On friendly ground (SKILLS.md 2.2, [`Player::friendly`]) a body that does not rest
+    /// has the rest's own rate all the same, sitting or on its feet, while it neither dealt
+    /// nor took damage for `REST_MS`: HP and MP, and ST up to the rest's rate. That is never
+    /// deep: the depth is of a rest.
     fn rest(&mut self, frame: Tick, now: Tick, dt: f32, together: bool) {
+        let quiet = !self.fought_within(now, ms_ticks(REST_MS, dt));
         if !self.mover.resting(frame, dt) {
-            self.rest_hp = 0.0;
             self.rest_shared = 0.0;
+            if !(self.friendly && quiet) {
+                self.rest_hp = 0.0;
+                return;
+            }
+            let d = self.sheet.derived;
+            self.rest_hp += d.rest_health * dt;
+            let whole = self.rest_hp.floor();
+            self.rest_hp -= whole;
+            self.health = (self.health + whole as i32).min(self.max_health());
+            // (The mover gave ST its standing rate: the zone adds what the rest's is more.)
+            let more = (d.rest_stamina - d.stamina_regen).max(0.0) * dt;
+            if tick_delta(frame, self.mover.regen_pause_until) >= 0 {
+                self.mover.stamina = (self.mover.stamina + more).min(d.stamina);
+            }
+            self.mover.focus = (self.mover.focus + d.rest_focus * dt).min(d.focus);
             return;
         }
-        let calm = together && !self.fought_within(now, ms_ticks(REST_MS, dt));
+        let calm = together && quiet;
         self.rest_shared = if calm { self.rest_shared + dt } else { 0.0 };
         let deep = deep_rest(self.rest_shared);
         let d = self.sheet.derived;
@@ -720,6 +744,7 @@ impl Zone {
             starved_ticks: 0,
             rest_hp: 0.0,
             rest_shared: 0.0,
+            friendly: false,
             executed_frames: 0,
             dropped_frames: 0,
             kills: 0,
@@ -834,6 +859,13 @@ impl Zone {
     pub fn set_commander(&mut self, id: EntityId, commander: EntityId) {
         if let Some(p) = self.players.get_mut(&id) {
             p.commander = commander;
+        }
+    }
+
+    /// `id` stands on friendly ground, or no longer does ([`Player::friendly`]).
+    pub fn set_friendly(&mut self, id: EntityId, friendly: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.friendly = friendly;
         }
     }
 

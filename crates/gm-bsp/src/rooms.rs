@@ -128,6 +128,7 @@ mod tests {
         Area {
             key: key.into(),
             practice: false,
+            friendly: false,
             min: Vec3::new(x, 0.0, 0.0),
             max: Vec3::new(x + 100.0, 100.0, 100.0),
         }

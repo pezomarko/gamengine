@@ -5408,6 +5408,66 @@ fn standing_brings_back_stamina_alone() {
     assert!((p.mover.stamina - 4.0 * p.sheet.derived.stamina_regen).abs() < 0.2);
 }
 
+/// SKILLS.md 2.2: on friendly ground a body on its feet has the rest's own rate, HP, ST and
+/// MP, walking too, and never deeper; not within three seconds of damage; and off that
+/// ground standing brings back stamina alone, as it did.
+#[test]
+fn friendly_ground_rests_a_body_on_its_feet_at_the_rest_s_own_rate() {
+    use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
+    let (world, mut zone, a) = tired_zone();
+    zone.set_friendly(a, true);
+    let idle = [(a, input(0.0, 0.0, 0))];
+    run(&mut zone, &world, &idle, 10 * 64);
+    run(&mut zone, &world, &[(a, input(0.0, 1.0, 0))], 10 * 64);
+    let p = zone.player(a).unwrap();
+    let d = p.sheet.derived;
+    assert!(!p.mover.seated());
+    assert_eq!(p.rest_shared, 0.0, "no rest, no depth");
+    let hp = (10.0 + 20.0 * d.rest_health).min(d.health as f32);
+    assert!((p.health as f32 - hp).abs() <= 2.0, "{} vs {hp}", p.health);
+    let mp = (20.0 * d.rest_focus).min(d.focus);
+    assert!(
+        (p.mover.focus - mp).abs() < 0.3,
+        "{} vs {mp}",
+        p.mover.focus
+    );
+    let st = (20.0 * d.rest_stamina).min(d.stamina);
+    assert!(
+        (p.mover.stamina - st).abs() < 0.5,
+        "{} vs {st}",
+        p.mover.stamina
+    );
+    // A bleed's pulses are a fight: nothing comes back until three seconds after the last.
+    let bleed = ApplyStatus {
+        status: Status::Bleed,
+        duration: RATE.ms_to_ticks(2000),
+        magnitude: 1.0,
+        max_stacks: 1,
+        stacking: StackRule::Refresh,
+        target: StatusTarget::Hit,
+        dispellable: true,
+    };
+    zone.player_mut(a).unwrap().mover.focus = 0.0;
+    zone.apply_status(a, a, &bleed);
+    // (The second before its first pulse is still quiet.)
+    run(&mut zone, &world, &idle, 3 * 64);
+    let held = zone.player(a).unwrap().mover.focus;
+    assert!(held < 1.3 * d.rest_focus, "{held}");
+    run(&mut zone, &world, &idle, 64 + 32);
+    assert_eq!(zone.player(a).unwrap().mover.focus, held);
+    run(&mut zone, &world, &idle, 4 * 64 + 32);
+    assert!(zone.player(a).unwrap().mover.focus > held + 3.0 * d.rest_focus);
+    // Off friendly ground a body on its feet gets its stamina and nothing else.
+    zone.set_friendly(a, false);
+    let (focus, health) = {
+        let p = zone.player(a).unwrap();
+        (p.mover.focus, p.health)
+    };
+    run(&mut zone, &world, &idle, 5 * 64);
+    let p = zone.player(a).unwrap();
+    assert_eq!((p.mover.focus, p.health), (focus, health));
+}
+
 #[test]
 fn a_share_cost_takes_its_part_of_the_pool() {
     let world = BoxWorld::floor();
