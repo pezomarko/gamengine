@@ -60,6 +60,7 @@ struct Desk {
     /// What a look at the trade, and what anything else, is refused with.
     deaf: Option<HubError>,
     refuse: Option<HubError>,
+    fails: Option<HubError>,
     asked: Vec<PlayerEcon>,
 }
 
@@ -179,6 +180,9 @@ impl HubApi for Hub {
                     Err(HubError::Invalid(w(W::SaidTradeChangedText).into()))
                 } else if d.wait_ms > 0 {
                     Err(HubError::Cooldown)
+                } else if let Some(e) = d.fails.clone().filter(|_| d.they_accepted) {
+                    touched(&mut d);
+                    Err(e)
                 } else {
                     d.i_accepted = true;
                     let committed = d.they_accepted;
@@ -853,6 +857,83 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
         let mut p = People::trade(&hub, S, ME, id, "Bojan".into(), run.t);
         run.pass(&mut p, Some(&hub), 1.5);
         assert!(run.shows("The trade was called off.") && run.on("trade.leave"));
+    }
+}
+
+#[test]
+fn why_a_trade_did_not_go_through_stays_while_the_same_offers_stand() {
+    const ACCEPT: &str = "trade.accept";
+    const HOW: &str = "Pick something and offer it, or drag it across.";
+    for said in [
+        "One of you has less coin than was offered. Look at the offer again.",
+        "One of you has no room for what was offered. If that is you, make room and accept again.",
+        "Something in the offer is no longer there. Look at it again.",
+    ] {
+        for size in SIZES {
+            let hub = Hub(RefCell::new(Desk {
+                together: true,
+                fails: Some(HubError::Invalid(said.into())),
+                carried: vec![item(1, "sword", "Slash damage +2%")],
+                theirs: vec![item(8, "sword", "Slash damage +11%")],
+                my_coin: 9,
+                they_accepted: true,
+                ..Desk::default()
+            }));
+            let mut run = Run::new();
+            run.size = size;
+            run.arrives(5, "Bojan", true);
+            let mut p = People::trade(&hub, S, ME, 7, "Bojan".into(), run.t);
+            run.pass(&mut p, Some(&hub), 4.5);
+            assert!(run.shows(HOW) && run.on(ACCEPT), "{:?}", run.said());
+            run.click(&mut p, ACCEPT, Some(&hub));
+            assert_eq!(hub.0.borrow().version, 1);
+            assert!(run.shows(said), "{:?}", run.said());
+            run.pass(&mut p, Some(&hub), 5.0);
+            assert!(run.shows(said), "{:?}", run.said());
+            assert!(
+                run.why(ACCEPT)
+                    .starts_with("Look at the offer. You can accept in "),
+                "{}",
+                run.why(ACCEPT)
+            );
+            assert!(run.st.clipped.is_empty(), "{size:?}: {:?}", run.st.clipped);
+
+            {
+                let mut d = hub.0.borrow_mut();
+                d.wait_ms = 0;
+                d.they_accepted = true;
+            }
+            run.pass(&mut p, Some(&hub), 1.5);
+            assert!(run.shows(said) && run.on(ACCEPT), "{:?}", run.said());
+            run.click(&mut p, ACCEPT, Some(&hub));
+            run.pass(&mut p, Some(&hub), 2.0);
+            assert_eq!(hub.0.borrow().version, 2);
+            assert!(run.shows(said), "{:?}", run.said());
+
+            hub.they_offer(vec![item(9, "sword", "Slash damage +2%")], 0);
+            run.pass(&mut p, Some(&hub), 1.5);
+            assert!(!run.shows(said), "{:?}", run.said());
+
+            {
+                let mut d = hub.0.borrow_mut();
+                d.wait_ms = 0;
+                d.they_accepted = true;
+            }
+            run.pass(&mut p, Some(&hub), 4.5);
+            run.click(&mut p, ACCEPT, Some(&hub));
+            run.pass(&mut p, Some(&hub), 1.5);
+            assert!(run.shows(said), "{:?}", run.said());
+            run.click(&mut p, "trade.coin.silver", Some(&hub));
+            run.typed(&mut p, "5", Some(&hub));
+            run.click(&mut p, "trade.set_coin", Some(&hub));
+            run.pass(&mut p, Some(&hub), 1.5);
+            assert!(!run.shows(said), "{:?}", run.said());
+            assert!(run.shows("The coin is in your offer."), "{:?}", run.said());
+            hub.they_offer(vec![item(9, "sword", "Slash damage +2%")], 0);
+            run.pass(&mut p, Some(&hub), 1.5);
+            assert!(!run.shows(said), "{:?}", run.said());
+            assert!(!run.shows("The coin is in your offer."), "{:?}", run.said());
+        }
     }
 }
 

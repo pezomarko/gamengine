@@ -61,7 +61,7 @@ impl People {
                     self.look_again(hub);
                 }
                 (
-                    What::Accept(theirs),
+                    What::Accept(_, theirs),
                     Ok(PlayerResponse::Econ(PlayerEconReply::Trade { committed })),
                 ) => {
                     if let Some(t) = &mut self.trade {
@@ -74,11 +74,18 @@ impl People {
                     }
                     self.look_again(hub);
                 }
-                (What::Change(_) | What::Accept(_), Err(e)) => {
+                (What::Change(_), Err(e)) => {
                     self.tell(goods::refusal(&e), true);
                     self.look_again(hub);
                 }
-                (What::Accept(_), Ok(_)) => self.tell(w(W::SaidServerTroubleText), true),
+                (What::Accept(mine, theirs), Err(e)) => {
+                    self.tell(goods::refusal(&e), true);
+                    if let Some(t) = &mut self.trade {
+                        t.refused = Some((mine, theirs));
+                    }
+                    self.look_again(hub);
+                }
+                (What::Accept(..), Ok(_)) => self.tell(w(W::SaidServerTroubleText), true),
                 (what, answer) => self.tavern_came(hub, what, answer),
             }
         }
@@ -130,10 +137,14 @@ impl People {
         t.with = with;
         // A version is looked at from the moment it is first on the screen; what the hub
         // last answered was about the version before, unless it answered this player's
-        // own change, which made this version.
+        // own change, which made this version, or refused an accept of these same offers.
         if t.version_since.is_none_or(|(v, _)| v != shown.version) {
             t.version_since = Some((shown.version, now));
-            if t.shown.is_some() && !std::mem::take(&mut t.own_word) {
+            let own_word = std::mem::take(&mut t.own_word);
+            let still_refused = t.refused.as_ref().is_some_and(|(mine, theirs)| {
+                same_offer(mine, &shown.mine) && same_offer(theirs, &shown.theirs)
+            });
+            if t.shown.is_some() && !own_word && !still_refused {
                 self.notice.clear();
             }
         }
