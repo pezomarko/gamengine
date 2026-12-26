@@ -367,6 +367,13 @@ secs = 1.6
 # `hand` is the opener's raised hand (his mark is the row's first in both sets); `lock` is 10
 # before the left keyhole plate, where a flash does not cut into the leaf. Marks 6 to 9 stand
 # wide of the eye's last place (about [-142, 0]): with six and more it ended inside the party.
+# The ORDER of the row's own marks is for two eyes: on the axis (door D) and 30 degrees aside
+# on the +Y side (door E: a pillar stands on its axis, and the eye's line to the lock crosses
+# the +Y wing). The first eight bodies stand on the -Y side and at one place far out on +Y;
+# the places before the lock on the +Y side ([-60, 52], [-108, 66] and those behind them) come
+# last. (Until 2026-12-26 [-60, 52] was the second: at E the first companion, the lent
+# Ironclad, stood in the middle of the open mouth for the whole scene.) The `narrow` set
+# (doors F and G, an eye on the axis) is as it was.
 
 [[scene]]
 key = "door"
@@ -375,10 +382,10 @@ lasts = 4.0
 again = "door_again"
 points = { look = [-10, 0, 56], hand = [-24, -18, 50], lock = [-10, 9, 42] }
 marks = [
-  { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" },
-  { at = [-72, -126], face = "on" }, { at = [-104, -62], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" },
-  { at = [-118, -104], face = "on" }, { at = [-124, 146], face = "on" }, { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" },
-  { at = [-160, -78], face = "on" }, { at = [-166, 98], face = "on" }, { at = [-166, -132], face = "on" },
+  { at = [-44, -30], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-104, -62], face = "on" }, { at = [-118, -104], face = "on" }, { at = [-160, -78], face = "on" }, { at = [-166, -132], face = "on" },
+  { at = [-60, 52], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" }, { at = [-124, 146], face = "on" },
+  { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" }, { at = [-166, 98], face = "on" },
 ]
 
 [scene.set.narrow]
@@ -481,10 +488,10 @@ about = "fixture"
 lasts = 2.4
 points = { look = [-10, 0, 56], hand = [-24, -18, 50], lock = [-10, 9, 42] }
 marks = [
-  { at = [-44, -30], face = "on" }, { at = [-60, 52], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" },
-  { at = [-72, -126], face = "on" }, { at = [-104, -62], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" },
-  { at = [-118, -104], face = "on" }, { at = [-124, 146], face = "on" }, { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" },
-  { at = [-160, -78], face = "on" }, { at = [-166, 98], face = "on" }, { at = [-166, -132], face = "on" },
+  { at = [-44, -30], face = "on" }, { at = [-56, -72], face = "on" }, { at = [-76, 106], face = "on" }, { at = [-72, -126], face = "on" },
+  { at = [-104, -62], face = "on" }, { at = [-118, -104], face = "on" }, { at = [-160, -78], face = "on" }, { at = [-166, -132], face = "on" },
+  { at = [-60, 52], face = "on" }, { at = [-108, 66], face = "on" }, { at = [-118, 112], face = "on" }, { at = [-124, 146], face = "on" },
+  { at = [-156, -24], face = "on" }, { at = [-160, 44], face = "on" }, { at = [-166, 98], face = "on" },
 ]
 
 [scene.set.narrow]
