@@ -689,6 +689,24 @@ fn assemble(
         }
     }
     b.trees(table).context("the trees")?;
+    // The six zones' woods by rule (W8 4.5 to 9.5), with the pair's trees.
+    if let Some(s) = &six {
+        let water = six::water::levels(&ground, &inputs, s)?;
+        let ts = six::trees::trees(&inputs, s, &ground, &heights, &water)?;
+        let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
+        for t in &ts {
+            *by.entry(t.zone).or_default() += 1;
+        }
+        six::trees::stand(&mut b, table, &ts).context("the six zones' trees")?;
+        b.out.notes.push(format!(
+            "the six zones' trees by rule: {} ({})",
+            ts.len(),
+            by.iter()
+                .map(|(z, n)| format!("{z} {n}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
     b.props(&places, table).context("the props' colliders")?;
     let mut valley_waters = Vec::new();
     if let (Some(v), Some(vg)) = (&valley, &vground) {

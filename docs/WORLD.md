@@ -3508,3 +3508,16 @@ pair's (`wall.csv`). `budgets.toml` lists the three maps with the North Gate's a
 no first session loads. Measured: `land check` green on the country (pins: `country`
 0x9abef06c420b9b99, `lake` 0x24bf63a633d865b7, 1,497 files each); no barrier shot crosses the
 City's line, and a body walks through each gate.
+
+**The woods by rule** (2026-12-26, the same package; the orchestrator's decision of that day: a
+forest without trees is not blocked out). W8 4.5 to 9.5's `[scatter]` rules, its reference's
+`trees8.mjs` rule for rule (`land/six/trees.rs`): the Old Forest's wood on a jittered grid of
+12 m, its fringe in High Moor and Salt Marsh, the woods of Lake Country, River Mouth and Sea
+Cliffs, the wooded rise's belt; each tree the placeholder broadleaf `bo_tree`, stood as the
+pair's trees are (an instance at twice the rule's scale, its origin at the lowest ground under
+its trunk, the trunk's box a solid, unseen), in the zones a build opens. Measured: 63,827 trees
+(High Moor 77, Old Forest 47,596, Lake Country 8,365, Salt Marsh 88, River Mouth 1,911, Sea
+Cliffs 5,790) against W8 16's 63,825 (two more in the forest, one fewer in Lake Country, one
+more on the downs: the reference's boxes and rounding); every zone within its 65,536. The
+country's build 11.2 s, 10,086,475 bytes (3.1 MB more), the pin 0x70a308c3189730df; `lake`
+0x0a9e95fb5d831991; `land check` green on both (the country in 23.5 s).

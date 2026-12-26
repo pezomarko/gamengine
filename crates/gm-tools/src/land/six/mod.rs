@@ -13,6 +13,7 @@
 pub mod ground;
 pub mod kinds;
 pub mod things;
+pub mod trees;
 pub mod water;
 
 #[cfg(test)]

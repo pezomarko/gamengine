@@ -1094,21 +1094,8 @@ impl Builder<'_> {
     /// solid from the model's box.
     pub fn trees(&mut self, table: &scenery::Table) -> Result<()> {
         let inp = self.inp;
-        let trunk = |key: &str| -> Result<scenery::Brush> {
-            let row = table.model.iter().find(|r| r.key == key).ok_or_else(|| {
-                anyhow!(
-                    "the scenery table has no model {key} (pull request 201's rows): the \
-                         trees' trunks are its boxes"
-                )
-            })?;
-            row.boxes
-                .iter()
-                .find(|b| b.solid.blocks())
-                .cloned()
-                .ok_or_else(|| anyhow!("{key} has no box that stops a body"))
-        };
-        let pine = trunk("bo_pine")?;
-        let broad = trunk("bo_tree")?;
+        let pine = Self::trunk_of(table, "bo_pine")?;
+        let broad = Self::trunk_of(table, "bo_tree")?;
         self.out.models = vec!["bo_pine".into(), "bo_tree".into()];
         let roads = self.road_index();
         let rims = self.rims()?;
@@ -1218,7 +1205,38 @@ impl Builder<'_> {
         }
         for (model, at, scale, yaw) in trees {
             let b = if model == 0 { &pine } else { &broad };
-            // Placed at twice the rule's scale: the models are stored at half size.
+            self.stand_tree(b, model, at, scale, yaw)?;
+        }
+        Ok(())
+    }
+
+    /// A placeholder tree's box in the scenery table (its trunk).
+    pub fn trunk_of(table: &scenery::Table, key: &str) -> Result<scenery::Brush> {
+        let row = table.model.iter().find(|r| r.key == key).ok_or_else(|| {
+            anyhow!(
+                "the scenery table has no model {key} (pull request 201's rows): the trees' \
+                 trunks are its boxes"
+            )
+        })?;
+        row.boxes
+            .iter()
+            .find(|b| b.solid.blocks())
+            .cloned()
+            .ok_or_else(|| anyhow!("{key} has no box that stops a body"))
+    }
+
+    /// A tree of a rule as the land stands it: an instance of `model` at twice the rule's
+    /// scale (the models are stored at half size), its origin at the lowest ground under its
+    /// trunk, and its trunk's box a solid, unseen.
+    pub fn stand_tree(
+        &mut self,
+        b: &scenery::Brush,
+        model: u8,
+        at: P,
+        scale: f64,
+        yaw: f64,
+    ) -> Result<()> {
+        {
             let k = 2.0 * scale;
             let (sx, sy) = (
                 f64::from(b.maxs[0] - b.mins[0]) * k / 32.0,
