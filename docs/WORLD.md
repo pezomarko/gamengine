@@ -1209,6 +1209,11 @@ bit.
   proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
   again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
   pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-27 (review RV6, 6) only the tiles nothing holds count against those 64 MiB:
+  the posts hold theirs for as long as the zone runs, and with some thirty spread camps they
+  alone passed the line, so that nothing unheld was kept and the build at every visit was back,
+  without a word. Rejected: a line once when the held tiles alone pass it (the keep would still
+  be off).
   Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
   flooded at the start, every door open and what is solid of a fixture whatever its state
   (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded

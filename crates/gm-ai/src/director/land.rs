@@ -45,8 +45,9 @@ pub const BUILDS_A_RENEWAL: usize = 1;
 /// A tile nobody holds is kept this many renewals (a minute) before it is dropped, so that a
 /// body that comes back near a mind finds its tiles built (review RV2, F4)...
 pub const KEEP_RENEWALS: u32 = 60;
-/// ...while the tiles held come to no more than this (64 MiB, the `[land]` line of the tiles a
-/// zone holds that WORLD.md 13 proposes, package WN2); beyond it the longest unheld go first.
+/// ...while the tiles nothing holds come to no more than this (64 MiB, the `[land]` line of the
+/// tiles a zone holds that WORLD.md 13 proposes, package WN2); beyond it the longest unheld go
+/// first. (What a hold keeps, the posts' tiles, is not counted: review RV6, 6.)
 pub const KEEP_BYTES: usize = 64 << 20;
 /// The most nodes the minds on land expand in one tick, all their searches together: a
 /// search gets what is left of it, and gives up at once when nothing is (review RV2, F2). A
