@@ -119,7 +119,7 @@ fn reversed(fov: f32, aspect: f32, far: f32) -> Mat4 {
     glam::camera::rh::proj::directx::perspective(fov, aspect, far, NEAR)
 }
 /// The world's textures' anisotropy on a GPU.
-const ANISOTROPY: u16 = 8;
+pub(crate) const ANISOTROPY: u16 = 8;
 
 pub struct Gpu {
     pub adapter: wgpu::Adapter,
@@ -992,19 +992,29 @@ fn mean_colour(rgba: &[u8]) -> [u8; 3] {
 /// The map's texture array, a layer a texture. Every layer of a map that wears tiles is
 /// first its average colour at every level, then each level of its files that is there.
 fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
+    tile_array(gpu, &world.surfaces, "world tiles")
+}
+
+/// A texture array of `surfaces`, a layer each, laid out as a map's is (`ArrayPlan`): the
+/// map's, and the land's tiles (WORLD.md 8).
+pub(crate) fn tile_array(
+    gpu: &Gpu,
+    surfaces: &[Surface],
+    label: &str,
+) -> (wgpu::Texture, ArrayPlan) {
     let format = gpu.wanted;
     let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
     // A CPU adapter is given the tiles decoded: it has the formats, and samples them a
     // texel at a time through a decoder (measured on lavapipe at 720p: the town 52.6 ms
     // a frame from BC1 and 42.2 decoded, where the stand-ins took 41.3; CONTENT.md 15.6).
     let uploads = gpu.uploads(format) && !cpu;
-    let plan = ArrayPlan::of(&world.surfaces, format, uploads, crate::art::tier(cpu));
+    let plan = ArrayPlan::of(surfaces, format, uploads, crate::art::tier(cpu));
     let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("diffuse array"),
+        label: Some(label),
         size: wgpu::Extent3d {
             width: plan.side,
             height: plan.side,
-            depth_or_array_layers: array_layers(world.surfaces.len()),
+            depth_or_array_layers: array_layers(surfaces.len()),
         },
         mip_level_count: plan.levels,
         sample_count: 1,
@@ -1014,7 +1024,7 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
         view_formats: &[],
     });
     if !plan.tiles {
-        for (i, surface) in world.surfaces.iter().enumerate() {
+        for (i, surface) in surfaces.iter().enumerate() {
             let rgba = match surface {
                 Surface::Pixels(rgba) => rgba.clone(),
                 Surface::Flat(c) => plan.flat(TEXTURE_SIZE, *c),
@@ -1031,7 +1041,7 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
     }
     #[cfg(not(target_arch = "wasm32"))]
     let mut drawn = 0;
-    for (i, surface) in world.surfaces.iter().enumerate() {
+    for (i, surface) in surfaces.iter().enumerate() {
         let layer = i as u32;
         let colour = match surface {
             Surface::Tile { average, .. } => *average,
@@ -1071,8 +1081,8 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
     let files = crate::art::progress();
     #[cfg(not(target_arch = "wasm32"))]
     log::info!(
-        "world tiles: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
-        world.surfaces.len(),
+        "{label}: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
+        surfaces.len(),
         plan.side,
         if plan.compressed {
             plan.format.name()
