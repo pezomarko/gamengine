@@ -10,6 +10,8 @@ Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
 instruction (STORY.md 1). Nothing in the game changes with it.
 Brought in step with the content (`content/INDEX.md` 5) on 2026-12-25: each change is a
 dated line or a Rejected entry.
+The Knot's three strands were set to his sixth instruction on 2026-12-26 (section 4, and
+the curse's first work in section 6; section 8 has what they were).
 
 **Read `FLOOD.md` first.** The Making is God's (Josip, 2026-12-24). God, the Creator, made
 everything that is: men and the Giants, every people of HOSTS.md, and the seven powers of
@@ -106,19 +108,30 @@ to the story, it is what an oath is.
 
 The oath of the whole people is the **Knot**: three strands plaited without an end, the
 pleter that is cut into every lintel, font and altar rail of the kingdom. The three strands
-are **the king, the people and the land**.
+are **God, family and homeland** (Josip, 2026-12-26: "God, family and homeland should be
+three strands in the knot"). What each strand holds, and which of them was cut, is the
+director's reading of that.
 
-- A person who has sworn is a thread in the people's strand. **Bound** means woven in.
+- **God** made everything that is (FLOOD.md 2), the powers and the saints the people swear
+  by among it (section 2). The Cross says his name and the old faith does not. The strand
+  is one, whichever way a person swears.
+- **Family** is the hearth and the kindred: the living, their dead and their children to
+  come. The twelve kindreds are this strand at its widest (REALM.md 4).
+- **Homeland** is the land the Seven took by the oath, and the people's tongue and law on
+  it. The dukes and the kings held this strand for the people.
+- A person who has sworn is a thread in all three. **Bound** means woven in.
 - The stones of the kingdom's churches carry the Knot so that it can be seen to hold. Where
   a carved knot is broken or filled with rust, something is wrong at that place, and a
   player can learn to read it.
-- In 1089 the king's strand was cut, and a king cut it: Zvonimir had sworn it away, and his
-  dying curse went through it (section 6). Two strands hold what three were made to hold.
+- In 1089 the homeland's strand was cut, and a king cut it: Zvonimir had sworn the homeland
+  away, and his dying curse went through it (section 6). Two strands hold what three were
+  made to hold.
 
-This is where the story is going (STORY.md 6, act IV). The last king cannot mend his own
-strand. When he dies at Gvozd, either the Knot comes apart, or the sworn have by then become
-numerous enough to be the third strand themselves. "The last king of the people's blood" is
-then not only an end: after him the people carry what the king carried.
+This is where the story is going (STORY.md 6, act IV). The last king cannot mend the strand
+a king cut. When he dies at Gvozd, either the Knot comes apart, or the sworn have by then
+become numerous enough to hold the homeland's strand themselves. "The last king of the
+people's blood" is then not only an end: after him the people carry the homeland that the
+king carried.
 
 ## 5. The seven stones
 
@@ -141,7 +154,8 @@ Zvonimir is the traitor of this story, and its enemy (Josip, 2026-12-24). He too
 from a foreign hand and swore fealty for the kingdom. He had married Jelena, the sister of
 the foreign king in the north, and through her that king's house has its claim to the crown.
 And he swore the people's kingdom away to it: that is the bargain. His own men swore it
-with him and took the gold. The king was one strand of the Knot, and he sold it.
+with him and took the gold. The homeland was one strand of the Knot, his to hold for the
+people, and he sold it.
 
 In 1089 he called the people to the Five Churches, and to a war over the sea. Their first
 covenant forbade it, and they owed nothing to a king who had sworn them away. They killed
@@ -156,8 +170,9 @@ of their own tongue, and shall always be subject to a foreign one. The faithless
 own men, and the name has stayed on them (HOSTS.md 3). The curse was his last treason: what
 he had sworn away living, he cursed away dying. In the world it did three things.
 
-1. **It cut the king's strand.** No king after Zvonimir is whole. The last of the old line
-   lived two years. Petar Svačić is brave and it will not be enough.
+1. **It cut the homeland's strand.** A king held that strand for the people, and no king
+   after Zvonimir holds it whole. The last of the old line lived two years. Petar Svačić
+   is brave and it will not be enough.
 2. **It shut Nav.** The dead of this land cannot cross. They lie restless where they fell,
    and whoever knows how can make them stand. The living who fall wake again where they last
    rested, which looks like a mercy and is the same curse. This is why nobody in the game
@@ -168,7 +183,7 @@ he had sworn away living, he cursed away dying. In the world it did three things
 
 The curse cannot be lifted by killing anyone, its speaker included. The earth will not take
 him: his shade stands at the stone he died against, still saying it, and there it can be
-answered and put down (CAMPAIGN.md 5). The curse itself is paid, strand by strand, by
+answered and put down (CAMPAIGN.md 5). The curse itself is paid, thread by thread, by
 people who swear and then keep their word. That is what the Rite is for.
 
 ## 7. The Tongue and the letters
@@ -209,3 +224,10 @@ keeping, and writing it down is a way of keeping it.
 - **An invented pantheon.** The real names are better and they are the people's own.
 - **A cure for death that is only a rule.** The game needs everyone to get up again; the
   story makes that the worst thing that happened to the land.
+- **The king, the people and the land as the three strands.** The director's first Knot.
+  Josip set the three on 2026-12-26: "God, family and homeland should be three strands in
+  the knot". What the chapters said of the king's strand they say of the homeland's now: a
+  king held it, and a king sold it. A sworn person was a thread in the people's strand, and
+  is a thread in all three.
+- **God's strand cut, or the family's.** The bargain sold a country and the curse names a
+  foreign lord: the strand a king could sell was the homeland's.

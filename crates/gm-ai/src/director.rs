@@ -19,13 +19,17 @@ use gm_core::trial::{Failure, Standing, judge, owes_the_wash};
 use gm_core::vocab::{EntityId, Status};
 
 use crate::companion::{ARRIVALS, Companion, Order, PICK_EVERY, Squad, beside};
-use crate::creature::Creature;
+use crate::creature::{CHASE_MARGIN, Creature};
 use crate::kit::Role;
-use crate::nav::NavGrid;
+use crate::nav::{Nav, NavGrid};
 use crate::sense::Body;
 use crate::view::ZoneView;
 
+mod land;
 mod order;
+pub use land::{
+    BODY_HOLD, BUILDS_A_RENEWAL, Ground, LandGrid, LandStats, MIND_EXPANSIONS, MindsNav, Roads,
+};
 pub use order::{CALL_MS, DOWN_MS, Returning, Room};
 use order::{Call, InOrder, Lent};
 mod teacher;
@@ -325,6 +329,29 @@ struct CreatureSlot {
     home: Vec3,
     yaw: f32,
     mind: Creature,
+    /// On land, the fight it is in as far as it went (`Chase`): whom it turned on first,
+    /// and how far from its post it came.
+    first: Option<EntityId>,
+    farthest: f32,
+}
+
+/// One creature's part in a fight that ended, on land (docs/WORLD.md 7, "Minds on land"):
+/// who pulled it, how far it chased and where it stood when the fight was over (a reset
+/// then puts it back on its post at once, COMPANIONS.md 8.2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chase {
+    /// The encounter, by its post's own name, and how its fight ended.
+    pub encounter: String,
+    pub state: EncounterState,
+    pub creature: EntityId,
+    pub name: String,
+    /// The first body it turned on.
+    pub first: Option<EntityId>,
+    /// How far from its post it came, and how far from it it stood at the end.
+    pub farthest: f32,
+    pub at_end: f32,
+    /// Its post.
+    pub post: Vec3,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -399,7 +426,13 @@ impl Encounter {
 }
 
 pub struct Director {
+    /// A map's grid, flooded whole; empty on land, whose grid is `land`'s tiles.
     pub nav: NavGrid,
+    /// On land (docs/WORLD.md 7): the tiles its minds walk, and what it holds of them.
+    land: Option<LandGrid>,
+    /// On land, the creatures' parts in the fights that ended since the zone last took
+    /// them (`Director::take_chases`).
+    chased: Vec<Chase>,
     map: String,
     squads: BTreeMap<EntityId, Vec<Member>>,
     /// Companion → commander.
@@ -500,8 +533,66 @@ impl Director {
     ) -> Director {
         let mut all: Vec<Vec3> = seeds.to_vec();
         all.extend(spawns.iter().map(|s| s.origin));
+        Director::with_grid(
+            zone,
+            world,
+            map,
+            NavGrid::build(world, &all),
+            None,
+            spawns,
+            seed,
+        )
+    }
+
+    /// The director of a zone on land (docs/WORLD.md 7, "Minds on land"): the creatures on
+    /// their posts as on a map, the same minds, orders and numbers; the grid `land`'s tiles
+    /// (seeded at the land's spawns and at the posts), each post's held from the start as
+    /// far as its creature's leash and a chase's margin past it.
+    pub fn on_land(
+        zone: &mut Zone,
+        world: &dyn CollisionWorld,
+        map: &str,
+        land: LandGrid,
+        spawns: &[CreatureSpawn],
+        seed: u64,
+    ) -> Director {
+        let mut d = Director::with_grid(
+            zone,
+            world,
+            map,
+            NavGrid::default(),
+            Some(land),
+            spawns,
+            seed,
+        );
+        let posts: Vec<(Vec3, f32)> = d
+            .creatures
+            .iter()
+            .filter(|c| !zone.content.creatures[c.def as usize].still)
+            .map(|c| (c.home, c.mind.leash + CHASE_MARGIN))
+            .collect();
+        if let Some(l) = &mut d.land {
+            for c in &d.creatures {
+                l.add_place(c.home);
+            }
+            l.hold_posts(world, &posts);
+        }
+        d
+    }
+
+    fn with_grid(
+        zone: &mut Zone,
+        world: &dyn CollisionWorld,
+        map: &str,
+        nav: NavGrid,
+        land: Option<LandGrid>,
+        spawns: &[CreatureSpawn],
+        seed: u64,
+    ) -> Director {
         let mut d = Director {
-            nav: NavGrid::build(world, &all),
+            nav,
+            land,
+            chased: Vec::new(),
             map: map.to_string(),
             squads: BTreeMap::new(),
             owners: BTreeMap::new(),
@@ -592,6 +683,8 @@ impl Director {
                     def.sight,
                     def.leash,
                 ),
+                first: None,
+                farthest: 0.0,
             });
             d.creature_ids.insert(id, slot);
             d.creatures[slot].mind.teaches = !def.boss;
@@ -1118,6 +1211,7 @@ impl Director {
             self.view
                 .refresh(zone, &|id| ids.get(&id).map(|&i| creatures[i].def));
         }
+        self.renew_land(zone, world);
         self.teachers_before(zone);
         self.learns(zone);
         let mut frames: Vec<(EntityId, gm_core::sim::Input)> = Vec::new();
@@ -1137,9 +1231,19 @@ impl Director {
             encounters,
             foes,
             nav,
+            land,
             events,
             ..
         } = self;
+        // The grid its minds walk: the map's, or on land the tiles, of which they read only
+        // what is held (`LandGrid::thinking`).
+        let unheld_before = land.as_ref().map(LandGrid::thinking);
+        let tiled = land.as_ref().map(|l| l.nav(world));
+        let on_land = tiled.is_some();
+        let nav: &dyn Nav = match &tiled {
+            Some(t) => t,
+            None => &*nav,
+        };
         let companions: usize = squads.values().map(Vec::len).sum();
         let looks = LOOKS.max(companions.div_ceil(PICK_EVERY as usize));
         let mut looked = 0;
@@ -1244,8 +1348,15 @@ impl Director {
             }
         }
         for c in creatures.iter_mut() {
-            if !zone.player(c.id).is_some_and(|p| p.alive) {
+            let Some(at) = zone
+                .player(c.id)
+                .filter(|p| p.alive)
+                .map(|p| p.mover.mv.origin)
+            else {
                 continue;
+            };
+            if on_land {
+                c.farthest = c.farthest.max((at - c.home).truncate().length());
             }
             // One that stands still (the dummy) has no mind: an empty frame
             // a tick, facing its post, so that it stands on the floor like everybody.
@@ -1315,9 +1426,16 @@ impl Director {
                 _ => c.mind.think(&s),
             };
             frames.push((c.id, input));
+            if on_land && c.first.is_none() {
+                c.first = c.mind.target();
+            }
         }
         for (id, input) in frames {
             zone.drive(id, input);
+        }
+        let searches = tiled.as_ref().map_or((0, 0), |t| t.searches());
+        if let (Some(l), Some(before)) = (land.as_mut(), unheld_before) {
+            l.thought(before, searches);
         }
         self.measure_harm(zone);
     }
@@ -1350,6 +1468,94 @@ impl Director {
                 }
             }
         }
+    }
+
+    /// On land, once a second (docs/WORLD.md 7, "Minds on land"): the tiles round every body
+    /// a mind is near held anew (within the sight and a chase's margin of a living creature
+    /// with a mind; the nearest to a mind first), and round every commander with a squad as
+    /// far as a `MoveTo` reaches; the rest dropped. A body a creature knows that is farther
+    /// is not held for it: a search towards it ends at once where its tiles are not held
+    /// (and the creature, leashed, goes no farther than its tether whichever way).
+    fn renew_land(&mut self, zone: &Zone, world: &dyn CollisionWorld) {
+        let Some(land) = &mut self.land else {
+            return;
+        };
+        if !land.due(zone.tick, zone.rate.hz()) {
+            return;
+        }
+        let minds: Vec<(Vec3, &Creature)> = self
+            .creatures
+            .iter()
+            .filter(|c| !zone.content.creatures[c.def as usize].still)
+            .filter_map(|c| {
+                let p = zone.player(c.id).filter(|p| p.alive)?;
+                Some((p.mover.mv.origin, &c.mind))
+            })
+            .collect();
+        let mut near: Vec<(f32, Vec3, f32)> = Vec::new();
+        for b in self
+            .view
+            .bodies
+            .iter()
+            .filter(|b| b.alive && b.creature.is_none())
+        {
+            let nearest = minds
+                .iter()
+                .filter_map(|(at, mind)| {
+                    let d = (*at - b.pos).length();
+                    (d <= mind.sight + CHASE_MARGIN).then_some(d)
+                })
+                .fold(f32::MAX, f32::min);
+            if nearest < f32::MAX {
+                near.push((nearest, b.pos, BODY_HOLD));
+            }
+        }
+        for (&commander, members) in &self.squads {
+            let led = self
+                .view
+                .bodies
+                .iter()
+                .find(|b| b.id == commander && b.alive);
+            if let Some(b) = led.filter(|_| !members.is_empty()) {
+                near.push((0.0, b.pos, MOVE_TO_RANGE));
+            }
+        }
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let bodies: Vec<(Vec3, f32)> = near.into_iter().map(|(_, p, r)| (p, r)).collect();
+        land.renew(world, zone.tick, &bodies);
+    }
+
+    /// On land: each creature's part in encounter `enc`'s fight, which ends now (before a
+    /// reset puts them back on their posts).
+    fn record_chases(&mut self, zone: &Zone, enc: usize, state: EncounterState) {
+        if self.land.is_none() {
+            return;
+        }
+        let name = self.encounters[enc].name.clone();
+        for &c in &self.encounters[enc].creatures {
+            let slot = &mut self.creatures[c];
+            let at = zone.player(slot.id).map(|p| p.mover.mv.origin);
+            self.chased.push(Chase {
+                encounter: name.clone(),
+                state,
+                creature: slot.id,
+                name: slot.name.clone(),
+                first: slot.first.take(),
+                farthest: std::mem::take(&mut slot.farthest),
+                at_end: at.map_or(0.0, |p| (p - slot.home).truncate().length()),
+                post: slot.home,
+            });
+        }
+    }
+
+    /// On land, the creatures' parts in the fights that ended since this was last asked.
+    pub fn take_chases(&mut self) -> Vec<Chase> {
+        std::mem::take(&mut self.chased)
+    }
+
+    /// The land's grid, where the zone runs on land.
+    pub fn land(&self) -> Option<&LandGrid> {
+        self.land.as_ref()
     }
 
     /// After the simulation step: the ledgers, the encounters, the dead.
@@ -2136,6 +2342,7 @@ impl Director {
         hz: u32,
     ) {
         let tell = std::mem::take(&mut self.encounters[enc].told);
+        self.record_chases(zone, enc, EncounterState::Reset);
         self.restore(zone, world, enc);
         self.release(zone, enc, None, now, hz);
         self.squads_clean(zone, enc);
@@ -2157,6 +2364,7 @@ impl Director {
         let tell = std::mem::take(&mut self.encounters[enc].told);
         let (anchor, leash) = (self.encounters[enc].anchor, self.encounters[enc].leash);
         let secs = (tick_delta(now, self.encounters[enc].ledger.engaged).max(0) as u32) / hz.max(1);
+        self.record_chases(zone, enc, EncounterState::Cleared { secs });
         // Loot (COMPANIONS.md 10): bosses only, and nothing from one that was called back
         // before its time (START.md 5, "In order").
         let lent = self.encounters[enc].lent.take();

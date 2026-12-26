@@ -176,6 +176,7 @@ impl Stand {
             sell_at: None,
             trade_for: None,
             hire: 0,
+            land: None,
         };
         let soldier = Newborn {
             body: "soldier".into(),

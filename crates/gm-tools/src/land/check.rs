@@ -14,7 +14,7 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow};
 use glam::Vec3;
 use gm_bsp::Entity;
-use gm_core::trace::{CollisionWorld, Hull};
+use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::file::{self, TileData};
 use gm_land::land::{FileEntry, Manifest};
 use gm_land::regions::{Zone, zone_at};
@@ -33,7 +33,8 @@ pub struct Counts {
     pub tiles: usize,
     pub solids: usize,
     pub unseen: usize,
-    pub instances: [usize; 2],
+    /// The instances of each of the land's models, in the manifest's order.
+    pub instances: &'static [usize],
     pub pieces: usize,
     pub zones: usize,
     pub waters: usize,
@@ -53,7 +54,7 @@ pub const PAIR: Counts = Counts {
     solids: 2695,
     // 14,085 trunks and 52 colliders of props.
     unseen: 14_137,
-    instances: [13_433, 652],
+    instances: &[13_433, 652],
     pieces: 1,
     zones: 2,
     waters: 15,
@@ -64,6 +65,48 @@ pub const PAIR: Counts = Counts {
     starts: 1,
     stalls: 1,
     props: 66,
+};
+
+/// What the first build counts (docs/WORLD.md 16): the pair's, the West Pass's 22 stretches
+/// and 4 gate boxes of the test edge left out, and the valley's (W10 10 as this land carries
+/// it): its 1,140 solids less the 39 its dressing replaces, its weirs' 96 sills, the trees'
+/// trunks and the bushes' boxes, the ten models' instances, its dressing's things and their
+/// colliders, its places but the goal beyond the shut Narrows and the 14 props the dressing
+/// replaces.
+pub const FIRST: Counts = Counts {
+    tiles: 1482,
+    // The pair's 2,695 less the test edge's 26 West Pass rows; the valley's 1,140 of its
+    // table's 1,170 rows (a roof on its walls' footprint one solid with them) less the 39
+    // its dressing replaces (the Narrows' shut gate among them, which stays as its leaves'
+    // collider, unseen), and its 96 weirs' sills.
+    solids: 3866,
+    // The pair's 14,137; the valley's 22,911 trunks and bushes' boxes, its 14 props'
+    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
+    // and the 47 boxes of the dressing's models that stop a body.
+    unseen: 37_110,
+    // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
+    // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
+    // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
+    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder.
+    instances: &[
+        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 3, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 5,
+    ],
+    // The North Gate and the valley's church, cloister and smithy.
+    pieces: 4,
+    zones: 3,
+    // The pair's 15 and the valley's 156 (W10 10's 102 bodies, some in pieces on the land's
+    // 4 m cells).
+    waters: 171,
+    areas: 40,
+    signs: 45,
+    // W5's 3 and the valley's 18 but to:lake_country.
+    goals: 20,
+    spawns: 154,
+    starts: 1,
+    stalls: 2,
+    // The valley's props less the ten benches and four shrines' bowls its dressing replaces.
+    props: 153,
 };
 
 /// The steepest grade each road may have where it is built (W5 2.4: 8.9% designed on the North
@@ -231,6 +274,13 @@ pub fn check(view: &View, inp: &Inputs, want: &Counts) -> Report {
     check_parts(view, inp, want, true)
 }
 
+/// Every check of a land whose zones meet at open gateways: each a box (units: west, east,
+/// south, north) where a body crosses from one zone into another by design, as it does
+/// through the North Gate's piece (the first build's West Pass, docs/WORLD.md 16).
+pub fn check_gated(view: &View, inp: &Inputs, want: &Counts, gates: &[[f64; 4]]) -> Report {
+    check_all(view, inp, want, gates, true)
+}
+
 /// The land as one world, as a zone reads it.
 pub fn world(view: &View) -> Result<LandWorld, gm_land::WorldError> {
     LandWorld::from_parts(Parts {
@@ -249,6 +299,10 @@ pub fn world(view: &View) -> Result<LandWorld, gm_land::WorldError> {
 /// Every check, the barriers' shots only when asked (the tests of the other checks leave
 /// them out: they are most of the check's time in a test's build).
 pub fn check_parts(view: &View, inp: &Inputs, want: &Counts, shots: bool) -> Report {
+    check_all(view, inp, want, &[], shots)
+}
+
+fn check_all(view: &View, inp: &Inputs, want: &Counts, gates: &[[f64; 4]], shots: bool) -> Report {
     let mut r = Report::default();
     tiles(view, &mut r);
     let ground = match Ground::new(view.tiles.iter().map(|(t, _, _)| t.clone()).collect()) {
@@ -280,8 +334,9 @@ pub fn check_parts(view: &View, inp: &Inputs, want: &Counts, shots: bool) -> Rep
     match reach(view, &world, inp, &mut r) {
         Ok(flood) => {
             places(&view.places, &world, &flood, &mut r);
+            waters(&world, &flood, &mut r);
             if shots {
-                barriers(view, &world, &flood, |_| true, &mut r);
+                barriers_gated(view, &world, &flood, |_| true, gates, &mut r);
             }
         }
         Err(e) => r.fault(format!("the way out: {e:#}")),
@@ -402,7 +457,7 @@ fn counts(view: &View, want: &Counts, r: &mut Report) {
         .position(|p| p.key == super::things::UNSEEN)
         .map(|k| k as u8);
     let mut solids: Vec<(gm_land::Solid, bool)> = Vec::new();
-    let mut instances = [0usize; 2];
+    let mut instances = vec![0usize; view.manifest.models.len().max(want.instances.len())];
     for (_, d, _) in &view.tiles {
         for (k, s) in d.solids.iter().enumerate() {
             let hidden = d.looks.get(k).is_some_and(|l| Some(l.walls) == unseen);
@@ -419,12 +474,27 @@ fn counts(view: &View, want: &Counts, r: &mut Report) {
     let shown = solids.iter().filter(|s| !s.1).count();
     let hidden = solids.len() - shown;
     let class = |c: &str| view.places.iter().filter(|e| e.classname() == c).count();
-    let got = [
+    let names: Vec<String> = (0..instances.len())
+        .map(|k| match view.manifest.models.get(k).map(String::as_str) {
+            Some("bo_pine") => "pines".to_string(),
+            Some("bo_tree") => "broadleaves".to_string(),
+            Some(m) => format!("{m} instances"),
+            None => format!("instances of model {k}"),
+        })
+        .collect();
+    let mut got = vec![
         ("tiles", view.tiles.len(), want.tiles),
         ("solids drawn as themselves", shown, want.solids),
         ("colliders of models (unseen)", hidden, want.unseen),
-        ("pines", instances[0], want.instances[0]),
-        ("broadleaves", instances[1], want.instances[1]),
+    ];
+    for (k, n) in instances.iter().enumerate() {
+        got.push((
+            names[k].as_str(),
+            *n,
+            want.instances.get(k).copied().unwrap_or(0),
+        ));
+    }
+    got.extend([
         ("pieces", view.pieces.len(), want.pieces),
         ("zones", view.manifest.zones.len(), want.zones),
         ("bodies of water", view.manifest.waters.len(), want.waters),
@@ -435,7 +505,7 @@ fn counts(view: &View, want: &Counts, r: &mut Report) {
         ("starts", class("info_player_start"), want.starts),
         ("stall grids", class("gm_stall_grid"), want.stalls),
         ("props", class("gm_prop"), want.props),
-    ];
+    ]);
     let line: Vec<String> = got.iter().map(|(k, n, _)| format!("{n} {k}")).collect();
     r.say(format!("counts: {}", line.join(", ")));
     for (k, n, w) in got {
@@ -519,10 +589,16 @@ pub struct Flood<'a> {
     zones: &'a [Zone],
     notch: [[f64; 2]; 2],
     tally: Tally,
+    /// The triangle the flood began on.
+    start: Tri,
 }
 
 /// A third, the fractions of a triangle's middle.
 const THIRD: f32 = 1.0 / 3.0;
+
+/// A triangle of the land's ground: its cell's global column and row, and whether it is the
+/// cell's upper triangle (north-west of the diagonal).
+pub type Tri = (i64, i64, bool);
 
 impl<'a> Flood<'a> {
     fn new(view: &'a View, world: &LandWorld, inp: &Inputs) -> Result<Flood<'a>> {
@@ -602,6 +678,7 @@ impl<'a> Flood<'a> {
             zones,
             notch: [[notch_x[0], notch_x[1]], [notch_y[0], notch_y[1]]],
             tally: Tally::default(),
+            start: (0, 0, false),
         })
     }
 
@@ -774,23 +851,44 @@ impl<'a> Flood<'a> {
         }
     }
 
-    /// Flood on from `seeds` (each walkable and not yet reached), marking `round`; how many
-    /// triangles it reached. A triangle outside the pair is marked and not gone on from.
-    fn walk(&mut self, world: &LandWorld, seeds: &[(i64, i64, bool)], round: u8) -> usize {
-        let near = |stands: &BTreeSet<(i64, i64)>, bucket: i64, p: Vec3, q: Vec3| {
-            let (x0, x1) = (p.x.min(q.x) as i64, p.x.max(q.x) as i64);
-            let (y0, y1) = (p.y.min(q.y) as i64, p.y.max(q.y) as i64);
-            (x0.div_euclid(bucket)..=x1.div_euclid(bucket)).any(|bx| {
-                (y0.div_euclid(bucket)..=y1.div_euclid(bucket)).any(|by| stands.contains(&(bx, by)))
-            })
-        };
+    /// Whether something that may stop a body stands in a bucket the way from `p` to `q`
+    /// touches.
+    fn near(&self, p: Vec3, q: Vec3) -> bool {
+        let bucket = self.bucket;
+        let (x0, x1) = (p.x.min(q.x) as i64, p.x.max(q.x) as i64);
+        let (y0, y1) = (p.y.min(q.y) as i64, p.y.max(q.y) as i64);
+        (x0.div_euclid(bucket)..=x1.div_euclid(bucket)).any(|bx| {
+            (y0.div_euclid(bucket)..=y1.div_euclid(bucket))
+                .any(|by| self.stands.contains(&(bx, by)))
+        })
+    }
+
+    /// Whether a step from a triangle across one of its edges (`across`'s) into the
+    /// neighbour there is open: nothing stands near, or one of `bodies`, at its height over
+    /// the ground, goes from the one's middle to the edge's middle and on to the other's.
+    fn open(
+        &self,
+        world: &LandWorld,
+        bodies: &[(Hull, f32)],
+        (ci, cj, up): Tri,
+        (u, v, ni, nj, nup): (f32, f32, i64, i64, bool),
+    ) -> bool {
         let clear = |from: Vec3, to: Vec3| {
-            BODIES.iter().any(|&(hull, lift)| {
+            bodies.iter().any(|&(hull, lift)| {
                 let up = Vec3::Z * (lift + 24.0);
                 let t = world.trace(hull, from + up, to + up);
                 !t.start_solid && t.fraction >= 1.0
             })
         };
+        let mid = self.middle(ci, cj, up);
+        let edge = self.mesh.at(ci, cj, u, v);
+        let there = self.middle(ni, nj, nup);
+        !self.near(mid, there) || (clear(mid, edge) && clear(edge, there))
+    }
+
+    /// Flood on from `seeds` (each walkable and not yet reached), marking `round`; how many
+    /// triangles it reached. A triangle outside the pair is marked and not gone on from.
+    fn walk(&mut self, world: &LandWorld, seeds: &[(i64, i64, bool)], round: u8) -> usize {
         let mut stack = Vec::new();
         let mut n = 0;
         for &(ci, cj, up) in seeds {
@@ -802,16 +900,12 @@ impl<'a> Flood<'a> {
             }
         }
         while let Some((ci, cj, up)) = stack.pop() {
-            let mid = self.middle(ci, cj, up);
-            for (u, v, ni, nj, nup) in Self::across(ci, cj, up) {
+            for step in Self::across(ci, cj, up) {
+                let (_, _, ni, nj, nup) = step;
                 if !self.on_land(ni, nj) || self.seen(ni, nj, nup) || !self.walkable(ni, nj, nup) {
                     continue;
                 }
-                let edge = self.mesh.at(ci, cj, u, v);
-                let there = self.middle(ni, nj, nup);
-                if near(&self.stands, self.bucket, mid, there)
-                    && !(clear(mid, edge) && clear(edge, there))
-                {
+                if !self.open(world, &BODIES, (ci, cj, up), step) {
                     continue;
                 }
                 n += 1;
@@ -821,6 +915,12 @@ impl<'a> Flood<'a> {
             }
         }
         n
+    }
+
+    /// Whether the flood reached a triangle within the pair (or by its line), not as a way
+    /// out.
+    pub fn reached_triangle(&self, (ci, cj, up): Tri) -> bool {
+        self.on_land(ci, cj) && !matches!(self.seen[self.id(ci, cj, up)], 0 | OUT_MARK)
     }
 
     /// Mark a triangle reached in `round` and count it by where it lies; whether the flood
@@ -857,14 +957,26 @@ pub fn reach<'a>(
     inp: &Inputs,
     r: &mut Report,
 ) -> Result<Flood<'a>> {
+    reach_from(view, world, inp, [-75.0f32 * 32.0, 2550.0 * 32.0], r)
+}
+
+/// The flood from a place of the land (units), as `reach` floods from the fork: the first
+/// build's places on foot from the valley's first spawns (docs/WORLD.md 16).
+pub fn reach_from<'a>(
+    view: &'a View,
+    world: &LandWorld,
+    inp: &Inputs,
+    fork: [f32; 2],
+    r: &mut Report,
+) -> Result<Flood<'a>> {
     let mut flood = Flood::new(view, world, inp)?;
-    let fork = [-75.0f32 * 32.0, 2550.0 * 32.0];
     let s = flood.mesh.spacing;
     let start = (
         (fork[0] / s).floor() as i64,
         (fork[1] / s).floor() as i64,
         false,
     );
+    flood.start = start;
     let walked = flood.walk(world, &[start], 1);
     let (mut drops, mut landed, mut round) = (0usize, 0usize, 1u8);
     while round < DROP_ROUNDS {
@@ -960,11 +1072,25 @@ pub fn places(places: &[Entity], world: &LandWorld, flood: &Flood, r: &mut Repor
 /// into its joints, at 64 and 20 ticks a second; no body leaves the pair or goes deep into
 /// the other zone away from the North Gate. What each side's top stands over the ground
 /// within 12 m of it is said beside (the architect's rule: 96 units).
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn barriers(
     view: &View,
     world: &LandWorld,
     flood: &Flood,
     keep: impl Fn(&probe::Face) -> bool,
+    r: &mut Report,
+) {
+    barriers_gated(view, world, flood, keep, &[], r)
+}
+
+/// `barriers`, a body that crosses into another zone within an open gateway's box (units)
+/// going through it, as through a piece.
+pub fn barriers_gated(
+    view: &View,
+    world: &LandWorld,
+    flood: &Flood,
+    keep: impl Fn(&probe::Face) -> bool,
+    gates: &[[f64; 4]],
     r: &mut Report,
 ) {
     let t0 = std::time::Instant::now();
@@ -995,6 +1121,7 @@ pub fn barriers(
         w: world,
         lines: &lines,
         flood,
+        gates,
     };
     let jobs: Vec<(usize, u32)> = (0..faces.len())
         .flat_map(|k| probe::RATES.map(|rate| (k, rate)))
@@ -1116,6 +1243,384 @@ fn shot_text(s: &probe::Shot) -> String {
     }
 }
 
+/// The body that walks out of a water: standing, its feet a step over the ground (no jump,
+/// no crouch).
+const WALKER: [(Hull, f32); 1] = [(Hull::Player, 18.0)];
+/// How many rings of triangles round a water's reached bed are looked at for its banks.
+const BANK_RINGS: usize = 6;
+
+/// What the water check found of one water (or of the reaches of one line).
+#[derive(Default, Debug)]
+pub struct WaterTally {
+    /// Its bed's triangles the flood reached (no solid over them).
+    pub wet: usize,
+    /// How many of them a body walked out of, at 64 and at 20 ticks a second.
+    pub out: [usize; 2],
+    /// Dry triangles round it that are no floor.
+    pub steep_banks: usize,
+    pub longest_m: f32,
+    pub slowest_s: f32,
+    /// Bed triangles with no way of open steps out, walked straight.
+    pub straight: usize,
+    pub stuck: Vec<String>,
+}
+
+/// From every triangle of a water's bed the flood reached a body walks out (the architect's
+/// answer 4 of 2026-12-25, after TW3: the order's water is waded, its banks walked up): a
+/// triangle is of a water's bed when its middle lies under the level of a water whose outline
+/// holds it; from each the way out is the fewest steps over reached triangles, each step open
+/// to a body that walks (`WALKER`), to a reached triangle out of the water, and gm-core's own
+/// movement (`player_move`, no jump, no crouch) walks a body set on the bed's triangle along
+/// it, steered a step and a half ahead, at 64 and at 20 ticks a second (and where that
+/// fails, straight in 16 headings for 6 s): it is out when it stands over a dry triangle
+/// of the land a body walks back from to where the flood began (flooded back from there by
+/// the walker's own steps: a kerb stepped over going in and not coming out keeps the
+/// ground it encloses out of that land) within its time (3 s and a second for every 250
+/// units of the way). Not of a bed: a triangle where a body set on it is in a solid (it
+/// stands on the solid's top: a weir's sill, a pier). The banks' triangles that are no floor (within `BANK_RINGS` rings of a
+/// reached bed) are counted: a table's wall or a cliff, never the way out.
+pub fn waters(world: &LandWorld, flood: &Flood, r: &mut Report) -> BTreeMap<String, WaterTally> {
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    use std::collections::{HashMap, HashSet, VecDeque};
+    let t0 = std::time::Instant::now();
+    let waters = world.waters();
+    let s = flood.mesh.spacing;
+    let boxes: Vec<[f32; 4]> = waters
+        .iter()
+        .map(|w| {
+            let mut b = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
+            for p in &w.outline {
+                b[0] = b[0].min(p[0] as f32);
+                b[1] = b[1].max(p[0] as f32);
+                b[2] = b[2].min(p[1] as f32);
+                b[3] = b[3].max(p[1] as f32);
+            }
+            b
+        })
+        .collect();
+    // The water a triangle's middle lies under (the highest that holds it and stands over it).
+    let under = |t: Tri| -> Option<usize> {
+        let m = flood.middle(t.0, t.1, t.2);
+        let mut best: Option<usize> = None;
+        for (k, w) in waters.iter().enumerate() {
+            let b = boxes[k];
+            if m.x < b[0] || m.x > b[1] || m.y < b[2] || m.y > b[3] {
+                continue;
+            }
+            let lv = w.level_units();
+            if m.z < lv && best.is_none_or(|e| waters[e].level_units() < lv) && w.holds(m.x, m.y) {
+                best = Some(k);
+            }
+        }
+        best
+    };
+    // The reached beds, water by water's box (and every reached triangle under a water, a
+    // solid over it or not, where the banks' rings begin).
+    let mut bed: HashMap<Tri, usize> = HashMap::new();
+    let mut wet: HashMap<Tri, usize> = HashMap::new();
+    for b in &boxes {
+        let (c0, c1) = ((b[0] / s).floor() as i64, (b[1] / s).floor() as i64);
+        let (r0, r1) = ((b[2] / s).floor() as i64, (b[3] / s).floor() as i64);
+        for cj in r0.max(flood.r0)..=r1.min(flood.r1 - 1) {
+            for ci in c0.max(flood.c0)..=c1.min(flood.c1 - 1) {
+                for up in [false, true] {
+                    let t = (ci, cj, up);
+                    if wet.contains_key(&t) || !flood.reached_triangle(t) {
+                        continue;
+                    }
+                    if let Some(k) = under(t) {
+                        wet.insert(t, k);
+                        // Not where a solid stands (a weir's sill, a pier): a body stands on
+                        // its top, not on the bed under it.
+                        let m = flood.middle(t.0, t.1, t.2);
+                        let g = probe::feet_ground(world, m.x, m.y).unwrap_or(m.z);
+                        let body = Vec3::new(m.x, m.y, g + 24.031_25);
+                        if world.point_contents(Hull::Player, body) != Contents::Solid {
+                            bed.insert(t, k);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // The banks: the rings round the beds, each triangle wet or dry, with its ring.
+    let mut near: HashMap<Tri, (bool, usize)> = wet.keys().map(|t| (*t, (true, 0))).collect();
+    let mut ring: Vec<Tri> = wet.keys().copied().collect();
+    for k in 1..=BANK_RINGS {
+        let mut next = Vec::new();
+        for t in &ring {
+            for n in flood.neighbours(t.0, t.1, t.2) {
+                if !flood.on_land(n.0, n.1) || near.contains_key(&n) {
+                    continue;
+                }
+                near.insert(n, (under(n).is_some(), k));
+                next.push(n);
+            }
+        }
+        ring = next;
+    }
+    // The land a body walks back from: the reached triangles from which steps open to a
+    // body that walks lead to where the flood began (flooded back from there, each step
+    // asked from the far triangle into the near one). A kerb a body steps over going in and
+    // not coming out keeps what it encloses out of it.
+    let mut home = vec![false; flood.seen.len()];
+    let mut stack = vec![flood.start];
+    home[flood.id(flood.start.0, flood.start.1, flood.start.2)] = true;
+    while let Some(t) = stack.pop() {
+        for step in Flood::across(t.0, t.1, t.2) {
+            let n = (step.2, step.3, step.4);
+            if !flood.reached_triangle(n) || home[flood.id(n.0, n.1, n.2)] {
+                continue;
+            }
+            let back = Flood::across(n.0, n.1, n.2)
+                .into_iter()
+                .find(|b| (b.2, b.3, b.4) == t)
+                .expect("a neighbour's neighbour");
+            if flood.walkable(n.0, n.1, n.2) && flood.open(world, &WALKER, n, back) {
+                home[flood.id(n.0, n.1, n.2)] = true;
+                stack.push(n);
+            }
+        }
+    }
+    let is_home = |t: Tri| flood.on_land(t.0, t.1) && home[flood.id(t.0, t.1, t.2)];
+    // The way out: from the reached dry triangles a bed's triangle walks into, back over the
+    // bed's triangles that walk into those.
+    let mut to: HashMap<Tri, Tri> = HashMap::new();
+    let mut q = VecDeque::new();
+    let mut beds: Vec<Tri> = bed.keys().copied().collect();
+    beds.sort_unstable();
+    for &t in &beds {
+        for step in Flood::across(t.0, t.1, t.2) {
+            let n = (step.2, step.3, step.4);
+            if near.get(&n).is_some_and(|(wet, _)| !wet)
+                && is_home(n)
+                && flood.open(world, &WALKER, t, step)
+                && !to.contains_key(&t)
+            {
+                to.insert(t, n);
+                q.push_back(t);
+            }
+        }
+    }
+    while let Some(t) = q.pop_front() {
+        for step in Flood::across(t.0, t.1, t.2) {
+            let n = (step.2, step.3, step.4);
+            if !bed.contains_key(&n) || to.contains_key(&n) {
+                continue;
+            }
+            // The step back, from `n` into `t`.
+            let back = Flood::across(n.0, n.1, n.2)
+                .into_iter()
+                .find(|b| (b.2, b.3, b.4) == t)
+                .expect("a neighbour's neighbour");
+            if flood.open(world, &WALKER, n, back) {
+                to.insert(n, t);
+                q.push_back(n);
+            }
+        }
+    }
+    // Walk each out with gm-core's own movement: along its way, else straight in one of 16
+    // headings (a body steps onto a sill and down beyond it, where the steps of triangles
+    // see no way).
+    // Out: on a dry triangle of that land, and over it (nothing between the body and the
+    // triangle's middle: a body pressed against a kerb's inner face may stand on the edge of
+    // a triangle whose middle lies beyond the kerb).
+    let out_at = |p: Vec3| {
+        let tri = flood.triangle(p.x, p.y);
+        let dry = match near.get(&tri) {
+            Some((wet, _)) => !wet,
+            None => under(tri).is_none(),
+        };
+        if !dry || !is_home(tri) {
+            return false;
+        }
+        let m = flood.middle(tri.0, tri.1, tri.2);
+        let tr = world.trace(Hull::Player, p + Vec3::Z * 18.0, m + Vec3::Z * 42.0);
+        !tr.start_solid && tr.fraction >= 1.0
+    };
+    let walk = |p0: Vec3, path: &[Vec3], yaw: Option<f32>, hz: f32| -> Result<f32, Vec3> {
+        let dt = 1.0 / hz;
+        let g = probe::feet_ground(world, p0.x, p0.y).unwrap_or(p0.z);
+        let mut st = PlayerState::new(Vec3::new(p0.x, p0.y, g + 24.031_25));
+        let len: f32 = path.windows(2).map(|w| w[0].distance(w[1])).sum();
+        let limit = if yaw.is_some() {
+            6.0
+        } else {
+            3.0 + len / 250.0
+        };
+        let (mut k, mut time) = (1.min(path.len().saturating_sub(1)), 0.0f32);
+        while time < limit {
+            let p = st.origin.truncate();
+            let yaw = match yaw {
+                Some(y) => y,
+                None => {
+                    while k + 1 < path.len() && p.distance(path[k].truncate()) < 48.0 {
+                        k += 1;
+                    }
+                    let aim = path[k].truncate() - p;
+                    aim.y.atan2(aim.x).to_degrees()
+                }
+            };
+            let input = MoveInput {
+                yaw,
+                forward: 1.0,
+                ..Default::default()
+            };
+            player_move(world, &MoveVars::QUAKE, &mut st, &input, dt);
+            time += dt;
+            if st.on_ground && out_at(st.origin) {
+                return Ok(time);
+            }
+        }
+        Err(st.origin)
+    };
+    let found = probe::shared(&beds, |t| {
+        let start = flood.middle(t.0, t.1, t.2);
+        let mut path = vec![start];
+        let mut c = *t;
+        let mut steps = 0;
+        while let Some(n) = to.get(&c) {
+            path.push(flood.middle(n.0, n.1, n.2));
+            c = *n;
+            steps += 1;
+            if !bed.contains_key(&c) || steps > 100_000 {
+                break;
+            }
+        }
+        let len: f32 = path.windows(2).map(|w| w[0].distance(w[1])).sum();
+        let times = probe::RATES.map(|rate| {
+            let hz = rate as f32;
+            let along = if path.len() >= 2 {
+                walk(start, &path, None, hz)
+            } else {
+                Err(start)
+            };
+            along.or_else(|end| {
+                (0..16)
+                    .find_map(|h| walk(start, &[], Some(h as f32 * 22.5), hz).ok())
+                    .ok_or(end)
+            })
+        });
+        (path.len() >= 2, len, times)
+    });
+    // By water: a line's reaches together (`river.03` of `river`), the others by key.
+    let family = |k: usize| {
+        let key = &waters[k].key;
+        let parts: Vec<&str> = key.split('.').collect();
+        let n = parts
+            .iter()
+            .position(|p| p.starts_with(|c: char| c.is_ascii_digit()))
+            .unwrap_or(parts.len());
+        parts[..n.max(1)].join(".")
+    };
+    let mut by: BTreeMap<String, WaterTally> = BTreeMap::new();
+    for (t, f) in beds.iter().zip(&found) {
+        let k = bed[t];
+        let e = by.entry(family(k)).or_default();
+        e.wet += 1;
+        let m = flood.middle(t.0, t.1, t.2);
+        let at = format!(
+            "{} at ({:.1}, {:.1} m), {:.2} m under its level",
+            waters[k].key,
+            m.x / 32.0,
+            m.y / 32.0,
+            (waters[k].level_units() - m.z) / 32.0
+        );
+        {
+            let (way, len, times) = f;
+            if !way {
+                e.straight += 1;
+            }
+            {
+                for (j, tm) in times.iter().enumerate() {
+                    match tm {
+                        Ok(x) => {
+                            e.out[j] += 1;
+                            e.slowest_s = e.slowest_s.max(*x);
+                        }
+                        Err(end) => e.stuck.push(format!(
+                            "{at}: not out at {} ticks a second (along {}, nor straight in 16 \
+                             headings), at ({:.1}, {:.1} m) at its time, its feet at {:.2} m",
+                            probe::RATES[j],
+                            if *way {
+                                format!("its way of {:.1} m", len / 32.0)
+                            } else {
+                                "no way of steps".to_string()
+                            },
+                            end.x / 32.0,
+                            end.y / 32.0,
+                            (end.z - 24.0) / 32.0
+                        )),
+                    }
+                }
+                e.longest_m = e.longest_m.max(len / 32.0);
+            }
+        }
+    }
+    let mut steep: HashSet<Tri> = HashSet::new();
+    for (t, (wet, _)) in &near {
+        if !wet && !flood.walkable(t.0, t.1, t.2) && !bed.contains_key(t) {
+            steep.insert(*t);
+        }
+    }
+    for t in &steep {
+        // The water of the nearest bed (by the middles), for the count.
+        let m = flood.middle(t.0, t.1, t.2);
+        if let Some((_, k)) = beds
+            .iter()
+            .map(|b| {
+                (
+                    flood
+                        .middle(b.0, b.1, b.2)
+                        .truncate()
+                        .distance(m.truncate()),
+                    bed[b],
+                )
+            })
+            .filter(|(d, _)| *d < (BANK_RINGS as f32 + 1.0) * s)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+        {
+            by.entry(family(k)).or_default().steep_banks += 1;
+        }
+    }
+    let parts: Vec<String> = by
+        .iter()
+        .map(|(k, e)| {
+            format!(
+                "{k} {} triangles, out {} and {} ({} of them with no way of steps, walked \
+                 straight), the longest way {:.1} m, the slowest {:.1} s, {} bank triangles no \
+                 floor",
+                e.wet, e.out[0], e.out[1], e.straight, e.longest_m, e.slowest_s, e.steep_banks
+            )
+        })
+        .collect();
+    r.say(format!(
+        "waters: from every reached triangle of a water's bed a body walks out (gm-core's own \
+         movement, no jump, at 64 and 20 ticks a second): {}; {:.1} s",
+        parts.join("; "),
+        t0.elapsed().as_secs_f64()
+    ));
+    let stuck: Vec<&String> = by.values().flat_map(|e| &e.stuck).collect();
+    for e in by.values() {
+        for s in e.stuck.iter().take(12) {
+            r.say(format!("waters: {s}"));
+        }
+    }
+    if !stuck.is_empty() {
+        r.fault(format!(
+            "waters: {} times a body on a water's bed does not walk out, first {}",
+            stuck.len(),
+            stuck
+                .iter()
+                .take(6)
+                .map(|s| s.as_str())
+                .collect::<Vec<_>>()
+                .join("; ")
+        ));
+    }
+    by
+}
+
 /// The roads' grades where they are built (W5 2.4, `diag.mjs` 5): along each road's line,
 /// between its samples more than 3 m apart, on the land's ground; at least two cells inside
 /// Quarry Hills, the road to the West Pass two cells short of the test's edge. (Where a road
@@ -1190,12 +1695,101 @@ fn grades(world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result<()> {
     Ok(())
 }
 
+/// The first build's dressing (docs/WORLD.md 16, `valley::dressing::check`): no thing of it
+/// inside a solid that is drawn, on a way, in the water or inside another thing.
+pub fn dressing(
+    view: &View,
+    inp: &Inputs,
+    v: &super::valley::Valley,
+    table: &crate::scenery::Table,
+    r: &mut Report,
+) -> Result<()> {
+    use super::valley::dressing::{Boxed, Seen, check, model};
+    let world = world(view)?;
+    let unseen = view
+        .manifest
+        .palette
+        .iter()
+        .position(|p| p.key == super::things::UNSEEN)
+        .map(|k| k as u8);
+    let mut drawn = Vec::new();
+    let mut instances = Vec::new();
+    for (_, d, _) in &view.tiles {
+        for (k, s) in d.solids.iter().enumerate() {
+            if !d.looks.get(k).is_some_and(|l| Some(l.walls) == unseen) {
+                drawn.push(s.clone());
+            }
+        }
+        instances.extend(d.instances.iter().copied());
+    }
+    drawn.sort();
+    drawn.dedup();
+    let seen = Seen {
+        models: &view.manifest.models,
+        instances,
+        props: view
+            .places
+            .iter()
+            .filter(|e| e.classname() == "gm_prop")
+            .collect(),
+        drawn,
+        world: &world,
+    };
+    // A tree's footprint is its trunk: the pair's by its model's box, the valley's by `[trees]
+    // models`' box at its rule's scale (half the placed one, a bush's and a fern's its own).
+    let trees = super::valley::trees::models(v)?;
+    let trunks = |key: &str, placed: f64| -> Option<(Vec<Boxed>, f64)> {
+        if key == "bo_pine" || key == "bo_tree" {
+            let row = model(table, key).ok()?;
+            let boxes = row
+                .boxes
+                .iter()
+                .filter(|b| b.solid.blocks())
+                .map(|b| (b.mins.map(f64::from), b.maxs.map(f64::from)))
+                .collect();
+            return Some((boxes, placed));
+        }
+        let m = trees.iter().find(|m| m.key == key)?;
+        let rule = if m.own_size { placed } else { placed / 2.0 };
+        let boxes = m
+            .trunk
+            .map(|t| vec![([t[0], t[2], 0.0], [t[1], t[3], t[4]])])
+            .unwrap_or_default();
+        Some((boxes, rule))
+    };
+    let (lines, faults) = check(&seen, inp, v, table, &trunks)?;
+    for l in lines {
+        r.say(l);
+    }
+    for f in faults {
+        r.fault(f);
+    }
+    Ok(())
+}
+
 /// `gm-tools land check DIR`.
-pub fn run(dir: &Path, inputs: &Path) -> Result<()> {
+pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
     let t0 = std::time::Instant::now();
     let inp = Inputs::load(inputs)?;
     let view = View::open(dir).with_context(|| format!("reading the land in {}", dir.display()))?;
-    let report = check(&view, &inp, &PAIR);
+    // The first build (docs/WORLD.md 16): the valley's zone; its inputs beside the pair's.
+    let report = if view
+        .manifest
+        .zones
+        .iter()
+        .any(|z| z.key == "monastery_valley")
+    {
+        let v = super::valley::Valley::load(&inputs.join("../valley"))?;
+        let gates = super::valley::open_gateways(&v)?;
+        let mut report = check_gated(&view, &inp, &FIRST, &gates);
+        let table = crate::scenery::load(scenery)?;
+        if let Err(e) = dressing(&view, &inp, &v, &table, &mut report) {
+            report.fault(format!("dressing: {e:#}"));
+        }
+        report
+    } else {
+        check(&view, &inp, &PAIR)
+    };
     for l in &report.lines {
         println!("land check: {l}");
     }

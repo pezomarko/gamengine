@@ -1,0 +1,460 @@
+//! Where a body stands on land (docs/WORLD.md 5): a body that fell gets up at the rest place
+//! nearest to where it fell, out of a fight's reach when another is as near; a character that
+//! left the game on the land arrives where it stood when a body can stand there, else at the
+//! rest place nearest to that. On a map nothing here is asked: its bodies get up at a free
+//! spawn of their team (gm-core's respawn) and arrive where the map says, as before.
+
+use glam::{Vec2, Vec3};
+use gm_core::collide::Aabb;
+use gm_core::movement::PlayerState;
+use gm_core::sim::Zone;
+use gm_core::trace::{CollisionWorld, Contents, Hull};
+use gm_core::vocab::EntityId;
+use tracing::info;
+
+use super::Run;
+use crate::world::RestPlace;
+
+/// How far a fight reaches from a body in it, on the ground's plane: a little beyond the
+/// longest reach of the content's abilities (1,500 units, the farthest bolt) and a
+/// companion's sight (1,400). A body standing up farther than this from everybody who
+/// fights is out of every blow, bolt and area of those fights at that moment.
+pub const FIGHT_REACH: f32 = 1536.0;
+
+/// A rest place no more than this farther than the nearest is as near: five seconds' walk at
+/// a body's run (306 units a second). A share of the distance would forbid the step aside
+/// where it matters most, a body killed beside a rest place by somebody standing on it.
+pub const AS_NEAR: f32 = 1536.0;
+
+/// How far under a body the ground may be for it to stand (gm-core's `spot_near` asks the
+/// same).
+const GROUND_BELOW: f32 = 96.0;
+
+/// The rest place for a body that fell at `fell`: the nearest by the distance on the ground's
+/// plane (ties: the first in the places' order), unless a fight reaches it (one of `fighters`
+/// stands within [`FIGHT_REACH`] of its middle) and another that no fight reaches is as near
+/// (within [`AS_NEAR`] of the nearest's distance): then the nearest of those. `None` when the
+/// land has no rest place.
+pub fn rest_place_for<'a>(
+    places: &'a [RestPlace],
+    fell: Vec3,
+    fighters: &[Vec2],
+) -> Option<&'a RestPlace> {
+    let at = fell.truncate();
+    let dist = |r: &RestPlace| r.middle.distance(at);
+    // (`min_by` gives the first of equals.)
+    let nearest = places.iter().min_by(|a, b| dist(a).total_cmp(&dist(b)))?;
+    let fought = |r: &RestPlace| fighters.iter().any(|f| f.distance(r.middle) <= FIGHT_REACH);
+    if !fought(nearest) {
+        return Some(nearest);
+    }
+    let limit = dist(nearest) + AS_NEAR;
+    places
+        .iter()
+        .filter(|r| dist(r) <= limit && !fought(r))
+        .min_by(|a, b| dist(a).total_cmp(&dist(b)))
+        .or(Some(nearest))
+}
+
+/// Whether a body can stand at `origin`: the hull is in open space there, ground is under it
+/// within 96 units, and no living body is in the way.
+pub fn stands_free(zone: &Zone, world: &dyn CollisionWorld, origin: Vec3) -> bool {
+    let hull = Hull::Player;
+    if !origin.is_finite() || world.point_contents(hull, origin) != Contents::Empty {
+        return false;
+    }
+    let down = world.trace(hull, origin, origin - Vec3::Z * GROUND_BELOW);
+    if down.start_solid || down.fraction >= 1.0 {
+        return false;
+    }
+    let bb = Aabb::around(origin, hull);
+    !zone.players().any(|p| p.alive && p.aabb().overlaps(&bb))
+}
+
+/// Where in a rest place a body stands, and which way it faces: the first of its spawns it
+/// can stand on, facing as that spawn faces; when every one is taken, a free spot round them
+/// ([`crate::world::free_spot`]), facing as the spawn it is found at faces.
+pub fn spot_in(zone: &Zone, world: &dyn CollisionWorld, place: &RestPlace) -> (Vec3, f32) {
+    if let Some(s) = place
+        .spawns
+        .iter()
+        .find(|s| stands_free(zone, world, s.origin))
+    {
+        return (s.origin, s.yaw);
+    }
+    // All taken: the ground round them (review RW2, F3), and only then the first spawn.
+    let first = place.spawns[0];
+    crate::world::free_spot(zone, world, &place.spawns, 0).unwrap_or((first.origin, first.yaw))
+}
+
+impl Run {
+    /// Where the bodies that fight stand (they dealt or took damage within the fight lock),
+    /// on the ground's plane.
+    fn fighters(&self) -> Vec<Vec2> {
+        let lock = self
+            .rate
+            .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
+        let now = self.zone.tick;
+        self.zone
+            .players()
+            .filter(|p| p.alive && p.fought_within(now, lock))
+            .map(|p| p.mover.mv.origin.truncate())
+            .collect()
+    }
+
+    /// On land: the spot, the facing and the key of the rest place nearest to `near` by
+    /// [`rest_place_for`]; `None` on a map or a land without one.
+    pub(super) fn rest_spot(&self, near: Vec3) -> Option<(Vec3, f32, String)> {
+        self.world.land()?;
+        let place = rest_place_for(&self.world.rest_places, near, &self.fighters())?;
+        let walled = super::fixtures::walled(&self.world, &self.fixed);
+        let (origin, yaw) = spot_in(&self.zone, &walled, place);
+        Some((origin, yaw, place.key.clone()))
+    }
+
+    /// `ZoneEvent::Killed`, on land: where the body fell, for where it gets up.
+    pub(super) fn note_fall(&mut self, victim: EntityId) {
+        if self.world.land().is_none() {
+            return;
+        }
+        if let Some(p) = self.zone.player(victim) {
+            self.fell_at.insert(victim, p.mover.mv.origin);
+        }
+    }
+
+    /// `ZoneEvent::Respawned` of a body a client drives, on land: it stands at the rest place
+    /// nearest to where it fell (WORLD.md 5), facing as the rest place's spawn faces, not
+    /// where gm-core's respawn put it (a spawn of the land at random). The rest of the
+    /// respawn (its pools, its pending build, what it carries) is gm-core's, and the move
+    /// comes before anybody is sent a snapshot of the body up. On a map nothing changes.
+    pub(super) fn stand_at_rest(&mut self, id: EntityId) {
+        if self.world.land().is_none() {
+            return;
+        }
+        let fell = self.fell_at.remove(&id);
+        let Some(fell) = fell.or_else(|| self.zone.player(id).map(|p| p.mover.mv.origin)) else {
+            return;
+        };
+        // The body is up already where the respawn put it: it is nobody's obstacle while
+        // its place is chosen, its own least, and it fights nobody.
+        let Some(p) = self.zone.player_mut(id) else {
+            return;
+        };
+        p.alive = false;
+        let spot = self.rest_spot(fell);
+        let Some(p) = self.zone.player_mut(id) else {
+            return;
+        };
+        p.alive = true;
+        let Some((origin, yaw, key)) = spot else {
+            return;
+        };
+        p.mover.mv = PlayerState::new(origin);
+        p.mover.yaw = yaw;
+        info!(
+            entity = id,
+            fell = format_args!("{:.0},{:.0},{:.0}", fell.x, fell.y, fell.z),
+            at = format_args!("{:.0},{:.0},{:.0}", origin.x, origin.y, origin.z),
+            yaw = format_args!("{yaw:.1}"),
+            away = format_args!("{:.0}", (origin - fell).truncate().length()),
+            rest = %key,
+            "got up at a rest place"
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ZoneConfig, ZoneWorld};
+    use gm_core::sim::{HitKind, RESPAWN_MS, Spawn, ZoneEvent};
+    use gm_core::vocab::DamageType;
+    use gm_land::file::TileData;
+    use gm_land::{Source, Tile};
+    use gm_net::transport::{Identity, server_config};
+    use std::path::Path;
+    use std::sync::Arc;
+
+    /// A zone's run on `world`, wild, nobody in it.
+    fn a_run(world: ZoneWorld) -> Run {
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let cfg = ZoneConfig {
+            wild: true,
+            ..ZoneConfig::default()
+        };
+        Run::start(cfg, Arc::new(world), endpoint, None)
+    }
+
+    /// A level land of 8,192 units a side: a newcomer's first spawn, `r1` (two spawns facing
+    /// 90) in the south-west, `r2` (two facing 180) in the north-east, a door's arrival.
+    fn rested_land(name: &str) -> ZoneWorld {
+        let dir = std::env::temp_dir().join(format!("gm-rest-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tiles = [[0, 0], [1, 0], [0, 1], [1, 1]]
+            .map(|at| (Tile::flat(at, 4096, 64, 0).unwrap(), TileData::default()))
+            .to_vec();
+        let spawn = |at: [i32; 2], angle: i32, key: &str| {
+            format!(
+                "{{\n\"classname\" \"gm_spawn\"\n\"team\" \"0\"\n{key}\n\"origin\" \"{} {} 40\"\n\"angle\" \"{angle}\"\n}}\n",
+                at[0], at[1]
+            )
+        };
+        let places = [
+            spawn([1000, 1000], 0, "\"first\" \"1\""),
+            spawn([2000, 2000], 90, "\"rest\" \"r1\""),
+            spawn([2100, 2000], 90, "\"rest\" \"r1\""),
+            spawn([6000, 6000], 180, "\"rest\" \"r2\""),
+            spawn([6100, 6000], 180, "\"rest\" \"r2\""),
+            spawn([4000, 7000], 270, "\"rest\" \"from:door\""),
+        ]
+        .concat();
+        Source {
+            side: 4096,
+            spacing: 64,
+            tiles,
+            places,
+            ..Source::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        world
+    }
+
+    /// A body of a preset at `at`, facing east.
+    fn a_body(run: &mut Run, at: Vec3) -> EntityId {
+        let build = run.zone.content.build("blade").unwrap().clone();
+        run.zone.add_player_at(build, 1, at, 0.0)
+    }
+
+    /// The body falls where it stands, as a blow that kills it would leave it (gm-core's
+    /// own bookkeeping of a death, and the event the zone reads).
+    fn kill(run: &mut Run, id: EntityId) {
+        let wait = run.zone.rate.ms_to_ticks(RESPAWN_MS);
+        let now = run.zone.tick;
+        let p = run.zone.player_mut(id).unwrap();
+        (p.alive, p.health) = (false, 0);
+        p.respawn_at = now.wrapping_add(wait);
+        run.outcomes(vec![ZoneEvent::Killed {
+            victim: id,
+            killer: 0,
+            kind: HitKind::Melee,
+            dtype: DamageType::Slash,
+            heavy: false,
+            hurt_for: 0,
+        }]);
+    }
+
+    /// The tick's stages until the body is up: where gm-core's respawn put it, and where
+    /// and facing which way it stands once the zone has read the respawn.
+    fn rise(run: &mut Run, id: EntityId) -> (Vec3, Vec3, f32) {
+        for _ in 0..run.zone.rate.ms_to_ticks(RESPAWN_MS) + 8 {
+            run.simulate();
+            let events: Vec<ZoneEvent> = run.zone.events.drain(..).collect();
+            let respawned = events
+                .iter()
+                .any(|e| matches!(e, ZoneEvent::Respawned(who) if *who == id));
+            let put = run.zone.player(id).unwrap().mover.mv.origin;
+            run.note_fights(&events);
+            run.outcomes(events);
+            if respawned {
+                let p = run.zone.player(id).unwrap();
+                assert!(p.alive);
+                return (put, p.mover.mv.origin, p.mover.yaw);
+            }
+        }
+        panic!("the body did not get up");
+    }
+
+    #[tokio::test]
+    async fn on_land_a_body_gets_up_at_the_rest_place_nearest_to_where_it_fell() {
+        let mut run = a_run(rested_land("nearest"));
+        let keys: Vec<&str> = run
+            .world
+            .rest_places
+            .iter()
+            .map(|r| r.key.as_str())
+            .collect();
+        assert_eq!(keys, ["r1", "r2"], "the door's arrivals are no rest place");
+        // Fell in the north-east: `r2`'s first spawn, facing as it faces.
+        let id = a_body(&mut run, Vec3::new(5000.0, 5000.0, 40.0));
+        kill(&mut run, id);
+        let (put, at, yaw) = rise(&mut run, id);
+        println!("fell at 5000,5000: the respawn put it at {put}, the zone at {at} facing {yaw}");
+        assert_eq!((at, yaw), (Vec3::new(6000.0, 6000.0, 40.0), 180.0));
+        // Fell in the south-west with somebody standing on `r1`'s first spawn: its second.
+        let other = a_body(&mut run, Vec3::new(2000.0, 2000.0, 40.0));
+        kill(&mut run, id);
+        run.zone.player_mut(id).unwrap().mover.mv.origin = Vec3::new(2500.0, 2500.0, 40.0);
+        run.fell_at.insert(id, Vec3::new(2500.0, 2500.0, 40.0));
+        let (_, at, yaw) = rise(&mut run, id);
+        assert_eq!((at, yaw), (Vec3::new(2100.0, 2000.0, 40.0), 90.0));
+        // The one on `r1` fights: from 3,900,3,900 `r1` is nearer by 353 units, `r2` is as
+        // near and out of the fight's reach.
+        let now = run.zone.tick;
+        run.zone.player_mut(other).unwrap().fought_at = Some(now);
+        kill(&mut run, id);
+        run.fell_at.insert(id, Vec3::new(3900.0, 3900.0, 40.0));
+        let (_, at, _) = rise(&mut run, id);
+        assert_eq!(at, Vec3::new(6000.0, 6000.0, 40.0));
+    }
+
+    #[tokio::test]
+    async fn on_a_map_a_body_gets_up_where_gm_core_s_respawn_put_it() {
+        // Today's town: no rest place, and the zone moves nobody that gets up.
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/built/town.bsp"
+        );
+        let mut run = a_run(ZoneWorld::load(Path::new(path)).unwrap());
+        assert!(run.world.rest_places.is_empty());
+        let square = Vec3::new(0.0, -200.0, 64.0);
+        let id = a_body(&mut run, square);
+        kill(&mut run, id);
+        let (put, at, yaw) = rise(&mut run, id);
+        println!("the town: fell at {square}, got up at {at} facing {yaw}");
+        assert_eq!(put, at, "the zone moved a body on a map");
+        assert!(
+            run.world
+                .spawns
+                .iter()
+                .any(|s| (s.origin - at).truncate().length() <= 120.0),
+            "at a spawn of the town (or a step beside it)"
+        );
+    }
+
+    /// Where a body gets up on the test pair (`GM_TEST_LAND`, the land's directory as
+    /// `gm-tools land build pair --out DIR` writes it): killed at three places, alone and
+    /// with a fighter on the nearest rest place. Prints the table of WORLD.md 5.
+    #[tokio::test]
+    #[ignore = "a measurement: needs the built pair in GM_TEST_LAND"]
+    async fn on_the_pair_a_body_gets_up_at_the_nearest_rest_place() {
+        let dir = std::env::var("GM_TEST_LAND").expect("GM_TEST_LAND: the pair's directory");
+        let (world, _) = ZoneWorld::load_land(Path::new(&dir)).unwrap();
+        let mut run = a_run(world);
+        println!("{} rest places", run.world.rest_places.len());
+        let places = [
+            (
+                "the Great Square, by the Bell Tower",
+                Vec3::new(300.0, 300.0, 900.0),
+            ),
+            (
+                "the Quarry Hills road, 850 m east of the fork",
+                Vec3::new(23466.0, 89994.0, 6000.0),
+            ),
+            (
+                "the North Road, 59 m outside the North Gate",
+                Vec3::new(0.0, 49400.0, 1300.0),
+            ),
+        ];
+        for (name, fell) in places {
+            for fight in [false, true] {
+                let id = a_body(&mut run, fell);
+                kill(&mut run, id);
+                let nearest = rest_place_for(&run.world.rest_places, fell, &[])
+                    .unwrap()
+                    .middle;
+                let fighter = fight.then(|| {
+                    let f = a_body(&mut run, nearest.extend(fell.z));
+                    let now = run.zone.tick;
+                    run.zone.player_mut(f).unwrap().fought_at = Some(now);
+                    f
+                });
+                let (put, at, yaw) = rise(&mut run, id);
+                println!(
+                    "{name}: fell at {:.0},{:.0}; {}got up at {:.0},{:.0},{:.0} facing {yaw:.1}, {:.0} units ({:.1} m) away; the respawn alone would have put it at {:.0},{:.0}",
+                    fell.x,
+                    fell.y,
+                    if fight {
+                        "a fighter on the nearest: "
+                    } else {
+                        ""
+                    },
+                    at.x,
+                    at.y,
+                    at.z,
+                    (at - fell).truncate().length(),
+                    (at - fell).truncate().length() / 32.0,
+                    put.x,
+                    put.y
+                );
+                run.zone.remove_player(id);
+                if let Some(f) = fighter {
+                    run.zone.remove_player(f);
+                }
+            }
+        }
+    }
+
+    fn place(key: &str, at: &[[f32; 2]]) -> RestPlace {
+        let spawns: Vec<Spawn> = at
+            .iter()
+            .map(|p| Spawn {
+                origin: Vec3::new(p[0], p[1], 40.0),
+                yaw: 90.0,
+                team: 0,
+            })
+            .collect();
+        let sum: Vec2 = spawns.iter().map(|s| s.origin.truncate()).sum();
+        RestPlace {
+            key: key.into(),
+            middle: sum / spawns.len() as f32,
+            spawns,
+        }
+    }
+
+    /// Three rest places on a line: `a` at 0, `b` at 4,000, `c` at 4,800 (its middle).
+    fn line() -> Vec<RestPlace> {
+        vec![
+            place("a", &[[0.0, 0.0]]),
+            place("b", &[[4000.0, 0.0]]),
+            place("c", &[[4700.0, 0.0], [4900.0, 0.0]]),
+        ]
+    }
+
+    fn key(places: &[RestPlace], fell: [f32; 3], fighters: &[[f32; 2]]) -> String {
+        let fighters: Vec<Vec2> = fighters.iter().map(|f| Vec2::from(*f)).collect();
+        rest_place_for(places, Vec3::from(fell), &fighters)
+            .map(|r| r.key.clone())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_body_gets_up_at_the_rest_place_nearest_on_the_ground_s_plane() {
+        let places = line();
+        assert_eq!(key(&places, [1000.0, 0.0, 40.0], &[]), "a");
+        assert_eq!(key(&places, [3000.0, 0.0, 40.0], &[]), "b");
+        // To a place's middle, not to its nearest spawn: 4,600 is 600 from `b` and 200
+        // from `c`'s middle.
+        assert_eq!(key(&places, [4600.0, 0.0, 40.0], &[]), "c");
+        // On the plane: a fall from high above `a` is still nearest `a`.
+        assert_eq!(key(&places, [1900.0, 0.0, 9000.0], &[]), "a");
+        // Ties go to the first in the places' order.
+        assert_eq!(key(&places, [2000.0, 0.0, 40.0], &[]), "a");
+        assert!(rest_place_for(&[], Vec3::ZERO, &[]).is_none());
+    }
+
+    #[test]
+    fn a_fight_s_reach_sends_the_body_to_another_as_near_and_no_farther() {
+        let places = line();
+        // A fight at `b`: from 4,200 `b` is 200 away, `c` 600: as near, and out of reach
+        // (4,800 is 1,800 from the fighter at 3,000)...
+        assert_eq!(key(&places, [4200.0, 0.0, 40.0], &[[3000.0, 0.0]]), "c");
+        // ...but a fighter at 4,000 reaches both: the nearest, `b`.
+        assert_eq!(key(&places, [4200.0, 0.0, 40.0], &[[4000.0, 0.0]]), "b");
+        // From 2,500, `b` (1,500) is in the fight's reach and `a` (2,500) is as near
+        // (within 1,536 more): `a`.
+        assert_eq!(key(&places, [2500.0, 0.0, 40.0], &[[4100.0, 0.0]]), "a");
+        // From 3,500, `a` (3,500) is not as near as `b` (500): `b`, fight or not.
+        assert_eq!(key(&places, [3500.0, 0.0, 40.0], &[[4100.0, 0.0]]), "b");
+        // A fighter beyond the reach of every place changes nothing.
+        assert_eq!(key(&places, [3500.0, 0.0, 40.0], &[[2000.0, 3000.0]]), "b");
+    }
+}

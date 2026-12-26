@@ -7,6 +7,8 @@ dossier's (`research/02-realm.md`); where a line is the story's own, it says so.
 Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
 instruction (STORY.md 1). Brought in step with the content
 (`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
+2026-12-26: section 2 names the homeland's strand, since the Knot's strands are God, family
+and homeland by Josip's sixth instruction (COSMOLOGY.md 4).
 
 ## 1. The kingdom in the king's last years
 
@@ -34,9 +36,9 @@ The story's use of it:
 - **The Rite is the *rota***, in the people's tongue: the people's oath sworn again,
   against the traitor and his curse (COSMOLOGY.md 6).
 - **A bound character is a *rotnik***: not only someone who swore, but someone whose oath
-  stands for another's. The first was the king's, with twelve beside him. Now the king's
-  strand is cut (COSMOLOGY.md 4), and every sworn person is an oath-helper to the people
-  itself.
+  stands for another's. The first was the king's, with twelve beside him. Now the homeland's
+  strand, which the king held, is cut (COSMOLOGY.md 4), and every sworn person is an
+  oath-helper to the people itself.
 - **Twelve** is therefore the kingdom's number: twelve kindreds, twelve oath-helpers,
   twelve of the sworn to answer the Traitor King (CAMPAIGN.md 5), and twelve pupils of the
   Black School, which mocks it.
