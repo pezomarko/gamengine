@@ -1839,15 +1839,22 @@ repository: "What the valley wears", G2); the drawing follows them where it says
   top to the north, as qbsp lays a floor), times its tint and its macro, lit as before. The
   land's tiles are one texture array, the tiles its table names for its palette (32 at
   the most, at the tier's side in the GPU's format, made as a map's: CONTENT.md 15.2).
-- **Open ground** is meadow below 370 to 430 m and drier above, by the height and a noise
-  of 30 m; the generator's rock and snow cells (its 40 degrees and 850 m, a staircase of
-  cells) are open ground too, and the drawing decides them again:
+- **Open ground** (the grass, Quarry Hills' grass) is its own below 370 to 430 m and drier
+  above, by the height and a noise of 30 m; the generator's rock and snow cells (its 40
+  degrees and 850 m, a staircase of cells) wear the grass under them, and the drawing
+  decides them again. The flats are darker and cooler under 0.5 m over the sea and dry from
+  2 m (the country's table, 2026-12-26):
 - **Rock** by steepness, from the normal at the pixel, from 34 to 42 degrees with 5 degrees
   of noise: its tile projected along the three axes and blended by the normal, so it does
   not stretch down a face, and banded by a noise of the height every 20 m, so a valley wall
   of 50 to 60 degrees is layered rock and not one grey sheet. **Snow** from 830 to 890 m
   with 40 m of noise, taken off faces steeper than 46 to 56 degrees, so cliffs above the
-  line stay rock and the snow's edge follows the land, not the cells. The slow noises
+  line stay rock and the snow's edge follows the land, not the cells. What the steep rule
+  lays over the ground goes by the cells under it (2026-12-26): a kind's own steep wear
+  where one of the pixel's four cells names one (a quarry's pale cut faces; chalk with its
+  bands at half), none where one keeps its own tile (a bank, a bed, mud: cut by hand or by
+  water), the rule's rock elsewhere; far off by the cells about each corner, which carries
+  it in its paint's last byte. It costs no read: the four cells are gathered already. The slow noises
   (40, 60 and 120 m) are read at the corners and blended; the rest at the pixel, each one
   filtered read of a texture of noise of 256 a side (a run of hashes cost 3 ms on the
   integrated GPU).

@@ -44,7 +44,9 @@ struct Wear {
     // rgb: the flat colour, linear; a: the units one repeat covers.
     flat: vec4<f32>,
     // x: the macro's repeat, units (0: none); y: its power; z: the edge's softness against
-    // another kind; w: 1 for open ground (low or high by the height).
+    // another kind (in the steep table, the strata's strength); w: bits: 1 open ground (its
+    // own below the line, the high above), 2 wet low down, 8 to 15 the entry it wears under
+    // the rule plus one, 16 to 23 its steep wear (255: its own tile).
     more: vec4<f32>,
 };
 
@@ -64,10 +66,13 @@ struct Wears {
     // 1 where the land has rock, snow, open ground; w: the level of `tiles` a macro is
     // read at (32 texels a repeat).
     rules: vec4<f32>,
-    rock: Wear,
+    // The wet ground's tint; from and to which height it is wet, units.
+    wet: vec4<f32>,
+    wet_range: vec4<f32>,
     snow: Wear,
-    low: Wear,
     high: Wear,
+    // What the steep rule lays over the ground: 0 the rule's rock, then the rows' own.
+    steep: array<Wear, 8>,
     // By paint: what a cell of it wears.
     ground: array<Wear, 256>,
     // By layer: the tile's average colour, linear, and its luminance.
@@ -141,20 +146,38 @@ fn macro_of(layer: i32, w: Wear, uv: vec2<f32>) -> f32 {
     return clamp(pow(luminance(t) / wears.means[layer].a, w.more.y), 0.5, 1.5);
 }
 
-// What a cell of paint `k` wears: open ground the low or the high by `high` (0 to 1).
-fn ground_worn(k: u32, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, high: f32) -> vec3<f32> {
+// What a cell of paint `k` wears at height `z`: the entry it wears under the rule where
+// it names one; open ground its own and the high by `high` (0 to 1); wet ground darker low
+// down.
+fn ground_worn(k: u32, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, high: f32, z: f32) -> vec3<f32> {
     let w = wears.ground[k];
-    if (w.more.w > 0.0) {
-        var c = vec3<f32>(0.0);
+    let bits = bitcast<u32>(w.more.w);
+    let under = (bits >> 8u) & 255u;
+    var d = w;
+    if (under > 0u) {
+        d = wears.ground[under - 1u];
+    }
+    var c: vec3<f32>;
+    if ((bitcast<u32>(d.more.w) & 1u) != 0u && wears.rules.z > 0.0) {
+        c = vec3<f32>(0.0);
         if (high < 1.0) {
-            c += worn(wears.low, at, dx, dy) * (1.0 - high);
+            c += worn(d, at, dx, dy) * (1.0 - high);
         }
         if (high > 0.0) {
             c += worn(wears.high, at, dx, dy) * high;
         }
-        return c;
+    } else {
+        c = worn(d, at, dx, dy);
     }
-    return worn(w, at, dx, dy);
+    if ((bits & 2u) != 0u) {
+        c *= mix(wears.wet.rgb, vec3<f32>(1.0), smoothstep(wears.wet_range.x, wears.wet_range.y, z));
+    }
+    return c;
+}
+
+// What the steep rule lays over a cell of paint `k`: an entry of the steep table, or 255.
+fn steep_of(k: u32) -> u32 {
+    return (bitcast<u32>(wears.ground[k].more.w) >> 16u) & 255u;
 }
 
 // How much of a dome over the axis a face is open to, by its normal's share along that
@@ -223,6 +246,9 @@ struct GroundOut {
     // The rules' slow noises, read at the corners: the slope's (-1 to 1), and how far the
     // high ground's line and the snow line move there, units.
     @location(7) wobble: vec3<f32>,
+    // What the steep rule lays over the cells about the corner (far off): the steep
+    // table's entry, or 255 where a cell keeps its own tile.
+    @location(8) @interpolate(flat) steep: u32,
 };
 
 @vertex
@@ -240,6 +266,8 @@ fn vs_ground(in: GroundIn) -> GroundOut {
     out.normal = n;
     out.cell = node;
     out.block = in.more.zw;
+    let steep = in.paint.a >> 1u;
+    out.steep = select(steep, 255u, steep == 127u);
     let world = rel.xy + land.anchor.xy;
     out.wobble = vec3<f32>(
         2.0 * noise(world / 1280.0) - 1.0,
@@ -253,7 +281,14 @@ fn vs_ground(in: GroundIn) -> GroundOut {
 // rule for areas): each kind's weight by the pixel's place between the cells, raised or
 // lowered by a noise of 3 m of its own, and worn as far as it comes within its softness
 // of the strongest. Where all four are one kind, that kind.
-fn areas(cell: vec2<f32>, block: vec2<f32>, at: vec2<f32>, world: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, high: f32) -> vec3<f32> {
+// What `areas` gives: the colour, and what the steep rule lays over the cells there (255
+// where any of them keeps its own tile, else the highest entry they name).
+struct Areas {
+    colour: vec3<f32>,
+    steep: u32,
+};
+
+fn areas(cell: vec2<f32>, block: vec2<f32>, at: vec2<f32>, world: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, high: f32, z: f32) -> Areas {
     let c = cell - 0.5;
     let i = floor(c);
     let f = c - i;
@@ -267,8 +302,9 @@ fn areas(cell: vec2<f32>, block: vec2<f32>, at: vec2<f32>, world: vec2<f32>, dx:
     let k2 = g.x;
     let k3 = g.y;
     if (k0 == k1 && k0 == k2 && k0 == k3) {
-        return ground_worn(k0, at, dx, dy, high);
+        return Areas(ground_worn(k0, at, dx, dy, high, z), steep_of(k0));
     }
+    let steep = max(max(steep_of(k0), steep_of(k1)), max(steep_of(k2), steep_of(k3)));
     // A kind's weights together at its first corner; `live` where a corner is a kind's first.
     var w0 = (1.0 - f.x) * (1.0 - f.y);
     var w1 = f.x * (1.0 - f.y);
@@ -317,31 +353,31 @@ fn areas(cell: vec2<f32>, block: vec2<f32>, at: vec2<f32>, world: vec2<f32>, dx:
     var total = 0.0;
     let x0 = max(0.0, s0 - best + wears.ground[k0].more.z);
     if (x0 > 0.0) {
-        sum += x0 * ground_worn(k0, at, dx, dy, high);
+        sum += x0 * ground_worn(k0, at, dx, dy, high, z);
         total += x0;
     }
     if (live1) {
         let x1 = max(0.0, s1 - best + wears.ground[k1].more.z);
         if (x1 > 0.0) {
-            sum += x1 * ground_worn(k1, at, dx, dy, high);
+            sum += x1 * ground_worn(k1, at, dx, dy, high, z);
             total += x1;
         }
     }
     if (live2) {
         let x2 = max(0.0, s2 - best + wears.ground[k2].more.z);
         if (x2 > 0.0) {
-            sum += x2 * ground_worn(k2, at, dx, dy, high);
+            sum += x2 * ground_worn(k2, at, dx, dy, high, z);
             total += x2;
         }
     }
     if (live3) {
         let x3 = max(0.0, s3 - best + wears.ground[k3].more.z);
         if (x3 > 0.0) {
-            sum += x3 * ground_worn(k3, at, dx, dy, high);
+            sum += x3 * ground_worn(k3, at, dx, dy, high, z);
             total += x3;
         }
     }
-    return sum / max(total, 1e-6);
+    return Areas(sum / max(total, 1e-6), steep);
 }
 
 // Where a kind's own noise is read from.
@@ -351,8 +387,7 @@ fn seed(k: u32) -> vec2<f32> {
 
 // The rock's tile projected along the three axes and blended by the normal (sharpness 4),
 // so that it does not stretch down a face; its macro along the axis the face looks most.
-fn rock_worn(rel: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> {
-    let w = wears.rock;
+fn rock_worn(w: Wear, rel: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> {
     if (w.tint.a < 0.0) {
         return w.flat.rgb;
     }
@@ -398,20 +433,22 @@ fn rock_worn(rel: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec3
 
 // Rock by steepness (banded by height) and snow by height, off the steepest faces, laid
 // over `base`: their tiles as far as `far` (0 to 1) is under 1, their flat colours past it.
-fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far: f32, dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> {
+fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far: f32, dx: vec3<f32>, dy: vec3<f32>, steep: u32) -> vec3<f32> {
     var albedo = base;
     let slope = degrees(acos(clamp(n.z, -1.0, 1.0)));
     let jitter = in.wobble.x;
-    if (wears.rules.x > 0.0) {
+    // (A cell cut by hand or by water keeps its own tile on a steep face.)
+    if (wears.rules.x > 0.0 && steep != 255u) {
         let r = smoothstep(wears.rock_rule.x, wears.rock_rule.y, slope + wears.rock_rule.z * jitter);
         if (r > 0.0) {
-            var rock = wears.rock.flat.rgb;
+            let w = wears.steep[min(steep, 7u)];
+            var rock = w.flat.rgb;
             if (far < 1.0) {
-                rock = mix(rock_worn(in.rel, n, dx, dy), rock, far);
+                rock = mix(rock_worn(w, in.rel, n, dx, dy), rock, far);
             }
             if (wears.rock_rule.w > 0.0) {
                 let bands = noise3(vec2<f32>(in.rel.z / wears.rock_rule.w, (world.x + world.y) / 76800.0));
-                rock *= 0.5 + bands;
+                rock *= 1.0 + w.more.z * (bands - 0.5);
             }
             albedo = mix(albedo, rock, r);
         }
@@ -447,10 +484,13 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
         high = smoothstep(wears.high_rule.x, wears.high_rule.y, in.rel.z + in.wobble.y);
     }
     var albedo = in.paint;
+    var steep = in.steep;
     if (far < 1.0) {
-        albedo = mix(areas(in.cell, in.block, in.rel.xy, world, dx.xy, dy.xy, high), albedo, far);
+        let a = areas(in.cell, in.block, in.rel.xy, world, dx.xy, dy.xy, high, in.rel.z);
+        albedo = mix(a.colour, albedo, far);
+        steep = a.steep;
     }
-    albedo = laid_over(albedo, in, n, world, far, dx, dy);
+    albedo = laid_over(albedo, in, n, world, far, dx, dy, steep);
     return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
 }
 
@@ -461,7 +501,7 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
 fn fs_ground_far(in: GroundOut) -> @location(0) vec4<f32> {
     let n = normalize(in.normal);
     let world = in.rel.xy + land.anchor.xy;
-    let albedo = laid_over(in.paint, in, n, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0));
+    let albedo = laid_over(in.paint, in, n, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0), in.steep);
     return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
 }
 

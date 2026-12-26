@@ -381,8 +381,9 @@ struct GroundVertex {
     node: u16,
     /// The x and y of its unit normal, which points up.
     slope: [i16; 2],
-    /// The paint of the cell north-east of it at this step, sRGB; the last byte is 1 on a
-    /// skirt's lower corner.
+    /// The mean flat colour of the cells about it at this step, sRGB; the last byte's low
+    /// bit is 1 on a skirt's lower corner, its others what the steep rule lays over the
+    /// cells about it (`wear::Wears::steep_of`, 127 for their own tile).
     paint: [u8; 4],
 }
 
@@ -1360,6 +1361,23 @@ impl TileMesh {
                 sum.map(|c| to_byte(c / count as f32))
             }
         };
+        // What the steep rule lays over the cells about a node (what the far ground takes):
+        // the highest entry of the steep table they name, 127 where any keeps its own tile.
+        let node_steep = |i: i64, j: i64| -> u8 {
+            let mut most = 0u8;
+            for dj in -1..1 {
+                for di in -1..1 {
+                    if let Some(k) = around_kind[around(i + di, j + dj)] {
+                        most = most.max(wears.steep_of(k as usize));
+                    }
+                }
+            }
+            if most == wear::KEEP {
+                127
+            } else {
+                most.min(126)
+            }
+        };
         // The kinds a pixel reads: the tile's cells and a ring of its neighbours'.
         let side_block = n as i64 + 2;
         let mut kind_block = Vec::with_capacity((side_block * side_block) as usize);
@@ -1433,7 +1451,12 @@ impl TileMesh {
                         (normal.x * 32767.0).round() as i16,
                         (normal.y * 32767.0).round() as i16,
                     ],
-                    paint: [paint[0], paint[1], paint[2], skirt as u8],
+                    paint: [
+                        paint[0],
+                        paint[1],
+                        paint[2],
+                        skirt as u8 | node_steep(i as i64, j as i64) << 1,
+                    ],
                 }
             };
             for b in 0..=m {

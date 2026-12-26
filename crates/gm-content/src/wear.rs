@@ -17,8 +17,7 @@
 //! roof = { tile = "wood_plank", metres = 2.0 }
 //!
 //! [rule]
-//! open = ["bo_grass", "bo_rough", "bo_rock", "bo_snow"]
-//! low = "bo_grass"
+//! open = ["bo_grass", "bo_hills"]
 //! high = "bo_rough"
 //! rock = "bo_rock"
 //! snow = "bo_snow"
@@ -68,6 +67,14 @@ pub struct Wear {
     /// The picture a quarter turned (a plank's boards upright on a wall).
     #[serde(default)]
     pub turn: bool,
+    /// Laid over the steep by the rule: how strongly the rule's bands show on it (1;
+    /// chalk, whose beds are in its tile, 0.5).
+    #[serde(default = "one")]
+    pub strata: f32,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 fn plain() -> [f32; 3] {
@@ -86,6 +93,19 @@ fn soft() -> f32 {
 pub struct Ground {
     /// A paint's key in a land's palette.
     pub kind: String,
+    /// What a cell of this kind wears on its flat parts and under the rule's rock and
+    /// snow, by the key of another ground row: the generator's rock and snow cells wear
+    /// the grass under them, its chalk cells the downs.
+    #[serde(default)]
+    pub under: Option<String>,
+    /// What the steep rule lays over this kind in the rule's rock's place (a quarry's pale
+    /// cut faces, chalk); none: the rule's rock.
+    #[serde(default)]
+    pub steep: Option<Wear>,
+    /// A steep face of this kind keeps its own tile: a kind cut by hand or by water (a
+    /// peat cut, a bank), where any of a pixel's four cells is one.
+    #[serde(default)]
+    pub keep: bool,
     #[serde(flatten)]
     pub wear: Wear,
 }
@@ -105,13 +125,10 @@ pub struct Solid {
 #[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
-    /// The kinds that are open ground: drawn as `low` below the line and `high` above it,
-    /// whatever the generator painted (its rock and snow among them), rock and snow then
-    /// laid over by their rules.
+    /// The kinds that are open ground: drawn in their own wear below the line and in
+    /// `high` above it, rock and snow then laid over by their rules.
     #[serde(default)]
     pub open: Vec<String>,
-    #[serde(default)]
-    pub low: Option<String>,
     #[serde(default)]
     pub high: Option<String>,
     #[serde(default = "high_from")]
@@ -144,6 +161,23 @@ pub struct Rule {
     pub snow_off_from_deg: f32,
     #[serde(default = "snow_off_over")]
     pub snow_off_over_deg: f32,
+    /// The kinds that are wet low down (a beach, the flats): times `wet_tint` under
+    /// `wet_from_m` over the sea, blended to their own colour by `wet_to_m`.
+    #[serde(default)]
+    pub wet: Vec<String>,
+    #[serde(default = "plain")]
+    pub wet_tint: [f32; 3],
+    #[serde(default = "wet_from")]
+    pub wet_from_m: f32,
+    #[serde(default = "wet_to")]
+    pub wet_to_m: f32,
+}
+
+fn wet_from() -> f32 {
+    0.5
+}
+fn wet_to() -> f32 {
+    2.0
 }
 
 fn high_from() -> f32 {
@@ -187,7 +221,6 @@ impl Default for Rule {
     fn default() -> Rule {
         Rule {
             open: Vec::new(),
-            low: None,
             high: None,
             high_from_m: high_from(),
             high_over_m: high_over(),
@@ -203,6 +236,10 @@ impl Default for Rule {
             snow_noise_m: snow_noise(),
             snow_off_from_deg: snow_off_from(),
             snow_off_over_deg: snow_off_over(),
+            wet: Vec::new(),
+            wet_tint: plain(),
+            wet_from_m: wet_from(),
+            wet_to_m: wet_to(),
         }
     }
 }
@@ -305,7 +342,7 @@ impl Table {
         let mut out: Vec<&str> = self
             .ground
             .iter()
-            .map(|g| &g.wear)
+            .flat_map(|g| std::iter::once(&g.wear).chain(g.steep.as_ref()))
             .chain(self.solids.iter().flat_map(|s| [&s.walls, &s.roof]))
             .filter_map(|w| w.tile.as_deref())
             .collect();
@@ -370,6 +407,9 @@ impl Table {
                     w.soft, SOFT.0, SOFT.1
                 ));
             }
+            if !within(w.strata, (0.0, 2.0)) {
+                bad.push(format!("{row}: strata of {} (from 0 to 2)", w.strata));
+            }
         };
         let key = |row: &str, k: &str, bad: &mut Vec<String>| {
             if !valid_key(k) {
@@ -388,6 +428,23 @@ impl Table {
                 bad.push(format!("{row}: named twice"));
             }
             wear(&row, &g.wear, &mut bad);
+            if let Some(steep) = &g.steep {
+                wear(&format!("{row}, its steep"), steep, &mut bad);
+                if g.keep {
+                    bad.push(format!(
+                        "{row}: a steep of its own and kept (one or the other)"
+                    ));
+                }
+            }
+            if let Some(u) = &g.under {
+                match self.ground.iter().find(|o| &o.kind == u) {
+                    None => bad.push(format!("{row}: under {u:?}, no ground row of the table")),
+                    Some(o) if o.under.is_some() || o.kind == g.kind => bad.push(format!(
+                        "{row}: under {u:?}, which is under another (one step at the most)"
+                    )),
+                    _ => {}
+                }
+            }
         }
         let mut seen = std::collections::BTreeSet::new();
         for s in &self.solids {
@@ -422,12 +479,7 @@ impl Table {
     /// What is wrong with one rule, each without its row.
     fn rule_problems(&self, r: &Rule) -> Vec<String> {
         let mut bad = Vec::new();
-        let named = [
-            ("low", &r.low),
-            ("high", &r.high),
-            ("rock", &r.rock),
-            ("snow", &r.snow),
-        ];
+        let named = [("high", &r.high), ("rock", &r.rock), ("snow", &r.snow)];
         for (what, k) in named {
             if let Some(k) = k
                 && self.ground(k).is_none()
@@ -442,8 +494,22 @@ impl Table {
                 ));
             }
         }
-        if !r.open.is_empty() && (r.low.is_none() || r.high.is_none()) {
-            bad.push("open ground without a low and a high wear".to_string());
+        if !r.open.is_empty() && r.high.is_none() {
+            bad.push("open ground without a high wear".to_string());
+        }
+        for k in &r.wet {
+            if self.ground(k).is_none() {
+                bad.push(format!(
+                    "its wet ground {k:?} is no ground row of the table"
+                ));
+            }
+        }
+        let rising = r.wet_from_m < r.wet_to_m;
+        if r.wet_tint.iter().any(|t| !(TINT.0..=TINT.1).contains(t)) || !rising {
+            bad.push(format!(
+                "wet ground's tint {:?} from {} to {} m (a tint from {} to {}, the heights rising)",
+                r.wet_tint, r.wet_from_m, r.wet_to_m, TINT.0, TINT.1
+            ));
         }
         let degrees = |v: f32| (0.0..=90.0).contains(&v);
         let positive = |v: f32| v > 0.0;
@@ -531,7 +597,7 @@ mod tests {
         assert!(bad.is_empty(), "{bad:#?}");
         assert!(table.ground("bo_grass").is_some());
         let r = &table.rule;
-        assert!(r.rock.is_some() && r.snow.is_some() && r.low.is_some() && !r.open.is_empty());
+        assert!(r.rock.is_some() && r.snow.is_some() && r.high.is_some() && !r.open.is_empty());
     }
 
     #[test]
@@ -595,7 +661,7 @@ mod tests {
             "ground bo_nowhere: a flat colour has no repeat",
             "solid bo_stone, its roof: neither a tile nor a colour",
             "rule: its rock \"bo_rock\" is no ground row",
-            "rule: open ground without a low and a high wear",
+            "rule: open ground without a high wear",
             "rule: rock from 85 deg over 10 deg is not a slope",
             "rule: snow from 830 m over 0 m is not a height",
             "rule: strata of -1",
