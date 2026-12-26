@@ -138,7 +138,7 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
 }
 
 const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol] [--walk-gap SECS] [--leash UNITS] [--pace 0..1]] [--bots N] [--secs N] \
-[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|test|dash|first|stands|sips|lure|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
+[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|home|test|dash|first|stands|sips|lure|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
@@ -458,7 +458,7 @@ async fn main() -> anyhow::Result<()> {
                     .travel_to
                     .as_ref()
                     .and_then(|_| match behaviour_of(&args.behaviours, i) {
-                        Behaviour::Journey => args.travel_after,
+                        Behaviour::Journey | Behaviour::Home => args.travel_after,
                         _ => args.travel_after.or(Some(10)),
                     })
                     .map(Duration::from_secs),
@@ -541,6 +541,10 @@ async fn main() -> anyhow::Result<()> {
         for rep in &reports {
             for line in rep.journey.iter().flat_map(|j| j.lines(&rep.name)) {
                 println!("{line}");
+            }
+            if !rep.fixtures.is_empty() {
+                let states: Vec<String> = rep.fixtures.iter().map(u8::to_string).collect();
+                println!("doors {}: {}", rep.name, states.join(","));
             }
         }
         for rep in reports

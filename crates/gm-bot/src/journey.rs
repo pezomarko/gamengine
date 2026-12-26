@@ -125,6 +125,10 @@ pub struct JourneyReport {
     pub called_back: Vec<String>,
     pub passed: Vec<String>,
     pub deaths: u32,
+    /// The dungeon's clock (START.md 5, "Doors"): the seconds left as it was first told, and
+    /// how many of them were left when the rite was done.
+    pub clock: Option<u32>,
+    pub bound_left: Option<u32>,
     /// Everything this map had for it is done, and what it was at when it ended.
     pub done: bool,
     pub doing: &'static str,
@@ -210,6 +214,11 @@ impl JourneyReport {
             self.called_back.join(","),
         ));
         out.push(format!(
+            "clock {who}: closes_in={} bound_left={}",
+            or_dash(self.clock),
+            or_dash(self.bound_left),
+        ));
+        out.push(format!(
             "lesson {who}: rounds={} turned={} yielded={} struck_first={}",
             list(self.rounds.iter().map(|r| r.to_string())),
             or_dash(self.turned.map(|t| format!("{t:?}").to_lowercase())),
@@ -291,6 +300,10 @@ pub struct Newcomer {
     kit: Vec<u16>,
     seed: u64,
     raid: Option<Raid>,
+    /// It does not leave a dungeon whose clock runs (`Behaviour::Home`): it is taken home.
+    pub stays: bool,
+    /// The tick at which the dungeon closes.
+    closes: Option<u32>,
     /// It tries things out at the rack ("test, then commit").
     pub tester: Option<Tester>,
     kinds: HashMap<EntityId, BodyKind>,
@@ -368,6 +381,8 @@ impl Newcomer {
                 raid.silent = true;
                 raid
             }),
+            stays: false,
+            closes: None,
             tester: None,
             kinds: HashMap::new(),
             dummies: of("dummy"),
@@ -411,6 +426,19 @@ impl Newcomer {
     /// Everything this map had for it is behind it.
     pub fn done(&self) -> bool {
         self.step == Step::Done
+    }
+
+    /// It has nothing left to do here, and goes by itself.
+    pub fn leaves(&self) -> bool {
+        self.done() && !(self.stays && self.closes.is_some())
+    }
+
+    /// `FromZone::Closing`.
+    fn on_closing(&mut self, left: Option<u32>) {
+        self.closes = left.map(|ms| self.tick + ms / 1000 * self.hz);
+        if let Some(ms) = left {
+            self.report.clock.get_or_insert(ms.div_ceil(1000));
+        }
     }
 
     /// The report as it stands.
@@ -515,6 +543,7 @@ impl Newcomer {
                     tester.hear(answer);
                 }
             }
+            FromZone::Closing(left) => self.on_closing(*left),
             FromZone::Returning(Some(back)) if back.who.is_empty() => {
                 if !self.report.called_back.contains(&back.stage) {
                     self.report.called_back.push(back.stage.clone());
@@ -531,6 +560,8 @@ impl Newcomer {
                     .and_then(|f| pack.abilities.get(f as usize))
                     .map(|a| a.key.clone());
                 self.report.rite = Asked::Done;
+                let left = |at: u32| at.saturating_sub(self.tick) / self.hz;
+                self.report.bound_left = self.closes.map(left);
                 self.step = Step::Books(self.tick);
             }
             _ => {}
