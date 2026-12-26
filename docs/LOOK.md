@@ -2415,6 +2415,13 @@ Rejected: a tile for every kind the palettes name (the peat, the beck's stones, 
 the hills are tints of the valley's; each new tile is 175 KB on a desktop); coals on the
 charcoal hearths (fire in their gaps: the hearths are cold); a sand of its own for the flats.
 
+**Taken in (2026-12-26, G7).** The six zones' own kinds have their rows since their palette
+came (`bo_peat`, `bo_beckbed`, `bo_charcoal`, `bo_reeds`, `bo_chalk`; the solids `bo_brick`,
+`bo_white`, `bo_flag`); the lamp stays its paint, flat. One change from the table: the
+Lighthouse wears the pale plaster at the most tint the drawing holds (2), not the warm
+plaster at 1.25 to 1.38, which came out beige beside the flat white it replaced; the warm
+plaster cannot reach white under that cap. The country wears 29 tiles of 32, the six zones 25.
+
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
 The maps have stood their props since the town and the dungeon were built to their plans
