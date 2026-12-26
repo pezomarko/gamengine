@@ -726,9 +726,23 @@ impl Run {
     /// The dungeon made new: every encounter, chest and door as at the start, nothing thrown,
     /// nobody's fight remembered, and the raid that was here over.
     fn renew(&mut self) {
+        // (Only a fight that was on has been thrown away: the rooms nobody fought in are told
+        // and counted as nothing.)
+        let posts = self.world.creature_posts.iter();
+        let on: BTreeSet<String> = posts
+            .map(|p| p.encounter.clone())
+            .filter(|name| self.director.encounter_engaged(name))
+            .collect();
         self.zone.clear_thrown();
+        let before = self.director.events.len();
         self.director
             .renew(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
+        let told = self.director.events.split_off(before);
+        let real = |ev: &DirectorEvent| match ev {
+            DirectorEvent::Encounter { name, .. } => on.contains(name),
+            _ => true,
+        };
+        self.director.events.extend(told.into_iter().filter(real));
         self.renew_fixtures();
         self.left_fights.clear();
         self.early_presses.clear();

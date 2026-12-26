@@ -361,11 +361,23 @@ mod in_simulated_time {
             cfg.raid_empty = empty;
         });
         let addr = zone_addr(&sim);
+        let side_report = side.windows.clone();
         sim.client("players", async move {
             play(Door { side, addr }).await;
             Ok(())
         });
         sim.run().expect("simulation completes");
+        // Every fight that began was won or thrown away, and nothing else was: a making new
+        // counts no fight that was not on.
+        let windows = side_report.lock().unwrap();
+        if let Some(r) = windows.last() {
+            let over = r.encounters_reset + r.encounters_cleared;
+            assert!(
+                over <= r.encounters_engaged,
+                "{over} fights over of {} begun",
+                r.encounters_engaged
+            );
+        }
     }
 
     struct Door {

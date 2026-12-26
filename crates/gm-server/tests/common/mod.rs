@@ -116,7 +116,7 @@ pub struct ZoneSide {
     pub cert: CertificateDer<'static>,
     pub bsp: Arc<Bsp>,
     report: Arc<Mutex<Option<ZoneReport>>>,
-    windows: Arc<Mutex<Vec<ZoneReport>>>,
+    pub windows: Arc<Mutex<Vec<ZoneReport>>>,
     socket: Arc<Mutex<Option<Arc<TurmoilSocket>>>>,
 }
 
