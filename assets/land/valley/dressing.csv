@@ -43,15 +43,15 @@ the monastery's court,the well's kerb,well_ring,94400,108480,8960,0,1,ground,the
 the West Pass watch post,the beacon,beacon,50530,96343,8059,272.95,1,the tower's top (inside its parapet),West Pass watch post: beacon brazier at 50530 96343,gm_flame 2 and light 300 at 50530 96343 8123 (the basket's top; the land's are 40 over the tower's top),
 the Narrows watch post,the beacon,beacon,83817,48933,6030,354.47,1,the tower's top (inside its parapet),Narrows watch post: beacon brazier at 83817 48933,gm_flame 2 and light 300 at 83817 48933 6094 (the basket's top; the land's are 40 over the tower's top),
 the Old Quarry,the crane,crane,69120,121760,9280,270,2,ground (the rim),the quarry's crane: post at 69120 121760; the quarry's crane: jib at 69120 121616,,"the boom over the face to the south; stored at half, placed at 2"
-the Old Quarry,cut stone,cut_blocks,70888,108531,8307,301,1,ground,the Old Quarry: cut block at 70880 108544,,the big block where the solid stood
-the Old Quarry,cut stone,cut_blocks,71106,108721,8309,278,1,ground,the Old Quarry: cut block at 71104 108736,,the big block where the solid stood
-the Old Quarry,cut stone,cut_blocks,71303,108466,8283,296,1,ground,the Old Quarry: cut block at 71296 108480,,the big block where the solid stood
-the Old Quarry,cut stone,cut_blocks,70095,108956,8359,345,1,ground,the Old Quarry: cut block at 70080 108960,,the big block where the solid stood
-the Old Quarry,cut stone,cut_blocks,70284,109174,8358,318,1,ground,the Old Quarry: cut block at 70272 109184,,the big block where the solid stood
-the Old Quarry,cut stone,cut_blocks,71693,108855,8294,326,1,ground,the Old Quarry: cut block at 71680 108864,,the big block where the solid stood
-the Old Quarry,spoil,spoil_heap,70272,108544,8345,20,1,ground (the pit's floor),,,"beside the cut stone, off the cart track"
-the Old Quarry,spoil,spoil_heap,71168,109120,8332,140,1,ground (the pit's floor),,,"beside the cut stone, off the cart track"
-the Old Quarry,spoil,spoil_heap,71872,108288,8262,260,1,ground (the pit's floor),,,"beside the cut stone, off the cart track"
+the Old Quarry,cut stone,cut_blocks,68008,113331,8544,301,1,ground (the pit's floor),the Old Quarry: cut block at 68000 113344,,the big block where the solid stood; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)
+the Old Quarry,cut stone,cut_blocks,68226,113521,8544,278,1,ground (the pit's floor),the Old Quarry: cut block at 68224 113536,,the big block where the solid stood; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)
+the Old Quarry,cut stone,cut_blocks,68423,113266,8544,296,1,ground (the pit's floor),the Old Quarry: cut block at 68416 113280,,the big block where the solid stood; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)
+the Old Quarry,cut stone,cut_blocks,67215,113756,8544,345,1,ground (the pit's floor),the Old Quarry: cut block at 67200 113760,,the big block where the solid stood; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)
+the Old Quarry,cut stone,cut_blocks,67404,113974,8544,318,1,ground (the pit's floor),the Old Quarry: cut block at 67392 113984,,the big block where the solid stood; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)
+the Old Quarry,cut stone,cut_blocks,68813,113655,8544,326,1,ground (the pit's floor),the Old Quarry: cut block at 68800 113664,,the big block where the solid stood; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)
+the Old Quarry,spoil,spoil_heap,67392,113344,8544,20,1,ground (the pit's floor),,,"beside the cut stone, off the cart track; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)"
+the Old Quarry,spoil,spoil_heap,68288,113920,8544,140,1,ground (the pit's floor),,,"beside the cut stone, off the cart track; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)"
+the Old Quarry,spoil,spoil_heap,68992,113088,8544,260,1,ground (the pit's floor),,,"beside the cut stone, off the cart track; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)"
 the camp in Orchard Wood,a tent,tent,126400,81024,8253,135,1,ground,the camp in Orchard Wood; tent: walls at 126400 81024; the camp in Orchard Wood; tent: roof at 126400 81024,,
 the camp in Orchard Wood,a tent,tent,127104,80960,8265,100,1,ground,the camp in Orchard Wood; tent: walls at 127104 80960; the camp in Orchard Wood; tent: roof at 127104 80960,,
 the camp in Orchard Wood,a tent,tent,126784,80160,8132,200,1,ground,the camp in Orchard Wood; tent: walls at 126784 80160; the camp in Orchard Wood; tent: roof at 126784 80160,,
@@ -70,3 +70,15 @@ the Captain's hollow,a boulder,boulder,118976,127680,10560,148,0.883,ground,the 
 the Captain's hollow,a boulder,boulder,118016,128480,10560,143,0.819,ground,the Captain's hollow: boulder at 118016 128480,,as wide as the solid it replaces
 the Captain's hollow,a boulder,boulder,119200,128384,10560,177,1.085,ground,the Captain's hollow: boulder at 119200 128384,,as wide as the solid it replaces
 the Captain's hollow,a boulder,boulder,118560,127104,10560,117,0.681,ground,the Captain's hollow: boulder at 118560 127104,,as wide as the solid it replaces
+the Old Quarry,rubble,boulder,65853,112458,8544,192,1,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,65482,112701,8544,92,0.6,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,65050,113377,8544,64,0.8,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,64864,114114,8544,154,0.7,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,64988,114853,8544,14,1,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,65423,115465,8544,336,0.6,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,66103,115825,8544,346,0.8,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,66837,116066,8544,354,0.9,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,67570,116193,8544,334,0.6,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,68310,116330,8544,314,1,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,69243,116093,8544,288,0.7,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the Old Quarry,rubble,boulder,69666,114607,8544,134,0.8,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"

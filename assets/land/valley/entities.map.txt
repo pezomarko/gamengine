@@ -1981,13 +1981,13 @@
 {
 "classname" "gm_prop"
 "model" "cart"
-"origin" "70560 108160 8301"
+"origin" "67680 112960 8544"
 "angle" "100"
 }
 {
 "classname" "gm_prop"
 "model" "tool_rack"
-"origin" "69888 109568 8371"
+"origin" "67008 114368 8544"
 "angle" "100"
 }
 {

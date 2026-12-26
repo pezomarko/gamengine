@@ -3354,6 +3354,39 @@ the wheel, facing it) and a keep-off by a building's door side is left to the ge
 Rejected: a solid added before the mill only to push the trees off. The strewn cover gives one
 grass tuft more where the shrine stood (12,079); the pin moves.
 
+**The monastery's slope and the Old Quarry** (2026-12-26, package G6; the same list's items 4
+and 12). The 750 m from the mill to the gate were open meadow. The woods' outlines are the
+pair's curves (not this table's), so the slope grows by `[scatter] single`, the Green's oak's
+rule: 74 oaks, an avenue every 32 m up the abbey path's last climb (from s 700, 11 m either
+side of its line, clear of the keep's 6 m off the formation) and two groves of a 22 by 20 m
+lattice on the slope below the precinct's south wall, either side of the forecourt and left
+out of the Green's sight of the gate and the church. From the Green they are the dark band
+the tower stands pale over; V07's eye keeps its place (the tower shows from it since the
+tower's model). The quarry's works stood on meadow 100 m south-east of the pit as the land
+cuts it (the floor at 267.0 m is cut only where the land stood higher: an oval 156 by 144 m
+north-west of the drawn mouth, rimmed by low faces and the two benches). The six cut blocks,
+the three placed spoil heaps, the shelter, the cart and the tool rack move 90 m west and 150 m
+north onto that floor (`dressing.csv`, `boxes.csv`, `entities.map.txt`), and 12 boulders
+(`dressing.csv`, at its end, scaled 0.6 to 1) lie 3 m out from the faces' toes. V20's eye
+stands on the floor's south part looking north up the benches. Rejected: the floor lowered to
+the mouth's grade (W10 2.8 says "open to the south at grade"; with the floor at W5's 267.0
+the mouth lies 8 m under it): it moves the ground, the reference's check heights and the
+cutting, and is the generator's and the designer's question together. Measured on the first
+build: oak 3,408 instances (3,333), boulder 79 (67), the colliders 37,921 (37,834), the
+meadows' cover grass_tall 5,377, grass_tuft 12,081, flowers 5,304; the table's trees at 40 a
+hectare 75 single oaks and 166 meadow oaks (one meadow oak more where the shelter stood);
+`dressing.csv` 83 rows; the pin moves again.
+
+**Views re-placed by what they showed** (2026-12-26, package G6; the list's item 14).
+`views.csv` takes new eyes for V18 (the terraces seen along their walls from their south-east
+end, the monastery at their far end), V19 (between the orchard's first two rows, along them),
+V20 (above), V30 (25 m outside the north wood's nearest edge, which stood 172 m off) and V32
+(above the terraces looking south-west over the valley: the ridge over the east wood has no
+ground a body stands on, and a body started there falls 47 m into the wood; renamed). V07
+keeps its eye: the tower shows from it since its model. V33 and V34 keep theirs: by the ground
+the City's Bell Tower stands whole over the horizon from both (80 m of 80), and what hides it
+at 2.9 and 3.4 km is the air's fog, not the eye.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.

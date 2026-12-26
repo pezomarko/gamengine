@@ -84,7 +84,7 @@ pub const FIRST: Counts = Counts {
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
     // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body.
-    unseen: 37_834,
+    unseen: 37_921,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -95,8 +95,8 @@ pub const FIRST: Counts = Counts {
     // in `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn, mill_house, porter_lodge,
     // gatehouse, watch_tower, dungeon_front, mill_bridge, range_butt, crate_stack, street_arch.
     instances: &[
-        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_079, 5302, 590, 950, 925, 632, 19, 1852, 4,
+        13_433, 652, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852, 4,
         4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
