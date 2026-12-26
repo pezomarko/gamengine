@@ -1118,6 +1118,13 @@ impl ClientState {
         })
     }
 
+    pub fn pose_yaw(&self, id: EntityId, t: f64) -> Option<f32> {
+        match self.tracks.get(&id)?.around(t) {
+            (Some((_, a)), Some((_, b))) if a.anim != b.anim => Some(quant::wire_to_yaw(a.yaw)),
+            _ => None,
+        }
+    }
+
     /// Boxes of living other players at `t`, for drawing.
     pub fn other_boxes(&self, t: impl Into<f64>) -> Vec<Aabb> {
         self.others_at(t)

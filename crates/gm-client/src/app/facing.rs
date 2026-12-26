@@ -2,7 +2,10 @@
 //! air (LOOK.md 13.9).
 
 use glam::{Vec2, Vec3};
-use gm_core::sim::anim;
+use gm_core::sim::{GuardState, Mover, anim};
+use gm_core::vocab::Mode;
+use gm_net::client::{ClientState, RenderEntity};
+use gm_net::snapshot::flags;
 
 /// A body turns toward its way of travel this fast when it is drawn.
 const TURN_DEG_PER_SEC: f32 = 720.0;
@@ -78,6 +81,22 @@ pub(crate) struct Facing {
 
 fn guards(anim: u8) -> bool {
     matches!(anim, anim::GUARD | anim::PARRY)
+}
+
+pub(crate) fn own_look(m: &Mover, mode: Mode, camera: f32) -> (f32, bool) {
+    let turned = m.lock_yaw.is_some();
+    let look = if turned { m.yaw } else { camera };
+    let free = mode == Mode::Rpg && !turned && m.guard == GuardState::None;
+    (look, free)
+}
+
+pub(crate) fn other_look(c: Option<&ClientState>, e: &RenderEntity, at: f64) -> (f32, bool) {
+    let classic = e.flags & flags::RPG != 0;
+    if !(classic && guards(e.anim)) {
+        return (e.yaw, classic);
+    }
+    let told = c.and_then(|c| c.pose_yaw(e.id, at));
+    (told.unwrap_or(e.yaw), false)
 }
 
 /// The short way round from `from` to `to`, in degrees.
@@ -157,7 +176,7 @@ impl Facing {
             self.aside = 0.0;
             match way {
                 Some(way) => calm(between(self.yaw, way), dt),
-                None if anim::acts(anim) || guards(anim) => quick(between(self.yaw, look), dt),
+                None if anim::acts(anim) => quick(between(self.yaw, look), dt),
                 None => 0.0,
             }
         } else {
@@ -364,6 +383,11 @@ mod tests {
             90.0,
             0.1
         ));
+        assert!(near(
+            after(90.0, 180.0, still, anim::GUARD, true, 0.25),
+            90.0,
+            0.1
+        ));
         // Never drawn yet: the look, once.
         assert!(near(
             Facing::first(30.0, still, anim::IDLE, true).yaw,
@@ -385,18 +409,60 @@ mod tests {
             0.0,
             0.1
         ));
-        for guard in [anim::GUARD, anim::PARRY] {
-            for travel in [still, back] {
-                let turned = after(90.0, 180.0, travel, guard, true, 0.25);
-                assert!(near(turned, 180.0, 0.1), "{turned}");
-            }
-        }
         // A target-action's turn: the caller passes the mover's yaw and no freedom.
         assert!(near(
             after(90.0, 45.0, still, anim::IDLE, false, 0.25),
             45.0,
             0.1
         ));
+    }
+
+    #[test]
+    fn a_classic_guard_turns_the_own_body_and_letting_go_leaves_it() {
+        let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::COMBAT);
+        let build = pack.build("ironclad").unwrap().clone();
+        let sheet = gm_core::build::Sheet::new(build, &pack, 1);
+        let still = Vec3::ZERO;
+        let back = Vec3::new(-200.0, 0.0, 0.0);
+        let (camera, enemy) = (180.0, 90.0);
+        let parry = GuardState::Parry { until: 9 };
+        for (guard, pose) in [(GuardState::Block, anim::GUARD), (parry, anim::PARRY)] {
+            for late in [0.02, 0.15, 1.0] {
+                for travel in [still, back] {
+                    let mut m = Mover::spawn(Vec3::ZERO, camera, &sheet);
+                    let mut f = Facing::placed(0.0);
+                    let mut shown = |m: &Mover, travel, anim, secs| {
+                        let (look, free) = own_look(m, Mode::Rpg, camera);
+                        go(&mut f, look, travel, anim, free, secs)
+                    };
+                    m.guard = guard;
+                    m.yaw = camera;
+                    assert!(
+                        near(shown(&m, travel, pose, 0.3), camera, 0.1),
+                        "nobody near"
+                    );
+                    m.lock_yaw = Some((enemy, 1));
+                    m.yaw = enemy;
+                    assert!(near(shown(&m, travel, pose, 0.3), enemy, 0.1));
+                    m.guard = GuardState::None;
+                    m.lock_yaw = None;
+                    m.yaw = camera;
+                    let left = shown(&m, travel, pose, late);
+                    assert!(near(left, enemy, 0.1), "{pose} let go {late} s ago: {left}");
+                    let left = shown(&m, still, anim::IDLE, 1.0);
+                    assert!(near(left, enemy, 0.1), "{pose} is over: {left}");
+                    let gone = shown(&m, back, anim::RUN, 1.5);
+                    assert!(near(gone, 180.0, 0.5), "{gone}");
+                }
+            }
+            let mut m = Mover::spawn(Vec3::ZERO, camera, &sheet);
+            for mode in [Mode::Action, Mode::Fps] {
+                for guard in [guard, GuardState::None] {
+                    m.guard = guard;
+                    assert_eq!(own_look(&m, mode, camera), (camera, false));
+                }
+            }
+        }
     }
 
     #[test]
