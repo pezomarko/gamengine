@@ -748,7 +748,9 @@ CI. The rule that makes it so is SOUND.md 2's: IEEE basics only (add, multiply, 
 `powf`, `sin` or anything from the platform's libm, whose last bits differ between
 machines. A test pins the icons' hashes as it pins the patches'. The view is orthographic,
 the model's longest axis from bottom-left to top-right (as every RPG draws a sword), lit
-from the top-left, filling 28 of the 32 dots, on transparent. A creature's or avatar's
+from the top-left, filling 28 of the 32 dots, on transparent. **A door's key** (2026-12-26; `icon_of_key`,
+the keys of `assets/fixtures/models.toml`: 14.8) stands upright, its ring over its bit, lit and
+filled the same way: `fixture/<key>` in the icon sheets, from the model and from no hand. A creature's or avatar's
 portrait is the head and shoulders from the front, the same way (from the collarbones to
 the hair since 2026-12-23: at the HUD's 36 dots the face was too small to tell whose it
 was, over a bare chest and the arms of the T-pose). **One portrait a look**

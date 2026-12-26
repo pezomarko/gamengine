@@ -916,7 +916,7 @@ Sparring Master and his three rounds in every style, the banner of the second mo
 after it; there is no part 37 any more), `40-market.ui`
 (a stall), `45-signpost.ui` (the card of the ways out), `48-door.ui` (a door that is shut says
 why), `49-doors.ui` (in at the Dungeon's door and out by its stairs), `50-dungeon.ui` (the
-lent squad), `54-gate-won.ui` (the Gate to its result's card), `60-geared.ui` (after `play.sh
+lent squad), `54-gate-won.ui` (the Gate to its result's card, then its chest, the raid's key and the door to the Hall), `60-geared.ui` (after `play.sh
 give`: things in the bag, a weapon worn), `65-rite.ui` (the rite at the town's altar),
 `70-arena.ui` (the character's page after it, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
