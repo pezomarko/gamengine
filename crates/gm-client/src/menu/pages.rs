@@ -513,12 +513,21 @@ fn settings_body<C: Canvas>(
     }
     // The keyboard alone (MODES.md 13.1), for who has no mouse: off unless turned on here.
     // A finger has no keyboard to be alone.
+    // The count of what the own hand dealt and healed (CLIENT.md 4.7) stands beside it: the
+    // HUD has its plate where a mouse plays, and the page no row to spare.
     if !ui.touch {
+        let halves = ui::Row::new(col.take(h), 8.0 * s).split(2);
         changed |= ui.checkbox(
             id!("settings.keyboard_only"),
-            col.take(h),
+            halves[0],
             w(W::UiSettingsKeyboardOnly),
             &mut settings.keyboard_only,
+        );
+        changed |= ui.checkbox(
+            id!("settings.meter"),
+            halves[1],
+            w(W::UiSettingsMeter),
+            &mut settings.meter,
         );
     }
     rule(ui, col.take(5.0 * s));

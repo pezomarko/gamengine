@@ -3288,6 +3288,7 @@ invert = "Invert mouse up and down"
 invert_look = "Invert look up and down"   # the same, under a finger
 jolt = "Camera jolt on heavy blows"      # FEEL.md 3.6: a small jolt of the view's angles, on by default
 keep_striking = "Classic: keep striking the picked enemy"   # MODES.md 5.7: shown to who plays Classic, off by default
+meter = "Count damage and healing"   # CLIENT.md 4.7: what the own hand dealt and healed, on the HUD; off by default
 keyboard_only = "Keyboard only: no mouse"   # MODES.md 13.1: the arrows turn the view, 1 and 2 are the mouse's buttons; off by default
 fullscreen = "Fullscreen"
 back = "Back"
@@ -3426,6 +3427,15 @@ shared = "It shares a cooldown with {ability}."
 full = "{n} skills are the most. Take one out first."
 
 # ---------- the HUD (hud_view.rs) ----------
+# The count of what the own hand dealt and healed (CLIENT.md 4.7, Settings::meter).
+[ui.meter]
+fight = "Fight"
+stay = "Here"
+dealt = "{n} dealt"
+healed = "{n} healed"
+fight_over = "Fight over: {dealt} damage dealt, {healed} healed."
+stay_over = "{place}, in all: {dealt} damage dealt, {healed} healed."
+
 [ui.hud]
 lock_none = "No enemy in front to lock on."   # MODES.md 16: Tab found nobody
 objective = "{do}"

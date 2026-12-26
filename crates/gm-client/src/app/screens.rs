@@ -1360,6 +1360,7 @@ impl App {
             .flatten();
         self.screens.notices.prompt(prompt);
         self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
+        let tally = self.tally_frame().filter(|_| playing);
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         // On land the place is the land's zone the body stands in (WORLD.md 2.4): its
         // name is said in a banner on entering it, as a zone's is on arrival.
@@ -1398,6 +1399,7 @@ impl App {
         }
         let at = self.lanes_at(ui);
         let frame = crate::notice::Frame {
+            tally,
             time: self.clock.started.elapsed().as_secs_f32(),
             keys: self.style(),
             platform: self.hands().platform,

@@ -1006,7 +1006,7 @@ its own life (START.md 13, mockups 05 to 07):
 | Lane | Where | Shows | Life |
 |---|---|---|---|
 | card | the middle, the world dimmed | a card its owner draws in the slot (the trial's result, death, the rite) | until answered |
-| banner | upper middle, in the frame's middle | one at a time, four waiting: an unlock, a stage done, the place's name on arrival | 5 s; a place's name 3 s, an unlock 8 s |
+| banner | first in the toasts' lane, top right under the tracker (since 2026-12-26, below); under fingers, who have no such lane, the upper middle | one at a time, four waiting: an unlock, a stage done, the place's name on arrival | 5 s; a place's name 3 s, an unlock 8 s |
 | teaching | over the hotbar | one lesson, its keys drawn as keys | until done, or 20 s |
 | prompt | under the aim, right of the own body in third person | the thing in reach: its key, its name, what the key does | while in reach |
 | toast | the right edge, under the tracker | three lines: bought, loot, a refusal with its reason, a heal from another | 5 s |
@@ -1032,6 +1032,44 @@ The rules, each held by a test of `notice/tests.rs`:
   is one of the table as well (WORDS.md 5.4); `{k.action}` in either is
   filled from the action map for the style played and what the hands are on (`App::toast`,
   the lesson's lane), and a lesson's and the corner's keys are drawn as key caps.
+
+**The news is a toast, top right** (2026-12-26). Josip: "The center of screen messages
+about progress in dungeon or quest should be a toast in right upper corner". Where a frame
+has a lane of toasts (every one but a phone's), the banner that is up is drawn as the first
+of them (`notice/draw.rs`, `news`): a toast's plate at the top of the lane against its right
+edge, the kind of news, the name and the key in the first ink, then the sentence and what
+is done and next, wrapped where the lane ends. The toasts hang under it. It says as much as
+the toasts that are up leave it room for: all of it, or the kind, the name and the key, or
+the name and the key (the chat's log has the whole line; in a frame as low as 1280×720 a
+third toast of two rows has no room under it for the news's seconds). It is still the
+banner lane's notice: one at a time, its own seconds, withdrawn by its id, and on the
+record as `notice.banner` with all its words, so a script that waits for one finds it. The
+picture of a new skill and its key cap are not drawn in a toast; a result's card has them.
+**Not changed: the cards** (a stage's result, death, the rite), which stand in the middle
+until answered. Under fingers nothing changed.
+
+**The count** (2026-12-26). Josip: "Also i want to have a damage dealt and healing done i
+can sve for fight or full dungeon. This can be toggled in menu,settings". Read as "see",
+and kept in the log too. `Settings::meter` (a box on the Settings page beside the
+keyboard's, "Count damage and healing", off to begin with, not under fingers) shows a plate
+on the foot of the toasts' lane, which then ends over it (`notice.meter`):
+
+```
+Fight  1240 dealt  310 healed
+Town   58700 dealt  11200 healed
+```
+
+The first row is the fight that goes on, or the last one fought; the second the whole stay
+in the zone, under the zone's name. A fight is the blows of the own hand, the blows on the
+own body and the healings of the own hand with less than eight seconds between them (the
+eight seconds the HUD's plate keeps whom one fought); the next begins at nothing. Dealt is
+what `FromZone::Hit` says the own hand took off somebody's health; healed is what
+`FromZone::Healed` says it gave back, to the own body too (a rest is no healing). As a
+fight ends, and as the zone is left, the sums are said in a toast and so in the chat's log:
+"Fight over: 1240 damage dealt, 310 healed.", "Dungeon, in all: 58700 damage dealt, 11200
+healed." (`app/tally.rs`). The count is kept whether or not it is shown, so switching it on
+in a fight shows the fight. Open: the squad's part and the party's are not counted; nothing
+is written to a file.
 
 Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
 places them as the mockups do (the banner 75 dots from the top, in the frame's middle;
@@ -1552,6 +1590,7 @@ client itself:
 | `keep_striking` | the Classic style: one click on an enemy has the character go on striking it (4.6, MODES.md 5.7): `false` to begin with |
 | `keyboard_only` | the keyboard alone, for who has no mouse: the arrows turn the view and `1` and `2` are the mouse's buttons (4.6, MODES.md 13.1): `false` to begin with |
 | `target_lock` | the lock: `Tab` holds the view, and the body with it, on the enemy in front, and `Tab` lets it go; the box is on the Controls page (MODES.md 16): `false` to begin with |
+| `meter` | the count: damage dealt and healing done by the own hand, in the fight and in the stay, on the HUD and said as each ends (4.7): `false` to begin with |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 | `taught` | the lessons each character has had here (4.10), the hands' by control style: `Ana: look.action move.action weak; Brann: look.classic` |
 
