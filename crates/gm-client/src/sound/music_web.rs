@@ -8,8 +8,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use wasm_bindgen::JsCast;
-use wasm_bindgen::closure::Closure;
 use web_sys::{
     AudioBuffer, AudioBufferSourceNode, AudioContext, AudioScheduledSourceNode, GainNode,
 };
@@ -413,13 +411,13 @@ impl Graph {
             }
             None => at + rings,
         };
-        // Its nodes let go of each other when it has ended (the closure frees itself).
+        // Its nodes let go of each other when it has ended (the closure frees itself, and is
+        // called once though the event may come twice: `web::on_ended`).
         let (g, p) = (gain.clone(), panner.clone());
-        let ended = Closure::once_into_js(move || {
+        super::web::on_ended(&source, move || {
             let _ = g.disconnect();
             let _ = p.disconnect();
         });
-        AudioScheduledSourceNode::set_onended(&source, Some(ended.unchecked_ref()));
         Some(Voice {
             source,
             gain,

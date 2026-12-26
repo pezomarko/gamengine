@@ -14,7 +14,7 @@ use gm_model::sound::air::{RAMP_SECS, SLOTS};
 
 use super::air::{HAIR, Told, moved};
 use super::synth::Cue;
-use super::web::{buffer_rate, move_param};
+use super::web::{buffer_rate, move_param, on_ended};
 
 /// What a browser needs to make a voice: the context, the master, the patches' buffers.
 pub type Graph<'a> = (&'a AudioContext, &'a GainNode, &'a [AudioBuffer]);
@@ -41,15 +41,14 @@ impl Nodes {
         self.let_go_when_ended();
     }
 
+    /// (Called once though the event may come twice: `web::on_ended`.)
     fn let_go_when_ended(&self) {
         let (source, gain, panner) = (self.source.clone(), self.gain.clone(), self.panner.clone());
-        let ended = wasm_bindgen::closure::Closure::once_into_js(move || {
+        on_ended(&self.source, move || {
             let _ = source.disconnect();
             let _ = gain.disconnect();
             let _ = panner.disconnect();
         });
-        use wasm_bindgen::JsCast;
-        AudioScheduledSourceNode::set_onended(&self.source, Some(ended.unchecked_ref()));
     }
 }
 

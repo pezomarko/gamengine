@@ -109,9 +109,16 @@ fn ramp_from(p: &AudioParam, now: f64, from: f32, value: f32, secs: f64) {
     let _ = p.linear_ramp_to_value_at_time(value, now + secs);
 }
 
-/// Have `source` call `f` once when it ends (the closure frees itself then).
-fn on_ended(source: &AudioBufferSourceNode, f: impl FnOnce() + 'static) {
-    let f = Closure::once_into_js(f);
+/// Have `source` call `f` once when it ends (the closure frees itself then). The handler
+/// first takes itself off its source (since 2026-12-26, review RV3): Chrome fires `ended`
+/// twice when a scheduled stop falls beside the end of the source's buffer, and a closure of
+/// one call, called again, throws ("closure invoked recursively or after being dropped").
+pub(super) fn on_ended(source: &AudioBufferSourceNode, f: impl FnOnce() + 'static) {
+    let own = source.clone();
+    let f = Closure::once_into_js(move || {
+        AudioScheduledSourceNode::set_onended(&own, None);
+        f();
+    });
     AudioScheduledSourceNode::set_onended(source, Some(f.unchecked_ref()));
 }
 

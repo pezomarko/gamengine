@@ -736,7 +736,14 @@ browser makes no buffer under 8,000 Hz: 2.2), and makes a
 `playbackRate` for the pitch, connected into a free chain whose gain and pan are set for
 it, and started. A chain is free when its latest source has **ended** (the source's own
 `ended` event, which fires on a stop as well, through a closure that frees itself after
-firing: `Closure::once_into_js`, nothing leaked per cue); the chain remembers which start
+firing: `Closure::once_into_js`, nothing leaked per cue; the handler first takes itself off
+its source, `web::on_ended`, the same for a cue's source, an air voice's and a music voice's,
+since 2026-12-26, review RV3: Chrome fires `ended` twice when a scheduled stop falls beside
+the end of the source's buffer, 119 of 600 sources stopped within 3 ms of their end in the
+reviewer's page, and the closure's second call threw "closure invoked recursively or after
+being dropped", an EXCEPTION line that fails a browser gate; a `Stop` 8 ms on at a charge's
+own end meets it; rejected: a listener with `once`, which cured it as well and needs one
+more type of the browser's bindings); the chain remembers which start
 its source was, so that an older source's late `ended` cannot free the chain under a
 newer one. No free chain: the quietest is **stolen** (its source stopped). A `Stop` ramps
 the chain whose source plays that voice to nothing over 8 ms from the gain its start set
