@@ -2952,7 +2952,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
 | `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26) | `dbe224b3…64e4959f` |
 | `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26) | `38ef4418…f1a49fbc` |
-| `buildings.csv` | the houses' table: each building's model over its boxes, 29 rows (2026-12-26; the guest hall, the infirmary, the monastery's barn, the quarry's shelter and the footbridge added that evening: left out, and said, until their models are in the pack) | `0e85c1ca…02d10dfa90d` |
+| `buildings.csv` | the houses' table: each building's model over its boxes, 30 rows (2026-12-26; the guest hall, the infirmary, the monastery's barn, the quarry's shelter, the footbridge and the bell tower added that evening: left out, and said, until their models are in the pack; the column `reach_m`, added here, empty but for the bell tower's 1,200) | `e3aa87e7…4267e13e` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
 **The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
@@ -3168,7 +3168,7 @@ and the cover over them dropped by the check alone (the land would fail it).
 **The buildings (2026-12-26, package K4; the houses' table, the orchestrator's decision of that
 day).** `buildings.csv` row for row, its columns `dressing.csv`'s but for `hides`: each
 building an instance of its model at its place, yaw and scale (its foot the row's height: the
-floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`); the
+floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`) or the reach its row names (`reach_m`, the orchestrator's decision of 2026-12-26: the bell tower, 43 m, stands as its model from across the valley at 1,200 m; rejected: one reach for all, which would draw a house's model to 1.2 km); the
 boxes it hides stay as they were, the building's collider with their paints and the barrier's
 rule where they close the valley, each drawn only beyond 256 m (`away`, 14): a building is its
 model near and its box far. A model has no collider of its own. A row whose model the pack does

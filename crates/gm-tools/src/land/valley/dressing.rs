@@ -60,10 +60,14 @@ pub struct Row {
     /// The solids it hides (a building's: they stay, drawn only far), by name.
     pub hides: Vec<String>,
     pub light: Option<Light>,
+    /// How far its model is drawn and from where the boxes it hides are (a building's row,
+    /// `reach_m`; empty: `BUILDING_REACH_M`).
+    pub reach_m: u16,
 }
 
 /// A building's reach (the orchestrator's decision of 2026-12-26): its model is drawn within
-/// 256 m, the boxes it hides only beyond, unless its row says otherwise (no row does yet).
+/// 256 m, the boxes it hides only beyond, unless its row says otherwise in `reach_m` (the bell
+/// tower's 1,200 m: it stands as its model from across the valley).
 pub const BUILDING_REACH_M: u16 = 256;
 
 /// A line of a table with quoted cells (a quote in a quoted cell doubled).
@@ -206,6 +210,7 @@ fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
         k(what)?,
         k("light")?,
     );
+    let reach = head.iter().position(|h| h == "reach_m");
     let mut out = Vec::new();
     for (n, l) in lines.enumerate() {
         if l.trim().is_empty() {
@@ -237,6 +242,10 @@ fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
             replaces: replaced,
             hides: hidden,
             light: light(&c[li]).with_context(at)?,
+            reach_m: match reach.map(|k| c[k].trim()).filter(|v| !v.is_empty()) {
+                Some(v) => v.parse::<u16>().with_context(at)?,
+                None => BUILDING_REACH_M,
+            },
         });
     }
     Ok(out)
@@ -245,13 +254,19 @@ fn read(v: &Valley, name: &str, what: &str) -> Result<Vec<Row>> {
 /// Which of the table's solids the buildings' rows hide (each stays, drawn only beyond its
 /// model's reach); a name the table does not have is refused.
 pub fn hiding(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<bool>> {
+    Ok(hidden_reaches(rows, table)?.iter().map(|r| *r > 0).collect())
+}
+
+/// Each of the table's solids' reach from where it is drawn: its hiding building's reach, 0 for
+/// one no building hides.
+pub fn hidden_reaches(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<u16>> {
     let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (k, (m, _)) in table.iter().enumerate() {
         for n in &m.names {
             by_name.entry(n.as_str()).or_default().push(k);
         }
     }
-    let mut hidden = vec![false; table.len()];
+    let mut hidden = vec![0u16; table.len()];
     for row in rows {
         for name in &row.hides {
             let found = by_name.get(name.as_str()).ok_or_else(|| {
@@ -261,7 +276,7 @@ pub fn hiding(rows: &[Row], table: &[(Made, Footprint)]) -> Result<Vec<bool>> {
                 )
             })?;
             for &k in found {
-                hidden[k] = true;
+                hidden[k] = row.reach_m;
             }
         }
     }

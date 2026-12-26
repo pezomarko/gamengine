@@ -487,6 +487,7 @@ fn assemble(
         let footprints: Vec<valley::things::Footprint> = table0.iter().map(|(_, fp)| *fp).collect();
         let replacing = valley::dressing::replacing(&dressing, &table0)?;
         let hidden = valley::dressing::hiding(&buildings, &table0)?;
+        let reaches = valley::dressing::hidden_reaches(&buildings, &table0)?;
         let pieces_at = valley::piece_places(v)?;
         let trees = valley::trees::trees(
             &inputs,
@@ -568,7 +569,7 @@ fn assemble(
             thrown_solids.extend(s);
         }
         let extra: Vec<gm_land::Solid> = colliders.iter().chain(&thrown_solids).cloned().collect();
-        valley_things(&mut b, v, &heights, (&replacing.solids, &hidden), &extra)
+        valley_things(&mut b, v, &heights, (&replacing.solids, &reaches), &extra)
             .context("what stands on the valley")?;
         // The buildings: each its model, no collider of its own (its boxes stay).
         let mut housed = Vec::with_capacity(buildings.len());
@@ -586,8 +587,8 @@ fn assemble(
             housed.push(i);
         }
         b.out.notes.push(format!(
-            "the valley's buildings: {} models over their boxes, drawn within {} m; {} boxes \
-             drawn only beyond it",
+            "the valley's buildings: {} models over their boxes, drawn within their reach ({} m \
+             but where a row says); {} boxes drawn only beyond it",
             housed.len(),
             valley::dressing::BUILDING_REACH_M,
             hidden.iter().filter(|h| **h).count()
@@ -646,7 +647,7 @@ fn assemble(
         b.out.within_m = vec![0; b.out.instances.len()];
         b.out
             .within_m
-            .extend(housed.iter().map(|_| valley::dressing::BUILDING_REACH_M));
+            .extend(buildings.iter().map(|r| r.reach_m));
         b.out.instances.extend(housed);
         for t in &strewn.things {
             let detail = valley::dressing::model(table, &t.model)?.tier == scenery::Tier::Detail;
@@ -757,7 +758,7 @@ fn valley_things(
     b: &mut Builder,
     v: &valley::Valley,
     heights: &Heights,
-    (replaced, hidden): (&[bool], &[bool]),
+    (replaced, hidden): (&[bool], &[u16]),
     extra: &[gm_land::Solid],
 ) -> Result<()> {
     use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids};
@@ -832,7 +833,7 @@ fn valley_things(
         anyhow::bail!("the dressing replaced solids of another table");
     }
     for (((m, _), gone), far) in ruled.into_iter().zip(replaced).zip(hidden) {
-        if *gone && *far {
+        if *gone && *far > 0 {
             anyhow::bail!(
                 "{:?} is both replaced by the dressing and hidden by a building",
                 m.names
@@ -840,8 +841,10 @@ fn valley_things(
         }
         if !gone {
             b.put(m.kind, m.solid, &m.walls, &m.roof)?;
-            if *far && let Some(p) = b.out.solids.last_mut() {
-                p.beyond_m = valley::dressing::BUILDING_REACH_M;
+            if *far > 0
+                && let Some(p) = b.out.solids.last_mut()
+            {
+                p.beyond_m = *far;
             }
         } else if m.closing {
             b.put(m.kind, m.solid, UNSEEN, UNSEEN)?;
