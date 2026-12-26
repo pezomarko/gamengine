@@ -368,12 +368,16 @@ impl People {
             Do::Accept if stand.armed(false) => {
                 let version = shown.version;
                 let accept = PlayerEcon::TradeAccept { trade, version };
-                Some((What::Accept(shown.theirs.clone()), accept))
+                let (mine, theirs) = (shown.mine.clone(), shown.theirs.clone());
+                Some((What::Accept(mine, theirs), accept))
             }
             _ => None,
         };
         if let Some((what, op)) = op {
             self.notice.clear();
+            if let Some(t) = &mut self.trade {
+                t.refused = None;
+            }
             self.ask(hub, what, op);
         }
     }

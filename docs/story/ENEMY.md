@@ -3,9 +3,9 @@
 Who stands behind the story's enemies, what he holds, and what his knights did to Pomer.
 Section 1 is Josip's; the rest is the director's reading of it, and says where it chooses.
 
-Status (2026-12-26): v0. Canon by Josip's word (STORY.md 1, the seventh instruction);
-nothing built. The other chapters were brought in step the same day. Section 8 has what the
-content still owes.
+Status (2026-12-26): v0. Canon by Josip's word (STORY.md 1, the seventh instruction, and
+his notes that followed it the same day); nothing built. The other chapters were brought in
+step the same day. Section 8 has what the content still owes.
 
 ## 1. What Josip set down (2026-12-26)
 
@@ -28,6 +28,31 @@ His first sentence answers two entries the chapters had under Rejected: "one dar
 behind everything", and "the old gods as the enemy, or the Church as the enemy"
 (COSMOLOGY.md 8).
 
+More followed the same day, from his notes of 2026-12-25, one at a time. On the old
+knowledge:
+
+> The main reason pope is so strong is because his master has access to ancient giant and
+> vile human knowledge. That knowledge was vast, and it covered magic, astronomy, astrology,
+> mathematics, physics, telekinesis and loads of stuff. That knowledge is hidden from all
+> but master of pope. And that master uses them to bring darkness into this world.
+
+> Regarding that knowledge, since nothing is without Gods approval, it can still be found
+> in any place in the world, either by finding a rare artifact, special giant location,
+> some old neutral very strong and wise monk, through blessing of god if the player
+> achieved enough gametime and was righteous enough to deserve it
+
+> Also zvonimir was gifted with a bit of dark knowledge directly from pope
+
+On why the sacks succeeded:
+
+> Why templars were so successfull in pillaging? The were in control of really mighty
+> Dragons and they had a lot of orcs which were used as slaves
+
+And on the orcs:
+
+> When the orcs were freed, because of templars using them as slaves, they became enranged
+> against any humans, not just templars. But orcs are peacfull race usually
+
 ## 2. The canon
 
 - **The First Fallen.** There is one dark lord. He is unknown: nobody has seen him. He may
@@ -46,6 +71,19 @@ behind everything", and "the old gods as the enemy, or the Church as the enemy"
   recovering.
 - **Why the kingdom is falling.** That is the big reason Croatia lost to foreign powers.
 - **Croats.** The people are Croats, and the story never calls them Slavs.
+- **The old knowledge.** The Giants and the vile men of the first age had a vast
+  knowledge: magic, astronomy, astrology, mathematics, physics, telekinesis and much else.
+  It is hidden from all but the pope's master. He uses it to bring darkness into the
+  world, and it is the main reason the pope is so strong.
+- **It can still be found.** Nothing is without God's approval, so the knowledge can
+  still be found, anywhere in the world: in a rare artifact, at a special place of the
+  Giants, from some old, neutral, very strong and wise monk, or through the blessing of
+  God, if the player has played long enough and been righteous enough to deserve it.
+- **Zvonimir** was given a little of the dark knowledge by the pope himself.
+- **Dragons and slaves.** The Templars pillaged so well because they controlled really
+  mighty dragons, and had a great many orcs, whom they used as slaves.
+- **The freed orcs.** Orcs are a peaceful race, usually. Because the Templars used them as
+  slaves, the orcs who were freed became enraged against all humans, not only Templars.
 
 ## 3. What follows (the director's)
 
@@ -74,14 +112,17 @@ behind everything", and "the old gods as the enemy, or the Church as the enemy"
   the Glagolites keep their days. The first covenant was sworn on Saint Peter, never to
   carry war into a foreign land, and it stands. The war over the sea that Zvonimir called
   the people to, against that covenant, was the pope's.
-- **The bishop stays in Pomer.** The king cannot put him out: the foreign king's envoy is
-  a bishop too, and waits in the same city. The bishop's church is the one house in Pomer
-  the Templars did not touch. Nobody sworn fights him in the street, and nothing done for
-  him is standing (REALM.md 8).
-- **The fourth sack was this winter.** The game's present opens in its ashes (STORY.md 6):
-  burnt roofs, empty houses, widows, and children missing from every hall. The host went
-  on toward the Holy Land. One column of it lost the road, and is still in the fog at the
-  Five Churches (`content/QUESTS.md`, FC-W3).
+- **The bishop stays in Pomer.** The king cannot put him out: the foreign king's envoy is a
+  bishop too, and waits in the same city. The bishop's church is the one house in Pomer the
+  Templars never touched, all four times. Nobody sworn fights him in the street, and
+  nothing done for him is standing (REALM.md 8).
+- **The fourth sack was in 1052,** ten years before the king was born (REALM.md 3). Pomer
+  has not been whole since: quarters that were never built again, a wall mended in four
+  kinds of stone, and in every hall the names of the children who were taken. Templars
+  stayed in the land after it, with dragons, and the king fought them at nineteen. More
+  came through in the winter of 1096, bound for the Holy Sepulchre. They did not reach
+  Pomer. One column of them lost the road, and is still in the fog at the Five Churches
+  (`content/QUESTS.md`, FC-W3).
 - **The first three** are in the songs. They are not dated yet (section 7).
 - **The children.** Nobody in Pomer knows where they were taken.
 - **The Templars' house.** The traitor gave the pope a house in the land for his legates.
@@ -89,17 +130,48 @@ behind everything", and "the old gods as the enemy, or the Church as the enemy"
   to say.
 - **The cross-bearers.** It is the people's word for the Templars (*križari*), and the
   content used it before this chapter. It stays as that: what a farmer calls them.
-- **The foreign king** waited until the Templars had gone through, and crosses the river
-  into a country sacked four times. He and his people are still people (HOSTS.md 17). His
+- **The foreign king** crossed the river in the spring of 1097, into a country sacked four
+  times, and won at Gvozd. He and his people are still people (HOSTS.md 17). His
   crown came from the same hand as the traitor's. Whether he knows what holds that hand is
   not said.
-- **Gvozd.** History's end stands (CAMPAIGN.md 6). The king rides with what four sacks
-  left him.
+- **Gvozd.** History's end stands (CAMPAIGN.md 6). The last king rode with what four sacks
+  had left him, and lost. The people's king has the same host, and the spring to come.
+- **One knowledge, two uses.** What the first age knew is not dark in itself. The Giants
+  lifted and men measured by it (FLOOD.md 2), and the blocks no engine could set are its
+  work. The vile turned it, and the First Fallen has all of it now: dark magic and blood
+  magic are what he makes of it. The pope has what his master lends him, and no more.
+- **A piece found is found by God's leave.** It is whole, not dark, and what its finder
+  does with it is on the finder's books.
+- **The four ways, as the game has them.** An artifact is a named thing, carried and not
+  worn (`content/INDEX.md` 3). A special place of the Giants is one of the traces of
+  LAND.md, "What the Mudflood left", or a new one. The monk is of no church and no host,
+  which is Josip's "neutral": he is not for hire, and stronger than anybody he lets find
+  him. He is not placed yet. The content has two near him, the Hermit of the Ponor and
+  the monk of the Vale who counts the years. The blessing asks for game time and for
+  righteousness: the game counts neither yet, and righteousness will be read from what a
+  character did (REALM.md 8).
+- **The traitor's share.** The pope gave Zvonimir a little of the dark knowledge with the
+  crown, unseen beside the four gifts the legate handed over. It is why a dying man's word
+  could cut a strand of the Knot and shut Nav (COSMOLOGY.md 6).
+- **The bound dragons.** Dragonkind keeps accounts and serves nobody (HOSTS.md 7). A
+  dragon in the Templars' train is bound, by the dark knowledge the pope lends the order.
+  A bound dragon keeps no accounts: it burns what it is pointed at. Pomer's wall could
+  hold a host out, and it could not hold out the sky. The six great dragons were never
+  bound, and despise the binders as they despise the Black School.
+- **The orc slaves.** The orcs did the host's carrying, its digging and the first of its
+  dying at a wall. Where the order took them is the content's to say.
+- **What an orc is, and what the chain made of him.** Left alone an orc keeps wolves and
+  sheep, mends carts and counts well: the Horde's orcs were the khagan's driven people
+  long before they were the Templars' (HOSTS.md 4). A freed orc does not tell a Templar
+  from a farmer. Both have the face that held the whip. The Horde's old lords did not
+  make that rage and did not have to: they point it at the people, and it goes.
+- **A calm orc is still an orc.** One who left the Horde sharpens tools at Klesari
+  (`content/PEOPLE.md`, Tral). He is what the rest were, and could be.
 
 ## 4. How the world tells it
 
-Everyone in Pomer saw the fourth sack, and says so plainly. The words are in
-`content/PEOPLE.md`, "What everyone says".
+Everyone in Pomer over fifty saw the fourth sack, and everyone younger grew up in what it
+left. They say so plainly. The words are in `content/PEOPLE.md`, "What everyone says".
 
 The people say "the pope" as they say "the foreign king": a man far off, to whom nothing is
 owed. That somebody holds him is said in a lower voice. The Glagolites call that one
@@ -128,8 +200,9 @@ STORY.md 3, law 1, wants it sorted.
 - **The story's own, by Josip's word.** That the First Fallen holds the pope. That the
   pope's church and his Templars are the Croats' sworn enemies. That there were Templars
   before 1096: the order of that name was founded in Jerusalem about 1119. That they came
-  four times and sacked Pomer each time. No source says any of it, and Pomer itself is the
-  story's city (LAND.md 2).
+  four times and sacked Pomer each time. That the first age left a knowledge, that the
+  pope's master holds it, and that the traitor had a little of it. No source says any of
+  it, and Pomer itself is the story's city (LAND.md 2).
 
 ## 6. Rejected
 
@@ -142,8 +215,12 @@ STORY.md 3, law 1, wants it sorted.
   magic only. The seven give the six elements that every sworn character uses: if the
   seven were the enemy's, so would the Soldier's own spell be.
 - **The cross-bearers as nobody's friend and nobody's enemy.** CAMPAIGN.md 6 had the army
-  of 1096 so, and the content gave it a lost knight and a choice. It is the Templars' fourth
-  passage now, and they are sworn enemies. The knight and the choice stay.
+  of 1096 so, and the content gave it a lost knight and a choice. They are Templars, and
+  sworn enemies. The knight and the choice stay.
+- **The fourth sack as the winter of 1096.** The director's first placing, for a day.
+  Josip's note on the king puts the last pillaging ten years before his birth, which the
+  years of REALM.md 3 make 1052. The army of 1096 is more Templars on the same road, and
+  it did not reach Pomer.
 - **Fighting the pope, or the First Fallen, in book one.** The pope is in Rome, beyond the
   sea-lane west. The other is unknown, by Josip's word, and a thing that is fought is
   known.
@@ -164,10 +241,21 @@ Nothing waits for these.
 - **Whether the old seven are the enemy too.** Section 6 reads his words as no.
 - **Whether the pope knows who holds him.**
 - **The research dossier's "Slavs".** Left as the sources have them (section 6).
+- **What a found piece of the old knowledge gives in play,** and how much game time and
+  righteousness the blessing asks for.
+- **The orcs.** Who freed them and when, and whether the people can ever make peace with
+  them again.
+- **The king's campaign abroad,** and how the spring to come ends (STORY.md 11).
 
 ## 8. What the content still owes
 
 - **Creatures.** The pope's host has its ranks (HOSTS.md, "The pope's host") and no
   entry in `content/BESTIARY.md` yet: no Templar is posted anywhere, and none has a fight.
-- **Quests.** Pomer's quests were written before the fourth sack. None is about it yet.
+  Nor has a bound dragon or an orc in chains.
+- **Quests.** Pomer's quests were written before the sacks were canon. None is about them
+  yet.
+- **Act IV.** The content tells the last king's ride as the present. It is the dream at
+  the King's Grave now (CAMPAIGN.md 6), and is to be re-cut as one.
 - **The Templars' house** is not placed.
+- **The old knowledge.** No artifact, place of the Giants or monk gives a piece of it yet,
+  and nothing counts game time or righteousness.

@@ -287,6 +287,9 @@ async function start(options, build) {
     // The words (docs/WORDS.md 5.3): the wasm carries none. Fetched beside it, with the
     // build's stamp, and handed over before the client starts; without them nothing is
     // started, and the page says so in its own line.
+    // The stamp, for the files the client itself fetches from the site (the content's
+    // manifest and atlas, the music's bank and streams: WEB.md 5).
+    globalThis.gmStamp = stamp || "";
     const fetched = fetch(new URL(`./assets/words.en.gmw${v}`, import.meta.url))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`words.en.gmw: ${r.status}`))));
     const client = await import(`./gm-client-${build}.js${v}`);
@@ -313,6 +316,22 @@ async function start(options, build) {
 addEventListener("beforeunload", (e) => {
   if (running && front.hidden && !query.has("script") && !query.has("ui-script")) e.preventDefault();
 });
+
+async function readLayout() {
+  try {
+    const layout = await navigator.keyboard.getLayoutMap();
+    globalThis.gmLayout = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => {
+      const printed = layout.get("Key" + letter) || letter;
+      return [...printed].length === 1 ? printed : letter;
+    }).join("");
+  } catch {
+    return;
+  }
+}
+if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+  readLayout();
+  addEventListener("focus", readLayout);
+}
 
 // A phone's keyboard (docs/WEB.md 3.6). The browser shows one only for a field of its own,
 // and the canvas has text fields of the client's (a new character's name). So the client

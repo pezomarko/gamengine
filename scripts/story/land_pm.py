@@ -62,7 +62,7 @@ PLACES = [
  ('muster_ground', 'Muster Ground', 'the muster ground', 'Open ground inside the north gate. The ban counts here who will ride.'),
  ('hall_door', 'Hall Door', "the door of the king's hall", "The door of the king's hall. Fewer come to it each month."),
  ('stables', 'Stables', 'the stables', 'By the north gate. Forty horses fit to ride, and the king wants every one.'),
- ('svacici_hall', 'Svacici Hall', 'the hall of the Svacici', "The king's own kindred's hall: few, proud and poor."),
+ ('svacici_hall', 'Svacici Hall', 'the hall of the Svacici', "The last king's kindred's hall: few, proud and poor."),
  ('subici_hall', 'Subici Hall', 'the hall of the Subici', 'The richest hall in Pomer. Its carts carry the stone.'),
  ('cudomirici_hall', 'Cudomirici Hall', 'the hall of the Cudomirici', "The hall nearest the Bell Tower. Its priests use the people's letters."),
  ('karinjani_hall', 'Karinjani Hall', 'the hall of the Karinjani', 'A quiet hall. Its head is mostly at the falls.'),
@@ -189,7 +189,7 @@ PEOPLE = [
  ('ostroslav', 'Ostroslav', 'Ostroslav', "The king's sword-bearer. He carries a plain iron sword from the Yard.", 'kings_hall'),
  ('dragobor', 'Dragobor', 'Dragobor', 'The master of horse. He wants remounts before the snow goes.', 'stables'),
  ('gostimir', 'Gostimir', 'Gostimir', "The door-keeper of the king's hall. He notices who no longer comes.", 'hall_door'),
- ('zelimir', 'Zelimir', 'Zelimir', "Head of the Svacici, the king's own kindred. They are owed by everybody.", 'svacici_hall'),
+ ('zelimir', 'Zelimir', 'Zelimir', "Head of the Svacici, the last king's kindred. They are owed by everybody.", 'svacici_hall'),
  ('mratin', 'Mratin', 'Mratin', "Head of the Mogorovici, keeper of the King's Road. The ban is his kinsman.", 'north_gate'),
  ('klaudija', 'Klaudija', 'Klaudija', "The traitor's daughter. She married into the Lapcani as a child, by his wish.", 'lapcani_hall'),
  ('cudomir', 'Cudomir', 'Cudomir', "Head of the Cudomirici. He keeps the priests who use the people's letters.", 'cudomirici_hall'),
@@ -217,7 +217,7 @@ PEOPLE = [
 ]
 
 PEOPLE_ELSEWHERE = {
- 'Petar Svacic': 'king', 'Hranimir': 'hranimir', 'Gojslav': 'gojslav', 'Trpislav': 'trpislav', 'Milogost': 'cupbearer', 'Tjesimir': 'chamberlain',
+ 'Marko Kovacevic': 'king', 'Hranimir': 'hranimir', 'Gojslav': 'gojslav', 'Trpislav': 'trpislav', 'Milogost': 'cupbearer', 'Tjesimir': 'chamberlain',
  'Ivan': 'notary', 'Hvalimir': 'hvalimir', 'Vojmir': 'vojmir', 'Desimir': 'desimir', 'Budislav': 'budislav', 'Prvoslav': 'prvoslav',
  'Dobromisl': 'judge', 'Stana': 'stana', 'Dobroslava': 'dobroslava', 'Gaudencije': 'gaudencije', 'Drziha': 'writer', 'Zdeslav': 'zdeslav',
  'Vida': 'vida', 'Kremen': 'kremen', 'Vidomira': 'vidomira', 'Godeslav': 'godeslav',

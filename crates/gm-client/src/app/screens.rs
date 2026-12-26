@@ -625,6 +625,9 @@ impl App {
     pub(super) fn apply_settings(&mut self) {
         self.sound
             .set_volume(self.settings.volume, self.settings.mute);
+        self.sound
+            .music
+            .set_volume(self.settings.music, self.settings.no_music);
         // The world's detail holds from the next map that is built (CONTENT.md 15.2).
         crate::art::set_quality(crate::art::Quality::of(self.settings.world_detail));
         #[cfg(not(target_arch = "wasm32"))]
@@ -713,14 +716,8 @@ impl App {
             BagAction::Wear { item } => FromClient::Wear { item },
             BagAction::WearIn { item, place } => FromClient::WearIn { item, place },
             BagAction::TakeOff { item } => FromClient::TakeOff { item },
-            // The inventory's Use is the cell's own key, pressed for a frame: the body
-            // uses the stack as it does in the game (MODES.md 11.3), and says why not.
             BagAction::Use { cell } => {
-                let action = keys::Action::Item(cell as u8 + 1);
-                let key = keys::first(action, self.style(), self.input.platform());
-                if let Some(keys::Input::Key(code)) = key {
-                    self.input.just_pressed.insert(code);
-                }
+                self.input.use_asked = self.in_zone().then_some(cell as u8 + 1);
                 return;
             }
         };
@@ -839,6 +836,9 @@ impl App {
                 self.web.asks_to_save = asks;
                 front.page_login(email, password, register);
             }
+        }
+        if let Some(letters) = crate::web::take_layout() {
+            keys::set_layout(&letters);
         }
         self.page_keyboard();
         // The pointer: Escape gives it back to the browser and never reaches the page, so

@@ -162,8 +162,8 @@ focus, the scroll positions, the carets and the widget the button went down on.
   `Enter` or `Escape` again, and with `Ctrl` held a key types nothing.
 - **Pointer.** While a screen is up the pointer is free and drawn by the system; mouse look
   is off. A click is a press and a release on the same widget, in one frame or in many; a
-  double click is two presses on the same row of a list (not one on a button and one on
-  the row that came up under it). The game takes the pointer back by itself only while
+  double click is two presses on the same row of a list or the same thing of a grid (not
+  one on a button and one on the row that came up under it). The game takes the pointer back by itself only while
   its window has the keyboard.
 - **Paste.** `Ctrl+V` and `Shift+Insert` put the clipboard's text where typing would go (a
   password manager's password is not typed by hand): the desktop only (the `arboard`
@@ -268,7 +268,8 @@ redesigned screens are made of, on top of the widgets above:
     `ui.keycap_for(x, y, action, style, platform)`, `ui.keycap_in_game` in the notices' lanes.
 
   A press arrives by the name on the cap (`UiInput::caps`; `keys::pressed_cap`: the letter
-  the key types, where it types one, so what is printed on it, whatever the layout). Enter is
+  the key types, where it types one, so what is printed on it, whatever the layout; in a
+  browser the cap shows that letter too, MODES.md 13). Enter is
   the button's that Tab went to before it is the lead's. **While a text field has the keyboard
   a letter is the field's**, and then no button has one drawn on it. Under a finger nothing
   has: it has no keys. The word of a cap comes
@@ -1541,6 +1542,7 @@ client itself:
 | `email`, `character` | the last successful login and the character played last: remembered only when a person went through the screens |
 | `sensitivity`, `invert`, `fullscreen`, `ui_scale`, `world_detail` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
 | `volume`, `mute` | the sound (4.6, SOUND.md 3.2): 0 to 100 (70 to begin with), and off altogether |
+| `music`, `no_music` | the music's own volume (MUSIC.md 10.2): 0 to 100 (70 to begin with, its gain `(music / 100)^2` under the master), and the "No music" box (nothing read, the bank not fetched); on the page beside the sound's: the two volumes on one row, the two boxes on the row below (since 2026-12-26, so that the music adds no height to the page, which under fingers is as high as it may be with the Classic style's box; rejected: a row of its own, 2026-12-25, which that box left no room for) |
 | `jolt` | the camera's jolt for heavy blows given and taken (4.6, FEEL.md 3.6): `true` to begin with, `false` turns it off |
 | `keep_striking` | the Classic style: one click on an enemy has the character go on striking it (4.6, MODES.md 5.7): `false` to begin with |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |

@@ -318,6 +318,10 @@ the Giants, because the short kin march with them. God made them as he made ever
 the mud took most of them too. None of them has a face or a name from any living nation: the
 lords carry names of their own, and the people call the rest by what they see.
 
+The orcs among them are a peaceful race, usually (Josip, 2026-12-25; `../ENEMY.md`). The
+Templars used them as slaves. Freed, they are enraged against every human, not only
+Templars, and the old masters point that rage at the people.
+
 ### Goblin
 `goblin` · *škrat* · the Horde, rank I · striker · ground · 45
 - **Post.** In fives at the outer fires of the Ridge Camp, and on the ridge above Klesari with tally sticks, counting carts. An orc drives each five. One five keeps the watch-fires on the far shoulder of the Brow.
@@ -345,9 +349,9 @@ lords carry names of their own, and the people call the rest by what they see.
 - **Post.** The gate of the Ridge Camp; the watch-fires on the far shoulder of the Brow; one behind every five goblins.
 - **Fights.** `axe`, `shield_bash`, `charge`, `primal_rage`.
 - **Answer.** Hurt, he rages: he hits harder and guards nothing. Give ground until it burns out, then strike.
-- **Line.** "A soldier of the old masters. The more he bleeds, the harder he hits."
+- **Line.** "A slave of the Templars once. He hates every human now, and bleeding makes it worse."
 - **Tip.** "When he roars, give ground. The rage ends, and then he is open."
-- **Lore.** The Horde's foot. They hold that the land was theirs before the people swore on it, and that an oath does not make a theft a title. Some of them have read the old empire's stones and can quote them.
+- **Lore.** The Horde's foot. Herders and wolf-keepers by nature, and peaceful: the Templars put them in chains, and what came out of the chains hates anything with a human face. The old masters hold that the land was theirs before the people swore on it, and that an oath does not make a theft a title. Some orcs have read the old empire's stones and can quote them.
 - **Look.** A head taller than a man, grey-green, tusked, in lamellar and wolf-skin.
 - **New.** Re-dress with a new head.
 

@@ -250,7 +250,7 @@ the rows it names are not as it found them.
 
 | Piece | Origin (land u) | Inner bounds (local u) | Brushes | Tiles | Compile | `.bsp` + `.lit` (bytes) | Nav nodes |
 |---|---|---|---|---|---|---|---|
-| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 142 | 11 | 18 s | 279,832 + 283,064 | 8,070 |
+| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 160 | 11 | 18 s | 282,248 + 281,564 | 8,070 |
 | `cloister` | 96,000, 115,712, 9,440 | x -1,024..1,024, y -1,024..1,024, z -128..448 | 58 | 11 | 16 s | 208,620 + 228,296 | 6,411 |
 | `smithy` | 75,904, 74,752, 6,480 | x 0..256, y 0..384, z -128..256 | 11 | 10 | 0.6 s | 28,808 + 13,076 | 194 |
 
@@ -1356,11 +1356,21 @@ the browser builds, a zone server on land.
 - **The depth and the far plane are the world's own** (`render::Depth`): a map keeps near
   at 0, far at 1 and 8,192 units, to the bit; land is drawn with the range reversed (near
   at 1, greater is nearer, cleared to 0) and a far plane of 160,000 units on a GPU and
-  96,000 on an adapter that is a CPU. Every pipeline that tests the depth of a frame, the
-  clears and the projection ask it; it is said before the renderer is made, as `--air`
-  is, and since 2026-12-25 again whenever the world's kind changes in a run (a zone on
-  land entered from a map, or the other way: below), when the pipelines that ask it are
-  made again.
+  96,000 on an adapter that is a CPU. **Since 2026-12-26** (the review's finding 3, the
+  architect's decision): the far plane is 1.8 times that range (`land::RING`), so that no
+  edge is cut by it and turning the head moves none; on a GPU the land is drawn on to it,
+  less a tile's diagonal, as a last ring of tiles meshed and drawn at their coarsest step
+  alone, and the fog closes on its colour over the last fifth of what is drawn (the
+  horizon is fog: no silhouette is cut out); an adapter that is a CPU keeps its land to its
+  range, for its frame and its memory (measured below), and only its far plane moves.
+  Measured (V06 of the valley and the City's south at yaw 90, the integrated GPU, load 5):
+  the south view 2.22 and 2.23 ms a frame before, 2.29 and 2.29 with the ring (406 to 582
+  tiles drawn), V06 the same within the runs; the offline client's peak at V06 265 to 280
+  MB (with the ring meshed at every step it was 331 to 342). Every pipeline that tests
+  the depth of a frame, the clears and the projection ask it; it is said before the
+  renderer is made, as `--air` is, and since 2026-12-25 again whenever the world's kind
+  changes in a run (a zone on land entered from a map, or the other way: below), when the
+  pipelines that ask it are made again.
 - **The ground** is one vertex buffer a tile holding four steps (every node, every second,
   fourth and eighth), each step with vertices of its own: 12 bytes each (the height in the
   tile's steps, the node, the normal's x and y, the paint), the mean paint of the cells a
@@ -1812,6 +1822,86 @@ times the vertices in a wood of real trees); billboards; every tree tested each 
 (only those of the blocks a band's line crosses are: some hundreds); the sky drawn
 first (the software GPU would shade every pixel of it twice); the fog by pixel on land
 (by vertex it is the same picture: a cell is 4 to 32 m and the fog 1 in 80,000 a unit).
+
+**As built: the land wears its tiles (2026-12-26, package K3: `land.rs`, `land/wear.rs`,
+`land.wgsl`; the table and its rules are CONTENT.md 16; nothing of gm-land or the land's files
+changed).** The valley's designer chose the numbers by mock pictures (kept outside the
+repository: "What the valley wears", G2); the drawing follows them where it says.
+
+- **The kinds.** Each tile's kinds go to the GPU once, as a block of its cells with a ring
+  of its neighbours' round it, in one texture of bytes for the whole land. A pixel of
+  ground gathers the four cells whose middles surround it; where they are one kind it wears
+  that kind. Where they are more, each kind's weight by the pixel's place between them is
+  raised or lowered by a noise of 3 m of its own (0.55 of it), and a kind is worn as far as
+  it comes within its softness of the strongest (the designer's rule): two kinds meet over
+  an irregular edge of one to two metres, not at a cell's edge or along a ramp ruled by the
+  grid. A tile is projected from above in the world's metres (the picture's x along x, its
+  top to the north, as qbsp lays a floor), times its tint and its macro, lit as before. The
+  land's tiles are one texture array, the tiles its table names for its palette (32 at
+  the most, at the tier's side in the GPU's format, made as a map's: CONTENT.md 15.2).
+- **Open ground** is meadow below 370 to 430 m and drier above, by the height and a noise
+  of 30 m; the generator's rock and snow cells (its 40 degrees and 850 m, a staircase of
+  cells) are open ground too, and the drawing decides them again:
+- **Rock** by steepness, from the normal at the pixel, from 34 to 42 degrees with 5 degrees
+  of noise: its tile projected along the three axes and blended by the normal, so it does
+  not stretch down a face, and banded by a noise of the height every 20 m, so a valley wall
+  of 50 to 60 degrees is layered rock and not one grey sheet. **Snow** from 830 to 890 m
+  with 40 m of noise, taken off faces steeper than 46 to 56 degrees, so cliffs above the
+  line stay rock and the snow's edge follows the land, not the cells. The slow noises
+  (40, 60 and 120 m) are read at the corners and blended; the rest at the pixel, each one
+  filtered read of a texture of noise of 256 a side (a run of hashes cost 3 ms on the
+  integrated GPU).
+- **Far off.** Tiles are read to 256 m and fade into the flat colours by 512 m. A tile
+  wholly past 512 m is drawn by a pipeline of its own that reads no tile (only the noise):
+  the near ground's registers cost every pixel of the shader they are in. The flat colour
+  at a node is now the mean of the cells about it (at a coarse step, about its coarse
+  node), open ground's by the node's height, blended across the triangle; it was the cell's
+  own, flat, so a far border was a staircase. Rock with its bands and snow are laid over it
+  in their flat colours, so a mountain at 3 km is layered rock with snow. An adapter that
+  is a CPU reads no tile at all (LOOK.md 14.6, the plain way): its ground is the flat
+  colours with the same blends and rules, softer at the feet than the cells were.
+- **The solids** wear their colours' tiles, the walls and the roof each their own (the
+  table's `[[solid]]` rows), in the world's own metres: across a face level and up it (a
+  roof along its eaves and up its slope, a level face from above), measured from the land's
+  origin, so a long wall repeats its tile along its length and the stretches of a straight
+  wall continue; the whole repeats under a face's least are taken off before the f32. A
+  vertex is 28 bytes: its place on its tile in repeats, and the tint and the layer in its
+  paint (or its flat colour and no layer: the water, a paint the table does not name). An
+  adapter that is a CPU draws each face in its tile's average times its tint. Not drawn
+  yet: the designer's plinth of dry stone on a cottage's wall.
+- **Drawn near, drawn far** (14): an instance with a reach is drawn within it as its whole
+  model and not past it (never as a crown, and no further than the adapter's crown band, a
+  CPU's 96 m); a solid with a distance is drawn only when the eye is farther than that from
+  the middle of its footprint at its base, where the model that stands for it near has its
+  foot. Such a solid's faces come after its tile's other solids and its water, a run of
+  indices each, so a frame draws a tile's solids in one draw or a few; a collider only is
+  never drawn. The switch is hard, no fade. A solid is hidden only as far as the model
+  that stands for it is drawn this frame (2026-12-26, the review: between an adapter's
+  crown band and the solid's distance neither was drawn): the model of the instance with
+  a reach whose foot is within 2 m of the solid's point, tied when the land is meshed,
+  drawn to the crown band's end; with no trees drawn, a model the pack lacks or no model
+  at its foot the box is drawn at every distance, and a CPU adapter switches at 96 m. Measured on the first build with the valley's
+  strewn things (61,895 instances in the zone, ground cover to 60 m, rocks, haystacks and
+  vines to 400 m), V06 on the integrated GPU as above, load 5 to 7: 16.3 and 16.5 ms a frame
+  without the reach, 12.1 and 12.2 ms with it (3.10 to 2.50 million triangles).
+
+**Measured** (release builds, headless, 1920x1080, the integrated GPU (RADV, the Ryzen 9
+9950X's), V06 of the valley's views, 600 frames turning; before is the branch's base, 219a11ea,
+load 5 to 8; three runs each, turn about): the median frame 10.49, 10.55
+and 10.58 ms before, 12.04, 12.14 and 11.97 ms after: **+1.5 ms**. Without the scenery
+(`--no-scenery`, load 6 to 12): 0.73 ms before; 1.25 ms with the flat colours, blends and
+rules but no tile read; 2.3 to 2.4 ms with the tiles. The tiles near the eye are the rest:
+one gathered read of the kinds and two of the tiles a pixel. What to cut, by the same
+measurement: the rules 0.3 ms, the macro 0.1 ms, the anisotropy 0.1 ms; reading the tiles
+to 200 m in place of 512 m about 0.15 ms. The first build of this package, its noise by
+hashes and its blend in arrays indexed by a variable, was +7.4 ms.
+
+Rejected: a blend wider than a cell (sixteen reads a pixel where four do the cell); a
+kind's weights carried by the vertices (the three corners of a triangle touch up to eight
+cells' kinds, and the steps' index buffers are shared by every tile, so a vertex cannot
+know its triangle); a layer of weights a kind (as many textures as kinds); the far ground
+textured (it repeats and costs, and the mips make it its mean anyway); the noise by hashes
+in the shader (above).
 
 ## 9. Budgets (to be proposed with their measurements)
 
@@ -2361,6 +2451,27 @@ that every zone's inputs share.
      land of another build is told with the old copy's sentence.
   5. **Arrival at the North Gate** faces a tower's wall a metre off (the land's spawns):
      for the land's designer.
+
+- 2026-12-26, package G4, the church's light (team World, designer of the buildings). A
+  tester found the church darker than the dungeon's Hall, its altar not to be made out from
+  the west door, no window in the apse and the candle flames beside the candles. Now, in
+  its table and the generator as it is: a window in each of the apse's facets 2 to 7 (192
+  to 352 over the floor, 2 m wide inside and 1.5 m outside; each facet's row kept whole
+  under its window, so the mends find their corners); the four candle flames and lights
+  at the altar cloth's wicks (its recipe's candles: x 2,534.4 and 2,553.6, y ±10.6, 65.7
+  and 67.4 up), where the table stood them 17 units beside them; twelve wall lanterns, each
+  with its `gm_flame` of 0.5 and its light in the lamp, as the town's burn (light 200 on
+  three pillars of each arcade, 220 on the crossing's east piers and the choir's walls, 240
+  on the apse's two plain facets beside the altar). Mean brightness (Rec. 709 luma of the
+  whole 1920x1080 frame, First Person, headless) from the west door, the crossing and the
+  altar: 45.5, 32.1, 30.2 before; 54.7, 42.8, 63.7 after; the dungeon's Hall 35.6 (its four
+  ways from its start). The map grows by 916 bytes; its lightmap holds 90,991 luxels.
+  Rejected: brighter candles alone (four lights at the altar do not reach a nave of 44 m);
+  taller clerestory windows (their sills stand on the aisles' roofs and their heads 32
+  units under the eaves); a floor candle stand (a new model, when the pack's free slots
+  go to the valley's buildings first). Open: the client draws a flame's seven glints no
+  smaller than 5 to 8 units across (their floor, reached under a size of about 1) and its
+  embers rising 24 units, so a candle's flame stays larger than a candle's (the client's).
 
 ## 14. The land on disk
 
@@ -2942,7 +3053,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 |---|---|---|
 | `params.toml` | every constant, seed and rule of W10 and W13 (`[barrier]`, `[trees]`) | `d24dc35d…e6247c24` |
 | `boxes.csv` | every solid of the valley, 1,170 rows, the first build's states | `f587fc08…8aa8a5f4` |
-| `church.csv`, `cloister.csv`, `smithy.csv` | the three pieces (their maps are `map gen-piece`'s, #252) | `480845c2…7cbdc489`, `f8f5ad88…dad62d9c`, `502fadc0…6995cc8e` |
+| `church.csv`, `cloister.csv`, `smithy.csv` | the three pieces (their maps are `map gen-piece`'s, #252) | `6b59b766…16861a79`, `f8f5ad88…dad62d9c`, `502fadc0…6995cc8e` |
 | `entities.map.txt` | the places, 375 | `bcc58363…d36da7cc` |
 | `palette.csv` | the colours the valley wears, 11 new | `d4cf3ace…431c4860` |
 | `check-heights.csv`, `fixed-points.csv` | 1,193 heights and 27 points of the reference, for the tests | `218e0762…a7139dd4`, `395d5103…db717833` |
@@ -3248,7 +3359,8 @@ trees and their trunks are most of them. With the dressing's placed things (2026
 pin 0x49d0d55d431a1c7e; with its strewn things too: 41,729 solids, 75,980 instances, 7,632,689
 bytes, the pin 0xddd4ad507222f30f; with the buildings and the decks: 76,004 instances,
 7,633,235 bytes, the pin 0x73058abdac12e831 (the pair's, with its raised gate,
-0x32c7d3f7ac3d53f3).
+0x32c7d3f7ac3d53f3); with the church's light on top of them (2026-12-26, the pin taken on
+the tree that holds both): the pin 0x410f31e464f1f9d4.
 
 **Where the land differs from the tables** (each by the land as built): the six barriers the
 rule raises (above); the 96 weirs' sills (not in the table); the two spawns moved out of
@@ -3326,7 +3438,7 @@ behind a wall of its own (a wall to throw away with the next zone); every zone l
 country's borders are open by design: W8 10).
 
 **Measured** (release, 2026-12-26, load about 10): the build `lake` 8.0 s, 1,491 files,
-6,974,184 bytes, the pin 0xaa2137a50b120961; `land check` on it green in 16.3 s: 3,192,633
+6,974,184 bytes, the pin 0xaa2137a50b120961 (0x1f5f33674d203c9a with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
 triangles reached in the zones, 2,854,957 closed under deep water, 253 places where a body walks,
 1,840 sides of 678 solids, no shot out of the land or across a closed line. Lake Country stands
 24 solids of the table (the Ferry House, its mast, yard, flag, jetties, posts and boats; the East

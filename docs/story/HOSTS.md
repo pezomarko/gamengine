@@ -15,7 +15,9 @@ are used as the land's own fantasy, not as what anyone in 1097 is recorded to ha
 (`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
 2026-12-26, Josip's seventh instruction (`ENEMY.md`): the Pit is the army of the fallen
 angels (section 6), the pope's host is new (after section 16), the people's healers are
-Glagolites (section 2), and nobody is called a Slav.
+Glagolites (section 2), and nobody is called a Slav. His notes of 2026-12-25 after it: the
+Templars' bound dragons (section 7) and orc slaves (the pope's host), and the orcs as a
+peaceful race enraged by the chain (section 4).
 
 **Read `FLOOD.md` first.** God, the Creator, made everything that is (Josip, 2026-12-24):
 every host of this chapter, from the Horde to the dragons, the elder peoples and the Pit.
@@ -97,6 +99,12 @@ horde of orcs and goblins under ogre lords, beaten by the Seven, broken by the F
 never ended. **Want:** the land back. **Where:** the high ground of the north and a ruined
 ring-fort; raiding parties everywhere.
 
+**The orcs** (Josip, 2026-12-25; `ENEMY.md`). Orcs are a peaceful race, usually: herders
+and wolf-keepers, whom the khagans drove to war. The Templars took a great many of them as
+slaves. The orcs who were freed are enraged against every human, not only Templars, and
+the Horde's old lords have an army ready-made in them. What the lords want is the land.
+What the orcs want is never to see a human face again.
+
 | Rank | Archetype | Here |
 |---|---|---|
 | I | goblin | *škrat*: thrall, thief, wolf-keeper |
@@ -149,7 +157,9 @@ wherever a master of the school has worked.
 *Zmajevi.* The Deep One's own shape is a serpent, and the dragons are his kin. They keep
 accounts: every broken oath is a debt, a king's oath binds his kingdom, and since Zvonimir
 broke his a whole people is in debt for it. They are not the Black School's and they
-despise it. **Want:** what is owed. **Where:** the caves of the Ponor, the peaks, a lair in
+despise it. Some have been bound all the same: the Templars came with really mighty
+dragons under their control (Josip, 2026-12-25; `ENEMY.md` 3), and a bound dragon keeps no
+accounts. **Want:** what is owed. **Where:** the caves of the Ponor, the peaks, a lair in
 most lands.
 
 | Rank | Archetype | Here |
@@ -312,8 +322,9 @@ Templars, who cross it on the way to the Holy Land and have sacked Pomer four ti
 are the Croats' sworn enemies. The First Fallen holds the pope, and few of these know it.
 **Want:** one church under the pope, the people's letters scraped out, and the road
 through Pomer open. **Where:** the bishop's church in Pomer, where nobody is fought; the
-road the Templars came by; a column lost in the fog at the Five Churches; the house the
-traitor gave the pope.
+road the Templars came by; the bands that never left after the fourth sack, with their
+dragons; a column lost in the fog at the Five Churches; the house the traitor gave the
+pope.
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -323,7 +334,12 @@ traitor gave the pope.
 | IV | knight | a brother-knight: white mantle, red cross, a charge down a marked lane |
 | V | preceptor | the master of one house of the order, or the captain of a column |
 | VI | legate | the pope's hand in a land: he says what is to burn, and the knights burn it |
-| VII | the Master of the Temple | he led the fourth passage, and rode on with the host to the Holy Land |
+| VII | the Master of the Temple | he leads a passage himself, and rides on with the host to the Holy Land. None has been seen in the land since the fourth sack |
+
+**With them, and not of them** (Josip, 2026-12-25; `ENEMY.md`): really mighty dragons,
+which the order controls, and a great many orcs, whom it uses as slaves. That is why the
+sacks went as they did. A dragon in the train is one of section 7's, bound; each has a
+keeper who holds the binding. The orcs carry, dig and are driven first at a wall.
 
 The ranks are the director's. The content has no creature for any of them yet
 (`ENEMY.md` 8).

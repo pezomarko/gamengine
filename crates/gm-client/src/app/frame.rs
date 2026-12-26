@@ -321,6 +321,8 @@ impl App {
         watching: bool,
         bench: bool,
     ) -> Option<(Vec3, f32, f32)> {
+        // The front screens' piece while they stand (MUSIC.md 11).
+        self.sound.music.title(self.screens.front_up);
         if watching {
             #[cfg(not(target_arch = "wasm32"))]
             {
@@ -333,6 +335,15 @@ impl App {
             let camera = self.online_frame(frame_dt, event_loop)?;
             if self.in_zone() {
                 crate::marks::mark("in_zone");
+            } else {
+                // A join's frames are the sound's too (`hear` has not run): the welcome's
+                // piece begins behind the screens, and a browser's conductor runs on (review
+                // RA4's M1).
+                let here = crate::sound::Listener {
+                    pos: Vec3::ZERO,
+                    yaw: 0.0,
+                };
+                self.sound.end_frame(frame_dt, here);
             }
             // The body stands in the zone: the screens step aside.
             if self.screens.front_up && self.in_zone() {
@@ -351,6 +362,13 @@ impl App {
             return Some(camera);
         }
         if self.screens.front_up || self.screens.title.is_some() {
+            // The screens' frames are the sound's too: the title's piece plays (MUSIC.md 11),
+            // a dump's clock runs, and a browser makes its graph after the gesture.
+            let here = crate::sound::Listener {
+                pos: Vec3::ZERO,
+                yaw: 0.0,
+            };
+            self.sound.end_frame(frame_dt, here);
             return Some(self.backdrop_frame());
         }
         self.view.zoom = 1.0;
@@ -880,9 +898,13 @@ impl App {
             self.hud_kept.noted = Some(note.at);
             // (By its reason: a press refused for another one is not the same said again.)
             let id = format!("item.{}", note.word());
-            self.screens
-                .notices
-                .toast(&id, crate::notice::Tone::Bad, note.said());
+            match &mut self.screens.bag {
+                Some(bag) => bag.say(note.said(), true),
+                None => self
+                    .screens
+                    .notices
+                    .toast(&id, crate::notice::Tone::Bad, note.said()),
+            }
         }
         // What the zone's state says this frame, in a player's words; nothing of it
         // without a zone (an offline look has the names and the aim).

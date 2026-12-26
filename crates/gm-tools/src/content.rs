@@ -149,6 +149,9 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT)?;
             let (models, maps) = ("assets/fixtures", "assets/maps/built");
             crate::kinds::check(&pack, Path::new(models), Path::new(maps))?;
+            // What the land wears (CONTENT.md 16) against the world's tiles and the lands'
+            // palettes beside the content.
+            check_wear(&dir)?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(
@@ -264,6 +267,59 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// `wear.toml` in the content directory `dir` (CONTENT.md 16), held to the world's tiles
+/// (`../textures/textures.toml`: a tile by its own name) and to the paints of every land's
+/// palette (`../land/*/palette.csv`). A content directory without the table passes.
+fn check_wear(dir: &Path) -> Result<()> {
+    use gm_content::wear::{FILE, Table};
+    let path = dir.join(FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let table = Table::parse(&text).map_err(|e| anyhow!("{e}"))?;
+    let assets = dir.parent().unwrap_or(Path::new("."));
+    let tiles = crate::tiles::Table::load(&assets.join("textures"))?;
+    let mut paints = std::collections::BTreeSet::new();
+    let lands = assets.join("land");
+    let mut palettes = 0;
+    for entry in
+        std::fs::read_dir(&lands).with_context(|| format!("reading {}", lands.display()))?
+    {
+        let csv = entry?.path().join("palette.csv");
+        let Ok(text) = std::fs::read_to_string(&csv) else {
+            continue;
+        };
+        palettes += 1;
+        paints.extend(
+            text.lines()
+                .skip(1)
+                .filter_map(|l| l.split(',').next())
+                .map(|k| k.trim().to_string()),
+        );
+    }
+    let bad = table.problems(
+        |t| tiles.tile.iter().any(|row| row.name == t),
+        |k| paints.contains(k),
+    );
+    if !bad.is_empty() {
+        bail!(
+            "{}: {} problems:\n  {}",
+            path.display(),
+            bad.len(),
+            bad.join("\n  ")
+        );
+    }
+    println!(
+        "content: {FILE}: {} grounds and {} solids wear {} tiles of the pack, every key a paint of the {palettes} lands' palettes",
+        table.ground.len(),
+        table.solids.len(),
+        table.tiles().len()
+    );
+    Ok(())
 }
 
 /// `gm-tools content faces --out DIR`: every look's face and the body it is of, from the
@@ -2880,8 +2936,8 @@ mod tests {
 
     /// CONTENT.md 3 and 5.2, SOUND.md 2.1: the sound sets are in the manifest as the table
     /// has them, a set for every verb, each line's patch one of the synthesiser's; the first
-    /// kit's rows name their own (since AP6a), every other row none (each heard by its verbs'
-    /// sets: today's sound, as data).
+    /// kit's rows name their own (since AP6a), and the second kit's (the Soldier's, since
+    /// AP6b), every other row none (each heard by its verbs' sets: today's sound, as data).
     #[test]
     fn the_sound_sets_are_in_the_manifest() {
         use gm_model::sound::{Beat, Cue, VERBS};
@@ -2916,6 +2972,20 @@ mod tests {
             "flame_burst",
             "fire_blow",
             "seal_of_silence",
+            "sword",
+            "sword_2",
+            "sword_3",
+            "thrust",
+            "shield_bash",
+            "shield_wall",
+            "overhead",
+            "illusion_slash",
+            "break_armor",
+            "fists",
+            "fists_2",
+            "knife",
+            "musket",
+            "carbine",
         ];
         assert_eq!(named.len(), kit.len(), "{named:?}");
         for (key, set) in &named {

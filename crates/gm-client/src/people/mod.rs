@@ -123,8 +123,9 @@ enum What {
     Inventory,
     /// A change of the trade; what to say when it is done (nothing, of a cancel).
     Change(Option<W>),
-    /// An accept of this version, and the other's offer as it was shown then.
-    Accept(TradeOffer),
+    /// An accept of this version, and the two offers as they were shown then: this player's
+    /// and the other's.
+    Accept(TradeOffer, TradeOffer),
     Tavern,
     Hires,
     Listed,
@@ -163,6 +164,7 @@ struct Trade {
     /// The hub's last word is about a change this player made, whose version is still to
     /// be seen: that version does not clear it (the one after it does).
     own_word: bool,
+    refused: Option<(TradeOffer, TradeOffer)>,
     inventory: Option<Vec<ItemSummary>>,
     /// Picked, by the thing's id, in: this player's offer, the other's, the inventory.
     picked: [Option<i64>; 3],
@@ -197,6 +199,13 @@ pub struct People {
     notice: String,
     bad: bool,
     now: Instant,
+}
+
+fn same_offer(a: &TradeOffer, b: &TradeOffer) -> bool {
+    let things = |o: &TradeOffer| -> Vec<(i64, u32)> {
+        o.items.iter().map(|i| (i.id, i.quantity)).collect()
+    };
+    a.coin == b.coin && things(a) == things(b)
 }
 
 fn nothing_offered() -> TradeOffer {
@@ -255,6 +264,7 @@ impl People {
             agreed_once: false,
             looked: None,
             own_word: false,
+            refused: None,
             inventory: None,
             picked: [None; 3],
             coin: Default::default(),

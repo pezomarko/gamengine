@@ -107,6 +107,12 @@ impl Map {
         self.keys.extend(air.keys());
     }
 
+    /// One more key of the worldspawn: the music of the place (`gm_music`, `gm_danger`:
+    /// MUSIC.md 11).
+    pub fn world_key(&mut self, key: &str, value: &str) {
+        self.keys.push((key.into(), value.into()));
+    }
+
     /// The map's text: the comment, the worldspawn with its brushes, then every entity.
     pub fn finish(self) -> String {
         debug_assert!(self.open.is_none(), "a brush entity was left open");

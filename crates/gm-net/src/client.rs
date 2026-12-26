@@ -472,6 +472,7 @@ impl ClientState {
                     bodies: &nearby,
                     team: self.sheet.team,
                     party: 0,
+                    camera_frames: true,
                 },
                 &mut self.actions,
             );
@@ -984,6 +985,7 @@ impl ClientState {
                     bodies: &nearby,
                     team: self.sheet.team,
                     party: 0,
+                    camera_frames: true,
                 },
                 &mut sink,
             );
@@ -1114,6 +1116,13 @@ impl ClientState {
         } else {
             went
         })
+    }
+
+    pub fn pose_yaw(&self, id: EntityId, t: f64) -> Option<f32> {
+        match self.tracks.get(&id)?.around(t) {
+            (Some((_, a)), Some((_, b))) if a.anim != b.anim => Some(quant::wire_to_yaw(a.yaw)),
+            _ => None,
+        }
     }
 
     /// Boxes of living other players at `t`, for drawing.
@@ -1314,6 +1323,46 @@ mod tests {
     }
 
     #[test]
+    fn a_classic_guard_is_predicted_toward_the_enemy_and_an_action_one_is_not() {
+        use gm_core::build::Sheet;
+        use gm_core::vocab::Mode;
+        let world = BoxWorld::floor();
+        let pack = test_content::pack(TickRate::COMBAT);
+        for (mode, faces) in [(Mode::Rpg, 90.0), (Mode::Action, 0.0)] {
+            let mut build = pack.build("ironclad").unwrap().clone();
+            build.mode = mode;
+            let mut c = ClientState::new(1, TickRate::COMBAT, Sheet::new(build, &pack, 1));
+            let foe = EntityState {
+                id: 7,
+                spawn: SpawnInfo::Player {
+                    frame: 1,
+                    team: 2,
+                    aspects: 1,
+                },
+                ..own_state(Vec3::new(0.0, 60.0, 24.0), Vec3::ZERO, true, true)
+            };
+            let own = own_state(Vec3::new(0.0, 0.0, 24.0), Vec3::ZERO, true, true);
+            let s = snap(10, 0, 0, vec![own, foe]);
+            c.on_snapshot(&world, &s.encode(None)).unwrap();
+            for target in [7, 0] {
+                let guard = Input {
+                    buttons: buttons::GUARD,
+                    target,
+                    ..Default::default()
+                };
+                for _ in 0..4 {
+                    c.local_tick(&world, guard);
+                }
+                assert_eq!(c.mover.guard, GuardState::Block, "{mode:?} {target}");
+                assert!((c.mover.yaw - faces).abs() < 0.5, "{mode:?} {target}");
+                assert_eq!(c.mover.lock_yaw.is_some(), mode == Mode::Rpg);
+                c.local_tick(&world, Input::default());
+                assert_eq!((c.mover.yaw, c.mover.lock_yaw), (0.0, None));
+            }
+        }
+    }
+
+    #[test]
     fn matching_server_state_causes_no_correction_and_mismatch_replays() {
         let world = BoxWorld::floor();
         let mut c = client(1);
@@ -1428,6 +1477,7 @@ mod tests {
                     bodies: &[],
                     team: c.sheet.team,
                     party: 0,
+                    camera_frames: true,
                 };
                 let dt = c.rate.dt();
                 let world = zone.world(&floor);
