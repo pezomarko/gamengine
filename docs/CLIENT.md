@@ -1325,7 +1325,11 @@ stepped clock.
 
 - **Its time** is the tick the world is shown at (`Shown`, a double) less the staging's
   tick: the pictures are in step with the bodies. Before 0 it is the lead: the dark comes
-  down over the player's own view, and his body is drawn where it stood at the call.
+  down over the view he had at the call (the camera stays where it was then), and his body
+  is drawn where it stood. **The two cuts are made in a whole dark however the frames
+  fall**: the first frame from the staging on and the first past the end are black (a
+  row's dark is whole at those two moments alone; at twelve frames a second the scene's
+  first frame was otherwise seen at 0.58 dark: measured on a stage, 2026-12-26).
 - **At the call** the keys held are let go, every window and the chat's line are shut, a
   card that is up waits under the scene (`card_up` is false while one watches) and results
   wait as they do for a fight (`around` is busy).

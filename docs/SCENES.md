@@ -371,6 +371,8 @@ draws, for a player of the cast who watches:
   is drawn where it stood at the call, **and the frame is seen from the camera of the
   call** (the zone's put reaches the prediction a tenth of a second before the shown world,
   and the style's camera would go with it under a dark that is still coming).
+  **The first frame from the staging on and the first past the end are black**, whatever
+  the row's dark is at the moment the frame falls on: the two cuts are never seen.
   `SceneEnd { Done }` frees the keys at once and the picture runs on its own clock to
   `lasts`; every other ending ends both. A word of the end that never comes holds nobody:
   two seconds past `lasts` the client lets go.
