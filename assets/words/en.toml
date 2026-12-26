@@ -3496,11 +3496,12 @@ whisper_from = "[Whisper] {who}: {text}"
 whisper_to = "[To {who}] {text}"
 whisper_how = "Type /w, a name and your words to whisper."
 no_reply = "Nobody has whispered to you."
+aloud = "You speak to everybody again."   # the answer to /s after a whisper (CLIENT.md 5)
 ignoring = "You no longer hear {who}."
 hearing = "You hear {who} again."
 ignoring_none = "You ignore nobody."
 ignoring_list = "You do not hear {list}."
-help = "/p to your party · /w NAME to one player · /r to answer a whisper · /invite NAME · /leave · /ignore NAME · /unignore NAME"
+help = "/p to your party · /w NAME to one player · /r to answer a whisper · /s to everybody again · /invite NAME · /leave · /ignore NAME · /unignore NAME"
 
 # ---------- people, party, trade (people.rs) ----------
 [ui.people]

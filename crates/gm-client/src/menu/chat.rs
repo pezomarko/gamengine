@@ -53,6 +53,9 @@ pub struct Chat {
     pub(super) log: VecDeque<(Instant, Voice, String, String)>,
     /// Who whispered last: whom `/r` answers.
     reply_to: Option<String>,
+    /// Whom this player's last whisper went to: the line opens with `/w NAME ` on it, to
+    /// go on with the talk, until `/s` says the next words are for everybody again.
+    talks_to: Option<String>,
     /// The line was written by a page or a rewrite, not typed: the caret goes to its end.
     written: bool,
     /// The log's plate as the last frame drew it: the names over the heads keep clear of it.
@@ -140,6 +143,19 @@ impl Chat {
         self.written = true;
     }
 
+    /// Open the line as the chat's key does: empty, or, after a whisper of one's own, with
+    /// `/w NAME ` on it (the owner, 2026-12-26: "So i dont need to write /w Iva or similar
+    /// every time i wanna wisper"). `/s` ends that.
+    pub fn open_line(&mut self) {
+        self.open = true;
+        if self.line.is_empty()
+            && let Some(to) = &self.talks_to
+        {
+            self.line = format!("/w {} ", to.replace(' ', ""));
+            self.written = true;
+        }
+    }
+
     /// Whether the plate may give way to a lesson (CLIENT.md 4.10): the line is closed and
     /// nobody has spoken for as long as a line stays; the game's own lines can wait.
     pub fn folds(&self) -> bool {
@@ -155,6 +171,7 @@ impl Chat {
         self.line.clear();
         self.log.clear();
         self.reply_to = None;
+        self.talks_to = None;
     }
 
     /// Close the line without sending it (what Escape does).
@@ -177,7 +194,10 @@ impl Chat {
             ("w", false) => {
                 let (to, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 match (check_name(to), line(text)) {
-                    (Ok(to), Some(text)) => return Some(Said::Whisper { to, text }),
+                    (Ok(to), Some(text)) => {
+                        self.talks_to = Some(to.clone());
+                        return Some(Said::Whisper { to, text });
+                    }
                     (Err(_), _) => w(W::SaidPartyNoSuchNameText).to_string(),
                     (_, None) => w(W::UiChatWhisperHow).to_string(),
                 }
@@ -186,11 +206,21 @@ impl Chat {
                 (Some(to), Some(text)) => {
                     // (Names are told apart without what is between their letters.)
                     let to = to.replace(' ', "");
+                    self.talks_to = Some(to.clone());
                     return Some(Said::Whisper { to, text });
                 }
                 (None, _) => w(W::UiChatNoReply).to_string(),
                 (_, None) => return None,
             },
+            // Back to everybody: the whispering is over, and what follows `/s` is said
+            // aloud.
+            ("s", alone) => {
+                self.talks_to = None;
+                match alone {
+                    true => w(W::UiChatAloud).to_string(),
+                    false => return line(rest).map(Said::Say),
+                }
+            }
             ("leave", true) => return Some(Said::Leave),
             ("invite" | "ignore" | "unignore", false) if check_name(rest).is_err() => {
                 w(W::SaidPartyNoSuchNameText).to_string()
@@ -379,6 +409,12 @@ impl Chat {
             && let Some(to) = &self.reply_to
         {
             self.line = format!("/w {} ", to.replace(' ', ""));
+            self.written = true;
+        }
+        // `/s ` ends the whispering as it is typed: the line is everybody's again.
+        if self.line == "/s " {
+            self.talks_to = None;
+            self.line.clear();
             self.written = true;
         }
         if ui.key(Key::Escape) {

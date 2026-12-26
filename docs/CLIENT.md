@@ -1496,6 +1496,15 @@ and are not counted against the zone's ten lines a second. `/ignore` holds for a
 an ignored name's lines and whispers are not shown, its invitation is declined by the
 client, its request to trade is not shown.
 
+**A whisper goes on** (2026-12-26). Josip: "In chat when whispering someone, then want to
+continu conversation, the hitting enter again, it will open that whisper again. So i dont
+need to write /w Iva or similar every time i wanna wisper. Returning to normal chat, i
+should hit /s". After a whisper of one's own (by `/w` or by `/r`) the chat's key opens the
+line with `/w NAME ` on it (`Chat::open_line`): what is typed goes to the same character,
+and the name can still be typed over. `/s` ends it: `/s ` is taken off the line as it is
+typed and the line is everybody's again, `/s TEXT` says the text aloud, and `/s` alone is
+answered "You speak to everybody again." Another character's chat begins with nobody.
+
 ## 6. Who gets a key
 
 Decided once per frame, in this order:

@@ -510,7 +510,7 @@ impl App {
         // it is where Quit is).
         match key {
             Key::Enter if self.online.as_ref().is_some_and(|o| o.client.is_some()) => {
-                self.screens.chat.open = true;
+                self.screens.chat.open_line();
                 self.release_keys();
             }
             // In the RPG mode a waiting cast, then a target, is let go first (MODES.md
