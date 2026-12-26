@@ -855,7 +855,8 @@ arriving (somebody was struck in his first).
     (`FromZone::Closing`: the tracker counts) and what it means; a line at 60 and at 10 s
     (`tell_s`). At its end the zone itself hands everybody to the Town, the dead as well (they
     stand there whole), nobody having asked:
-    - what a chest still holds is reported to the hub first; **a bind that is out is waited for,
+    - a scene that plays is ended and gives what it gives (docs/SCENES.md: its state and its gift,
+      once each); what a chest still holds is reported to the hub first; **a bind that is out is waited for,
       never cut**, and none is asked so near the end that its answer might not come (the zone's
       patience with the hub, 10 s); both waits are `wait_s` (15 s) at most;
     - it is a state and not a moment: until the dungeon is new, whoever is inside is asked for
@@ -875,7 +876,7 @@ arriving (somebody was struck in his first).
     (an hour) begins to close as if its Warden had fallen; each is said `warn_s` (60 s) before. (A
     client sends a frame every tick whoever sits before it: the measure is that the frame is the
     same as the last, `Session::plays`. The dead are not counted: they can do nothing.)
-  - Not built with this: the scenes at a chest and a door; what a second party meets at the Town's
+  - Not built with this: what a second party meets at the Town's
     door while a raid is inside (the owner's): strangers inside are one raid, and one party's clock
     takes the other home with it.
 - **In order** (decided 2026-12-24 on the owner's word; it replaces "the passes are free of
