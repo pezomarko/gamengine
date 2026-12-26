@@ -1314,6 +1314,62 @@ struck; it ends when the rack's window opens (4.5.3), or read.
 
 Waiting for what they teach: `teach.styles`.
 
+### 4.11 A scene watched (2026-12-26)
+
+A scene (docs/SCENES.md) is the zone's: it picks a cast, holds it, puts it on marks behind a
+short dark and plays a row of the scene table. What this client shows of one in whose cast
+its own body is, is the player's (`scene/`, `app/moments/scene.rs`): **a function of the
+row, what the zone said at its start (`FromZone::Scene`) and the time**, so that a slow
+frame skips pictures and never a beat, and the bench (BUILDING.md) plays the same code on a
+stepped clock.
+
+- **Its time** is the tick the world is shown at (`Shown`, a double) less the staging's
+  tick: the pictures are in step with the bodies. Before 0 it is the lead: the dark comes
+  down over the view he had at the call (the camera stays where it was then), and his body
+  is drawn where it stood. **The two cuts are made in a whole dark however the frames
+  fall**: the first frame from the staging on and the first past the end are black (a
+  row's dark is whole at those two moments alone; at twelve frames a second the scene's
+  first frame was otherwise seen at 0.58 dark: measured on a stage, 2026-12-26).
+- **At the call** the keys held are let go, every window and the chat's line are shut, a
+  card that is up waits under the scene (`card_up` is false while one watches) and results
+  wait as they do for a fight (`around` is busy).
+- **While one watches**: the world from the shot's eye (chosen once a shot by
+  `gm_core::scene::stand`, against the map, the cast as the zone placed it and every other
+  living body that is drawn; where no stand sees the scene, from his own eyes), the lens
+  the shot's, a First Person body drawn whole; the two bars, the dark, the row's words; the
+  row's effects, cues and things in the air; the own body on its mark in the row's stance
+  (`place_at`, `stance`: the zone's functions); **no HUD, no rings, no names**; and of the
+  other bodies only the cast and living creatures (`others = "hidden"`, the row's default:
+  other parties' players and companions and every dead body are not drawn). The frames sent
+  are neutral and carry the mark's yaw.
+- **The way out** stands in the lower bar's right end from the row's `leave_from` (0.6 s
+  from the call) on: `Esc Skip` on a keyboard, a button `Skip` under a finger. `Esc`
+  or `Space` leaves; in a browser a lost pointer lock is `Esc` already (4.5), so it leaves and opens
+  no menu; under a finger the menu's button (a phone's `Esc`) IS that button for as long as
+  one watches, and the sticks and the other buttons are away. A press before `leave_from`
+  does nothing: the finger that pressed `E` does not throw the scene away. Leaving is the
+  client's at once (the eye from behind the body as the scene has turned it, the HUD and
+  the windows back) and is told to the zone (`FromClient::SceneLeave`); the body keeps its
+  mark, the frames stay neutral, and a line says why he does not walk ("The others are
+  still watching.") until the zone's `SceneEnd`.
+- **The end.** `SceneEnd { Done }` comes about a tenth of a second before the picture has
+  run out (the world is shown that far behind): it frees the keys, and the picture closes
+  by its own clock, into its own dark. Any other ending (`AllLeft`, `Danger`, `Cut`,
+  `Empty`) ends the picture with it. A word of the end that never comes holds nobody: two
+  seconds past the row's length the client lets go by itself. The style's camera starts
+  anew behind the closing dark (`Rig::forget`), looking the way the body faces.
+- The screen's name for a script is `scene` (`wait screen scene`), as the rite's act is `act`.
+
+Not here: a setting to skip scenes already seen (the zone plays the row's `again`); a clip
+by key over a stance (no row has one); a sound at a place (the mixer's one public call
+plays at the listener, as the rite's chime does). The words: `scene.skip_key`,
+`scene.skip_tap`, `scene.held`.
+
+Rejected: a new button for fingers (`touch::Button::Skip`: the menu's button is Escape on a
+phone already, and one variant less in the action map); a fade of the words by their own
+alpha (the toolkit's inks are whole: going, a sentence dims in two steps); ending the
+picture at the zone's `Done` (it cut the closing dark in half: the spec's review, B9).
+
 ## 5. Chat
 
 `Enter` opens a line at the bottom left; `Enter` sends it, `Escape` drops it. The log stands

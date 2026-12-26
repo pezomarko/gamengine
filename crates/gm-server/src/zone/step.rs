@@ -230,7 +230,8 @@ impl Run {
                         let _ = tx.send(ClientEvent::LeftSaved { character }).await;
                     });
                 }
-                self.director.human_left(&mut self.zone, id);
+                // (What he owed of a wash was kept when he became a ghost: `Run::human_gone`.)
+                let _ = self.director.human_left(&mut self.zone, id);
                 self.zone.remove_player(id);
                 for s in self.sessions.values() {
                     s.send_control(FromZone::PlayerLeft(id));

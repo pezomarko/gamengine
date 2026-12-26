@@ -26,7 +26,6 @@
 
 use std::collections::BTreeSet;
 
-use gm_ai::director::OwedWash;
 use gm_core::fixture::{FixtureIs, RaidDef, chest};
 use gm_core::status::StatusSlot;
 use gm_core::vocab::{ApplyStatus, StackRule, Status, StatusTarget};
@@ -61,7 +60,8 @@ impl Who {
 #[derive(Default)]
 struct Lost {
     party: Option<i64>,
-    owed: OwedWash,
+    /// The venom on him, for as long as it had left: a wash he still owes comes back with it
+    /// (`Run::owes_again` keeps the debt).
     venom: Option<StatusSlot>,
 }
 
@@ -126,8 +126,6 @@ pub(super) struct Raid {
     asks: BTreeMap<EntityId, Ask>,
     /// Who was told that he does nothing.
     dozes: BTreeSet<EntityId>,
-    /// What those on their way to another zone owed, should the way not open.
-    going: BTreeMap<EntityId, OwedWash>,
     /// What the hub was last told: that the way in is shut.
     shut: bool,
 }
@@ -390,16 +388,10 @@ impl Run {
         let now = Instant::now();
         let back = self.raid.joined(&who, now);
         if let Some(lost) = back {
-            info!(
-                entity = id,
-                owes = !lost.owed.is_empty(),
-                "a lost raider is back"
-            );
-            let waits = self.raid_missed(id, &lost.owed);
-            if !lost.owed.is_empty() {
-                self.director.owes_again(id, lost.owed);
-            }
-            if let Some(slot) = lost.venom {
+            let owes = self.raid_owes(id);
+            info!(entity = id, owes, "a lost raider is back");
+            let waits = self.raid_missed(id).filter(|_| !owes);
+            if let Some(slot) = lost.venom.filter(|_| owes) {
                 self.raid_poison(id, &slot);
             }
             if let (Some(stage), Some(s)) = (waits, self.sessions.get(&id)) {
@@ -414,11 +406,17 @@ impl Run {
         }
     }
 
+    /// Whether a fight he has won waits for the wash.
+    fn raid_owes(&self, id: EntityId) -> bool {
+        let mut posts = self.world.creature_posts.iter();
+        posts.any(|p| self.director.owes(id, &p.encounter))
+    }
+
     /// The stage of a room that was won without somebody who still needs it (he was lost in
     /// its fight): nothing after it counts for him in this raid. By the stage's key.
-    fn raid_missed(&self, id: EntityId, owed: &OwedWash) -> Option<String> {
+    fn raid_missed(&self, id: EntityId) -> Option<String> {
         let journey = &self.hub_slots.get(&id)?.journey;
-        if journey.bound || !owed.is_empty() {
+        if journey.bound {
             return None;
         }
         let to_do = |s: &&gm_core::build::StageDef| {
@@ -470,44 +468,28 @@ impl Run {
                 ..slot
             })
         });
-        let owed = OwedWash::default();
-        Some(Leaver(who, Lost { party, owed, venom }))
+        Some(Leaver(who, Lost { party, venom }))
     }
 
-    /// He is gone, and `owed` is what the director gave back of him.
-    pub(super) fn raid_lost(&mut self, leaver: Option<Leaver>, owed: OwedWash) {
-        let Some(Leaver(who, lost)) = leaver else {
-            return;
-        };
-        // (The venom matters to a wash that is owed; else a new body is a clean one, as ever.)
-        let venom = lost.venom.filter(|_| !owed.is_empty());
-        self.raid.lost(
-            who,
-            Lost {
-                owed,
-                venom,
-                ..lost
-            },
-            Instant::now(),
-        );
-    }
-
-    /// He has his ticket to another zone; `owed` is what the director gave back of him.
-    pub(super) fn raid_left(&mut self, id: EntityId, owed: OwedWash) {
-        self.raid.dozes.remove(&id);
-        if self.raid.def.is_some() && !owed.is_empty() {
-            self.raid.going.insert(id, owed);
+    /// He is gone.
+    pub(super) fn raid_lost(&mut self, leaver: Option<Leaver>) {
+        if let Some(Leaver(who, lost)) = leaver {
+            self.raid.lost(who, lost, Instant::now());
         }
     }
 
-    /// The way did not open and he plays on here: the director knows him again.
+    /// He has his ticket to another zone.
+    pub(super) fn raid_left(&mut self, id: EntityId) {
+        self.raid.dozes.remove(&id);
+    }
+
+    /// The way did not open and he plays on here: the director knows him again, and what he
+    /// owed is his as before.
     pub(super) fn raid_stays(&mut self, id: EntityId) {
         if let Some(slot) = self.hub_slots.get(&id) {
             self.director.set_passed(id, &slot.journey.passed);
         }
-        if let Some(owed) = self.raid.going.remove(&id) {
-            self.director.owes_again(id, owed);
-        }
+        self.owes_again(id);
     }
 
     /// `DirectorEvent::Encounter { state: Cleared }`: the raid's last fight starts the clock.
