@@ -73,6 +73,9 @@ pub struct Player {
     /// For how long the body and all the people of its party have rested with no fight,
     /// seconds: what deepens the rest (SKILLS.md 2.1).
     pub rest_shared: f32,
+    /// The weapon's homing upgrade (MODES.md 17): the bolts of the body's first move follow
+    /// whom they were let go at. The zone's keeper says it ([`Zone::set_homing`]).
+    pub homing: bool,
     /// The body stands on friendly ground (SKILLS.md 2.2): a town, or a place its map marks
     /// so. The zone's keeper says it ([`Zone::set_friendly`]); there the rest's own rate
     /// comes to a body on its feet too.
@@ -380,6 +383,8 @@ pub struct Projectile {
     /// The eye a First Person shot left (MODES.md 15.1): near it the bolt is thinner
     /// ([`crate::sim::aim::sight_radius`]). `None` for one that left the weapon.
     pub sight: Option<Vec3>,
+    /// Whom it follows (MODES.md 17): a homing bolt's target, while that lives.
+    pub homing: Option<EntityId>,
 }
 
 /// How long an instant area (one pulse, no duration) stays on the wire after its pulse,
@@ -745,6 +750,7 @@ impl Zone {
             rest_hp: 0.0,
             rest_shared: 0.0,
             friendly: false,
+            homing: false,
             executed_frames: 0,
             dropped_frames: 0,
             kills: 0,
@@ -859,6 +865,13 @@ impl Zone {
     pub fn set_commander(&mut self, id: EntityId, commander: EntityId) {
         if let Some(p) = self.players.get_mut(&id) {
             p.commander = commander;
+        }
+    }
+
+    /// `id`'s weapon has the homing upgrade, or no longer has ([`Player::homing`]).
+    pub fn set_homing(&mut self, id: EntityId, homing: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.homing = homing;
         }
     }
 
@@ -1813,6 +1826,17 @@ impl Zone {
         } else {
             dir
         };
+        // Whom a homing bolt follows (MODES.md 17): the target the shot names, when it is an
+        // enemy in sight; else the enemy the sight was on as it was let go.
+        let follows = (p.homing && p.sheet.kit.primary == Some(ability))
+            .then(|| {
+                let named = self.target_seen(world, p, shot.target);
+                named
+                    .filter(|t| Self::foes(p, t))
+                    .map(|t| t.id)
+                    .or_else(|| self.under_the_sight(world, p, eye))
+            })
+            .flatten();
         let owner_vel = p.mover.mv.velocity;
         let view_lag =
             tick_delta(self.tick, p.view_claimed).clamp(0, MAX_CLAIMED_VIEW_LAG as i32) as Tick;
@@ -1851,6 +1875,7 @@ impl Zone {
                 hit: Vec::new(),
                 headshot: shot.headshot,
                 sight: matches!(def.spawn, Origin::SelfEyes).then_some(origin),
+                homing: follows,
                 def: def.clone(),
             };
             self.events.push(ZoneEvent::ProjectileSpawned {
@@ -1913,7 +1938,27 @@ impl Zone {
             return false;
         }
         let dt = self.rate.dt();
-        proj.vel.z -= MoveVars::QUAKE.gravity * proj.def.gravity_scale * dt;
+        // A homing bolt (MODES.md 17) turns toward whom it follows, where that one was at
+        // the tick it is stepped for, and does not fall; with nobody left to follow it is a
+        // bolt like any other.
+        let followed = proj
+            .homing
+            .and_then(|id| self.players.get(&id))
+            .filter(|t| t.alive)
+            .map(|t| {
+                match rewind_to.and_then(|at| self.history.body_at(at, t.id)) {
+                    Some((origin, crouched)) => t.capsule_then(origin, crouched),
+                    None => t.capsule(),
+                }
+                .center()
+            });
+        match followed {
+            Some(centre) => proj.vel = crate::sim::home(proj.vel, centre - proj.pos, dt),
+            None => {
+                proj.homing = None;
+                proj.vel.z -= MoveVars::QUAKE.gravity * proj.def.gravity_scale * dt;
+            }
+        }
         if proj.def.drag > 0.0 {
             proj.vel *= (1.0 - proj.def.drag * dt).max(0.0);
         }
@@ -2149,6 +2194,37 @@ impl Zone {
         };
         let point = crate::sim::aim::lead(origin, centre, t.mover.mv.velocity, speed, gravity);
         Some((point - origin).normalize_or_zero())
+    }
+
+    /// Whether `t` is an enemy of `p`'s: on another team, or, in the wild where everybody
+    /// is on one, of another party.
+    fn foes(p: &Player, t: &Player) -> bool {
+        p.team() != t.team() || (t.team() == TEAM_WILD && p.party != t.party)
+    }
+
+    /// The living enemy the look from `eye` first meets before the world, within the range
+    /// a free-aimed bolt converges in: whom a homing bolt follows when the shot names
+    /// nobody (MODES.md 17).
+    fn under_the_sight(
+        &self,
+        world: &dyn CollisionWorld,
+        p: &Player,
+        eye: Vec3,
+    ) -> Option<EntityId> {
+        let dir = p.mover.view_dir();
+        let range = CONVERGE_RANGE;
+        let mut reach = range * world.trace(Hull::Point, eye, eye + dir * range).fraction;
+        let mut met = None;
+        for o in self.players.values() {
+            if o.id == p.id || !o.alive {
+                continue;
+            }
+            if let Some(t) = ray_capsule(eye, dir, reach, &o.capsule()) {
+                reach = t;
+                met = Some(o);
+            }
+        }
+        met.filter(|t| Self::foes(p, t)).map(|t| t.id)
     }
 
     /// `Origin::Aim` (VOCABULARY.md 4): the first body or world surface along the actor's view

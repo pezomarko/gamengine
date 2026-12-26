@@ -1680,3 +1680,53 @@ the turn are tested by themselves, the rest was read.
 Open: a way to go to the next enemy without letting go (Dark Souls has the right stick);
 whether the lock should be on to begin with; a lesson that tells of it; others see a
 locked Classic body turn as before (its travel), since the wire says nothing of a lock.
+
+## 17. The homing upgrade (2026-12-27)
+
+Josip: "there should be a special upgrade for weapon which makes primary range ability
+homing. It makes that cast or throw or fireing following the target, when tab locked or if
+it was aimed by crossover. Add a toggle of this in menu>settings. I'll later create some
+special quest or craft to get this ability, but for now testing, do a toggle."
+
+**The switch.** A box on the Settings page, "Homing shots (for testing)"
+(`Settings::homing`, off to begin with, none under fingers), beside the window's. The
+client tells its zone (`FromClient::Homing`, PROTOCOL.md 60, on arrival and when it
+changes) and the zone keeps it on the body (`Player::homing`). It is every player's to
+switch until a quest or a craft gives it: then the zone sets the same flag and the box
+goes.
+
+**What homes.** The bolts of the body's first move (`Kit::primary`), in every style, and
+nothing else: no second move, no skill, no area.
+
+**Whom it follows**, decided as the bolt is let go (`Zone::fire`):
+
+1. the target the shot names (`Input::target`), when it is an enemy in sight: a Classic
+   body's target, and the action style's lock (16), which the client names while the
+   upgrade is on, so the zone leads the bolt at it as it leads a Classic body's;
+2. else the living enemy the look from the eye first meets before the world, within
+   16,384 units: whom the sight was on. In the third person the body's look is the one
+   through the middle of the frame (4.1), so this is the body under the dot.
+
+Nobody of the own side is followed, and with nobody to follow the bolt flies as it always
+did.
+
+**How it flies.** Each tick its velocity turns toward the middle of whom it follows by at
+most 240 degrees a second, the short way round, its pace kept (`gm_core::sim::home`); it
+does not fall while it follows. It follows where the body was at the tick it is stepped
+for, so the steps that catch it up with the shooter's view (PROTOCOL.md 7.4) follow the
+body as the shooter saw it. It goes round no wall: what stands between stops it. When the
+one it follows dies it flies on as a bolt like any other, and falls again.
+
+**What is seen.** The own bolt of the first move is not drawn from the hand while the
+switch is on (a line drawn ahead cannot turn after a runner): it is the zone's bolt, drawn
+as anybody's is, a round trip later. Its impact on a wall has no sound of its own then.
+
+Tests: `gm-core` (the turn: 3.75 degrees a tick at 64, its pace kept, straight back too;
+a crossbow's bolt let go at an enemy 1,500 units off who then runs aside is missed without
+the upgrade and lands with it, at the pace it left with; an ally under the sight is not
+followed), the client (the settings file, the box).
+
+Open: **not played in a zone**; a chain's later stages of the first move do not home;
+with the lock on and the upgrade on, every move of the action style is led at the locked
+one, as a Classic body's is (the zone turns the body to a named target for any move with a
+range); the numbers (240 degrees, no fall) are the director's.

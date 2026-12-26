@@ -51,6 +51,10 @@ pub struct Settings {
     /// The count (CLIENT.md 4.7): the damage dealt and the healing done by the own hand, in
     /// the fight and in the stay, on the HUD and said as each ends. Off, unless turned on.
     pub meter: bool,
+    /// The weapon's homing upgrade (MODES.md 17), a switch of the player's own until a quest
+    /// or a craft gives it: the first move's bolts follow whom they were let go at. Off,
+    /// unless turned on.
+    pub homing: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -132,6 +136,7 @@ impl Default for Settings {
             keyboard_only: false,
             target_lock: false,
             meter: false,
+            homing: false,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -229,6 +234,7 @@ impl Settings {
                 "keyboard_only" => s.keyboard_only = flag()?,
                 "target_lock" => s.target_lock = flag()?,
                 "meter" => s.meter = flag()?,
+                "homing" => s.homing = flag()?,
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -251,7 +257,7 @@ impl Settings {
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
              music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\ntarget_lock = {}\n\
-             meter = {}\nignored = {}\ntaught = {}\n",
+             meter = {}\nhoming = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -270,6 +276,7 @@ impl Settings {
             self.keyboard_only,
             self.target_lock,
             self.meter,
+            self.homing,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -422,6 +429,7 @@ mod tests {
             keyboard_only: true,
             target_lock: true,
             meter: true,
+            homing: true,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -487,6 +495,19 @@ mod tests {
         assert!(!Settings::parse("jolt = true\n").unwrap().keyboard_only);
         let on = Settings {
             keyboard_only: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// The homing upgrade's switch (MODES.md 17) is off in a new file and in a file of
+    /// before it; what was switched on stays on.
+    #[test]
+    fn homing_is_only_for_who_switched_it_on() {
+        assert!(!Settings::default().homing);
+        assert!(!Settings::parse("jolt = true\n").unwrap().homing);
+        let on = Settings {
+            homing: true,
             ..Settings::default()
         };
         assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);

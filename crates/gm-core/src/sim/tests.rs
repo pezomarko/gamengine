@@ -221,6 +221,82 @@ fn crossbow_bolt_hits_the_first_body_in_line_even_an_ally() {
     assert!(zone.projectiles().is_empty());
 }
 
+/// MODES.md 17: a homing bolt's turn is 240 degrees a second at the most, the short way
+/// round, its pace kept; within that it is on its way at once; straight back it turns too.
+#[test]
+fn a_homing_bolt_turns_by_its_pace_and_keeps_its_speed() {
+    let dt = 1.0 / 64.0;
+    let vel = Vec3::new(900.0, 0.0, 0.0);
+    let a_little = crate::sim::home(vel, Vec3::new(100.0, 3.0, 0.0), dt);
+    assert!((a_little.normalize() - Vec3::new(100.0, 3.0, 0.0).normalize()).length() < 1e-4);
+    let mut v = vel;
+    let to = Vec3::new(0.0, 1.0, 0.0);
+    for _ in 0..12 {
+        let next = crate::sim::home(v, to, dt);
+        let turned = v.angle_between(next).to_degrees();
+        assert!((turned - 3.75).abs() < 0.01, "{turned}");
+        assert!((next.length() - 900.0).abs() < 0.01);
+        v = next;
+    }
+    assert!((v.angle_between(to).to_degrees() - 45.0).abs() < 0.1);
+    let back = crate::sim::home(vel, Vec3::new(-1.0, 0.0, 0.0), dt);
+    assert!((vel.angle_between(back).to_degrees() - 3.75).abs() < 0.01);
+    assert_eq!(crate::sim::home(vel, Vec3::ZERO, dt), vel);
+}
+
+/// MODES.md 17: with the upgrade the first move's bolt follows the enemy the sight was on as
+/// it was let go, round its sidestep, at the pace it left with; without it the runner is
+/// missed; and an ally under the sight is not followed.
+#[test]
+fn a_homing_bolt_follows_the_enemy_the_sight_was_on() {
+    let pack = test_content::pack(RATE);
+    let (here, far) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(1500.0, 0.0, REST_Z));
+    let shoot = |homing: bool, foe: bool| {
+        let world = BoxWorld::floor();
+        let mut zone = zone_with(vec![(here, 0.0), (far, 180.0)]);
+        let a = zone.add_player_at(bolt_build(&pack, "crossbow"), 1, here, 0.0);
+        let team = if foe { 2 } else { 1 };
+        let b = zone.add_player_at(phase2_build(&pack), team, far, 180.0);
+        zone.set_homing(a, homing);
+        let idle = input(0.0, 0.0, 0);
+        let press = input(0.0, 0.0, buttons::PRIMARY);
+        tick(&mut zone, &world, &[(a, press), (b, idle)], 0);
+        // Until the bolt is let go the other stands under the sight; then it runs aside.
+        for _ in 0..64 {
+            if !zone.projectiles().is_empty() {
+                break;
+            }
+            tick(&mut zone, &world, &[(a, idle), (b, idle)], 0);
+        }
+        let speed = zone
+            .projectiles()
+            .first()
+            .expect("a bolt in the air")
+            .vel
+            .length();
+        let aside = Input {
+            side: 1.0,
+            ..input(180.0, 0.0, 0)
+        };
+        let full = zone.player(b).unwrap().health;
+        let mut kept = true;
+        for _ in 0..90 {
+            tick(&mut zone, &world, &[(a, idle), (b, aside)], 0);
+            if let Some(bolt) = zone.projectiles().first() {
+                kept &= !homing || !foe || (bolt.vel.length() - speed).abs() < 1.0;
+            }
+        }
+        (zone.player(b).unwrap().health < full, kept)
+    };
+    assert_eq!(shoot(false, true), (false, true), "a runner is missed");
+    assert_eq!(
+        shoot(true, true),
+        (true, true),
+        "and followed with the upgrade"
+    );
+    assert_eq!(shoot(true, false), (false, true), "an ally is not followed");
+}
+
 #[test]
 fn dash_moves_fast_and_costs_st() {
     let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
