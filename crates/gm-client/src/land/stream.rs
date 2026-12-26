@@ -44,6 +44,8 @@ pub const COLLIDER: f64 = 12_288.0;
 pub const ARRIVAL: f32 = 4096.0;
 /// The fastest a body is taken to move when its look-ahead is reckoned, units a second.
 const FASTEST: f32 = 1600.0;
+/// The most tiles a frame coarsens (review RV5, finding 1: a frame coarsened 1,218).
+const COARSEN_A_FRAME: u32 = 16;
 /// The threads that read and mesh tiles while the frames go on.
 const WORKERS: usize = 2;
 /// Tiles read and kept for the next tile's neighbours and the next world, at the most.
@@ -570,8 +572,9 @@ impl Stream {
             moved(b, body) || moved(a, ahead) || (fine - self.reach.fine).abs() > 1.0
         });
         if replan {
-            self.plan(shown, body, ahead);
-            self.planned = Some((body, ahead, self.reach.fine));
+            // A plan that left tiles to coarsen is made again next frame.
+            let done = self.plan(shown, body, ahead);
+            self.planned = done.then_some((body, ahead, self.reach.fine));
         }
 
         // What has come, within the frame's budget.
@@ -598,6 +601,13 @@ impl Stream {
                         shown.take_in(mesh);
                         self.held.insert(at, level);
                         self.counts.taken += 1;
+                    } else if still.is_some()
+                        && !self.held.contains_key(&at)
+                        && !self.asked.contains_key(&at)
+                    {
+                        // Dropped and not held: the next frame plans it again (review RV5,
+                        // finding 5: a hole a tile wide until the body moved).
+                        self.planned = None;
                     }
                 }
                 Done::Mesh(at, _, Err(e)) => {
@@ -632,12 +642,15 @@ impl Stream {
         world
     }
 
-    /// What is held is let go or coarsened where it is past what is kept; what is wanted
-    /// and neither held nor asked is asked for, the nearest to the body or to where it is
-    /// heading first, in place of what was asked and not begun.
-    fn plan(&mut self, shown: &mut impl Shown, body: Vec3, ahead: Vec3) {
+    /// What is held is let go or coarsened where it is past what is kept, no more than
+    /// `COARSEN_A_FRAME` coarsened; what is wanted and neither held nor asked is asked
+    /// for, the nearest to the body or to where it is heading first, in place of what was
+    /// asked and not begun. Whether nothing was left to coarsen.
+    fn plan(&mut self, shown: &mut impl Shown, body: Vec3, ahead: Vec3) -> bool {
         let side = self.making.land.manifest.side as f64;
         let mut asks: Vec<([i32; 2], Level, f64)> = Vec::new();
+        let mut coarsened = 0;
+        let mut done = true;
         for t in &self.making.land.manifest.tiles {
             let at = t.at;
             let d = gap(at, side, body).min(gap(at, side, ahead));
@@ -649,10 +662,14 @@ impl Stream {
                         self.held.remove(&at);
                         self.counts.let_go += 1;
                     }
+                    Some(Level::Coarse) if h == Level::Fine && coarsened >= COARSEN_A_FRAME => {
+                        done = false;
+                    }
                     Some(Level::Coarse) if h == Level::Fine => {
                         shown.coarsen(at);
                         self.held.insert(at, Level::Coarse);
                         self.counts.coarsened += 1;
+                        coarsened += 1;
                     }
                     _ => {}
                 }
@@ -689,6 +706,7 @@ impl Stream {
         jobs.0 = kept;
         drop(jobs);
         self.queue.ready.notify_all();
+        done
     }
 }
 
