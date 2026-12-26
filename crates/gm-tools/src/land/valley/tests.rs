@@ -529,6 +529,114 @@ fn the_valley_s_trees_are_the_reference_s_by_rule() {
 }
 
 #[test]
+fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
+    // W14's rules (`dressing14.mjs`, `dressing-strewn.csv`): every rule's count by model with
+    // the trees the designer strewed by (the table's understorey, 40 a hectare); then with the
+    // land's own (150 a hectare), which keeps more of the woods' cover and rocks off the
+    // understorey's feet; the valley's instances by rule under the cap of 65,536 a zone.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let table0 = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1))).unwrap();
+    let fps: Vec<_> = table0.iter().map(|(_, fp)| *fp).collect();
+    let pieces = super::piece_places(v).unwrap();
+    let kinds = super::kinds::ValleyKinds::new(&b.inputs, v, vg, water.clone()).unwrap();
+    let rows = super::dressing::rows(v).unwrap();
+    let waters = super::water::bodies(&b.ground, &b.heights, v, vg).unwrap();
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let sills = super::water::sills(v, vg, &surf).unwrap();
+    let land = super::strewn::Land {
+        inp: &b.inputs,
+        g: &b.ground,
+        h: &b.heights,
+        vg,
+        water: &water,
+        waters: &waters,
+        sills: &sills,
+        kinds: &kinds,
+    };
+    let at = |cell: f64, chance: f64| {
+        let trees = super::trees::trees(
+            &b.inputs,
+            v,
+            &b.ground,
+            &b.heights,
+            vg,
+            &water,
+            &fps,
+            &pieces,
+            (cell, chance),
+        )
+        .unwrap();
+        let spots: Vec<[f64; 2]> = trees.trees.iter().map(|t| t.at).collect();
+        let strewn = super::strewn::strew(v, &land, &fps, &pieces, &rows, &spots, table()).unwrap();
+        (trees.trees.len(), strewn)
+    };
+    let text = std::fs::read_to_string(v.dir.join("dressing-strewn.csv")).unwrap();
+    let want: Vec<(String, String, usize)> = text
+        .lines()
+        .skip(1)
+        .map(|r| {
+            let c = quoted(r);
+            (c[0].clone(), c[1].clone(), c[2].parse().unwrap())
+        })
+        .collect();
+    let off = |counts: &super::strewn::Counts| -> Vec<String> {
+        let mut off = Vec::new();
+        for (r, m, n) in &want {
+            let have = counts.get(&(r.clone(), m.clone())).copied().unwrap_or(0);
+            if have != *n {
+                off.push(format!("{r} {m}: {have} against {n}"));
+            }
+        }
+        off
+    };
+    // The rules' own draws (before the land's own facts: the sills, the water as the land
+    // holds it, a thing met by another), with the designer's trees and no sills.
+    let (n40, s40) = at(25.0, 0.5);
+    let off40 = off(&s40.drawn);
+    let drawn40: usize = s40.drawn.values().sum();
+    println!(
+        "with the table's {n40} trees: {drawn40} drawn against the table's {}; off: {off40:?}; \
+         left out by the land's facts: {:?}",
+        want.iter().map(|w| w.2).sum::<usize>(),
+        s40.left
+    );
+    let (n150, s150) = at(super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE);
+    let things150 = &s150.things;
+    println!(
+        "with the land's {n150} trees: {} drawn, {} kept; off the table: {:?}; left out: {:?}; \
+         the valley's instances {} of 65,536",
+        s150.drawn.values().sum::<usize>(),
+        things150.len(),
+        off(&s150.kept),
+        s150.left,
+        n150 + things150.len() + rows.len()
+    );
+    // Four things of the 29,006 differ, each traced (the designer's list against the land's,
+    // place by place): a tuft and a pebble of the woods' cover stand 2.2378 and 2.2387 m from
+    // their nearest tree, just past the rule's 2.2375 (the pebbles' reach at 1.2 and 1.6 m),
+    // and a rock of the woods 2.4978 m from an understorey bush, just inside its 2.5: the
+    // designer measured from the trees' places rounded to the centimetre; and a rock of the
+    // slopes at (4,128.6, 3,485.9 m) stands on a cell 19.97 degrees steep on the land as
+    // built, under the rule's 20 (the designer's ground there differs; not traced further).
+    let by_rounding = [
+        "rocks_slopes rock_b: 86 against 87",
+        "rocks_woods rock_b: 396 against 397",
+        "cover_woods grass_tuft: 1438 against 1437",
+        "cover_woods pebbles: 632 against 631",
+    ];
+    let left: Vec<&String> = off40
+        .iter()
+        .filter(|o| !by_rounding.contains(&o.as_str()))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    assert_eq!(drawn40, 29_006);
+    assert!(n150 + things150.len() + rows.len() < 65_536);
+}
+
+#[test]
 fn a_wood_closes_at_eye_height() {
     // The designer's test (W13 4.3, canopy13.mjs): 300 level lines of sight a wood at 1.44 m
     // from points inside it, stopped by the trunks (taller than the eye) and the bushes (a
