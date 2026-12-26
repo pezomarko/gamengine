@@ -15,7 +15,8 @@ are used as the land's own fantasy, not as what anyone in 1097 is recorded to ha
 (`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
 2026-12-26, Josip's seventh instruction (`ENEMY.md`): the Pit is the army of the fallen
 angels (section 6), the pope's host is new (after section 16), the people's healers are
-Glagolites (section 2), and nobody is called a Slav.
+Glagolites (section 2), and nobody is called a Slav. His notes of 2026-12-25 after it: the
+Templars' bound dragons (section 7) and orc slaves (the pope's host).
 
 **Read `FLOOD.md` first.** God, the Creator, made everything that is (Josip, 2026-12-24):
 every host of this chapter, from the Horde to the dragons, the elder peoples and the Pit.
@@ -149,7 +150,9 @@ wherever a master of the school has worked.
 *Zmajevi.* The Deep One's own shape is a serpent, and the dragons are his kin. They keep
 accounts: every broken oath is a debt, a king's oath binds his kingdom, and since Zvonimir
 broke his a whole people is in debt for it. They are not the Black School's and they
-despise it. **Want:** what is owed. **Where:** the caves of the Ponor, the peaks, a lair in
+despise it. Some have been bound all the same: the Templars came with really mighty
+dragons under their control (Josip, 2026-12-25; `ENEMY.md` 3), and a bound dragon keeps no
+accounts. **Want:** what is owed. **Where:** the caves of the Ponor, the peaks, a lair in
 most lands.
 
 | Rank | Archetype | Here |
@@ -324,6 +327,11 @@ traitor gave the pope.
 | V | preceptor | the master of one house of the order, or the captain of a column |
 | VI | legate | the pope's hand in a land: he says what is to burn, and the knights burn it |
 | VII | the Master of the Temple | he led the fourth passage, and rode on with the host to the Holy Land |
+
+**With them, and not of them** (Josip, 2026-12-25; `ENEMY.md`): really mighty dragons,
+which the order controls, and a great many orcs, whom it uses as slaves. That is why the
+sacks went as they did. A dragon in the train is one of section 7's, bound; each has a
+keeper who holds the binding. The orcs carry, dig and are driven first at a wall.
 
 The ranks are the director's. The content has no creature for any of them yet
 (`ENEMY.md` 8).

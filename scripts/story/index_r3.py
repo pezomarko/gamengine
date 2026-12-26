@@ -70,7 +70,7 @@ rep('## 1. The seven files', '## 1. The %s files' % w(6 + nsheets))
 rows = ['| File | What | Entries | Words | Game strings |', '|---|---|---|---|---|',
         '| BESTIARY.md | creatures, by host | 166 | %s | 331 |' % r100(wc('BESTIARY.md')),
         '| BOSSES.md | bosses and events, by land | 55 | %s | 134 |' % r100(wc('BOSSES.md')),
-        '| PEOPLE.md | people to talk to, by place | 128 | %s | 284 |' % r100(wc('PEOPLE.md')),
+        '| PEOPLE.md | people to talk to, by place | 128 | %s | 285 |' % r100(wc('PEOPLE.md')),
         '| QUESTS.md | quests, in chains, by land | 225 | %s | 676 |' % r100(wc('QUESTS.md')),
         '| GRAPH.md | what each quest needs and what it opens | 225 rows | %s | none |' % r100(wc('GRAPH.md')),
         '| SLICE-QUEENS-VALE.md | one land as rows to type: the Vale\'s smallest set | 59 rows, and 2 that can wait | %s | 268, by key |' % r100(wc('SLICE-QUEENS-VALE.md'))]

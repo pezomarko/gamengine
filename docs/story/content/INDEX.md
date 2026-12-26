@@ -22,7 +22,7 @@ Section 13 is what the third round made: a build sheet for every land.
 |---|---|---|---|---|
 | BESTIARY.md | creatures, by host | 166 | 26,800 | 331 |
 | BOSSES.md | bosses and events, by land | 55 | 18,600 | 134 |
-| PEOPLE.md | people to talk to, by place | 128 | 11,600 | 284 |
+| PEOPLE.md | people to talk to, by place | 128 | 11,600 | 285 |
 | QUESTS.md | quests, in chains, by land | 225 | 34,000 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
 | SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |

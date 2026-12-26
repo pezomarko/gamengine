@@ -43,6 +43,11 @@ knowledge:
 
 > Also zvonimir was gifted with a bit of dark knowledge directly from pope
 
+On why the sacks succeeded:
+
+> Why templars were so successfull in pillaging? The were in control of really mighty
+> Dragons and they had a lot of orcs which were used as slaves
+
 ## 2. The canon
 
 - **The First Fallen.** There is one dark lord. He is unknown: nobody has seen him. He may
@@ -70,6 +75,8 @@ knowledge:
   Giants, from some old, neutral, very strong and wise monk, or through the blessing of
   God, if the player has played long enough and been righteous enough to deserve it.
 - **Zvonimir** was given a little of the dark knowledge by the pope himself.
+- **Dragons and slaves.** The Templars pillaged so well because they controlled really
+  mighty dragons, and had a great many orcs, whom they used as slaves.
 
 ## 3. What follows (the director's)
 
@@ -136,6 +143,13 @@ knowledge:
 - **The traitor's share.** The pope gave Zvonimir a little of the dark knowledge with the
   crown, unseen beside the four gifts the legate handed over. It is why a dying man's word
   could cut a strand of the Knot and shut Nav (COSMOLOGY.md 6).
+- **The bound dragons.** Dragonkind keeps accounts and serves nobody (HOSTS.md 7). A
+  dragon in the Templars' train is bound, by the dark knowledge the pope lends the order.
+  A bound dragon keeps no accounts: it burns what it is pointed at. Pomer's wall could
+  hold a host out, and it could not hold out the sky. The six great dragons were never
+  bound, and despise the binders as they despise the Black School.
+- **The orc slaves.** The orcs did the host's carrying, its digging and the first of its
+  dying at a wall. Where the order took them is the content's to say.
 
 ## 4. How the world tells it
 
@@ -213,6 +227,7 @@ Nothing waits for these.
 
 - **Creatures.** The pope's host has its ranks (HOSTS.md, "The pope's host") and no
   entry in `content/BESTIARY.md` yet: no Templar is posted anywhere, and none has a fight.
+  Nor has a bound dragon or an orc in chains.
 - **Quests.** Pomer's quests were written before the fourth sack. None is about it yet.
 - **The Templars' house** is not placed.
 - **The old knowledge.** No artifact, place of the Giants or monk gives a piece of it yet,
