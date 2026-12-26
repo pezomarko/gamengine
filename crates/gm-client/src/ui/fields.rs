@@ -1,5 +1,12 @@
 use super::*;
 
+/// The band under the text of a field when all of it is picked: the kit's gold, thin enough
+/// to read bone on, and plainly not the well's own dark.
+const PICKED_TEXT: [f32; 4] = {
+    let [r, g, b, _] = palette::GOLD;
+    [r, g, b, 0.2]
+};
+
 impl<'a, C: Canvas> Ui<'a, C> {
     /// Put a field's caret at the end of its text (a screen that wrote the text itself).
     pub fn caret_to_end(&mut self, id: &Id) {
@@ -31,94 +38,26 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let focused = focused || self.state.focus.as_deref() == Some(id.as_str());
         let mut chars: Vec<char> = value.chars().collect();
         let mut caret = (*self.state.carets.get(&id).unwrap_or(&chars.len())).min(chars.len());
-        let mut changed = false;
         let room = self.fit(well.w - 8.0 * s);
+        let mut all = focused && self.state.all_of.as_deref() == Some(id.as_str());
+        let mut changed = false;
         if focused {
-            // A click puts the caret where it landed: at the character whose start is
-            // nearest, measured in the face.
             if self.input.pressed && self.over(well) {
-                let first = first_shown(chars.len(), caret, room);
-                let shown: Vec<char> = chars.iter().skip(first).take(room).copied().collect();
-                let x = self.input.cursor.0 - well.x - 4.0 * s;
-                let mut best = (f32::MAX, 0usize);
-                for i in 0..=shown.len() {
-                    let prefix: String = shown[..i].iter().collect();
-                    let d = (self.text_width(&prefix) - x).abs();
-                    if d < best.0 {
-                        best = (d, i);
-                    }
-                }
-                caret = (first + best.1).min(chars.len());
+                caret = self.caret_at(&chars, caret, room, well);
+                all = false;
             }
-            for i in 0..self.input.keys.len() {
-                if self.used[i] {
-                    continue;
-                }
-                let done = match self.input.keys[i] {
-                    Key::Left => {
-                        caret = caret.saturating_sub(1);
-                        true
-                    }
-                    Key::Right => {
-                        caret = (caret + 1).min(chars.len());
-                        true
-                    }
-                    Key::Home => {
-                        caret = 0;
-                        true
-                    }
-                    Key::End => {
-                        caret = chars.len();
-                        true
-                    }
-                    Key::Backspace => {
-                        if caret > 0 {
-                            caret -= 1;
-                            chars.remove(caret);
-                            changed = true;
-                        }
-                        true
-                    }
-                    Key::Delete => {
-                        if caret < chars.len() {
-                            chars.remove(caret);
-                            changed = true;
-                        }
-                        true
-                    }
-                    _ => false,
-                };
-                self.used[i] |= done;
-            }
-            if !self.text_used {
-                self.text_used = true;
-                let mut bytes: usize = chars.iter().map(|c| c.len_utf8()).sum();
-                // An amount that arrives all at once (a paste) with anything but digits in
-                // it is not an amount this field can read: `12.50` is not 1250.
-                let pasted = self.input.text.chars().count() > 1;
-                let amount = self.input.text.chars().all(|c| c.is_ascii_digit());
-                let text = if how.digits && pasted && !amount {
-                    ""
-                } else {
-                    self.input.text.as_str()
-                };
-                for c in text.chars() {
-                    let fits = chars.len() < how.max_chars && bytes + c.len_utf8() <= how.max_bytes;
-                    // (Full: the rest is dropped whole, not sieved for what still fits.)
-                    if !fits {
-                        break;
-                    }
-                    let known = how.any || font::has_glyph(c);
-                    let wanted =
-                        !(how.no_spaces && c == ' ') && (!how.digits || c.is_ascii_digit());
-                    if known && wanted {
-                        chars.insert(caret, c);
-                        caret += 1;
-                        bytes += c.len_utf8();
-                        changed = true;
-                    }
-                }
-            }
+            // A double click picks all of it. (Not two taps: a phone's keyboard writes in a
+            // field of the page's own, which would not know, docs/WEB.md 3.6.)
+            let twice = self.input.double && self.input.pressed && !self.touch;
+            all |= twice && self.over(well);
+            changed |= self.edit_keys(&mut chars, &mut caret, &mut all, how);
+            changed |= self.typed_into(&mut chars, &mut caret, &mut all, how);
+        }
+        all &= !chars.is_empty();
+        if all {
+            self.state.all_of = Some(id.clone());
+        } else if self.state.all_of.as_deref() == Some(id.as_str()) {
+            self.state.all_of = None;
         }
         if changed {
             *value = chars.iter().collect();
@@ -143,9 +82,22 @@ impl<'a, C: Canvas> Ui<'a, C> {
             .map(|c| if how.secret { '*' } else { *c })
             .collect();
         let ty = (well.y + (well.h - self.ascent()) * 0.5).round();
+        if all {
+            // All of it picked: on the plates' layer, over the well and under the letters.
+            let wide = self.text_width(&shown) + 2.0 * s;
+            self.canvas.layer(LAYER_PLATES);
+            self.canvas.rect(
+                well.x + 3.0 * s,
+                ty - 2.0 * s,
+                wide,
+                self.ascent() + 4.0 * s,
+                PICKED_TEXT,
+            );
+            self.canvas.layer(LAYER_INK);
+        }
         self.canvas
             .text_in(self.face, well.x + 4.0 * s, ty, s, TEXT, &shown);
-        if focused && ((self.input.time * 2.0) as u32).is_multiple_of(2) {
+        if focused && !all && ((self.input.time * 2.0) as u32).is_multiple_of(2) {
             let before: String = shown.chars().take(caret - first).collect();
             let cx = well.x + 4.0 * s + self.text_width(&before) - s;
             self.canvas
@@ -157,7 +109,117 @@ impl<'a, C: Canvas> Ui<'a, C> {
         } else {
             format!("{label}: {value}")
         };
-        self.note_widget(SeenKind::Field, &widget, &said, well, false, false);
+        self.note_widget(SeenKind::Field, &widget, &said, well, false, all);
+        changed
+    }
+
+    /// Where a click on a field puts the caret: at the character whose start is nearest,
+    /// measured in the face.
+    fn caret_at(&self, chars: &[char], caret: usize, room: usize, well: Rect) -> usize {
+        let first = first_shown(chars.len(), caret, room);
+        let shown: Vec<char> = chars.iter().skip(first).take(room).copied().collect();
+        let x = self.input.cursor.0 - well.x - 4.0 * self.scale;
+        let mut best = (f32::MAX, 0usize);
+        for i in 0..=shown.len() {
+            let prefix: String = shown[..i].iter().collect();
+            let d = (self.text_width(&prefix) - x).abs();
+            if d < best.0 {
+                best = (d, i);
+            }
+        }
+        (first + best.1).min(chars.len())
+    }
+
+    /// The keys an editor's hands know: the caret by a letter, a word (Ctrl) and to an end;
+    /// a letter or a word taken off on either side; all of it picked (Ctrl+A). With all of
+    /// it picked a key that takes something off takes it all, and one that moves lets go.
+    fn edit_keys(
+        &mut self,
+        chars: &mut Vec<char>,
+        caret: &mut usize,
+        all: &mut bool,
+        how: Field,
+    ) -> bool {
+        let mut changed = false;
+        for i in 0..self.input.keys.len() {
+            if self.used[i] {
+                continue;
+            }
+            let key = self.input.keys[i];
+            // (Where the words of a password end is nobody's to see.)
+            let words = !how.secret;
+            let (back, on) = match key {
+                Key::Left | Key::Backspace => (caret.saturating_sub(1), *caret),
+                Key::Right | Key::Delete => (*caret, (*caret + 1).min(chars.len())),
+                Key::WordLeft | Key::WordBack if words => (word_back(chars, *caret), *caret),
+                Key::WordRight | Key::WordOn if words => (*caret, word_on(chars, *caret)),
+                Key::WordLeft | Key::WordBack | Key::Home => (0, *caret),
+                Key::WordRight | Key::WordOn | Key::End => (*caret, chars.len()),
+                Key::PickAll => (0, chars.len()),
+                _ => continue,
+            };
+            self.used[i] = true;
+            match key {
+                Key::PickAll => {
+                    (*all, *caret) = (true, on);
+                    continue;
+                }
+                Key::Backspace | Key::Delete | Key::WordBack | Key::WordOn => {
+                    let range = if *all { 0..chars.len() } else { back..on };
+                    changed |= !range.is_empty();
+                    *caret = range.start;
+                    chars.drain(range);
+                }
+                Key::Left | Key::WordLeft | Key::Home => *caret = if *all { 0 } else { back },
+                _ => *caret = if *all { chars.len() } else { on },
+            }
+            *all = false;
+        }
+        changed
+    }
+
+    /// The characters typed, or pasted, this frame, at the caret; in place of all of it when
+    /// all of it is picked and something of what came can stand here.
+    fn typed_into(
+        &mut self,
+        chars: &mut Vec<char>,
+        caret: &mut usize,
+        all: &mut bool,
+        how: Field,
+    ) -> bool {
+        if std::mem::replace(&mut self.text_used, true) {
+            return false;
+        }
+        // An amount that arrives all at once (a paste) with anything but digits in it is not
+        // an amount this field can read: `12.50` is not 1250.
+        let pasted = self.input.text.chars().count() > 1;
+        let amount = self.input.text.chars().all(|c| c.is_ascii_digit());
+        if how.digits && pasted && !amount {
+            return false;
+        }
+        let wanted = |c: &char| {
+            (how.any || font::has_glyph(*c))
+                && !(how.no_spaces && *c == ' ')
+                && (!how.digits || c.is_ascii_digit())
+        };
+        if *all && self.input.text.chars().any(|c| wanted(&c)) {
+            chars.clear();
+            (*caret, *all) = (0, false);
+        }
+        let mut bytes: usize = chars.iter().map(|c| c.len_utf8()).sum();
+        let mut changed = false;
+        for c in self.input.text.chars() {
+            // (Full: the rest is dropped whole, not sieved for what still fits.)
+            if chars.len() >= how.max_chars || bytes + c.len_utf8() > how.max_bytes {
+                break;
+            }
+            if wanted(&c) {
+                chars.insert(*caret, c);
+                *caret += 1;
+                bytes += c.len_utf8();
+                changed = true;
+            }
+        }
         changed
     }
 
@@ -165,6 +227,22 @@ impl<'a, C: Canvas> Ui<'a, C> {
     pub fn field_height(&self) -> f32 {
         self.line() + self.button_height()
     }
+}
+
+/// The start of the word before `caret`: over the spaces, then over the word.
+fn word_back(chars: &[char], caret: usize) -> usize {
+    let word = chars[..caret].iter().rposition(|c| *c != ' ');
+    let space = |end: usize| chars[..end].iter().rposition(|c| *c == ' ');
+    word.and_then(space).map_or(0, |at| at + 1)
+}
+
+/// The start of the word after `caret`: over the rest of this one, then over the spaces.
+fn word_on(chars: &[char], caret: usize) -> usize {
+    let rest = |from: usize, space: bool| {
+        let next = chars[from..].iter().position(|c| (*c == ' ') == space);
+        next.map_or(chars.len(), |n| from + n)
+    };
+    rest(rest(caret, true), false)
 }
 
 /// The first character of a field's text that is drawn, so that the caret is in view.

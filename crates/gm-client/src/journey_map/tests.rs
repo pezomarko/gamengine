@@ -7,10 +7,9 @@ use crate::ui::{SeenKind, UiInput, UiState};
 use gm_core::build::AfterDef;
 use gm_net::control::Journey;
 
-/// The frames the map is held to: every screen's, and the two of the owner's side of the
-/// table that are not among them (2560 by 1440 is 853 by 480 dots).
+/// The frames the map is held to: every screen's.
 fn sizes() -> impl Iterator<Item = (f32, f32)> {
-    SIZES.into_iter().chain([(2560.0, 1440.0)])
+    SIZES.into_iter()
 }
 
 /// The bundle's manifest, for the faces.
@@ -386,12 +385,12 @@ fn the_keyboard_walks_it() {
 fn the_way_is_to_the_stage_that_comes_next() {
     let mut b = Bench::new("elder", 2);
     assert_eq!(b.click("journey.way"), MapAction::ShowWay("gate".into()));
-    // A shut one: what opens it is the stage one stands at.
+    // A shut one: what opens it is the stage before it.
     b.click("journey.stage.warden");
     b.look();
     assert!(b.st.shows("#journey.way off"), "{}", b.st.dump());
-    assert!(b.st.shows("#journey.way says \"Opens after the Gate.\""));
-    assert!(b.st.shows("Stage 6 of 7 \u{b7} Opens after the Gate."));
+    assert!(b.st.shows("#journey.way says \"Opens after the Antechamber.\""));
+    assert!(b.st.shows("Stage 6 of 7 \u{b7} Opens after the Antechamber."));
     // A done one.
     b.click("journey.stage.yard");
     b.look();

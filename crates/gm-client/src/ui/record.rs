@@ -37,6 +37,27 @@ impl Default for Seen {
     }
 }
 
+/// A key cap a frame drew: its word, where, and who hears the key while it is on the
+/// screen. (A cap on a thing that is pressed and that nobody hears is a promise broken: J on
+/// the result's card did nothing until 2026-12-25. `tests::tidy` holds every screen to it.)
+#[derive(Clone, Debug, PartialEq)]
+pub struct CapSeen {
+    pub cap: String,
+    pub rect: Rect,
+    pub heard: Heard,
+}
+
+/// Who hears the key of a cap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// The thing it is drawn on, in the place that drew it (`Ui::keycap_on`, the kit's buttons).
+    Here,
+    /// The game: a cap of the HUD's (`Ui::keycap_for`, `Ui::cell`), by the action map.
+    InGame,
+    /// Nobody: a key named in a sentence or a list of keys (`Ui::keycap_told`).
+    Nobody,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeenKind {
     Label,

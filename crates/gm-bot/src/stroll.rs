@@ -118,7 +118,7 @@ impl Stroll {
                 fights.then_some((p.origin, def.sight + MARGIN))
             })
             .collect();
-        Stroll::among(flood(world), wary, seed)
+        Stroll::among(flood(world, &pack.fixtures), wary, seed)
     }
 
     /// On any floor there is a grid of, wary of the places given.
@@ -415,7 +415,7 @@ mod tests {
             .map(|p| (p.origin, 220.0 + MARGIN))
             .collect();
         assert_eq!(masters.len(), 4);
-        let mut s = Stroll::among(flood(&world), masters, seed);
+        let mut s = Stroll::among(flood(&world, &[]), masters, seed);
         let (mut at, mut yaw) = (home, 0.0);
         let mut been = vec![at];
         for tick in 0..180 * HZ {

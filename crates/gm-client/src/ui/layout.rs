@@ -28,6 +28,19 @@ pub fn touch_scale(device_pixel_ratio: f32) -> u8 {
     (device_pixel_ratio.round() as u8).clamp(2, 4)
 }
 
+/// The same for the screens before the game, which stand alone in the frame: one larger where
+/// every panel of theirs fits at it, which is a tablet's frame and no phone's. (At the ratio
+/// alone a tablet's small print is 9 of its pixels high, with half the frame empty under it;
+/// the game's own HUD wants that room.)
+pub fn front_scale(size: (f32, f32), touch: u8) -> u8 {
+    let larger = (touch + 1).min(4);
+    let fits = size.0 >= FRONT.0 * larger as f32 && size.1 >= FRONT.1 * larger as f32;
+    if fits { larger } else { touch }
+}
+
+/// The frame those screens are laid out for at the least, in dots (a 1280 by 720 one's).
+const FRONT: (f32, f32) = (640.0, 360.0);
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
     pub x: f32,

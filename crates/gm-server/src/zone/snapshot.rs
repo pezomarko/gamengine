@@ -126,7 +126,7 @@ impl Run {
             return;
         };
         let eye = me.mover.eye();
-        let world = self.world.collision();
+        let world = fixtures::walled(&self.world, &self.fixed);
         for p in self.zone.players() {
             if p.id == s.id || !s.sees(p.id) {
                 continue;
@@ -134,14 +134,14 @@ impl Run {
             let (centre, head) = (p.mover.mv.origin + Vec3::Z * 8.0, p.mover.eye());
             self.probed.0 += 1;
             let seen =
-                gm_core::sim::sees(world, eye, centre) || gm_core::sim::sees(world, eye, head);
+                gm_core::sim::sees(&world, eye, centre) || gm_core::sim::sees(&world, eye, head);
             self.probed.1 += u64::from(!seen);
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use gm_core::sim::HitKind;
     use gm_land::file::TileData;
@@ -149,7 +149,8 @@ mod tests {
     use gm_net::transport::{Identity, SERVER_NAME, client_config, server_config};
 
     /// A session's link: a real connection on loopback, never written to here.
-    async fn a_link() -> (gm_net::link::Link, Vec<quinn::Endpoint>, quinn::Connection) {
+    pub(in crate::zone) async fn a_link()
+    -> (gm_net::link::Link, Vec<quinn::Endpoint>, quinn::Connection) {
         let identity = Identity::generate(&["localhost"]).unwrap();
         let server = quinn::Endpoint::server(
             server_config(&identity).unwrap(),

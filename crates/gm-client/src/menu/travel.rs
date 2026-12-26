@@ -8,8 +8,10 @@ use winit::keyboard::KeyCode;
 use super::pages::mid;
 use super::*;
 
-/// A row of the list is this many dots high.
+/// A row of the list is this many dots high: a name and two lines of small print, which
+/// under fingers is set in the text face.
 const ROW: f32 = 40.0;
+const FINGER_ROW: f32 = 48.0;
 /// The card: its breadth, the list's, and the most rows shown at once.
 const CARD: f32 = 596.0;
 const LIST: f32 = 356.0;
@@ -121,6 +123,18 @@ impl Travel {
         }
     }
 
+    /// What a place is to this character: once the journey is done, what is there for whoever
+    /// has walked it ("Your journey runs through it" is no reason to go down again).
+    fn about(&self, zone: &ZoneSummary) -> &'static str {
+        let walked = |passed: &Vec<String>| passed.iter().any(|t| t == gm_net::control::RITE);
+        self.passed
+            .as_ref()
+            .filter(|passed| walked(passed))
+            .and_then(|_| find("place", &zone.id, "line_bound"))
+            .or_else(|| find("place", &zone.id, "line"))
+            .unwrap_or_default()
+    }
+
     fn shut(&self, zone: &ZoneSummary, place: Place<'_>) -> Option<Shut> {
         // Locked for this character unless the hub said it passed one of the trials.
         let open = zone.requires.is_empty()
@@ -198,8 +212,13 @@ impl Travel {
             return (MenuAction::Resume, false);
         }
         let s = ui.fit_window(CARD, 352.0);
-        let rows = self.zones.len().clamp(3, MOST) as f32;
-        let tall = (16.0 + 40.0 + rows * ROW + 12.0) * s;
+        let (row, most) = if ui.touch {
+            (FINGER_ROW, MOST - 1)
+        } else {
+            (ROW, MOST)
+        };
+        let rows = self.zones.len().clamp(3, most) as f32;
+        let tall = (16.0 + 40.0 + rows * row + 12.0) * s;
         ui.dim();
         let card = Rect::centred(ui.size(), CARD * s, tall);
         let mut inner = ui.paper(card).inset(4.0 * s);
@@ -258,7 +277,8 @@ impl Travel {
         let next = self.next(place).map(|z| z.id.clone());
         ui.focus_default(&id!("travel.rows"));
         let n = self.zones.len();
-        let (rows, event) = ui.rows(&id!("travel.rows"), r, n, ROW * s, &mut self.picked);
+        let row_h = if ui.touch { FINGER_ROW } else { ROW } * s;
+        let (rows, event) = ui.rows(&id!("travel.rows"), r, n, row_h, &mut self.picked);
         // Another place picked: what the zone said of the last one is of the last one.
         if event == ListEvent::Picked {
             self.refusal = None;
@@ -267,7 +287,7 @@ impl Travel {
             let zone = &self.zones[i];
             let shut = self.shut(zone, place);
             let is_next = next.as_deref() == Some(zone.id.as_str());
-            let says = row(ui, at, zone, shut.as_ref(), is_next);
+            let says = row(ui, at, zone, self.about(zone), shut.as_ref(), is_next);
             // A row by its zone (`travel.row.town`), whatever its place in the list
             // (`Ui::rows` numbers its own): its name and what the row says of it. A shut
             // row is pressed like any other; that it is shut is in what it says.
@@ -310,11 +330,14 @@ impl Travel {
                 crate::words::place(&zone.id).0,
             );
             y += ui.line_of(Style::Head);
-            let line = find("place", &zone.id, "line").unwrap_or_default();
+            let line = self.about(zone);
             y = para(ui, Style::Text, Ink::Bone, (inner.x, y, inner.w), line) + 3.0 * s;
         }
         if let Some((words, ink)) = self.status(shut.as_ref()) {
             para(ui, Style::Small, ink, (inner.x, y, inner.w), &words);
+        } else if picked.is_none() && !self.zones.is_empty() {
+            let pick = w(W::UiTravelPick);
+            para(ui, Style::Text, Ink::Dim, (inner.x, y, inner.w), pick);
         }
         let close_words = if self.at_sign {
             W::UiTravelClose
@@ -405,6 +428,7 @@ fn row<C: Canvas>(
     ui: &mut Ui<'_, C>,
     at: Rect,
     zone: &ZoneSummary,
+    about: &str,
     shut: Option<&Shut>,
     next: bool,
 ) -> String {
@@ -422,7 +446,12 @@ fn row<C: Canvas>(
         let side = side * s;
         let (mx, my) = (at.x + (26.0 * s - side) * 0.5, at.y + 6.0 * s);
         ui.canvas.layer(ui::LAYER_INK);
-        ui.canvas.image(mx.round(), my, side, side, piece, [1.0; 4]);
+        // (The mark is white in the atlas: on paper it takes the paper's ink.)
+        let tint = match piece {
+            "mark_here" => ui::ink_of(Ink::Bone, ui::Ground::Paper),
+            _ => [1.0; 4],
+        };
+        ui.canvas.image(mx.round(), my, side, side, piece, tint);
     }
     ui.text(
         Style::Head,
@@ -457,8 +486,7 @@ fn row<C: Canvas>(
             when.clone()
         }
         _ => {
-            let line = find("place", &zone.id, "line").unwrap_or_default();
-            para(ui, Style::Small, Ink::Dim, room, line);
+            para(ui, Style::Small, Ink::Dim, room, about);
             note.0
         }
     }
