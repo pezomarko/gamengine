@@ -422,10 +422,11 @@ impl BotRun {
             other => anyhow::bail!("unexpected handshake message {other:?}"),
         };
         let world: World = load_map(&map_name)?.into();
-        // On land a bot walks, wanders, keeps a stall or fights where it stands: what thinks
-        // with a map's posts and rooms needs a map (docs/WORLD.md 7: minds on land are
-        // navigation's). A keeper of a stall (`stall_tile`) walks to the land's market as
-        // on a map, and does not stroll (docs/WORLD.md 16, "The journey on land").
+        // On land a bot walks, wanders, keeps a stall, plays a newcomer's journey or fights
+        // where it stands: what thinks with a map's rooms needs a map (docs/WORLD.md 7: minds
+        // on land are navigation's). A keeper of a stall (`stall_tile`) walks to the land's
+        // market as on a map, and does not stroll; a newcomer plays the land's places and
+        // walks its tiles (docs/WORLD.md 16, "The journey on land").
         let on_map = matches!(world, World::Map(_));
         let keeps = cfg.stall_tile.is_some();
         if !on_map
@@ -433,10 +434,6 @@ impl BotRun {
                 || matches!(
                     cfg.behaviour,
                     Behaviour::Raid
-                        | Behaviour::Yard
-                        | Behaviour::Journey
-                        | Behaviour::Home
-                        | Behaviour::Test
                         | Behaviour::Dash
                         | Behaviour::First
                         | Behaviour::Stands
@@ -472,8 +469,11 @@ impl BotRun {
             cfg.behaviour,
             Behaviour::Journey | Behaviour::Home | Behaviour::Test | Behaviour::Yard
         );
-        let newcomer = new.then_some(map).flatten().map(|map| {
-            let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+        let newcomer = new.then(|| {
+            let mut n = Newcomer::new(&world, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+            if let Some(to) = &cfg.travel_to {
+                n.walk_to_door(&world, to);
+            }
             n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
             if cfg.behaviour == Behaviour::Yard {
                 n.pass_the_rack();
@@ -689,8 +689,8 @@ impl BotRun {
     /// What the body does this tick: the raid leader's mind, or the brain's.
     async fn think(&mut self, others: &[RenderEntity]) -> Input {
         if let Some(newcomer) = self.newcomer.as_mut() {
-            let map = self.world.map().expect("a newcomer is on a map");
-            let (input, say) = newcomer.think(&self.client, others, map, &self.pack, self.team);
+            let (input, say) =
+                newcomer.think(&self.client, others, &self.world, &self.pack, self.team);
             for msg in say {
                 self.report.orders += matches!(msg, FromClient::Order { .. }) as u32;
                 let _ = control::send(&mut self.send, &msg).await;

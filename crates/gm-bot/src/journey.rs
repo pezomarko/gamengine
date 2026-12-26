@@ -8,14 +8,21 @@
 //! What the zone refuses at the practice ground is written down and walked past. At the altar
 //! it asks for the card, again in a moment when the altar refuses (as somebody would who came
 //! from the fight too fast), and binds with the weapon in hand.
+//!
+//! On a land (docs/WORLD.md 16, "The journey on land") it plays the same steps on the land's
+//! places and walks the land's tiles as the zone's minds do; told where to go next
+//! (`--travel-to`), it walks to that zone's door, the land's `gm_travel`, and asks there.
 
 use std::collections::HashMap;
 
 use glam::Vec3;
-use gm_ai::{Body, Engage, Fighter, KitPlan, NavGrid, Senses, Use};
-use gm_bsp::Bsp;
+use gm_ai::nav::Nav;
+use gm_ai::nav::tiles::{EDGE_COST, TiledNav};
+use gm_ai::{Body, Engage, Fighter, KitPlan, LandGrid, NavGrid, Senses, Use};
+use gm_bsp::Entity;
 use gm_core::build::{Build, ContentPack, opens};
 use gm_core::sim::Input;
+use gm_core::trace::CollisionWorld;
 use gm_core::trial::Round;
 use gm_core::vocab::EntityId;
 use gm_net::client::{ClientState, RenderEntity};
@@ -24,9 +31,11 @@ use gm_net::control::{
     WARDEN, Wash,
 };
 use gm_net::snapshot::SpawnInfo;
+use tracing::info;
 
 use crate::raid::{Raid, flood, frame_of};
 use crate::tester::{Tester, word_of};
+use crate::world::{World, land_grid};
 
 /// The trial of the Yard, and the encounters its masters are posted as (`yard#2`: the same).
 const YARD: &str = "yard";
@@ -47,6 +56,100 @@ const ALTAR_ASKS: u8 = 6;
 const AGAIN_S: u32 = 3;
 /// The hub's word on a pass is waited for this long after the zone's.
 const BOOKS_S: u32 = 8;
+/// How near a door's middle it walks before it asks: well inside a `gm_travel`'s reach (96).
+const AT_THE_DOOR: f32 = 40.0;
+/// On land a goal farther than this is walked along a long way planned once (`LongWay`),
+/// toward a point [`AHEAD`] nodes on, which the fighter's own navigator reaches.
+const FAR: f32 = 2048.0;
+const AHEAD: usize = 10;
+/// The most nodes the long way's one search expands: the Yard to the Dungeon's door is a way
+/// of about 1,100 nodes found within a second and a quarter, most of it the tiles' builds.
+const LONG_EXPANSIONS: usize = 2_000_000;
+/// Off its long way by this much, it plans it again from where it stands.
+const OFF_THE_WAY: f32 = 512.0;
+
+/// A way across a land, planned once for a far goal (docs/WORLD.md 16): its nodes, and the
+/// first of them not yet passed.
+#[derive(Clone, Debug, Default)]
+struct LongWay {
+    to: Vec3,
+    points: Vec<Vec3>,
+    next: usize,
+    /// The tick it was planned at (a way that is not found is not sought again for a few
+    /// seconds), and the point it last walked toward.
+    planned: u32,
+    last: Vec3,
+}
+
+/// Toward what point on the way to the far `goal` a newcomer on land walks from `at`: along
+/// its long way, planned when the goal is new and again when it has strayed from it (no more
+/// than every [`AGAIN_S`] seconds).
+fn walk_long(
+    long: &mut Option<LongWay>,
+    nav: &TiledNav,
+    at: Vec3,
+    goal: Vec3,
+    tick: u32,
+    hz: u32,
+) -> Vec3 {
+    if let Some(l) = long.as_mut().filter(|l| (l.to - goal).length() < 64.0) {
+        if let Some(p) = l.toward(at) {
+            l.last = p;
+            return p;
+        }
+        if tick.saturating_sub(l.planned) < AGAIN_S * hz {
+            return l.last;
+        }
+    }
+    let started = std::time::Instant::now();
+    let (found, expanded) = nav.path_between_counted(at, goal, LONG_EXPANSIONS);
+    let ms = started.elapsed().as_secs_f64() * 1000.0;
+    let points = match found {
+        gm_ai::nav::Search::Way(points) => points,
+        other => {
+            info!(?at, ?goal, expanded, ms, "no long way: {other:?}");
+            Vec::new()
+        }
+    };
+    if !points.is_empty() {
+        info!(
+            from = format_args!("{:.0},{:.0},{:.0}", at.x, at.y, at.z),
+            to = format_args!("{:.0},{:.0},{:.0}", goal.x, goal.y, goal.z),
+            nodes = points.len(),
+            expanded,
+            ms = format_args!("{ms:.0}"),
+            "a long way"
+        );
+    }
+    let mut way = LongWay {
+        to: goal,
+        points,
+        next: 0,
+        planned: tick,
+        last: goal,
+    };
+    way.last = way.toward(at).unwrap_or(goal);
+    let p = way.last;
+    *long = Some(way);
+    p
+}
+
+impl LongWay {
+    /// The point it walks toward from `at`: [`AHEAD`] nodes past the nearest of the next
+    /// sixty-four; `None` when it is off the way.
+    fn toward(&mut self, at: Vec3) -> Option<Vec3> {
+        let last = self.points.len().checked_sub(1)?;
+        let far = |p: &Vec3| (*p - at).truncate().length();
+        let (k, d) = (self.next..=last.min(self.next + 64))
+            .map(|k| (k, far(&self.points[k])))
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        if d > OFF_THE_WAY {
+            return None;
+        }
+        self.next = k;
+        Some(self.points[(k + AHEAD).min(last)])
+    }
+}
 
 /// One stage of the journey, as the zone told it.
 #[derive(Clone, Debug, Default)]
@@ -274,12 +377,15 @@ enum Step {
     /// asks again in a moment, as a person presses the key again.
     Again(u32),
     Bind(u32),
+    /// On land: the walk to the door of where it was told to go next.
+    Door,
     Done,
 }
 
 impl Step {
     fn name(self) -> &'static str {
         match self {
+            Step::Door => "door",
             Step::Blow => "first_blow",
             Step::Rack | Step::Begin(_) | Step::Take(_) | Step::Lent(_) | Step::End(_) => "rack",
             Step::Change => "change",
@@ -292,9 +398,21 @@ impl Step {
     }
 }
 
+/// The grid a newcomer walks: a map's, flooded whole, or a land's tiles, built as a way asks.
+enum Ways {
+    Grid(NavGrid),
+    Land(Box<LandGrid>),
+}
+
 pub struct Newcomer {
     step: Step,
-    nav: Option<NavGrid>,
+    nav: Option<Ways>,
+    /// On land: the door of the zone it was told to go to next (a `gm_travel`'s middle), which
+    /// it walks to when this land has nothing left for it.
+    pub door: Option<Vec3>,
+    /// On land: the long way to a far goal, and when it last said how far along it is.
+    long: Option<LongWay>,
+    said_at: u32,
     fighter: Option<Fighter>,
     /// The kit the fighter's plan was made of, by its abilities.
     kit: Vec<u16>,
@@ -337,15 +455,21 @@ pub struct Newcomer {
 }
 
 impl Newcomer {
+    /// A newcomer on a map, or on a land (`World::Land`): the same steps on its places.
     pub fn new(
-        world: &Bsp,
+        world: &World,
         map: &str,
         pack: &ContentPack,
         locked: u8,
         seed: u64,
         hz: u32,
     ) -> Newcomer {
-        let posts = world.creature_posts();
+        let bsp = world.map();
+        let places: &[Entity] = match world {
+            World::Map(bsp) => &bsp.entities,
+            World::Land(land) => land.world.places(),
+        };
+        let posts = gm_bsp::creature_posts_in(places);
         let of = |name: &str| -> Vec<Vec3> {
             posts
                 .iter()
@@ -353,13 +477,8 @@ impl Newcomer {
                 .map(|p| p.origin)
                 .collect()
         };
-        let goal = |key: &str| {
-            world
-                .goals()
-                .into_iter()
-                .find(|g| g.key == key)
-                .map(|g| g.origin)
-        };
+        let goals = gm_bsp::areas::goals_in(places);
+        let goal = |key: &str| goals.iter().find(|g| g.key == key).map(|g| g.origin);
         let masters: Vec<Vec3> = posts
             .iter()
             .filter(|p| {
@@ -368,16 +487,26 @@ impl Newcomer {
             })
             .map(|p| p.origin)
             .collect();
-        let raids = masters.is_empty();
+        // (A dungeon's raid is a map's: a land with no master has nothing for a newcomer but
+        // its door and its altar.)
+        let raids = masters.is_empty() && bsp.is_some();
+        let walks = !raids || goal(RITE).is_some() || world.land().is_some();
+        let nav = match world {
+            World::Map(bsp) => walks.then(|| Ways::Grid(flood(bsp, &pack.fixtures))),
+            World::Land(land) => Some(Ways::Land(Box::new(land_grid(land)))),
+        };
         Newcomer {
             step: if raids { Step::Raid } else { Step::Blow },
-            nav: (!raids || goal(RITE).is_some()).then(|| flood(world, &pack.fixtures)),
+            nav,
+            door: None,
+            long: None,
+            said_at: 0,
             fighter: None,
             kit: Vec::new(),
             seed,
             // (As a newcomer plays: he has no key to order his squad with.)
-            raid: raids.then(|| {
-                let mut raid = Raid::new(world, &pack.fixtures, seed);
+            raid: bsp.filter(|_| raids).map(|bsp| {
+                let mut raid = Raid::new(bsp, &pack.fixtures, seed);
                 raid.silent = true;
                 raid
             }),
@@ -387,13 +516,21 @@ impl Newcomer {
             kinds: HashMap::new(),
             dummies: of("dummy"),
             masters,
-            first_spawns: world
-                .entities
+            first_spawns: places
                 .iter()
                 .filter(|e| e.classname() == "gm_spawn" && e.f32("first").unwrap_or(0.0) != 0.0)
                 .filter_map(|e| e.origin())
                 .collect(),
-            rack: goal("rack"),
+            // (On land the rack itself, the `gm_rack` nearest its goal: the valley's goal stands
+            // 144 units off its rack, beyond the 120 a rack reaches; the Town's stands 64 off.)
+            rack: match world {
+                World::Map(_) => goal("rack"),
+                World::Land(_) => goal("rack").map(|g| {
+                    nearest(&gm_bsp::points_in(places, "gm_rack"), g)
+                        .filter(|r| (*r - g).truncate().length() < 512.0)
+                        .unwrap_or(g)
+                }),
+            },
             altar: goal(RITE),
             asked: 0,
             empty: 0,
@@ -421,6 +558,28 @@ impl Newcomer {
     /// The Yard and nothing else (`Behaviour::Yard`): it walks past the rack.
     pub fn pass_the_rack(&mut self) {
         self.rack = None;
+    }
+
+    /// On land, the door it walks to when the land has nothing left for it: the `gm_travel`
+    /// into `zone` (docs/WORLD.md 16). On a map it asks to travel from where it stands, as
+    /// before.
+    pub fn walk_to_door(&mut self, world: &World, zone: &str) {
+        let Some(land) = world.land() else {
+            return;
+        };
+        self.door = gm_bsp::marks::travels_in(land.world.places())
+            .into_iter()
+            .find(|t| t.to == zone)
+            .map(|t| t.origin);
+    }
+
+    /// What follows when this place has nothing more for it: its door, if it walks to one.
+    fn onward(&self) -> Step {
+        if self.door.is_some() {
+            Step::Door
+        } else {
+            Step::Done
+        }
     }
 
     /// Everything this map had for it is behind it.
@@ -663,7 +822,7 @@ impl Newcomer {
             return;
         }
         let asks = self.booked(WARDEN) && !self.report.bound && self.altar.is_some();
-        self.step = if asks { Step::Altar } else { Step::Done };
+        self.step = if asks { Step::Altar } else { self.onward() };
     }
 
     fn on_journey(&mut self, passed: &[String], bound: bool) {
@@ -798,7 +957,7 @@ impl Newcomer {
         &mut self,
         client: &ClientState,
         others: &[RenderEntity],
-        world: &Bsp,
+        world: &World,
         pack: &ContentPack,
         team: u8,
     ) -> (Input, Vec<FromClient>) {
@@ -824,16 +983,16 @@ impl Newcomer {
         self.testing(&client.sheet.build, pack);
         self.waiting();
         if self.step == Step::Raid
-            && let Some(raid) = self.raid.as_mut()
+            && let (Some(raid), Some(map)) = (self.raid.as_mut(), world.map())
         {
-            let (input, order) = raid.think(client, others, world, pack, team);
+            let (input, order) = raid.think(client, others, map, pack, team);
             if raid.done() {
                 self.step = Step::Books(self.tick);
             }
             self.say.extend(order);
             return (input, std::mem::take(&mut self.say));
         }
-        let input = self.act(client, others, world, pack, team);
+        let input = self.act(client, others, world.collision(), pack, team);
         (input.unwrap_or(still), std::mem::take(&mut self.say))
     }
 
@@ -891,7 +1050,7 @@ impl Newcomer {
                         && self.raid.is_some()
                         && self.altar.is_some()
                         && (self.booked(WARDEN) || self.report.bound);
-                    self.step = if asks { Step::Altar } else { Step::Done };
+                    self.step = if asks { Step::Altar } else { self.onward() };
                 }
             }
             _ => {}
@@ -903,7 +1062,7 @@ impl Newcomer {
         &mut self,
         client: &ClientState,
         others: &[RenderEntity],
-        world: &Bsp,
+        world: &dyn CollisionWorld,
         pack: &ContentPack,
         team: u8,
     ) -> Option<Input> {
@@ -915,6 +1074,7 @@ impl Newcomer {
             Step::Master => self.free_master(&bodies, at, me),
             Step::Rack => self.rack,
             Step::Altar => self.altar,
+            Step::Door => self.door,
             _ => None,
         }?;
         // Whoever stands at the post: the dummy or the master.
@@ -934,7 +1094,45 @@ impl Newcomer {
                 })
             })
             .flatten();
-        let nav = self.nav.as_ref()?;
+        // (A land's tiles are walked at the land's cost of an edge, as its minds walk them.)
+        let ways = self.nav.as_ref()?;
+        let tiled = match ways {
+            Ways::Land(land) => Some(TiledNav {
+                tiles: land.tiles(),
+                land: land.land(world),
+                edges: EDGE_COST,
+            }),
+            Ways::Grid(_) => None,
+        };
+        let nav: &dyn Nav = match (ways, &tiled) {
+            (Ways::Grid(grid), _) => grid,
+            (_, Some(tiled)) => tiled,
+            (Ways::Land(_), None) => return None,
+        };
+        // On land a far goal is walked along a way planned once, toward a point a few nodes
+        // on (the fighter's navigator would plan the whole way again whenever it stood still).
+        let toward = match &tiled {
+            Some(tiled) if target.is_none() && (goal - at).truncate().length() > FAR => {
+                let p = walk_long(&mut self.long, tiled, at, goal, self.tick, self.hz);
+                if self.tick.saturating_sub(self.said_at) >= 10 * self.hz {
+                    self.said_at = self.tick;
+                    let along = self
+                        .long
+                        .as_ref()
+                        .map_or((0, 0), |l| (l.next, l.points.len()));
+                    info!(
+                        at = format_args!("{:.0},{:.0},{:.0}", at.x, at.y, at.z),
+                        left = format_args!("{:.0}", (goal - at).truncate().length()),
+                        node = along.0,
+                        of = along.1,
+                        doing = self.step.name(),
+                        "on the long way"
+                    );
+                }
+                p
+            }
+            _ => goal,
+        };
         let senses = Senses {
             tick: client.tick.wrapping_add(1),
             hz: client.rate.hz(),
@@ -984,10 +1182,18 @@ impl Newcomer {
         // Nobody there (he fell to somebody else and is on his way back): wait near.
         let arrive = match self.step {
             Step::Blow | Step::Master => 120.0,
+            Step::Door => AT_THE_DOOR,
+            // (On land it walks to the rack itself, whose solid it stands beside.)
+            Step::Rack if matches!(self.nav, Some(Ways::Land(_))) => 80.0,
             _ => 32.0,
         };
-        let (input, there) = fighter.go(&senses, goal, arrive);
-        if there && self.step == Step::Rack {
+        let (input, there) = fighter.go(&senses, toward, arrive);
+        // (Only the goal itself is a place it has come to.)
+        let there = there && toward == goal;
+        if there && self.step == Step::Door {
+            // (Asked from here by the bot, as a player's `E` at the door asks.)
+            self.step = Step::Done;
+        } else if there && self.step == Step::Rack {
             self.say.push(FromClient::Practice(PracticeAsk::Begin));
             self.step = Step::Begin(self.tick);
         } else if there && self.step == Step::Altar {
@@ -1080,6 +1286,7 @@ fn nearest(places: &[Vec3], at: Vec3) -> Option<Vec3> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gm_bsp::Bsp;
     use gm_core::build::locked;
     use gm_net::control::Journey;
     use std::path::Path;
@@ -1089,6 +1296,7 @@ mod tests {
     fn newcomer(map: &str) -> (Newcomer, ContentPack) {
         let assets = Path::new(ASSETS);
         let world = Bsp::load(&assets.join(format!("maps/built/{map}.bsp"))).expect("built");
+        let world = World::Map(std::sync::Arc::new(world));
         let rate = gm_core::tick::TickRate::COMBAT;
         let pack = gm_content::load_dir(&assets.join("content"), rate).expect("content");
         let cells = locked::SECOND | locked::SPELL;

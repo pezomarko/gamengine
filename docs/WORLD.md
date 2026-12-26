@@ -3592,6 +3592,23 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   five sellers are stood on the Green's stall grid and keep their stalls there. On land a
   keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
   Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
+- **The bot plays the journey on land** (`gm-bot --behaviour journey|home|yard|test` in a zone
+  on a land). A newcomer reads the land's places as it reads a map's (its posts, goals and
+  `first` spawns) and walks the land's tiles as the minds do (at the land's cost of an edge,
+  roads at half), building its own tiles as a way asks for them. A goal farther than 2,048
+  units is walked along a long way planned once, toward a point ten nodes on: from the Yard to
+  the Dungeon's door 1,266 nodes, 926,506 expanded in 2.5 s (release), most of them inside the
+  Yard's walls, where a heuristic that must allow for roads at half the cost is weak. Rejected:
+  the far goal handed to the fighter's navigator (its search stops at 200,000 nodes; from inside
+  the Yard it gave up and the bot ran into the wall for ten minutes) and the coarse graph (every
+  tile of the land flooded first: minutes). Told where to go next (`--travel-to`), on land it
+  walks to that zone's `gm_travel` and asks within 40 units of its middle; on a map it asks
+  where it stands, as before. On land it walks to the rack itself: the valley's `rack` goal
+  stands 144 units from its `gm_rack`, beyond the 120 units a rack reaches (the Town's stands 64
+  off), so a player at the marker is not lent a weapon either: a fault of the valley's tables,
+  left to their package. Run on the journey's stack (release, load about 1): the first blow
+  4.5 s after the arrival, the Yard passed and booked, a sword lent at the rack, the walk from
+  the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
