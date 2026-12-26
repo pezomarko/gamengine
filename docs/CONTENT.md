@@ -1981,6 +1981,16 @@ a land places it; rejected: 96, which the valley alone would reach).
   `size` and `gain` were not measured again. Rejected: welding every decimated model (it would
   rebuild models that are whole and move other seats' bytes); more triangles for the bark
   (it was the split, not the budget).
+- `floor=(r, g, b)` on a kit part (2026-12-26, G5): every channel of the part's colour
+  darker than it (linear light) is lifted to it, after `hsv` and `tint`. The kit's grass
+  sheet runs from yellow-green tips to black at the root, and on the land a tuft at 20 to
+  60 m read as a black speck on the meadow (it is lit from the side, the ground from above).
+  `grass_tuft` and `reeds` take (0.11, 0.18, 0.045), about two thirds of the meadow tile's
+  mean, `grass_tall` (0.11, 0.11, 0.05) and a greener tint (0.8, 1.0, 0.75); the ground
+  cover's occlusion is 0.15 instead of 0.6 (the cards' roots baked near black too). The four
+  cover models fell by 70 to 590 bytes (desktop -1,203 in all). Rejected: occlusion alone (the black is the
+  sheet's, not the bake's: a capture did not change to the eye); a brighter `hsv` value (it
+  burns the tips before it lifts the root).
 
 **The crowns, settled by looking** (pictures of the game's renderer and their measurements,
 the package's log): four lumps of 16 triangles and a trunk of 8, **72 triangles** each. One

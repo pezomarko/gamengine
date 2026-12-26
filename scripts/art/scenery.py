@@ -1012,11 +1012,15 @@ def valley_things(model):
     model('boulder', rock('sn:Rock_Medium_2', 0.9, turn=110), **near)
     model('crag', rock('sn:Rock_Medium_3', 1.6, turn=200), **near)
     # Ground cover, `detail`: the kit's cards at a size that lies under a body's knee.
-    cover = dict(cutout=True, fill='near')
-    model('grass_tuft', kit('sn:Grass_Common_Short', scale=0.5, hsv=(0.47, 0.9, 1.45)), shared={'Grass': WHOLE}, **cover)
-    model('grass_tall', kit('sn:Grass_Wispy_Tall', scale=0.5, hsv=(0.5, 0.85, 0.78)), shared={'Grass': WHOLE}, **cover)
+    # The kit's grass sheet runs from the tips' yellow-green to black at the root, and a tuft
+    # read as a dark speck on the meadow (G5, 2026-12-26): the root is lifted to a shadowed
+    # grass (`floor`, about two thirds of the meadow tile's mean; the dry grass greener) and the cards' occlusion is light.
+    cover = dict(cutout=True, fill='near', ao=0.15)
+    ROOT_GREEN, ROOT_STRAW = (0.11, 0.18, 0.045), (0.11, 0.11, 0.05)
+    model('grass_tuft', kit('sn:Grass_Common_Short', scale=0.5, hsv=(0.47, 0.9, 1.45), floor=ROOT_GREEN), shared={'Grass': WHOLE}, **cover)
+    model('grass_tall', kit('sn:Grass_Wispy_Tall', scale=0.5, hsv=(0.5, 0.85, 0.95), tint=(0.8, 1.0, 0.75), floor=ROOT_STRAW), shared={'Grass': WHOLE}, **cover)
     model('flowers', kit('sn:Flower_3_Group', scale=0.34), shared={'Leaves': LEFT, 'Flowers': RIGHT}, **cover)
-    model('reeds', kit('sn:Grass_Common_Tall', scale=0.62, hsv=(0.49, 0.8, 1.2)), shared={'Grass': WHOLE}, **cover)
+    model('reeds', kit('sn:Grass_Common_Tall', scale=0.62, hsv=(0.49, 0.8, 1.2), floor=ROOT_GREEN), shared={'Grass': WHOLE}, **cover)
     model('pebbles', [kit('sn:Pebble_Round_1', centre=True, scale=0.9, move=(0.0, 0.0, 0.0)),
                       kit('sn:Pebble_Square_2', centre=True, scale=0.8, turn=(0, 0, 50), move=(0.38, 0.22, 0.0)),
                       kit('sn:Pebble_Round_4', centre=True, scale=0.7, turn=(0, 0, 120), move=(-0.3, 0.3, 0.0)),
