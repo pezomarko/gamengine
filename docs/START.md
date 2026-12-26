@@ -448,9 +448,10 @@ in the old weapon until the Essence is moved, 20; what pays again is the Warden 
 **The Arena says what it is (2026-12-25, B-35).** On the first entry a banner: two sides, blue
 names beside one and red ones to strike; no rounds and no prize, who falls stands again in a
 moment; how one leaves. The tracker says the place and what one does there, and how many one felled
-and how often one fell since one came. A foe's plate has a red line (LOOK.md 13.4), there and
-everywhere. Not decided here, for the owner: rounds, a count or a prize; seconds of peace after
-arriving (somebody was struck in his first).
+and how often one fell since one came (`HudState::kills` and `deaths`, which the next Welcome
+forgets: an earlier visit and a death elsewhere are not in it). A foe's plate has a red line
+(LOOK.md 13.4), there and everywhere. Not decided here, for the owner: rounds, a count or a
+prize; seconds of peace after arriving (somebody was struck in his first).
 
 - **A stage pays its coin once an account** (2026-12-24, ECONOMY.md 9.2): an account's second
   character passes the same stages, has the same cells and the Hall's refill, and no coin; its

@@ -2664,6 +2664,7 @@ impl App {
         // The blow told just before was the death blow: it sounds as a death.
         o.told.killed(victim);
         let me = o.client.as_ref().map(|c| c.my_id);
+        o.hud.killed(me, victim, killer);
         if Some(killer) == me && victim != killer {
             o.kills += 1;
         }

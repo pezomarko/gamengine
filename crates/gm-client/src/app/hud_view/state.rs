@@ -41,6 +41,8 @@ pub(crate) struct HudState {
     /// then fell before he came.
     pub came: Option<u32>,
     pub won: Won,
+    pub kills: u32,
+    pub deaths: u32,
 }
 
 /// Whether a body only stands and takes blows (a training dummy): what the first lesson asks
@@ -64,6 +66,11 @@ impl HudState {
             smith: self.smith,
             ..HudState::default()
         }
+    }
+
+    pub(crate) fn killed(&mut self, me: Option<u32>, victim: u32, killer: u32) {
+        self.kills += u32::from(me == Some(killer) && victim != killer);
+        self.deaths += u32::from(me == Some(victim));
     }
 
     /// A pass opened these cells: lit from now on for `NEW_SECS`, beside what is lit still
