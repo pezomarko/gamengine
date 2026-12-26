@@ -120,6 +120,10 @@ pub const FIRST: Counts = Counts {
 /// 15.7: "of the tip's walkable cells within 400 m of it").
 const TIP_M: f64 = 400.0;
 
+/// How far past a zone's line, outside every zone, a body may stand under the edge's faces in
+/// a build of the country (W8 15.1: the farthest 44 m past the mountain line, a dead pocket).
+const EDGE_M: f64 = 48.0;
+
 /// What the build `lake` counts (docs/WORLD.md 17): the first build's, the Narrows open, and
 /// Lake Country's table, places and water.
 pub const LAKE: Counts = Counts {
@@ -145,7 +149,23 @@ pub const LAKE: Counts = Counts {
 };
 
 /// What the build `country` counts (docs/WORLD.md 17).
-pub const COUNTRY: Counts = Counts { ..FIRST };
+pub const COUNTRY: Counts = Counts {
+    // The first build's 3,866 less the test edge's 201 rows that stood beside the West Pass's
+    // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
+    // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
+    // the Sea Bridge's long parapets cut in lengths of 128 m).
+    solids: 3960,
+    unseen: 37_848,
+    zones: 9,
+    waters: 317,
+    // The first build's and the six zones' but the three gates' (with their pieces, W8 13).
+    areas: 55,
+    signs: 78,
+    goals: 29,
+    spawns: 178,
+    props: 197,
+    ..FIRST
+};
 
 /// The steepest grade each road may have where it is built (W5 2.4: 8.9% designed on the North
 /// Road, 7.8% to the West Pass, 10.6% to High Moor), within 30 m of the fork the junction's
@@ -173,6 +193,9 @@ enum Where {
     Notch,
     ByTheLine,
     Bare,
+    /// Outside every zone in a build of the country, where W8 15.1 lets a body stand: a deck,
+    /// the wading strip, the last cells under the edge's faces.
+    Beyond,
     Out([f64; 2]),
 }
 
@@ -401,7 +424,26 @@ fn check_all(
             places(&view.places, &world, &flood, &mut r);
             waters(&world, &flood, &mut r);
             if shots {
-                barriers_gated(view, &world, &flood, |_| true, gates, &mut r);
+                // In a build of the country only the City's wall and the valley's edge close
+                // a zone with solids: the world's edge is the gorge's and the cliffs' falls into
+                // deep water and the mountains' slope (W8 11), which the flood judges, and the
+                // outer zones meet over open borders (W8 10).
+                let closed: Vec<&Zone> = view
+                    .manifest
+                    .zones
+                    .iter()
+                    .filter(|z| z.key == "city" || z.key == "monastery_valley")
+                    .collect();
+                let keep = |f: &probe::Face| {
+                    country.is_none() || {
+                        let (x, y) = (
+                            ((f.a[0] + f.b[0]) / 2.0) as f32,
+                            ((f.a[1] + f.b[1]) / 2.0) as f32,
+                        );
+                        closed.iter().any(|z| z.distance(x, y) <= 400.0)
+                    }
+                };
+                barriers_gated(view, &world, &flood, keep, gates, &mut r);
             }
         }
         Err(e) => r.fault(format!("the way out: {e:#}")),
@@ -633,6 +675,7 @@ struct Tally {
     /// In a zone of the country that this build does not hold yet (docs/WORLD.md 17: the
     /// build `lake` and the five zones round it): not gone on from, not a way out.
     bare: usize,
+    beyond: usize,
     out: Vec<[f64; 2]>,
 }
 
@@ -662,6 +705,11 @@ pub struct Flood<'a> {
     /// answer 1 to W8: the water rule carries a body back from them; until it is built the
     /// check closes them): empty where nothing is closed (the pair, the first build).
     deep: Vec<bool>,
+    /// Triangles under any water (its middle under the level), and under a solid's top over
+    /// water (a deck): outside every zone a body may stand there (W8 15.1: the decks and the
+    /// wading strip).
+    wet: Vec<bool>,
+    decked: Vec<bool>,
     /// Which crossings between zones a barrier's shot may not make (a build of the country):
     /// none in the pair and the first build, where every crossing away from a gate is one.
     pub crossings: Option<probe::Crossings>,
@@ -756,6 +804,8 @@ impl<'a> Flood<'a> {
             notch: [[notch_x[0], notch_x[1]], [notch_y[0], notch_y[1]]],
             bare_rows: Vec::new(),
             deep: Vec::new(),
+            wet: Vec::new(),
+            decked: Vec::new(),
             crossings: None,
             tally: Tally::default(),
             start: (0, 0, false),
@@ -840,6 +890,8 @@ impl<'a> Flood<'a> {
             }
         }
         let mut deep = vec![false; n];
+        let mut wet = vec![false; n];
+        let mut decked = vec![false; n];
         for cj in self.r0..self.r1 {
             for ci in self.c0..self.c1 {
                 if !self.on_land(ci, cj) {
@@ -847,7 +899,11 @@ impl<'a> Flood<'a> {
                 }
                 for up in [false, true] {
                     let k = self.id(ci, cj, up);
-                    if lvl[k] > f32::NEG_INFINITY && lvl[k] - self.middle(ci, cj, up).z > waist {
+                    let z = self.middle(ci, cj, up).z;
+                    if lvl[k] > f32::NEG_INFINITY && lvl[k] > z {
+                        wet[k] = true;
+                    }
+                    if lvl[k] > f32::NEG_INFINITY && lvl[k] - z > waist {
                         deep[k] = true;
                     }
                 }
@@ -879,18 +935,27 @@ impl<'a> Flood<'a> {
                     }
                     for up in [false, true] {
                         let k = self.id(ci, cj, up);
-                        if !deep[k] || top < lvl[k] - waist {
+                        if !wet[k] || top < lvl[k] - waist {
                             continue;
                         }
                         let (x, y) = mid(ci, cj, up);
                         if in_footprint(&poly, x, y) {
                             deep[k] = false;
+                            decked[k] = true;
                         }
                     }
                 }
             }
         }
         self.deep = deep;
+        self.wet = wet;
+        self.decked = decked;
+    }
+
+    /// Whether the triangle under a point is closed under deep water.
+    pub fn is_deep(&self, x: f32, y: f32) -> bool {
+        let (ci, cj, up) = self.triangle(x, y);
+        !self.deep.is_empty() && self.on_land(ci, cj) && self.deep[self.id(ci, cj, up)]
     }
 
     /// The zones of the country the build does not hold (outlines in units): a triangle the
@@ -1060,6 +1125,13 @@ impl<'a> Flood<'a> {
             .any(|z| z.distance(x, y) <= BY_THE_LINE_M * 32.0)
         {
             Where::ByTheLine
+        } else if !self.wet.is_empty() && {
+            let k = self.id(ci, cj, up);
+            self.wet[k]
+                || self.decked[k]
+                || self.zones.iter().any(|z| z.distance(x, y) <= EDGE_M * 32.0)
+        } {
+            Where::Beyond
         } else {
             Where::Out([mx, my])
         }
@@ -1146,6 +1218,7 @@ impl<'a> Flood<'a> {
             Where::Inside => self.tally.inside += 1,
             Where::Notch => self.tally.notch += 1,
             Where::ByTheLine => self.tally.by_line += 1,
+            Where::Beyond => self.tally.beyond += 1,
             Where::Bare => {
                 self.tally.bare += 1;
                 self.seen[k] = OUT_MARK;
@@ -1258,8 +1331,10 @@ pub fn reach_with<'a>(
     if country.is_some() {
         r.say(format!(
             "the way out: {} triangles reached across an open border in a zone of the country \
-             this build does not hold yet (not gone on from)",
-            t.bare
+             this build does not hold yet (not gone on from); {} outside every zone where a body \
+             may stand (a deck, the wading strip, within {EDGE_M} m of a zone's line under the \
+             edge's faces: W8 15.1)",
+            t.bare, t.beyond
         ));
     }
     r.say(format!(

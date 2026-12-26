@@ -619,10 +619,16 @@ fn assemble(
     if let Some(s) = &six {
         let made = six::things::solids(&inputs, s).context("what stands on the six zones")?;
         let n = made.len();
+        let (mut theirs, out) = six::things::places(&inputs, s)?;
+        let moved = six::things::clear_goals(&mut theirs, &made);
+        if !moved.is_empty() {
+            b.out
+                .notes
+                .push(format!("the six zones' goals: {}", moved.join("; ")));
+        }
         for (m, _) in made {
             b.put(m.kind, m.solid, &m.walls, &m.roof)?;
         }
-        let (theirs, out) = six::things::places(&inputs, s)?;
         b.out.notes.push(format!(
             "the six zones ({}): {n} solids of their table, {} places; {} places of the zones \
              not built, left out",
