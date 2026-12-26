@@ -1800,7 +1800,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -1981,6 +1981,16 @@ a land places it; rejected: 96, which the valley alone would reach).
   `size` and `gain` were not measured again. Rejected: welding every decimated model (it would
   rebuild models that are whole and move other seats' bytes); more triangles for the bark
   (it was the split, not the budget).
+- `floor=(r, g, b)` on a kit part (2026-12-26, G5): every channel of the part's colour
+  darker than it (linear light) is lifted to it, after `hsv` and `tint`. The kit's grass
+  sheet runs from yellow-green tips to black at the root, and on the land a tuft at 20 to
+  60 m read as a black speck on the meadow (it is lit from the side, the ground from above).
+  `grass_tuft` and `reeds` take (0.11, 0.18, 0.045), about two thirds of the meadow tile's
+  mean, `grass_tall` (0.11, 0.11, 0.05) and a greener tint (0.8, 1.0, 0.75); the ground
+  cover's occlusion is 0.15 instead of 0.6 (the cards' roots baked near black too). The four
+  cover models fell by 70 to 590 bytes (desktop -1,203 in all). Rejected: occlusion alone (the black is the
+  sheet's, not the bake's: a capture did not change to the eye); a brighter `hsv` value (it
+  burns the tips before it lifts the root).
 
 **The crowns, settled by looking** (pictures of the game's renderer and their measurements,
 the package's log): four lumps of 16 triangles and a trunk of 8, **72 triangles** each. One
@@ -2192,6 +2202,46 @@ stand over only at a third of its size), the quarry's shelter, the footbridge, t
 and the Gateway's posts, and every wall. The table's rows are meant as places' props
 (`gm_prop`), drawn to a prop's reach (LOOK.md 16.3); as a land's instances, the trees' path, a
 building would end at seven of its heights, having no far crown.
+
+### 14.6g The monastery whole: the last buildings that were boxes (2026-12-26, G4)
+
+Five of the valley's buildings still stood as boxes after 14.6f: the guest hall, the
+infirmary, the monastery's barn, the quarry's shelter and the footbridge; and from inside the
+precinct the bell tower (W10 5.9's eleven boxes east of the church) read as a white shaft. They are models now, made
+and placed as 14.6f's (their rows in the same table of the land's, kept outside the
+repository: the box stays the collider, painted unseen, the model is drawn), in the
+monastery's family of the porter's lodge: pale plaster, field stone, slate. **The two halls
+stand on a slope the box does not show**: the court is a level area 2.2 m over the guest
+hall's floor at its west gable (1.1 m over the infirmary's), and the ground falls 3.8 m
+(2.2 m) to their east ends, as the client's land stands a body on it (probed round each
+footprint). So each hall's door from the court is in its west gable at the court's level,
+its second door where the ground meets its floor, its lower windows only where the ground is
+under them, and its plinth reaches under the lowest ground of its footprint (2.6 and 1.7 m).
+At 40 m they are stored at a third (a model reaches at most 256 units from its origin) and
+placed at 3; their atlas of 512 covers about five times a cottage's surface (a texel twice
+as wide), so they are softer close by.
+
+| Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
+|---|---|---|---|---|
+| `guest_hall` | the guest hall (40 by 14 m) | a storey of field stone (an undercroft where the ground falls) under a string course, a storey of pale plaster, slate, three chimneys; its door from the court in the west gable at the court's level under a small roof, a door to the yard, a cellar door in the east gable | 2,170, 512 | 152,756 / 140,690 |
+| `infirmary` | the infirmary (40 by 14 m) | pale plaster on a course of field stone, buttresses of field stone between tall lower windows, slate, two chimneys; doors to the court (its west gable, at the court's level) and to the yard it shares with the guest hall (placed half round from its box); a tall window and a stone cross at its east end | 2,382, 512 | 160,405 / 150,175 |
+| `monastery_barn` | the monastery's barn (36 by 12 m) | dark boards and battens on field stone under thatch, eaves 7 m; two threshing floors, each with great doors to the court (placed half round from its box) and a smaller pair opposite, hay doors in the gables, slits for air; at a third | 2,954, 512 | 157,893 / 141,018 |
+| `quarry_shelter` | the Old Quarry's shelter (6 by 4 m) | a hut of dark boards and battens on field stone under thatch, its door to the pit, barred openings (at its own size) | 700, 256 | 45,423 / 41,860 |
+| `footbridge` | the footbridge's deck and rails, by the east gate | timber: planks across the deck at its walked top, a beam under each side, posts every 2 m with a handrail and a middle rail, two trestles with braces, sills of field stone in the banks; its origin the deck's middle 3 m under its top; at half | 440, 512 | 122,343 / 98,004 |
+| `bell_tower` | the bell tower's eleven boxes: its shaft, its belfry's eight piers, the beam and the spire | pale dressed stone on a plinth, string courses, slits, a door to the church; a belfry of corner and middle piers, two openings a face, showing the land's bell on the model's beam; a slate spire to 42 m; its origin the shaft's middle; at a sixth (43 m high) | 550, 512 | 127,673 / 122,911 |
+
+Measured (`gm-tools art build` on main merged): the six are 766,493 bytes on a desktop and
+694,658 on a phone; the pack 121 models of 128, desktop 6,898,641 bytes, phone 101 models
+5,798,186. No map or land wears them yet. Looked at in the real client on the generated land
+with the table's rows placed as props (the package's pictures): from the court each hall shows
+its west gable and its door at the court's level; from the south-east the guest hall's
+undercroft and cellar door at the ground, and the infirmary's buttresses, chapel window and
+cross; the two yard doors stand at the ground; the barn shows its great doors to the court,
+the shelter its door to the pit; the footbridge is a timber bridge from the bank and from its
+end (its trestles stand where the stream's banks are, mostly in them); the bell tower stands
+over the precinct's wall with its bell in the belfry from 110 m. Beyond a prop's reach the
+pictures draw nothing where the tower stood (their boxes are painted unseen everywhere): in
+the land the box is drawn far, so from the court (430 m) the tower is still its box.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
@@ -2652,17 +2702,27 @@ repository: "What the valley wears", G2), with the pair's own rows beside them.
   mean to that power, held to 0.5 to 1.5, times the colour (none; 1.25), which breaks a
   short repeat's lattice; `soft`, how soft its edge is against another kind (0.12; a
   field's 0.06). Its **flat colour** is the tile's average times the tint, or the colour:
-  what the ground wears far off.
+  what the ground wears far off. And (2026-12-26, the country's table, G3): `under`, another
+  ground row a cell of this kind wears in its place (the generator's rock and snow cells
+  wear the grass under them); `steep`, a wear the steep rule lays over this kind in the
+  rule's rock's place (a quarry's pale cut faces; chalk), whose `strata` says how strongly
+  the bands show on it (1; chalk 0.5); `keep`, a steep face of this kind keeps its own tile
+  (the kinds cut by hand or by water: a bank, a bed, mud), wherever any of a pixel's four
+  cells is one.
 - **`[[solid]]`**: `colour`, a paint's key; `walls` and `roof`, each a wear as above, with
   `turn`, the picture a quarter turned (a plank's boards upright on a wall).
-- **`[rule]`**: `open`, the kinds that are open ground, drawn as the ground row `low` below
-  a line and `high` above it (`high_from_m` over `high_over_m`, moved by `high_noise_m`):
-  the generator's rock and snow cells are open ground too, decided again by the drawing;
+- **`[rule]`**: `open`, the kinds that are open ground (the grass, the hills), drawn in
+  their own wear below a line and in the ground row `high` above it (`high_from_m` over
+  `high_over_m`, moved by `high_noise_m`); `wet`, the kinds darker low down (the flats),
+  times `wet_tint` under `wet_from_m` over the sea and their own from `wet_to_m`;
   `rock`, the ground row the steep takes, from `rock_from_deg` over `rock_over_deg` (moved
   by `rock_noise_deg`), banded every `strata_m` of height; `snow`, the row the high takes,
   from `snow_from_m` over `snow_over_m` (moved by `snow_noise_m`), off faces steeper than
   `snow_off_from_deg` over `snow_off_over_deg`. A `[[land]]` row (`name`, a land's
-  directory name) replaces the heights and slopes it names for that land.
+  directory name) replaces the heights and slopes it names for that land. A land's name is
+  its directory's, as a zone names it (WORLD.md 8); a copy of a land under another name
+  takes the general rule, and when a land's own row matters the manifest should say the
+  name (the review's RV4, F6: none does today).
 
 A paint the table does not name is drawn as before, in its paint, and so is a wear whose tile
 the pack lacks. **`gm-tools content check`** refuses with a sentence: a tile that is not a row
@@ -2671,13 +2731,20 @@ key that no land's palette (`assets/land/*/palette.csv`) has, a key named twice,
 both a tile and a colour or neither, a repeat or a macro outside 0.25 to 256 m, a tint or a
 macro's power outside 0 to 4, a softness outside 0.01 to 1, a flat colour with a repeat, tint,
 macro or turn, a rule that names no ground row, or whose numbers make no slope, height or
-noise. The native client takes the table in when it is built: its build script reads it with
+noise, and a land whose palette (or the lands' together, as the first build is one land)
+would wear more tiles than its array holds (32: the review's RV4, 2026-12-26; the country
+wears 25 today). The native client takes the table in when it is built: its build script reads it with
 gm-content and writes it encoded (bitcode), and the client decodes those bytes, so it links no
 TOML reader (2026-12-26: with the reader linked the client grew by 248,160 bytes more).
 
-**Not drawn yet of the designer's table** (each its package): a way in its own frame from
+**Not drawn yet of the designers' tables** (each its package): a way in its own frame from
 its per-node distance (the road wears its outer ground, `dirt`, until then); a field's rows
 along the contour; a wood's edge from its weight over 3 by 3 cells (a softer edge stands in);
+a kept kind's own tile projected along the three axes on its steep face, and the banks'
+(from above until then); the sea's tint by its depth (it wants the bed's height under each
+pixel of water: with the water's own part); the rows of the six outer zones' kinds, which
+no land's palette has yet (peat, a beck's bed, charcoal, reeds, chalk, the woods' shells,
+brick, white plaster, the lamp, the flag);
 a cottage's plinth of dry stone; the stream as a ribbon of the water tile (15.8).
 
 Rejected: the TOML read by the client at run time (the reader's bytes, above); the table in

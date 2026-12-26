@@ -105,6 +105,7 @@ impl Paints {
 }
 
 /// One row of a designer's table, by its columns.
+#[derive(Clone)]
 pub struct Row(BTreeMap<String, String>);
 
 impl Row {
@@ -120,6 +121,13 @@ impl Row {
             .trim()
             .parse::<f64>()
             .with_context(|| format!("column {k}"))
+    }
+
+    /// The row with a cell set (the open Narrows' leaves, made from its shut gate's row).
+    pub fn with(&self, k: &str, v: String) -> Row {
+        let mut r = self.0.clone();
+        r.insert(k.to_string(), v);
+        Row(r)
     }
 }
 

@@ -16,8 +16,9 @@ use crate::world::Surface;
 /// it and links no TOML reader.
 const TABLE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wear.bin"));
 
-/// The most layers the land's array has (`[art] max_zone_textures`, a map's own).
-pub const MAX_LAYERS: usize = 32;
+/// The most layers the land's array has (`[art] max_zone_textures`, a map's own; `gm-tools
+/// content check` holds every land's table to it).
+pub const MAX_LAYERS: usize = gm_content::wear::MAX_TILES;
 /// Where the ground's tiles begin to fade into its flat colours, and where they are gone,
 /// units: 256 and 512 m.
 pub const TILES_FROM: f32 = 8192.0;
@@ -30,6 +31,11 @@ pub const NO_LAYER: u8 = 255;
 pub const TINT_ONE: f32 = 128.0;
 /// A macro is read at the level of the land's tiles that has this many texels a side.
 const MACRO_TEXELS: u32 = 32;
+/// The most wears the steep rule lays over the ground: the rule's rock and the rows' own
+/// (a quarry's pale faces, chalk).
+pub const STEEPS: usize = 8;
+/// A kind whose steep faces keep its own tile (`Worn::steep`).
+pub const KEEP: u8 = 255;
 /// The slope's noise on where snow is taken off a face, degrees (the designer's 4).
 const SNOW_OFF_NOISE_DEG: f32 = 4.0;
 
@@ -51,8 +57,16 @@ pub struct Worn {
     pub soft: f32,
     /// The picture a quarter turned.
     pub turn: bool,
-    /// Open ground: low or high by the height (the rule).
+    /// Open ground: its own below the rule's line, the high above it.
     pub open: bool,
+    /// Laid over the steep: how strongly the rule's bands show on it.
+    pub strata: f32,
+    /// Wet low down (the rule's `wet`).
+    pub wet: bool,
+    /// What a cell of it wears in its place (another kind's entry of the table).
+    pub under: Option<u8>,
+    /// What the steep rule lays over it: the steep table's entry, or `KEEP`.
+    pub steep: u8,
 }
 
 impl Worn {
@@ -68,6 +82,10 @@ impl Worn {
             soft: 0.12,
             turn: false,
             open: false,
+            strata: 1.0,
+            wet: false,
+            under: None,
+            steep: 0,
         }
     }
 
@@ -89,9 +107,21 @@ impl Worn {
                 },
                 self.macro_k,
                 self.soft,
-                self.open as u32 as f32,
+                f32::from_bits(
+                    self.open as u32
+                        | (self.wet as u32) << 1
+                        | self.under.map_or(0, |u| u32::from(u) + 1) << 8
+                        | u32::from(self.steep) << 16,
+                ),
             ],
         }
+    }
+
+    /// As land.wgsl's `Wear` of the steep table: its strata in the softness's place.
+    fn gpu_steep(&self) -> GpuWear {
+        let mut g = self.gpu();
+        g.more[2] = self.strata;
+        g
     }
 
     /// A solid's vertex's paint: the tint and the layer, or the flat colour and no layer.
@@ -119,8 +149,9 @@ pub struct GpuWear {
     tint: [f32; 4],
     /// rgb: the flat colour, linear; a: the units one repeat covers.
     flat: [f32; 4],
-    /// x: the macro's repeat, units (0: none); y: its power; z: the edge's softness; w: 1
-    /// for open ground.
+    /// x: the macro's repeat, units (0: none); y: its power; z: the edge's softness (in the
+    /// steep table, the strata's strength); w: bits: 1 open ground, 2 wet, 8 to 15 the entry
+    /// it wears under the rule plus one, 16 to 23 its steep wear (`KEEP`: its own).
     more: [f32; 4],
 }
 
@@ -143,10 +174,13 @@ pub struct Block {
     /// 1 where the land has rock, snow and open ground; w: the level of the land's tiles a
     /// macro is read at.
     rules: [f32; 4],
-    rock: GpuWear,
+    /// The wet ground's tint; from and to which height it is wet, units.
+    wet: [f32; 4],
+    wet_range: [f32; 4],
     snow: GpuWear,
-    low: GpuWear,
     high: GpuWear,
+    /// What the steep rule lays over the ground: 0 the rule's rock, then the rows' own.
+    steep: [GpuWear; STEEPS],
     /// By paint, what a cell of it wears.
     ground: [GpuWear; PAINTS],
     /// By layer: the tile's average colour, linear, and its luminance.
@@ -170,11 +204,13 @@ pub struct Wears {
     pub ground: Vec<Worn>,
     pub walls: Vec<Worn>,
     pub roof: Vec<Worn>,
-    /// What open ground wears below its line and above it; the steep and the high ground.
-    pub low: Option<Worn>,
+    /// What open ground wears above its line; the high ground.
     pub high: Option<Worn>,
-    pub rock: Option<Worn>,
     pub snow: Option<Worn>,
+    /// What the steep rule lays over the ground: the rule's rock first (where the land has
+    /// one), then the rows' own.
+    pub steep: Vec<Worn>,
+    rock: bool,
     pub rule: Rule,
 }
 
@@ -240,18 +276,24 @@ impl Wears {
                 soft: wear.soft,
                 turn: wear.turn,
                 open: false,
+                strata: wear.strata,
+                wet: false,
+                under: None,
+                steep: 0,
             }
         };
         let none = Worn::paint(super::NO_PAINT);
         let (mut ground, mut walls, mut roof) =
             (vec![none; PAINTS], vec![none; PAINTS], vec![none; PAINTS]);
         let rule = table.rule_of(land);
+        let key_of = |k: usize| palette.get(k).map(|p| p.key.as_str());
         for (k, p) in palette.iter().enumerate().take(PAINTS) {
             ground[k] = match table.ground(&p.key) {
                 Some(w) => resolve(w, p.rgb),
                 None => Worn::paint(p.rgb),
             };
             ground[k].open = rule.open.contains(&p.key);
+            ground[k].wet = rule.wet.contains(&p.key);
         }
         for (k, p) in palette.iter().enumerate().take(PAINTS) {
             (walls[k], roof[k]) = match table.solid(&p.key) {
@@ -267,10 +309,48 @@ impl Wears {
                 paint.unwrap_or(super::NO_PAINT),
             ))
         };
-        let (low, high) = (taken(&rule.low), taken(&rule.high));
-        let (rock, snow) = (taken(&rule.rock), taken(&rule.snow));
-        // Open ground is open only where the rule says what it wears.
-        if low.is_none() || high.is_none() {
+        let high = taken(&rule.high);
+        let rock = taken(&rule.rock);
+        let snow = taken(&rule.snow);
+        // The steep table: the rule's rock, then each row's own steep wear.
+        let mut steep: Vec<Worn> = rock.into_iter().collect();
+        let mut spare = PAINTS - 2;
+        for k in 0..palette.len().min(PAINTS) {
+            let Some(row) = key_of(k).and_then(|key| table.ground.iter().find(|g| g.kind == key))
+            else {
+                continue;
+            };
+            if row.keep {
+                ground[k].steep = KEEP;
+            } else if let Some(w) = &row.steep
+                && steep.len() < STEEPS
+                && !steep.is_empty()
+            {
+                steep.push(resolve(w, palette[k].rgb));
+                ground[k].steep = steep.len() as u8 - 1;
+            }
+            // What a cell of it wears under the rule: the under kind's entry, or one of the
+            // table's spare entries (past the palette) where the land has no such paint.
+            if let Some(under) = &row.under {
+                let at = palette.iter().position(|p| &p.key == under);
+                let entry = match at {
+                    Some(at) if at < PAINTS => Some(at),
+                    _ if spare > palette.len() => {
+                        let w = table.ground(under).map(|w| resolve(w, super::NO_PAINT));
+                        w.map(|mut w| {
+                            w.open = rule.open.contains(under);
+                            ground[spare] = w;
+                            spare -= 1;
+                            spare + 1
+                        })
+                    }
+                    _ => None,
+                };
+                ground[k].under = entry.map(|e| e as u8);
+            }
+        }
+        // Open ground is open only where the rule says what it wears above its line.
+        if high.is_none() {
             for g in &mut ground {
                 g.open = false;
             }
@@ -281,28 +361,47 @@ impl Wears {
             ground,
             walls,
             roof,
-            low,
             high,
-            rock,
             snow,
+            steep,
+            rock: rock.is_some(),
             rule,
         }
     }
 
-    /// The flat colour of a cell of paint `k` whose ground stands at `z` units, linear:
-    /// open ground's by the height (without the noise the pixels have), else its wear's.
+    /// The flat colour of a cell of paint `k` whose ground stands at `z` units, linear
+    /// (without the noise the pixels have): what it wears under the rule; open ground by
+    /// the height; wet ground by its height over the sea.
     pub fn flat_at(&self, k: usize, z: f32) -> [f32; 3] {
         let g = &self.ground[k.min(PAINTS - 1)];
-        match (g.open, &self.low, &self.high) {
-            (true, Some(low), Some(high)) => {
-                let from = self.rule.high_from_m * UNITS_PER_METRE;
-                let over = self.rule.high_over_m * UNITS_PER_METRE;
-                let t = ((z - from) / over).clamp(0.0, 1.0);
-                let t = t * t * (3.0 - 2.0 * t);
-                [0, 1, 2].map(|c| low.flat[c] + (high.flat[c] - low.flat[c]) * t)
+        let d = g.under.map_or(g, |u| &self.ground[u as usize]);
+        let smooth = |from: f32, to: f32| {
+            let t = ((z - from) / (to - from)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let mut c = match (d.open, &self.high) {
+            (true, Some(high)) => {
+                let u = UNITS_PER_METRE;
+                let r = &self.rule;
+                let t = smooth(r.high_from_m * u, (r.high_from_m + r.high_over_m) * u);
+                [0, 1, 2].map(|c| d.flat[c] + (high.flat[c] - d.flat[c]) * t)
             }
-            _ => g.flat,
+            _ => d.flat,
+        };
+        if g.wet {
+            let (r, u) = (&self.rule, UNITS_PER_METRE);
+            let t = smooth(r.wet_from_m * u, r.wet_to_m * u);
+            for (q, c) in c.iter_mut().enumerate() {
+                *c *= r.wet_tint[q] + (1.0 - r.wet_tint[q]) * t;
+            }
         }
+        c
+    }
+
+    /// What the steep rule lays over a cell of paint `k`: an entry of the steep table, or
+    /// `KEEP`.
+    pub fn steep_of(&self, k: usize) -> u8 {
+        self.ground[k.min(PAINTS - 1)].steep
     }
 
     /// The block land.wgsl reads; `tiles` says whether the tiles are read at all (not on
@@ -321,7 +420,11 @@ impl Wears {
         } else {
             [0.0, 0.0, cells as f32, 0.0]
         };
-        let open = self.low.is_some() && self.high.is_some();
+        let open = self.high.is_some();
+        let mut steep = [none.gpu_steep(); STEEPS];
+        for (g, w) in steep.iter_mut().zip(&self.steep) {
+            *g = w.gpu_steep();
+        }
         Block {
             rock_rule: [
                 r.rock_from_deg,
@@ -349,15 +452,16 @@ impl Wears {
             ],
             reach,
             rules: [
-                self.rock.is_some() as u32 as f32,
+                self.rock as u32 as f32,
                 self.snow.is_some() as u32 as f32,
                 open as u32 as f32,
                 (side.max(32) / MACRO_TEXELS).ilog2() as f32,
             ],
-            rock: self.rock.unwrap_or(none).gpu(),
+            wet: [r.wet_tint[0], r.wet_tint[1], r.wet_tint[2], 0.0],
+            wet_range: [r.wet_from_m * u, r.wet_to_m * u, 0.0, 0.0],
             snow: self.snow.unwrap_or(none).gpu(),
-            low: self.low.unwrap_or(none).gpu(),
             high: self.high.unwrap_or(none).gpu(),
+            steep,
             ground: std::array::from_fn(|k| self.ground[k].gpu()),
             means,
         }
@@ -409,6 +513,7 @@ mod tests {
             tint = [2.0, 2.0, 2.0]
             [[ground]]
             kind = "bo_rock"
+            under = "bo_grass"
             tile = "rock"
             [[ground]]
             kind = "bo_snow"
@@ -416,14 +521,25 @@ mod tests {
             [[ground]]
             kind = "bo_mud"
             tile = "mud"
+            keep = true
+            [[ground]]
+            kind = "bo_quarry"
+            tile = "rock"
+            steep = { tile = "rock", tint = [1.25, 1.25, 1.25], strata = 0.5 }
+            [[ground]]
+            kind = "bo_flats"
+            colour = [200, 200, 200]
             [[solid]]
             colour = "bo_stone"
             walls = { tile = "stone_rough", turn = true }
             roof = { tile = "meadow" }
             [rule]
-            open = ["bo_grass", "bo_rough", "bo_rock"]
-            low = "bo_grass"
+            open = ["bo_grass"]
             high = "bo_rough"
+            wet = ["bo_flats"]
+            wet_tint = [0.5, 0.5, 0.5]
+            wet_from_m = 1.0
+            wet_to_m = 2.0
             high_from_m = 400.0
             high_over_m = 50.0
             rock = "bo_rock"
@@ -440,23 +556,35 @@ mod tests {
             paint("bo_stone", [140, 140, 144]),
             paint("bo_mud", [96, 84, 64]),
             paint("bo_rock", [138, 134, 128]),
+            paint("bo_quarry", [186, 180, 168]),
+            paint("bo_flats", [196, 180, 140]),
         ];
         let w = Wears::of(&table, "first", &palette, Some(&pack()));
         // The grass wears the meadow at 6 m, its flat colour the meadow's mean times the
-        // tint, its macro at 42 m; it is open ground, as the generator's rock is.
+        // tint, its macro at 42 m; it is open ground.
         let grass = w.ground[0];
         assert_eq!((grass.layer, grass.repeat), (Some(0), 192.0));
         assert_eq!(grass.macro_repeat, 42.0 * 32.0);
         let mean = [107u8, 128, 61].map(super::super::to_light);
         assert!((grass.flat[1] - mean[1] * 0.5).abs() < 1e-6);
-        assert!(grass.open && w.ground[4].open && !w.ground[3].open);
-        // Open ground's flat colour is the low one's under the line, the high one's over it.
+        assert!(grass.open && !w.ground[4].open);
+        // The generator's rock cell wears the grass under it: its own below the line, the
+        // high ground's over it.
+        assert_eq!(w.ground[4].under, Some(0));
         assert_eq!(w.flat_at(4, 399.0 * 32.0), grass.flat);
         assert!((w.flat_at(4, 451.0 * 32.0)[0] - mean[0] * 2.0).abs() < 1e-6);
-        assert_eq!(w.flat_at(3, 451.0 * 32.0), w.ground[3].flat);
-        // A paint without a row, and one whose tile the pack lacks: their own colours, flat.
+        // The flats are wet low down: half their colour under 1 m, their own from 2 m.
+        let flats = w.ground[6].flat;
+        assert!((w.flat_at(6, 0.0)[0] - flats[0] * 0.5).abs() < 1e-6);
+        assert_eq!(w.flat_at(6, 3.0 * 32.0), flats);
+        // A paint without a row, and one whose tile the pack lacks: their own colours.
         assert_eq!(w.ground[1], Worn::paint([176, 156, 120]));
-        assert_eq!(w.ground[3], Worn::paint([96, 84, 64]));
+        assert_eq!(w.ground[3].flat, Worn::paint([96, 84, 64]).flat);
+        // The steep rule: the rule's rock first, the quarry's pale rock second; the mud
+        // keeps its own tile.
+        assert_eq!(w.steep.len(), 2);
+        assert_eq!((w.steep[0].layer, w.steep[1].layer), (Some(1), Some(1)));
+        assert_eq!((w.steep_of(5), w.steep_of(3), w.steep_of(0)), (1, KEEP, 0));
         // A solid's walls and roof; the meadow is one layer however often it is worn; a
         // tile's span is its repeat when the row says none.
         assert_eq!((w.walls[2].layer, w.walls[2].repeat), (Some(2), 192.0));
@@ -464,8 +592,7 @@ mod tests {
         assert_eq!(w.roof[2].layer, Some(0));
         assert_eq!(w.walls[0], Worn::paint([112, 140, 72]));
         assert_eq!(w.layers.len(), 3);
-        // Rock and snow by the rule, the land's own snow line; snow is a flat colour.
-        assert_eq!(w.rock.unwrap().layer, Some(1));
+        // Snow is a flat colour; the land's own snow line.
         assert_eq!(w.snow.unwrap(), Worn::paint([236, 238, 240]));
         let block = w.block(true, 64, 512);
         assert_eq!(block.snow_rule[0], 700.0 * 32.0);
@@ -473,6 +600,12 @@ mod tests {
         assert_eq!(block.rules, [1.0, 1.0, 1.0, 4.0]);
         assert_eq!(block.ground[0].tint[3], 0.0);
         assert_eq!(block.ground[1].tint[3], -1.0);
+        assert_eq!(block.steep[1].more[2], 0.5);
+        assert_eq!(block.wet_range[..2], [32.0, 64.0]);
+        // The bits a kind carries: open; under the first entry; wet; its own steep.
+        let bits = |k: usize| block.ground[k].more[3].to_bits();
+        assert_eq!((bits(0), bits(4), bits(6)), (1, 1 << 8, 2));
+        assert_eq!((bits(3) >> 16, bits(5) >> 16), (255, 1));
         assert_eq!(block.reach, [TILES_FROM, TILES_TO, 64.0, 1.0]);
         // An adapter that is a CPU reads no tile.
         assert_eq!(w.block(false, 64, 512).reach, [0.0, 0.0, 64.0, 0.0]);
@@ -492,10 +625,11 @@ mod tests {
     fn the_committed_table_is_what_the_build_encoded_and_the_blocks_size_is_the_shaders() {
         let committed = include_str!("../../../../assets/content/wear.toml");
         assert_eq!(Table::decode(TABLE), Table::parse(committed));
-        // land.wgsl's `Wears`: six vectors, four wears, 256 wears, 32 means.
+        // land.wgsl's `Wears`: eight vectors, two wears, the steep table, 256 wears, 32
+        // means.
         assert_eq!(
             std::mem::size_of::<Block>(),
-            6 * 16 + 4 * 48 + PAINTS * 48 + MAX_LAYERS * 16
+            8 * 16 + 2 * 48 + STEEPS * 48 + PAINTS * 48 + MAX_LAYERS * 16
         );
     }
 }

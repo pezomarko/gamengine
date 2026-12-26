@@ -157,6 +157,10 @@ pub const BUSES: usize = 3 * SLOTS + 1;
 const STING: u8 = (3 * SLOTS) as u8;
 /// The holy notes kept while the layer is out, for its catch-up (8.1).
 const RING: usize = 16;
+/// Another place while a piece sounds (7.6: a land's border walked): the piece that is left
+/// fades over the first, and the air is alone for the second before the next begins.
+const LEAVE_SECS: f64 = 3.0;
+const BREATH_SECS: f64 = 2.0;
 
 /// A gain moving in a straight line from `from` at `t0` to `to` at `t1` (samples).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -351,6 +355,12 @@ impl Log {
         self.read = self.read.max(self.next.saturating_sub(SAID));
     }
 
+    /// (For a test of the trace's lines outside this module.)
+    #[cfg(test)]
+    pub fn say_for_a_test(&mut self, at: i64, s: Said) {
+        self.say(at, s);
+    }
+
     /// What was said since the last time, oldest first.
     pub fn take(&mut self) -> Option<(i64, Said)> {
         (self.read < self.next).then(|| {
@@ -388,6 +398,9 @@ pub struct Conductor {
     gain: Ramp,
     /// What the frame said, kept for a later start (a rest's end, a body standing again).
     place: (Option<u8>, Option<u8>),
+    /// Nothing of the place begins before this sample (7.6: the piece that was left fades
+    /// first, and a breath of the air alone follows it).
+    not_before: i64,
     holy: bool,
     engaged: bool,
     dead: bool,
@@ -425,6 +438,7 @@ impl Conductor {
             sting_duck: Ramp::flat(1.0),
             gain: Ramp::flat(1.0),
             place: (None, None),
+            not_before: i64::MIN,
             holy: false,
             engaged: false,
             dead: false,
@@ -487,10 +501,16 @@ impl Conductor {
                 if !same {
                     let fade = Out {
                         t0: now,
-                        len: self.secs(3.0),
+                        len: self.secs(LEAVE_SECS),
                         cos: true,
                         from: 1.0,
                     };
+                    // 7.6: two pieces never sound over each other. What the new place has
+                    // begins once the piece that is left has faded and the air has been
+                    // alone for a breath; with no piece to leave, at once.
+                    if self.current.is_some() {
+                        self.not_before = now + fade.len + self.secs(BREATH_SECS);
+                    }
                     self.stop_current(fade);
                     self.begin_place();
                 }
@@ -536,6 +556,8 @@ impl Conductor {
             Order::Quiet => {
                 self.quiet(self.secs(1.0));
                 self.place = (None, None);
+                // (The next welcome's piece begins at once, as 7.7 has it.)
+                self.not_before = i64::MIN;
                 self.holy = false;
                 self.engaged = false;
                 self.dead = false;
@@ -608,15 +630,15 @@ impl Conductor {
             return;
         }
         let (piece, round) = self.place;
+        // (Not before a border's fade and breath are over: 7.6.)
+        let at = (self.now + self.ahead).max(self.not_before);
         match piece {
             Some(p) if usize::from(p) < set.streams.len() => {
-                let at = self.now + self.ahead;
                 self.start_slot(set, p, round, false, at);
                 count(&HEARD.pieces);
             }
             _ => {
                 if let (Some(r), true) = (round, self.engaged) {
-                    let at = self.now + self.ahead;
                     self.start_slot(set, r, None, true, at);
                     count(&HEARD.rounds);
                 }
@@ -1227,6 +1249,9 @@ pub struct Music {
     off: bool,
     zone_name: String,
     zone: Place,
+    /// On the land: the land's zone whose music is the place's ([`Music::land_zone`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    land: Option<String>,
     title: bool,
     told: Option<Place>,
     rooms: Vec<gm_bsp::HolyPlace>,
@@ -1250,6 +1275,8 @@ impl Music {
             off: false,
             zone_name: String::new(),
             zone: Place::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            land: None,
             title: false,
             told: None,
             rooms: Vec::new(),
@@ -1329,6 +1356,31 @@ impl Music {
         let said = bsp.map(gm_bsp::Bsp::music).unwrap_or_default();
         self.zone = place_of(map, &said);
         self.rooms = bsp.map(gm_bsp::Bsp::holy_places).unwrap_or_default();
+        self.tell();
+    }
+
+    /// On the land the place is the land's zone the own body is in (MUSIC.md 11), taken
+    /// when the body enters it, where its air's sound is (WORLD.md 2.4): what the zone's air
+    /// says of its music, read as a map's worldspawn is (`gm_music`, `gm_danger`), and the
+    /// land's holy places. A zone that names no piece has none: on the land nothing goes by
+    /// a name. `read` is asked only when `key` is another zone than the last; the player
+    /// makes the change of piece (7.6). (The land is the native client's.)
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn land_zone(
+        &mut self,
+        key: &str,
+        read: impl FnOnce() -> (gm_bsp::MapMusic, Vec<gm_bsp::HolyPlace>),
+    ) {
+        if self.land.as_deref() == Some(key) {
+            return;
+        }
+        self.land = Some(key.to_string());
+        let (said, rooms) = read();
+        self.zone = Place {
+            piece: said.piece.flatten().as_deref().and_then(Set::index),
+            round: said.danger.as_deref().and_then(Set::index),
+        };
+        self.rooms = rooms;
         self.tell();
     }
 
@@ -1418,6 +1470,10 @@ impl Music {
         }
         self.zone = Place::default();
         self.zone_name.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.land = None;
+        }
         self.told = None;
         // (The front screens, if they stand, say their piece again at the next frame: after
         // a join that failed too. RA4's S2.)

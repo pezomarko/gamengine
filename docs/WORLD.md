@@ -821,8 +821,8 @@ What it found at the collider's edges, and what each fix makes true:
   field of `Parts` for the list (every maker of a `Parts` would have to name it: the zone,
   the tools and the client make theirs field by field).
 
-**The client's world (2026-12-25, package WL5).** The native client's world holds every
-tile of its land, in a zone and offline, whatever it draws (the architect's, 2026-12-25,
+**The client's world (2026-12-25, package WL5; narrowed 2026-12-26, below).** The native
+client's world holds every tile of its land, in a zone and offline, whatever it draws (the architect's, 2026-12-25,
 after the tester's walk: where the land ends is the land's to say and not the far
 plane's; the pair's world is 27 MB; until tiles are loaded by the eye's place). Before,
 the offline client held the tiles within the far plane of its start and a body that
@@ -839,6 +839,19 @@ in one, finds one tile meshed and walks a body over the other to the bit where i
 on the land opened whole. The walk of section 8 is the measurement on the pair: 2,484 m
 from the fork of the roads through the gate's piece to the Great Square, 16,950 snapshots
 of the zone, no correction.
+
+**Since 2026-12-26 (package K7, as the brief allowed)** the client's world holds the
+tiles within 12,288 units of the body, twice the 6,144 within which the zone sends the
+bodies the client predicts and places, and is made again about the body, on a thread of
+its own, as soon as a tile within that reach is not held, of the tiles within it and a
+tile's side (`land/stream.rs`). Made of the same files in the same order, it answers as the
+zone's world wherever both hold the land; a tile it does not hold is still a wall (above).
+A body at a dash (1,600 units a second at the most) is seven seconds from that wall when
+the new world is asked for, which takes milliseconds; a body moved further in one frame
+than 4,096 units (an arrival) has its world made before the frame. Rejected: the whole
+land's collider (27 MB for the pair, four and a half times that for nine zones); a world
+that takes tiles in and lets them go one by one (gm-land's world is made whole and sorted,
+and a second way to make it is a second way to differ from the zone's).
 
 ## 5. The border between zones (proposed)
 
@@ -1337,10 +1350,12 @@ in place of `--map`, draws a land's ground and the solids standing on it under t
 zone's sky and fog, and the offline body walks it (docs/BUILDING.md "Land";
 `scripts/dev/land.sh`). The pieces' own meshes and lightmaps, the water and the trees (the
 tiles' `inst`) came with package WL4b (below). Not built yet, each a package of its own:
-baked shadows, loading and letting go of tiles as the eye moves, the far canopy of a wood,
-the browser builds, a zone server on land.
+baked shadows, the far canopy of a wood, the browser builds, a zone server on land (loading
+and letting go of tiles as the eye moves: built 2026-12-26, "The land held by the eye"
+below).
 
-- **What is read**: every tile, once, at the start, for the world a body walks on
+- **What is read** (until 2026-12-26; since then "The land held by the eye" below): every
+  tile, once, at the start, for the world a body walks on
   (`LandWorld::from_parts`; since 2026-12-25, section 4: until then only the tiles that
   were drawn, and a body fell off their end). Meshed and drawn are the tiles whose squares
   lie within the far plane of the start: a body that walks further than that from its
@@ -1626,7 +1641,8 @@ plays on a map: the game, not a viewer, is on the land.
   manifest, before a tile is read. No flag says "land": `--land DIR` stays the offline
   walk and is refused together with `--connect` or `--hub`.
 - **The whole land is held** (the architect, 2026-12-25: a native client holds all of a
-  land for now): every tile read and meshed when the welcome comes, before the zone's
+  land for now; since 2026-12-26 a zone's land is held about the body as an offline one
+  is, "The land held by the eye" below): every tile read and meshed when the welcome comes, before the zone's
   first frame, as a map is loaded then; the frame that takes it lasts as long as that
   takes (below). It is drawn as far as the adapter draws a land, wherever the body walks.
 - **The depth turns with the world.** A client starts on a map (the title scene, the test
@@ -1839,15 +1855,22 @@ repository: "What the valley wears", G2); the drawing follows them where it says
   top to the north, as qbsp lays a floor), times its tint and its macro, lit as before. The
   land's tiles are one texture array, the tiles its table names for its palette (32 at
   the most, at the tier's side in the GPU's format, made as a map's: CONTENT.md 15.2).
-- **Open ground** is meadow below 370 to 430 m and drier above, by the height and a noise
-  of 30 m; the generator's rock and snow cells (its 40 degrees and 850 m, a staircase of
-  cells) are open ground too, and the drawing decides them again:
+- **Open ground** (the grass, Quarry Hills' grass) is its own below 370 to 430 m and drier
+  above, by the height and a noise of 30 m; the generator's rock and snow cells (its 40
+  degrees and 850 m, a staircase of cells) wear the grass under them, and the drawing
+  decides them again. The flats are darker and cooler under 0.5 m over the sea and dry from
+  2 m (the country's table, 2026-12-26):
 - **Rock** by steepness, from the normal at the pixel, from 34 to 42 degrees with 5 degrees
   of noise: its tile projected along the three axes and blended by the normal, so it does
   not stretch down a face, and banded by a noise of the height every 20 m, so a valley wall
   of 50 to 60 degrees is layered rock and not one grey sheet. **Snow** from 830 to 890 m
   with 40 m of noise, taken off faces steeper than 46 to 56 degrees, so cliffs above the
-  line stay rock and the snow's edge follows the land, not the cells. The slow noises
+  line stay rock and the snow's edge follows the land, not the cells. What the steep rule
+  lays over the ground goes by the cells under it (2026-12-26): a kind's own steep wear
+  where one of the pixel's four cells names one (a quarry's pale cut faces; chalk with its
+  bands at half), none where one keeps its own tile (a bank, a bed, mud: cut by hand or by
+  water), the rule's rock elsewhere; far off by the cells about each corner, which carries
+  it in its paint's last byte. It costs no read: the four cells are gathered already. The slow noises
   (40, 60 and 120 m) are read at the corners and blended; the rest at the pixel, each one
   filtered read of a texture of noise of 256 a side (a run of hashes cost 3 ms on the
   integrated GPU).
@@ -1902,6 +1925,55 @@ cells' kinds, and the steps' index buffers are shared by every tile, so a vertex
 know its triangle); a layer of weights a kind (as many textures as kinds); the far ground
 textured (it repeats and costs, and the mips make it its mean anyway); the noise by hashes
 in the shader (above).
+
+**For the land's browser package** (the review RV4, F5): the kinds are read with
+`textureGather`, which WebGL2 has not: that build reads the four cells with four loads (what
+the first build did, a few hundredths of a millisecond more), or gathers on WebGPU alone.
+
+**As built: the land held by the eye (2026-12-26, package K7: `land.rs`, `land/stream.rs`,
+`land/water.rs`; nothing of gm-land changed).** The client holds the land about the body,
+offline and in a zone alike, and no longer reads the whole land:
+
+- **Levels.** A tile within the distance from which the frame draws its coarsest step
+  (1,408 m at 1080 lines, followed from the frame's height) and a tile's side is held at
+  every step; past it, as far as the land is drawn (the last ring's end on a GPU, the
+  adapter's range on one that is a CPU), at the coarsest step alone, which is what a frame
+  draws there; past that and a tile's side, not at all. A tile is let go, or keeps only its
+  coarsest step (copied on the GPU, no meshing), only when it is two tiles' sides past those
+  distances, so turning round at a border lets nothing go. Distances are the adapter's and
+  the frame's, never the land's: nine zones need no change.
+- **Off the frame's thread.** Two threads read a tile with its eight neighbours (the
+  heights, kinds, feet and falls a tile's mesh asks of them reach a few cells over its
+  edge) and mesh it; the frame takes in what has come for 2 ms at the most (a tile at
+  least). What is asked is ordered by the distance from the nearer of the body and where
+  it will be four seconds on at its speed and heading, and asked again in that order
+  whenever the body has moved a 32nd of a tile, so what lies ahead comes first.
+- **The same tile draws a solid** whatever is held: the first the land lists that carries
+  it (it was the first held). A fall is found with the tile its edge's middle stands on,
+  by the ground about it (it was found once for the whole land).
+- **A start and an arrival** (a body moved more than 4,096 units in a frame: the zone
+  placing it, a respawn) mesh what the frame shows on every thread before it is shown,
+  and make the world about the body (section 4); the margins come in behind. A zone's
+  land is opened about the land's first spawn and held about the body once the zone has
+  placed it.
+- **The near ground's kinds** go to 128 slots of one texture, taken within the tiles'
+  reach and a tile's side and given up past two; a tile without one is drawn in its flat
+  colours, as past the reach.
+
+Measured (release builds, headless, 1920x1080, the integrated GPU (RADV); the base is the
+walk's commit, the land is the first build; one run each): the walk from the West Pass down
+the North Road through the North Gate to the Bell Tower (`--walk`, 4.3 km, 25,885 frames
+of a sixtieth): the longest frame 93.7 ms before (13 frames over 50 ms, load 1.7 to 3.5)
+and 22.5 ms after (none over 33 ms, load 9.3 to 5.4); the 99th percentile 12.0 and 6.4 ms;
+the peak RSS 266.3 and 226.4 MiB. V06 turning for 600 frames: 275.6 and 213.6 MiB. The
+start holds 1,458 of the land's 1,482 tiles either way (the drawn distance covers nearly
+all of three zones), 119 of them at every step, 15.9 MB of vertices against 65.0, the world
+of 30 tiles made in 6 ms against 41. The pictures at the North Gate looking ahead and back
+and at V06 are the same to the bit before and after. Rejected: meshing a tile from its
+file alone (its edges' normals, kinds and falls ask its neighbours: borders would show);
+holding a step a tile is not drawn at (four steps of every tile was 65 MB of vertices);
+a tile's kinds for every tile held (17 MB of bytes for nine zones, read only within 512 m);
+the threads' results taken without a budget (a frame would pay for every tile at once).
 
 ## 9. Budgets (to be proposed with their measurements)
 
@@ -2583,7 +2655,10 @@ that is not the solids' or the instances' is refused with a sentence (`FileError
 `Near`; `LandError::Away`, `Near`). The collider reads neither: a box drawn only far still
 stops a body near. Rejected: the distance a field of `Look` and the reach one of `Instance`
 (every literal of them in the other crates would change); a flag in `SOLD` (a needed section:
-an older reader refuses a solid's flag it does not know, and with it the tile).
+an older reader refuses a solid's flag it does not know, and with it the tile). The client
+measures each box of a building to its own middle (2026-12-26, the review RV4), so a building
+of several boxes changes box by box at its distance: one point a building is for, when the
+format is next touched.
 Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
 rest; each is a brush entity's worth of text); a table of models in every tile (the same
 keys in hundreds of files); the trunks left to the drawing's table (the zone would need the
@@ -3063,7 +3138,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
 | `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26) | `dbe224b3…64e4959f` |
 | `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26) | `38ef4418…f1a49fbc` |
-| `buildings.csv` | the houses' table: each building's model over its boxes, 24 rows (2026-12-26; its line ends made LF, as the repository keeps text) | `0a7a0c26…2e102ddb` |
+| `buildings.csv` | the houses' table: each building's model over its boxes, 30 rows (2026-12-26; the guest hall, the infirmary, the monastery's barn, the quarry's shelter, the footbridge and the bell tower added that evening: left out, and said, until their models are in the pack; the column `reach_m`, added here, empty but for the bell tower's 1,200) | `e3aa87e7…4267e13e` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
 **The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
@@ -3279,7 +3354,7 @@ and the cover over them dropped by the check alone (the land would fail it).
 **The buildings (2026-12-26, package K4; the houses' table, the orchestrator's decision of that
 day).** `buildings.csv` row for row, its columns `dressing.csv`'s but for `hides`: each
 building an instance of its model at its place, yaw and scale (its foot the row's height: the
-floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`); the
+floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`) or the reach its row names (`reach_m`, the orchestrator's decision of 2026-12-26: the bell tower, 43 m, stands as its model from across the valley at 1,200 m; rejected: one reach for all, which would draw a house's model to 1.2 km); the
 boxes it hides stay as they were, the building's collider with their paints and the barrier's
 rule where they close the valley, each drawn only beyond 256 m (`away`, 14): a building is its
 model near and its box far. A model has no collider of its own. A row whose model the pack does
@@ -3301,6 +3376,12 @@ two since the dressing's seats took the benches' places, 2026-12-26) moves out a
 to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
+**Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
+refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
+`assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
+farmer, the porter, the two watchmen, the Captain: six of 23), so that a zone always runs on it;
+`land check` holds every post to the content. Who stands where, and as what, is the valley's
+design to come; the content is not touched for it. The first build's pin 0xeefabed31c1fe397.
 
 **The check** (`land check`) knows the first build by its zones and reads the valley's inputs
 beside the pair's: its counts, and its open gateways (from `boxes.csv`: the West Pass's) where
@@ -3362,3 +3443,114 @@ solids; the 38 solids and 14 props the dressing replaces; the goal beyond the Na
 reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
 check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
 nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).
+
+## 17. The country: the six outer zones (2026-12-26, package K6)
+
+**What it is (the architect's answers to W8 of 2026-12-24 and Josip's order of 2026-12-26).**
+The six outer zones (High Moor, Old Forest, Lake Country, Salt Marsh, River Mouth, Sea Cliffs)
+are generated from study W8, its tables corrected by W13, blocked out: the land's final shape,
+flat water, roads, landmarks as plain volumes, places, words, air; no creatures, no dressing.
+Two builds hold them: `gm-tools land build lake` (the first build and Lake Country, the fourth
+zone) and `land build country` (all nine). `pair` and `first` are unchanged. As for them, the
+land is not committed: the generator, its inputs and a pin are (`assets/land/six/pin-lake.txt`,
+`pin.txt`).
+
+**The inputs** (`assets/land/six/`, the designer's corrected tables copied byte for byte;
+SHA-256): `params.toml` (every constant of W8 and W13's `[barrier]`, `b8e788cd…7f16e355`),
+`boxes.csv` (293 rows, `455707e8…f5e5d1f8`), `entities.map.txt` (`7fe0e905…46b642d3`),
+`palette.csv` (`3b6e8e6d…eec2a741`), `check-heights.csv` and `fixed-points.csv` (1,575 heights
+and 32 points of the reference, for the tests: `368a9b55…58ab2457`, `79a2c4ae…76171aec`),
+`east-gate.csv`, `south-gate.csv`, `west-gate.csv` (the three gates' pieces: `eb339952…fb3ec7d6`,
+`5a83600c…bc22e038`, `5a689ab5…f292be82`), and `light.csv` (G3's table of each zone's sky, fog
+and light; its line ends made LF, `b1aef282…ddbfe48e`); `areas.csv`, `signposts.csv`, `spawns.csv`, `views.csv`,
+`walk-loop.csv`, `harbour-houses.csv` and `words-proposed.toml` are read by people.
+
+**The ground** (`land/six/ground.rs`) is W8 section 2, its reference's `six.mjs` rule for rule,
+each rule at its place in W8's order (2.16) between the pair's (`Ground::build_with`) and the
+valley's (the hollow fill after the valley's water, before its own fill): the relief's fade at
+the coast, the lake, the tarn and the gorge and on low ground; the peat cuts, the dry beck, the
+ditch and its bank, the charcoal mounds, the wooded rise, the downs' edge; every road but the
+City's streets by W5's template, nearest wins (the pair's three among them), with the gates'
+pads, the Ferry House's pad and the harbour as area edges, five bridges' decks, the ways out's
+decks, square ends at the four dead ends; the gorge, the cliffs, the cove, the shore, low
+ground, the lake's and the tarn's shores; the river deep (2.5 m) outside the City but on the
+City's reaches (W13); the stream and Forest Brook; the level areas, the quay, the pans, the East
+Tunnel's notch; the streets pulled to the three new pads; the hollows filled. It is the whole
+country's in every build that holds one of the six (the ground has no seam by zone); what a
+build opens is the zones it names: their `ZONE` rows, their places (a place, a row of the
+table, by the zone that holds its middle), their solids. Measured: all 1,575 check heights
+within a quarter unit (a test); against a dump of the reference's whole country, 4,569,007 of
+the 4,569,023 nodes outside Quarry Hills, the City and the valley to the quarter unit and of the
+same tag; the 16 others are the river at the City's two water gates, where the pair's weir rule
+(`WEIR_OUT_M`, the architect's of 2026-12-24) stands and the reference's does not.
+
+**Kinds, water, air.** A cell of the six zones or outside every zone takes W8 3's kinds (the
+reference's `render8.mjs` `kindAt`, its 14 new colours after the first build's palette).
+The water: the sea, the lake and the river's reaches as the pair's; the tarn, the stream's
+reaches below the Narrows, Forest Brook's reaches (each the band of its half width between its
+weirs) and the six pans' brine, in every build. A zone's air is its row of `light.csv` (sky,
+sun's colour and strength, dome, least light, fog), W8's ambience `wind`, `gm_music` "none" and
+`gm_danger` "danger-8 D2 A2 C2" (the orchestrator's decision of 2026-12-26), then the one sun's
+other keys.
+
+**The Narrows open.** In a build that holds Lake Country the valley's Narrows gateway stands
+open (`[passes] states`): its shut block gives way to two leaves standing back square to the
+wall, as the West Pass's stand by their piers, and the dressing's four leaves stand open along
+them; the valley's goal `to:lake_country` is in a zone of the land and kept.
+
+**The check** (`land check` knows a build of the country by its zones). Until the water rule
+is built (the architect's answer 1 to W8) the flood does not enter a triangle under water deeper
+than the waist (30 units over its middle) unless a solid's top within the waist of the level
+stands over it (a deck, a jetty). A triangle reached in a zone of the country the build does not
+hold yet is counted and not gone on from (the build `lake`: 803 of Sea Cliffs and River Mouth
+across their open borders). A barrier's shot that ends in another zone is a crossing only into
+or out of the City (more than 12 m past the line) or the valley away from its south-west tip
+(400 m about the City's north-east corner tower, open ground by decision 11): the outer zones
+meet over open borders. The City's two water gates count as gateways: their grilles stand off
+the City's line, so the strip of river between line and grille is Lake Country's or River
+Mouth's and reached from the City's side. Rejected: Lake Country opened with Sea Cliffs bare
+behind a wall of its own (a wall to throw away with the next zone); every zone line closing (the
+country's borders are open by design: W8 10).
+
+**Measured** (release, 2026-12-26, load about 10): the build `lake` 8.0 s, 1,491 files,
+6,974,184 bytes, the pin 0xaa2137a50b120961 (0x6774597d987492f1 with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
+triangles reached in the zones, 2,854,957 closed under deep water, 253 places where a body walks,
+1,840 sides of 678 solids, no shot out of the land or across a closed line (the pin after the
+goals' rule below, 0x6774597d987492f1). Lake Country stands
+24 solids of the table (the Ferry House, its mast, yard, flag, jetties, posts and boats; the East
+Tunnel's piers, lintel, rockfall and dark; the Beacon road's bridge) and 31 places.
+
+**The country** (2026-12-26, the same package's second part). `land build country` opens all
+six; the test's edge goes, all of it (W8 1.3: the beck's, the moor road gate's and the
+north-east corner's rows); the City's East, South and West Gates stand shut as the pair's
+boxes until their pieces (W8 13; their areas and goals come with them). Two rules of the
+land's own: a box longer than a solid holds (its corners within 8,192 units of its origin) is
+cut into equal lengths of at most 128 m along its yaw (the Broken Bridge's and the Sea Bridge's
+parapets, 428 and 738 m); a goal of the table inside a solid of it moves out square to the
+box's nearer side, 2 m beyond it (the Dead Oak's, the Ferry House's, the Salt Works', the
+Lighthouse's, the Beacon's: W8 set them at the landmarks' middles). **The check** on the
+country: outside every zone the flood goes on where W8 15.1 lets a body stand (a deck, the
+wading strip, within 48 m of a zone's line under the edge's faces) and finds a way out anywhere
+else; a barrier's shots are fired at the City's wall and the valley's edge only (the world's
+edge is falls into deep water and the mountains' slope, which the flood judges; the outer zones
+meet over open borders), and a body that goes past the world's edge falls on until it stands:
+into deep water it is carried back, dry it is out. Measured (release, load about 10): the build
+9.0 s, 1,491 files, 7,020,373 bytes on disk, 395 MB at its peak, the pin 0xa9a8670c740f05b3; `land
+check` green in 30.1 s (313 MB): 7,023,899 triangles reached in the nine zones, 14,053 outside
+them where a body may stand, none elsewhere; 311 places where a body walks from Quarry Hills'
+fork (every zone's arrival among them: each reaches every other on foot); 1,865 sides of 501
+solids, no shot across the City's or the valley's line; every water's reached bed walked out
+of. Not yet: the trees by rule (W8 4.5 to 9.5: 63,825, the Old Forest's 47,594; the drawing's
+package measures them), the gates, the rest places.
+
+**The country's three numbers** (release, 2026-12-26 21:55, load 10 to 13, Ryzen 9 9950X): the
+build 9.0 s and 7,020,373 bytes (1,491 files); one zone process holding it (`gm-server --land`,
+no players, 17 s in) resident 63.2 MB, the land loaded at 45.1 MB; by zone, what stands, what is
+placed by rule and the places: Quarry Hills 13,751 solids, 13,433 instances, 28 places; the
+City 2,533, 652, 67; Monastery Valley 24,926, 61,919, 353; High Moor 81, 0, 15; Old Forest 103,
+0, 21; Lake Country 138, 0, 52; Salt Marsh 3, 0, 14; River Mouth 142, 0, 48; Sea Cliffs 7, 0,
+17; outside every zone 153 solids (the gorge's crags, the ways out's decks). Against the lines:
+instances 65,536 a zone by rule (W4; the valley's 61,919 the most), the country's places in one
+list (55 areas of `MAX_AREAS` 64, 78 signs of 256, 29 goals of 64, 197 props of 1,024 posts),
+no line for solids; `budgets.toml`'s `max_zone_scenery_instances` 400 is read by no gate and
+passed by the valley, not by the six zones (none yet). `land build` prints the counts by zone.

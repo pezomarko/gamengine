@@ -279,7 +279,10 @@ pub fn descend(w: &LandWorld, flood: &Flood, round: u8) -> Descents {
     for (ci, cj, up) in flood.of_round(round) {
         let mid = flood.middle(ci, cj, up);
         for (ni, nj, nup) in flood.neighbours(ci, cj, up) {
-            if !flood.on_land(ni, nj) || flood.walkable(ni, nj, nup) || flood.seen(ni, nj, nup) {
+            if !flood.on_land(ni, nj)
+                || flood.walkable_ground(ni, nj, nup)
+                || flood.seen(ni, nj, nup)
+            {
                 continue;
             }
             let there = flood.middle(ni, nj, nup);
@@ -470,6 +473,34 @@ pub enum End {
 }
 
 /// What a shot needs to know of the land.
+/// In a build of the country (docs/WORLD.md 17) a barrier closes the City and the valley's
+/// passes; the outer zones meet each other over open borders. So a shot that ends in another
+/// zone is a crossing only into or out of the City (deeper than 12 m: the river by a water
+/// gate's grille is the City's line's, as the flood's by-the-line), or into or out of the
+/// valley away from its south-west tip (decision 11).
+#[derive(Clone, Copy, Debug)]
+pub struct Crossings {
+    pub city: usize,
+    pub valley: usize,
+    pub tip: [f64; 2],
+    pub tip_u: f64,
+}
+
+impl Crossings {
+    /// How far past the line a body that went from zone `a` into zone `b` may stand at `q`.
+    pub fn allowed(&self, a: usize, b: usize, q: Vec3) -> f64 {
+        if a == self.city || b == self.city {
+            REACH_U
+        } else if (a == self.valley || b == self.valley)
+            && (f64::from(q.x) - self.tip[0]).hypot(f64::from(q.y) - self.tip[1]) > self.tip_u
+        {
+            OTHER_U
+        } else {
+            f64::INFINITY
+        }
+    }
+}
+
 pub struct Ground<'a> {
     pub w: &'a LandWorld,
     pub lines: &'a Lines<'a>,
@@ -592,6 +623,11 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
             on_top = true;
         }
         match stand(g.lines, g.flood, q) {
+            // Deep water carries a body back (W8 2.4): a fall into it is no way out. In a build
+            // of the country a body past the world's edge falls on (the gorge's and the cliffs'
+            // faces are falls, not walls: W13) until it stands; out only where it stands dry.
+            Stand::Out(_) if g.flood.is_deep(q.x, q.y) => return End::Held,
+            Stand::Out(_) if g.flood.crossings.is_some() && !m.mv.on_ground => {}
             Stand::Out(by) => return End::Out(by, q),
             Stand::Past(by) => match away.as_mut() {
                 None => {
@@ -608,7 +644,11 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
             },
             Stand::In(z) if z != f.zone && !g.by_a_piece(q) => {
                 let by = g.lines.distance(f64::from(q.x), f64::from(q.y));
-                if by > OTHER_U {
+                let allowed = g
+                    .flood
+                    .crossings
+                    .map_or(OTHER_U, |c| c.allowed(f.zone, z, q));
+                if by > allowed {
                     return End::Other(by, q);
                 }
             }

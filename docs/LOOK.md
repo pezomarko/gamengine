@@ -2372,6 +2372,24 @@ from above (smeared down the faces); one tile a kind with no second sample (a la
 the raised camera); quarry floors in dry stone (a wall's courses on a floor: scree is
 used).
 
+**Looked at on the real land (2026-12-26, G5).** The first build seen whole in the release
+client, 37 views and a newcomer's walk, moved five values of the table:
+
+- **The rock's light is banded over 120 m of height, not 20.** The bands take the rock's
+  colour from 0.5 to 1.5 of itself (the client's), and at 20 m every wall of the valley,
+  half of most frames, read as a contour map: level stripes a few metres apart all round.
+  At 120 m they are a few broad sweeps of light on a face; none at all (0) left the walls
+  one flat grey past the tiles' reach, as before them.
+- **Gravel and the riverbed repeat every 3 m, scree and the quarry's floor every 5 m**: at
+  6 and 8 m their stones were 15 to 30 cm across at the feet, beside the grass's painted
+  strokes.
+- **The verge is tinted (1.2, 1.05, 1.2)**: at the rough ground's (1.45, 1.08, 1.6) every
+  road had a yellow strip like spilled hay along both edges.
+- **A yard's dirt is a little warmer, with the 42 m second sample**: the Yard and the mill's
+  yard were one flat tile over 100 m.
+
+Rejected: the strata at 400 m (as flat as none) and at 0 (above).
+
 ### 15.6 What the country wears (2026-12-26, G3)
 
 The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six

@@ -1,0 +1,121 @@
+# W8: the words rows the six zones' and the three gates' areas, signposts and goals name (proposals for
+# assets/words/en.toml, docs/WORDS.md: a place's name at most 20 characters and two words, Title Case, ASCII; a line of at
+# most 80 that says what the place is like and invents no history, peoples or events). The names are the plan's working
+# names (world-plan.md 6) with the decisions' (DECISIONS-2026-12-24.md 18): Dead Oak, Lake Shore. W5's proposed rows
+# (test-pair/words-proposed.toml) for city, quarry_hills, monastery_valley, high_moor, lake_country, river_mouth and
+# old_forest are used as they stand; place.narrows is W6's (W6 2.2). Nothing else here exists in en.toml today.
+
+[place.salt_marsh]
+name = "Salt Marsh"
+the = "the Salt Marsh"
+line = "Reed beds, salt pans and tidal flats on the sea, west of River Mouth."
+
+[place.sea_cliffs]
+name = "Sea Cliffs"
+the = "the Sea Cliffs"
+line = "Chalk downs that end in white cliffs over the sea, east of River Mouth."
+
+[place.standing_stones]
+name = "Standing Stones"
+the = "the Standing Stones"
+line = "A ring of great stones on the highest rise of the moor."
+
+[place.tarn]
+name = "Tarn"
+the = "the Tarn"
+line = "A small dark lake in a hollow of the moor."
+
+[place.peat_cuts]
+name = "Peat Cuts"
+the = "the peat cuts"
+line = "Strips cut into the moor where the peat is dug."
+
+[place.dead_oak]
+name = "Dead Oak"
+the = "the Dead Oak"
+line = "A great dead oak, pale and leafless, standing over the forest."
+
+[place.charcoal_clearing]
+name = "Charcoal Clearing"
+the = "the Charcoal Clearing"
+line = "An open space in the forest with charcoal mounds, by the West Road."
+
+[place.broken_bridge]
+name = "Broken Bridge"
+the = "the Broken Bridge"
+line = "A bridge out over the gorge. It ends halfway, above the water."
+
+[place.ferry_house]
+name = "Ferry House"
+the = "the Ferry House"
+line = "A house on the lake with a jetty, a boat and a signal mast."
+
+[place.lake_shore]
+name = "Lake Shore"
+the = "the lake shore"
+line = "The lake's west side: reed beds, the Ferry House and the road north."
+
+[place.east_tunnel]
+name = "East Tunnel"
+the = "the East Tunnel"
+line = "A tunnel into the mountains east of the lake. A rockfall closes it."
+
+[place.salt_works]
+name = "Salt Works"
+the = "the Salt Works"
+line = "A boiling house and its tall chimney, beside the salt pans."
+
+[place.salt_pans]
+name = "Salt Pans"
+the = "the salt pans"
+line = "Six shallow pans of brine on the flats by the sea."
+
+[place.old_causeway]
+name = "Old Causeway"
+the = "the Old Causeway"
+line = "A stone causeway out over the sea. It breaks off above deep water."
+
+[place.harbour]
+name = "Harbour"
+the = "the Harbour"
+line = "A stone quay and its buildings where the river meets the sea."
+
+[place.lighthouse]
+name = "Lighthouse"
+the = "the Lighthouse"
+line = "A white tower with a lamp, on the point by the harbour."
+
+[place.sea_bridge]
+name = "Sea Bridge"
+the = "the Sea Bridge"
+line = "A long bridge out over the sea. Its last span has fallen."
+
+[place.the_downs]
+name = "The Downs"
+the = "the Downs"
+line = "Open chalk grassland above the sea cliffs."
+
+[place.beacon]
+name = "Beacon"
+the = "the Beacon"
+line = "A fire on a stone tower, on the headland over the cliffs."
+
+[place.cove]
+name = "Cove"
+the = "the cove"
+line = "A small beach under the cliffs, reached down a gap in the downs."
+
+[place.east_gate]
+name = "East Gate"
+the = "the East Gate"
+line = "The City's gate to Lake Country and the East Road."
+
+[place.south_gate]
+name = "South Gate"
+the = "the South Gate"
+line = "The City's gate to River Mouth and the South Road."
+
+[place.west_gate]
+name = "West Gate"
+the = "the West Gate"
+line = "The City's gate to the Old Forest and the West Road."

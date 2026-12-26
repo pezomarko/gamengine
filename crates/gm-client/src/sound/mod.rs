@@ -259,7 +259,9 @@ pub struct Sound {
     pub air: air::Air,
     /// The hash of every patch rendered, for the report (SOUND.md 2: both builds alike).
     patches_hash: u64,
-    /// A dump renders the cues alone, at full gain: what the gate measures (SOUND.md 7).
+    /// A dump renders the cues at full gain, and with them the music wherever a place
+    /// names a piece (unless the settings say `no_music`) and the air only under
+    /// `GM_DUMP_AIR`: the gate's has the cues alone, which is what it measures (SOUND.md 7).
     dumping: bool,
     /// Entities first seen, by kind (bodies, projectiles, areas): what there was to hear.
     saw: [u32; 3],
@@ -519,6 +521,22 @@ impl Sound {
     /// The end of a frame: the cues read this frame start, as the listener hears them,
     /// and what renders by the frame clock advances.
     pub fn end_frame(&mut self, frame_dt: f32, listener: Listener) {
+        self.frame_ends(frame_dt, Some(listener));
+    }
+
+    /// The end of a frame with no body in the zone (a join's frames, a travel's, the front
+    /// screens'): the screens' cues, the music and a dump's clock go on, and the air has no
+    /// ear, so it sounds nothing (SOUND.md 3.3: a listener at the map's origin heard what
+    /// stands about the origin, the town's anvil through the screens; review RV3's F4).
+    pub fn end_frame_out(&mut self, frame_dt: f32) {
+        self.frame_ends(frame_dt, None);
+    }
+
+    fn frame_ends(&mut self, frame_dt: f32, ear: Option<Listener>) {
+        let listener = ear.unwrap_or(Listener {
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+        });
         self.scene.advance(frame_dt);
         // The cap of a frame holds the screen's sounds that started in it too (review T5: a
         // click made a ninth).
@@ -541,7 +559,7 @@ impl Sound {
             #[cfg(target_arch = "wasm32")]
             let _ = cue;
         }
-        air::run(self, frame_dt, listener);
+        air::run(self, frame_dt, ear);
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Dump(d) = &mut self.out {
             self.block = Some((self.frame.0, d.meter.frames.load(Ordering::Relaxed)));
@@ -1029,6 +1047,123 @@ mod tests {
         assert!(peak <= -1.0, "true peak {peak:.2} dBTP over -1");
     }
 
+    /// A line of a trace (CLIENT.md 9.1), as a check that renders the trace again takes it.
+    #[derive(Debug, PartialEq)]
+    enum Traced<'a> {
+        /// A cue the mixer started: its patch, pitch, gain in each ear and voice's name.
+        Cue(Cue, f32, [f32; 2], u32),
+        Stop(u32),
+        Quiet,
+        /// A line that started nothing in the mixer's voices: a cue the frame's cap cut.
+        Nothing,
+        /// A line of the music or the air (`music`, `air`, `air-at`): their voices are in
+        /// the dump and not the trace's to render again.
+        NotACue(&'a str),
+    }
+
+    /// The line's fields read, or the sentence that says what is wrong with it (review
+    /// RV3's F5: a `music` line's bank note and an `air-at` line's kinds are no patches,
+    /// and both checks by hand panicked on them in an `unwrap`).
+    fn traced_line<'a>(f: &[&'a str]) -> Result<Traced<'a>, String> {
+        let field = |i: usize| f.get(i).copied().unwrap_or("");
+        let number = |i: usize, what: &str| {
+            field(i)
+                .parse::<f32>()
+                .map_err(|_| format!("a `{}` line's {what} is `{}`", field(4), field(i)))
+        };
+        // (A trace before 2026-12-24 has no `voice` column: no voice of it is stopped.)
+        let id = field(14).parse().unwrap_or(0);
+        match field(4) {
+            "cut" => Ok(Traced::Nothing),
+            "quiet" => Ok(Traced::Quiet),
+            "stop" => Ok(Traced::Stop(id)),
+            rule @ ("music" | "air" | "air-at") => Ok(Traced::NotACue(rule)),
+            rule => {
+                let cue = Cue::ALL
+                    .into_iter()
+                    .find(|c| c.name() == field(5))
+                    .ok_or_else(|| format!("a `{rule}` line names no patch: `{}`", field(5)))?;
+                Ok(Traced::Cue(
+                    cue,
+                    number(6, "pitch")?,
+                    [number(7, "left gain")?, number(8, "right gain")?],
+                    id,
+                ))
+            }
+        }
+    }
+
+    /// Review RV3's F5: a run with the music or the air in it has lines that are no cues,
+    /// and the two checks by hand say so in words. Here the lines are the writers' own: a
+    /// cue's, a stop's and a quiet's from a dump's trace, the music's from `music::traced`,
+    /// the air's as `air.rs` logs them.
+    #[test]
+    fn a_trace_s_music_and_air_lines_are_told_from_its_cues() {
+        let fields = |line: &str| -> Vec<String> { line.split('\t').map(String::from).collect() };
+        let read = |line: &str| {
+            let f = fields(line);
+            let f: Vec<&str> = f.iter().map(String::as_str).collect();
+            traced_line(&f).map(|t| format!("{t:?}"))
+        };
+        let cue = "7\t0.1\t2205\t0.1\town-step\tstep_a\t1.25\t0.5\t0.25\town\t3\t-\t-\t-\t9";
+        assert_eq!(
+            read(cue).unwrap(),
+            format!("{:?}", Traced::Cue(Cue::StepA, 1.25, [0.5, 0.25], 9))
+        );
+        // (Another body's footstep: its rule is `step`, a cue like any other.)
+        let step =
+            "7\t0.1\t2205\t0.1\tstep\tstep_b\t0.9\t0.28\t0.14\tbody\t13\t-598.5\t-66.2\t24.0\t-";
+        assert_eq!(
+            read(step).unwrap(),
+            format!("{:?}", Traced::Cue(Cue::StepB, 0.9, [0.28, 0.14], 0))
+        );
+        let cut =
+            "7\t0.1\t2205\t0.1\tcut\tstep_b\t0.9\t0.28\t0.14\tbody\t13\t-598.5\t-66.2\t24.0\t-";
+        assert_eq!(read(cut).unwrap(), "Nothing");
+        let stop = "8\t0.2\t4410\t0.2\tstop\tcharge\t-\t-\t-\t-\t-\t-\t-\t-\t9";
+        assert_eq!(read(stop).unwrap(), "Stop(9)");
+        let quiet = "9\t0.3\t6615\t0.3\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-";
+        assert_eq!(read(quiet).unwrap(), "Quiet");
+        // The music's two kinds of line, as its own writer writes them.
+        let mut log = music::Log::default();
+        log.say_for_a_test(22_050, music::Said::Began(1));
+        log.say_for_a_test(
+            22_050,
+            music::Said::Voice {
+                bus: 0,
+                stream: 1,
+                note: 0,
+                ratio: 1.5,
+                left: 0.1,
+                right: 0.2,
+            },
+        );
+        let mut written = Vec::new();
+        music::traced(&mut log, &mut written, (10, 1.0), synth::RATE);
+        let written = String::from_utf8(written).unwrap();
+        assert_eq!(written.lines().count(), 2);
+        for line in written.lines() {
+            assert_eq!(read(line).unwrap(), "NotACue(\"music\")", "{line}");
+        }
+        // The air's: a one-shot, and where the listener stands.
+        let air = "11\t1.1\t24255\t1.1\tair\tanvil\t1\t0.2\t0.1\tforge\t0\t10.0\t20.0\t30.0";
+        assert_eq!(read(air).unwrap(), "NotACue(\"air\")");
+        let at =
+            "12\t1.2\t26460\t1.2\tair-at\tmurmur:1.000,wind:1.000\t0\t-\t-\tair\t5\t1.0\t2.0\t3.0";
+        assert_eq!(read(at).unwrap(), "NotACue(\"air-at\")");
+        // A line of a rule nobody knows with a patch nobody has is a sentence, not a panic.
+        let odd = "13\t1.3\t28665\t1.3\tnew-rule\tharp_60\t1\t0.2\t0.1";
+        assert_eq!(
+            read(odd).unwrap_err(),
+            "a `new-rule` line names no patch: `harp_60`"
+        );
+        let bad = "14\t1.4\t30870\t1.4\town-step\tstep_a\tfast\t0.2\t0.1";
+        assert_eq!(
+            read(bad).unwrap_err(),
+            "a `own-step` line's pitch is `fast`"
+        );
+    }
+
     /// By hand (review T5's ceiling, the architect's answer 2): a run's trace rendered again
     /// with a policy, and how loud it is (`loudness`): `GM_CEILING=FILE.tsv` and, each
     /// optional, `GM_CEILING_MASTER=0.8` (the master before the soft clip; `FULL`, a dump's,
@@ -1087,7 +1222,7 @@ mod tests {
         let mut at = 0;
         let mut started: Vec<(String, usize)> = Vec::new();
         let mut last_of: std::collections::HashMap<String, String> = Default::default();
-        let (mut voices, mut dropped_most, mut dropped_repeats) = (0, 0, 0);
+        let (mut voices, mut dropped_most, mut dropped_repeats, mut not_cues) = (0, 0, 0, 0);
         for f in &rows {
             let Ok(sample) = f[2].parse::<usize>() else {
                 continue;
@@ -1096,20 +1231,25 @@ mod tests {
                 m.render(&q, &mut out[2 * at..2 * sample]);
                 at = sample;
             }
-            let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
-            match f[4] {
+            let (cue, pitch, ears, id) = match traced_line(f).unwrap_or_else(|e| panic!("{e}")) {
                 // (A cue the cap cut was not started.)
-                "cut" => continue,
-                "quiet" => {
+                Traced::Nothing => continue,
+                Traced::Quiet => {
                     q.send(Command::Quiet);
                     continue;
                 }
-                "stop" => {
+                Traced::Stop(id) => {
                     q.send(Command::Stop { id });
                     continue;
                 }
-                _ => {}
-            }
+                // (The music's and the air's voices are not the trace's to render: counted,
+                // and said with the result.)
+                Traced::NotACue(_) => {
+                    not_cues += 1;
+                    continue;
+                }
+                Traced::Cue(cue, pitch, ears, id) => (cue, pitch, ears, id),
+            };
             // (The tester's repeats: one body's same cue at the same place again, nothing of
             // that body's between; the own body's carry no place and are never one.)
             let body = f.get(10).copied().unwrap_or("0");
@@ -1149,22 +1289,29 @@ mod tests {
                 .filter(|(k, _)| *k == rule_patch || *k == f[5])
                 .map(|(_, g)| *g)
                 .product::<f32>();
-            let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
             q.send(Command::Cue {
                 cue,
-                pitch: f[6].parse().unwrap(),
-                left: f[7].parse::<f32>().unwrap() * g,
-                right: f[8].parse::<f32>().unwrap() * g,
+                pitch,
+                left: ears[0] * g,
+                right: ears[1] * g,
                 id,
             });
             voices += 1;
         }
         m.render(&q, &mut out[2 * at..]);
         let knee = out.iter().filter(|s| s.abs() >= 0.7).count();
+        let left_out = if not_cues == 0 {
+            String::new()
+        } else {
+            format!(
+                "; {not_cues} lines of the music and the air are not rendered: this is the \
+                 cues' ceiling alone, not the run's"
+            )
+        };
         let said = format!(
             "ceiling: {voices} voices ({dropped_repeats} repeats and {dropped_most} past `most` \
              dropped), master {master}: loudest momentary {:.2} LUFS, true peak {:.2} dBTP, \
-             {knee} samples at or past the knee\n",
+             {knee} samples at or past the knee{left_out}\n",
             loudness::loudest_momentary(&out, synth::RATE).unwrap_or(f64::NAN),
             loudness::true_peak(&out),
         );
@@ -1208,41 +1355,36 @@ mod tests {
                 m.render(&q, &mut out[2 * at..2 * sample]);
                 at = sample;
             }
-            // (A cue the cap cut was not started.)
-            if f[4] == "cut" {
-                continue;
+            match traced_line(&f).unwrap_or_else(|e| panic!("{e}")) {
+                // (A cue the cap cut was not started.)
+                Traced::Nothing => {}
+                Traced::Quiet => {
+                    q.send(Command::Quiet);
+                    quiets += 1;
+                }
+                Traced::Stop(id) => {
+                    q.send(Command::Stop { id });
+                    stops += 1;
+                }
+                // The music's voices and the air's are not the trace's to render again: a
+                // dump with them in it is no dump of the cues (the gate's has neither:
+                // `no_music`, no `GM_DUMP_AIR`).
+                Traced::NotACue(rule) => panic!(
+                    "the trace has a `{rule}` line: a dump with the music or the air in it is \
+                     not rendered again from its trace (run it with `no_music = true` in its \
+                     settings and without GM_DUMP_AIR)"
+                ),
+                Traced::Cue(cue, pitch, [left, right], id) => {
+                    q.send(Command::Cue {
+                        cue,
+                        pitch,
+                        left,
+                        right,
+                        id,
+                    });
+                    voices += 1;
+                }
             }
-            if f[4] == "quiet" {
-                q.send(Command::Quiet);
-                quiets += 1;
-                continue;
-            }
-            // (A trace before 2026-12-24 has no `voice` column: no voice of it is stopped.)
-            let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
-            if f[4] == "stop" {
-                q.send(Command::Stop { id });
-                stops += 1;
-                continue;
-            }
-            // The music's voices and the air's are not the trace's to render again: a dump
-            // with them in it is no dump of the cues (the gate's has neither: `no_music`, no
-            // `GM_DUMP_AIR`).
-            assert!(
-                !matches!(f[4], "music" | "air" | "air-at"),
-                "the trace has a `{}` line: a dump with the music or the air in it is not \
-                 rendered again from its trace (run it with `no_music = true` in its settings \
-                 and without GM_DUMP_AIR)",
-                f[4]
-            );
-            let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
-            q.send(Command::Cue {
-                cue,
-                pitch: f[6].parse().unwrap(),
-                left: f[7].parse().unwrap(),
-                right: f[8].parse().unwrap(),
-                id,
-            });
-            voices += 1;
         }
         m.render(&q, &mut out[2 * at..]);
         let again: Vec<i16> = out

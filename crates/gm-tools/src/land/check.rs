@@ -93,11 +93,12 @@ pub const FIRST: Counts = Counts {
     // their first thing: reeds, grass_tall, grass_tuft, flowers, pebbles, mushrooms,
     // rock_small, rock_b, crag, vine_row; then the buildings' in the order of their first row
     // in `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn, mill_house, porter_lodge,
-    // gatehouse, watch_tower, dungeon_front, mill_bridge, range_butt, crate_stack, street_arch.
+    // gatehouse, watch_tower, dungeon_front, mill_bridge, range_butt, crate_stack, street_arch,
+    // guest_hall, infirmary, monastery_barn, quarry_shelter, footbridge, bell_tower.
     instances: &[
         13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
         2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852, 4,
-        4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1,
+        4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -114,6 +115,57 @@ pub const FIRST: Counts = Counts {
     stalls: 2,
     // The valley's props less the ten benches and four shrines' bowls its dressing replaces.
     props: 153,
+};
+
+/// The reach of the valley's south-west tip about the City's north-east corner tower (W8
+/// 15.7: "of the tip's walkable cells within 400 m of it").
+const TIP_M: f64 = 400.0;
+
+/// How far past a zone's line, outside every zone, a body may stand under the edge's faces in
+/// a build of the country (W8 15.1: the farthest 44 m past the mountain line, a dead pocket).
+const EDGE_M: f64 = 48.0;
+
+/// What the build `lake` counts (docs/WORLD.md 17): the first build's, the Narrows open, and
+/// Lake Country's table, places and water.
+pub const LAKE: Counts = Counts {
+    // The first build's 3,866, Lake Country's 24 (the Ferry House's 12 with its walls and
+    // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
+    // block gives way to its two open leaves, which the dressing's leaves replace.
+    solids: 3890,
+    // The first build's 37,834 less the Narrows' shut gate kept as its leaves' collider, and
+    // the boxes of the four open leaves' models.
+    unseen: 37_840,
+    zones: 4,
+    // The first build's 171; the six zones' tarn, the stream's and Forest Brook's reaches and
+    // the six pans (W8 1.5: the whole country's water, whichever zones a build opens).
+    waters: 317,
+    areas: 44,
+    signs: 54,
+    // The first build's 20, the valley's goal beyond the Narrows (now in a zone of the land)
+    // and Lake Country's two.
+    goals: 23,
+    spawns: 158,
+    props: 165,
+    ..FIRST
+};
+
+/// What the build `country` counts (docs/WORLD.md 17).
+pub const COUNTRY: Counts = Counts {
+    // The first build's 3,866 less the test edge's 201 rows that stood beside the West Pass's
+    // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
+    // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
+    // the Sea Bridge's long parapets cut in lengths of 128 m).
+    solids: 3960,
+    unseen: 37_848,
+    zones: 9,
+    waters: 317,
+    // The first build's and the six zones' but the three gates' (with their pieces, W8 13).
+    areas: 55,
+    signs: 78,
+    goals: 29,
+    spawns: 178,
+    props: 197,
+    ..FIRST
 };
 
 /// The steepest grade each road may have where it is built (W5 2.4: 8.9% designed on the North
@@ -141,6 +193,10 @@ enum Where {
     Inside,
     Notch,
     ByTheLine,
+    Bare,
+    /// Outside every zone in a build of the country, where W8 15.1 lets a body stand: a deck,
+    /// the wading strip, the last cells under the edge's faces.
+    Beyond,
     Out([f64; 2]),
 }
 
@@ -285,7 +341,19 @@ pub fn check(view: &View, inp: &Inputs, want: &Counts) -> Report {
 /// south, north) where a body crosses from one zone into another by design, as it does
 /// through the North Gate's piece (the first build's West Pass, docs/WORLD.md 16).
 pub fn check_gated(view: &View, inp: &Inputs, want: &Counts, gates: &[[f64; 4]]) -> Report {
-    check_all(view, inp, want, gates, true)
+    check_all(view, inp, want, gates, true, None)
+}
+
+/// Every check of a build of the country (docs/WORLD.md 17): as `check_gated`, deep water
+/// closed and the zones the build does not hold counted apart.
+pub fn check_country(
+    view: &View,
+    inp: &Inputs,
+    want: &Counts,
+    gates: &[[f64; 4]],
+    country: &Country,
+) -> Report {
+    check_all(view, inp, want, gates, true, Some(country))
 }
 
 /// The land as one world, as a zone reads it.
@@ -306,10 +374,17 @@ pub fn world(view: &View) -> Result<LandWorld, gm_land::WorldError> {
 /// Every check, the barriers' shots only when asked (the tests of the other checks leave
 /// them out: they are most of the check's time in a test's build).
 pub fn check_parts(view: &View, inp: &Inputs, want: &Counts, shots: bool) -> Report {
-    check_all(view, inp, want, &[], shots)
+    check_all(view, inp, want, &[], shots, None)
 }
 
-fn check_all(view: &View, inp: &Inputs, want: &Counts, gates: &[[f64; 4]], shots: bool) -> Report {
+fn check_all(
+    view: &View,
+    inp: &Inputs,
+    want: &Counts,
+    gates: &[[f64; 4]],
+    shots: bool,
+    country: Option<&Country>,
+) -> Report {
     let mut r = Report::default();
     tiles(view, &mut r);
     let ground = match Ground::new(view.tiles.iter().map(|(t, _, _)| t.clone()).collect()) {
@@ -338,12 +413,38 @@ fn check_all(view: &View, inp: &Inputs, want: &Counts, gates: &[[f64; 4]], shots
         }
     };
     holes(view, &mut r);
-    match reach(view, &world, inp, &mut r) {
+    match reach_with(
+        view,
+        &world,
+        inp,
+        [-75.0f32 * 32.0, 2550.0 * 32.0],
+        country,
+        &mut r,
+    ) {
         Ok(flood) => {
             places(&view.places, &world, &flood, &mut r);
             waters(&world, &flood, &mut r);
             if shots {
-                barriers_gated(view, &world, &flood, |_| true, gates, &mut r);
+                // In a build of the country only the City's wall and the valley's edge close
+                // a zone with solids: the world's edge is the gorge's and the cliffs' falls into
+                // deep water and the mountains' slope (W8 11), which the flood judges, and the
+                // outer zones meet over open borders (W8 10).
+                let closed: Vec<&Zone> = view
+                    .manifest
+                    .zones
+                    .iter()
+                    .filter(|z| z.key == "city" || z.key == "monastery_valley")
+                    .collect();
+                let keep = |f: &probe::Face| {
+                    country.is_none() || {
+                        let (x, y) = (
+                            ((f.a[0] + f.b[0]) / 2.0) as f32,
+                            ((f.a[1] + f.b[1]) / 2.0) as f32,
+                        );
+                        closed.iter().any(|z| z.distance(x, y) <= 400.0)
+                    }
+                };
+                barriers_gated(view, &world, &flood, keep, gates, &mut r);
             }
         }
         Err(e) => r.fault(format!("the way out: {e:#}")),
@@ -572,6 +673,10 @@ struct Tally {
     inside: usize,
     notch: usize,
     by_line: usize,
+    /// In a zone of the country that this build does not hold yet (docs/WORLD.md 17: the
+    /// build `lake` and the five zones round it): not gone on from, not a way out.
+    bare: usize,
+    beyond: usize,
     out: Vec<[f64; 2]>,
 }
 
@@ -595,6 +700,20 @@ pub struct Flood<'a> {
     rows: Vec<Vec<Vec<f64>>>,
     zones: &'a [Zone],
     notch: [[f64; 2]; 2],
+    /// Each triangle row's crossings of the zones of the country the build does not hold.
+    bare_rows: Vec<Vec<Vec<f64>>>,
+    /// Triangles under water deeper than the waist and under no deck (W8 2.4, the architect's
+    /// answer 1 to W8: the water rule carries a body back from them; until it is built the
+    /// check closes them): empty where nothing is closed (the pair, the first build).
+    deep: Vec<bool>,
+    /// Triangles under any water (its middle under the level), and under a solid's top over
+    /// water (a deck): outside every zone a body may stand there (W8 15.1: the decks and the
+    /// wading strip).
+    wet: Vec<bool>,
+    decked: Vec<bool>,
+    /// Which crossings between zones a barrier's shot may not make (a build of the country):
+    /// none in the pair and the first build, where every crossing away from a gate is one.
+    pub crossings: Option<probe::Crossings>,
     tally: Tally,
     /// The triangle the flood began on.
     start: Tri,
@@ -684,6 +803,11 @@ impl<'a> Flood<'a> {
             rows,
             zones,
             notch: [[notch_x[0], notch_x[1]], [notch_y[0], notch_y[1]]],
+            bare_rows: Vec::new(),
+            deep: Vec::new(),
+            wet: Vec::new(),
+            decked: Vec::new(),
+            crossings: None,
             tally: Tally::default(),
             start: (0, 0, false),
         })
@@ -710,6 +834,146 @@ impl<'a> Flood<'a> {
 
     pub fn walkable(&self, ci: i64, cj: i64, up: bool) -> bool {
         self.mesh.walkable(ci, cj, up)
+            && (self.deep.is_empty() || !self.on_land(ci, cj) || !self.deep[self.id(ci, cj, up)])
+    }
+
+    /// Whether a triangle's ground is a floor (or a piece's hole), deep water or not.
+    pub fn walkable_ground(&self, ci: i64, cj: i64, up: bool) -> bool {
+        self.mesh.walkable(ci, cj, up)
+    }
+
+    /// Close the triangles under deep water (`deep`): those whose middle lies more than
+    /// `waist` units under the level of the highest water whose outline holds it, and under no
+    /// solid whose top stands within `waist` of that level or over it (a deck, a jetty).
+    pub fn close_deep(&mut self, world: &LandWorld, waist: f32) {
+        let n = self.seen.len();
+        let mut lvl = vec![f32::NEG_INFINITY; n];
+        let s = self.mesh.spacing;
+        let mid = |ci: i64, cj: i64, up: bool| {
+            let (u, v) = if up {
+                (THIRD, 2.0 * THIRD)
+            } else {
+                (2.0 * THIRD, THIRD)
+            };
+            ((ci as f32 + u) * s, (cj as f32 + v) * s)
+        };
+        let cells = |x0: f32, x1: f32, y0: f32, y1: f32| {
+            (
+                ((x0 / s).floor() as i64).max(self.c0),
+                ((x1 / s).floor() as i64).min(self.c1 - 1),
+                ((y0 / s).floor() as i64).max(self.r0),
+                ((y1 / s).floor() as i64).min(self.r1 - 1),
+            )
+        };
+        for w in world.waters() {
+            let xs = w.outline.iter().map(|p| p[0] as f32);
+            let ys = w.outline.iter().map(|p| p[1] as f32);
+            let (x0, x1) = xs.fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v), b.max(v)));
+            let (y0, y1) = ys.fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v), b.max(v)));
+            let (i0, i1, j0, j1) = cells(x0, x1, y0, y1);
+            let level = w.level_units();
+            for cj in j0..=j1 {
+                for ci in i0..=i1 {
+                    if !self.on_land(ci, cj) {
+                        continue;
+                    }
+                    for up in [false, true] {
+                        let k = self.id(ci, cj, up);
+                        if level <= lvl[k] {
+                            continue;
+                        }
+                        let (x, y) = mid(ci, cj, up);
+                        if w.holds(x, y) {
+                            lvl[k] = level;
+                        }
+                    }
+                }
+            }
+        }
+        let mut deep = vec![false; n];
+        let mut wet = vec![false; n];
+        let mut decked = vec![false; n];
+        for cj in self.r0..self.r1 {
+            for ci in self.c0..self.c1 {
+                if !self.on_land(ci, cj) {
+                    continue;
+                }
+                for up in [false, true] {
+                    let k = self.id(ci, cj, up);
+                    let z = self.middle(ci, cj, up).z;
+                    if lvl[k] > f32::NEG_INFINITY && lvl[k] > z {
+                        wet[k] = true;
+                    }
+                    if lvl[k] > f32::NEG_INFINITY && lvl[k] - z > waist {
+                        deep[k] = true;
+                    }
+                }
+            }
+        }
+        for sd in world.solids() {
+            let (lo, hi) = sd.bounds_quarters();
+            let top = hi[2] as f32 / 4.0;
+            let (i0, i1, j0, j1) = cells(
+                lo[0] as f32 / 4.0,
+                hi[0] as f32 / 4.0,
+                lo[1] as f32 / 4.0,
+                hi[1] as f32 / 4.0,
+            );
+            let poly: Vec<[f32; 2]> = sd
+                .corners
+                .iter()
+                .map(|c| {
+                    [
+                        sd.at[0] as f32 + c[0] as f32 / 4.0,
+                        sd.at[1] as f32 + c[1] as f32 / 4.0,
+                    ]
+                })
+                .collect();
+            for cj in j0..=j1 {
+                for ci in i0..=i1 {
+                    if !self.on_land(ci, cj) {
+                        continue;
+                    }
+                    for up in [false, true] {
+                        let k = self.id(ci, cj, up);
+                        if !wet[k] || top < lvl[k] - waist {
+                            continue;
+                        }
+                        let (x, y) = mid(ci, cj, up);
+                        if in_footprint(&poly, x, y) {
+                            deep[k] = false;
+                            decked[k] = true;
+                        }
+                    }
+                }
+            }
+        }
+        self.deep = deep;
+        self.wet = wet;
+        self.decked = decked;
+    }
+
+    /// Whether the triangle under a point is closed under deep water.
+    pub fn is_deep(&self, x: f32, y: f32) -> bool {
+        let (ci, cj, up) = self.triangle(x, y);
+        !self.deep.is_empty() && self.on_land(ci, cj) && self.deep[self.id(ci, cj, up)]
+    }
+
+    /// The zones of the country the build does not hold (outlines in units): a triangle the
+    /// flood reaches in one is counted and not gone on from.
+    pub fn set_bare(&mut self, outlines: &[Vec<P>]) {
+        let s = self.mesh.spacing;
+        self.bare_rows = (self.r0..self.r1)
+            .flat_map(|cj| [false, true].map(move |up| (cj, up)))
+            .map(|(cj, up)| {
+                let v = if up { 2.0 * THIRD } else { THIRD };
+                let y = f64::from((cj as f32 + v) * s);
+                outlines
+                    .iter()
+                    .map(|o| super::geom::crossings(o, y))
+                    .collect()
+            })
+            .collect();
     }
 
     /// A triangle's middle on the ground.
@@ -843,6 +1107,15 @@ impl<'a> Flood<'a> {
         {
             return Where::Inside;
         }
+        if let Some(bare) = self
+            .bare_rows
+            .get(((cj - self.r0) * 2 + i64::from(up)) as usize)
+            && bare
+                .iter()
+                .any(|xs| xs.partition_point(|&c| c < f64::from(x)) % 2 == 1)
+        {
+            return Where::Bare;
+        }
         let (mx, my) = (f64::from(x) / 32.0, f64::from(y) / 32.0);
         let [nx, ny] = self.notch;
         if mx >= nx[0] - 8.0 && mx <= nx[1] + 8.0 && my >= ny[0] - 8.0 && my <= ny[1] + 8.0 {
@@ -853,6 +1126,13 @@ impl<'a> Flood<'a> {
             .any(|z| z.distance(x, y) <= BY_THE_LINE_M * 32.0)
         {
             Where::ByTheLine
+        } else if !self.wet.is_empty() && {
+            let k = self.id(ci, cj, up);
+            self.wet[k]
+                || self.decked[k]
+                || self.zones.iter().any(|z| z.distance(x, y) <= EDGE_M * 32.0)
+        } {
+            Where::Beyond
         } else {
             Where::Out([mx, my])
         }
@@ -939,6 +1219,12 @@ impl<'a> Flood<'a> {
             Where::Inside => self.tally.inside += 1,
             Where::Notch => self.tally.notch += 1,
             Where::ByTheLine => self.tally.by_line += 1,
+            Where::Beyond => self.tally.beyond += 1,
+            Where::Bare => {
+                self.tally.bare += 1;
+                self.seen[k] = OUT_MARK;
+                return false;
+            }
             Where::Out(p) => {
                 self.tally.out.push(p);
                 self.seen[k] = OUT_MARK;
@@ -976,7 +1262,53 @@ pub fn reach_from<'a>(
     fork: [f32; 2],
     r: &mut Report,
 ) -> Result<Flood<'a>> {
+    reach_with(view, world, inp, fork, None, r)
+}
+
+/// What the check of a build of the country (docs/WORLD.md 17) adds to the flood: the waist
+/// (units) under which water closes, and the zones of the country the build does not hold
+/// (their outlines in units).
+pub struct Country {
+    pub waist_u: f32,
+    pub bare: Vec<Vec<P>>,
+    /// The City's north-east corner tower (units) and the reach about it of the valley's
+    /// south-west tip, open ground by decision 11 (W8 1.3, 15.7: reached from Quarry Hills and
+    /// Lake Country, leading nowhere): a body that crosses into the valley there crosses no
+    /// barrier.
+    pub tip: [f64; 2],
+    pub tip_u: f64,
+}
+
+/// The flood from a place, as `reach_from`, and for a build of the country with deep water
+/// closed and the zones it does not hold counted apart.
+pub fn reach_with<'a>(
+    view: &'a View,
+    world: &LandWorld,
+    inp: &Inputs,
+    fork: [f32; 2],
+    country: Option<&Country>,
+    r: &mut Report,
+) -> Result<Flood<'a>> {
     let mut flood = Flood::new(view, world, inp)?;
+    if let Some(c) = country {
+        flood.close_deep(world, c.waist_u);
+        flood.set_bare(&c.bare);
+        let at = |k: &str| view.manifest.zones.iter().position(|z| z.key == k);
+        if let (Some(city), Some(valley)) = (at("city"), at("monastery_valley")) {
+            flood.crossings = Some(probe::Crossings {
+                city,
+                valley,
+                tip: c.tip,
+                tip_u: c.tip_u,
+            });
+        }
+        r.say(format!(
+            "the way out: {} triangles under water deeper than the waist ({} u) closed (the \
+             water rule carries a body back from them, W8 2.4)",
+            flood.deep.iter().filter(|d| **d).count(),
+            c.waist_u
+        ));
+    }
     let s = flood.mesh.spacing;
     let start = (
         (fork[0] / s).floor() as i64,
@@ -997,6 +1329,15 @@ pub fn reach_from<'a>(
         }
     }
     let t = &flood.tally;
+    if country.is_some() {
+        r.say(format!(
+            "the way out: {} triangles reached across an open border in a zone of the country \
+             this build does not hold yet (not gone on from); {} outside every zone where a body \
+             may stand (a deck, the wading strip, within {EDGE_M} m of a zone's line under the \
+             edge's faces: W8 15.1)",
+            t.bare, t.beyond
+        ));
+    }
     r.say(format!(
         "the way out: from the fork {} triangles reached in Quarry Hills and the City, {} in \
          the tunnel's notch, {} within {BY_THE_LINE_M} m of a zone's line (the river between \
@@ -1821,17 +2162,60 @@ pub fn dressing(
 }
 
 /// `gm-tools land check DIR`.
-pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
+pub fn run(dir: &Path, inputs: &Path, scenery: &Path, content: &Path) -> Result<()> {
     let t0 = std::time::Instant::now();
     let inp = Inputs::load(inputs)?;
     let view = View::open(dir).with_context(|| format!("reading the land in {}", dir.display()))?;
+    let known = super::creatures(content)?;
     // The first build (docs/WORLD.md 16): the valley's zone; its inputs beside the pair's.
-    let report = if view
-        .manifest
-        .zones
-        .iter()
-        .any(|z| z.key == "monastery_valley")
-    {
+    let keys: Vec<&str> = view.manifest.zones.iter().map(|z| z.key.as_str()).collect();
+    let report = if keys.contains(&"lake_country") {
+        // A build of the country (docs/WORLD.md 17): the six zones' inputs beside the pair's.
+        let open: Vec<&str> = super::six::ZONES
+            .iter()
+            .filter(|(_, k)| keys.contains(k))
+            .map(|(id, _)| *id)
+            .collect();
+        let six = super::six::Six::load(&inputs.join("../six"), &open)?;
+        let mut v = super::valley::Valley::load(&inputs.join("../valley"))?;
+        v.narrows_open = true;
+        let mut gates = super::valley::open_gateways(&v)?;
+        // The City's two water gates: their grilles stand off the City's line (3.6 and 8.2 m),
+        // so the river's strip between the line and a grille lies in the outer zone and is
+        // reached from the City's side; a body that walks from it into the City crosses no
+        // barrier (the grilles are the pair's check's, from the City's side, and W13's rule).
+        gates.extend(water_gates(&inp)?);
+        let bare = super::six::ZONES
+            .iter()
+            .filter(|(id, _)| !six.opens(id))
+            .map(|(id, _)| {
+                inp.zone(id)
+                    .map(|z| z.iter().map(|p| [p[0] * 32.0, p[1] * 32.0]).collect())
+            })
+            .collect::<Result<Vec<Vec<P>>>>()?;
+        let corner = inp.pts("border.mv_lc")?[0];
+        let country = Country {
+            waist_u: six.f64(&["water", "waist_u"])? as f32,
+            bare,
+            tip: [corner[0] * 32.0, corner[1] * 32.0],
+            tip_u: TIP_M * 32.0,
+        };
+        let want = if open.len() == 1 { &LAKE } else { &COUNTRY };
+        let mut report = check_country(&view, &inp, want, &gates, &country);
+        match world(&view) {
+            Ok(w) => {
+                if let Err(e) = decks(&w, &v, &mut report) {
+                    report.fault(format!("bridges: {e:#}"));
+                }
+            }
+            Err(e) => report.fault(format!("bridges: {e}")),
+        }
+        let table = crate::scenery::load(scenery)?;
+        if let Err(e) = dressing(&view, &inp, &v, &table, &mut report) {
+            report.fault(format!("dressing: {e:#}"));
+        }
+        report
+    } else if keys.contains(&"monastery_valley") {
         let v = super::valley::Valley::load(&inputs.join("../valley"))?;
         let gates = super::valley::open_gateways(&v)?;
         let mut report = check_gated(&view, &inp, &FIRST, &gates);
@@ -1851,6 +2235,8 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
     } else {
         check(&view, &inp, &PAIR)
     };
+    let mut report = report;
+    posts(&view.places, &known, &mut report);
     for l in &report.lines {
         println!("land check: {l}");
     }
@@ -1863,4 +2249,70 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// Every post's creature is one the content has (`creatures.toml`): a zone refuses a land
+/// whose post names another.
+pub fn posts(places: &[Entity], known: &[String], r: &mut Report) {
+    let posts: Vec<&Entity> = places
+        .iter()
+        .filter(|e| e.classname() == "gm_creature")
+        .collect();
+    let unknown: Vec<String> = posts
+        .iter()
+        .filter_map(|e| e.get("creature"))
+        .filter(|c| !known.iter().any(|k| k == c))
+        .map(str::to_string)
+        .collect();
+    if unknown.is_empty() {
+        r.say(format!(
+            "posts: {} posts, every creature one the content has",
+            posts.len()
+        ));
+    } else {
+        r.fault(format!(
+            "posts: {} of {} posts name a creature the content does not have: {}",
+            unknown.len(),
+            posts.len(),
+            unknown.join(", ")
+        ));
+    }
+}
+
+/// Whether a point lies inside a solid's footprint (a convex outline in either turning), by
+/// the crossings of a ray to the east.
+fn in_footprint(poly: &[[f32; 2]], x: f32, y: f32) -> bool {
+    let mut c = false;
+    let n = poly.len();
+    let mut b = n - 1;
+    for a in 0..n {
+        let ([x1, y1], [x2, y2]) = (poly[a], poly[b]);
+        if (y1 > y) != (y2 > y) && x < x1 + (y - y1) * (x2 - x1) / (y2 - y1) {
+            c = !c;
+        }
+        b = a;
+    }
+    c
+}
+
+/// The City's water gates (the pair's `wall.csv`, its two towers each): the box of each pair
+/// of towers (units: west, east, south, north).
+fn water_gates(inp: &Inputs) -> Result<Vec<[f64; 4]>> {
+    let towers: Vec<[f64; 2]> = super::things::table_in(&inp.dir, "wall.csv")?
+        .iter()
+        .filter(|r| r.get("kind").ok() == Some("water gate tower"))
+        .map(|r| Ok([r.num("cx")?, r.num("cy")?]))
+        .collect::<Result<_>>()?;
+    Ok(towers
+        .chunks(2)
+        .filter(|t| t.len() == 2)
+        .map(|t| {
+            [
+                t[0][0].min(t[1][0]) - 192.0,
+                t[0][0].max(t[1][0]) + 192.0,
+                t[0][1].min(t[1][1]) - 192.0,
+                t[0][1].max(t[1][1]) + 192.0,
+            ]
+        })
+        .collect())
 }

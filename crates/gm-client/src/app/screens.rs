@@ -1377,6 +1377,18 @@ impl App {
         {
             self.sound.air_named(air);
         }
+        // Its music is the zone's too, as a map's is its worldspawn's (MUSIC.md 11), and the
+        // holy places are the land's: taken when the body is in another zone than the last
+        // (the music keeps which), so that a join and a border are one rule.
+        #[cfg(not(target_arch = "wasm32"))]
+        if playing && let Some(land) = self.land.as_ref() {
+            self.sound.music.land_zone(here, || {
+                (
+                    crate::land::zone_music(land.world.zones(), here),
+                    gm_bsp::music::holy_places_in(land.world.places()),
+                )
+            });
+        }
         if playing {
             let place = self.place_arrived_at().unwrap_or(here).to_string();
             let here = here.to_string();

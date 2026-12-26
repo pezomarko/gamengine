@@ -1012,11 +1012,15 @@ def valley_things(model):
     model('boulder', rock('sn:Rock_Medium_2', 0.9, turn=110), **near)
     model('crag', rock('sn:Rock_Medium_3', 1.6, turn=200), **near)
     # Ground cover, `detail`: the kit's cards at a size that lies under a body's knee.
-    cover = dict(cutout=True, fill='near')
-    model('grass_tuft', kit('sn:Grass_Common_Short', scale=0.5, hsv=(0.47, 0.9, 1.45)), shared={'Grass': WHOLE}, **cover)
-    model('grass_tall', kit('sn:Grass_Wispy_Tall', scale=0.5, hsv=(0.5, 0.85, 0.78)), shared={'Grass': WHOLE}, **cover)
+    # The kit's grass sheet runs from the tips' yellow-green to black at the root, and a tuft
+    # read as a dark speck on the meadow (G5, 2026-12-26): the root is lifted to a shadowed
+    # grass (`floor`, about two thirds of the meadow tile's mean; the dry grass greener) and the cards' occlusion is light.
+    cover = dict(cutout=True, fill='near', ao=0.15)
+    ROOT_GREEN, ROOT_STRAW = (0.11, 0.18, 0.045), (0.11, 0.11, 0.05)
+    model('grass_tuft', kit('sn:Grass_Common_Short', scale=0.5, hsv=(0.47, 0.9, 1.45), floor=ROOT_GREEN), shared={'Grass': WHOLE}, **cover)
+    model('grass_tall', kit('sn:Grass_Wispy_Tall', scale=0.5, hsv=(0.5, 0.85, 0.95), tint=(0.8, 1.0, 0.75), floor=ROOT_STRAW), shared={'Grass': WHOLE}, **cover)
     model('flowers', kit('sn:Flower_3_Group', scale=0.34), shared={'Leaves': LEFT, 'Flowers': RIGHT}, **cover)
-    model('reeds', kit('sn:Grass_Common_Tall', scale=0.62, hsv=(0.49, 0.8, 1.2)), shared={'Grass': WHOLE}, **cover)
+    model('reeds', kit('sn:Grass_Common_Tall', scale=0.62, hsv=(0.49, 0.8, 1.2), floor=ROOT_GREEN), shared={'Grass': WHOLE}, **cover)
     model('pebbles', [kit('sn:Pebble_Round_1', centre=True, scale=0.9, move=(0.0, 0.0, 0.0)),
                       kit('sn:Pebble_Square_2', centre=True, scale=0.8, turn=(0, 0, 50), move=(0.38, 0.22, 0.0)),
                       kit('sn:Pebble_Round_4', centre=True, scale=0.7, turn=(0, 0, 120), move=(-0.3, 0.3, 0.0)),
@@ -1980,6 +1984,229 @@ def porter_lodge():
                  chimneys=[(-2.9, -0.5, 0.6, 0.55, 6.2)])
 
 
+# The monastery's last buildings, the quarry's shelter and the footbridge (CONTENT.md 14.6g,
+# 2026-12-26, G4), in G1's way. The monastery's are the porter's lodge's family: pale plaster,
+# field stone, slate. The two halls stand on the court's east edge, where the ground falls
+# from the court's level to their east ends (the guest hall's 3.8 m, the infirmary's 2.2 m):
+# their doors are where the ground meets them, their lower windows only where the ground is
+# under them, and their plinths reach under the lowest ground of their footprints.
+MONK_PLASTER = (PLASTER, dict(hsv=(0.5, 0.75, 1.08)))
+MONK_SLATE = (PANTILES, SLATE)
+SLATE_CAP = (0.24, 0.15, PANTILES, dict(tint=(0.44, 0.47, 0.52), hsv=(0.5, 0.12, 0.85)))
+
+
+def along(side, x):
+    """The along-wall coordinate `s` of a point at x (on a long side) or y (on a gable)."""
+    return {'+y': -x, '-y': x, '+x': x, '-x': -x}[side]
+
+
+def string_course(L, W, z, gaps=()):
+    """A course of stone a hand proud round a building at z over the origin, broken at
+    `gaps` (side, s0, s1) where a door passes through it."""
+    p = []
+    for side, half, span in (('+y', W / 2, L / 2), ('-y', W / 2, L / 2), ('+x', L / 2, W / 2), ('-x', L / 2, W / 2)):
+        cuts = sorted((a, b) for s, a, b in gaps if s == side)
+        e = 0.1 if side in ('+y', '-y') else 0.0
+        s0 = -span - e
+        for a, b in cuts + [(span + e, span + e)]:
+            if a > s0:
+                p.append(wblk(side, half, s0, a, 0.0, 0.1, z, z + 0.2, STONE))
+            s0 = b
+    return p
+
+
+def guest_hall():
+    """The monastery's guest hall (W10 5.9): 40 by 14 m on the court's east edge, a storey of
+    field stone (an undercroft where the ground falls away east) to 3.2 m over its floor and
+    a storey of pale plaster over it to the eaves at 6.5 m under a string course, slate to the
+    ridge at 10.5 m, three chimneys. Its door from the court is in the west gable (-X) at the
+    court's level (2.2 m over the floor), under a small roof; a second door on +Y (the yard
+    between it and the infirmary) where the ground meets the floor; a cellar door in the east
+    gable at the ground. A row of upper windows on both long sides, lower ones east of the
+    court's bank. The origin is the box's middle, the floor 2.6 m over it; stored at a third."""
+    P, split = 2.6, 3.2
+    up, low = (1.0, 1.4), (0.9, 1.0)
+    o = []
+    for x in (-16, -12, -8, -4, 0, 4, 8, 12, 16):
+        o += [('+y', 'window', along('+y', x), 4.0) + up, ('-y', 'window', along('-y', x), 4.0) + up]
+    o += [('+y', 'window', along('+y', x), 1.2) + low for x in (8, 12, 16)]
+    o += [('-y', 'window', along('-y', x), 1.2) + low for x in (4, 8, 12, 16)]
+    o += [('+y', 'door', along('+y', 4.0), 0.2, 1.4, 2.4),
+          ('-x', 'door', 0.0, 2.2, 1.4, 2.4, dict(step=None)),
+          ('-x', 'window', 3.6, 3.5, 1.0, 1.3), ('-x', 'window', -3.6, 3.5, 1.0, 1.3), ('-x', 'window', 0.0, 7.3, 0.9, 1.1),
+          ('+x', 'door', 0.0, -1.5, 1.6, 2.2, dict(step=None)),
+          ('+x', 'window', 3.0, 4.0) + up, ('+x', 'window', -3.0, 4.0) + up,
+          ('+x', 'window', 4.2, 1.2) + low, ('+x', 'window', -4.2, 1.2) + low, ('+x', 'window', 0.0, 7.3, 0.9, 1.1)]
+    p = house(40.0, 14.0, P, 6.5, 10.5, (FIELDSTONE, dict(tint=(1.02, 0.99, 0.94))), MONK_SLATE, upper=MONK_PLASTER,
+              split=split, cap=SLATE_CAP, overhang=0.5, verge=0.35, openings=o,
+              chimneys=[(-12.0, 0.9, 1.0, 0.8, 11.6), (2.0, -0.9, 1.0, 0.8, 11.6), (14.0, 0.9, 1.0, 0.8, 11.6)])
+    p += string_course(40.0, 14.0, P + split - 0.1, gaps=[('-x', -0.82, 0.82)])
+    p += hood('-x', 20.0, 0.0, P + 2.2 + 2.4 + 0.3, 2.0, out=0.9, tiles=MONK_SLATE)
+    p += hood('+y', 7.0, along('+y', 4.0), P + 0.2 + 2.4 + 0.2, 2.0, out=0.9, tiles=MONK_SLATE)
+    return p
+
+
+def buttress(side, half, s, z0, z1, w=0.6, d=0.5, sheet=STONE):
+    """A stone buttress against a wall from z0 to z1, its top sloping back into the wall."""
+    a, b = wpt(side, half, s - w / 2, 0.0, z1), wpt(side, half, s + w / 2, 0.0, z1)
+    c, e = wpt(side, half, s + w / 2, d, z1 - d), wpt(side, half, s - w / 2, d, z1 - d)
+    return [wblk(side, half, s - w / 2, s + w / 2, 0.0, d, z0, z1 - d, sheet, skip=('+z',)),
+            faces([[e, c, b, a]], sheet, away=wpt(side, half, s, -1.0, z0)),
+            faces([[e, a, wpt(side, half, s - w / 2, 0.0, z1 - d)], [c, wpt(side, half, s + w / 2, 0.0, z1 - d), b]], sheet,
+                  away=wpt(side, half, s, d / 2, z1 - d))]
+
+
+def infirmary():
+    """The monastery's infirmary (W10 5.9): 40 by 14 m behind the guest hall, two storeys of pale
+    plaster on a course of field stone 1.3 m high, eaves 6.5 m and ridge 10.5 m, slate, two
+    chimneys; tall windows below between buttresses of field stone, smaller ones above; on +Y (the yard
+    it shares with the guest hall: placed half round, so +Y is south) a door in the middle
+    under a small roof; on +X (the court: the west gable, so placed) a door at the court's
+    level, 1.1 m over the floor; in the east gable (its chapel's end) a tall window, and a
+    stone cross on its apex. The origin is the box's middle, the floor 1.7 m over it; stored
+    at a third."""
+    P = 1.7
+    tall, small = (1.1, 1.7), (0.8, 1.0)
+    o = []
+    for x in (-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5):
+        o += [('+y', 'window', along('+y', x), 1.5) + tall, ('-y', 'window', along('-y', x), 1.5) + tall]
+    for x in (-15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0):
+        o += [('+y', 'window', along('+y', x), 4.4) + small, ('-y', 'window', along('-y', x), 4.4) + small]
+    o += [('+y', 'door', 0.0, 0.0, 1.4, 2.4),
+          ('+x', 'door', 0.0, 1.1, 1.4, 2.4, dict(step=None)),
+          ('+x', 'window', 3.8, 1.9, 1.0, 1.5), ('+x', 'window', -3.8, 1.9, 1.0, 1.5),
+          ('+x', 'window', 2.6, 4.4) + small, ('+x', 'window', -2.6, 4.4) + small, ('+x', 'window', 0.0, 7.3, 0.8, 1.0),
+          ('-x', 'window', 0.0, 1.6, 1.4, 3.2), ('-x', 'window', 3.4, 4.4) + small, ('-x', 'window', -3.4, 4.4) + small]
+    p = house(40.0, 14.0, P, 6.5, 10.5, MONK_PLASTER, MONK_SLATE, base=1.3, cap=SLATE_CAP, overhang=0.5, verge=0.35,
+              openings=o, chimneys=[(8.0, -0.9, 0.9, 0.8, 11.4), (-6.0, 0.9, 0.9, 0.8, 11.4)])
+    for side in ('+y', '-y'):
+        for x in (-15.0, -10.0, -5.0, 5.0, 10.0, 15.0):
+            p += buttress(side, 7.0, along(side, x), 0.0, P + 3.2, w=0.9, d=0.7, sheet=FIELDSTONE)
+    p += hood('+y', 7.0, 0.0, P + 2.4 + 0.3, 2.0, out=0.9, tiles=MONK_SLATE)
+    p += hood('+x', 20.0, 0.0, P + 1.1 + 2.4 + 0.3, 2.0, out=0.9, tiles=MONK_SLATE)
+    # The cross on the east gable's apex: a shaft and its arms of dressed stone.
+    top = P + 10.5 + 0.1
+    p.append(blk((-20.45, -0.12, top - 0.4), (-20.15, 0.12, top + 1.1), STONE))
+    p.append(blk((-20.45, -0.45, top + 0.45), (-20.15, 0.45, top + 0.72), STONE))
+    return p
+
+
+def monastery_barn():
+    """The monastery's barn (W10 5.9): 36 by 12 m, one tall storey of dark boards with battens on
+    a plinth of field stone, eaves 7 m and ridge 11 m, a thick thatch; two threshing floors,
+    each with a pair of great doors on +Y (the court's side: placed half round from its box,
+    so +Y is east) and a smaller pair opposite (a cart drives through), a door near each end
+    of +Y, a hay door high in each gable, slits for air in the boards. The origin is the box's
+    middle, the floor 1.3 m over it; stored at a third."""
+    P, L, W = 1.3, 36.0, 12.0
+    p = house(L, W, P, 7.0, 11.0, (BOARDS, dict(tint=(0.86, 0.8, 0.76))), THATCH, slab=0.45, overhang=0.65, verge=0.4,
+              cap=THATCH_CAP, base=0.8)
+    p += boarded(L, W, P + 0.8, P + 7.0, battens=1.2)
+    for x in (-9.0, 9.0):
+        p += double_door('+y', W / 2, along('+y', x), P, 4.4, 5.2)
+        p += double_door('-y', W / 2, along('-y', x), P, 3.6, 4.4)
+    for x in (-16.0, 16.0):
+        p += door('+y', W / 2, along('+y', x), P, 1.1, 2.2)
+    for side in ('+x', '-x'):
+        p += door(side, L / 2, 0.0, P + 7.3, 1.6, 1.6, step=None)
+    # Slits for air, each between two battens (which stand every 1.2 m from the corners).
+    for side in ('+y', '-y'):
+        for x in (-13.8, -4.2, 0.6, 4.2, 13.8):
+            s = along(side, x)
+            p.append(wquad(side, W / 2, s - 0.1, s + 0.1, P + 3.0, P + 4.8, WHITE, d=0.045, tint=GAP))
+    return p
+
+
+def quarry_shelter():
+    """The Old Quarry's shelter (W10 5.6): 6 by 4 m, a hut of dark boards with battens on a low
+    course of field stone, eaves 2.6 m and ridge 3.8 m, thatch; its door on +Y (to the pit), a
+    small barred opening beside it and one in each gable. The origin is the box's middle, the
+    floor 0.5 m over it; at its own size."""
+    bars = dict(bars=True, sill=None)
+    o = [('+y', 'door', along('+y', 1.3), 0.0, 1.0, 1.9, dict(step=None)),
+         ('+y', 'window', along('+y', -1.2), 1.0, 0.7, 0.5, bars),
+         ('+x', 'window', 0.0, 1.0, 0.6, 0.5, bars), ('-x', 'window', 0.0, 1.0, 0.6, 0.5, bars)]
+    p = house(6.0, 4.0, 0.5, 2.6, 3.8, (BOARDS, dict(tint=(0.8, 0.74, 0.7))), THATCH, slab=0.3, overhang=0.45, verge=0.3,
+              cap=(0.35, 0.2, STRAW_BAND, dict(tint=(0.34, 0.3, 0.24))), base=0.4, openings=o)
+    p += boarded(6.0, 4.0, 0.5 + 0.4, 0.5 + 2.6)
+    return p
+
+
+def footbridge():
+    """The footbridge by the east gate (W10 5.7): over the land's deck (16.1 by 2.7 m, its top
+    walked) and its two rails (1.0 m high) a bridge of timber: planks across the deck exactly
+    at the deck's top, its edges and underside, a beam under each side, posts every 2 m with
+    a handrail and a middle rail, two trestles in the stream (two legs, a cap and two braces
+    each) and a sill of field stone under each end in the banks. The origin is the deck's
+    middle 3 m under its top; +X along the deck; stored at half."""
+    Z, L, hw, rail = 3.0, 8.05, 1.345, 1.234
+    old = dict(tint=(0.72, 0.68, 0.64))
+    p = []
+    n = 27
+    for i in range(n):
+        x0, x1 = -L + 2 * L * i / n, -L + 2 * L * (i + 1) / n
+        tone = (1.0, 0.88, 0.96, 0.84, 1.02, 0.92)[i % 6]
+        p.append(faces([[(x0, -hw, Z), (x1, -hw, Z), (x1, hw, Z), (x0, hw, Z)]], WOOD, away=(0, 0, 0),
+                       tint=(0.82 * tone, 0.74 * tone, 0.66 * tone)))
+    p.append(faces([[(-L, s * hw, Z - 0.4), (L, s * hw, Z - 0.4), (L, s * hw, Z), (-L, s * hw, Z)] for s in (1, -1)] +
+                   [[(e * L, -hw, Z - 0.4), (e * L, hw, Z - 0.4), (e * L, hw, Z), (e * L, -hw, Z)] for e in (1, -1)],
+                   WOOD_DARK, away=(0, 0, Z - 0.2)))
+    p.append(faces([[(-L, -hw, Z - 0.4), (L, -hw, Z - 0.4), (L, hw, Z - 0.4), (-L, hw, Z - 0.4)]], WOOD_DARK,
+                   away=(0, 0, Z + 5), tint=(0.62, 0.58, 0.54)))
+    for s in (1, -1):
+        p.append(blk((-L, s * 1.0 - 0.13, Z - 0.75), (L, s * 1.0 + 0.13, Z - 0.4), WOOD_DARK, **old))
+        for k in range(9):
+            x = -8.0 + 2.0 * k
+            p.append(blk((x - 0.07, s * rail - 0.07, Z), (x + 0.07, s * rail + 0.07, Z + 1.05), WOOD_DARK, skip=('-z',)))
+        p.append(blk((-L, s * rail - 0.07, Z + 0.93), (L, s * rail + 0.07, Z + 1.05), WOOD))
+        p.append(blk((-L, s * rail - 0.04, Z + 0.45), (L, s * rail + 0.04, Z + 0.53), WOOD_DARK, skip=('-x', '+x')))
+    for x in (-4.5, 4.5):
+        for y in (-1.05, 1.05):
+            p.append(blk((x - 0.12, y - 0.12, 0.0), (x + 0.12, y + 0.12, Z - 1.0), WOOD_DARK, skip=('-z',), **old))
+        p.append(blk((x - 0.15, -1.35, Z - 1.0), (x + 0.15, 1.35, Z - 0.75), WOOD_DARK, **old))
+        for e in (1, -1):
+            p.append(gbeam((x, e * 1.05, 0.4), (x, -e * 1.05, Z - 1.1), 0.14, WOOD_DARK, d=0.1, **old))
+    for e in (1, -1):
+        x0, x1 = sorted((e * (L - 0.8), e * (L + 0.1)))
+        p.append(blk((x0, -1.55, Z - 1.4), (x1, 1.55, Z - 0.75), FIELDSTONE, skip=('-z',)))
+    return p
+
+
+def bell_tower():
+    """The monastery's bell tower east of the church (W10 5.9): a shaft 8 by 8 m of pale dressed
+    stone to 30 m over its floor, on a plinth, with string courses, slits and a door to the
+    church (-X); a belfry to 36 m of corner piers (2 m) and a middle pier (1 m) on each face,
+    so two openings a face, under a cornice; the beam across it at 33 m that the land's bell
+    hangs from; a spire of slate to 42 m. The origin is the shaft's middle, the floor 1 m over
+    it; stored at a sixth (43 m high: a model reaches at most 256 units from its origin)."""
+    P, h, top = 1.0, 4.0, 31.0
+    stone = (DRESSED, dict(tint=(1.06, 1.04, 1.0), hsv=(0.5, 0.7, 1.12)))
+    p = tower(h, top, P, ('+y', '-y', '+x', '-x'),
+              slits=[(s, 0.0, z, 1.4) for s in ('+y', '-y', '+x') for z in (9.0, 17.0)] + [('-x', 0.0, 17.0, 1.4)],
+              door_side='-x', stone=stone)
+    for z in (P + 14.0, P + 23.0):
+        p += string_course(2 * h, 2 * h, z)
+    # The belfry's floor (the shaft's top), its piers and the cornice over them.
+    p.append(faces([[(-h, -h, top), (h, -h, top), (h, h, top), (-h, h, top)]], STONE, away=(0, 0, top - 5)))
+    # A corner pier 2 m square at each corner, a middle pier 1 m wide and 2 m deep on each face
+    # (as the land's boxes), so that no two blocks share a face.
+    for ex in (-1, 1):
+        for ey in (-1, 1):
+            x0, x1 = sorted((ex * (h - 2.0), ex * h))
+            y0, y1 = sorted((ey * (h - 2.0), ey * h))
+            p.append(blk((x0, y0, top), (x1, y1, top + 6.0), stone[0], skip=('-z', '+z'), **stone[1]))
+    for side in ('+y', '-y', '+x', '-x'):
+        a, b = wpt(side, h, -0.5, -2.0, top), wpt(side, h, 0.5, 0.0, top + 6.0)
+        p.append(blk(tuple(map(min, a, b)), tuple(map(max, a, b)), stone[0], skip=('-z', '+z'), **stone[1]))
+        e = 0.25 if side in ('+y', '-y') else 0.0
+        p.append(wblk(side, h, -h - e, h + e, 0.0, 0.25, top + 5.6, top + 6.0, STONE))
+    p.append(faces([[(-h, -h, top + 5.99), (-h, h, top + 5.99), (h, h, top + 5.99), (h, -h, top + 5.99)]], STONE,
+                   away=(0, 0, top + 10)))
+    p.append(blk((-2.0, -0.2, top + 3.0), (2.0, 0.2, top + 3.4), WOOD_DARK))
+    p += pyramid(h, top + 6.0, top + 12.0, MONK_SLATE)
+    return p
+
+
 def valley_houses(model):
     """The valley's buildings (docs/CONTENT.md 14.6f), in the brief's order. Each is a hero
     (3,000 triangles, a 512 atlas: a building is seen from 5 m and from 200 m) but the byre;
@@ -2001,6 +2228,18 @@ def valley_houses(model):
     # The heart's arch over the street; the porter's lodge by the monastery's gate.
     model('street_arch', street_arch(), **house_kw)
     model('porter_lodge', porter_lodge(), origin=(0.0, 0.0, 0.0), fill='near')
+    # The monastery's two halls, 40 m long: stored at a third (a model reaches at most 256
+    # units from its origin), placed at 3 (G4).
+    third = dict(house_kw, scale=1.0 / 3.0)
+    model('guest_hall', guest_hall(), **third)
+    model('infirmary', infirmary(), **third)
+    # The monastery's barn (36 m: at a third), the quarry's shelter (at its own size) and
+    # the footbridge (16 m: at half).
+    model('monastery_barn', monastery_barn(), **third)
+    model('quarry_shelter', quarry_shelter(), origin=(0.0, 0.0, 0.0), fill='near')
+    model('footbridge', footbridge(), **house_kw)
+    # The bell tower, 43 m from its foot to its spire's point: at a sixth.
+    model('bell_tower', bell_tower(), **dict(house_kw, scale=1.0 / 6.0))
 
 
 def sources_of(m):
