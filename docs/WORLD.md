@@ -3605,6 +3605,18 @@ sun's colour and strength, dome, least light, fog), W8's ambience `wind`, `gm_mu
 `gm_danger` "danger-8 D2 A2 C2" (the orchestrator's decision of 2026-12-26), then the one sun's
 other keys.
 
+**A zone's music is its table's** (2026-12-26, the composer's package MU3; MUSIC.md 11 and
+17). A zone of the six names its piece and the round of its fights in `[air.<zone>]` of
+`assets/land/six/params.toml` (`gm_music`, `gm_danger`), as the pair's zones do in theirs and
+the valley in its `[zone]`; one whose table has no such line has "none" and "danger-8 D2 A2
+C2" as before, to the byte (the four builds were their pins with the generator changed and no
+line written; a test holds a zone without the lines to the air it had). Lake Country names
+`lake` and `danger-6 F2 C2 D2`; Quarry Hills, in the pair's table, `quarry` and `danger-8 A2
+E2 G2`. Only the land's own file moves, no tile and no piece: the pins are the pair
+0x3aacf5ef6d3aba13, the first build 0x9a2626bebbec9ee3, `lake` 0x8b772f3cb3555f73, `country`
+0xe1b9acc63f46d8c9. Rejected: the two words as constants of the generator (a zone's piece
+is the composer's to name, and a table is where the valley's and the City's stand).
+
 **The Narrows open.** In a build that holds Lake Country the valley's Narrows gateway stands
 open (`[passes] states`): its shut block gives way to two leaves standing back square to the
 wall, as the West Pass's stand by their piers, and the dressing's four leaves stand open along

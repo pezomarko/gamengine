@@ -143,7 +143,7 @@ impl WebMusic {
         }
     }
 
-    /// The bank and the nine streams, under the build's stamp (review RA4's S6): from the
+    /// The bank and the set's streams, under the build's stamp (review RA4's S6): from the
     /// browser's cache alone (`cache_only`: nothing goes to the network), or from the site.
     fn fetch(&self, cache_only: bool) {
         let (cell, assets) = (self.fetched.clone(), self.assets.clone());
