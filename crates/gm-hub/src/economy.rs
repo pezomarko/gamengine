@@ -10,7 +10,7 @@ use std::time::Duration;
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_content::{item_words, words};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, PLACE_NAMES};
+use gm_hub_proto::protocol::{Essence, Journey, PLACE_NAMES};
 use gm_words::{W, num, say, w};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
@@ -685,6 +685,70 @@ pub(crate) async fn components_of(tx: &mut Tx<'_>, item: i64) -> Result<Vec<Comp
             })
         })
         .collect()
+}
+
+/// One more of the stack `template` for the holder `inv` (locked by the caller), out of
+/// the source: onto the row it carries, or a row of its own where it carries none and has
+/// a slot. At the cap, or without that slot, nothing is made: a kill's bandage is a
+/// refill of one, not a thing to be owed (ECONOMY.md 12.2). Whether one was made.
+async fn one_more(
+    tx: &mut Tx<'_>,
+    econ: &Economy,
+    inv: i64,
+    template: &str,
+    source: i64,
+    reference: i64,
+) -> Result<bool, EconError> {
+    let Some(&(cap, _)) = econ.stacks.get(template) else {
+        return Ok(false);
+    };
+    let there = sqlx::query(
+        "select id, quantity from items where holder_id = $1 and template = $2 order by id",
+    )
+    .bind(inv)
+    .bind(template)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(internal)?;
+    let id = match there {
+        Some(r) => {
+            let id: i64 = r.try_get("id").map_err(internal)?;
+            let have: i32 = r.try_get("quantity").map_err(internal)?;
+            if have.max(0) as u32 >= cap {
+                return Ok(false);
+            }
+            // Before the row's lock: trades before items (`recount_offers`).
+            recount_offers(tx, &[inv], template).await?;
+            sqlx::query("update items set quantity = quantity + 1 where id = $1")
+                .bind(id)
+                .execute(&mut **tx)
+                .await
+                .map_err(internal)?;
+            id
+        }
+        None => {
+            if !has_room(tx, inv, 1).await? {
+                return Ok(false);
+            }
+            create_item_n(tx, inv, template, &[], 1).await?
+        }
+    };
+    sqlx::query(
+        "insert into item_moves (item_id, from_holder, to_holder, reason, ref) values ($1, $2, $3, 'drop', $4)",
+    )
+    .bind(id)
+    .bind(source)
+    .bind(inv)
+    .bind(reference)
+    .execute(&mut **tx)
+    .await
+    .map_err(internal)?;
+    // A bandage a kill gives is one fewer owed at the dungeon's door (START.md 5: the
+    // door gives back what was used, and the Hall's refill counts against it too).
+    if template == crate::ladder::KIT {
+        crate::ladder::bandages_back(tx, inv, 1).await?;
+    }
+    Ok(true)
 }
 
 async fn create_component(tx: &mut Tx<'_>, holder: i64, material: &str) -> Result<i64, EconError> {
@@ -1554,14 +1618,16 @@ impl Economy {
     }
 
     /// The smith moves the Essence into the weapon in hand, which must take its form, for
-    /// `fee` (what the player was shown), burned (SKILLS.md 4).
+    /// `fee` (what the player was shown), burned (SKILLS.md 4). `asks` is the content's
+    /// fee (`ContentPack::essence_fee`, a row of journey.toml): what was shown must be it.
     pub async fn infuse(
         &self,
         character: i64,
         fee: i64,
+        asks: i64,
         form_of: impl Fn(&str) -> Option<String>,
     ) -> Result<(), EconError> {
-        if fee != ESSENCE_FEE {
+        if fee != asks {
             return Err(EconError::Invalid(w(W::SaidPriceChangedText).into()));
         }
         let mut tx = self.begin().await?;
@@ -1813,6 +1879,15 @@ impl Economy {
         lock_holders(&mut tx, &holders).await?;
         let mut ids = Vec::with_capacity(components.len());
         for ((_, material), holder) in components.iter().zip(&targets) {
+            // What a kill gives everybody it pays (a bandage, ECONOMY.md 12.2) is a
+            // stack: one more onto the one carried, and nothing where that is full or
+            // its owner has gone. It never lies on the ground.
+            if self.stacks.contains_key(material) {
+                if let Some(h) = holder {
+                    one_more(&mut tx, self, *h, material, source, reference).await?;
+                }
+                continue;
+            }
             let target = match holder {
                 Some(h) if has_room(&mut tx, *h, 1).await? => *h,
                 _ => ground_holder(&mut tx, zone).await?,
@@ -2014,6 +2089,7 @@ impl Economy {
                 .await
                 .map_err(internal)?;
         }
+        crate::ladder::bandage_used(&mut tx, inv, &template, quantity).await?;
         tx.commit().await.map_err(internal)
     }
 
@@ -3198,8 +3274,9 @@ impl Economy {
         .map_err(internal)?
         .ok_or(EconError::NotFound)?;
         let rows = sqlx::query(
+            // The cheapest first (ECONOMY.md 7): what a newcomer can afford is in front.
             "select l.id, l.price, l.item_id, i.template, i.quantity from listings l \
-             join items i on i.id = l.item_id where l.stall_id = $1 order by l.id",
+             join items i on i.id = l.item_id where l.stall_id = $1 order by l.price, l.id",
         )
         .bind(stall)
         .fetch_all(&mut *tx)

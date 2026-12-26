@@ -28,16 +28,19 @@ expect #game.zone says "Dungeon"
 step the entry, with the squad
 sleep 2
 shot 51-dungeon-entry
+# (Who they are was said at the first coming in, by a card that waits for its answer: part 49,
+# which a character has to have walked before this one.)
 # The lent squad is three rows under the own plate, in words.
 expect #hud.squad.1 says "at your side"
 expect #hud.squad.3
-# Round the tank, which stands before its commander and is not walked through.
-hold D 0.5
-hold W 1.6
-sleep 0.5
+# (One arrives on any of nine spots: on to the wall, and along it to both sides, W held, until
+# the archway lets him in.)
+press W 7
+sleep 1.6
+hold D 0.6
+hold A 1.4
+hold D 1.4
 shot 52-dungeon-gate
-hold A 0.6
-hold W 1.6
-sleep 2
+sleep 2.5
 shot 53-dungeon-fight
 quit

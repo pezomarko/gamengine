@@ -35,7 +35,15 @@ pub(crate) enum Piece {
 
 /// `text` cut at its key caps, each filled from the action map for this style and
 /// platform. A token nobody knows stays in the words, for the lint to find.
+/// Under fingers it is words alone (`words::caps`).
 pub(crate) fn pieces(text: &str, style: keys::Style, platform: Platform) -> Vec<Piece> {
+    if platform == Platform::Touch {
+        let said = crate::words::caps(text, style, platform);
+        return vec![Piece::Words(said)]
+            .into_iter()
+            .filter(|_| !text.is_empty())
+            .collect();
+    }
     let mut out = Vec::new();
     let mut words = String::new();
     let mut rest = text;
@@ -99,15 +107,23 @@ impl Notices {
         let card = self.card_up().filter(|_| !f.typing);
         // A window covers the lanes, and a card stands alone: what is not drawn waits.
         let open = !f.covered && card.is_none();
+        let answers = self.answer.is_some();
         self.tick(dt, |lane| {
-            lane == Lane::Card || (open && !(f.idle && lane == Lane::Teaching))
+            lane == Lane::Card || (open && !((f.idle || answers) && lane == Lane::Teaching))
         });
+        if open && let Some((_, left)) = &mut self.answer {
+            *left -= dt;
+        }
+        self.answer = self.answer.take().filter(|(_, left)| *left > 0.0);
         if open {
             if !f.typing {
                 corner(ui, at, f);
             }
             self.draw_toasts(ui, at);
-            self.draw_teaching(ui, at, f);
+            match self.answered() {
+                Some(text) => answer(ui, at, text),
+                None => self.draw_teaching(ui, at, f),
+            }
             if !f.typing {
                 self.draw_prompts(ui, at, f);
             }
@@ -162,6 +178,12 @@ impl Notices {
     }
 }
 
+/// What an offline walk is and the way back from it (CLIENT.md 2), where a lesson stands in
+/// the game. It stays: there is nothing else here to be told.
+pub(crate) fn walk<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
+    lesson(ui, at, &pieces(w(W::UiOfflineWalk), f.keys, f.platform));
+}
+
 /// How far the top of a line of `style` lies under the top of a row `h` high for its
 /// letters to stand in the row's middle.
 pub(crate) fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {
@@ -181,7 +203,7 @@ pub(crate) fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {
 
 /// How wide the cap of a key is drawn (`Ui::keycap`).
 pub(crate) fn cap_width<C: Canvas>(ui: &Ui<'_, C>, cap: &str) -> f32 {
-    (ui.measure(Style::Small, cap) + 8.0 * ui.scale).max(CAP_DOTS * ui.scale)
+    ui.cap_width(cap)
 }
 
 /// The width of a run of words and caps in `style`, `gap` between its pieces.
@@ -215,7 +237,7 @@ fn run<C: Canvas>(
                 let y = top + drop_in(ui, style, h);
                 ui.text(style, ink, x, y, words)
             }
-            Piece::Cap(cap) => ui.keycap(x, top + ((h - CAP_DOTS * s) * 0.5).round(), cap),
+            Piece::Cap(cap) => ui.keycap_in_game(x, top + ((h - CAP_DOTS * s) * 0.5).round(), cap),
         } + gap;
     }
     x - gap
@@ -240,7 +262,11 @@ fn saw<C: Canvas>(ui: &mut Ui<'_, C>, id: Id, text: &str, rect: Rect, style: Sty
     });
 }
 
-/// The prompt at a thing: its key as a key, its name, what the key does there.
+/// How much of a refused prompt's key is drawn (STORYBOARDS: at 45%, the reason whole).
+const REFUSED: f32 = 0.45;
+
+/// The prompt at a thing: its key as a key, its name, what the key does there; dim, with the
+/// reason under it, where the key would be refused.
 fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'_>) {
     let s = ui.scale;
     let (gap, pad, h) = (6.0 * s, 9.0 * s, 24.0 * s);
@@ -255,19 +281,37 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
     for (_, text) in &words {
         wide += ui.measure(Style::Text, text) + gap;
     }
+    let refused = p.why_not.as_deref();
+    let under = refused.map_or(0.0, |_| ui.line_of(Style::Small) + 4.0 * s);
+    let why = refused.map_or(0.0, |why| ui.measure(Style::Small, why) + 2.0 * pad);
     let (cx, top) = at.prompt;
-    let r = held(cx, top, wide - gap, h, at.prompt_room.0, at.prompt_room.1);
+    let room = at.prompt_room;
+    let r = held(cx, top, (wide - gap).max(why), h + under, room.0, room.1);
     ui.plate(r);
     let mut x = r.x + pad;
     if let Some(cap) = cap {
-        x += ui.keycap(x, r.y + ((h - CAP_DOTS * s) * 0.5).round(), cap) + gap;
+        let y = r.y + ((h - CAP_DOTS * s) * 0.5).round();
+        x += gap
+            + match refused {
+                Some(_) => ui.keycap_refused(x, y, cap, REFUSED),
+                None => ui.keycap_in_game(x, y, cap),
+            };
     }
     let y = r.y + drop_in(ui, Style::Text, h);
     // With no name the sentence is the prompt's own words, in the plain ink.
     let alone = words.len() == 1;
     for (ink, text) in &words {
-        let ink = if alone { Ink::Bone } else { *ink };
+        let ink = match (refused, alone) {
+            (Some(_), _) => Ink::Off,
+            (None, true) => Ink::Bone,
+            (None, false) => *ink,
+        };
         x += ui.text(Style::Text, ink, x, y, text) + gap;
+    }
+    if let Some(why) = refused {
+        ui.text(Style::Small, Ink::Bone, r.x + pad, r.y + h - 2.0 * s, why);
+        let line = Rect::new(r.x, r.y + h - 2.0 * s, r.w, under);
+        saw(ui, id!("notice.prompt.why"), why, line, Style::Small);
     }
     let said = [p.name.as_str(), p.does.as_str()]
         .into_iter()
@@ -277,20 +321,39 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
     saw(ui, id!("notice.prompt"), &said, r, Style::Text);
 }
 
-/// A lesson: a strip of paper over the hotbar, the sentence with its keys as keys.
-fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
-    let s = ui.scale;
-    let (gap, pad, h) = (7.0 * s, 11.0 * s, 26.0 * s);
-    let w = run_width(ui, Style::Text, sentence, gap) + 2.0 * pad;
+/// The strip over the bar, for `w` pixels of words: the lesson's place.
+fn strip(at: &HudLayout, s: f32, w: f32) -> Rect {
     let room = at.teach;
-    let r = held(
+    let h = STRIP.1 * s;
+    held(
         room.x + room.w * 0.5,
         room.y + room.h - h,
-        w,
+        w + 2.0 * STRIP.0 * s,
         h,
         10.0 * s,
         at.size.0 - 10.0 * s,
-    );
+    )
+}
+
+/// What the strip keeps clear at its ends, and its height, in dots.
+const STRIP: (f32, f32) = (11.0, 26.0);
+
+/// Why a press did nothing: a plate in the lesson's place (dark, as the HUD's own word is;
+/// paper teaches).
+fn answer<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, text: &str) {
+    let s = ui.scale;
+    let r = strip(at, s, ui.measure(Style::Text, text));
+    ui.plate(r);
+    let y = r.y + drop_in(ui, Style::Text, r.h);
+    ui.text(Style::Text, Ink::Bone, r.x + STRIP.0 * s, y, text);
+    saw(ui, id!("notice.answer"), text, r, Style::Text);
+}
+
+/// A lesson: a strip of paper over the hotbar, the sentence with its keys as keys.
+fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
+    let s = ui.scale;
+    let (gap, pad, h) = (7.0 * s, STRIP.0 * s, STRIP.1 * s);
+    let r = strip(at, s, run_width(ui, Style::Text, sentence, gap));
     ui.paper(r);
     run(ui, Style::Text, Ink::Bone, sentence, r.x + pad, r.y, h, gap);
     let said: Vec<&str> = sentence
@@ -582,7 +645,7 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
         let cx = r.x + r.w - pad_x - p.cap_w * 0.5;
         let under = if note.is_empty() { 0.0 } else { 14.0 };
         let cy = top + ((body_h - (CAP_DOTS + under) * s) * 0.5).round();
-        ui.keycap((cx - cap_width(ui, cap) * 0.5).round(), cy, cap);
+        ui.keycap_in_game((cx - cap_width(ui, cap) * 0.5).round(), cy, cap);
         if !note.is_empty() {
             let nx = (cx - ui.measure(Style::Small, note) * 0.5).round();
             ui.text(Style::Small, Ink::Dim, nx, cy + (CAP_DOTS + 3.0) * s, note);

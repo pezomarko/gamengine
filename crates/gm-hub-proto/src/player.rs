@@ -22,7 +22,7 @@ use crate::protocol::{
 
 /// The version of the players' messages; any change to them, or to a type they carry, is
 /// a new one.
-pub const PLAYER_VERSION: u8 = 18;
+pub const PLAYER_VERSION: u8 = 20;
 
 /// What a stream that speaks the players' messages begins with: the empty frame, then
 /// the version in a frame of its own.
@@ -91,6 +91,12 @@ pub enum PlayerRequest {
     NameFree {
         session: SessionId,
         name: String,
+    },
+    /// Play this character here: whoever plays it now is sent away (`HubRequest::PlayHere`).
+    /// Answered `Ok`. v19.
+    PlayHere {
+        session: SessionId,
+        character: CharacterId,
     },
 }
 
@@ -473,6 +479,9 @@ impl From<PlayerRequest> for HubRequest {
                 op: op.into(),
             },
             PlayerRequest::NameFree { session, name } => HubRequest::NameFree { session, name },
+            PlayerRequest::PlayHere { session, character } => {
+                HubRequest::PlayHere { session, character }
+            }
         }
     }
 }

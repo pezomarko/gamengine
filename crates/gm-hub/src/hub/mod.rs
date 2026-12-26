@@ -135,6 +135,9 @@ struct ZoneEntry {
     conn: Link,
     /// Trials that open the zone; empty = open to all (COMPANIONS.md 11).
     requires: Vec<String>,
+    /// Until when nobody is sent there: a raid is over in it (START.md 5, "Doors"). The
+    /// zone's heartbeats say so and take it back.
+    closing: Option<Instant>,
 }
 
 /// The most trials a zone may name as its key.
@@ -907,6 +910,20 @@ impl Hub {
         Ok(())
     }
 
+    /// Whether a raid is over in `zone` and it takes nobody until it is new (START.md 5,
+    /// "Doors"). Asked for a handoff, and for a login of a character that was not there
+    /// last: one that lost its line in the raid goes back into it.
+    fn not_closing(&self, zone: &str) -> Result<(), HubError> {
+        let st = self.state.lock().unwrap();
+        let until = st.zones.get(zone).and_then(|z| z.closing);
+        match until.and_then(|at| at.checked_duration_since(Instant::now())) {
+            Some(left) => Err(HubError::Closing {
+                secs: left.as_secs_f32().ceil() as u32,
+            }),
+            None => Ok(()),
+        }
+    }
+
     /// The gate of a zone (COMPANIONS.md 11): a character that passed none of the trials the
     /// zone names is not let in, by `Enter` or by a handoff.
     async fn gate(&self, zone: &ZoneId, character: CharacterId) -> Result<(), HubError> {
@@ -1131,6 +1148,9 @@ async fn handle(
             character,
             zone,
         } => characters::enter(hub, conn, session, character, zone).await,
+        HubRequest::PlayHere { session, character } => {
+            characters::play_here(hub, session, character).await
+        }
         HubRequest::Logout { session } => accounts::logout(hub, session).await,
         HubRequest::NameFree { session, name } => characters::name_free(hub, session, name).await,
         HubRequest::Trials { session, character } => {
@@ -1180,7 +1200,8 @@ async fn handle(
         HubRequest::Heartbeat {
             players,
             tick_mean_us,
-        } => zones::heartbeat(hub, auth, players, tick_mean_us).await,
+            closing,
+        } => zones::heartbeat(hub, auth, players, tick_mean_us, closing).await,
         HubRequest::Claim { token } => zones::claim(hub, auth, token).await,
         HubRequest::Release { character } => zones::release(hub, auth, character).await,
         HubRequest::Save {
@@ -1970,9 +1991,11 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
             {
                 return Err(HubError::Invalid("coin drops are tiny".into()));
             }
-            // A zone speaks only for characters playing in it. One who left between the
-            // kill and this report forfeits: its coin is not made, its components lie on
-            // the ground where the boss died.
+            // A zone speaks for characters that play in it, are on their way out of it, or
+            // were in it last (`in_or_last_in`, as for a pass): a drop that a chest held
+            // (START.md 5, "Doors") is reported when it is opened, or as one it owes leaves,
+            // and the one who has just left is paid. Anybody else's share forfeits: its
+            // coin is not made, its components lie on the ground where the boss died.
             let mut here: Vec<(CharacterId, bool)> = Vec::new();
             for character in components
                 .iter()
@@ -1980,7 +2003,7 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
                 .chain(coin.iter().map(|(c, _)| *c))
             {
                 if !here.iter().any(|(c, _)| *c == character) {
-                    let playing = hub.db.zone_of(character).await?.as_ref() == Some(zone);
+                    let playing = hub.db.in_or_last_in(character, zone).await?;
                     here.push((character, playing));
                 }
             }
@@ -2030,7 +2053,8 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
             if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
                 return Err(HubError::Unauthorized);
             }
-            e.infuse(character, fee, |t| form_of(hub, t))
+            let asks = i64::from(hub.cfg.content.essence_fee);
+            e.infuse(character, fee, asks, |t| form_of(hub, t))
                 .await
                 .map_err(econ_err)?;
             e.gear(character, &hub.cfg.items)
@@ -2117,6 +2141,20 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
             }
             if let Err(why) = e.consume(character, item, quantity).await {
                 tracing::info!(character, item, quantity, %why, "consume refused");
+            }
+            e.gear(character, &hub.cfg.items)
+                .await
+                .map(|r| EconReply::Gear(reading(r)))
+                .map_err(econ_err)
+        }
+        ZoneEconOp::Risen { character } => {
+            if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
+                return Err(HubError::Unauthorized);
+            }
+            let bandages = u32::from(hub.cfg.content.start.kits);
+            let given = e.risen_at_the_door(character, bandages).await;
+            if let Err(why) = given {
+                tracing::warn!(character, %why, "the bandages of the dungeon's door");
             }
             e.gear(character, &hub.cfg.items)
                 .await

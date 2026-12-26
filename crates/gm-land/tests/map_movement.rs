@@ -31,7 +31,7 @@ const RATES: [f32; 2] = [1.0 / 64.0, 1.0 / 20.0];
 /// Each committed map: the FNV-1a 64 of its `.bsp`, and of every tick of its walks.
 const PINS: [(&str, u64, u64); 6] = [
     ("arena", 0x181e_1286_8971_3fdb, 0xaf2d_3921_c95d_cc5c),
-    ("dungeon", 0xf566_efdf_d316_fd41, 0x3e22_982e_34cb_826f),
+    ("dungeon", 0x7abf_a496_1481_d8f4, 0x3e22_982e_34cb_826f),
     // The walks among bodies were pinned again on 2026-12-25: gm-core's `sweep_bodies` now
     // lets a body go that starts a hair inside another (it was a start in a solid).
     ("test_room", 0xb74c_ed8d_a694_f0c8, 0xaacc_ba4b_e876_2c32),

@@ -10,6 +10,11 @@ builds name abilities by their place in it.
 `gm_core::sim::test_content` mirrors this pack in code for tests; `gm-content`'s tests fail
 when the two drift.
 
+`scenes.toml` (2026-12-26, SCENES.md 2) is the scenes: a `[[scene]]` a row, a short staged moment
+the zone plays (a chest opened, a door opened, the rite), with its marks in the frame of what it
+is about, its eye's stands and its timeline of beats. `gm-tools content check` proves the rows and
+what they name; `gm-tools scenes check --maps assets/maps/built` tries every mark against the maps.
+
 `journey.toml` (2026-12-23, CONTENT.md 3.4) is the start phase as data: what a new character
 starts with, the stages in the order they are walked (each completed by a trial of
 `trials.toml`, with what its pass opens and pays) and what the world offers after the rite.

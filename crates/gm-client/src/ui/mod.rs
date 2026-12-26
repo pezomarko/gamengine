@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use crate::font::{self, GLYPH_H};
 pub use crate::hud::FaceId;
+use crate::keys;
 
 mod id;
 pub use id::Id;
@@ -142,6 +143,15 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
+    /// What an editor's hands do in a field with Ctrl held: all of it picked (`Ctrl+A`); a
+    /// word taken off before the caret or after it; the caret a word on.
+    PickAll,
+    WordBack,
+    WordOn,
+    WordLeft,
+    WordRight,
+    /// `F1`, where a player looks for help: the menu's page that lists the keys.
+    Controls,
     /// The game's own two keys that open a screen (ITEMS.md 6): `I`, the inventory, and
     /// `E`, the stall the body stands at. They are keys only in the game: while a screen
     /// has the keyboard the same keys are letters.
@@ -184,6 +194,12 @@ impl Key {
             "End" => Key::End,
             "PageUp" => Key::PageUp,
             "PageDown" => Key::PageDown,
+            "Ctrl+A" => Key::PickAll,
+            "Ctrl+Backspace" => Key::WordBack,
+            "Ctrl+Delete" => Key::WordOn,
+            "Ctrl+Left" => Key::WordLeft,
+            "Ctrl+Right" => Key::WordRight,
+            "F1" => Key::Controls,
             "I" => Key::Inventory,
             "E" => Key::Use,
             "P" => Key::People,
@@ -196,6 +212,28 @@ impl Key {
             "F" => Key::Kit,
             _ => return None,
         })
+    }
+
+    /// The name this key has on a key cap (`keys::cap_of`): what a thing with that cap on it
+    /// is pressed by.
+    pub fn cap(self) -> &'static str {
+        match self {
+            Key::Enter => keys::ENTER,
+            Key::Escape => keys::ESCAPE,
+            Key::Controls => "F1",
+            Key::Inventory => "I",
+            Key::Use => "E",
+            Key::People => "P",
+            Key::Character => "K",
+            Key::Equipment => "O",
+            Key::Sheet => "C",
+            Key::Journey => "J",
+            #[cfg(not(target_arch = "wasm32"))]
+            Key::Gm => "G",
+            Key::Kit => "F",
+            // (No thing of a screen has these drawn on it: they move about in it.)
+            _ => "",
+        }
     }
 }
 
@@ -216,6 +254,10 @@ pub struct UiInput {
     pub keys: Vec<Key>,
     /// Characters typed, in order.
     pub text: String,
+    /// The same presses by the names the keys have on their caps ("J", "4", "F1"), as long
+    /// as no text field had the keyboard: what has that cap drawn on it is pressed
+    /// (`Ui::cap_pressed`). Enter and Escape are `keys`.
+    pub caps: Vec<String>,
     /// Seconds since the client started: the caret blinks by it.
     pub time: f32,
 }
@@ -233,6 +275,11 @@ pub struct UiState {
     pub duplicate_ids: Vec<String>,
     /// Caret positions of text fields, in characters.
     carets: HashMap<String, usize>,
+    /// The field all of whose text is picked (Ctrl+A, a double click): the next letter or
+    /// Backspace takes its place.
+    all_of: Option<String>,
+    /// The key caps the last frame drew, and who hears each.
+    pub caps: Vec<CapSeen>,
     /// First visible row of lists.
     scrolls: HashMap<String, usize>,
     /// The widget the button went down on: a click is a press and a release on the same.
@@ -248,6 +295,9 @@ pub struct UiState {
     selections: HashMap<String, usize>,
     /// Everything the last frame showed.
     pub seen: Vec<Seen>,
+    /// The windows of the last frame: what of the HUD would stick out under one's edge
+    /// steps back (`HudView::windows`).
+    pub windows: Vec<Rect>,
     /// Texts the last frame had no room to draw whole (a label cut, a paragraph with
     /// lines left over), titles and list cells apart: a test asks that there are none.
     pub clipped: Vec<String>,
@@ -411,8 +461,11 @@ pub struct Ui<'a, C: Canvas> {
     pub canvas: &'a mut C,
     state: &'a mut UiState,
     input: &'a UiInput,
-    /// Which of `input.keys` a widget has used.
+    /// Which of `input.keys` a widget has used, and of `input.caps`.
     used: Vec<bool>,
+    caps_used: Vec<bool>,
+    /// The key caps drawn this frame.
+    caps: Vec<CapSeen>,
     text_used: bool,
     pub scale: f32,
     /// The face the screen's words are in (the text face when the bundle's atlas has it,
@@ -450,6 +503,10 @@ pub struct Ui<'a, C: Canvas> {
     tip: Option<(Rect, Side, TipLines)>,
     /// What is drawn is cut to this and the pointer counts only inside it (`Ui::clipped`).
     clip: Option<Rect>,
+    /// The windows the frame drew, and whether a card or the menu dimmed what is behind it
+    /// (`Ui::free_of_windows`).
+    windows: Vec<Rect>,
+    dimmed: bool,
     /// A touch device (WEB.md 3.5): `Style::Small` is drawn in the text face there, a
     /// finger's distance being a shorter one than a desk's. The app says so after `begin`.
     pub touch: bool,
@@ -484,6 +541,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             state.typing = None;
             state.pressed_on = None;
             state.carets.clear();
+            state.all_of = None;
             state.scrolls.clear();
             state.selections.clear();
             state.last_row = None;
@@ -517,6 +575,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         Ui {
             canvas,
             used: vec![false; input.keys.len()],
+            caps_used: vec![false; input.caps.len()],
+            caps: Vec::new(),
             state,
             input,
             text_used: false,
@@ -541,6 +601,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
             faces: Vec::new(),
             tip: None,
             clip: None,
+            windows: Vec::new(),
+            dimmed: false,
             touch: false,
         }
     }
@@ -648,6 +710,33 @@ impl<'a, C: Canvas> Ui<'a, C> {
         }
     }
 
+    /// The key drawn as `cap` was pressed, and nobody has taken the press yet. Enter is a
+    /// focused button's own first: Tab went to it, and its line says that Enter is its.
+    fn cap_pressed(&mut self, id: &Id, cap: &str) -> bool {
+        if cap == keys::ENTER {
+            let own = self.state.focus.as_deref() == Some(id.as_str());
+            let free = self.state.focus.is_none() || self.state.typing.is_some();
+            return (own || free) && self.key(Key::Enter);
+        }
+        if cap == keys::ESCAPE {
+            return self.key(Key::Escape);
+        }
+        let caps = &self.input.caps;
+        match (0..caps.len()).find(|&i| !self.caps_used[i] && caps[i] == cap) {
+            Some(i) => {
+                self.caps_used[i] = true;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Whether a screen can hear the key of this cap now: a letter goes to the text field
+    /// that has the keyboard, and then no thing has it drawn on it.
+    fn hears(&self, cap: &str) -> bool {
+        self.state.typing.is_none() || cap.chars().count() > 1
+    }
+
     fn outline(&mut self, r: Rect, color: [f32; 4]) {
         let t = self.scale;
         self.canvas.rect(r.x, r.y, r.w, t, color);
@@ -732,6 +821,30 @@ impl<'a, C: Canvas> Ui<'a, C> {
         draw(self);
         self.clip = was;
         self.canvas.clip(was);
+    }
+
+    /// What the windows drawn so far leave of `room`: all of it; what is under their foot,
+    /// or else left of them; `None` where neither is `least` wide and high, and where the
+    /// frame is dimmed. (A layer draws all its plates and then all its ink: words under a
+    /// window would be read through its plate.)
+    pub fn free_of_windows(&self, room: Rect, least: (f32, f32)) -> Option<Rect> {
+        if self.dimmed {
+            return None;
+        }
+        let gap = 4.0 * self.scale;
+        let mut left = room;
+        for window in &self.windows {
+            if window.meet(left).is_none() {
+                continue;
+            }
+            let top = (window.y + window.h + gap).max(left.y);
+            let under = Rect::new(left.x, top, left.w, left.y + left.h - top);
+            let beside = Rect::new(left.x, left.y, window.x - gap - left.x, left.h);
+            left = [under, beside]
+                .into_iter()
+                .find(|r| r.w >= least.0 && r.h >= least.1)?;
+        }
+        Some(left)
     }
 
     /// Make room for a window of `need_w` by `need_h` dots: the frame's scale steps down
@@ -839,6 +952,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// End the frame: Tab moves the focus through what was drawn, and what was drawn is
     /// kept for scripts and tests.
     pub fn end(mut self) {
+        self.state.windows = std::mem::take(&mut self.windows);
         // The drag: live once the press has moved four dots; drawn over everything.
         let mut shown_drag: Option<Drag> = None;
         if let Some(d) = &mut self.state.drag {
@@ -973,6 +1087,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             .collect();
         twice.dedup();
         self.state.duplicate_ids = twice;
+        self.state.caps = std::mem::take(&mut self.caps);
         self.state.order = std::mem::take(&mut self.order);
         self.state.seen = std::mem::take(&mut self.seen);
         self.state.clipped = std::mem::take(&mut self.clipped);

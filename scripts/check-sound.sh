@@ -18,6 +18,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 BROWSER=0; SOFTWARE=0
 for a in "$@"; do
   case "$a" in
@@ -115,7 +117,7 @@ fi
 native_hash="$(f "$walk" patches)"
 
 # 2b. The fight: the arena with fifteen bots, the client by script.
-port=$((20000 + RANDOM % 20000))
+draw_ports port
 target/release/gm-server --map assets/maps/built/arena.bsp --listen 127.0.0.1:$port --cert-out "$tmp/cert.der" \
   --report-secs 5 > "$tmp/zone.log" 2>&1 &
 pids+=("$!")
@@ -172,14 +174,14 @@ command -v node >/dev/null || { echo "check-sound: --browser needs node"; exit 1
   || { tail -30 target/web-build.log; echo "FAIL: the web build"; exit 1; }
 echo "note: WebGPU wasm $(( $(stat -c %s target/web/gm-client-webgpu_bg.wasm) - $(budget sound webgpu_wasm_bytes_before) )) bytes over the Phase 12 baseline (the sound itself added 32,223; the wasm's own cap is [web])"
 echo "note: WebGPU wasm $(stat -c %s target/web/gm-client-webgpu_bg.wasm) bytes of $(budget web max_webgpu_wasm_bytes); WebGL2 $(stat -c %s target/web/gm-client-webgl_bg.wasm)"
-http=$((20000 + RANDOM % 20000))
+draw_ports http
 mkdir -p "$tmp/web"; rm -f "$tmp/web"/*
 ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "$tmp/web/config.json"
 echo '{"hub": null, "hub_cert_sha256": null, "dev": true}' > "$tmp/web/config.json"
 (cd "$tmp/web" && exec python3 -m http.server "$http" --bind 127.0.0.1 >/dev/null 2>&1) &
 pids+=("$!")
 run() { # build name, query flag
-  local build="$1" extra="$2" port=$((20000 + RANDOM % 20000)) server bots
+  local build="$1" extra="$2" port server bots; draw_ports port 2
   target/release/gm-server --map assets/maps/built/arena.bsp --listen 127.0.0.1:$port --cert-out "$tmp/cert-$build.der" \
     --web-listen 127.0.0.1:$((port + 1)) --web-info-out "$tmp/web-$build.json" --report-secs 5 > "$tmp/zone-$build.log" 2>&1 &
   server=$!

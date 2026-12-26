@@ -40,7 +40,10 @@ shot 73-travel-arena-open
 click #travel.go
 wait screen game
 expect #game.zone says "Arena"
-sleep 2
+expect #hud.tracker says "Arena"
+wait #notice.banner
+expect "No rounds and no prize."
+wait frames 2
 shot 74-arena-arrival
 
 step into the hall

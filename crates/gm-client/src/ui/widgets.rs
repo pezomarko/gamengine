@@ -4,6 +4,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// A plate with an edge and a title; returns the room inside it.
     pub fn panel(&mut self, r: Rect, title: &str) -> Rect {
         let s = self.scale;
+        self.windows.push(r);
         self.ground = Ground::Wood;
         self.canvas.layer(LAYER_PLATES);
         if !self.canvas.frame(r.x, r.y, r.w, r.h, "window", s, [1.0; 4]) {
