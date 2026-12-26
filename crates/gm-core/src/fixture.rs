@@ -29,6 +29,8 @@ pub const DOOR_THICK: f32 = 16.0;
 
 /// How far over or under the fixture's own floor the feet of whoever presses `E` may be.
 pub const REACH_UP: f32 = 40.0;
+/// How far a planned way keeps from what is solid of a fixture ([`Fixtures::solids_ways`]).
+pub const WAY_CLEAR: f32 = 12.0;
 
 /// What a kind of fixture is. The rules of `E` go by it, and so do its states, which are
 /// numbers on the wire in this order.
@@ -490,6 +492,21 @@ impl Fixtures {
             .iter()
             .flat_map(|s| s.always.iter().copied())
             .collect()
+    }
+
+    /// What the minds' ways are flooded over: [`Fixtures::solids_open`], each box
+    /// [`WAY_CLEAR`] wider on every side along the ground. A way that brushes a chest or
+    /// the post of a wide door is no way: a body a hand's breadth off that line stands
+    /// against the corner, and whatever steers it there pushes it into it (a bot stood so
+    /// at the Warden's door for four minutes, 2026-12-26).
+    pub fn solids_ways(&self) -> Vec<Aabb> {
+        let wider = Vec3::new(WAY_CLEAR, WAY_CLEAR, 0.0);
+        let open = self.solids_open().into_iter();
+        open.map(|b| Aabb {
+            mins: b.mins - wider,
+            maxs: b.maxs + wider,
+        })
+        .collect()
     }
 
     /// The map's world with what is solid now.
