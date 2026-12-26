@@ -427,7 +427,7 @@ impl Reel<'_> {
             }
         };
         // Until every model a stand-in wears is on the GPU, the frame is drawn again.
-        let waited = std::time::Instant::now();
+        let waited = web_time::Instant::now();
         let mut step = step;
         loop {
             let eye = (camera, yaw, pitch, zoom);
