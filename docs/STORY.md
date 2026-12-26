@@ -49,6 +49,11 @@ croatians, he was the enemy in this story", "because he introduced hungary to cr
 And "the last king is Petar Svačić", on the throne from 1093 to 1097. The chapters were
 rewritten to it the same day, and say under Rejected what they said before.
 
+A sixth came on 2026-12-26: "God, family and homeland should be three strands in the knot".
+The Knot of section 4 is plaited of those three now (`docs/story/COSMOLOGY.md` 4). The
+chapters and the content that named its strands were brought in step the same day, and
+COSMOLOGY.md 8 says what the strands were before.
+
 ## 2. The story in one page
 
 **Before all of it** (Josip, 2026-12-24; `docs/story/FLOOD.md`). Ten thousand years ago God
@@ -73,10 +78,10 @@ In 1089 he called the people to a war beyond the sea. Their first covenant, swor
 Peter after the baptism, was never to carry war into a foreign land. One oath stood against
 the other, and the people killed him at the assembly, at the Five Churches. They say so
 without shame. Dying, he cursed them: they would never again have a lord of their own
-tongue. That was his last treason, and the king's part of the oath broke with him. His men
-could not show their faces again, and since that day the dead of the land do not rest, the
-old enemies come back to what was theirs, and every power that ever wanted the land has a
-claim on it.
+tongue. That was his last treason, and the homeland's part of the oath broke with him. His
+men could not show their faces again, and since that day the dead of the land do not rest,
+the old enemies come back to what was theirs, and every power that ever wanted the land has
+a claim on it.
 
 The game begins in the reign of Petar Svačić, king since 1093 and the last king of the
 people's blood, who holds Pomer and little else. (Some books write his name Snačić, and
@@ -153,13 +158,14 @@ men.)
   it: he turns yellow as gold, and his own weapon cuts him. That is why an oath is sworn on
   a weapon, and why the Rite wakes something in one.
 - **The Knot.** The oath of the whole people is a knot of three strands that never ends: the
-  pleter cut into every stone of the kingdom. Each sworn person is a strand of it. To be
-  bound is to be woven in.
+  pleter cut into every stone of the kingdom. The three strands are God, family and
+  homeland (Josip, 2026-12-26). Each sworn person is a thread in all three. To be bound is
+  to be woven in.
 - **The Stones.** Seven stones stand where the Seven swore. The first is under Pomer.
-- **The Curse.** The traitor's dying word cut the Knot. Since then Nav is shut to the
-  people of this land: their dead walk, and the living who fall get up again. The game's
-  rule that nobody stays dead is the curse at work, and so is every enemy that stands
-  again.
+- **The Curse.** The traitor's dying word cut one strand of the Knot, the homeland's. Since
+  then Nav is shut to the people of this land: their dead walk, and the living who fall get
+  up again. The game's rule that nobody stays dead is the curse at work, and so is every
+  enemy that stands again.
 - **The Tongue.** The curse names a foreign tongue. The people's own tongue, and the letters
   made for it, are therefore worth fighting for: a word written in them holds.
 - **The six elements** each have a power behind them, older than the kingdom: fire of the
@@ -288,7 +294,7 @@ The fourteenth host is dead and is ground to walk on: the Buried, the Giants of 
 | The foundation | this file | v0, 2026-12-24 |
 | The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24, before the fifth instruction. Its facts stand. Where its game-use notes read Zvonimir as the legend does, or name the king otherwise, section 2 wins. |
 | The Making, the Giants and the Mudflood | `docs/story/FLOOD.md` | v0, 2026-12-24 |
-| The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24; rewritten the same day to the fifth instruction (section 1) |
+| The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24; rewritten the same day to the fifth instruction (section 1); the Knot's strands set to the sixth on 2026-12-26 |
 | Creatures, bosses, people, quests, the quest graph, the first build sheet | `docs/story/content/` (start at `INDEX.md`) | v0, 2026-12-25 |
 
 ## 11. Open with Josip
