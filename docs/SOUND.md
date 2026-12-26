@@ -754,7 +754,7 @@ turns every patch into an `AudioBuffer` once (the patches are then let go; a buf
 at its patch's rate, and one of 5,512.5 Hz at 11,025 Hz and played at half speed, since a
 browser makes no buffer under 8,000 Hz: 2.2), and makes a
 **pool of 32 chains** once, each a `GainNode` into a `StereoPannerNode` into the master
-`GainNode`, which feeds an `AnalyserNode` and the destination. A cue is an
+`GainNode`, which feeds the soft clip (below), an `AnalyserNode` and the destination. A cue is an
 `AudioBufferSourceNode` (the one node the API will not let a page reuse) with its
 `playbackRate` for the pitch, connected into a free chain whose gain and pan are set for
 it, and started. A chain is free when its latest source has **ended** (the source's own
@@ -787,6 +787,22 @@ nothing of the mixer of 4 is compiled into the browser build. The music (since 2
 MUSIC.md 15) has nodes of its own into the same master: a gain a bus (a piece's layer, the
 sting), and a source, a gain and a panner a voice (`music_web.rs`), apart from the 32 chains.
 
+- **Both builds sound the same and both hold the ceiling** (2026-12-26, review RV3's F2).
+  A cue's pair of ears is one gain and one pan as an air voice's is (`mixer::gain_pan`:
+  `hypot(left, right)` and `(4 / pi) atan2(right, left) - 1`), which the browser's panner
+  turns back into exactly the two gains the native mixer plays. Until then the gain was
+  the louder ear's and the pan `(right - left) / (right + left)`, the equal-power law said
+  twice: a cue at the listener or straight ahead was 3.01 dB quieter in a browser, one
+  half right 0.69 dB. And the master is followed by the mixer's soft clip (4): a
+  `GainNode` of 1/8 into a `WaveShaperNode` whose curve is `soft` at 8,193 points over
+  sums of -8 to 8 (`mixer::soft_curve`; the node reads -1 to 1, not oversampled, a
+  straight line between points: within 0.00001 of the mixer's clip; a sum past 8 is held
+  at 8's point, 0.857). Until then a browser cut a sum at full scale and stayed under it
+  only by the 3 dB its ears took off. A test holds each against the mixer's own
+  arithmetic; a browser's run is the gate's `--browser`. Rejected: a `DynamicsCompressorNode`
+  (another curve than the mixer's, and it looks ahead); the clip in a worklet (the
+  mixer's code in the page: 5's "nothing of the mixer of 4 is compiled into the browser
+  build" was chosen for size).
 - **Autoplay.** A browser lets a page make sound only after a gesture of the person's.
   The first `pointerdown` or `keydown` on the page is remembered (the click that takes
   the pointer, WEB.md 3.4, usually) and the graph is made at the next frame; a context

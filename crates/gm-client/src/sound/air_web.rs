@@ -3,8 +3,6 @@
 //! moved over the native voice's 0.1 s line by the same ramps as everything here. What the
 //! frame tells it is the native mixer's (`air.rs`).
 
-use std::f32::consts::PI;
-
 use web_sys::{
     AudioBuffer, AudioBufferSourceNode, AudioContext, AudioScheduledSourceNode, GainNode,
     StereoPannerNode,
@@ -13,6 +11,7 @@ use web_sys::{
 use gm_model::sound::air::{RAMP_SECS, SLOTS};
 
 use super::air::{HAIR, Told, moved};
+use super::mixer::gain_pan;
 use super::synth::Cue;
 use super::web::{buffer_rate, move_param, on_ended};
 
@@ -60,17 +59,6 @@ impl Nodes {
 pub struct Voices {
     told: [Option<Told>; SLOTS],
     nodes: [Option<Nodes>; SLOTS],
-}
-
-/// A pair of ears as one gain and one pan (AIR.md 9.8): exact for one voice.
-fn gain_pan(left: f32, right: f32) -> (f32, f32) {
-    let gain = left.hypot(right);
-    let pan = if gain > 0.0 {
-        (4.0 / PI) * right.atan2(left) - 1.0
-    } else {
-        0.0
-    };
-    (gain, pan.clamp(-1.0, 1.0))
 }
 
 impl Voices {

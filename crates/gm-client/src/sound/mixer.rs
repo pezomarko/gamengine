@@ -438,6 +438,41 @@ fn soft(x: f32) -> f32 {
     y.copysign(x)
 }
 
+/// A pair of ears as a browser's one gain and one pan (SOUND.md 5; AIR.md 9.8). Its panner
+/// spreads a source of one channel by equal power, `(g cos x, g sin x)` with `x = (pan + 1)
+/// pi / 4`, so `g = hypot(left, right)` and `pan = (4 / pi) atan2(right, left) - 1` give
+/// back the two gains the native mixer plays, exactly. (Until 2026-12-26 a cue's gain was
+/// its louder ear's and its pan `(right - left) / (right + left)`, the law said twice: a
+/// cue in the middle was 3.01 dB quieter in a browser than natively. Review RV3's F2.)
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn gain_pan(left: f32, right: f32) -> (f32, f32) {
+    let gain = left.hypot(right);
+    let pan = if gain > 0.0 {
+        (4.0 / std::f32::consts::PI) * right.atan2(left) - 1.0
+    } else {
+        0.0
+    };
+    (gain, pan.clamp(-1.0, 1.0))
+}
+
+/// The soft clip as a browser's `WaveShaperNode` takes it (SOUND.md 5): the node reads its
+/// input over -1 to 1, so the sum is brought into that by `1 / SOFT_SPAN` (a gain before
+/// it) and the curve's points are `soft` of the sums they stand for, `SOFT_POINTS` of them
+/// from `-SOFT_SPAN` to `SOFT_SPAN`. A sum past the span (32 voices at full gain could
+/// reach it; no fight does) is held at the span's point, under `CLIP` like the rest.
+#[cfg(any(target_arch = "wasm32", test))]
+pub const SOFT_SPAN: f32 = 8.0;
+#[cfg(any(target_arch = "wasm32", test))]
+pub const SOFT_POINTS: usize = 8193;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn soft_curve() -> Vec<f32> {
+    let last = (SOFT_POINTS - 1) as f32;
+    (0..SOFT_POINTS)
+        .map(|i| soft(SOFT_SPAN * (2.0 * i as f32 / last - 1.0)))
+        .collect()
+}
+
 /// Write interleaved stereo `f32` samples as a 16-bit WAV.
 pub fn wav_bytes(rate: u32, samples: &[f32]) -> Vec<u8> {
     let data_len = (samples.len() * 2) as u32;
@@ -723,6 +758,71 @@ mod tests {
         assert_eq!(m.playing(), 0);
         m.render(&q, &mut out);
         assert_eq!(rms(&out), 0.0);
+    }
+
+    /// SOUND.md 5 against 3.1 and 4: a browser hears a cue's ears as the mixer plays them.
+    /// `web.rs` is not compiled natively; its arithmetic is `gain_pan`, which is, and here
+    /// the browser's panner (the Web Audio API's equal-power law for a source of one
+    /// channel) is said beside it. With the louder ear for a gain and the ears' difference
+    /// over their sum for a pan, a cue at the listener (the own hurt, the own blows, every
+    /// screen's sound) and one straight ahead were 3.01 dB quieter in a browser, one half
+    /// right 0.69 dB (review RV3's F2).
+    #[test]
+    fn a_browser_hears_a_cue_s_ears_as_the_mixer_plays_them() {
+        let panned = |gain: f32, pan: f32| {
+            let x = (pan + 1.0) / 2.0 * std::f32::consts::FRAC_PI_2;
+            (gain * x.cos(), gain * x.sin())
+        };
+        for (name, (l, r)) in [
+            ("at the listener", (1.0_f32, 1.0_f32)),
+            ("ahead, 256 units", (0.353_553, 0.353_553)),
+            ("hard right", (0.0, 0.5)),
+            ("hard left", (0.5, 0.0)),
+            ("half right", (0.191_342, 0.461_940)),
+            ("out of hearing", (0.0, 0.0)),
+        ] {
+            let (gain, pan) = gain_pan(l, r);
+            let (bl, br) = panned(gain, pan);
+            assert!(
+                (bl - l).abs() < 1e-6 && (br - r).abs() < 1e-6,
+                "{name}: the mixer plays ({l}, {r}), a browser ({bl}, {br})"
+            );
+        }
+    }
+
+    /// SOUND.md 7's ceiling in a browser: its sum goes through the mixer's soft clip, as a
+    /// `WaveShaperNode` reads the curve (its input over -1 to 1, a straight line between two
+    /// points, an input past an end held at the end's point). Without it a browser cut a
+    /// sum at full scale, and stayed under it only by the 3 dB its ears took off (review
+    /// RV3's F2). Up to the span the browser's sample is the mixer's; past it, held under
+    /// the clip's ceiling.
+    #[test]
+    fn a_browser_s_sum_goes_through_the_mixer_s_soft_clip() {
+        let curve = soft_curve();
+        let shaped = |sum: f32| {
+            let x = (sum / SOFT_SPAN).clamp(-1.0, 1.0);
+            let at = (x + 1.0) / 2.0 * (curve.len() - 1) as f32;
+            let i = (at.floor() as usize).min(curve.len() - 2);
+            let part = at - i as f32;
+            curve[i] * (1.0 - part) + curve[i + 1] * part
+        };
+        assert_eq!(curve.len(), SOFT_POINTS);
+        assert_eq!((shaped(0.0), shaped(0.5), shaped(-0.5)), (0.0, 0.5, -0.5));
+        let mut worst = 0.0_f32;
+        for k in -2_000..=2_000 {
+            let sum = k as f32 / 100.0;
+            let (browser, native) = (shaped(sum), soft(sum));
+            assert!(browser.abs() < CLIP, "{sum}: {browser}");
+            if sum.abs() <= SOFT_SPAN {
+                worst = worst.max((browser - native).abs());
+            } else {
+                assert!(
+                    (browser - native).abs() < 0.004,
+                    "{sum}: {browser} {native}"
+                );
+            }
+        }
+        assert!(worst < 1e-5, "a browser's clip is {worst} off the mixer's");
     }
 
     /// SOUND.md 4: a zone left takes the air and the voices out over `STOP_SECS`, not at
