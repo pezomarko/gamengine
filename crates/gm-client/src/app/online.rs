@@ -1395,10 +1395,12 @@ impl App {
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
         let ahead = gm_core::sim::view_dir(self.sim.yaw, 0.0);
-        let chosen = self
-            .rpg
-            .target
-            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg);
+        let chosen = match c.sheet.kit.mode {
+            gm_core::vocab::Mode::Rpg => self.rpg.target,
+            // (The action style's lock, MODES.md 16.)
+            gm_core::vocab::Mode::Action => self.view.lock.on,
+            gm_core::vocab::Mode::Fps => None,
+        };
         let front = chosen.or_else(|| {
             seen.others
                 .iter()
@@ -2703,6 +2705,7 @@ impl App {
         o.backlog.clear();
         self.rpg.halt();
         self.rpg.clear_target();
+        self.view.lock = Default::default();
         match NetClient::connect(to, self.opts.name.clone(), None, self.opts.team, token) {
             Ok(net) => {
                 let old = std::mem::replace(&mut o.net, net);
@@ -3256,10 +3259,12 @@ impl App {
         // (the Classic style), else the body the own hand hit or that hit the own body
         // in the last seconds; never the nearest hurt creature, nor one of the own side
         // that a blow met by accident.
-        let chosen = self
-            .rpg
-            .target
-            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg);
+        let chosen = match c.sheet.kit.mode {
+            gm_core::vocab::Mode::Rpg => self.rpg.target,
+            // (The action style's lock, MODES.md 16.)
+            gm_core::vocab::Mode::Action => self.view.lock.on,
+            gm_core::vocab::Mode::Fps => None,
+        };
         self.scene.target_view = chosen.or(o.hud.fought_now()).and_then(|id| {
             let e = others.iter().find(|e| e.id == id && e.alive())?;
             let (aspects, team) = match e.spawn {
@@ -4174,6 +4179,21 @@ impl App {
                     });
                 }
             }
+        } else if let Some(t) = self.view.lock.on
+            && let Some(e) = seen.others.iter().find(|e| e.id == t)
+        {
+            // The ring under whom the action style is locked on (MODES.md 16), as under
+            // the Classic style's target.
+            let feet = e.pos + Vec3::Z * Hull::Player.mins().z;
+            let team = match e.spawn {
+                SpawnInfo::Player { team, .. } => team,
+                _ => 0,
+            };
+            let side = self.online.as_ref().map(|o| side_of(o, t, team));
+            let [r, g, b] = side.unwrap_or_default().glow();
+            self.scene
+                .fx
+                .wall(feet, 20.0, 4.0, [r, g, b, 0.7], [r, g, b, 0.0]);
         }
         self.scene.effects.end();
         self.scene.pops = self.scene.effects.numbers();
@@ -4368,6 +4388,9 @@ impl App {
         };
         let build = &c.sheet.build;
         let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, self.sim.yaw);
+        // Locked on (MODES.md 16), a Classic body looks at whom the view is held on, and
+        // goes round it sideways as the action style's does.
+        let free = free && !self.view.lock.holds;
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish

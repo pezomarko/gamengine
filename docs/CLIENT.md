@@ -1551,6 +1551,7 @@ client itself:
 | `jolt` | the camera's jolt for heavy blows given and taken (4.6, FEEL.md 3.6): `true` to begin with, `false` turns it off |
 | `keep_striking` | the Classic style: one click on an enemy has the character go on striking it (4.6, MODES.md 5.7): `false` to begin with |
 | `keyboard_only` | the keyboard alone, for who has no mouse: the arrows turn the view and `1` and `2` are the mouse's buttons (4.6, MODES.md 13.1): `false` to begin with |
+| `target_lock` | the lock: `Tab` holds the view, and the body with it, on the enemy in front, and `Tab` lets it go; the box is on the Controls page (MODES.md 16): `false` to begin with |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 | `taught` | the lessons each character has had here (4.10), the hands' by control style: `Ana: look.action move.action weak; Brann: look.classic` |
 

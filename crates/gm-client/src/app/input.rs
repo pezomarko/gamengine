@@ -792,6 +792,12 @@ impl App {
 
     /// Tab in the RPG mode (MODES.md 5.2): the nearest enemy in sight not yet cycled.
     pub(super) fn rpg_cycle(&mut self) {
+        // With the lock switched on (MODES.md 16), Tab lets the picked one go; the next
+        // Tab picks the next.
+        if self.settings.target_lock && self.rpg.target.is_some() {
+            self.rpg.clear_target();
+            return;
+        }
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return;
         };
@@ -1086,6 +1092,10 @@ impl App {
         );
         if scope && self.gun_scope() > 1 {
             self.input.scoped = !self.input.scoped;
+        }
+        // The lock's key (MODES.md 16).
+        if keys::does(keys::Input::Key(code), keys::Action::Lock, style, platform) {
+            self.lock_toggle();
         }
         for key in screen_keys(code, style, platform) {
             self.ui_key(key);

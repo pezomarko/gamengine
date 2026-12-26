@@ -165,6 +165,8 @@ pub(crate) const NEW: &[(&str, &str, In, &str)] = &[
     ("ARF", "NB", K(KeyJ), "OpenJourney"),
     ("ARF", "T", T("button journey"), "OpenJourney"),
     ("ARF", "NB", K(F1), "Controls"),
+    // The lock (MODES.md 16), 2026-12-26: Tab did nothing in the action style.
+    ("A", "NB", K(Tab), "Lock"),
 ];
 
 /// How many (style, platform, input, action) pairs the rows of `PAIRS` are.
@@ -271,6 +273,7 @@ fn by_reading(style: char, input: In, action: &str) -> bool {
         "StallClose",
         "Travel",
         "Viewport",
+        "Lock",
     ];
     named.contains(&action)
         || action.starts_with("Preset")

@@ -533,6 +533,48 @@ fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
     }
 }
 
+/// MODES.md 16: the lock's box stands on the controls page of the third person's two styles
+/// where there is a Tab, off, in its words, the page whole at every size; First Person and
+/// fingers have none; a click turns it on, another off.
+#[test]
+fn the_lock_has_a_box_on_the_controls_of_the_third_person() {
+    const ID: &str = "keys.lock";
+    let platforms = [Platform::Native, Platform::Browser, Platform::Touch];
+    for size in SIZES {
+        for style in keys::Style::ALL {
+            for platform in platforms {
+                let mut b = Bench::new();
+                b.size = size;
+                b.menu.page = Page::Keys;
+                b.offers = Offers {
+                    style,
+                    platform,
+                    ..ALL
+                };
+                b.idle(None);
+                let at = format!("{style:?} {platform:?} at {size:?}");
+                b.tidy(&at);
+                let locks = style != keys::Style::Fps && platform != Platform::Touch;
+                assert_eq!(b.has(ID), locks, "{at}");
+                if !locks {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(
+                    !row.picked && row.text.contains(w(W::UiControlsLockBox)),
+                    "{at}"
+                );
+                assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");
+                assert!(b.set.target_lock, "{at}");
+                assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");
+                assert!(!b.set.target_lock, "{at}");
+                // The action style's Tab is on the page; the Classic style's was.
+                assert!(b.st.seen.iter().any(|s| s.text == "Tab"), "{at}");
+            }
+        }
+    }
+}
+
 /// MODES.md 13.1: with the keyboard alone the controls page names no mouse, says the arrows
 /// turn the view, and is whole at every size.
 #[test]

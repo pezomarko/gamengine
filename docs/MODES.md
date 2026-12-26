@@ -1245,6 +1245,7 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `weapon3` |  |  |  |  |  |  | 3 | 3 | bar |
 | `reload` | R | R |  |  |  |  | R | R |  |
 | `next_target` |  |  |  | Tab | Tab |  |  |  |  |
+| `lock` | Tab | Tab |  |  |  |  |  |  |  |
 | `use` | E | E | use | E | E | use | E | E | use |
 | `character` | C | C |  | C | C |  | C | C |  |
 | `gear` | O | O |  | O | O |  | O | O |  |
@@ -1633,3 +1634,49 @@ drop, so that the dot is right at every distance, or let go as much higher (PLAN
 that what flies drops: the marks say by how much, and the choice is the owner's); a shot with no
 thickness at all (built first: the arena's First Person shooters lost a third of their kills,
 15.6); slimmer hulls for everybody (they are the balance's).
+
+## 16. The lock (2026-12-26)
+
+Josip: "When targeting, make sure it is possible to lock target, by clicking tab and if
+there is an enemy in front of player. Clicking tab again removes the lock. When player is
+locked, it will always face toward the target, similar in dark souls lock. Lock does not
+work in fps mode. Add this as optional setting in the menu, controls".
+
+**The switch.** A box at the foot of the Controls page, "Tab locks on an enemy: the view
+stays on it" (`Settings::target_lock`, `target_lock` in the settings file). The third
+person's two styles show it where there is a Tab; First Person and fingers have none.
+**It is off to begin with** (the director's: a scripted run plays with the settings a new
+file has, and the journey's scripts press `Tab` in the Classic style; switched on for
+everybody it would have turned their camera).
+
+**The action style.** `Tab` (`keys::Action::Lock`, a new row of the table) locks on the
+enemy in front: of the enemies within 30 m, within 45 degrees of the middle of the view
+and in sight, the one nearest the middle; of two as near it, the nearer
+(`lock::in_front`). With nobody there "No enemy in front to lock on." stands over the bar.
+`Tab` again lets go. While it holds, the view comes round to the enemy each frame (a time
+constant of 0.08 s), turn and tilt, aimed from the third person's eye so that the middle
+of the frame, the sight, is on it; the mouse and the arrows of 13.1 do not turn the view.
+The body looks where the view does in this style, so it faces the enemy and goes round it
+sideways. A ring lies under the enemy, as under a Classic target, and the plate top middle
+is its plate. It is let go when it dies or leaves, when the own body dies, when it is
+further than 40 m, when it was out of sight for 5 s (the Classic target's own five
+seconds), and with the zone.
+
+**The Classic style.** Its target is the lock: `Tab` picks as it did (the nearest enemy in
+sight not yet gone through), and with the switch on a `Tab` on a picked one lets it go, so
+the next `Tab` picks the next. While an enemy is picked the camera comes round behind the
+body toward it (the turn only: how far down it looks stays the player's), and the body is
+drawn looking at it and side-stepping round it where it ran facing its way
+(`facing::own_look`'s `free`). A picked body of the own side is not locked on.
+
+**First Person** has no lock.
+
+Where it is: `app/lock.rs` (the rule, the turn, the two tests of them), `look_frame`,
+`game_key_press`, `rpg_cycle`, `menu/controls.rs` (the box and its test,
+`the_lock_has_a_box_on_the_controls_of_the_third_person`). **Not checked at a window with
+an enemy in it**: that takes a zone's stack, which this change did not start; the rule and
+the turn are tested by themselves, the rest was read.
+
+Open: a way to go to the next enemy without letting go (Dark Souls has the right stick);
+whether the lock should be on to begin with; a lesson that tells of it; others see a
+locked Classic body turn as before (its travel), since the wire says nothing of a lock.

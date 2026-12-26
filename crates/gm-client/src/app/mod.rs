@@ -117,6 +117,7 @@ mod journey_view;
 #[cfg(test)]
 pub(crate) mod keys_pin;
 mod lessons;
+mod lock;
 mod looks;
 mod moments;
 mod online;
@@ -214,6 +215,8 @@ struct View {
     /// Another control style was taken: the look's pitch goes to that style's own, unless
     /// the player turns it himself.
     tilt_to: Option<f32>,
+    /// The action style's lock (MODES.md 16): the enemy the view is held on.
+    lock: lock::Lock,
     /// The other bodies that stand before the own one, and how much of each is drawn.
     thinned: HashMap<u32, f32>,
     /// The zoom of a scope or a closer look (1 without): the field of view is divided by it

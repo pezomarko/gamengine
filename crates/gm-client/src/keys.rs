@@ -76,6 +76,8 @@ pub enum Action {
     Reload,
     /// The next enemy in sight (MODES.md 5.2).
     NextTarget,
+    /// The action style's lock on the enemy in front, and off it again (MODES.md 16).
+    Lock,
     /// The thing in reach: a stall, the smith, the forge, a shrine.
     Use,
     /// "My character" (leads/ui.md Q4): who I am and my build.
@@ -273,6 +275,7 @@ pub const TABLE: &[Bind] = &[
     key(Action::QuickSkill, A, B, KeyCode::ControlRight),
     key(Action::Reload, A | F, KB, KeyCode::KeyR),
     key(Action::NextTarget, R, KB, KeyCode::Tab),
+    key(Action::Lock, A, KB, KeyCode::Tab),
     key(Action::Item(1), ALL, KB, KeyCode::KeyF),
     key(Action::Item(2), ALL, KB, KeyCode::Digit8),
     key(Action::Item(3), ALL, KB, KeyCode::Digit9),
@@ -653,6 +656,7 @@ pub const ACTIONS: &[(Action, &str)] = &[
     (Action::Weapon(3), "weapon3"),
     (Action::Reload, "reload"),
     (Action::NextTarget, "next_target"),
+    (Action::Lock, "lock"),
     (Action::Use, "use"),
     (Action::OpenCharacter, "character"),
     (Action::OpenGear, "gear"),
@@ -803,6 +807,12 @@ pub const PAGE: &[Row] = &[
         R,
         &[Action::NextTarget],
         "the next enemy in sight",
+    ),
+    row(
+        Group::Fight,
+        A,
+        &[Action::Lock],
+        "lock on the enemy in front, where switched on",
     ),
     row(
         Group::Fight,
