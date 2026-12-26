@@ -3452,7 +3452,7 @@ behind a wall of its own (a wall to throw away with the next zone); every zone l
 country's borders are open by design: W8 10).
 
 **Measured** (release, 2026-12-26, load about 10): the build `lake` 8.0 s, 1,491 files,
-6,974,184 bytes, the pin 0xaa2137a50b120961 (0x1f5f33674d203c9a with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
+6,974,184 bytes, the pin 0xaa2137a50b120961 (0xa197f38616c927cb with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
 triangles reached in the zones, 2,854,957 closed under deep water, 253 places where a body walks,
 1,840 sides of 678 solids, no shot out of the land or across a closed line. Lake Country stands
 24 solids of the table (the Ferry House, its mast, yard, flag, jetties, posts and boats; the East

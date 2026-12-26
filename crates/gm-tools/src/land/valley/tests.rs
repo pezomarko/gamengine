@@ -1021,7 +1021,7 @@ fn the_buildings_stand_over_their_boxes() {
             continue;
         }
         let k = k.unwrap_or_else(|| panic!("line {}: no {}", r.line, r.model));
-        assert_eq!(b.source.within_m[k], super::dressing::BUILDING_REACH_M);
+        assert_eq!(b.source.within_m[k], r.reach_m);
         placed += 1;
     }
     assert!(placed >= 18, "{placed}");
@@ -1035,7 +1035,10 @@ fn the_buildings_stand_over_their_boxes() {
     let far: Vec<&super::super::things::Placed> =
         b.things.solids.iter().filter(|p| p.beyond_m > 0).collect();
     assert_eq!(far.len(), hidden.iter().filter(|h| **h).count());
-    for ((m, _), h) in table0.iter().zip(&hidden) {
+    // A building's row may name its reach (the bell tower's 1,200 m): each hidden box is drawn
+    // only beyond its own building's.
+    let reaches = super::dressing::hidden_reaches(&have, &table0).unwrap();
+    for (i, ((m, _), h)) in table0.iter().zip(&hidden).enumerate() {
         if !h {
             continue;
         }
@@ -1047,7 +1050,7 @@ fn the_buildings_stand_over_their_boxes() {
                     && p.solid.corners == m.solid.corners
             })
             .unwrap_or_else(|| panic!("{:?} is not drawn only far", m.names));
-        assert_eq!(p.beyond_m, super::dressing::BUILDING_REACH_M);
+        assert_eq!(p.beyond_m, reaches[i]);
         assert_ne!(
             b.source.palette[usize::from(p.look.walls)].key,
             super::super::things::UNSEEN,
