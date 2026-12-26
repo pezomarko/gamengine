@@ -48,6 +48,9 @@ pub struct Settings {
     /// The lock (MODES.md 16): Tab holds the view, and the body with it, on the enemy in
     /// front, and Tab lets it go. Off, unless turned on.
     pub target_lock: bool,
+    /// The count (CLIENT.md 4.7): the damage dealt and the healing done by the own hand, in
+    /// the fight and in the stay, on the HUD and said as each ends. Off, unless turned on.
+    pub meter: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -128,6 +131,7 @@ impl Default for Settings {
             keep_striking: false,
             keyboard_only: false,
             target_lock: false,
+            meter: false,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -224,6 +228,7 @@ impl Settings {
                 "keep_striking" => s.keep_striking = flag()?,
                 "keyboard_only" => s.keyboard_only = flag()?,
                 "target_lock" => s.target_lock = flag()?,
+                "meter" => s.meter = flag()?,
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -246,7 +251,7 @@ impl Settings {
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
              music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\ntarget_lock = {}\n\
-             ignored = {}\ntaught = {}\n",
+             meter = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -264,6 +269,7 @@ impl Settings {
             self.keep_striking,
             self.keyboard_only,
             self.target_lock,
+            self.meter,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -415,6 +421,7 @@ mod tests {
             keep_striking: true,
             keyboard_only: true,
             target_lock: true,
+            meter: true,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -480,6 +487,19 @@ mod tests {
         assert!(!Settings::parse("jolt = true\n").unwrap().keyboard_only);
         let on = Settings {
             keyboard_only: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// The count is for who asked for it (CLIENT.md 4.7): off in a new file and in a file of
+    /// before the switch; what was switched on stays on.
+    #[test]
+    fn the_count_is_only_for_who_switched_it_on() {
+        assert!(!Settings::default().meter);
+        assert!(!Settings::parse("jolt = true\n").unwrap().meter);
+        let on = Settings {
+            meter: true,
             ..Settings::default()
         };
         assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);

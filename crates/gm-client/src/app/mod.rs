@@ -127,6 +127,7 @@ mod screens;
 mod sheet_view;
 mod shrine;
 mod start;
+mod tally;
 mod view;
 mod window;
 
@@ -332,6 +333,8 @@ struct Screens {
     chat: Chat,
     /// What the game says while it is played (CLIENT.md 4.7): the five lanes.
     notices: crate::notice::Notices,
+    /// What the own hand dealt and healed, in the fight and in the stay (CLIENT.md 4.7).
+    tally: tally::Tally,
     /// The cards that have or wait for the card lane (CLIENT.md 4.8), and what is kept of
     /// the zone for them.
     cards: crate::cards::Cards,

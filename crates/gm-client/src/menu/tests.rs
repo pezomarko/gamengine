@@ -519,6 +519,7 @@ fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
                 b.idle(None);
                 b.tidy(&format!("{style:?} at {size:?}, touch {touch}"));
                 assert_eq!(b.has(ID), !touch, "{style:?} at {size:?}, touch {touch}");
+                assert_eq!(b.has("settings.meter"), !touch, "{style:?} at {size:?}");
                 if touch {
                     continue;
                 }
@@ -528,6 +529,14 @@ fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
                 assert!(b.set.keyboard_only);
                 assert_eq!(b.click(ID, None), MenuAction::Changed);
                 assert!(!b.set.keyboard_only);
+                // The count's box (CLIENT.md 4.7) shares its row, and is as it is.
+                const COUNT: &str = "settings.meter";
+                let row = b.st.find_id(COUNT).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsMeter)));
+                assert_eq!(b.click(COUNT, None), MenuAction::Changed);
+                assert!(b.set.meter);
+                assert_eq!(b.click(COUNT, None), MenuAction::Changed);
+                assert!(!b.set.meter);
             }
         }
     }

@@ -1898,6 +1898,7 @@ impl App {
                 target,
                 amount,
             } => {
+                self.tally_healed(source, amount as u32);
                 if let Some(o) = self.online.as_mut()
                     && let Some(c) = o.client.as_ref()
                     && target != c.my_id
@@ -2570,6 +2571,7 @@ impl App {
         }
         self.blow_told(attacker, target, amount);
         self.hud_hit(attacker, target, amount);
+        self.tally_hit(attacker, target, amount);
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
         {
@@ -2711,6 +2713,9 @@ impl App {
         };
         o.net.hang_up();
         o.backlog.clear();
+        let left = o.zone_name.clone();
+        self.tally_leave(&left);
+        let o = self.online.as_mut().expect("it was there");
         self.rpg.halt();
         self.rpg.clear_target();
         self.view.lock = Default::default();
