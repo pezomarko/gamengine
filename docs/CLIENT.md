@@ -822,14 +822,15 @@ at the end, dim until the build is bound: the pack's `after` rows, in the table'
 
 **The picked one** (as it opens: the stage asked for, else the one the character stands at,
 else, with all done, what comes after): "Stage 3 of 7 · Now", "· Done" or "· Opens after the
-Gate."; its name, its task (`stage.<key>.do`), its face; what it gives, with the ability
+Gate.", in two lines where one would run under the face; its name, its task
+(`stage.<key>.do`), its face; what it gives, with the ability
 these hands would get and that ability's line; how it is won (`stage.<key>.win`: true of
 every body and naming no key; under it, where the trial asks for an own part, the sentence
 the tracker says of taking part); and where. **Where** is the map's word (`gm_goal`, never a
 coordinate): the stage's own mark in this map with how far, or "Here"; for a stage this raid
 can no longer give (START.md 5) the way out with how far ("Town · 72 m"), its task then being
 the tracker's ("The Hall fell without your part. ...") and its *To win it* when the dungeon is
-new; else the place of the
+new, without how it is earned; else the place of the
 world it is in and how far the way there is (the mark `to:<zone>`); else, in a map with
 neither, that Travel takes one there. The Rite is at an altar: the altar of the map one
 stands in counts, whatever place the pack names. With the Antechamber's fight won and its wash
