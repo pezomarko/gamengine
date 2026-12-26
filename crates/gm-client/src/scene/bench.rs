@@ -261,9 +261,10 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
     };
     let flames: Vec<Vec3> = set.bsp.flames().iter().map(|f| f.origin).collect();
     let doors = Doors::of(set.bsp, &ask.pack, &frame);
-    let is = doors.about.and_then(|i| doors.all.is(i));
+    let about = doors.about.and_then(|i| doors.all.placed().get(i));
+    let kind = about.and_then(|p| doors.kinds.get(p.kind));
     let point = |name: &str| {
-        let own = || Some(crate::fixtures::named(is?, name)?.to_array());
+        let own = || Some(crate::fixtures::point(kind?, name)?.to_array());
         point_of(&ask.points, name).or_else(own)
     };
     let mut reel = Reel {

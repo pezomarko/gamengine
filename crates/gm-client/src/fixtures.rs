@@ -64,21 +64,12 @@ pub fn stand(
     }
 }
 
-/// The places of a door and a chest that a light or a scene aims at, in the fixture's own
-/// frame: the `points` of their models (assets/fixtures/models.toml), hung and shut.
-pub fn named(is: FixtureIs, name: &str) -> Option<Vec3> {
-    match (is, name) {
-        (FixtureIs::Door, "keyhole") => Some(DOOR_KEYHOLE),
-        (FixtureIs::Chest, "keyhole") => Some(CHEST_KEYHOLE),
-        (FixtureIs::Chest, "inside") => Some(CHEST_INSIDE),
-        _ => None,
-    }
+/// A place of a kind that a light or a scene aims at (`keyhole`, `inside`), in the fixture's
+/// own frame.
+pub fn point(kind: &FixtureKind, name: &str) -> Option<Vec3> {
+    let named = kind.points.iter().find(|(n, _)| n == name);
+    named.map(|(_, at)| Vec3::from(*at))
 }
-
-/// The lock on the face of the +Y leaf the party stands before.
-const DOOR_KEYHOLE: Vec3 = Vec3::new(0.3, 9.0, 42.0);
-const CHEST_KEYHOLE: Vec3 = Vec3::new(12.6, 0.0, 12.1);
-const CHEST_INSIDE: Vec3 = Vec3::new(0.0, 0.0, 1.6);
 
 const GOLD: [f32; 3] = [1.0, 0.72, 0.26];
 const BLOOD: [f32; 3] = [0.86, 0.16, 0.12];
@@ -128,9 +119,17 @@ pub fn beckon(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Ve
 /// The lock of a door whose key the raid holds answers it: a light on its plate once a
 /// second, round and soft at its rim; to an eye right before it a shine the keyhole is seen
 /// through (First Person stands a foot off it).
-pub fn answer(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Vec3)) {
+pub fn answer(
+    fx: &mut FxMesh,
+    (kind, at): (&FixtureKind, &Placed),
+    ink: [f32; 3],
+    (time, eye): (f32, Vec3),
+) {
+    let Some(lock) = point(kind, "keyhole") else {
+        return;
+    };
     let out = at.turned(Vec3::NEG_X);
-    let lock = at.to_map(DOOR_KEYHOLE) + out;
+    let lock = at.to_map(lock) + out;
     let near = ((eye - lock).length() / 192.0).clamp(0.2, 1.0);
     let beat = 0.5 + 0.5 * (time * std::f32::consts::TAU).cos();
     let of = |a: f32| [ink[0], ink[1], ink[2], a * near * (0.4 + 0.6 * beat)];
@@ -142,32 +141,26 @@ pub fn answer(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Ve
 mod tests {
     use super::*;
 
-    /// The points said here are the models' own (ART-3's table), hung as the kinds hang them.
+    /// The lock a door's light and its scene's key go to is the one on the face the party
+    /// stands before, of the leaf on its left (+Y): the model's own, hung there turned half
+    /// round.
     #[test]
-    fn a_fixture_s_points_are_its_models() {
-        let table = include_str!("../../../assets/fixtures/models.toml");
-        for (key, point) in [
-            ("[chest_plain]", "keyhole = { at = [12.6, 0, 12.1]"),
-            ("[chest_plain]", "inside = { at = [0, 0, 1.6]"),
-            ("[door_dungeon_leaf]", "keyhole = { at = [-3.7, 83, 42]"),
-        ] {
-            let row = &table[table.find(key).expect(key)..];
-            let row = row.split("\n\n").next().unwrap();
-            assert!(row.contains(point), "{key}: {row}");
+    fn a_door_s_lock_is_its_left_leaf_s() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let rate = gm_core::tick::TickRate::COMBAT;
+        let pack = gm_content::load_dir(std::path::Path::new(dir), rate).expect("the content");
+        let doors = pack.fixtures.iter().filter(|k| k.is == FixtureIs::Door);
+        for kind in doors {
+            let leaf = kind
+                .parts
+                .iter()
+                .find(|p| p.at[1] > 0.0)
+                .expect("a left leaf");
+            let at = hang(Affine3A::IDENTITY, leaf.at.into(), leaf.yaw, Vec3::Z, 0.0);
+            // (`keyhole` of the leaf in assets/fixtures/models.toml, on its other face.)
+            let lock = at.transform_point3(Vec3::new(3.7, 83.0, 42.0));
+            near(lock, point(kind, "keyhole").expect("a keyhole"));
         }
-        // The +Y leaf is the model turned half round at y 92, 4 inside the sill; the party
-        // sees its other face.
-        let leaf = hang(
-            Affine3A::IDENTITY,
-            Vec3::new(4.0, 92.0, 0.0),
-            180.0,
-            Vec3::Z,
-            0.0,
-        );
-        near(
-            leaf.transform_point3(Vec3::new(3.7, 83.0, 42.0)),
-            DOOR_KEYHOLE,
-        );
     }
 
     #[test]

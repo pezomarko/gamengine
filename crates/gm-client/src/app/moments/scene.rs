@@ -82,8 +82,10 @@ impl App {
         let mut playing = {
             // (A named point of the fixture it is about: in that fixture's own frame.)
             let about = start.fixture.map(usize::from);
-            let is = about.and_then(|i| c.fixtures().is(i));
-            let point = |name: &str| Some(crate::fixtures::named(is?, name)?.to_array());
+            let kind = about
+                .and_then(|i| c.fixtures().placed().get(i))
+                .and_then(|p| o.pack.as_ref()?.fixtures.get(p.kind));
+            let point = |name: &str| Some(crate::fixtures::point(kind?, name)?.to_array());
             Playing::new(row, start, &point, &flames)
         };
         // Its models are on their way before the first is in the air.
