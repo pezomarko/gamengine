@@ -307,6 +307,10 @@ impl Raw {
 /// Tiles that could not be read, with why.
 type Unread = Vec<([i32; 2], String)>;
 
+/// A tile read, or where it is and why it could not be.
+#[cfg(not(target_arch = "wasm32"))]
+type Readout = Result<RawTile, ([i32; 2], String)>;
+
 /// A world made, and the tiles of its window that could not be read (each left out: a
 /// wall at its side, as a tile not held is).
 type Made = (LandWorld, Unread);
@@ -616,7 +620,7 @@ impl Stream {
         #[cfg(target_arch = "wasm32")]
         let read = read_kept(making, &self.raw, &window).unwrap_or_default();
         #[cfg(not(target_arch = "wasm32"))]
-        let read = read_all(making, &window).unwrap_or_default();
+        let (read, _) = read_all(making, &window);
         let (world, unread) = world_of(making, &window, |at| match read.get(&at) {
             Some(t) => Ok(Some(t.clone())),
             None if making.lists(at) => making
@@ -653,8 +657,15 @@ impl Stream {
         ask.dedup();
         #[cfg(target_arch = "wasm32")]
         let read = read_kept(&self.making, &self.raw, &ask)?;
+        // What cannot be read is left out, said once, and not asked again (review RV6,
+        // finding 3: one damaged tile failed a start's and an arrival's whole load); a
+        // wanted tile that is itself unread is not meshed, a neighbour is as the land's edge.
         #[cfg(not(target_arch = "wasm32"))]
-        let read = read_all(&self.making, &ask)?;
+        let read = {
+            let (read, unread) = read_all(&self.making, &ask);
+            self.unread(unread);
+            read
+        };
         let making = &self.making;
         self.took.read_ms = began.elapsed().as_secs_f32() * 1000.0;
         let meshing = web_time::Instant::now();
@@ -1081,15 +1092,16 @@ fn read_kept(
         .collect())
 }
 
-/// The tiles `ask` (those the land lists) read on every thread, by their place.
+/// The tiles `ask` (those the land lists) read on every thread, by their place, and those
+/// that could not be read with why.
 #[cfg(not(target_arch = "wasm32"))]
-fn read_all(making: &Making, ask: &[[i32; 2]]) -> Result<HashMap<[i32; 2], RawTile>, String> {
+fn read_all(making: &Making, ask: &[[i32; 2]]) -> (HashMap<[i32; 2], RawTile>, Unread) {
     let ask: Vec<[i32; 2]> = ask.iter().copied().filter(|&at| making.lists(at)).collect();
     let threads = std::thread::available_parallelism()
         .map_or(4, |n| n.get())
         .min(16);
     let share = ask.len().div_ceil(threads).max(1);
-    let read: Result<Vec<Vec<RawTile>>, String> = std::thread::scope(|scope| {
+    let read: Vec<Vec<Readout>> = std::thread::scope(|scope| {
         let jobs: Vec<_> = ask
             .chunks(share)
             .map(|chunk| {
@@ -1101,9 +1113,9 @@ fn read_all(making: &Making, ask: &[[i32; 2]]) -> Result<HashMap<[i32; 2], RawTi
                                 .land
                                 .tile(at)
                                 .map(|r| Arc::new((r.tile, r.data)))
-                                .map_err(|e| format!("the land {}: {e}", making.name))
+                                .map_err(|e| (at, format!("the land {}: {e}", making.name)))
                         })
-                        .collect::<Result<Vec<_>, _>>()
+                        .collect::<Vec<_>>()
                 })
             })
             .collect();
@@ -1111,5 +1123,14 @@ fn read_all(making: &Making, ask: &[[i32; 2]]) -> Result<HashMap<[i32; 2], RawTi
             .map(|j| j.join().expect("a tile's reader does not panic"))
             .collect()
     });
-    Ok(read?.into_iter().flatten().map(|t| (t.0.at(), t)).collect())
+    let (mut kept, mut unread) = (HashMap::new(), Vec::new());
+    for r in read.into_iter().flatten() {
+        match r {
+            Ok(t) => {
+                kept.insert(t.0.at(), t);
+            }
+            Err(e) => unread.push(e),
+        }
+    }
+    (kept, unread)
 }

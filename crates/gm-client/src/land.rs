@@ -5203,6 +5203,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Review RV6, finding 3 (the reviewer's test, kept as the cure's): one tile that cannot
+    /// be read within what a start or an arrival loads is left out, a wall where it lies,
+    /// and the rest is loaded: a start there opens the land, an arrival there is shown the
+    /// tiles about the body in its first frame.
+    #[test]
+    fn one_unreadable_tile_is_left_out_of_a_start_and_of_an_arrival() {
+        let (dir, mut land, mut shown) = rv5_strip("rv6-unread", 80);
+        std::fs::write(dir.join("tiles/c62_r0.gmlt"), b"not a tile").unwrap();
+        // An arrival 15,360 units east, two tiles west of the damaged one (within the
+        // 768 units held at all).
+        let body = Vec3::new(60.0 * 256.0 + 128.0, 128.0, 40.0);
+        land.tend(&mut shown, body, 1.0 / 60.0);
+        let near = (57..=61)
+            .filter(|c| shown.held.contains_key(&[*c, 0]))
+            .count();
+        assert!(land.stream.failed_tiles().contains(&[62, 0]));
+        // A start there.
+        let opened = Land::open_ring(&dir, Some([body.x, body.y, body.z, 0.0]), 256.0, 768.0);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            near, 5,
+            "the arrival's frame holds {near} of the five tiles about the body"
+        );
+        assert!(
+            opened.is_ok(),
+            "a start beside a damaged tile opens the land: {:?}",
+            opened.err().map(|e| e.to_string())
+        );
+    }
+
     /// A frame's record that says where the frame draws its coarsest step from, as
     /// `Drawn::fine_to` does, and counts what one call of `tend` does.
     #[derive(Default)]

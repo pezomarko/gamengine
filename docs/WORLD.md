@@ -2015,6 +2015,11 @@ tile whose file cannot be read is left out of the world, a wall where it lies, s
 and the world is made of the rest; a neighbour that cannot be read is as the land's edge
 to a tile meshed beside it (one damaged tile stopped every world from being made, with a
 warning every frame, and kept its eight neighbours from being meshed).
+Fixed forward after review RV6 (2026-12-26, package K10): what a start or an arrival reads
+on every thread leaves an unreadable tile out in the same way (said once, a wall where it
+lies, a neighbour meshed beside it as at the land's edge); one damaged tile within the drawn
+reach failed the whole load, so a start there did not open the land and an arrival there
+was shown none of the tiles about the body.
 
 **A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
 from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
