@@ -1356,11 +1356,21 @@ the browser builds, a zone server on land.
 - **The depth and the far plane are the world's own** (`render::Depth`): a map keeps near
   at 0, far at 1 and 8,192 units, to the bit; land is drawn with the range reversed (near
   at 1, greater is nearer, cleared to 0) and a far plane of 160,000 units on a GPU and
-  96,000 on an adapter that is a CPU. Every pipeline that tests the depth of a frame, the
-  clears and the projection ask it; it is said before the renderer is made, as `--air`
-  is, and since 2026-12-25 again whenever the world's kind changes in a run (a zone on
-  land entered from a map, or the other way: below), when the pipelines that ask it are
-  made again.
+  96,000 on an adapter that is a CPU. **Since 2026-12-26** (the review's finding 3, the
+  architect's decision): the far plane is 1.8 times that range (`land::RING`), so that no
+  edge is cut by it and turning the head moves none; on a GPU the land is drawn on to it,
+  less a tile's diagonal, as a last ring of tiles meshed and drawn at their coarsest step
+  alone, and the fog closes on its colour over the last fifth of what is drawn (the
+  horizon is fog: no silhouette is cut out); an adapter that is a CPU keeps its land to its
+  range, for its frame and its memory (measured below), and only its far plane moves.
+  Measured (V06 of the valley and the City's south at yaw 90, the integrated GPU, load 5):
+  the south view 2.22 and 2.23 ms a frame before, 2.29 and 2.29 with the ring (406 to 582
+  tiles drawn), V06 the same within the runs; the offline client's peak at V06 265 to 280
+  MB (with the ring meshed at every step it was 331 to 342). Every pipeline that tests
+  the depth of a frame, the clears and the projection ask it; it is said before the
+  renderer is made, as `--air` is, and since 2026-12-25 again whenever the world's kind
+  changes in a run (a zone on land entered from a map, or the other way: below), when the
+  pipelines that ask it are made again.
 - **The ground** is one vertex buffer a tile holding four steps (every node, every second,
   fourth and eighth), each step with vertices of its own: 12 bytes each (the height in the
   tile's steps, the node, the normal's x and y, the paint), the mean paint of the cells a

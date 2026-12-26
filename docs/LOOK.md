@@ -2205,7 +2205,11 @@ from 7 degrees up. So the far edge of the land is never a line against the sky, 
 mountain past the far plane is not there rather than cut. On land the fog is worked out
 at every vertex on every adapter: a cell of ground is 4 to 32 m and the fog changes by 1
 in 80,000 a unit. Under a sky the rule of 14.2 stands (the fog a notch darker than the
-horizon): the band between them is that notch.
+horizon): the band between them is that notch. Since 2026-12-26 the far plane is 1.8 times
+the range the land is drawn in detail to, and on a GPU a last ring of coarse tiles is drawn
+out to it, fogged into the horizon (WORLD.md 8): the mountains behind the City stood at 5 km
+as a fog-coloured band over the haze that ended in an upright edge, and they now run on and
+sink into it.
 
 **A piece, water and trees on land (2026-12-25, WORLD.md 8).** A piece of a land (the North
 Gate) is a map, and is drawn as this section says a map is: its own tiles, its own baked
