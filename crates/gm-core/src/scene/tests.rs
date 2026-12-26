@@ -66,7 +66,10 @@ fn a_frame_has_its_front_ahead_and_its_left_to_the_left() {
 fn the_marks_go_to_the_players_then_to_companions_and_the_rest_stand_behind() {
     let set = rank();
     let seats = |players: &[(EntityId, Vec<EntityId>)]| -> Vec<Option<(u8, u8)>> {
-        seating(&set, players).into_iter().map(|s| s.2).collect()
+        seating(&set, players, &|_, _| true)
+            .into_iter()
+            .map(|s| s.2)
+            .collect()
     };
     // One player and the three the dungeon lends him: four marks, nobody behind anybody.
     let one = [(1, vec![11, 12, 13])];
@@ -74,7 +77,10 @@ fn the_marks_go_to_the_players_then_to_companions_and_the_rest_stand_behind() {
         seats(&one),
         [Some((0, 0)), Some((1, 0)), Some((2, 0)), Some((3, 0))]
     );
-    let parts: Vec<Part> = seating(&set, &one).into_iter().map(|s| s.1).collect();
+    let parts: Vec<Part> = seating(&set, &one, &|_, _| true)
+        .into_iter()
+        .map(|s| s.1)
+        .collect();
     assert_eq!(
         parts,
         [
@@ -105,7 +111,10 @@ fn the_marks_go_to_the_players_then_to_companions_and_the_rest_stand_behind() {
         })
         .collect();
     let two = [(1, vec![]), (2, vec![21, 22, 23])];
-    let got: Vec<Option<(u8, u8)>> = seating(&wide, &two).into_iter().map(|s| s.2).collect();
+    let got: Vec<Option<(u8, u8)>> = seating(&wide, &two, &|_, _| true)
+        .into_iter()
+        .map(|s| s.2)
+        .collect();
     assert_eq!(
         got,
         [
@@ -120,10 +129,34 @@ fn the_marks_go_to_the_players_then_to_companions_and_the_rest_stand_behind() {
     // sixth player on five marks.
     let mut bare = rank();
     bare.squad.clear();
-    let got = seating(&bare, &five);
+    let got = seating(&bare, &five, &|_, _| true);
     assert!(got[5..].iter().all(|s| s.2.is_none()));
     let six: Vec<(EntityId, Vec<EntityId>)> = (1..=6).map(|p| (p, vec![])).collect();
-    assert_eq!(seating(&set, &six)[5].2, None);
+    assert_eq!(seating(&set, &six, &|_, _| true)[5].2, None);
+    // A mark that cannot be stood on here is passed over: the next takes its body. With
+    // mark 1 in a wall and the first place behind mark 0 taken, the one player's three
+    // stand on marks 2, 3 and 4.
+    let free = |mark: u8, slot: u8| !(mark == 1 || (mark == 0 && slot == 1));
+    let got: Vec<Option<(u8, u8)>> = seating(&set, &one, &free)
+        .into_iter()
+        .map(|s| s.2)
+        .collect();
+    assert_eq!(
+        got,
+        [Some((0, 0)), Some((2, 0)), Some((3, 0)), Some((4, 0))]
+    );
+    // Five players then have four marks: the fifth keeps his place, and his squad with
+    // him; the first's squad stands behind him on the two places left there.
+    let got: Vec<Option<(u8, u8)>> = seating(&set, &five, &free)
+        .into_iter()
+        .map(|s| s.2)
+        .collect();
+    assert_eq!(
+        &got[..5],
+        [Some((0, 0)), Some((2, 0)), Some((3, 0)), Some((4, 0)), None]
+    );
+    assert_eq!(&got[5..8], [Some((0, 2)), Some((0, 3)), None]);
+    assert!(got[17..].iter().all(Option::is_none));
 }
 
 #[test]
@@ -317,6 +350,7 @@ fn the_staging_and_the_cut_back_are_made_in_the_dark() {
     is(def.lasts - def.closes, 0.0);
     is(def.lasts, 1.0);
     assert_eq!(def.bars_in(-def.lead), 0.0);
+    assert_eq!(def.bars_in(0.0), 0.0);
     assert_eq!(def.bars_in(1.0), 1.0);
 }
 
@@ -355,7 +389,8 @@ fn at_the_altar() -> (BoxWorld, Vec3, Vec3, Vec3) {
 
 fn eye_of(world: &BoxWorld, bodies: &[Vec3]) -> Option<Eye> {
     let (_, man, stone, look) = at_the_altar();
-    let back = back_yaw(look, man, 0.0);
+    // (He faces the stone, along +Y: straight behind him is -Y.)
+    let back = 270.0;
     let see = [stone + Vec3::Z * 10.0];
     stand(
         world,
@@ -402,14 +437,7 @@ fn a_wall_at_his_side_or_a_mate_in_the_line_moves_the_eye() {
             one.stands = vec![shot.stands[n]];
             let (_, man, stone, look) = at_the_altar();
             let see = [stone + Vec3::Z * 10.0];
-            let eye = stand(
-                &world,
-                &one,
-                (look, man, back_yaw(look, man, 0.0)),
-                0.0,
-                &see,
-                &[],
-            )?;
+            let eye = stand(&world, &one, (look, man, 270.0), 0.0, &see, &[])?;
             Some((eye.from + man) * 0.5)
         })
         .collect();
@@ -439,13 +467,10 @@ fn in_a_cupboard_there_is_no_eye() {
     }
     let man = Vec3::new(0.0, 0.0, 24.0);
     let look = Vec3::new(0.0, 10.0, 27.0);
-    let back = back_yaw(look, man, 0.0);
     assert_eq!(
-        stand(&world, &the_acts_shot(), (look, man, back), 0.0, &[], &[]),
+        stand(&world, &the_acts_shot(), (look, man, 270.0), 0.0, &[], &[]),
         None
     );
-    // Where the two are one place, the frame's back is what a turn is counted from.
-    assert_eq!(back_yaw(man, man, 90.0), 270.0);
 }
 
 #[test]
@@ -480,4 +505,56 @@ fn two_places_are_apart_when_an_axis_parts_their_boxes() {
     b.again = Some(0);
     b.about = About::Post;
     assert!(faults(&[a, b])[0].contains("something else"));
+}
+
+/// The eye of a row's shot, as the player, the bench and the map's check ask for it: the
+/// act's own picture from the rite's frame (at the stone, looking to where he stands).
+#[test]
+fn a_row_s_eye_is_asked_through_one_function() {
+    let (world, man, stone, look) = at_the_altar();
+    let frame = Frame::of_post(stone, Vec3::new(0.0, 0.0, 0.0));
+    assert!((frame.yaw - -90.0).abs() < 0.01);
+    let mut shot = the_acts_shot();
+    // (In the frame: 35 before the stone at 27, and the stone's top and 10.)
+    shot.look = Place::at(Spot::Named(0));
+    shot.see = vec![Place::at(Spot::Named(1))];
+    let def = SceneDef {
+        points: vec![
+            ("look".into(), [44.0, 0.0, 27.0]),
+            ("top".into(), [0.0, 0.0, 54.0]),
+        ],
+        beats: vec![Beat {
+            at: 0.0,
+            kind: BeatKind::Shot(shot.clone()),
+        }],
+        ..row(Vec::new())
+    };
+    let start = Start {
+        frame,
+        cast: vec![Seat {
+            id: 1,
+            part: Part::Opener,
+            at: man.into(),
+            yaw: 90.0,
+            ..Seat::default()
+        }],
+        ..Start::default()
+    };
+    let none = |_: &str| None;
+    assert!(close(def.place(&start, &shot.look, &none), look));
+    let eye = def.eye(&start, &shot, &world, &[man], &none).unwrap();
+    let acts = eye_of(&world, &[]).unwrap();
+    assert_eq!(eye.stand, acts.stand, "the same stand as the act's");
+    assert!(close(eye.from, acts.from) && close(eye.to, acts.to) && close(eye.look, acts.look));
+    // A mate in the line moves it; the man himself is nobody in his own line.
+    let mate = (eye.from + man) * 0.5;
+    assert_ne!(
+        def.eye(&start, &shot, &world, &[man, mate], &none)
+            .unwrap()
+            .stand,
+        0
+    );
+    // The bars come from the staging on, not in the lead.
+    assert_eq!(def.bars_in(-0.1), 0.0);
+    assert!(def.bars_in(0.1) > 0.0 && def.bars_in(0.1) < 1.0);
 }

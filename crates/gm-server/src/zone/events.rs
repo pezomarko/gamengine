@@ -80,6 +80,7 @@ impl Run {
             ClientEvent::Shrine { id } => self.on_shrine(id),
             ClientEvent::Use { id, fixture } => self.on_use(id, fixture),
             ClientEvent::KillAnswered { reference } => self.on_kill_answered(reference),
+            ClientEvent::SceneLeave { id, scene } => self.scene_leave(id, scene),
             ClientEvent::Practice { id, ask } => self.on_practice(id, ask),
             ClientEvent::Altar { id } => self.on_altar(id),
             ClientEvent::Bind { id, item } => self.on_bind(id, item),
