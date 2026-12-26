@@ -606,6 +606,7 @@ mod tests {
         for text in [
             include_str!("../../../assets/land/pair/palette.csv"),
             include_str!("../../../assets/land/valley/palette.csv"),
+            include_str!("../../../assets/land/six/palette.csv"),
         ] {
             keys.extend(
                 text.lines()
