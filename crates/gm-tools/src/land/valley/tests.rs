@@ -989,6 +989,68 @@ fn the_dressing_stands_where_its_table_says() {
 }
 
 #[test]
+fn the_buildings_stand_over_their_boxes() {
+    // The houses' table (`buildings.csv`, docs/WORLD.md 16): every row whose model the pack
+    // has an instance of it at its place, yaw and scale, drawn within 256 m; every box it
+    // hides still a solid with its paints, drawn only beyond 256 m; no other solid drawn
+    // only far; a row whose model the pack does not have yet left out.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let rows = super::dressing::buildings(v).unwrap();
+    let models = &b.source.models;
+    let mut placed = 0;
+    for r in &rows {
+        let k = b.source.instances.iter().position(|i| {
+            models[usize::from(i.model)] == r.model
+                && i.at
+                    == [
+                        (r.at[0] * 4.0).round() as i32,
+                        (r.at[1] * 4.0).round() as i32,
+                        (r.at[2] * 4.0).round() as i32,
+                    ]
+        });
+        if super::dressing::model(table(), &r.model).is_err() {
+            assert!(k.is_none(), "line {}: {} placed", r.line, r.model);
+            continue;
+        }
+        let k = k.unwrap_or_else(|| panic!("line {}: no {}", r.line, r.model));
+        assert_eq!(b.source.within_m[k], super::dressing::BUILDING_REACH_M);
+        placed += 1;
+    }
+    assert!(placed >= 18, "{placed}");
+    let table0 = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1))).unwrap();
+    let have: Vec<_> = rows
+        .iter()
+        .filter(|r| super::dressing::model(table(), &r.model).is_ok())
+        .cloned()
+        .collect();
+    let hidden = super::dressing::hiding(&have, &table0).unwrap();
+    let far: Vec<&super::super::things::Placed> =
+        b.things.solids.iter().filter(|p| p.beyond_m > 0).collect();
+    assert_eq!(far.len(), hidden.iter().filter(|h| **h).count());
+    for ((m, _), h) in table0.iter().zip(&hidden) {
+        if !h {
+            continue;
+        }
+        let c = super::things::Stand::of(&m.solid).fp.c;
+        let p = far
+            .iter()
+            .find(|p| {
+                super::super::geom::dist(middle_m(&p.solid), c) < 0.01
+                    && p.solid.corners == m.solid.corners
+            })
+            .unwrap_or_else(|| panic!("{:?} is not drawn only far", m.names));
+        assert_eq!(p.beyond_m, super::dressing::BUILDING_REACH_M);
+        assert_ne!(
+            b.source.palette[usize::from(p.look.walls)].key,
+            super::super::things::UNSEEN,
+            "{:?} keeps its paints",
+            m.names
+        );
+    }
+}
+
+#[test]
 fn a_thing_in_a_solid_on_a_way_in_the_water_or_in_another_is_found() {
     // The dressing's check with four things planted, as the designer's own self-test plants
     // them: a boulder in the mill's house, one on the abbey path, one in the mill pond, and a

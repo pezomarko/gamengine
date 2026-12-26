@@ -2927,6 +2927,7 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
 | `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26) | `dbe224b3…64e4959f` |
 | `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26) | `38ef4418…f1a49fbc` |
+| `buildings.csv` | the houses' table: each building's model over its boxes, 24 rows (2026-12-26; its line ends made LF, as the repository keeps text) | `0a7a0c26…2e102ddb` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
 **The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
@@ -3138,6 +3139,24 @@ load 12 to 18): 12.1 and 12.4 ms at the median before the strewn things, 17.6 an
 after, turn about; 9.1 million triangles a frame before, 14.9 million after. Rejected: the
 rules' 3 m about the sills (half the banks' reeds go); the rocks kept as the designer had them
 and the cover over them dropped by the check alone (the land would fail it).
+
+**The buildings (2026-12-26, package K4; the houses' table, the orchestrator's decision of that
+day).** `buildings.csv` row for row, its columns `dressing.csv`'s but for `hides`: each
+building an instance of its model at its place, yaw and scale (its foot the row's height: the
+floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`); the
+boxes it hides stay as they were, the building's collider with their paints and the barrier's
+rule where they close the valley, each drawn only beyond 256 m (`away`, 14): a building is its
+model near and its box far. A model has no collider of its own. A row whose model the pack does
+not have yet is left out and said (on this branch 6 of the 24: the porter's lodge, the
+Dungeon's front, the mill bridge, the Training Yard's butt and crates, the street's arch); a
+part it hides that `boxes.csv` does not have is refused with a sentence. The check judges a
+building by its boxes (a thing beside a cottage is judged against the cottage's box, drawn
+far), not by its model's bounds. Measured on the first build: 18 buildings (eight cottages,
+the two farms' houses, byres and barns, the mill's house, the monastery's gatehouse, the two
+watch towers), 28 boxes drawn only far, 403 bytes more; the check green. Until the client
+honours `away` and `near` a box is drawn near as well, over its model (the upper farm's
+yard shows the byre's pale box walls over the model's stone), which the orchestrator accepted
+for a merge.
 
 **Places.** The valley's 375 but one: the goal `to:lake_country`, 8 m beyond the shut Narrows in
 a zone the first build does not have, waits for the package that builds Lake Country. A rest

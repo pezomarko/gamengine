@@ -71,7 +71,7 @@ pub const PAIR: Counts = Counts {
 /// and 4 gate boxes of the test edge left out, and the valley's (W10 10 as this land carries
 /// it): its 1,140 solids less the 39 its dressing replaces, its weirs' 96 sills, the trees'
 /// trunks and the bushes' boxes, the ten models' instances, its dressing's placed and strewn
-/// things and their colliders, its places but the goal beyond the shut Narrows and the 14 props the dressing
+/// things and their colliders, its buildings over their boxes, its places but the goal beyond the shut Narrows and the 14 props the dressing
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
@@ -91,10 +91,13 @@ pub const FIRST: Counts = Counts {
     // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
     // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
     // their first thing: reeds, grass_tall, grass_tuft, flowers, pebbles, mushrooms,
-    // rock_small, rock_b, crag, vine_row.
+    // rock_small, rock_b, crag, vine_row; then the buildings' in the order of their first row
+    // in `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn, mill_house, gatehouse,
+    // watch_tower.
     instances: &[
         13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 67, 523, 5378, 12_078, 5302, 590, 950, 925, 632, 19, 1852, 4,
+        4, 2, 2, 2, 1, 1, 2,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -1737,6 +1740,10 @@ pub fn dressing(
             .filter(|e| e.classname() == "gm_prop")
             .collect(),
         drawn,
+        houses: super::valley::dressing::buildings(v)?
+            .into_iter()
+            .map(|r| r.model)
+            .collect(),
         world: &world,
     };
     // A tree's footprint is its trunk: the pair's by its model's box, the valley's by `[trees]

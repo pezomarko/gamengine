@@ -32,6 +32,9 @@ pub struct Placed {
     pub solid: Solid,
     pub look: Look,
     pub kind: &'static str,
+    /// The distance in metres beyond which alone it is drawn (`TileData::beyond_m`): 0 at
+    /// every distance; a box a building's model stands over, the model's reach.
+    pub beyond_m: u16,
 }
 
 /// What stands on the land.
@@ -202,7 +205,12 @@ pub struct Builder<'a> {
 impl Builder<'_> {
     pub fn put(&mut self, kind: &'static str, solid: Solid, walls: &str, roof: &str) -> Result<()> {
         let look = self.paints.look(walls, roof)?;
-        self.out.solids.push(Placed { solid, look, kind });
+        self.out.solids.push(Placed {
+            solid,
+            look,
+            kind,
+            beyond_m: 0,
+        });
         Ok(())
     }
 
