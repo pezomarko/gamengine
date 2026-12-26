@@ -281,9 +281,10 @@ impl Run {
     /// The minds' pre-step, the simulation step, and the looks that follow it: the gun hand (MODES.md 3.7) and the sheath (LOOK.md 6.7).
     pub(super) fn simulate(&mut self) {
         let t_minds = Instant::now();
-        if self.world.land().is_some() {
+        if self.world.land().is_some() && self.director.renewal_due(&self.zone) {
             // On land the tiles a renewal builds are flooded as the posts' were at the start,
-            // every door open (run.rs; review RV2, F7), not against the doors as they stand.
+            // every door open (run.rs; review RV2, F7), not against the doors as they stand;
+            // the open solids are listed only when a renewal is due (review RV6, 8).
             let open = self.fixed.all.solids_ways();
             let ways = gm_core::fixture::FixtureWorld {
                 base: self.world.collision(),

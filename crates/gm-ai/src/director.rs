@@ -1475,11 +1475,26 @@ impl Director {
     /// world its posts' tiles were flooded against, every door open, so that all its tiles
     /// keep one rule (review RV2, F7); `pre_step` then finds the renewal done. Without that call
     /// `pre_step` renews against the world it is given, as before.
+    /// It reads the bodies as they stand this tick: the view is refreshed first when a renewal
+    /// is due (it was the tick before's: review RV6, 8).
     pub fn renew_tiles(&mut self, zone: &Zone, world: &dyn CollisionWorld) {
-        if self.squads.is_empty() && self.creatures.is_empty() {
+        if !self.renewal_due(zone) {
             return;
         }
+        let (ids, creatures) = (&self.creature_ids, &self.creatures);
+        self.view
+            .refresh(zone, &|id| ids.get(&id).map(|&i| creatures[i].def));
         self.renew_land(zone, world);
+    }
+
+    /// Whether a renewal of the tiles' holds is due this tick: on land, with minds, once a
+    /// second. The zone asks before it lists the world a renewal floods against (review RV6, 8).
+    pub fn renewal_due(&self, zone: &Zone) -> bool {
+        !(self.squads.is_empty() && self.creatures.is_empty())
+            && self
+                .land
+                .as_ref()
+                .is_some_and(|l| l.due(zone.tick, zone.rate.hz()))
     }
 
     /// On land, once a second (docs/WORLD.md 7, "Minds on land"): the tiles round every body

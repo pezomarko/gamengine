@@ -1223,6 +1223,10 @@ bit.
   (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
   them against the doors as they stood, and a tile flooded while a door was shut had no way
   through it until it was dropped. Latent: no land has a fixture yet.
+  Since 2026-12-27 (review RV6, 8) the zone asks whether a renewal is due before it lists the
+  open solids it floods against (once a second, not every tick), and the renewal reads the
+  bodies of its own tick (the director's view refreshed first): a body that came in that tick
+  was held for a second later.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
