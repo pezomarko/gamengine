@@ -1496,12 +1496,13 @@ directory in place of a map, offline:
 
 ```sh
 # one command: the pair built into target/land/pair if it is not there, the client started
-# on it at the fork of the roads in the third person, muted (--sound lets it sound)
+# on it at the fork of the roads, on the North Road, in the third person, muted (--sound
+# lets it sound); it says what it builds and, before the window opens, the keys
 scripts/dev/land.sh
 scripts/dev/land.sh --at 0,5760,792,270 -- --size 1920x1080      # the Great Square, looking south
 # what the script runs, and a picture without a window (HANDOVER.md 1.7): W5's sixteen views
 # are drafts/world/test-pair/views.csv (the start's z is the eye less 22)
-target/release/gm-client --offline --land target/land/pair --start -2208,82880,3882,271.5 --third-person
+target/release/gm-client --offline --land target/land/pair --start -2545,82880,3909,276.4 --third-person
 target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
     --land target/land/pair --start -2208,82880,3882,271.5 --screenshot fork.ppm
 ```
@@ -1519,9 +1520,10 @@ water_triangles=... tiles_drawn=... pieces=... trees_held=... trees_drawn=MODELS
 trees_looked_at=... triangles=...`) and where the body stood (`bench: body at=X,Y,Z
 on_ground=1`: a headless body falls from its start until it stands), and
 `--report` says the body's place every second (`at=X,Y,Z speed=... on_ground=...`). The
-land is read once, about the start, as far as it is drawn: a body that walks further than
-that from where it started meets the side of a tile that is not held, as a wall
-(WORLD.md 4).
+world a body walks on is the whole land; what is drawn is read once, about the start, as
+far as it is drawn: a body that walks further than that from where it started walks on,
+on ground that is not drawn (WORLD.md 4 and 8). A start given under the ground is brought
+up to it.
 
 **In a zone (2026-12-25, WORLD.md 8).** A client that a zone on land welcomes opens that
 land by itself: the zone says the land's name (its directory's) and hash, and the client
