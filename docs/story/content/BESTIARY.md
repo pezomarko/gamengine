@@ -16,6 +16,10 @@ Second round (2026-12-25): re-read end to end against BOSSES.md, PEOPLE.md and Q
 Posts, answers and years were brought in step where the later files had moved on; INDEX.md
 lists each change.
 
+2026-12-26, Josip's seventh instruction (`../ENEMY.md`): the Pit is the army of the fallen
+angels (section 5), and the cross-bearers are the pope's Templars, a host of men with ranks
+in `../HOSTS.md` and no entry here yet (section 15).
+
 ## How to read an entry
 
     ### Name                       what one sees, three words at most, plain letters
@@ -314,6 +318,10 @@ the Giants, because the short kin march with them. God made them as he made ever
 the mud took most of them too. None of them has a face or a name from any living nation: the
 lords carry names of their own, and the people call the rest by what they see.
 
+The orcs among them are a peaceful race, usually (Josip, 2026-12-25; `../ENEMY.md`). The
+Templars used them as slaves. Freed, they are enraged against every human, not only
+Templars, and the old masters point that rage at the people.
+
 ### Goblin
 `goblin` · *škrat* · the Horde, rank I · striker · ground · 45
 - **Post.** In fives at the outer fires of the Ridge Camp, and on the ridge above Klesari with tally sticks, counting carts. An orc drives each five. One five keeps the watch-fires on the far shoulder of the Brow.
@@ -341,9 +349,9 @@ lords carry names of their own, and the people call the rest by what they see.
 - **Post.** The gate of the Ridge Camp; the watch-fires on the far shoulder of the Brow; one behind every five goblins.
 - **Fights.** `axe`, `shield_bash`, `charge`, `primal_rage`.
 - **Answer.** Hurt, he rages: he hits harder and guards nothing. Give ground until it burns out, then strike.
-- **Line.** "A soldier of the old masters. The more he bleeds, the harder he hits."
+- **Line.** "A slave of the Templars once. He hates every human now, and bleeding makes it worse."
 - **Tip.** "When he roars, give ground. The rage ends, and then he is open."
-- **Lore.** The Horde's foot. They hold that the land was theirs before the people swore on it, and that an oath does not make a theft a title. Some of them have read the old empire's stones and can quote them.
+- **Lore.** The Horde's foot. Herders and wolf-keepers by nature, and peaceful: the Templars put them in chains, and what came out of the chains hates anything with a human face. The old masters hold that the land was theirs before the people swore on it, and that an oath does not make a theft a title. Some orcs have read the old empire's stones and can quote them.
 - **Look.** A head taller than a man, grey-green, tusked, in lamellar and wolf-skin.
 - **New.** Re-dress with a new head.
 
@@ -626,7 +634,9 @@ ground, a light, a stake of hawthorn, a furrow.
 
 Below the roots, lower than Nav. A fiend needs asking in: every one of them is here because
 somebody signed. They keep to the Ponor, below the Maze, and to whatever mill, crossroads or
-cellar a bargain was struck in. Their lord is the Lame One.
+cellar a bargain was struck in. They are the army of the fallen angels, and dark magic and
+blood magic come from them (`../ENEMY.md`). The lord they show is the Lame One. The one
+above him nobody has seen.
 
 ### Imp
 `imp` · *bjes* · the Pit, rank I · caster · fire, air · 40
@@ -719,7 +729,7 @@ cellar a bargain was struck in. Their lord is the Lame One.
 - **Post.** Wherever a bargain is owed. In this book: the Pit's Mouth, and the fog on the King's Road under Gvozd. Fight in BOSSES.md.
 - **Line.** "He limps, he is courteous, and everything he says is true."
 - **Tip.** "He can take nothing that was not offered. Offer nothing."
-- **Lore.** The people's name for the lord of the Pit, who fell far and landed badly. He wins by keeping his word better than men keep theirs. The crown that went down the Ponor is in his keeping.
+- **Lore.** The people's name for the lord of the Pit, who fell far and landed badly. He never says whom he fell behind. He wins by keeping his word better than men keep theirs. The crown that went down the Ponor is in his keeping.
 - **Look.** A lean traveller with a stick, one foot turned, a good cloak; no horns unless asked.
 - **New.** Re-dress.
 
@@ -1530,7 +1540,7 @@ no family left to prune it. Put the wrong right and it does not stand again.
 - **Answer.** It parts you from each other. Stay within reach; blow it thin with wind and the cold heart of it shows.
 - **Line.** "The fog on the field is one thing, and it is hunting."
 - **Tip.** "It parts you from each other. Stay within reach, and blow it thin with wind."
-- **Lore.** The Watch rings a hand-bell every hundred breaths so that its patrols can find the way back. An army of foreign cross-bearers is somewhere in the same fog, as lost as anybody.
+- **Lore.** The Watch rings a hand-bell every hundred breaths so that its patrols can find the way back. A column of the pope's Templars is somewhere in the same fog, as lost as anybody.
 - **Look.** Fog with a colder, darker place in it that moves against the wind.
 - **New.** Shapeless; a body that can be hit only at its heart.
 
@@ -1803,8 +1813,11 @@ to know which. It is winter: the snakes are awake only where the ground is warm.
 ## 15. Men of no host
 
 Enemies who are only people. The living neighbours of the kingdom (Hungarians, Venetians,
-Greeks, Normans, the cross-bearers, the Saracens) are never in this file: they are met to
-talk to, in PEOPLE.md.
+Greeks, Normans, the Saracens) are never in this file: they are met to talk to, in
+PEOPLE.md. The cross-bearers were in that list until 2026-12-26. They are the pope's
+Templars, sworn enemies and a host of their own (`../HOSTS.md`, the pope's host), and
+their entries are still to be written (`../ENEMY.md` 8): the one Templar met so far is
+talked to (Gilem, PEOPLE.md).
 
 ### Robber
 `robber` · *razbojnik* · no host, rank I · striker · ground · 60

@@ -429,11 +429,121 @@ fn before_a_wall_the_orbit_rises_and_shows_the_whole_body() {
     assert!(y > -0.95, "{y}, {shot:?}");
 }
 
+fn hidden(world: &dyn CollisionWorld, k: &Seat, shot: Shot) -> usize {
+    (0..=8)
+        .filter(|i| !clear(world, shot.eye, k.shins().lerp(k.head, *i as f32 / 8.0)))
+        .count()
+}
+
+#[test]
+fn the_orbit_stays_on_the_body_s_side_of_a_wall_it_could_look_over() {
+    for back in (40..=360).step_by(20).map(|b| b as f32) {
+        for (high, thick) in [(96.0, 16.0), (160.0, 16.0), (256.0, 16.0), (256.0, 400.0)] {
+            let mut world = BoxWorld::floor();
+            world.push(
+                Vec3::new(-back - thick, -FAR, 0.0),
+                Vec3::new(-back, FAR, high),
+            );
+            for frame in FRAMES {
+                for dist in [120.0, 240.0, 320.0, 400.0] {
+                    let start = crate::rpg::PITCH_START;
+                    let k = seat(frame, false, 0.0, start, orbit(dist));
+                    let shot = Rig::still(&world, &k);
+                    let what = format!("{high} high, {back} behind, {frame:?}, {dist}: {shot:?}");
+                    assert_eq!(wrong(&world, &k, shot), None, "{what}");
+                    assert_eq!(hidden(&world, &k, shot), 0, "{what}");
+                    assert!(shot.eye.x > -back - 4.0, "{what}");
+                    if let Err(why) = whole(&k, shot, crate::rpg::FEET + 0.03) {
+                        panic!("{what}: {why}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct Hill(f32);
+
+impl CollisionWorld for Hill {
+    fn trace(&self, _: Hull, start: Vec3, end: Vec3) -> gm_core::trace::Trace {
+        let (sin, cos) = self.0.to_radians().sin_cos();
+        let face = Vec3::new(sin, 0.0, cos);
+        let (from, to) = (start.dot(face), end.dot(face));
+        let mut tr = gm_core::trace::Trace::clear(start, end);
+        if from < 0.0 {
+            tr.start_solid = true;
+            tr.fraction = 0.0;
+            tr.end = start;
+        } else if to < 0.0 {
+            tr.fraction = from / (from - to);
+            tr.end = start.lerp(end, tr.fraction);
+            tr.plane_normal = face;
+        }
+        tr
+    }
+}
+
+#[test]
+fn what_is_low_or_thin_or_a_hillside_does_not_move_the_orbit() {
+    let start = crate::rpg::PITCH_START;
+    let k = seat(ArchetypeFrame::Striker, false, 0.0, start, orbit(400.0));
+    let open = Rig::still(&BoxWorld::floor(), &k);
+    let across = |back: f32, half: f32, high: f32| {
+        let mut world = BoxWorld::floor();
+        world.push(
+            Vec3::new(-back - 8.0, -half, 0.0),
+            Vec3::new(-back, half, high),
+        );
+        world
+    };
+    for (what, world) in [
+        ("a fence at the heels", across(17.0, FAR, 44.0)),
+        ("a fence further off", across(200.0, FAR, 44.0)),
+        ("a post", across(249.0, 4.0, 120.0)),
+    ] {
+        assert_eq!(Rig::still(&world, &k), open, "{what}");
+    }
+    for slope in [8.0, 15.0, 25.0] {
+        assert_eq!(Rig::still(&Hill(slope), &k), open, "{slope} degrees");
+    }
+}
+
+#[test]
+fn on_the_first_steps_from_every_spawn_no_wall_hides_the_body() {
+    let (mut views, mut behind) = (0, 0);
+    for (_, bsp) in &built_maps() {
+        for e in bsp.entities.iter().filter(|e| e.classname() == "gm_spawn") {
+            let (Some(at), yaw) = (e.origin(), e.f32("angle").unwrap_or(0.0)) else {
+                continue;
+            };
+            let (ahead, _) = yaw_vectors(yaw);
+            let from = at + Vec3::Z * 16.0;
+            let far = bsp.trace(Hull::Player, from, from + ahead * 320.0).end;
+            for step in 0..=16 {
+                let up = from.lerp(far, step as f32 / 16.0);
+                let at = bsp.trace(Hull::Player, up, up - Vec3::Z * 256.0).end;
+                let start = crate::rpg::PITCH_START;
+                for dist in [crate::rpg::DIST_DEFAULT, crate::rpg::DIST_MAX] {
+                    let mut k = seat(ArchetypeFrame::Striker, false, yaw, start, orbit(dist));
+                    k.head += at - k.centre;
+                    k.centre = at;
+                    let shot = Rig::still(bsp, &k);
+                    behind += usize::from(hidden(bsp, &k, shot) > 0);
+                    views += 1;
+                }
+            }
+        }
+    }
+    println!("{views} views from the spawns, something before the body in {behind}");
+    assert!(views > 1000, "{views}");
+    assert!(behind * 200 <= views, "{behind} of {views}");
+}
+
 /// The same at the places of the built maps, with their ceilings: how many views have the
 /// whole body in the frame, and how many over the bar.
 #[test]
 fn on_every_map_the_orbit_shows_the_whole_body() {
-    let (mut views, mut in_it, mut over) = (0, 0, 0);
+    let (mut views, mut in_it, mut over, mut behind) = (0, 0, 0, 0);
     for (name, bsp) in &built_maps() {
         let (mut here, mut shown) = (0, 0);
         for (i, at) in standing(bsp).into_iter().enumerate() {
@@ -446,13 +556,17 @@ fn on_every_map_the_orbit_shows_the_whole_body() {
                 here += 1;
                 shown += usize::from(whole(&k, shot, 0.98).is_ok());
                 over += usize::from(whole(&k, shot, crate::rpg::FEET + 0.03).is_ok());
+                k.follow = orbit(crate::rpg::DIST_MAX);
+                behind += usize::from(hidden(bsp, &k, Rig::still(bsp, &k)) >= 3);
             }
         }
         println!("{name}: {here} views, the whole body in {shown}");
         (views, in_it) = (views + here, in_it + shown);
     }
     println!("{views} views, the whole body in {in_it}, over the bar in {over}");
+    println!("a third of the body behind something, all the way out: {behind}");
     assert!(in_it * 100 >= views * 97, "{in_it} of {views}");
+    assert!(behind * 100 <= views * 4, "{behind} of {views}");
 }
 
 /// Away from the wall the eye goes back down, and a view that is turned past it has it up

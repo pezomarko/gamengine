@@ -1376,6 +1376,17 @@ are as 14.1 to 14.4 have them.
   slowly (a time constant of 1.5 s), so that it does not nod through a row of narrow rooms. The
   pitch the player gave is kept, and is what it sinks to. The yaw is the player's alone: no walk
   turns it (what looked so, in the dungeon, was the eye jumping before the walls).
+- **It stays on the body's side of a wall** (2026-12-26, `walled_off`). With the wheel all the way
+  out, six metres into the Yard, the eye passed over the wall behind and stood outside: it had its
+  line to the head and the shoulders, and the wall's top lay over the legs and the lower quarter of
+  the frame. A place is taken now only when no wall stands between the body and the point under the
+  eye, seen level from the crown: what is lower than the crown is none, nor what is narrower than
+  48 u (a post), nor ground one can walk on (a hillside behind who walks down it). The way is the
+  same, steeper, then nearer, then steeper. And the shins are in sight where the first two parts of
+  it can give that; behind what one cannot look over (a fence at the heels) it stays where it was.
+  From every spawn's first ten metres, at 240 and 400: of 5,678 views something stood before the
+  body in 216, now in 24 (narrow pillars, the smithy's low room); a third of the body behind
+  something at the places below, at 400: 803 of 13,752, now 341. The action style's eye is as it was.
 - **A style taken in the zone** (the Build page) brings its own view: the pitch goes to that
   style's own and the eye from its old place to the new one in 0.45 s, out of the head when it
   comes from the FPS style; a drag of the player's ends the first. The target and every order of

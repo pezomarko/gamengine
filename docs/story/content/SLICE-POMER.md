@@ -1068,7 +1068,7 @@ prompt = "Talk to Zvonigoj"
 [person.majo]
 name = "Majo"
 a = "the bishop"
-line = "The bishop, of the Latin rite. He wants one Church in one kingdom."
+line = "The pope's bishop, of the Latin rite. His church is the one the Templars passed by."
 hello = "The legate gave the traitor a banner. I serve the same pope. Sit. It is a long answer."
 prompt = "Talk to the bishop"
 
@@ -1782,7 +1782,7 @@ said_done = "So. I will write down that you answered, and how."
 name = "The feast in two tongues"
 do = "Read the lesson in the people's letters on the feast day"
 said = "You will understand every word. So will they. That is the point."
-said_done = "He stood at the back the whole time. He did not leave. I count that."
+said_done = "He stood at the back the whole time, counting us. Let him count."
 
 [quest.pm_l7]
 name = "His bell"
@@ -1812,7 +1812,7 @@ said_done = "He is yours. A slaver is bad for a tenth. Do not thank me."
 name = "A bout for a secret"
 do = "Beat the Norman knight in the Arena"
 said = "Silver, or sport. I am short of both. Choose."
-said_done = "After the pilgrims have gone through. Not before. He is a careful king."
+said_done = "After the Templars have gone through. Not before. He is a careful king."
 
 [quest.pm_e5]
 name = "To the man"

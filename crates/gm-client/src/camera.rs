@@ -35,6 +35,9 @@ const AHEAD: f32 = 26.0;
 /// sight, so that no jamb stands before half of the body.
 const SHOULDER: f32 = 9.0;
 const NECK: f32 = 8.0;
+const SHIN: f32 = 8.0;
+const WALL_SIDE: f32 = 24.0;
+const WALKED_ON: f32 = 0.7;
 /// The eye keeps this far from what stopped it.
 const SKIN: f32 = 1.0;
 /// A post is taken when the eye clears the body's box by this much, to the side and over
@@ -239,6 +242,10 @@ impl Seat {
         (self.centre + lo - grown, max)
     }
 
+    fn shins(&self) -> Vec3 {
+        self.centre + Vec3::Z * (Hull::Player.mins().z + SHIN)
+    }
+
     fn in_body(&self, p: Vec3) -> bool {
         let (lo, hi) = self.body(0.0, 0.0);
         p.cmpgt(lo).all() && p.cmplt(hi).all()
@@ -322,27 +329,35 @@ fn free_share(world: &dyn CollisionWorld, seat: &Seat) -> f32 {
     stand.map_or(0.0, |s| s.share()).min(1.0)
 }
 
+type Answer = (f32, f32);
+
 /// What the orbit does about the walls round a seat: how many degrees steeper it looks, and
 /// the share of its distance that it keeps. It goes a way of three parts until its whole boom
 /// is free: up to `STEEP`; nearer, to `CLOSE`; and up again to `STEEPEST`. Where no part of the way has room it is
 /// where the most of the boom is. (Nearer than `NEAREST` it does not plan to be: what is
 /// missing then is the boom's to give.)
-fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
+fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> Answer {
     let least = (NEAREST / o.dist).min(1.0);
-    let free = |(rise, near): (f32, f32)| {
-        let (pitch, dist) = (seat.pitch + rise, o.dist * near);
-        let follow = Follow::Orbit(Orbit { dist, ..o });
-        let seat = Seat {
-            pitch,
-            follow,
-            ..*seat
-        };
+    let put = |(rise, near): Answer| Seat {
+        pitch: seat.pitch + rise,
+        follow: Follow::Orbit(Orbit {
+            dist: o.dist * near,
+            ..o
+        }),
+        ..*seat
+    };
+    let free = |at| free_share(world, &put(at));
+    let inside = |at: Answer, legs: bool| {
+        let seat = put(at);
+        let eye = seat.over_the_feet(Orbit {
+            dist: o.dist * at.1,
+            ..o
+        });
+        if walled_off(world, &seat, eye) || (legs && !clear(world, eye, seat.shins())) {
+            return 0.0;
+        }
         free_share(world, &seat)
     };
-    let level = free((0.0, 1.0));
-    if level >= FREE {
-        return (0.0, 1.0);
-    }
     let (steep, top) = (
         (STEEP - seat.pitch).max(0.0),
         (STEEPEST - seat.pitch).max(0.0),
@@ -353,9 +368,23 @@ fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
         1.0..2.0 => (steep, 1.0 + (close - 1.0) * (t - 1.0)),
         _ => (steep + (top - steep) * (t - 2.0), close),
     };
-    let mut best = ((0.0, 1.0), level);
+    first_free(2, way, |at| inside(at, true))
+        .or_else(|_| first_free(3, way, |at| inside(at, false)))
+        .or_else(|_| first_free(3, way, free))
+        .unwrap_or_else(|((rise, near), share)| (rise, (near * share).max(least)))
+}
+
+fn first_free(
+    parts: u32,
+    way: impl Fn(f32) -> Answer,
+    free: impl Fn(Answer) -> f32,
+) -> Result<Answer, (Answer, f32)> {
+    let mut best = (way(0.0), free(way(0.0)));
+    if best.1 >= FREE {
+        return Ok(best.0);
+    }
     let mut below = 0.0;
-    for k in 1..=3 * STEPS {
+    for k in 1..=parts * STEPS {
         let t = k as f32 / STEPS as f32;
         let share = free(way(t));
         if share >= FREE {
@@ -368,15 +397,25 @@ fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
                     low = mid;
                 }
             }
-            return way(high);
+            return Ok(way(high));
         }
         if share * way(t).1 > best.1 * best.0.1 {
             best = (way(t), share);
         }
         below = t;
     }
-    let ((rise, near), share) = best;
-    (rise, (near * share).max(least))
+    Err(best)
+}
+
+fn walled_off(world: &dyn CollisionWorld, seat: &Seat, eye: Vec3) -> bool {
+    let crown = seat.head + Vec3::Z * seat.crown;
+    let level = Vec3::new(eye.x, eye.y, crown.z.min(eye.z));
+    let (_, right) = yaw_vectors(seat.yaw);
+    [0.0, WALL_SIDE, -WALL_SIDE].into_iter().all(|side| {
+        let by = right * side;
+        let tr = world.trace(Hull::Point, crown + by, level + by);
+        tr.start_solid || (tr.fraction < 1.0 && tr.plane_normal.z < WALKED_ON)
+    })
 }
 
 fn clear(world: &dyn CollisionWorld, from: Vec3, to: Vec3) -> bool {
