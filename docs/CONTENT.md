@@ -2537,8 +2537,9 @@ key that no land's palette (`assets/land/*/palette.csv`) has, a key named twice,
 both a tile and a colour or neither, a repeat or a macro outside 0.25 to 256 m, a tint or a
 macro's power outside 0 to 4, a softness outside 0.01 to 1, a flat colour with a repeat, tint,
 macro or turn, a rule that names no ground row, or whose numbers make no slope, height or
-noise. The native client compiles the table in, as it does the interface's palette
-(`ui/palette.toml`), through gm-content's reader.
+noise. The native client takes the table in when it is built: its build script reads it with
+gm-content and writes it encoded (bitcode), and the client decodes those bytes, so it links no
+TOML reader (2026-12-26: with the reader linked the client grew by 248,160 bytes more).
 
 **Not drawn yet of the designer's table** (each its package): a way in its own frame from
 its per-node distance (the road wears its outer ground, `dirt`, until then); a field's rows
@@ -2546,7 +2547,8 @@ along the contour; a wood's edge from its weight over 3 by 3 cells (a softer edg
 a cottage's plinth of dry stone; the stream as a ribbon of the water tile; snow's own tile
 (rock tinted white stands in). Until the solids' part the client reads no `[[solid]]` row.
 
-Rejected: the table in the bundle's manifest (a format change and a content version for a
+Rejected: the TOML read by the client at run time (the reader's bytes, above); the table in
+the bundle's manifest (a format change and a content version for a
 table only the native land reads; it moves there with the land's browser build); the wear in
 the land's files (one table serves the pair and the valley, whose palettes share their keys);
 a wear read from the palettes' `tile when dressed` column (prose for people; some rows name

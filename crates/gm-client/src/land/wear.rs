@@ -12,8 +12,9 @@ use gm_model::worldpack::Pack;
 
 use crate::world::Surface;
 
-/// The table, compiled in as the interface's palette is.
-const TABLE: &str = include_str!("../../../../assets/content/wear.toml");
+/// The table, read and encoded when the client is built (build.rs): the client decodes
+/// it and links no TOML reader.
+const TABLE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wear.bin"));
 
 /// The most layers the land's array has (`[art] max_zone_textures`, a map's own).
 pub const MAX_LAYERS: usize = 32;
@@ -180,7 +181,7 @@ pub struct Wears {
 impl Wears {
     /// What the land named `land` (its directory's name) wears, by the compiled-in table.
     pub fn of_land(land: &str, palette: &[Paint], pack: Option<&Pack>) -> Wears {
-        let table = Table::parse(TABLE).unwrap_or_else(|e| {
+        let table = Table::decode(TABLE).unwrap_or_else(|e| {
             log::warn!("{e}: the land is drawn in its paints");
             Table::default()
         });
@@ -482,8 +483,9 @@ mod tests {
     }
 
     #[test]
-    fn the_committed_table_parses_and_the_blocks_size_is_the_shaders() {
-        assert!(Table::parse(TABLE).is_ok());
+    fn the_committed_table_is_what_the_build_encoded_and_the_blocks_size_is_the_shaders() {
+        let committed = include_str!("../../../../assets/content/wear.toml");
+        assert_eq!(Table::decode(TABLE), Table::parse(committed));
         // land.wgsl's `Wears`: six vectors, four wears, 256 wears, 32 means.
         assert_eq!(
             std::mem::size_of::<Block>(),

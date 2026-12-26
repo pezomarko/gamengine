@@ -40,7 +40,7 @@ pub const SOFT: (f32, f32) = (0.01, 1.0);
 pub const UNITS_PER_METRE: f32 = 32.0;
 
 /// What a surface wears: a tile of the pack, or a flat colour.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
 #[serde(deny_unknown_fields)]
 pub struct Wear {
     /// A tile of the pack, by its own name (CONTENT.md 15.1).
@@ -81,7 +81,7 @@ fn soft() -> f32 {
 }
 
 /// A kind of ground and what it wears.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
 #[serde(deny_unknown_fields)]
 pub struct Ground {
     /// A paint's key in a land's palette.
@@ -91,7 +91,7 @@ pub struct Ground {
 }
 
 /// A colour of a solid and what its walls and its roof wear.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
 #[serde(deny_unknown_fields)]
 pub struct Solid {
     /// A paint's key in a land's palette.
@@ -102,7 +102,7 @@ pub struct Solid {
 
 /// Open ground by height, rock by steepness and snow by height: the keys of ground rows
 /// whose wears they take, and where.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     /// The kinds that are open ground: drawn as `low` below the line and `high` above it,
@@ -208,7 +208,7 @@ impl Default for Rule {
 }
 
 /// A land's own rule: the numbers it names replace the table's `[rule]` for that land.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
 #[serde(deny_unknown_fields)]
 struct LandRow {
     name: String,
@@ -232,7 +232,7 @@ struct File {
 }
 
 /// The table.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, bitcode::Encode, bitcode::Decode)]
 pub struct Table {
     pub ground: Vec<Ground>,
     pub solids: Vec<Solid>,
@@ -259,6 +259,17 @@ impl Table {
             rule: file.rule,
             lands: file.land,
         })
+    }
+
+    /// The table as the native client takes it in: bytes made when the client is built
+    /// (gm-client's build script), so that the client links no TOML reader.
+    pub fn encode(&self) -> Vec<u8> {
+        bitcode::encode(self)
+    }
+
+    /// The table from `encode`'s bytes.
+    pub fn decode(bytes: &[u8]) -> Result<Table, String> {
+        bitcode::decode(bytes).map_err(|e| format!("{FILE}, encoded: {e}"))
     }
 
     /// What a cell of the kind `key` wears, where the table says.
@@ -595,6 +606,13 @@ mod tests {
         assert_eq!(bad.len(), 18, "{bad:#?}");
         // An unknown field is refused as TOML.
         assert!(Table::parse("[[ground]]\nkind = \"a\"\nshade = 1\n").is_err());
+    }
+
+    #[test]
+    fn the_table_encoded_is_the_table() {
+        let table = Table::parse(COMMITTED).unwrap();
+        assert_eq!(Table::decode(&table.encode()).unwrap(), table);
+        assert!(Table::decode(&[1, 2, 3]).is_err());
     }
 
     #[test]
