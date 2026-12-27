@@ -340,3 +340,95 @@ fn the_country_s_mountains_move_no_ground_of_a_zone() {
     assert_eq!(wrong, 0);
     assert!(out.iter().all(|m| m.grew == 0), "no walkable ground grew");
 }
+
+/// The gorge's far wall shaped (G16, `[gorge] far_wall_relief`): only the far wall's nodes
+/// move, all of them more than its foot's distance west of the gorge's line (the floor, the
+/// water and the Broken Bridge's piers keep theirs), and the mountains' natural ground beyond
+/// its north end by what the mountains' rule makes of the wall's new heights; no zone's node.
+#[test]
+fn the_gorge_s_far_wall_alone_takes_its_relief() {
+    let (g, inp) = country_ground();
+    let mut six = Six::load(&dir("six"), &["hm", "of", "lc", "sm", "rm", "sc"]).unwrap();
+    let from = six.f64(&["gorge", "far_wall", "from_m"]).unwrap();
+    six.params
+        .get_mut("gorge")
+        .and_then(|t| t.as_table_mut())
+        .unwrap()
+        .remove("far_wall_relief")
+        .unwrap();
+    let v = Valley::load(&dir("valley")).unwrap();
+    let mut plain = Ground::build_with(inp, Some(&six)).unwrap();
+    let ed = Edges::new(inp).unwrap();
+    super::super::valley::ground::apply_with(&mut plain, inp, &v, &mut |g| {
+        fill_hollows(g, inp, &six, &ed).map(|_| ())
+    })
+    .unwrap();
+    super::ground::mountains(&mut plain, inp, &six).unwrap();
+    let s = &g.sheet;
+    let (mut moved, mut most, mut wrong) = (0usize, 0.0f64, 0usize);
+    for j in 0..s.h {
+        for i in 0..s.w {
+            let n = s.idx(i, j);
+            let dz = (g.z[n] - plain.z[n]).abs();
+            if dz == 0.0 {
+                continue;
+            }
+            moved += 1;
+            most = most.max(dz);
+            let (x, y) = (s.x(i), s.y(j));
+            // the far wall's own, or the mountains' beyond the gorge's north end, whose
+            // relief grows from the height of the ground it keeps (the wall's among it)
+            let wall = g.tag[n] == tag::GORGE && x <= ed.gorge_x(y) - from;
+            let mountain = g.tag[n] == super::super::ground::shaped::NATURAL;
+            if g.zone[n] >= 0 || !(wall || mountain) {
+                wrong += 1;
+            }
+        }
+    }
+    println!("the far wall: {moved} nodes moved, the most {most:.1} m; {wrong} elsewhere");
+    assert_eq!(wrong, 0);
+    assert!(moved > 10_000 && most > 20.0, "{moved} {most}");
+}
+
+/// The lake's and the tarn's strand (G16, `[water] strand`): pale gravel along the water
+/// outside each outline, under its height over the level, where no reed bed is.
+#[test]
+fn the_lake_and_the_tarn_have_a_strand() {
+    let (g, _) = country_ground();
+    let six = Six::load(&dir("six"), &["hm", "of", "lc", "sm", "rm", "sc"]).unwrap();
+    let mut inp = Inputs::load(&dir("pair")).unwrap();
+    for c in &six.palette {
+        if !inp.palette.iter().any(|p| p.key == c.key) {
+            inp.palette.push(c.clone());
+        }
+    }
+    let h = super::super::heights::round(g).unwrap();
+    let water = super::water::levels(g, &inp, &six).unwrap();
+    let sk = super::kinds::SixKinds::new(&inp, &six, g, water).unwrap();
+    let kind = six.str(&["water", "strand", "kind"]).unwrap();
+    let strand = inp.palette.iter().position(|c| c.key == kind).unwrap() as u8;
+    let over = six.f64(&["water", "strand", "over_level_m"]).unwrap();
+    let s = &g.sheet;
+    for key in ["lake", "tarn"] {
+        let pl = inp.pts(six.str(&["water", key, "line"]).unwrap()).unwrap();
+        let level = six.f64(&["water", key, "level_m"]).unwrap();
+        let b = super::super::geom::bounds(&pl);
+        let (mut cells, mut high) = (0, 0);
+        for j in 0..s.h - 1 {
+            for i in 0..s.w - 1 {
+                let (x, y) = (s.x(i), s.y(j));
+                if x < b[0] - 20.0 || x > b[1] + 20.0 || y < b[2] - 20.0 || y > b[3] + 20.0 {
+                    continue;
+                }
+                if sk.of(g, &h, i, j) == strand {
+                    cells += 1;
+                    let z = f64::from(h.q[s.idx(i, j)]) / 128.0;
+                    high += usize::from(z >= level + over);
+                }
+            }
+        }
+        println!("the {key}: {cells} cells of strand, {high} over its height");
+        assert!(cells > 30, "the {key} has a strand");
+        assert_eq!(high, 0);
+    }
+}
