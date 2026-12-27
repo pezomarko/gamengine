@@ -2185,7 +2185,8 @@ Both browser builds draw and walk a land; the native client does what it did.
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
   where it lies and is asked again four seconds later (one that fails again twice as long
-  after, up to a minute: review RV7, finding 6; while one within the world's reach of the
+  after, up to 16 s since 2026-12-27, a minute before, well inside a placed body's 30 s
+  wait: review RV7, finding 6, and RV11, finding 10; while one within the world's reach of the
   body is failing the page's status line says "The land ahead is still coming.", gone when
   it has come), of the site and not of the cache
   (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
@@ -2229,7 +2230,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
   (the site lists the scenery's files, `files.txt`); a model or its crown that fails is
   asked again after 4 s, waiting in the queue and not in a worker, three times at the most,
-  the last time drawn without the crown (review RV7, finding 4 and its recheck).
+  the last time drawn without the crown (review RV7, finding 4 and its recheck). Since RV9's
+  cure it is asked again for as long as it fails, waits doubling to 16 s; a crown that fails a
+  third time has its trees drawn bare (2026-12-27, review RV11, finding 10: they stayed
+  undrawn for ever). Left open: the model is fetched again with its crown at every try.
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
@@ -2246,9 +2250,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   made yet (an arrival far from the first spawn: a returning character at its rest place),
   the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
   the page says the game is loading, until the world of its window is made, behind the
-  frames, with every piece whose inner bounds lie within the window (in it, or failed to
-  come: review RV10, a body on the church's floor was predicted over the hole until its
-  piece came, 311 corrections in 10 s; with the church 5 s late it waited 11.3 s, none);
+  frames, with every piece whose inner bounds lie within the window (review RV10, a body on
+  the church's floor was predicted over the hole until its piece came, 311 corrections in
+  10 s; with the church 5 s late it waited 11.3 s, none; until 2026-12-27 a piece that had
+  failed counted as held where a tile did not: one rule for both since, RV11, finding 10);
   a tile of the window that failed to come keeps the wait until it comes, for a failed
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
@@ -4292,7 +4297,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
   harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
   does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
-  the first body's feet as before. 2026-12-27 (package K15; review RV12, finding 3): a squad is
+  the first body's feet as before. The client's own aim does the same since 2026-12-27 (K12):
+  the camera's ray (`re_aim`) meets no body whose status mask carries `PASSES` (the bodies the
+  zone says the own one walks through for peace), where it stopped at them while the zone's
+  passed over. 2026-12-27 (package K15; review RV12, finding 3): a squad is
   one side in the help rule. A companion's hit on another player's body marks its commander too,
   and a companion counts as having fought lately when its commander has, so a body at peace
   heals neither the commander whose squad fights a person nor the squad of a commander who does.
@@ -4325,7 +4333,8 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
 - **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
   land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
   the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
-  bound). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  bound), `inside` (the land's zone it closes, `monastery_valley`; none: the one its bar's
+  middle stands in). It opens to a bound character that has its trial: the Narrows with no `needs`, the
   West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
   body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
   journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
@@ -4334,17 +4343,52 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
   names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
   shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
-  open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
+  open to the character, as the Arena's. The leaves are no solids: the land's build makes none
+  of a prop whose `when` names a gate (`things::Builder::props`; the Arena's portcullis and
+  every other `when` keep their boxes), and `land check` faults a solid of the land that
+  stands in a gate's bar (review RV13: the shut leaves were solids for every body, so the
+  Narrows opened to nobody; on the test land since, bound, through the Narrows to 330 units
+  past the bar and through the West Pass with `spring` passed, held there without it, and
+  unbound held at the Narrows). **The net under the walls** (review RV13, second finding: a
+  body with the Leap went round the bar over the Narrows' wall's west end, 41 of 1,125 ways
+  tried): once a second the zone puts back a body found out of the zone that every gate of
+  it keeps the body in (`gate::keeping`: an unbound one, outside Monastery Valley; a bound one
+  without `spring` is not kept, the Narrows being open to it and the way round with them), at
+  that zone's rest place nearest to it, and tells it the nearest gate's sentence; out of
+  every zone (the world's edge) counts as outside; a map has no gate and asks nothing. The
+  walls' ends themselves are the designer's. Within 5 m of a shut gate's bar the tracker says its
   sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
   finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
   **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
   leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
-  for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  for everybody, and `land check`'s dressing faults a shut leaf that stands in an open one left
+  there) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
   table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
   answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
   is not one); a solid of the land per character (the land's world is one for every body);
   the open leaves hidden per character among the tiles' instances (the trees' draw knows no
   character).
+- **A place says its name** (2026-12-27, K12; W6 2.2, its E6; BUILDING.md's vocabulary
+  promised it). The `gm_area` the own body comes into is named once in the banner lane, for
+  the 3 s a zone's name stands ("You arrive at the Yard." in the log), and kept in the corner
+  beside the zone's: "Monastery Valley · The Yard". The area is the first in the places'
+  order that holds the body and has a `place.<key>` row (as the first box wins for fog, so
+  the church inside the monastery); leaving one for none says nothing, and on arriving in a
+  zone only the zone's banner speaks. On a map too (the Town's Yard and Range). The zone in
+  the corner is the land's region the body stands in (`land::zone_said`, 2.4), as before:
+  the switch-over's case 56 asked for that, and it keeps the last region outside every one.
+  Rejected: the area in the arrival's banner beside the zone (two names at once for one who
+  has just come).
+- **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
+  role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
+  stays his shop), within the smith's reach, shows its line over its head for as long as the
+  Yard's teacher's stands (5 s); the prompt is `person.<role>.prompt` ("Talk to the
+  watchman"). A watchman's line is by the gate nearest him: `hello_shut` while it is shut to
+  the character, `hello_open` once it is open (on a land without a gate, open once bound).
+  Seen on the test land at the Narrows: bound, "The road is open. Mind yourself out there.";
+  unbound, "Nobody goes through until the gate opens for them." The miller, the farmer and the
+  porter say their `hello`. Rejected: the line in the toast lane (it is the person's, and
+  stands over the person as the teacher's does).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the

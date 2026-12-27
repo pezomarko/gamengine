@@ -766,12 +766,14 @@ impl Land {
         self.coming.waiting = waiting;
     }
 
+    /// Whether the world holds the tiles and the pieces about `body`: one that failed to
+    /// come is not held, a tile as a piece (review RV11, finding 10), and keeps a placed
+    /// body's wait to its end.
     #[cfg(target_arch = "wasm32")]
     pub fn holds_about(&self, body: Vec3) -> bool {
         self.stream.holds_about(body)
             && pieces_held(&self.stream.making().land.manifest.pieces, body, |name| {
                 self.world.pieces().iter().any(|w| w.name == name)
-                    || self.coming.failed.contains(name)
             })
     }
 

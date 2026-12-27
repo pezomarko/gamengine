@@ -128,7 +128,8 @@ impl Facts {
         }
         // (Counted within its part: START.md 5, "Stages in parts".)
         let rite = pack.stage_of(gm_net::control::RITE);
-        let (at, n) = rite.map_or((0, 0), |(i, _)| pack.in_part(i));
+        let all = pack.stages.len();
+        let (at, n) = rite.map_or((all, all), |(i, _)| pack.in_part(i));
         Facts {
             over: say(W::RiteOver, &[("n", at.into()), ("max", n.into())]),
             name: around.name.to_string(),
