@@ -20,8 +20,10 @@ use gm_land::land::{LandError, MANIFEST, Manifest, fnv1a64, piece_files, tile_fi
 /// Tiles asked for at once: a browser opens six connections to one origin.
 pub const IN_FLIGHT: usize = 6;
 /// A tile that failed to come is asked for again after this many seconds; until then it
-/// is a wall where it lies.
+/// is a wall where it lies. One that fails again waits twice as long, up to
+/// `RETRY_MOST_SECS` (review RV7, finding 6: every 4 s for ever).
 pub const RETRY_SECS: f64 = 4.0;
+pub const RETRY_MOST_SECS: f64 = 60.0;
 
 /// Where the page keeps a land's files: `<assets>/lands/<name>`.
 pub fn base(assets: &str, name: &str) -> String {
@@ -37,8 +39,11 @@ pub struct Files {
     base: String,
     /// The bytes of tiles that have come and are not read yet.
     came: Mutex<HashMap<[i32; 2], Vec<u8>>>,
-    /// The tiles that failed to come, with why and when (seconds of the page's clock).
+    /// The tiles that failed to come, with why and when they may be asked again (seconds
+    /// of the page's clock), and the wait the next failure of each would have.
     failed: Mutex<HashMap<[i32; 2], (String, f64)>>,
+    /// (Whole seconds: a map of the kind the drawing has already, no new code for it.)
+    waits: Mutex<HashMap<[i32; 2], u32>>,
     /// The tiles that failed once, in any way: asked of the site the next time.
     reload: Mutex<HashSet<[i32; 2]>>,
 }
@@ -78,6 +83,7 @@ impl Files {
             base,
             came: Mutex::default(),
             failed: Mutex::default(),
+            waits: Mutex::default(),
             reload: Mutex::default(),
         })
     }
@@ -109,14 +115,16 @@ impl Files {
         match bytes {
             // Bytes that are not the manifest's are a tile that failed to come: a wall
             // where it lies, asked for again after the pause, of the site (review RV7).
-            Some(bytes) => self.manifest.tile_from(at, &bytes).inspect_err(|e| {
-                log::warn!("the land's tile {at:?}: {e}; a wall where it lies until it comes");
-                self.reload.lock().expect("the tiles to reload").insert(at);
-                self.failed
-                    .lock()
-                    .expect("the failed tiles")
-                    .insert(at, (e.to_string(), now()));
-            }),
+            Some(bytes) => match self.manifest.tile_from(at, &bytes) {
+                Ok(read) => {
+                    self.waits.lock().expect("the waits").remove(&at);
+                    Ok(read)
+                }
+                Err(e) => {
+                    self.failed_now(at, e.to_string());
+                    Err(e)
+                }
+            },
             None => Err(LandError::Read {
                 path,
                 error: "it has not come yet".into(),
@@ -147,15 +155,30 @@ impl Files {
                     .expect("the tiles that came")
                     .insert(at, bytes);
             }
-            Err(why) => {
-                self.reload.lock().expect("the tiles to reload").insert(at);
-                log::warn!("the land's tile {at:?}: {why}; a wall where it lies until it comes");
-                self.failed
-                    .lock()
-                    .expect("the failed tiles")
-                    .insert(at, (why, now()));
-            }
+            Err(why) => self.failed_now(at, why),
         }
+    }
+
+    /// The tile at `at` failed (it did not come, or its bytes are not the manifest's): a
+    /// wall where it lies, asked for again of the site after its wait, each failure
+    /// waiting twice as long as the last, `RETRY_MOST_SECS` at the most.
+    fn failed_now(&self, at: [i32; 2], why: String) {
+        let wait = {
+            let mut waits = self.waits.lock().expect("the waits");
+            let wait = waits
+                .get(&at)
+                .map_or(RETRY_SECS, |&w| (w as f64 * 2.0).min(RETRY_MOST_SECS));
+            waits.insert(at, wait as u32);
+            wait
+        };
+        log::warn!(
+            "the land's tile {at:?}: {why}; a wall where it lies, asked for again in {wait:.0} s"
+        );
+        self.reload.lock().expect("the tiles to reload").insert(at);
+        self.failed
+            .lock()
+            .expect("the failed tiles")
+            .insert(at, (why, now() + wait));
     }
 
     /// Whether a tile failed to come long enough ago to be asked for again; if so it is
@@ -163,7 +186,7 @@ impl Files {
     pub fn retry(&self, at: [i32; 2]) -> bool {
         let mut failed = self.failed.lock().expect("the failed tiles");
         match failed.get(&at) {
-            Some(&(_, when)) if now() - when >= RETRY_SECS => {
+            Some(&(_, again)) if now() >= again => {
                 failed.remove(&at);
                 true
             }
