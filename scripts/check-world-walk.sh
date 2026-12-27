@@ -18,9 +18,11 @@
 # inside one leg with a run at it. The run fails on:
 #  - a travel card or a handoff: a bot's session in a second zone process, or anything the
 #    zone hands it or asks of it (a travel ticket, a refusal, a scene, a kick);
-#  - a stall: in some 5 s of a leg the body covered less than half of what running covers
-#    (800 of 1,600 units: its own steps as its prediction made them, a correction not counted;
-#    no stretch is let off, a gate's turn and a stair included: none is slower);
+#  - a stall: in some 5 s of the game (the zone's ticks) the body covered less than half of
+#    what its running covers (its sheet's speed, (280 + 2 agility) times its frame's mobility:
+#    290 to 330 units a second, 379 with every point in agility; its own steps as its
+#    prediction made them, a correction not counted; no stretch is let off, a gate's turn and
+#    a stair included: none is slower);
 #  - a loss of position: more corrections a minute than budgets.toml [net]
 #    max_walk_corrections_per_min (1; a lone walker on the country has 0); the hub's record
 #    after the bot left more than a unit from where it stood, or facing another way; a bot not
@@ -348,6 +350,8 @@ while IFS=$'\t' read -r k from to at yaw zones name; do
   offline "$name"
   IFS='|' read -r _ rzone rx ry rz ryaw <<<"$(record "$name")"
   secs="$(field "$walked" secs)"; travelled="$(field "$walked" travelled)"
+  run="$(field "$walked" run)"
+  stall="$(awk -v r="$run" 'BEGIN{printf "%.0f", 0.5 * 5 * r}')"
   corr="$(field "$walked" corrections)"; unexpl="$(field "$walked" unexplained)"
   ground="$(field "$walked" ground_5s)"; gap="$(field "$walked" max_gap_ticks)"
   told="$(field "$walked" zones)"; sessions="$(field "$walked" sessions)"
@@ -361,7 +365,7 @@ while IFS=$'\t' read -r k from to at yaw zones name; do
   v() { verdicts+=("$1|leg $k ($name): $2"); }
   v "$([[ "$(field "$walked" done)" == 1 ]] && echo 1)" "walked to its end, $metres m of $(awk -v a="$from" -v b="$to" 'BEGIN{printf "%.0f", b - a}') in $secs s"
   v "$([[ "$sessions" == country:country && -z "$asked" ]] && echo 1)" "one zone process ($sessions), nothing handed or asked (${asked:-nothing})"
-  v "$(awk -v g="$ground" 'BEGIN{print (g >= 800) ? 1 : 0}')" "no stall: the least ground in 5 s $ground units (half of running: 800)"
+  v "$(awk -v g="$ground" -v m="$stall" -v r="${run:-0}" 'BEGIN{print (r > 0 && g >= m) ? 1 : 0}')" "no stall: the least ground in 5 s $ground units (half of its running at $run u/s: $stall)"
   per_min="$(awk -v c="$corr" -v s="$secs" 'BEGIN{printf "%.2f", c / ((s > 1 ? s : 1) / 60)}')"
   v "$(awk -v r="$per_min" -v m="$CORR_MAX" 'BEGIN{print (r <= m) ? 1 : 0}')" \
     "corrections $corr in $secs s, $per_min a minute (at most $CORR_MAX; unexplained $unexpl)"

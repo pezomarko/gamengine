@@ -215,6 +215,9 @@ pub struct WalkReport {
     /// The zone a player would be told he is in (`walk::zone_said`), read every quarter of
     /// a second of its first leg: each zone it was told, with the second it was told it.
     pub zones: Vec<(f32, String)>,
+    /// How fast its body runs, units a second (its sheet's: (280 + 2 agility) times its
+    /// frame's mobility, and what it wears): what a stall is measured against.
+    pub run_speed: f32,
 }
 
 impl BotReport {
@@ -911,6 +914,7 @@ impl BotRun {
             ground_5s,
             ground_5s_along: trail.get(from).copied().unwrap_or(0.0),
             zones: self.zone_trail.clone(),
+            run_speed: self.client.sheet.derived.max_speed,
         })
     }
 
