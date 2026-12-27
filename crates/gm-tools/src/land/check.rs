@@ -177,8 +177,9 @@ pub const COUNTRY: Counts = Counts {
     // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
-    // three gates that stand as their pieces.
-    solids: 4176,
+    // three gates that stand as their pieces; since 2026-12-27 the six zones' 228, the three
+    // ways out over the void broken at their second span (docs/WORLD.md 17).
+    solids: 4109,
     unseen: 102_016,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[

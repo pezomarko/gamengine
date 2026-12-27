@@ -4368,3 +4368,18 @@ Forest's post where the moor road leaves the West Road points to High Moor at 10
 the road; it said 195, the bearing of the join's short piece. Rejected: the generator keeping a
 place by the nearest zone as it keeps a solid (its code, not a table's; it would keep a box
 drawn over the void). The country's pin 0x057198a45ef65fdf; its areas 62, its goals 36.
+
+*The ways out over the void read closed where a walker meets them.* The Broken Bridge ran its
+deck 432 m out and the Sea Bridge 734 m, the Old Causeway 362 m, each breaking off at its far
+end: from the road's end and from the deck a walker saw the deck run on into the gorge's far
+wall or the sea's line, and the end showed only on the last metres. Each is now broken at its
+second span (the order's "a bridge broken at its second span"), in the six zones' table: the
+deck from 4 m back on its road to 60, 42 and 26 m out, a half-width stub 4 to 6 m past that,
+the two parapets stopping short of it at different lengths; the second pier gone with the
+fallen spans, so that the nearest standing thing is 28 to 67 m beyond the deck's end (out of a
+jump's reach); every later pier left on the drawn line to the drawn deck's end, its top lowered
+by a pattern (1 to 23 m), a row of stumps across the gorge or the water with nothing on them.
+`params.toml` says the breaks; the ground's ramps to the decks are as they were. Rejected: the
+Old Causeway under water (a deck a body may stand on below the surface, the water rule's edge);
+a sign or a barrier at the break (dressing, and a wall the order does not ask for); keeping the
+long decks with a marker at their ends (a walker still meets the deck running on).
