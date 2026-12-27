@@ -196,37 +196,31 @@ fn ground_at(sheet: &Sheet, h: &Heights, p: P) -> f64 {
     }
 }
 
-/// The highest point of a floor beside a pass's barrier, the ground under the barrier left
-/// out (a body stands on neither the barrier's ground nor its neighbours' under the same
-/// line): of its corners clear of the barrier's band (`n` square to it) and the points where
-/// its edges cross the band's two faces; none if the floor lies wholly in the band. Without
-/// a band: its highest corner.
+/// The highest point of a floor on the valley's side of a pass's barrier (G22, the
+/// architect's decision (A): its ways out hold a body leaving the valley): of its corners
+/// beyond the barrier's inner face (`n` into the valley) and the points where its edges
+/// cross that face, the ground under the barrier's line and beyond it left out; none if the
+/// floor lies wholly there. Without a side: its highest corner.
 fn side_top(pts: &[P; 3], hs: &[f64; 3], fp: &Footprint, n: Option<P>) -> Option<f64> {
     let Some(n) = n else {
         return Some(hs[0].max(hs[1]).max(hs[2]));
     };
-    // The faces: the footprint's extent along n from its middle.
     let off = (n[0] * fp.cos + n[1] * fp.sin).abs() * fp.hl
         + (-n[0] * fp.sin + n[1] * fp.cos).abs() * fp.hw;
     let sd: Vec<f64> = pts
         .iter()
-        .map(|p| (p[0] - fp.c[0]) * n[0] + (p[1] - fp.c[1]) * n[1])
+        .map(|p| (p[0] - fp.c[0]) * n[0] + (p[1] - fp.c[1]) * n[1] - off)
         .collect();
     let mut top: Option<f64> = None;
     let mut keep = |z: f64| top = Some(top.map_or(z, |t: f64| t.max(z)));
-    for face in [off, -off] {
-        for k in 0..3 {
-            let l = (k + 1) % 3;
-            let (a, b) = (sd[k] - face, sd[l] - face);
-            if a * b < 0.0 {
-                let t = a / (a - b);
-                keep(hs[k] + t * (hs[l] - hs[k]));
-            }
-        }
-    }
     for k in 0..3 {
-        if sd[k].abs() >= off {
+        if sd[k] >= 0.0 {
             keep(hs[k]);
+        }
+        let l = (k + 1) % 3;
+        if sd[k] * sd[l] < 0.0 {
+            let t = sd[k] / (sd[k] - sd[l]);
+            keep(hs[k] + t * (hs[l] - hs[k]));
         }
     }
     top
@@ -519,7 +513,7 @@ pub fn closing_top(
     tops: &[(Footprint, f64)],
     way_out: bool,
 ) -> f64 {
-    // A pass's barrier: the ground under its line is no floor (G22).
+    // A pass's barrier: the floors on the valley's side (G22, decision (A)).
     let side = if way_out { rule.inside_of(fp) } else { None };
     let mut high =
         highest_floor_side(sheet, h, fp, rule.reach_m, side).unwrap_or(f64::NEG_INFINITY);

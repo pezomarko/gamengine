@@ -1860,11 +1860,28 @@ pub fn barriers_gated(
     let jobs: Vec<(usize, u32)> = (0..faces.len())
         .flat_map(|k| probe::RATES.map(|rate| (k, rate)))
         .collect();
+    // The valley's ways out hold a body leaving it only (G22, the architect's decision (A)
+    // of 2026-12-27): whoever stands outside its pass walls and field walls is bound and
+    // walks in through the Narrows' gate at will, so a shot that comes down in the valley
+    // from another zone is no fault. Every other barrier of every zone keeps both ways.
+    let valley = view
+        .manifest
+        .zones
+        .iter()
+        .position(|z| z.key == "monastery_valley");
+    let into_valley = std::sync::atomic::AtomicUsize::new(0);
     let tallies = probe::shared(&jobs, |&(k, rate)| {
         let f = &faces[k];
         let mut t = probe::Tally::default();
         for s in probe::shots(f, rate) {
-            let end = probe::shoot(&g, f, &s, rate);
+            let mut end = probe::shoot(&g, f, &s, rate);
+            if let (probe::End::Other(_, q), Some(v)) = (&end, valley)
+                && f.zone != v
+                && lines.zone(f64::from(q.x), f64::from(q.y)) == Some(v)
+            {
+                into_valley.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                end = probe::End::Held;
+            }
             match end {
                 probe::End::Unfair => continue,
                 probe::End::Held => {}
@@ -1921,6 +1938,13 @@ pub fn barriers_gated(
             out[i],
             other[i],
             pockets[i]
+        ));
+    }
+    if valley.is_some() {
+        r.say(format!(
+            "barriers: {} shots came down in the valley from another zone over its ways out \
+             (no fault: they hold a body leaving it, the architect's decision (A))",
+            into_valley.load(std::sync::atomic::Ordering::Relaxed)
         ));
     }
     for (k, t) in crossed {

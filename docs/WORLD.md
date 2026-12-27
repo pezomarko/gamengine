@@ -4610,7 +4610,15 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     sides: `land check` shoots into the valley as well as out of it. A first version counted
     the valley's side alone (W13's text: "on the zone's side and along it"). It held only
     because the table's old tops still stood over the outside's floors, so it was withdrawn
-    the same day. Whether a way out need hold a body coming in is the architect's to say.
+    the same day. The architect's decision (A), the same day: the valley's two ways out
+    (its pass walls, piers, block and grille, and its field walls) hold a body LEAVING it
+    only. Whoever stands outside them is bound and may walk in through the Narrows' gate at
+    any time, so a jump over them into the valley takes nothing the gate would not give. A
+    pass's barrier counts the floors on the valley's side again (beyond its inner face), and
+    `land check` takes no shot that comes down in the valley from another zone for a fault
+    (it counts them: 1,497 on lake and country with the glacis below, 0 without it). Every
+    other barrier of every zone keeps both ways. Rejected (B), holding both ways: twice the
+    earthworks, on the neighbours' side, for a wall nobody needs to be stopped by.
     Measured (`land build country`, solids standing 3 m or more over their ground): the
     Narrows' tallest stretch stays 26.0 m. By the gates the walls and piers stand 3.5 to 4 m higher, from the
     raised road's banks (1 in 2, rising along the walls to the gateways). The piers now
@@ -4639,6 +4647,19 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     a fault once that cure is on `main`. Rejected: closing it by land (every face of the ring
     cut over 67 degrees); the reviewer's flood (any step of 0.9 per cell, standing where the
     hull is not in a solid), which walks across faces no body stands on.
+  - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
+    package). The K18 harness walked out of every zone at four places on the world's edge.
+    The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh
+    (-137485, -56286) and High Moor (-135809, 50194 and -136043, 46839), with water deeper
+    than the waist closed as `land check` closes it, dry ground goes only 68 to 77 units past
+    the zones (108 to 135 with the air climb). Beyond that lies the sea floor, which the flood
+    walks for more than 6,000 units once the water is open. The water rule that carries a body
+    back from deep water (the architect's answer 1 to W8, W8 2.4) is not in the mover yet, so
+    today a body walks out on the sea floor. Salt Marsh's 98 u face only drops into it. The
+    fourth, Quarry Hills (6373, 131950), is ground just outside the line: 786 units at most
+    (993 with the air climb), within the 48 m that `land check` allows (EDGE_M). From where a
+    body slides down there (118, 133024) it walks back into the zone. Rejected: a lip along the
+    coast by the generator, which would cut the beaches and the wading strip.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
