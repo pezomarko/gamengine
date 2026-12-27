@@ -5035,16 +5035,12 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
       28 m 35 px, so a hump of 5 to 8 m is 6 to 10 px of it, and 11 to 18 px from 300 m. On
       bearings 58 to 134 degrees (full from 76 to 118): from 144 wood.04 stands on the top to
       the brink. Nothing within 8 m along the rim of the crane, whose stance stays 311.0 m.
-    - *A thin stand on the top: the rule is here, its table waits.* The rule (`trees.rs`,
-      `[scatter] quarry_top`) strews trees (the woods' oaks and broadleaves) and scrub (bushes
-      and young broadleaves) by the woods' draw and the trees' keep, on the hill outside the
-      rim and not in a wood nor within 6 m of one, thicker toward the back, none within a few
-      metres of a node of the quarry's, so no trunk hangs over a brink. Its table is not in
-      `params.toml` yet, so the top is still bare: `land check` holds the land's instances by
-      model and its unseen colliders to the numbers in the generator's check (`FIRST`, `LAKE`,
-      `COUNTRY`), which were not this package's to move. With the table as it was tried (76
-      trees and 121 of scrub; the valley's instances 38,184 to 38,381 of the 65,536 a zone may
-      hold) the table, those numbers and the three pins are one change.
+    - *A thin stand on the top.* 76 trees (the woods' oaks and broadleaves) and 121 of scrub
+      (bushes and young broadleaves) by the woods' draw and the trees' keep, on the hill
+      outside the rim to 80 m from it and not in a wood nor within 6 m of one: 45 in 100 cells
+      of 10 m by the brink to 80 in 100 at the back, where it meets wood.04; none within 7 m
+      (scrub 3 m) of a node of the quarry's, so no trunk hangs over a brink. The valley's
+      instances: 38,184 to 38,381 of the 65,536 a zone may hold.
     - *An apron at the faces' feet.* Against the foot of each drawn line's face, on that
       line's floor: 1.4 to 3.0 m high at the foot and 8 to 11 m out over the floor (two noises
       along the line, so its outer edge is no line), hollow towards its toe, under 40 degrees
@@ -5052,7 +5048,7 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
       door's cutting cuts through it). None where the face behind stands under 2 m (the pit's
       open south and east), and no corner of a cell of natural ground moves.
     What moved: 181 nodes of the hill raised (the most 6.7 m, its steepest natural cell 30
-    degrees) and 673 of the floors (the most 2.8 m); none lowered; the country 720 bytes
+    degrees) and 673 of the floors (the most 2.8 m); none lowered; the country 7,848 bytes
     larger. No tree, rock or thing that stood moved (one on the hill rose with its ground),
     and no check height: the wave ends before the check
     heights behind the wall (from 61.8 m out), and the apron leaves a gap of about 15 m at the
