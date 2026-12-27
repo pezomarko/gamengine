@@ -4396,3 +4396,23 @@ metres each reads as what it is; from a kilometre the stones, the Beacon and the
 small at true scale in the far air, the client's (its list). Rejected: a new model (none is
 needed for boxes); a landmark taller than the plan's character (a 45 m oak is already twice the
 canopy). Pins: `country` 0x91dc1fb52ccfdb24, `lake` 0x9b93916c7f667bc5.
+
+*The Bell Tower taller, broader, dark at its top* (the orchestrator's decision of 2026-12-27:
+the owner's "the tallest thing in the world and visible from every neighbouring zone", and 10
+to 19 px of pale spire is not that). In the City's table the tower stands 121 m over the square
+(was 81: one and a half times), its shaft 20 m square (was 14) with its middle 3 m south so that
+its north face stays where the walk from the West Pass ends, 7 m north of the middle; its belfry
+a dark core within four dark piers, its roof dark and its spire a dark red, both in paints of
+their own drawn flat (`bo_tower_top`, `bo_spire_top`: no tile; the pair's palette), the bell
+beam's row now the belfry's core. Measured, its visible height in px of a 1080 frame (the tower
+painted flat in a scratch build and the frames compared): from Quarry Hills' North Road (2.2
+km) 22 before, 37 after; Lake Country's fork (2.3 km) 13, 29; River Mouth's South Road (2.7 km)
+12, 24; the Old Forest's West Road (2.0 km) 13, 30; High Moor's road (3.5 km) 15, 24; through
+the South Gate's arch 29, 35; the valley's West Pass road (V34, 3.4 km) 14, 24; Sea Cliffs'
+downs road (3.3 km) 24 after; from where the Narrows open (V33, 2.9 km) and from Salt Marsh's
+forest road (3.1 km) none, the ground and the wood stand between. Seen: close (320 m) the dark
+top reads as such; from 2 km on the far air brings the whole tower to its fog's colour, so that
+there the height carries it and the dark does not (the client's far air, on its coder's list).
+Rejected: more than one and a half times (the decision's bound); a lit or emissive top (the
+client's). Pins: the pair 0xa171d1762448613d, the first build 0xe85f5c736fd338e7, `lake`
+0xdfa27602db0604f0, `country` 0xa9bbd979adb7eca1.
