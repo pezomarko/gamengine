@@ -198,6 +198,26 @@ without it is refused at the start. A map lends as before, everywhere in it.
   tiles (section 14); sixty-four bound players in the starting valley at once is not the
   valley's case, and a number in the stack moves when a measure says so. Rejected: no bound
   (the tick's line crossed by a crowd of the bound); moving `max_tick_p99_us`.
+- **Who holds a squad, and who waits** (2026-12-27, after review RV14's findings 2 to 4).
+  **An idle commander lets go.** While somebody on its feet waits in the line, a commander
+  whose player has done nothing for three minutes (`--lend-idle SECS` beside `--lend-most`,
+  180; the session's clock of play, the last frame that differed from the one before it,
+  which the raid's idle rule reads) is let go of its recruits, the longest idle first, one
+  for each who waits, and told so ("You stood idle while others waited, so your recruits
+  went to them. Play on to get a squad again."); the first who waits is lent them at the
+  same check. A fight is finished first, as at the line, and hires stay. He is lent
+  nothing more until he plays; then he is asked as one who has just come, so in a full
+  valley he joins the line's end. Nobody waiting, nobody is let go. Before, a squad was
+  held for as long as its commander's client sent frames, and a client sends one every
+  tick, keys or none: thirty-two open windows held all thirty-two squads for ever.
+  **No slot, no place in the line.** A commander whose slots are all its hires' is lent
+  nothing, so it is not asked, does not wait and is not told (it was put in the line,
+  asked first when a squad freed, lent nothing, and told again each time). **A body whose
+  client has gone on to another zone** (a ghost, kept up to ten seconds) is passed over
+  and leaves the line; if its way does not open it is asked again. Rejected: letting an
+  idle commander go with nobody waiting (three bodies vanish beside a player who reads the
+  map, for nobody's gain); the kick's clock (it asks for no datagram at all, which only a
+  hidden tab gives); a place kept in the line for the idle one (he is not there to take it).
 - **What stays.** Hires are never let go by this (`Director::dismiss_recruits` takes the
   recruits alone); on land they come along wherever the zone allows squads, as on a map. A
   session that ends, a travel or a logout takes the whole squad, as before (3.2).
