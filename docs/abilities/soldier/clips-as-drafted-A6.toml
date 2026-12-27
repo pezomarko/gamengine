@@ -1,0 +1,324 @@
+# The rows the Soldier's kit adds to or changes in assets/content/anims.toml (SOLDIER-KIT.md 1, 2.4),
+# A6, team Abilities, designer seat, 2026-12-24. Not baked: the designer who bakes them solves every
+# keyed pose on his own skeleton (striker.gmm) and judges it on captures of his body, as A5 did for
+# hers (CLIPS-AS-BUILT.md: a key worked out on a mannequin did not fit her body). The places given
+# for keys are his feet frame (+X forward, +Y left, +Z up, units) and come from blade_fk.txt (baked
+# clips, posed on his skeleton) and library_tip.txt (library clips, his T-pose offsets on the
+# library's hand: within about 2 u of his body where both exist).
+#
+# `after = true` marks where the coder's clips package puts it once the animator honours it (the A4
+# answers: accepted with the five clips of hers); `exit` and `hold` (the hit-stop) are new animator
+# behaviour named in SOLDIER-KIT.md 6. A row whose clip exists already is marked "exists".
+
+# ---------------------------------------------------------------- the sword's chain
+
+# Sword (sword): exists, unchanged. Sword_Regular_A + _Rec: the body crouches 18 u (the head 49 -> 31
+# by 0.17 s) and draws the blade back low behind his right hip; at the strike 0.20 the tip is behind
+# his right hip (-22, -30, 27); [0.20, 0.33) is the cut: the tip through his front right at 14 u
+# (knee height, bearing -45 at 0.236) to his front left at chest height (bearing +25, height 46, at
+# 0.273), ending high (64 u) a little left of his front; 1,665 u/s of clip time at its fastest.
+# [[clip]] key = "slash" (exists)
+
+# Backcut (sword_2): the library's backhand, which begins where Sword_Regular_A rests (the tip high in
+# front: A's rest (22, 5, 64), B's first frame (4, -1, 65)). Wind-up [0, 0.20): the hilt brought down
+# to his left hip, the blade laid back across his body (the tip behind his right hip, (-13, -13, 29)
+# at 0.20); [0.20, 0.30): the cut back across, from his left to his right at thigh height (the tip
+# through his front at 18 u, bearing -1, 41 u out, at 0.257; out to his right at 0.29), 2,083 u/s of
+# clip time; then B_Rec: the blade held out to his right, low, and brought back to the ready by 1.0 s.
+# Replaces `cut` for the Backcut (`cut` moves to the Downcut).
+[[clip]]
+key = "backcut"
+source = ["ual2:Sword_Regular_B", "ual2:Sword_Regular_B_Rec"]
+strike = 0.20
+rest = 0.30
+
+# Downcut (sword_3): `cut` (exists: ual1:Sword_Attack, 0.13 to 1.53 s, strike 0.27, rest 0.37): the
+# blade lifted on his right over his shoulder (the tip 72 u high at 0.20), then a falling diagonal
+# with a step into it: through his front right high (bearing -28, 62 u, at 0.273), his front at chest
+# height (0.307: 37 u, 54 u out), his front left low (0.323: 26 u), to the floor at his left (the
+# tip 9 u over the floor, 51 u out, bearing +63, at 0.373). It flows from the Backcut's end (the
+# blade out to his right). Play row below.
+
+# Mighty Strike (overhead): `smash` (exists), its own row as today: the blade raised behind his head
+# over [0.20, 0.43) (the grip 59 to 62 u high), over the top and straight down the middle at the
+# strike (the tip 64 u high at 0.47, 55 u at 0.507, 15 u at 0.540, 50 u out), resting 11 u over the
+# floor (0.57 to 0.62). It is no longer shared with the Downcut; the Drill keeps it.
+
+# Break Armor (break_armor): the library's Sword_Regular_C without its quick low pre-sweep (0.00 to
+# 0.23 s of the source, a forward sweep at 300 to 770 u/s of the tip that would read as a first
+# blow). From 0.23: the blade presented forward (the tip 48 u out at 47 u), circled up over his left
+# and over his head (the hand behind his head at 0.37, the source's 0.60), brought down from high
+# behind his right shoulder through his front right (bearing -24 at 31 u, 0.443) and his front
+# (0.460: 22 u) to his front left low (0.493: 14 u), the body crouched (the head 31 u) to 0.87 and
+# rising after: 1,951 u/s of clip time at its fastest.
+[[clip]]
+key = "round_cut"
+source = "ual2:Sword_Regular_C"
+cut = [0.23, 2.00]
+strike = 0.37
+rest = 0.47
+
+# Illusion Slash (illusion_slash): Sword_Regular_A as the Sword, its strike mark where the blade
+# crosses his front at chest height (0.25: the tip 43 u out at bearing 0, 25 u high), so that the
+# wave leaves as the blade passes the place it leaves from; the cut's second half and the recovery
+# after the release are seen once `after` exists (a cast's script ends at its release).
+[[clip]]
+key = "wave_cut"
+source = ["ual2:Sword_Regular_A", "ual2:Sword_Regular_A_Rec"]
+strike = 0.25
+
+# Thrust (thrust): `stab` with a draw-back keyed into its wind-up (stab's own fist does not move for
+# its first 0.17 s: the blade drifts 3 u). Keys (solve on his skeleton; places his feet frame):
+#   0.00  the idle_blade's arm (the blade up beside his right shoulder), so the fade in moves nothing
+#   0.12  drawn back: the fist beside his right ribs, GRIP about (-6, -13, 36), the elbow back and
+#         down; the blade levelled, pointing ahead along his facing, TIP about (19, -10, 38); the
+#         spine and chest turned 18 deg to his right (rz -9 each), so the left shoulder and the
+#         shield come forward; the hips 3 u down (offset z -0.10 hips' heights)
+#   0.20  the strike: the fist going forward, GRIP about (10, -8, 41), TIP (36, -6, 43); the turn
+#         undone; a step: the offset 4 u forward (x +0.13)
+#   0.27  out: GRIP (22, -6, 43), TIP (52, -6, 43) (stab's own end); the offset 6 u forward
+#   then stab's own recovery (its 0.30 to 1.00), the offset eased back to 0 by 0.60
+[[clip]]
+key = "lunge"
+source = "ual1:Punch_Cross"
+point = { on = "across", at = 0.33 }
+strike = 0.20
+rest = 0.30
+pose = [
+    { at = 0.00, upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)" },
+    { at = 0.12, upper_arm_r = "SOLVE: GRIP (-6, -13, 36), TIP (19, -10, 38)", forearm_r = "SOLVE", hand_r = "SOLVE", spine = "rz(-9)", chest = "rz(-9)", offset = [0.0, 0.0, -0.10] },
+    { at = 0.20, upper_arm_r = "SOLVE: GRIP (10, -8, 41), TIP (36, -6, 43)", forearm_r = "SOLVE", hand_r = "SOLVE", spine = "rz(0)", chest = "rz(0)", offset = [0.13, 0.0, 0.0] },
+    { at = 0.27, offset = [0.20, 0.0, 0.0] },
+    { at = 0.60, offset = [0.0, 0.0, 0.0] },
+]
+
+# ---------------------------------------------------------------- the shield
+
+# Shield Bash (shield_bash): `bash` (Shield_OneShot) brings the shield across from his left hip into
+# place during the wind-up and holds it still from the strike on: the strike has no motion. Keyed so
+# that the wind-up cocks the shield and the active part drives it:
+#   0.00  as bash's first frame (the shield at his left hip, face out to his left)
+#   0.11  cocked: the shield drawn back and up beside his left shoulder, SHIELD about (-2, 14, 42),
+#         its face turned forward (normal about (0.5, 0.85, 0)); the spine and chest turned 25 deg to
+#         his left (rz +12, +13), the left shoulder back; the hips 3 u down (z -0.10)
+#   0.13  the strike: the shield starting forward, SHIELD (2, 10, 41)
+#   0.20  driven: SHIELD about (16, -2, 40), the face straight ahead (normal (1, 0, 0)), the chest
+#         turned 10 deg to his right; a step, the offset 6 u forward (x +0.20)
+#   0.27  the rest: held there (bash's own place, (13, -8, 40)), the offset 6 u forward
+#   then bash's own recovery (held to 0.50, back to the hip by 0.83), the offset back to 0 by 0.60
+[[clip]]
+key = "bash_drawn"
+source = "ual2:Shield_OneShot"
+strike = 0.13
+rest = 0.27
+pose = [
+    { at = 0.11, upper_arm_l = "SOLVE: SHIELD (-2, 14, 42), normal (0.5, 0.85, 0)", forearm_l = "SOLVE", hand_l = "SOLVE", spine = "rz(12)", chest = "rz(13)", offset = [0.0, 0.0, -0.10] },
+    { at = 0.13, upper_arm_l = "SOLVE: SHIELD (2, 10, 41)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.20, upper_arm_l = "SOLVE: SHIELD (16, -2, 40), normal (1, 0, 0)", forearm_l = "SOLVE", hand_l = "SOLVE", spine = "rz(-5)", chest = "rz(-5)", offset = [0.20, 0.0, 0.0] },
+    { at = 0.27, offset = [0.20, 0.0, 0.0] },
+    { at = 0.60, offset = [0.0, 0.0, 0.0] },
+]
+
+# Shield Wall (shield_wall): `shield_up` (exists): the shield before his chest, SHIELD (13, -4, 40),
+# its face straight ahead (normal (0.99, 0.12, 0.02)), the sword raised behind it at his right, TIP
+# (14, -18, 51).
+
+# A blocked blow on the Shield Wall: the shield jolted back (laid over the guard, `over`), keyed on
+# shield_up: 0.00 nothing moved; 0.04 the left forearm and hand turned back (the shield 3 u nearer his
+# chest, its top tipped 8 deg back), the chest 3 deg back; 0.20 nothing moved.
+[[clip]]
+key = "shield_jolt"
+source = "ual2:Idle_Shield_Loop"
+cut = [0.0, 0.20]
+pose = [
+    { at = 0.00, forearm_l = "rz(0)", hand_l = "ry(0)", chest = "ry(0)" },
+    { at = 0.04, forearm_l = "SOLVE: SHIELD 3 u nearer his chest", hand_l = "ry(-8)", chest = "ry(-3)" },
+    { at = 0.20, forearm_l = "rz(0)", hand_l = "ry(0)", chest = "ry(0)" },
+]
+
+# A guard broken (the Shield Wall run out of stamina, or a stagger while guarding): the library's own.
+# The shield thrown out to his left (the left hand from before his chest (11, -4, 39) to (-9, 20, 37)
+# by 0.23 s), a step back (the pelvis 4 u back), the head dipped 3 u; back to the front by 1.07 s.
+[[clip]]
+key = "guard_broken"
+source = "ual2:Idle_Shield_Break"
+
+# ---------------------------------------------------------------- empty hands
+
+# Fists (fists): `punch` (Punch_Cross) does not move for its first 0.17 s; keyed draw-back:
+#   0.12  the right fist drawn back to his chin, FIST_R about (2, -6, 46), the chest turned 12 deg to
+#         his right (rz -6, -6)
+#   0.20  the strike: as punch's own (FIST_R (14, -7, 44)), the turn undone
+[[clip]]
+key = "punch_drawn"
+source = "ual1:Punch_Cross"
+strike = 0.20
+rest = 0.30
+pose = [
+    { at = 0.12, upper_arm_r = "SOLVE: FIST_R (2, -6, 46)", forearm_r = "SOLVE", spine = "rz(-6)", chest = "rz(-6)" },
+    { at = 0.20, spine = "rz(0)", chest = "rz(0)" },
+]
+
+# Hook (fists_2): the library's hook, unused until now (CLIP-GAPS 14): the right fist cocked back to his
+# right, swung wide and in to the middle low with a deep lunge (the pelvis 24 -> 15 u, the head 44 ->
+# 24 u at 0.27, the fist (44, 0, 22)): a hook to the body. Strike at 0.23 (the fist out wide to his
+# right, (7, -17, 38)), rest 0.30; then Melee_Hook_Rec.
+[[clip]]
+key = "hook"
+source = ["ual2:Melee_Hook", "ual2:Melee_Hook_Rec"]
+strike = 0.23
+rest = 0.30
+
+# ---------------------------------------------------------------- the struck body
+
+# The heavy flinch, laid over any stance (`over`): keyed on the idle from Hit_Knockback's first 0.13 s
+# (the body thrown back before it falls), then back: 0.00 nothing moved; 0.08 the spine -6, the chest
+# -8 and the head -14 deg about Y (thrown back), the upper arms out and up 25 deg, the offset 3 u back
+# and 1 u down; 0.13 held; 0.42 nothing moved. (The library has no heavy flinch: SOLDIER-KIT.md 0.7.)
+[[clip]]
+key = "hit_heavy"
+source = "ual1:Idle_Loop"
+cut = [0.0, 0.42]
+pose = [
+    { at = 0.00, spine = "ry(0)", chest = "ry(0)", head = "ry(0)", upper_arm_r = "rx(0)", upper_arm_l = "rx(0)", offset = [0.0, 0.0, 0.0] },
+    { at = 0.08, spine = "ry(-6)", chest = "ry(-8)", head = "ry(-14)", upper_arm_r = "SOLVE: out and up 25 deg", upper_arm_l = "SOLVE: out and up 25 deg", offset = [-0.10, 0.0, -0.03] },
+    { at = 0.13, spine = "ry(-6)", chest = "ry(-8)", head = "ry(-14)", offset = [-0.10, 0.0, -0.03] },
+    { at = 0.42, spine = "ry(0)", chest = "ry(0)", head = "ry(0)", upper_arm_r = "rx(0)", upper_arm_l = "rx(0)", offset = [0.0, 0.0, 0.0] },
+]
+
+# The knockdown's fall: Hit_Knockback from 0.07 (its first frames start crouched: the head at 25 u):
+# thrown back and up (the arms flung up, a foot off the floor) to 0.13, falling to the ground by 0.33
+# (the pelvis 1.4 u), a bounce, lying from 0.60. Played once on the DOWN stance, holding its last frame.
+[[clip]]
+key = "fall"
+source = "ual2:Hit_Knockback"
+cut = [0.07, 0.83]
+
+# Getting up: LayToIdle from 0.40 (lying, the hands pushed down) to its end (standing, the idle).
+# Played on leaving the DOWN stance (`exit`, SOLDIER-KIT.md 2.4), at 2.5 times its speed (0.45 s),
+# cut by any new stance but idle and run.
+[[clip]]
+key = "get_up"
+source = "ual2:LayToIdle"
+cut = [0.40, 1.53]
+
+# ---------------------------------------------------------------- the musket, as others see it
+
+# The shot's kick after its one tick (a shot's script is one tick: today no motion is seen): keyed on
+# `aim`: 0.00 the aim; 0.03 the arms 3 u back at the shoulders, the muzzle tipped up 8 deg (the right
+# hand ry -8), the head back 2 deg; 0.25 the aim again. Played with `after` (4.1).
+[[clip]]
+key = "shot_kick"
+source = "ual1:Pistol_Idle_Loop"
+point = { on = "along", at = 0.0 }
+cut = [0.0, 0.25]
+pose = [
+    { at = 0.00, hand_r = "ry(0)", head = "ry(0)" },
+    { at = 0.03, upper_arm_r = "SOLVE: the muzzle 3 u back", upper_arm_l = "SOLVE: 3 u back", hand_r = "ry(-8)", head = "ry(-2)" },
+    { at = 0.25, hand_r = "ry(0)", head = "ry(0)" },
+]
+
+# The musket's reload as others see it (the RELOAD stance, 2.8 s; today the procedural pose with the
+# off hand working at 7 Hz): keyed on `aim`, a loop of the reload's own stages played over the stance
+# (stretched by the animator to the reload's ticks as a stance of no marks plays once: the coder
+# stretches it to reload_ms): 0.0 to 0.3 the musket dipped, muzzle up 50 deg, butt at his right hip;
+# 0.3 to 0.7 the left hand to his belt and back (a cartridge), at the muzzle at 0.7; 0.9 to 2.1 three
+# strokes of the ramrod: the left hand up 14 u from the muzzle and down, 0.4 s a stroke; 2.3 to 2.6 the
+# musket brought level, the right thumb at the lock; 2.8 the aim.
+[[clip]]
+key = "reload_musket"
+source = "ual1:Pistol_Idle_Loop"
+point = { on = "along", at = 0.0 }
+cut = [0.0, 2.80]
+pose = [
+    { at = 0.00, upper_arm_r = "SOLVE: the aim" },
+    { at = 0.30, upper_arm_r = "SOLVE: muzzle up 50 deg, butt at the right hip", upper_arm_l = "SOLVE: the left hand at the muzzle" },
+    { at = 0.50, upper_arm_l = "SOLVE: the left hand at his belt, left front (6, 9, 30)" },
+    { at = 0.70, upper_arm_l = "SOLVE: the left hand at the muzzle" },
+    { at = 0.90, upper_arm_l = "SOLVE: 14 u over the muzzle" },
+    { at = 1.10, upper_arm_l = "SOLVE: at the muzzle" },
+    { at = 1.30, upper_arm_l = "SOLVE: 14 u over the muzzle" },
+    { at = 1.50, upper_arm_l = "SOLVE: at the muzzle" },
+    { at = 1.70, upper_arm_l = "SOLVE: 14 u over the muzzle" },
+    { at = 2.10, upper_arm_l = "SOLVE: at the muzzle" },
+    { at = 2.60, upper_arm_r = "SOLVE: the aim, levelled", upper_arm_l = "SOLVE: the aim's left hand" },
+    { at = 2.80, upper_arm_r = "SOLVE: the aim" },
+]
+
+# ================================================================ the plays
+
+# The chain: a backhand back across, and the downcut with a step (SOLDIER-KIT.md 0.7 4).
+[[play]]
+state = "blow"
+ability = "sword_2"
+clip = "backcut"          # was "cut"
+
+[[play]]
+state = "blow"
+ability = "sword_3"
+clip = "cut"              # was "smash"
+
+# Mighty Strike keeps its own row: state = "blow", ability = "overhead", clip = "smash" (exists).
+
+[[play]]
+state = "blow"
+ability = "break_armor"
+clip = "round_cut"        # new: it swung the blade hold's `slash`
+
+[[play]]
+state = "blow"
+ability = "thrust"
+clip = "lunge"            # was "stab" (stab stays the dagger's second and the backstab's)
+
+[[play]]
+state = "blow"
+ability = "shield_bash"
+clip = "bash_drawn"       # was "bash"
+
+[[play]]
+state = "blow"
+ability = "fists"
+clip = "punch_drawn"      # was "punch" (punch stays the pommel's and the empty hands')
+
+[[play]]
+state = "blow"
+ability = "fists_2"
+clip = "hook"             # was "punch"
+
+[[play]]
+state = "cast"
+ability = "illusion_slash"
+clip = "wave_cut"         # new: it cast the left palm's `bolt`
+# after = true            (once the animator has it)
+
+# The musket's and the Carbine's shot: the kick after the one tick (today the gun hold's `shoot`).
+[[play]]
+state = "cast"
+ability = "musket"
+clip = "shot_kick"
+# after = true
+
+[[play]]
+state = "cast"
+ability = "carbine"
+clip = "shot_kick"
+# after = true
+
+[[play]]
+state = "reload"
+hold = "gun"
+clip = "reload_musket"    # new: the RELOAD stance was procedural
+
+# The knockdown, the getting up, the guard broken, the heavy flinch (SOLDIER-KIT.md 2.4, 2.6).
+[[play]]
+state = "down"
+clip = "fall"             # new: the DOWN stance was procedural (on the back at once, the fall the 90 ms fade)
+# exit = "get_up"         (new animator behaviour: played on leaving DOWN at 2.5x, cut by any stance but idle and run)
+
+[[play]]
+state = "stagger"
+hold = "shield"           # (the left hand's hold, as a guard's: new for a stagger; or the coder's rule:
+clip = "guard_broken"     #  a stagger whose stance before it was GUARD)
+
+# The flinches are laid over any stance on a word of a hit (`over` today serves the stagger alone):
+# `hit` (exists) for a light or medium blow, `hit_heavy` for a heavy blow or a shove (SOLDIER-KIT.md 2.4).

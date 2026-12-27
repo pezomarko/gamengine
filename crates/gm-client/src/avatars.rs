@@ -130,6 +130,10 @@ struct Track {
     /// Its way down to the ground and up again (LOOK.md 13.15), and the ground it found there.
     rest: Rest,
     ground: Option<Found>,
+    /// As it was last drawn: the frame, its model's slot, its pose, where it stands in the
+    /// world, and whether what it holds rests on its back: what the points of its pose
+    /// are read from (`points`).
+    posed: Option<(u64, usize, Pose, Mat4, bool)>,
 }
 
 /// The floor under a resting body, and where it was looked for: the place, the yaw, the side.
@@ -529,8 +533,26 @@ impl Avatars {
             acts: HashMap::new(),
             crowd_act: opts.crowd_act.clone(),
             crowd_show: opts.crowd_state.clone(),
+            // The crowd's fight draws by the bundle's recipes, as an online frame does
+            // (LOOK.md 13.6, 13.14): the manifest is read here, the fight being the offline
+            // client's own.
             #[cfg(not(target_arch = "wasm32"))]
-            fight: opts.crowd_fx.map(crate::fx::crowd::CrowdFight::new),
+            fight: opts.crowd_fx.clone().map(|kinds| {
+                let dir = crate::install_root()
+                    .join(&opts.assets)
+                    .join(crate::content::DIR);
+                let manifest = std::fs::read(dir.join("manifest.gmc"))
+                    .ok()
+                    .and_then(|bytes| gm_model::manifest::Manifest::decode(&bytes).ok());
+                if manifest.is_none() {
+                    log::warn!(
+                        "--crowd-fx: no manifest in {}: no recipe, no effect",
+                        dir.display()
+                    );
+                }
+                let book = crate::fx::recipes::Book::new(manifest.as_ref(), None);
+                crate::fx::crowd::CrowdFight::new(kinds, book)
+            }),
             #[cfg(not(target_arch = "wasm32"))]
             made_at: Vec::new(),
             fx_drawn: Default::default(),
@@ -577,6 +599,36 @@ impl Avatars {
         self.fight
             .as_ref()
             .map_or_else(|| "off".to_string(), |f| f.kinds.names())
+    }
+
+    /// The points of the pose the body `key` is drawn in this frame (LOOK.md 13.14): for each
+    /// of `defs` (which hand's prop it is of, and where in the prop's own space; the first
+    /// two are the palms: the `prop_l` and `prop_r` pivots themselves) its place in the
+    /// world. None for a body not drawn this frame, or drawn as a mannequin of segments.
+    pub fn points(
+        &self,
+        key: u32,
+        characters: &Characters,
+        defs: &[(bool, Vec3)],
+    ) -> Option<Vec<Vec3>> {
+        let (frame, slot, pose, world, sheathed) = self.tracks.get(&key)?.posed?;
+        let info = characters.info(slot).filter(|_| frame == self.frame)?;
+        let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
+        let hand = |left: bool| match (left, sheathed) {
+            (false, false) => gm_model::pose::prop_attach(&info.pivots, &skin),
+            (false, true) => gm_model::pose::prop_attach_back(&info.pivots, &skin),
+            (true, false) => gm_model::pose::prop_attach_left(&info.pivots, &skin),
+            (true, true) => gm_model::pose::prop_attach_back_left(&info.pivots, &skin),
+        };
+        let palm = |bone: usize| world * skin[bone] * Mat4::from_translation(info.pivots[bone]);
+        let (right, left) = (world * hand(false), world * hand(true));
+        let points = defs.iter().enumerate().map(|(i, (of_left, at))| match i {
+            0 => palm(rig::bone::PROP_L).transform_point3(Vec3::ZERO),
+            1 => palm(rig::bone::PROP_R).transform_point3(Vec3::ZERO),
+            _ if *of_left => left.transform_point3(*at),
+            _ => right.transform_point3(*at),
+        });
+        Some(points.collect())
     }
 
     /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
@@ -827,6 +879,7 @@ impl Avatars {
             seen: 0,
             rest: Rest::first(body.anim),
             ground: None,
+            posed: None,
         });
         // A jump of more than a few metres is a respawn or a teleport, not a stride.
         let mut moved = body.origin - track.last;
@@ -909,6 +962,9 @@ impl Avatars {
             },
             None => veil,
         };
+        // (What it holds rests on its back while it sits, too: the hands are the pose's.)
+        let on_back = body.sheathed || (sits.is_some() && track.rest.down());
+        track.posed = Some((self.frame, slot, pose, world, on_back));
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight

@@ -139,6 +139,9 @@ pub struct Setup<'a> {
     /// the altar: every cell of its bar open, its Essence in the weapon in its hand (its
     /// Signature woken), and the second one too (W6 4.8, the valley's fights).
     pub bound: bool,
+    /// Bandages on the first cell of each new character's item bar (`kit`, each heals 30), drunk
+    /// when hurt by one with no squad (`Raider::stays`); 0: none.
+    pub kits: u32,
 }
 
 /// A land the harness plays on: its tiles' side and its world.
@@ -325,6 +328,23 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     if let Some(worn) = &worn {
         zone.set_worn(commander, worn.clone());
     }
+    // (The stacks are told whole: a firearm's or a bow's reserve, the stack its ability names,
+    // is told with them as it stands.)
+    let bandages = |zone: &mut Zone, id: EntityId| {
+        if setup.kits == 0 {
+            return;
+        }
+        let Some(p) = zone.player(id) else { return };
+        let kit = &p.sheet.kit;
+        let mut stacks = vec![("kit".to_string(), setup.kits, Some(30))];
+        for (g, slot) in p.mover.guns.iter().zip([kit.primary, kit.secondary]) {
+            if let Some(ammo) = slot.and_then(|i| kit.abilities[i as usize].ammo_stack()) {
+                stacks.push((ammo.to_string(), u32::from(g.reserve), None));
+            }
+        }
+        zone.set_stacks(id, &stacks, &[Some("kit".to_string())]);
+    };
+    bandages(&mut zone, commander);
     if setup.manner == gm_ai::Manner::Sips {
         // The bystander who drinks has a full stack of kits on its bar's first cell.
         // (items.toml `kit`: five to a stack, each heals 30.)
@@ -478,6 +498,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         if let Some(worn) = worn {
             zone.set_worn(second, worn);
         }
+        bandages(&mut zone, second);
         for (i, name) in ally.squad.iter().enumerate() {
             let spec = CompanionSpec {
                 name: format!("ally-{name}-{i}"),

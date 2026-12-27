@@ -938,6 +938,8 @@ fn show_hit(
         known: true,
         pulse: a_pulse(&w, struck_status(&w, others), rate),
     };
+    // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
+    effects.hit_of(if w.by == me { OWN } else { w.by });
     if on == me {
         effects.taken(own.chest, own.head, amount);
         return Some(Struck::Own {
@@ -1538,7 +1540,7 @@ impl App {
     #[cfg(target_arch = "wasm32")]
     fn waits_for_land(&mut self) -> bool {
         /// After this long the page says the land is taking long (the zone lets a client
-        /// stay without a tick for a minute).
+        /// stay without a tick for two minutes, `FIRST_INPUT_SECS`).
         const LONG_SECS: f32 = 30.0;
         let at = self
             .online
@@ -1549,25 +1551,30 @@ impl App {
             (Some(land), Some(at)) => !land.holds_about(at),
             _ => false,
         };
+        // (The page's line is the land's to say: `Land::wait`.)
         if !waiting {
             if let Some((since, _)) = self.web.land_wait.take() {
                 log::info!(
                     "the world about the placed body is made after {:.0} ms: it is predicted from here",
                     since.elapsed().as_secs_f32() * 1000.0
                 );
-                crate::web::tell_page("status", "");
+            }
+            if let Some(land) = &mut self.land {
+                land.wait(None);
             }
             return false;
         }
         let (since, told) = self.web.land_wait.get_or_insert_with(|| {
             log::info!("the zone placed the body where the world is not made yet: it waits");
-            crate::web::tell_page("status", w(W::UiWebLoading));
             (Instant::now(), false)
         });
         if !*told && since.elapsed().as_secs_f32() > LONG_SECS {
             *told = true;
             log::warn!("the world about the placed body is not made in {LONG_SECS} s");
-            crate::web::tell_page("status", w(W::UiWebLandComing));
+        }
+        let long = *told;
+        if let Some(land) = &mut self.land {
+            land.wait(Some(long));
         }
         if let Some(at) = at {
             self.sim.curr.origin = at;
@@ -1622,7 +1629,87 @@ impl App {
         let fetched = self.web.pending_fetch.borrow_mut().take();
         match fetched {
             None => {
-                o.backlog.retain(|e| !matches!(e, NetEvent::Snapshot(_)));
+                // A zone's land waits for the body's place, which the first snapshot
+                // gives (a whole one: no baseline), at most `PLACE_SECS`; then it is opened
+                // about it, so that the tiles fetched first are the body's and the body
+                // waits once (review RV10: it was opened about the land's first spawn, and
+                // the body stood twice as long, solid and hurt, before its first tick).
+                const PLACE_SECS: f32 = 2.0;
+                // After this long the page says the land is taking long (review RV10,
+                // finding 5: two minutes of "Loading", then the zone's kick).
+                const LONG_SECS: f32 = 30.0;
+                if let Some(want) = self.web.land_wanted.as_mut().filter(|w| w.opened) {
+                    if !want.told && want.since.elapsed().as_secs_f32() > LONG_SECS {
+                        want.told = true;
+                        log::warn!("the zone's land is not opened in {LONG_SECS} s");
+                        crate::web::tell_page("status", w(W::UiWebLandComing));
+                    }
+                } else if let Some(want) = &self.web.land_wanted {
+                    let own = o.welcome.map(|(entity, _)| entity);
+                    let placed = o.backlog.iter().find_map(|e| match (e, own) {
+                        (NetEvent::Snapshot(bytes), Some(own)) => {
+                            gm_net::snapshot::Snapshot::decode(bytes, |_| None)
+                                .ok()
+                                .and_then(|s| s.find(own).map(|e| e.pos))
+                        }
+                        _ => None,
+                    });
+                    if placed.is_some() || want.since.elapsed().as_secs_f32() > PLACE_SECS {
+                        let (name, hash, no_map) =
+                            (want.name.clone(), want.hash, want.no_map.clone());
+                        let at = placed.map(|p| {
+                            [p[0] as f32 / 4.0, p[1] as f32 / 4.0, p[2] as f32 / 4.0, 0.0]
+                        });
+                        match at {
+                            Some(a) => log::info!(
+                                "the zone's land {name} opened about the body, {:.0},{:.0}",
+                                a[0],
+                                a[1]
+                            ),
+                            None => {
+                                log::info!("the zone's land {name} opened about its first spawn")
+                            }
+                        }
+                        let mut land_opts = crate::land::LandOpts::of(&self.opts);
+                        land_opts.start = at;
+                        let cpu = self
+                            .active
+                            .as_ref()
+                            .is_some_and(|a| a.gpu.info.device_type == wgpu::DeviceType::Cpu);
+                        let slot = self.web.pending_fetch.clone();
+                        wasm_bindgen_futures::spawn_local(async move {
+                            let opened = crate::land::Land::open_fetched(
+                                &name,
+                                Some(hash),
+                                &land_opts,
+                                cpu,
+                                false,
+                            )
+                            .await;
+                            *slot.borrow_mut() = Some(match opened {
+                                Ok(land) => Ok(ZoneWorld::Land(Box::new(land))),
+                                Err(e) => Err(format!("{no_map}; as a land: {e}")),
+                            });
+                        });
+                        if let Some(want) = &mut self.web.land_wanted {
+                            want.opened = true;
+                        }
+                    }
+                }
+                if let Some(o) = self.online.as_mut() {
+                    o.backlog.retain(|e| !matches!(e, NetEvent::Snapshot(_)));
+                }
+                Err(Cut::Here)
+            }
+            Some(Ok(ZoneWorld::NoMap(name, no_map))) => {
+                self.web.land_wanted = Some(LandWanted {
+                    name,
+                    hash: wanted,
+                    no_map,
+                    since: Instant::now(),
+                    opened: false,
+                    told: false,
+                });
                 Err(Cut::Here)
             }
             Some(Ok(ZoneWorld::Map(map, hash))) if hash == wanted => {
@@ -1638,6 +1725,7 @@ impl App {
             // The land the zone runs on (WORLD.md 8): taken as a native client takes its
             // land at a welcome, at the start of the next frame (`switch_land`).
             Some(Ok(ZoneWorld::Land(land))) if land.hash == wanted => {
+                self.web.land_wanted = None;
                 o.awaiting_map = None;
                 o.map_hash = land.hash;
                 crate::marks::mark("zone_map");
@@ -1646,6 +1734,7 @@ impl App {
                 Err(Cut::Here)
             }
             Some(result) => {
+                self.web.land_wanted = None;
                 let (why, told) = match result {
                     Err(e) => (e, W::UiWebDownloadFailed),
                     Ok(_) => (
@@ -1686,8 +1775,20 @@ impl App {
             Ended::Lost(_) if cfg!(target_arch = "wasm32") && !self.returns_to_screens() => {
                 w(W::UiWebDisconnected)
             }
+            // A zone that put the body out while its page still loaded the land (no tick
+            // sent: review RV10, finding 5) is told as a load that did not finish, which a
+            // reload may cure, not as a player away too long.
+            #[cfg(target_arch = "wasm32")]
+            Ended::Said(_) if self.web.land_wanted.is_some() || self.web.land_wait.is_some() => {
+                w(W::UiWebDownloadFailed)
+            }
             ended => ended.told(entered),
         };
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.web.land_wanted = None;
+            self.web.land_wait = None;
+        }
         self.zone_over(&why, told, event_loop)
     }
 
@@ -1807,30 +1908,13 @@ impl App {
             }
             o.awaiting_map = Some(map_hash);
             let (slot, assets) = (self.web.pending_fetch.clone(), self.opts.assets.clone());
-            let land_opts = crate::land::LandOpts::of(&self.opts);
-            let cpu = self
-                .active
-                .as_ref()
-                .is_some_and(|a| a.gpu.info.device_type == wgpu::DeviceType::Cpu);
             wasm_bindgen_futures::spawn_local(async move {
                 // A map of that name, else the land (WORLD.md 8: a zone on land names its
-                // land's directory), checked against the zone's hash either way.
+                // land's directory), opened about the body once its place is known
+                // (`await_zone_map`), checked against the zone's hash either way.
                 let fetched = match fetch_map(&assets, &map, Some(map_hash)).await {
                     Ok((bsp, hash)) => Ok(ZoneWorld::Map(Box::new(bsp), hash)),
-                    Err(no_map) => {
-                        match crate::land::Land::open_fetched(
-                            &map,
-                            Some(map_hash),
-                            &land_opts,
-                            cpu,
-                            false,
-                        )
-                        .await
-                        {
-                            Ok(land) => Ok(ZoneWorld::Land(Box::new(land))),
-                            Err(e) => Err(format!("{no_map}; as a land: {e}")),
-                        }
-                    }
+                    Err(no_map) => Ok(ZoneWorld::NoMap(map, no_map)),
                 };
                 *slot.borrow_mut() = Some(fetched);
             });
@@ -2300,6 +2384,10 @@ impl App {
         o.bar_wanted = true;
         // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
         self.sound
+            .know(self.content.manifest.as_ref(), o.pack.as_ref());
+        // And what each draws (LOOK.md 13.14): the bundle's recipes.
+        self.scene
+            .effects
             .know(self.content.manifest.as_ref(), o.pack.as_ref());
         self.keep_fixtures();
     }
@@ -3688,6 +3776,12 @@ impl App {
                 let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
                 a.avatars.acting(e.id, act, Some(&d.key));
             }
+            // And the recipe its beats are drawn by (LOOK.md 13.14).
+            if let Some(d) = acted {
+                let of = crate::fx::Of::acting(e.acting);
+                let cast = cast_of(&d.ability, predicted.dt);
+                self.scene.effects.acting(e.id, of, cast);
+            }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: e.id,
@@ -3841,20 +3935,40 @@ impl App {
             color: [1.0, 0.95, 0.6, 1.0],
         });
         let c = self.online.as_ref().and_then(|o| o.client.as_ref());
-        let known = match (e.spawn, c) {
-            (SpawnInfo::Projectile { owner, def, .. }, Some(c)) if owner == c.my_id => {
-                c.sheet.kit.abilities.get(def as usize).and_then(|a| {
+        // The own one by its ability (the kit's slot the zone names); another's by what its
+        // owner last acted, where that row names a recipe of its own (LOOK.md 13.14).
+        let own = crate::fx::Side::Own;
+        let (radius, ink) = match (e.spawn, c) {
+            (SpawnInfo::Projectile { owner, def, .. }, Some(c)) if owner == c.my_id => c
+                .sheet
+                .kit
+                .abilities
+                .get(def as usize)
+                .and_then(|a| {
                     a.steps.iter().find_map(|s| match &s.verb {
-                        gm_core::vocab::Verb::Projectile(p) => {
-                            Some((p.radius, damage_ink(&p.damage)))
-                        }
+                        gm_core::vocab::Verb::Projectile(p) => Some((
+                            p.radius,
+                            crate::fx::By {
+                                of: crate::fx::Of::Kit(def as u8),
+                                damage: Some(p.damage.dtype),
+                                side: own,
+                            },
+                        )),
                         _ => None,
                     })
                 })
+                .unwrap_or((
+                    3.0,
+                    crate::fx::By {
+                        side: own,
+                        ..crate::fx::BOLT
+                    },
+                )),
+            (SpawnInfo::Projectile { owner, .. }, _) => {
+                self.scene.effects.bolt_of(owner, crate::fx::Side::Foe)
             }
-            _ => None,
+            _ => (3.0, crate::fx::BOLT),
         };
-        let (radius, ink) = known.unwrap_or((3.0, crate::fx::BOLT));
         self.scene.effects.projectile(
             e.id,
             e.pos,
@@ -3869,15 +3983,26 @@ impl App {
     /// An area: a disc of its own size on the floor, and a burst when it appears. What
     /// hurts is orange, what helps is green (PROTOCOL.md 5).
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
-        let (r, harmful) = match e.spawn {
+        let me = self.online.as_ref().and_then(|o| o.client.as_ref());
+        // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        let (r, harmful, of) = match e.spawn {
             SpawnInfo::Area {
-                radius, harmful, ..
-            } => (radius as f32, harmful),
-            _ => (32.0, true),
+                owner,
+                def,
+                radius,
+                harmful,
+            } => {
+                let of = match me {
+                    Some(c) if owner == c.my_id => crate::fx::Of::Kit(def as u8),
+                    _ => self.scene.effects.acted(owner),
+                };
+                (radius as f32, harmful, of)
+            }
+            _ => (32.0, true, crate::fx::Of::Unknown),
         };
         self.scene
             .effects
-            .area(e.id, e.pos, r, harmful, &mut self.scene.fx);
+            .area(e.id, e.pos, r, harmful, of, &mut self.scene.fx);
     }
 
     /// Heard (SOUND.md 3): every new sample of every entity up to the render tick, the
@@ -4014,6 +4139,13 @@ impl App {
         let own_script = own_script_of(c);
         let own_anim = own_anim_of(c);
         if c.synced() {
+            // The recipe its beats are drawn by: its running script's ability's.
+            self.scene.effects.kit(&c.sheet.kit);
+            if let (Some(s), Some((ability, _))) = (c.mover.script, own_script) {
+                let of = crate::fx::Of::Kit(s.ability);
+                let cast = cast_of(ability, predicted.dt);
+                self.scene.effects.acting(OWN, of, cast);
+            }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: OWN,
@@ -4170,7 +4302,11 @@ impl App {
                     radius: p.radius,
                     life: p.lifetime as f32 * predicted.dt,
                     pierce: p.pierce,
-                    ink: damage_ink(&p.damage),
+                    ink: crate::fx::By {
+                        of: crate::fx::Of::Kit(*ability),
+                        damage: Some(p.damage.dtype),
+                        side: crate::fx::Side::Own,
+                    },
                 };
                 if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.

@@ -1,0 +1,76 @@
+# The Sorceress's reel in First Person (SORCERESS-KIT.md 4.1, 5): the staff's head glowing in
+# the view, the Fireball's footprint and the Seal's circle on the floor ahead, the Kick on key
+# 2, Quickening's edge. After reel.conf's part 30 (`place SorFP town -192,-1520,40 90`);
+# {EMAIL} {PASSWORD} are SorFP's. Keys in First Person: the Attack on the left button, the Kick
+# on 2, the knife on 3, Quickening 4, the Fireball 5, the Seal 6 (KITS.md 1). Not run.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1.5
+
+# The crosshair on the middle dummy's chest, 208 u ahead.
+step the dummies
+look 90 2
+pointer 4 4
+wait frames 3
+shot 30-before
+
+step Firebolt
+hold Mouse1 0
+shot 31-firebolt-01
+shot 31-firebolt-02
+shot 31-firebolt-03
+shot 31-firebolt-04
+shot 31-firebolt-05
+
+# Looking a little down, so that the footprint and the circle are in the frame.
+step Fireball
+look 90 8
+wait frames 3
+hold 5 0
+shot 32-fireball-01
+shot 32-fireball-02
+shot 32-fireball-03
+shot 32-fireball-04
+shot 32-fireball-05
+shot 32-fireball-06
+shot 32-fireball-07
+shot 32-fireball-08
+
+step Seal of Silence
+hold 6 0
+shot 33-seal-01
+shot 33-seal-02
+shot 33-seal-03
+shot 33-seal-04
+shot 33-seal-05
+shot 33-seal-06
+
+step Quickening
+hold 4 0
+shot 34-quickening-01
+shot 34-quickening-02
+shot 34-quickening-03
+
+# The Kick: walk up to the middle dummy (about 150 u) and kick it: the view model dips, the
+# camera nods.
+step the Kick
+look 90 0
+hold W 0.5
+wait frames 3
+hold 2 0
+shot 35-kick-01
+shot 35-kick-02
+shot 35-kick-03
+shot 35-kick-04
+sleep 2
+quit

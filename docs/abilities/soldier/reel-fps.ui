@@ -1,0 +1,74 @@
+# The Soldier's reel in First Person (SOLDIER-KIT.md 4.1, 5): the musket's shot, its flash at the drawn
+# muzzle, the kick and the tracer, its reload with its sounds; the Kick on key 2; Mighty Strike on 4
+# with the musket raised and brought down and the falling front across the view; the knife on 3.
+# After reel.conf's part 30 (`place SolFP town -192,-1520,40 90`, station A); {EMAIL} {PASSWORD} are
+# SolFP's (a Soldier made in the FPS style). A new Soldier owns the sword and the shield only
+# (bodies.toml `start`), and First Person holds only what shoots: the musket is lent by the Yard's
+# rack (`gm_rack`, the use key within 120 u, START.md 3.3) in a run of the operator's before this
+# one, or the tester's create step gives SolFP one. Not run.
+#
+# Keys in First Person: the musket on the left button, the Kick 2, the knife 3, Mighty Strike 4;
+# the Carbine is a technique of the musket (KITS.md 1: reachable or not, open).
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1.5
+
+# The crosshair on the middle dummy's chest, 208 u ahead.
+step the dummies
+look 90 2
+pointer 4 4
+wait frames 3
+shot 40-before
+
+# The shot: from the press, the flash at the muzzle, the kick, the tracer, the hit, the smoke rising.
+step the musket
+press Mouse1 0
+shots 48 41-musket
+# The reload (2.8 s, by itself): a still every 0.3 s across it, the sound file holds its five sounds.
+repeat 9 [i]
+shot 41-reload-{i}
+sleep 0.25
+end
+sleep 0.5
+
+# The Kick: walk up to about 60 u from the dummy (148 u at a walk's pace), the dip, the nod, the wedge.
+step the Kick
+look 90 0
+hold W 0.5
+wait frames 10
+press 2 0
+shots 48 42-kick
+# 16 s: the Kick's 320 knockback pushes the dummy about 14 u, and it stands there until its reset.
+sleep 16
+
+# Mighty Strike in First Person: the musket raised butt first, brought down; the falling front.
+step Mighty Strike
+look 90 6
+wait frames 3
+press 4 0
+shots 110 43-mighty
+sleep 16
+
+# The knife: key 3 takes it in hand, the left button cuts.
+step the knife
+press 3 0
+wait frames 6
+press Mouse1 0
+shots 40 44-knife
+sleep 1
+
+# The Carbine (if the build reaches it): held for a second, then the reload.
+# step the Carbine
+# press Mouse1 1.0
+# shots 110 45-carbine
+quit

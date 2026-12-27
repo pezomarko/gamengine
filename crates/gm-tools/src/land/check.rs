@@ -177,21 +177,26 @@ pub const COUNTRY: Counts = Counts {
     // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
-    // three gates that stand as their pieces.
-    solids: 4176,
-    unseen: 102_016,
-    // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
+    // three gates that stand as their pieces; since 2026-12-27 the six zones' 228, the three
+    // ways out over the void broken at their second span, and the Dead Oak's and the Beacon's
+    // two more boxes (docs/WORLD.md 17).
+    solids: 4111,
+    unseen: 102_015,
+    // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
+    // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_479, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 18,
+        13_433, 64_478, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 18,
         5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 9,
     pieces: 7,
     waters: 317,
-    areas: 59,
+    // The Broken Bridge's, the Sea Bridge's and the Old Causeway's areas and the last two's
+    // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
+    areas: 62,
     signs: 125,
-    goals: 34,
+    goals: 36,
     spawns: 262,
     props: 258,
     ..FIRST
