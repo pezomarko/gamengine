@@ -398,8 +398,32 @@ fn tuned_content(cfg: &ZoneConfig, rate: TickRate) -> (Tuning, Arc<ContentPack>)
     (tuning, pack)
 }
 
+/// The land's collider as the tiles' worker keeps it: the zone's world, shared. It answers as
+/// `ZoneWorld::collision` does, every question passed on, so that a tile the worker builds is
+/// the tile the zone's thread would have built (the fixture boxes come with each job).
+struct LandCollider(Arc<ZoneWorld>);
+
+impl gm_core::trace::CollisionWorld for LandCollider {
+    fn trace(&self, hull: Hull, start: glam::Vec3, end: glam::Vec3) -> gm_core::trace::Trace {
+        self.0.collision().trace(hull, start, end)
+    }
+
+    fn point_contents(&self, hull: Hull, point: glam::Vec3) -> Contents {
+        self.0.collision().point_contents(hull, point)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        self.0.collision().slide_steps_off()
+    }
+
+    fn fixture_boxes(&self) -> &[gm_core::collide::Aabb] {
+        self.0.collision().fixture_boxes()
+    }
+}
+
 /// Minds (COMPANIONS.md): the nav grid, the creatures on their posts, the squads. On land
-/// the grid is the land's tiles, each post's held from the start (docs/WORLD.md 7).
+/// the grid is the land's tiles, each post's held from the start (docs/WORLD.md 7), and the
+/// tiles its renewals build are built by a worker of its own.
 fn minds(
     cfg: &ZoneConfig,
     world: &Arc<ZoneWorld>,
@@ -445,6 +469,14 @@ fn minds(
                     .and_then(|g| g.kind)
                     .is_some_and(|k| kinds.contains(&k))
             }));
+        }
+        if minded {
+            // The renewals' tiles are built on a thread of their own, which lives as long as
+            // the director, and so the zone (docs/WORLD.md 7, "As built: tiles built off the
+            // tick's thread"); the posts' below are built here, before the zone serves.
+            let collider: Arc<gm_ai::director::Collider> =
+                Arc::new(LandCollider(Arc::clone(world)));
+            grid = grid.with_worker(gm_ai::TileWorker::start(collider));
         }
         let mut director = Director::on_land(zone, &ways, &world.name, grid, &posts, cfg.seed);
         if minded {
