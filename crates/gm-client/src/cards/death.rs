@@ -4,9 +4,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use gm_core::build::{AbilityDef, ContentPack, StageDef};
+use gm_core::build::{ContentPack, StageDef};
 use gm_core::sim::tick_delta;
-use gm_core::vocab::{AreaEffect, DamageType, Guard, Status, Trigger, Verb};
+use gm_core::vocab::{Ability, AreaEffect, DamageType, Guard, Origin, Status, Trigger, Verb};
 use gm_net::client::ClientState;
 use gm_net::control::{Advice, Delivery};
 use gm_words::{W, find, num, say, w};
@@ -66,12 +66,12 @@ pub(crate) struct Blow {
 /// Whether a blow the zone tells of, by how it was delivered and what kind it was, can be of
 /// that ability: of its arc, of its bolt, or of an area, its own or its bolt's. (A spell
 /// takes its caster's element, so an element of the pack's fits any.)
-pub(crate) fn can_be(def: &AbilityDef, by: Delivery, dtype: DamageType) -> bool {
+pub(crate) fn can_be(ability: &Ability, by: Delivery, dtype: DamageType) -> bool {
     use DamageType::{Blunt, Pierce, Slash};
     let steel = |kind| matches!(kind, Slash | Pierce | Blunt);
     let fits = |kind| kind == dtype || (!steel(kind) && !steel(dtype));
     let area = |a: &AreaEffect| a.damage.is_some_and(|d| fits(d.dtype));
-    def.ability.steps.iter().any(|step| match (&step.verb, by) {
+    ability.steps.iter().any(|step| match (&step.verb, by) {
         (Verb::MeleeArc(arc), Delivery::Melee) => fits(arc.damage.dtype),
         (Verb::Projectile(bolt), Delivery::Projectile) => fits(bolt.damage.dtype),
         (Verb::AreaEffect(a), Delivery::Area) => area(a),
@@ -198,7 +198,7 @@ pub(crate) struct Who {
     /// In a sentence: "a cutthroat", "the Warden"; a player's name as it is.
     pub a: String,
     /// The table's advice against this creature, where it has one.
-    pub tip: Option<String>,
+    key: Option<String>,
 }
 
 impl Who {
@@ -209,8 +209,13 @@ impl Who {
         Who {
             name: name.to_string(),
             a: text("a").unwrap_or(name).to_string(),
-            tip: text("tip").map(str::to_string),
+            key: Some(key.to_string()),
         }
+    }
+
+    fn tip(&self, field: &str) -> Option<String> {
+        let tip = find("creature", self.key.as_deref()?, field)?;
+        (!tip.is_empty()).then(|| tip.to_string())
     }
 
     /// A player, or a companion by its name.
@@ -218,7 +223,7 @@ impl Who {
         Who {
             name: name.to_string(),
             a: name.to_string(),
-            tip: None,
+            key: None,
         }
     }
 }
@@ -264,6 +269,57 @@ pub(crate) fn sentence_of(killer: Option<&Who>, by: Option<&str>, over_time: boo
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Last<'a> {
+    pub effect: Option<Status>,
+    pub of: &'a [&'a Ability],
+}
+
+impl Last<'_> {
+    fn every(&self, is: impl Fn(&Ability) -> bool) -> bool {
+        !self.of.is_empty() && self.of.iter().all(|a| is(a))
+    }
+}
+
+pub(crate) fn blows_of<'a>(
+    seen: Option<&'a Ability>,
+    kit: &'a [Ability],
+    by: Delivery,
+    dtype: DamageType,
+) -> Vec<&'a Ability> {
+    match seen {
+        Some(seen) => vec![seen],
+        None => kit.iter().filter(|a| can_be(a, by, dtype)).collect(),
+    }
+}
+
+fn can_be_parried(blow: &Ability) -> bool {
+    blow.steps.iter().all(|step| match &step.verb {
+        Verb::MeleeArc(arc) => arc.parryable,
+        _ => true,
+    })
+}
+
+fn harms(blow: &Ability) -> impl Iterator<Item = &AreaEffect> {
+    blow.steps.iter().filter_map(|step| match &step.verb {
+        Verb::AreaEffect(area) if area.damage.is_some() => Some(area),
+        _ => None,
+    })
+}
+
+fn marks_the_ground(blow: &Ability) -> bool {
+    let marked = |area: &AreaEffect| area.delay > 0 || area.duration > 0;
+    harms(blow).next().is_some() && harms(blow).all(marked)
+}
+
+fn hits_all_round(blow: &Ability) -> bool {
+    let round = |area: &AreaEffect| {
+        let own = matches!(area.origin, Origin::SelfFeet | Origin::SelfEyes);
+        own && area.delay == 0 && area.duration == 0
+    };
+    harms(blow).next().is_some() && harms(blow).all(round)
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Own<'a> {
     /// The own skill that washes an effect off, where one has it.
@@ -278,7 +334,7 @@ pub(crate) struct Own<'a> {
 /// What the zone advises, in the table's words for who plays: the key caps are left in for
 /// the card to draw; under a finger, and for a style that has no such key, a form without
 /// one, or nothing.
-fn advised(advice: Advice, effect: &str, own: Own<'_>) -> Option<String> {
+fn advised(advice: Advice, last: Last<'_>, own: Own<'_>) -> Option<String> {
     let touch = own.platform == Platform::Touch;
     let keyed = keys::first(Action::Guard, own.style, own.platform).is_some();
     Some(match advice {
@@ -293,14 +349,20 @@ fn advised(advice: Advice, effect: &str, own: Own<'_>) -> Option<String> {
             None => W::TeachDodgeText,
             Some(Guard::Block(_)) if touch => W::AdviceNoGuardTouch,
             Some(Guard::Block(_)) => W::AdviceNoGuard,
+            Some(Guard::Parry(_)) if last.every(|a| !can_be_parried(a)) => W::AdviceUnparried,
+            Some(Guard::Parry(_)) if !last.every(can_be_parried) => return None,
             Some(Guard::Parry(_)) if touch => W::AdviceNoParryTouch,
             Some(Guard::Parry(_)) => W::AdviceNoParry,
         })
         .to_string(),
         Advice::DodgeHeavy => w(W::AdviceDodgeHeavy).to_string(),
-        Advice::StepOut => w(W::AdviceStoodInRing).to_string(),
-        Advice::Cleanse if !effect.is_empty() => say(W::AdviceEffect, &[("effect", effect.into())]),
-        Advice::Cleanse => return None,
+        Advice::StepOut if last.every(marks_the_ground) => w(W::AdviceStoodInRing).to_string(),
+        Advice::StepOut if last.every(hits_all_round) => w(W::AdviceHitAllRound).to_string(),
+        Advice::StepOut => return None,
+        Advice::Cleanse => {
+            let effect = find("status", last.effect?.name(), "name")?;
+            say(W::AdviceEffect, &[("effect", effect.into())])
+        }
         Advice::CloseIn => w(W::AdviceCloseIn).to_string(),
         Advice::None => return None,
     })
@@ -310,19 +372,23 @@ fn advised(advice: Advice, effect: &str, own: Own<'_>) -> Option<String> {
 /// two lines at most and never nothing.
 pub(crate) fn tries(
     advice: Advice,
-    effect: &str,
+    last: Last<'_>,
     killer: Option<&Who>,
     own: Own<'_>,
 ) -> Vec<String> {
-    let tip = killer.and_then(|who| who.tip.clone());
-    let first = match (advice, own.cleanse, &tip) {
+    let told = |field: &str| killer.and_then(|who| who.tip(field));
+    let of_effect = last
+        .effect
+        .and_then(|effect| told(&format!("tip_{}", effect.name())));
+    let first = match (advice, own.cleanse, &of_effect) {
         (Advice::Cleanse, Some(skill), _) => {
             Some(say(W::AdviceOwnCleanse, &[("ability", skill.into())]))
         }
         // The creature's own line says where its poison is washed off.
         (Advice::Cleanse, None, Some(_)) => None,
-        _ => advised(advice, effect, own),
+        _ => advised(advice, last, own),
     };
+    let tip = of_effect.or_else(|| told("tip"));
     let mut out: Vec<String> = first.into_iter().chain(tip).collect();
     if out.is_empty() {
         out.push(w(W::AdviceDefault).to_string());

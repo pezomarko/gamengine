@@ -414,14 +414,8 @@ the Training Yard,the straw,haystack,76589,68307,6448,70,0.45,ground,,,"along th
 the Training Yard,a bench,bench,77120,68275,6448,90,1,ground,,,"along the south wall west of the Gateway, for whoever waits at it (2026-12-27)"
 the Training Yard,the water barrel,barrel,77222,68272,6448,0,1,ground,,,by the bench (2026-12-27)
 the Training Yard,a bucket,bucket,77258,68294,6448,70,1,ground,,,by the water barrel (2026-12-27)
-the Training Yard,a bench,bench,77344,68806,6448,36,1,ground,,,"inside the Gateway on the left, 4 m south-west of the line from the arrival to the first dummy (2026-12-27)"
-the Training Yard,the water barrel,barrel,77395,68717,6448,0,1,ground,,,by the bench (2026-12-27)
-the Training Yard,a bucket,bucket,77424,68694,6448,20,1,ground,,,by the water barrel (2026-12-27)
 the Training Yard,the arrows,barrel,78573,69472,6448,0,1,ground,,,"at the range rail's south end, 6 m off the shooters' line (2026-12-27)"
 the Training Yard,the arrows,crate,78528,69446,6448,25,1,ground,,,at the range rail's south end (2026-12-27)
-the Training Yard,the stores,crate_big,78118,68851,6448,15,1,ground,,,"inside the Gateway, right of the arrival's line (11 m off it) (2026-12-27)"
-the Training Yard,the stores,crate,78179,68832,6448,40,1,ground,,,"inside the Gateway, right of the arrival's line (2026-12-27)"
-the Training Yard,the stores,barrel,78131,68922,6448,0,1,ground,,,"inside the Gateway, right of the arrival's line (2026-12-27)"
 the rings,the ring's rail,fence,76919,72250,6464,80.9,1,ground,,,"the west ring's rail, 11 m round its master (2026-12-27)"
 the rings,the ring's rail,fence,76856,72254,6464,91.3,1,ground,,,"the west ring's rail, 11 m round its master (2026-12-27)"
 the rings,the ring's rail,fence,76793,72247,6464,101.8,1,ground,,,"the west ring's rail, 11 m round its master (2026-12-27)"
@@ -494,6 +488,25 @@ the arch,the arch's torch,torch,77568,72626,6534,270,1,the pier's south face,,gm
 the arch,the arch's torch,torch,77568,72722,6534,90,1,the pier's north face,,gm_flame 1 and light 220 at 77568 72730 6551 as placed,"on the pier's north face, 2.4 m up; its flame a gm_flame 1 and a light 220 at the cup (2026-12-27)"
 the arch,the arch's torch,torch,77952,72626,6534,270,1,the pier's south face,,gm_flame 1 and light 220 at 77952 72618 6551 as placed,"on the pier's south face, 2.4 m up; its flame a gm_flame 1 and a light 220 at the cup (2026-12-27)"
 the arch,the arch's torch,torch,77952,72722,6534,90,1,the pier's north face,,gm_flame 1 and light 220 at 77952 72730 6551 as placed,"on the pier's north face, 2.4 m up; its flame a gm_flame 1 and a light 220 at the cup (2026-12-27)"
+the Gateway's yard,the gate's lamp,lantern_post,77453,68685,6448,321,1,ground,,,"12 m from the arrival on the left, 3 m off the line to the first dummy, its lamp to the Gateway (unlit by day) (2026-12-27)"
+the Gateway's yard,the stores,crate_big,77325,68819,6448,20,1,ground,,,"18 m from the arrival on the left, 4 m off the line to the first dummy (2026-12-27)"
+the Gateway's yard,the stores,crate_big,77325,68819,6486,35,1,the crate below,,,the second crate of the stack (2026-12-27)
+the Gateway's yard,the stores,barrel,77280,68781,6448,0,1,ground,,,beside the stack (2026-12-27)
+the Gateway's yard,the stores,crate,77363,68774,6448,60,1,ground,,,beside the stack (2026-12-27)
+the Gateway's yard,a bench,bench,77158,69069,6448,44,1,ground,,,"27 m from the arrival on the left, 4 m off the line to the first dummy, seen past the stack (2026-12-27)"
+the Gateway's yard,the straw,haystack,77072,69162,6448,50,0.5,ground,,,beside the bench: straw for the dummies (2026-12-27)
+the Gateway's yard,the water barrel,barrel,77190,68992,6448,0,1,ground,,,by the bench (2026-12-27)
+the Gateway's yard,a bucket,bucket,77219,68973,6448,20,1,ground,,,by the water barrel (2026-12-27)
+the Gateway's yard,the gate's lamp,lantern_post,77976,68704,6448,247,1,ground,,,"10.5 m from the arrival on the right, 6.6 m off the line and 3.8 m off the line to the rack, its lamp to the Gateway (unlit by day) (2026-12-27)"
+the Gateway's yard,a cart,cart,78048,68851,6448,90,1,ground,,,"15 m from the arrival on the right, 4 m off the line to the rack, its shafts north (2026-12-27)"
+the Gateway's yard,the cart's load,sack,78062,68798,6492,0,1,the cart's bed,,,on the cart (2026-12-27)
+the Gateway's yard,the cart's load,sack,78034,68798,6492,90,1,the cart's bed,,,on the cart (2026-12-27)
+the Gateway's yard,the cart's load,crate,78048,68832,6492,90,1,the cart's bed,,,on the cart (2026-12-27)
+the Gateway's yard,the stores,crate_big,78195,68941,6448,15,1,ground,,,"20 m from the arrival on the right, 7 m off the line to the rack (2026-12-27)"
+the Gateway's yard,the stores,crate_big,78195,68941,6486,5,1,the crate below,,,the second crate of the stack (2026-12-27)
+the Gateway's yard,the stores,crate_big,78237,68902,6448,40,1,ground,,,beside the stack (2026-12-27)
+the Gateway's yard,the stores,crate,78237,68902,6486,55,1,the crate below,,,on the crate beside the stack (2026-12-27)
+the Gateway's yard,the stores,barrel,78147,68973,6448,0,1,ground,,,beside the stack (2026-12-27)
 the Green,a bucket,bucket,77806,74442,6480,20,1,ground,,,at the well's kerb (2026-12-27)
 the Green,the trough,trough,77491,74349,6480,0,1,ground,,,"9 m west of the well, outside the rest place's spawns (2026-12-27)"
 the Green,a bucket,bucket,77494,74419,6480,60,1,ground,,,by the trough (2026-12-27)
