@@ -1407,7 +1407,10 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         recover: 0.0,
     });
     if t < 0.0 {
-        return (anim::IDLE, 0.0, None);
+        return match name {
+            "cast-walking" => (anim::RUN, 174.0, None),
+            _ => (anim::IDLE, 0.0, None),
+        };
     }
     match name {
         "walk" => (anim::RUN, 60.0, None),
@@ -1438,9 +1441,12 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         }
         // A cast's stance lasts as long as its script: with times given, to the bolt and
         // the `recover` after it (a projectile's script ends at the bolt).
-        "cast" if t < spell.windup + times.map_or(0.7, |a| a.recover) => {
-            (anim::CAST, 0.0, Some(spell))
+        // (`cast-walking`: at the pace a row's `move_scale` of 0.6 leaves a run.)
+        "cast" | "cast-walking" if t < spell.windup + times.map_or(0.7, |a| a.recover) => {
+            let speed = if name == "cast" { 0.0 } else { 174.0 };
+            (anim::CAST, speed, Some(spell))
         }
+        "cast-walking" => (anim::RUN, 174.0, None),
         "dash" if t < 0.4 => (anim::DASH, 0.0, times),
         "use" if t < 1.2 => (anim::USE, 0.0, None),
         _ => (anim::IDLE, 0.0, None),

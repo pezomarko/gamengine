@@ -336,8 +336,12 @@ pub(crate) struct AbilityToml {
     #[serde(default)]
     ammo: String,
     /// How far a target-action reaches (MODES.md 5.3); without it, a melee arc's reach,
-    /// an aimed area's range, or 600 for a bolt.
+    /// an aimed area's range, the length of a cone from the body, or 600 for a bolt.
     range: Option<f32>,
+    /// How long the script goes on after its last step (VOCABULARY.md 6): the body held
+    /// in the pose while what it let go is in the air. At most 2000.
+    #[serde(default)]
+    recovery_ms: u32,
     #[serde(default)]
     step: Vec<StepToml>,
 }
@@ -1315,10 +1319,7 @@ fn compile_ability(
             .find_map(|s| match &s.verb {
                 Verb::MeleeArc(m) => Some(m.reach),
                 Verb::Projectile(_) => Some(DEFAULT_BOLT_RANGE.min(flight)),
-                Verb::AreaEffect(ae) => match ae.origin {
-                    Origin::Aim { range } => Some(range),
-                    _ => None,
-                },
+                Verb::AreaEffect(ae) => ae.reach(),
                 _ => None,
             })
             .unwrap_or(0.0)
@@ -1349,6 +1350,7 @@ fn compile_ability(
             chain,
             firearm,
             range,
+            recovery: ctx.ticks(a.recovery_ms),
             heavy: a.heavy,
             ammo: a.ammo.clone(),
         },
@@ -1964,6 +1966,46 @@ mod tests {
             assert_eq!(range("crossbow"), DEFAULT_BOLT_RANGE);
             assert_eq!(range("musket"), 1500.0);
         }
+    }
+
+    /// MODES.md 5.3 (2026-12-27): a cone from the body reaches a target as far as it is
+    /// long, whatever its row is called; what goes off all round the body aims at nobody;
+    /// a range the row names stands.
+    #[test]
+    fn a_cone_from_the_body_reaches_as_far_as_it_is_long() {
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let mut cones = 0;
+        for def in &pack.abilities {
+            for step in &def.ability.steps {
+                if let Verb::AreaEffect(ae) = &step.verb
+                    && let Shape::Cone { length, .. } = ae.shape
+                {
+                    cones += 1;
+                    assert_eq!(def.ability.range, length, "{}", def.key);
+                }
+            }
+        }
+        assert!(cones >= 4, "{cones} cones looked at");
+        let range = |key: &str| {
+            let at = pack.find(key).unwrap() as usize;
+            pack.abilities[at].ability.range
+        };
+        assert_eq!((range("chill_wave"), range("flame_burst")), (200.0, 220.0));
+        assert_eq!((range("bellow"), range("briar_burst")), (0.0, 0.0));
+
+        // (A range the row names stands.)
+        let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
+        let key = "key = \"chill_wave\"\n";
+        assert!(text.contains(key));
+        let text = text.replace(key, &format!("{key}range = 120\n"));
+        let file: AbilitiesFile = toml::from_str(&text).unwrap();
+        let keys: Vec<String> = file.ability.iter().map(|a| a.key.clone()).collect();
+        let at = keys
+            .iter()
+            .position(|k| k == "chill_wave")
+            .expect("the row");
+        let named = compile_ability(&file.ability[at], at, &keys, TickRate::COMBAT).unwrap();
+        assert_eq!(named.ability.range, 120.0);
     }
 
     #[test]

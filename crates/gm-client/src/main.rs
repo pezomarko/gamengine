@@ -189,8 +189,8 @@ pub struct Options {
     /// official avatar, LOOK.md 6.6).
     pub crowd_only: Option<u32>,
     /// `--crowd-state NAME[,LAG]`: offline, what the crowd plays instead of its round of
-    /// stances (idle, walk, jog, run, air, blow, blow-running, cast, guard, parry, hit,
-    /// dash, use, dead, sit), each
+    /// stances (idle, walk, jog, run, air, blow, blow-running, cast, cast-walking, guard,
+    /// parry, hit, dash, use, dead, sit), each
     /// member `LAG` seconds further into it than the one before: a motion laid out in a
     /// row, read left to right from where `--start` stands (CONTENT.md 9).
     pub crowd_state: Option<(String, f32)>,

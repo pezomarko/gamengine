@@ -10,7 +10,7 @@ use gm_core::sim::anim;
 
 use crate::blow::Blow;
 use crate::clips::{Clip, ClipSet, Play, hold};
-use crate::grip::{Gives, Grip, Rig};
+use crate::grip::{Gives, Grip, Palm, Rig};
 use crate::pose::Pose;
 use crate::rig::bone::*;
 
@@ -32,6 +32,10 @@ pub fn fade_secs(state: u8) -> f32 {
         _ => FADE_SECS,
     }
 }
+/// A pose a row holds in both hands (`play::TWO`) is let go over this long, into standing
+/// or a stride: the weapon's return to its carry (the second hand leaves the haft over a
+/// fade's length, as ever).
+pub const RETURN_SECS: f32 = 0.26;
 /// Distance covered by one full run cycle (two steps).
 pub const RUN_CYCLE_UNITS: f32 = 160.0;
 /// The speed at which the run cycle is at full amplitude.
@@ -484,6 +488,30 @@ fn own_row(i: &AnimInput, motion: &Motion<'_>) -> bool {
     })
 }
 
+/// What the row the stance plays says of the second hand (`play::TWO`): nothing, or that
+/// it is on the haft through the row's clip, apart from the first as it is carried, its
+/// palm as the hold lays it or as the row says. (One flat enum, not an option of an
+/// option: the browser's build has mismatched those.)
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RowTwo {
+    No,
+    AsHeld,
+    Over,
+    Under,
+}
+
+fn own_two(i: &AnimInput, motion: &Motion<'_>) -> RowTwo {
+    use crate::clips::play::{TWO, TWO_OVER, TWO_UNDER};
+    let row = motion.clips.and_then(|set| row_of(set, i.state, motion));
+    match row.map(|r| r.flags) {
+        Some(flags) if flags & TWO == 0 => RowTwo::No,
+        Some(flags) if flags & TWO_OVER != 0 => RowTwo::Over,
+        Some(flags) if flags & TWO_UNDER != 0 => RowTwo::Under,
+        Some(_) => RowTwo::AsHeld,
+        None => RowTwo::No,
+    }
+}
+
 /// Ground speeds (units a second) between which the stride takes over the legs of a
 /// stance: none of it under the first, all of it over the second.
 const STRIDE_UNDER: (f32, f32) = (40.0, 100.0);
@@ -775,6 +803,12 @@ pub struct Animator {
     /// How far the leading hand of what is held in two has slid down the haft to the rear
     /// one, 0 (where it is carried) to 1 (in a blow); none before the first pose.
     slid: Option<f32>,
+    /// The way a row laid the second hand's palm (`play::TWO_OVER`, `TWO_UNDER`), kept
+    /// while the hand leaves the haft after it; none: its hold's way.
+    palm: Option<Palm>,
+    /// The pose last drawn was held in both hands by its row (`play::TWO`): what is let go
+    /// over `RETURN_SECS`.
+    row_two: bool,
     /// On a blow's path (LOOK.md 6.8): how far the path has the leading hand slid down.
     led: Option<f32>,
 }
@@ -817,6 +851,8 @@ impl Animator {
             kick: None,
             shot: false,
             slid: None,
+            palm: None,
+            row_two: false,
             led: None,
         }
     }
@@ -1237,6 +1273,11 @@ impl Animator {
             false => 0.0,
         };
         self.fade_over = fade_secs(state);
+        // What a row held out in both hands goes back to where it is carried: a longer
+        // way than a stance's fade is for.
+        if self.row_two && matches!(state, anim::IDLE | anim::RUN | anim::AIR) {
+            self.fade_over = self.fade_over.max(RETURN_SECS);
+        }
         // (Into a swing from whatever came before it, its wind-up's samples lost too.)
         self.struck =
             state == anim::SWING || (self.state == anim::WINDUP && state == anim::RECOVER);
@@ -1296,15 +1337,21 @@ impl Animator {
     /// `FADE_SECS`, and is on it in every frame between.
     fn second_hand(&mut self, i: &AnimInput, dt: f32, motion: &Motion<'_>) {
         let held = motion.held.and_then(|h| Some((h.rig, h.right?)));
-        // (On a path, by the path's word: a thrust of two hands, a punch of one.)
+        // (On a path, by the path's word: a thrust of two hands, a punch of one. And a row
+        // may hold it in both hands through its own clip: `play::TWO`.)
         let path = motion.clips.and_then(|set| path(set, i, motion));
-        let carried = held.is_some_and(|(_, grip)| {
+        let row = match shielded(i, motion) {
+            true => RowTwo::No,
+            false => own_two(i, motion),
+        };
+        let by_row = row != RowTwo::No;
+        let stance = held.is_some_and(|(_, grip)| {
             grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion)
         });
         let on = held.is_some_and(|(_, grip)| {
             let both = match path {
                 Some((blow, _)) => blow.two && grip.second.is_some(),
-                None => grip.two_handed(i.state, carried),
+                None => grip.two_handed(i.state, stance) || (by_row && grip.second.is_some()),
             };
             !motion.rigid && !lies(i.state) && both
         });
@@ -1317,10 +1364,9 @@ impl Animator {
         self.two = Some(two);
         // In its stance the leading hand is where it is carried, apart from the rear one by
         // the body's measure; in a clip's blow it has slid down the haft to it, and it
-        // goes back up after (EQUIPMENT.md 3): over a fade's length either way.
-        let carried = held.is_some_and(|(_, grip)| {
-            grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion)
-        });
+        // goes back up after (EQUIPMENT.md 3): over a fade's length either way. A row that
+        // holds it in both hands holds it as it is carried.
+        let carried = stance || by_row;
         // (On a path the path says how far, moment by moment.)
         let slid = match (self.slid, carried, self.led.filter(|_| path.is_some())) {
             (_, _, Some(led)) => led,
@@ -1329,15 +1375,31 @@ impl Animator {
             (Some(slid), true, _) => (slid - step).max(0.0),
         };
         self.slid = Some(slid);
+        // (The palm's way a row gave stays while the hand leaves the haft after it.)
+        self.row_two = by_row && on;
+        match row {
+            RowTwo::Over => self.palm = Some(Palm::Over),
+            RowTwo::Under => self.palm = Some(Palm::Under),
+            RowTwo::AsHeld => self.palm = None,
+            // (Off the haft, or on it again by its hold's own word: the hold's way.)
+            RowTwo::No if on || two <= 0.0 => self.palm = None,
+            RowTwo::No => {}
+        }
         if let Some((rig, grip)) = held.filter(|_| two > 0.0) {
             let led = path.is_some();
             let (on, slid) = (ease(two), if led { slid } else { ease(slid) });
             let gives = if led { Gives::Weapon } else { Gives::Trunk };
+            // (A row's own word for the second palm goes over its hold's.)
+            let mut laid = *grip;
+            if let (Some(second), Some(palm)) = (&mut laid.second, self.palm) {
+                second.palm = palm;
+            }
+            let grip = &laid;
             crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
             // (What drawing it in took into the body is taken out again, and drawn in once
             // more by what is then short: a finger's breadth, within what it is kept clear
             // by. Not in a hold's own stance, which is left as it was placed.)
-            let stands = carried && self.fade >= 1.0;
+            let stands = stance && self.fade >= 1.0;
             if !stands && crate::blow::keep_clear(&mut self.current, &rig, grip, grip.left, 1.0) {
                 crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
             }

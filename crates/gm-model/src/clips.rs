@@ -72,6 +72,17 @@ pub mod play {
     /// On an idle row: the arms keep this clip's hold while the body strides or is in
     /// the air (a two-hander carried in both hands, a crossbow kept levelled).
     pub const CARRY: u8 = 2;
+    /// The second hand is on the haft of what is held through this row's clip, whatever
+    /// its hold's states say, the hands apart as the hold carries it (not slid together as
+    /// in a blow): a pose held in both hands (Frost Breath's). Nothing for what has no
+    /// second hand's point.
+    pub const TWO: u8 = 4;
+    /// With `TWO`: the second hand's palm is over the haft as the first hand's is, the
+    /// thumbs facing (a bar pushed out before the chest), or under it, whatever its hold's
+    /// `second` says. Neither: as the hold lays it.
+    pub const TWO_OVER: u8 = 8;
+    /// With `TWO`: the second hand's palm is under the haft (see `TWO_OVER`).
+    pub const TWO_UNDER: u8 = 16;
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -124,7 +135,7 @@ pub struct Play {
     /// idle, a keeper's): the key of an official look, as the zone names it (`Look.body`,
     /// CONTENT.md 3.2); `NONE`: anybody's.
     pub model: u16,
-    /// `play::OVER`, `play::CARRY`.
+    /// `play::OVER`, `play::CARRY`, `play::TWO` (with `TWO_OVER` or `TWO_UNDER`).
     pub flags: u8,
     /// The path the weapon takes while the row plays, an index into the set's `blows`
     /// (LOOK.md 6.8): the arms are solved onto it, the clip gives the legs and the trunk.

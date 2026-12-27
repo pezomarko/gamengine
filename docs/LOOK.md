@@ -331,8 +331,8 @@ pieces that know nothing of the connection, so a test lays the same HUD out on a
 every size of `ui::tests::SIZES`. Everything a player can read is on the frame's record,
 which the app puts in front of the screens' (CLIENT.md 9): `hud.hp`, `hud.st`, `hud.mp`,
 `hud.squad.<n>`, `hud.party.<n>`, `hud.status.<key>`, `hud.cell.<n>` (an ability's cell by
-its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.tracker`,
-`hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
+its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.target.status.<key>`,
+`hud.tracker`, `hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
 `[order]`, `[status.*]`, `[stage.*]`, `[place.*]`, `[cell.*]`, `[cellstate]`, `[binding]`):
 no English literal is in `hud_view`. `HudPlaces` (`layout.rs`) says where everything stands;
 `build_hud` returns it, the app keeps the last one (`App::hud_kept`), and the lanes of what
@@ -482,20 +482,36 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
 
-**What ails it** (2026-12-26). Josip: "When character attacks enemy and puts debuff. I want
-to see that on or below or above his health bar, with duration and quick description".
-Under a foe's health stand the harmful statuses the zone says it has (`RenderEntity::status`),
-three at the most, in small print: the status's name, the time left, and what it does to
-it in a few words (`status.<key>.foe`, the table's line said of an enemy: "Burning 4 s ·
-Fire damage every second."), wrapped to two rows. **The time is the own hand's**: the zone
-sends that a body has a status, not for how long, so the client keeps, for every body the
-own hand hits, the harmful statuses its kit's moves put on whom they strike and the
-longest any of them lasts (`kit_puts`, `HudState::put`), and counts down from the blow. A
-status of somebody else's, or one whose time is over while the zone still says it is
-there, is told without a time; a boon is not told. The plate is as much higher. Under
-fingers there is none of it: the banner hangs under the plate there. Open: the time is
-the kit's longest, not the move's that struck (the zone's word of a blow does not name
-the move), and no status's layers are told.
+**What is on it** (2026-12-27). The director: "Any status effect on enemy needs to show in HUD
+so with target being selected, you see all buffs and debuffs on it, small indicators are
+enough." Under the health of the one selected or fought, friend, foe or neither (under the line
+of what it is, where it has one), stands a row of small indicators, one for every status the
+zone says the body has (`RenderEntity::status`), harms first and then boons: the status's
+picture of 3.3 (18 dots, 3 between them), whose own red or green rim says which it is, and no
+word. As many as there are: a row that would pass the plate's right end goes on under it, and
+the plate is as much higher. Under an indicator stand the whole seconds it still lasts, **where
+the client knows them**: the zone sends that a body has a status, not for how long, so the
+client keeps, for every body the own hand hits, the harmful statuses its kit's moves put on whom
+they strike and the longest any of them lasts (`kit_puts`, `HudState::put`), and counts down
+from the blow. (The pulses of a burn are words of the own hand too, and a word that may be one,
+`a_pulse`, does not begin again a time that is counted already, `HudState::put_by`: until this
+day it did, and a burn stood at its first second until it was gone. So a blow that lands on a
+pulse's tick, one in ten in the town while the body burns, does not begin again what is there.)
+A status of somebody else's, a boon, or one whose time is over while the zone still says it is
+there has no number. With a free pointer resting on an indicator (the Classic style, a finger
+held) a tip stands beside it, the bar's cells' own way: the name, "Harmful effect" or "Helpful
+effect" with the time left, and what it does to who has it (`status.<key>.foe`: "Slower with
+each layer; the third freezes it."). It hangs under the row's seconds and covers none of the
+row. On the record each is `hud.target.status.<key>`. Fingers have the row too: the banner,
+which hangs under this plate, is moved down by it where the plate has grown into its place
+(`HudPlaces::lanes`), under fingers and at a desk alike.
+
+(From 2026-12-26 until then it was the harmful ones only, three at the most, as lines of small
+print, "Burning 4 s · Fire damage every second.", after Josip's "with duration and quick
+description"; nothing for one who is no foe, and nothing under fingers. What each does is the
+tip's now.) Open, for the wire does not say it (PROTOCOL.md, the 24 bits of `status`): the time
+of somebody else's status and of any boon, and how many layers there are. And the time is the
+kit's longest, not the move's that struck: the zone's word of a blow does not name the move.
 
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
@@ -921,7 +937,9 @@ palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothin
 body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
 templates, what stands beside a shield is what a body starts with, and which weapons want the
 second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
-in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+in a reload; another with `held = "two"`: in its hold's guard and in a blow; and whatever
+has a second point, in an ability's row that says `two`, from a fade's length into it: Frost
+Breath's staff, 2026-12-27). It does not see
 whether fingers close, and takes a quiver for part of the trunk.
 
 **The ceilings** (`grips::ceilings` in `gm-tools`) hold the count, weapon by weapon, under what
@@ -2224,7 +2242,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); and, for the kits (below): `tongue`, `ring` |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27) |
 | `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r` and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made by nothing yet: a seam for the kits) |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
@@ -2232,7 +2250,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 | `fade` | its strength over the beat, a term from 0 to 1: times both alphas |
 | `for` | `own`, `ally`, `foe`: the sides it is drawn for; all without. (Whose a thing is, is the pattern of a rim, never a colour: FEEL.md 5; `side` is the inks of before that rule) |
 | `lift` | how far over its anchor it lies, and how far over that (`[0.7, 0.1]`): floor shapes lie a hair over each other |
-| `arc` | `row`: the row's own arc about the body's facing; `round`: all round |
+| `arc` | `row`: the row's own arc about the body's facing; `round`: all round. An area has an arc and a reach of its own too (2026-12-27): its cone's whole angle and length about the way the zone cast it (the area's own yaw on the wire), a disc's 360 degrees and radius; so `arc = "row"` and the unit `reach` are read in `stands`, `release` and `impact` as in a blow's beats, and nowhere else |
 | `sweep` | the share of the arc covered, from its right edge to its left: a term from 0 to 1 |
 | `taper` | along a swept arc, from its tail (0) to its leading edge (1): the alphas times `lo + hi · u²` |
 
@@ -2283,12 +2301,108 @@ triangles of the same kind in the same draw, each held by a test of its geometry
   hand. A body no pose is drawn for (the own one in the first person, one out of the models'
   reach) has its points at rest. A moment keeps the points it was made on.
 
+**Particles** (2026-12-27; `gm_model::fx::Layer::particle`, `fx/particles.rs`). The
+director, of the first skill he took in hand: "Some real particles and animation, like 120
+degree [cone] out of ice particles, going out defined range and dissapearing", and of what
+lay there before: "the ground showing that circle, and pie chart, needs to be removed, any
+skill that we take and finish, will end up with proper vfx instead of ground trigonometry".
+So what is flung, flies and is gone is a shape of the recipes like the others, and the next
+skill writes rows:
+
+| Field | Means |
+|---|---|
+| `n` | how many, 1 to 96 a layer (`MAX_PARTICLES`); a beat that needs more writes another layer |
+| `each` | `mote` (a diamond facing the eye, `r` across and `length` long, turning `spin` turns a second: a crystal, a spark, a flake; 12 vertices), `shard` (a thin diamond lying along its way, `length` long and `r` either side of its waist, the first colour at its tail and the second at its head, never longer than it is far out, so that it grows out of its anchor: 6 vertices), `puff` (a six-sided round of radius `r` facing the eye, the first colour in its middle and the second at its rim: mist, smoke, dust; 18 vertices) |
+| `arc` | `row`: its way lies inside the row's arc about the facing (a blow's, an area's cone); `round`: all round. Each particle has a part of the arc of its own and its lot's place inside it, so 5 fill it as evenly as 96, and those born one after another leave ways apart |
+| `pitch` | `[least, most]` degrees its way rises over the level |
+| `born` | they are born one after another over so long (seconds, or of the row's times: `0.7 x cast`); without it all at once |
+| `life` | how long each lives; the layer's terms run over the particle's OWN life, not the beat's |
+| `again` | `true`: born again every `born`, each round on other ways: a stream, for a beat that lasts (a wind-up, a cast, `stands`) |
+| `out` | how far along its way it is (`13 -> reach out over 0.3`: at the reach's end 0.3 s after it was born) |
+| `fall` | how far it has sunk under its way (`0 -> 30 in`: it drops as it dies) |
+| `r`, `length`, `fade`, `alpha`, `ink` | its size and strength over its life, and its two colours |
+| `vary` | `[far, large, long]`: the shares by which each flies less far, is smaller and lives shorter than the layer says, by its lot; none flies farther than `out`, so what is seen never passes what hits |
+| `seed` | what the lots are drawn by: the same seed is the same frame on every machine |
+
+Nothing of a particle is kept from one frame to the next. Where it is at the beat's time
+`t` is arithmetic on whole numbers mixed (`lot(seed, k, round, i)`, the `lowbias32`
+finisher) and the layer's terms: it is born at `born · (k + lot) / n`, lives
+`life · (1 − vary · lot)`, and its place is `anchor + way · out − up · fall`. So a frame can
+be tested (the reader's test pins one particle to the bit, the client's the first shard of
+a frame), a moment costs no memory, and the browser build draws it with the code the
+desktop draws it with: the same triangles in the effects' one draw, no texture, no
+instancing, no pipeline of its own (WebGL2 and WebGPU by construction; clippy holds both
+lines; not looked at in a browser). A shard lies along where it was 0.03 s ago
+(`PARTICLE_LAG`), so one that falls points down its way.
+
+**Frost Breath's recipe** (2026-12-27, `chill_wave`; the first row with an `fx` of its own).
+The cone is the row's: 70 degrees and 200 units ("if it's 70 even better": it stays the
+row's 35 either side, not 120), and the recipe writes neither number: every layer of the
+release has `arc = "row"` and an `out` in shares of `reach`, and the tests draw it for rows
+of 40 and 110 degrees, 120 and 256 units.
+- *wind-up* (`cast`, as long as the row's cast): 14 motes a hand are drawn in from 32 units
+  round each palm and a pale glint grows there. They stand on the pose (`palm_l`,
+  `palm_r`), so with the clip that holds the staff across before the chest they gather
+  between the hands, and on any body.
+- *release* (a moment of 0.75 s where the area lies, about the way it was cast, 40 units up
+  and 13 forward: between the hands of the held pose): 96 shards and 24 long ones leave
+  over 0.14 s and are at the cone's end 0.3 s after they were born, then gone in 0.12 s;
+  behind them 96 puffs of pale mist over 36 of blue and a dense white core of 18, growing
+  to 0.15 of the reach and thinning to nothing by 0.75 s; 40 crystals that turn and sink,
+  and 14 that fall to the floor and melt. A glint where it leaves.
+- *hit* (0.45 s on each body struck, by what its striker last acted): 14 shards burst from
+  it, 6 puffs, a glint.
+- nothing else: the recipe has no `stands` and no `impact`, so nothing lies on the floor at
+  any beat, for any side. The inks are the identity's Water (`water`: main 70,145,250, core
+  215,240,255, edge 20,50,140); nothing is red.
+
+Looked at on the stage at 1920x1080 in Classic, from behind as the caster, from the side
+and as the one struck through a second client (`/mnt/nvme/gm-build/campaign/shots/FB/fb-fx/final`),
+and changed four times for what was seen: the shards of the first draft (16 units) were
+specks from Classic's camera (now 34 and 56); the mist was forty blue hexagons one could
+count (now three layers, pale over blue, each puff a seventh as strong); ways drawn by lot
+alone left gaps and clumps with few particles (each now has its own part of the arc); and a
+long shard's tail stood out of the caster's back at its birth (a shard now grows out of its
+anchor).
+
+What it costs: a frame of the release is 3,432 vertices at most (1,144 triangles; the
+tests hold 3,600), a hit 204, the wind-up 360. Measured on 2026-12-27
+with this package's release client (the reference iGPU by `WGPU_POWER_PREF=low`, headless,
+the town at 1920×1080, 48 bodies, 1,200 frames a run, five rounds with the kinds in turn;
+the medians of the rounds' differences from the calm crowd), on a machine four builders
+were compiling on (a load of 10 to 20), where the gate's own fight read 3.3 ms against the
+0.83 of the quiet day of 2026-12-25 (below): only the proportions are worth reading. All 48 bodies
+breathing once in two seconds (18 breaths in the air at a time; 12,007 triangles a frame,
+12,796 at most) cost 3.5 ms a frame, 2.0 of it the CPU's and 1.3 the GPU's; the same 48
+areas as today's disc and ring (5,280 triangles) 1.2 ms; the gate's whole fight 3.3 ms
+(17,617 triangles), and that fight with the breath as its area and its hit 5.5 ms (24,909
+triangles). So one breath in the air is about 0.2 ms at that load, and a twentieth of a
+millisecond by the quiet day's proportion (an estimate, not a measurement). Before the
+frame's work was spared (a layer whose particles have all lived is passed over, a puff's
+six corners from one sine, the place a moment ago for a shard alone) the same runs read 4.5
+ms for the breath where the fight read 2.6. The gate's line (`[look] max_fx_draw_ms`) was
+not run: its fight acts the verbs' recipes, which are drawn as before to the bit (the pins
+hold), and the machine was not quiet; a fight whose areas are all this breath would stand
+at about 1.4 ms of its 1.5 by the same proportion (an estimate).
+
+What is not in it, and why. The breath leaves from where the area lies (the zone's truth
+for the cone), at a height written in the recipe: a moment stands where it was made and has
+no pose, so a body much taller or shorter than the Sorceress breathes from a little over or
+under its hands. The way it goes is the area's yaw on the wire, which is the caster's view
+until the rule's package makes it the body's facing; the recipe follows whichever the zone
+says. One's own wind-up is drawn as the key is pressed and the cone when the zone's area
+arrives: 0.13 to 0.17 s lay between them on a local stage (so it is with every area). And a
+`cast` is as long as the row's script: were a script made longer than its step to hold the
+body after it, the gathering would run on through the breath; `cast_of` would then have to
+give the step's time.
+
 Not built, and what each waits for: the telegraphs' own shapes (teeth and dashes on a rim,
 the straight sides as standing bands, a line and a lane on the floor, a cone's true
 footprint, the aim's twin; the next package), a strip through a blade's last instants (it
 asks the animator for the clip a moment ago: with the hold of a pose), marks on a body
 (statuses), a mark left on the surface a bolt met (its facing is known for one's own bolt
-alone), and what is flung and falls (embers, sparks: a term of a throw).
+alone), and of what is flung: particles that bounce or lie where they land (they would need
+the floor under them), and ones lit or textured.
 
 **The inks** are rows of the same table (`[[ink]]`): a key and three tones, `core`, `main` and
 `edge` (IDENTITY: C the hottest point, M the main ink, E the dark edge), written in sRGB 0 to
@@ -2368,7 +2482,12 @@ anchor (and one the beat's thing has not), curve, unit (and one the beat's row h
 its range (an alpha or a fade outside 0..1, a size outside 0..4096 units, a lift or an `off`
 beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is neither 7.5
 nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
-lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
+lasting beat with one; a `like` that comes back to itself; a verb without its recipe. Of
+particles (2026-12-27): more than 96 in a layer, a `shard` without its `length`, `again`
+without `born`, a `born` or a `life` that changes over time or is out of 0..30 s (a life
+under 0.02 s), a `pitch` beyond 90 degrees or the wrong way round, a `vary` outside 0..1,
+an `each` that is no kind; and `arc = "row"` or `reach` in a beat whose thing has neither (a
+cast, a bolt's flight, a hit).
 
 ### 13.16 A fire by day (2026-12-27, G21)
 

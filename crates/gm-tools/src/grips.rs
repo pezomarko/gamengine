@@ -279,17 +279,19 @@ impl World {
     fn asked(&self, weapon: &Weapon, stance: &Stance, beat: &Beat) -> bool {
         let sits = stance.beats.iter().any(|b| b.state == anim::SIT);
         let grip = self.grip(&weapon.key).filter(|g| g.second.is_some());
-        // (On a path, by the path's word: LOOK.md 6.8.)
-        let path = anim::acts(beat.state)
+        // (On a path, by the path's word: LOOK.md 6.8. In a row that holds it in both
+        // hands, `two` of a `[[play]]` row, by the row's: EQUIPMENT.md 5.3.)
+        let row = anim::acts(beat.state)
             .then(|| row_of(&self.set, beat.state, &self.motion(None, weapon, stance)))
-            .flatten()
-            .and_then(|row| self.set.blows.get(row.path as usize));
+            .flatten();
+        let path = row.and_then(|row| self.set.blows.get(row.path as usize));
+        let by_row = row.is_some_and(|row| row.flags & gm_model::clips::play::TWO != 0);
         !weapon.on_arm()
             && !sits
             && !stance.sheathed
             && grip.is_some_and(|g| match path {
                 Some(blow) => blow.two,
-                None => g.two_handed(beat.state, true),
+                None => by_row || g.two_handed(beat.state, true),
             })
     }
 

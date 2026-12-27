@@ -317,7 +317,7 @@ pub(crate) fn swing_of(ability: &gm_core::vocab::Ability, dt: f32) -> Option<cra
 pub(crate) fn cast_of(ability: &gm_core::vocab::Ability, dt: f32) -> f32 {
     match ability.steps.first().map(|s| &s.verb) {
         None | Some(gm_core::vocab::Verb::MeleeArc(_)) => 0.0,
-        Some(_) => gm_core::build::script_duration(ability) as f32 * dt,
+        Some(_) => gm_core::build::script_release(ability) as f32 * dt,
     }
 }
 

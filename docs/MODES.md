@@ -312,7 +312,8 @@ An action pressed with a target:
   body to face it; a `projectile` is launched with the mind's lead (`gm_ai::fighter::lead`,
   the companions' own, from where the target was at the attacker's view tick, where the
   bolt is spawned and stepped forward) and the content's spread; an aimed `area_effect`
-  is put on the target. The frame's yaw and pitch stay the camera's for the view: **the aim of an RPG body
+  is put on the target; a cone from the body is a blow like the arc's: the body turns, holds
+  the turn through the tick the cone leaves in, and the cone goes the way it faces (below). The frame's yaw and pitch stay the camera's for the view: **the aim of an RPG body
   is never the client's** (ANTICHEAT.md 4's statistics skip it: there is nothing to measure);
   With a movement key held it is the same (2026-12-27; until then the key let the action go in
   the tick it was asked, in reach or not, without a word): it fires at the target and the body
@@ -335,7 +336,7 @@ An action pressed with a target:
   cooldown on the target until 2026-10-08; the director plays the spam himself.
 
 Range is the ability's: a melee arc's `reach`, a bolt's `range`, an area's `origin: Aim`
-radius. Content names a bolt's range where a weapon has one of its own (the musket 1500, the
+radius, the length of a cone from the body. Content names a bolt's range where a weapon has one of its own (the musket 1500, the
 carbine 1200, the pistol 700); else it is 600, **or the bolt's flight when that is less**
 (speed over lifetime, less its drag; since 2026-12-24). Until then it was 600 flat: Illusion
 Slash flies 450 and a throwing knife 300, so from 538 units the owner's slash was aimed at a
@@ -343,6 +344,29 @@ sparring master, flew straight at him and ended in the air. The flight is the le
 path, so for a bolt that falls it is an upper bound: over level ground it reaches a little
 less, which the 95% below and the bolt's own and the target's thickness more than cover. A
 `range` longer than the flight is refused when content loads, by the ability's name.
+
+**A cone before the body** (2026-12-27). The director, of Frost Breath: "say you stay 4m right
+of the target in classic mode and face forward, so the target is on the left ... on cast, your
+character runs 4m left towards target, faces forward and does 360 red circle ... Expected outcome
+was, turn towards target, if in range, cast it", and the breath goes "in front of character (not
+in camera direction)". It is a rule of the shape and not of that row (`AreaEffect::reach`):
+
+- a cone (or a box) from the body's own feet or eyes, when it is the first thing of an ability
+  that aims, is a target-action as far as it is long, unless the row names a `range`. Until then
+  its range was 0: the client walked it to 64 units and the zone did not turn the body;
+- the turn is held through the tick the script ends in. A script that ends with its last step
+  lets its cone go in that very tick, and until then the turn was over one tick too soon: the
+  cone would have gone the camera's way;
+- it opens where the **body** faces, level (`Player::area_dir`): the frame's pitch is a camera's
+  or a click's, and a cone from the feet along it dips into the floor (Flame Burst placed 126
+  units ahead caught nobody nearer than 79). A mind's body the same: it looks from its eyes at a
+  middle, and a cone along that line missed who stood nearest. In Action and First Person the
+  player aims, and the cone goes along his sight as before;
+- without a target it asks for **an enemy**, as a cloud before the weapon does, and not for the
+  ground (`How::Close`); a click on the ground still places it, and it goes that way.
+
+A body counts by its edge, as in every shape: at 128 units a striker's middle may stand 41
+degrees off the axis of a cone of 35 to each side and be caught.
 
 **What a press beyond the range does** (2026-12-24, the first point above made exact): the
 body walks until it is within range and in sight, then acts, for every action alike, skills
@@ -380,7 +404,8 @@ its caster; with somebody picked the key asks at him at once.)
 (2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
 things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
 of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is
-struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapon, and Dispel,
+struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapon, a cone (since
+2026-12-27), and Dispel,
 which strips what helps its target. **Whom to heal** for a dart that heals. **The ground** for
 everything else: an area aimed at a place (Seal of Silence, Quake, Sanctuary), what goes off all
 round the body (Frost Nova, Whirlwind), what is one's own.)
