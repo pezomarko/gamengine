@@ -52,7 +52,9 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // more are the land's since the west wall's face took the relief (G14, 2026-12-27): the
     // valley's natural ground 1,660 to 1,740 m east, on the face between its border with
     // Quarry Hills and its floor, where no body walks (the test below that nothing walked on
-    // moves keeps it), moved by -10.7 to +61.2 m.
+    // moves keeps it), moved by -10.7 to +61.2 m. Eight more are the land's since the Old
+    // Quarry's shape (G19, 2026-12-27, `[quarry_shape]`): six behind its back wall on the hill
+    // raised there (+0.3 to +13.7 m), two at a step's foot where W5's toe is cut away (-2.3 m).
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -504,9 +506,11 @@ fn the_valley_s_trees_are_the_reference_s_by_rule() {
     // side of the rule's 35; and a bush of the understorey at (2,264.0, 4,043.0 m), 1.2 m off a
     // trunk by the trees' true places, which the reference measures from its trees' places
     // rounded to the centimetre and their yaws to a tenth of a degree.
+    // The table's counts are the land's since the quarry's hill and steep faces (G19,
+    // 2026-12-27): wood.04's edge and floor behind the back wall lost 19 trees and 18 bushes.
     let by_half_units = [
         "woods wood.06 oak_b: 461 against 460",
-        "understorey bush: 1334 against 1333",
+        "understorey bush: 1332 against 1331",
     ];
     off.retain(|o| !by_half_units.contains(&o.as_str()));
     assert!(
@@ -646,7 +650,10 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
         .filter(|o| !by_rounding.contains(&o.as_str()))
         .collect();
     assert!(left.is_empty(), "{left:?}");
-    assert_eq!(drawn40, 4263);
+    // 4,263 until the Old Quarry's hill and steep faces (G19, 2026-12-27): a boulder and three
+    // rocks fewer about it and one rock of the slopes more on the hill's sides, which makes up
+    // the slopes' rock that rounding took (the table's counts follow).
+    assert_eq!(drawn40, 4260);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
@@ -1453,8 +1460,10 @@ fn every_wood_has_its_far_canopy_shell() {
     // height, against the designer's table; every shell's block in its tile's file, of the
     // shells' paint, its every covered cell's corners topped over the ground.
     let b = first();
+    // wood.04's since the quarry's hill and steep faces (G19, 2026-12-27): 19 trees fewer
+    // behind the back wall (was 1,950 trees, 3,465 cells, 1,196 edges).
     let want = [
-        ("wood.04", 1950, 3465, 1196, 13.5),
+        ("wood.04", 1931, 3446, 1214, 13.5),
         ("wood.05", 2138, 4004, 1168, 14.0),
         ("wood.06", 2150, 4042, 1188, 13.9),
         ("wood.07", 2902, 5200, 1818, 13.5),

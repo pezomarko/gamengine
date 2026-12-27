@@ -4315,6 +4315,31 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   - a larger crane: true scale, and 18 m would still be 12 px from the Green;
   - a rest place for every 500 m: few and meaningful (W6 9.1);
   - a "Cloister" arm on S7: its path leaves 8 m from the post.
+- **Shapes of the valley that did not read** (2026-12-27, package G19; the generator's
+  `valley/shapes.rs`, each rule from a table of its own in `params.toml`, skipped without it).
+  - **The Old Quarry is a wound in a hill** (`[quarry_shape]`). The land gives the quarry a
+    slope of 1 in 20, so its faces were 5 to 9 m and seen edge on: from the Dungeon Road
+    520 m out the meadow before the pit hides everything under 284 m at the rim, and the rim's
+    own ground stood at 288 to 297 m (a sightline over the ground, metre by metre). Now a hill
+    is raised behind the arc of the rim that looks down the road to the Green (raise only,
+    before the quarry's cut; full from 75 to 140 degrees about the pit's middle, nothing at 55
+    and 160): level at 311 m out to 30 m from the rim, then down at 1 in 4 to the land. Its
+    back wall is cut in two lifts of 14 m with a bench 6 m wide at 297 m, the brink 19.8 m out
+    from the rim, 2.3 m before the crane (whose model now stands on it at 311 m). Every face of
+    the pit stands steep (3 in 1) from where W5's toe ended, the toe cut away, so a face is one
+    steep cell of the 4 m sheet and wears `bo_quarry`'s pale rock from foot to brink, the
+    benches its pale scree; a natural node more than 2 m over a quarry node beside it is the
+    quarry's too, so no face's top cell wears the dark `bo_rock`. From the road halfway the
+    back wall shows as a pale stepped band up to 30 px high and 410 px wide under the north
+    wood (1920 by 1080), where nothing showed; from the Green 20 by 200 px. What moved: 2,521 nodes raised (up to 21.5 m) and 523 lowered
+    (up to 3.0 m, the toes), all within x 1,824 to 2,320 and y 3,492 to 3,884 m; 692 cells of
+    another kind; the land 1,667 bytes smaller; wood.04 19 trees and 18 bushes fewer, 4
+    strewn rocks fewer (their tables and the counts follow). No solid moved but the crane's
+    model. The rest place r13 (at 50 degrees), the door, its spawns, the works and the floor's
+    things are where they were; `land check` reaches every place on first, lake and country.
+    Rejected: deepening the pit (from the road the meadow before it hides a deeper pit as
+    much); a new ground tile (the land wears 31 of its 32); one face of 28 m (a cliff, not a
+    quarry's benches).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

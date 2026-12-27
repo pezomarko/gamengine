@@ -132,6 +132,18 @@ faces = "W5 2.3: a 3 m toe at 1 in 1.5, then 3 in 1; every drawn line is the foo
 heaps = [ { at_m = [2045, 3335], h_m = 8, r_m = 10 }, { at_m = [2175, 3315], h_m = 7, r_m = 9 } ]   # W5's spoil heap rule: a flat top r at the natural ground of its centre + h, sides 1 in 0.7; beside the pit's open side, 40 m or more off a way
 heap_side_run_per_rise = 0.7
 
+[quarry_shape]                                # G19 (2026-12-27): the quarry as a wound in a hill. On the slope the land gives it (1 in 20), its faces were 5 to 9 m and seen edge on: from the Dungeon Road 520 m out the meadow hid everything under 284 m at the rim, and the rim's own ground stood at 288 to 297 m. A hill behind the arc of the rim that looks down the road to the Green (raise only, before the quarry's cut), its back wall cut in two lifts with a bench, and every face of the pit steep from where W5's toe ended: pale rock from foot to brink (docs/WORLD.md 16)
+centre_m = [2110, 3570]                       # the pit's middle: the arc is by bearing from it
+bearings_deg = [55, 75, 140, 160]             # the back wall: nothing at 55 deg, full from 75 to 140 (the Green lies at 284.5 and the road halfway at 293 from here, the wall looks at both), nothing again at 160; the crane is at 78, the rest place r13 at 50 (untouched)
+crest_m = 311.0                               # the hill's top: 27 m over what the road halfway sees at the rim (284 m)
+top_m = 30.0                                  # level from the rim out to 30 m (the crane, 22 m out, stands on it), then down
+back_run_per_rise = 4.0                       # to the land behind (it rises 1 in 20 to the north wood)
+reach_m = 120.0
+face_rise_per_run = 3.0                       # every face of the pit (the rim's and the two steps'): W5's 3 in 1 without its toe, its foot where the toe ended
+foot_out_m = 4.5
+bench = { level_m = 297.0, width_m = 6.0, note = "the back wall in two lifts of 14 m: 283 to 297 m, a bench 6 m wide, 297 to 311 m; its brink 19.8 m out from the rim, 2.3 m before the crane" }
+lip_m = 2.0                                   # a natural node more than this over a quarry node beside it is the face's brink: the quarry's too
+
 [door_cutting]                                # the Dungeon's door in a face (W10 2.8): the Dungeon Road's last 86 m run down a cutting to the door
 axis = "path.dungeon from s 1000 to its end (s 1086.2), then straight on to the door (2257.5, 3450)"
 door_m = [2257.5, 3450]
