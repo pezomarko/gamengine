@@ -1453,8 +1453,9 @@ pub fn places(places: &[Entity], world: &LandWorld, flood: &Flood, r: &mut Repor
     }
 }
 
-/// Every barrier by the mover (`probe::faces`, `probe::shots`): a run-up, a jump and a crouch
-/// at every side of every solid that closes a zone, from ground the flood reaches, and walks
+/// Every barrier by the mover (`probe::faces`, `probe::shots`): a run-up, a jump and a crouch,
+/// and a jump with the Leap in its next frame (G19), at every side of every solid that closes
+/// a zone, from ground the flood reaches, and walks
 /// into its joints, at 64 and 20 ticks a second; no body leaves the pair or goes deep into
 /// the other zone away from the North Gate. What each side's top stands over the ground
 /// within 12 m of it is said beside (the architect's rule: 96 units).
@@ -1619,12 +1620,14 @@ fn shot_text(s: &probe::Shot) -> String {
         s.t * 100.0,
         s.angle
     );
+    let leap = if s.leap { " and the Leap" } else { "" };
     match (s.launch, s.crouch) {
         (None, None) => format!("a walk {at}"),
         (None, Some(_)) => format!("a crouched walk {at}"),
-        (Some(l), None) => format!("a run-up and a jump {l:.0} u before the side {at}"),
+        (Some(l), None) => format!("a run-up and a jump{leap} {l:.0} u before the side {at}"),
         (Some(l), Some(k)) => format!(
-            "a run-up, a jump {l:.0} u before the side and a crouch {k} ticks into the air {at}"
+            "a run-up, a jump{leap} {l:.0} u before the side and a crouch {k} ticks into the \
+             air {at}"
         ),
     }
 }

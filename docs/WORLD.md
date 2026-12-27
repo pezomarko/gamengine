@@ -4380,6 +4380,44 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     (a ramp, terraces, the court's level: under 1 m more of the church from the gate, and
     the infirmary would rise with the court); moving the infirmary 10 m east (from the gate
     itself the tower would stay behind it).
+  - **The ways out hold a jump with every moving body skill** (`[barrier_moves]`, review
+    RV13 finding 2). A newcomer Huntress jumped, pressed the Leap in the next frame and came
+    down beyond the walls by both gates and over the piers beside their bars (tops 97 to
+    154 u over the ground); a jump and the Leap rise about 218 u. The closing barriers' rule
+    now also takes each move at its speed towards the barrier and its speed up as it leaves
+    the ground (the numbers from the mover and `assets/content`): a running jump at the
+    fastest body's 330 u/s and hasted at 413, a jump and the Leap at 730 and 590 (hasted 813),
+    the Dash at 900 and the Bull Rush at 700, each with a jump before it (270 up). From every
+    floor within 17 m (where a jump and the Leap reach the top of their flight) the top
+    stands 32 u over the highest arrival: the floor's highest corner, the tuck's 14 u and the
+    flight's height at the barrier, up to the top of the flight while the body still rises
+    (it slides up the face). A walked slope adds one clip to a move given once (`up sin^2 +
+    v sin cos`). A held move's slide up a slope is not counted. That is the mover's fault:
+    the Dash's speed is set every frame and clipped into the ground every frame. Measured on
+    the first build with gm-core's own movement, it rose up to 804 u from a slope of 25 to 30
+    degrees and 1,886 u from a face of 60. No height stops that, so it went to a coder as the
+    mover's own package. Once a dashing body follows the ground, the Dash may rise by no more
+    than the jump before it, 45.6 u (59.6 tucked) over the floor it leaves, the number this
+    rule holds it to. The rule holds the ways out: the passes' walls, piers, shut block and
+    grille, and the two field walls. The precinct's wall and gates close nothing to the
+    outside and keep the running jump's rule.
+    What moved: no ground, only tops.
+    - The passes' wall stretches: 338 raised (by 219 u on the mean, 311 u at most).
+    - The field walls: 29 raised (206 u on the mean, 345 u at most).
+    - The gates' piers: by 112 to 140 u, to 8,007 u at the West Pass (8.3 m over its sill) and
+      6,050 to 6,054 u at the Narrows (9.2 m over their ground). By the gates the walls stand
+      about 7 to 9 m, under the towers' 11 m and parapets.
+    `land check`'s barrier shots now include a jump with the Leap in its next frame (at 80, 240
+    and 400 u, standing and tucked, square and 20 degrees off) at every side that faces the
+    valley; the probe's Leap is held to the content's by a test. Before: 112 faults on first,
+    102 on lake and on country (1,227, 886 and 886 shots over a wall). After: none on any of
+    the three. The bar of each gate must now cover the opening up to the piers' tops (the
+    switch-over's data). Rejected:
+    - counting the floors up to 40 m: on the climbing parts it asked 15 to 33 m (a Leap from
+      beside an upper stretch onto a lower one's top), where 17 m and the margin hold the
+      Leap's shots;
+    - an invisible wall;
+    - a face cut before the walls' ends (the Dash would be launched harder from it).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
