@@ -591,6 +591,34 @@ fn run_end(mut app: App) -> Result<(), Error> {
     Ok(())
 }
 
+#[derive(Debug, PartialEq)]
+pub(super) enum NoMap {
+    NotHere(String),
+    AnotherBuild(String),
+}
+
+impl NoMap {
+    pub(super) fn why(&self) -> &str {
+        match self {
+            NoMap::NotHere(why) | NoMap::AnotherBuild(why) => why,
+        }
+    }
+}
+
+pub(super) fn map_of_the_zone<T>(
+    found: Result<(T, u64), String>,
+    name: &str,
+    wanted: u64,
+) -> Result<T, NoMap> {
+    match found {
+        Ok((map, hash)) if hash == wanted => Ok(map),
+        Ok((_, hash)) => Err(NoMap::AnotherBuild(format!(
+            "the map {name} here has the hash {hash:016x} and the zone's {wanted:016x}: another build"
+        ))),
+        Err(why) => Err(NoMap::NotHere(why)),
+    }
+}
+
 /// A map and its coloured lightmaps from the page's assets, with the hash of the `.bsp`.
 /// With `wanted` (the hash the zone told, WEB.md 5) the URLs carry it as a stamp: a browser
 /// that kept last build's map in its cache has nothing under this name and asks the site
@@ -868,4 +896,24 @@ pub async fn run_web() -> Result<(), String> {
     app.land = land;
     event_loop.spawn_app(app);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_map_of_another_hash_is_no_map_of_the_zone_s() {
+        let ours = map_of_the_zone(Ok(("town", 7)), "town", 7);
+        assert_eq!(ours, Ok("town"));
+
+        let old = map_of_the_zone(Ok(("town", 6)), "town", 7).unwrap_err();
+        assert!(matches!(old, NoMap::AnotherBuild(_)));
+        for said in ["town", "0000000000000006", "0000000000000007"] {
+            assert!(old.why().contains(said), "{}", old.why());
+        }
+
+        let none = map_of_the_zone::<()>(Err("no such map".into()), "town", 7);
+        assert_eq!(none, Err(NoMap::NotHere("no such map".into())));
+    }
 }

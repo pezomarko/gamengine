@@ -140,6 +140,7 @@ use online::*;
 use start::fetch_map;
 #[cfg(target_arch = "wasm32")]
 pub use start::run_web;
+use start::{NoMap, map_of_the_zone};
 #[cfg(not(target_arch = "wasm32"))]
 pub use start::{open_replay, run};
 use view::*;
@@ -571,19 +572,20 @@ type PendingSlot<T> = std::rc::Rc<std::cell::RefCell<Option<Result<T, String>>>>
 enum ZoneWorld {
     Map(Box<Bsp>, u64),
     Land(Box<crate::land::Land>),
-    /// No map of the name on the site, and why: it is a land's name (or nothing's), opened
-    /// once the body's place is known (`await_zone_map`).
-    NoMap(String, String),
+    /// The zone's map is not on the site, and why (none of the name, or another build's): it
+    /// is a land's name (or nothing's), opened once the body's place is known
+    /// (`await_zone_map`).
+    NoMap(String, NoMap),
 }
 
-/// A zone's land to open in a browser: its name, the zone's hash of it, why no map of the
-/// name was found, since when it is wanted, whether it is being opened, and whether the
+/// A zone's land to open in a browser: its name, the zone's hash of it, why the site has no
+/// such map, since when it is wanted, whether it is being opened, and whether the
 /// page was told it is taking long.
 #[cfg(target_arch = "wasm32")]
 struct LandWanted {
     name: String,
     hash: u64,
-    no_map: String,
+    no_map: NoMap,
     since: Instant,
     opened: bool,
     told: bool,

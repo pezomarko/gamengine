@@ -1685,7 +1685,7 @@ impl App {
                     });
                     if placed.is_some() || want.since.elapsed().as_secs_f32() > PLACE_SECS {
                         let (name, hash, no_map) =
-                            (want.name.clone(), want.hash, want.no_map.clone());
+                            (want.name.clone(), want.hash, want.no_map.why().to_string());
                         let at = placed.map(|p| {
                             [p[0] as f32 / 4.0, p[1] as f32 / 4.0, p[2] as f32 / 4.0, 0.0]
                         });
@@ -1764,8 +1764,13 @@ impl App {
                 Err(Cut::Here)
             }
             Some(result) => {
-                self.web.land_wanted = None;
+                let old = self
+                    .web
+                    .land_wanted
+                    .take()
+                    .is_some_and(|want| matches!(want.no_map, NoMap::AnotherBuild(_)));
                 let (why, told) = match result {
+                    Err(e) if old => (e, crate::front::OLD_COPY),
                     Err(e) => (e, W::UiWebDownloadFailed),
                     Ok(_) => (
                         "this site's copy of the zone's map is another build".into(),
@@ -1885,18 +1890,20 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let path = self.opts.maps_dir.join(format!("{map}.bsp"));
-            let loaded = std::fs::read(&path)
-                .ok()
-                .filter(|bytes| fnv1a64(bytes) == map_hash)
-                .and_then(|_| Bsp::load(&path).ok());
+            let read = std::fs::read(&path)
+                .map(|bytes| ((), fnv1a64(&bytes)))
+                .map_err(|e| format!("{}: {e}", path.display()));
+            let loaded = map_of_the_zone(read, &map, map_hash).and_then(|()| {
+                Bsp::load(&path).map_err(|e| NoMap::NotHere(format!("{}: {e}", path.display())))
+            });
             match loaded {
-                Some(bsp) => {
+                Ok(bsp) => {
                     log::info!("zone runs map {map}; loading {}", path.display());
                     self.world.pending_map = Some((bsp, map_hash));
                     o.map_hash = map_hash;
                     Ok(())
                 }
-                None => match crate::land::Land::named(&self.opts.lands_dir, &map) {
+                Err(no_map) => match crate::land::Land::named(&self.opts.lands_dir, &map) {
                     // A land of that name (WORLD.md 8): the zone runs on it, if it is the
                     // zone's. It is opened here, before the zone's first frame, and held
                     // about the body once the zone places it.
@@ -1919,9 +1926,8 @@ impl App {
                     }
                     None => {
                         let why = format!(
-                            "zone runs map {map} with hash {map_hash:016x}; ours is {:016x}, {} does not match (wrong map build) and {} holds no land of that name",
-                            o.map_hash,
-                            path.display(),
+                            "zone runs map {map} with hash {map_hash:016x}; {}, and {} holds no land of that name",
+                            no_map.why(),
                             self.opts.lands_dir.display()
                         );
                         Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
@@ -1943,14 +1949,18 @@ impl App {
             o.awaiting_map = Some(map_hash);
             let (slot, assets) = (self.web.pending_fetch.clone(), self.opts.assets.clone());
             wasm_bindgen_futures::spawn_local(async move {
-                // A map of that name, else the land (WORLD.md 8: a zone on land names its
+                // The zone's map, else the land (WORLD.md 8: a zone on land names its
                 // land's directory), opened about the body once its place is known
                 // (`await_zone_map`), checked against the zone's hash either way.
-                let fetched = match fetch_map(&assets, &map, Some(map_hash)).await {
-                    Ok((bsp, hash)) => Ok(ZoneWorld::Map(Box::new(bsp), hash)),
-                    Err(no_map) => Ok(ZoneWorld::NoMap(map, no_map)),
+                let found = fetch_map(&assets, &map, Some(map_hash)).await;
+                let world = match map_of_the_zone(found, &map, map_hash) {
+                    Ok(bsp) => ZoneWorld::Map(Box::new(bsp), map_hash),
+                    Err(no_map) => {
+                        log::info!("{}; asking for the land {map}", no_map.why());
+                        ZoneWorld::NoMap(map, no_map)
+                    }
                 };
-                *slot.borrow_mut() = Some(fetched);
+                *slot.borrow_mut() = Some(Ok(world));
             });
             Err(Cut::Here)
         }

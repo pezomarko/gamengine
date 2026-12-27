@@ -2332,7 +2332,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   native client's it differs by 2.0 grey on average (2.2% of pixels by more than 16), the
   framing alone (the page's frame is a little wider).
 
-- **Online (2026-12-27).** A zone's Welcome that names a land the page has no map of has
+- **Online (2026-12-27).** A zone's Welcome that names a land the page has no map of (none
+  of that name on the site, or one whose hash is not the zone's, as the old Town's `town.bsp`
+  beside the land `town`: one rule with the native client, `map_of_the_zone`) has
   the page open the land by that name with the zone's hash (its manifest at
   `land.gmlm?h=HASH`, another build refused with a sentence), about the body's place, which
   the zone's first whole snapshot gives (2 s at most, then about the land's first spawn),
