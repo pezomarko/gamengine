@@ -92,8 +92,9 @@ pub const FIRST: Counts = Counts {
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
     // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
-    // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
-    // their first thing: reeds, rock_small, rock_b, crag, vine_row (the ground cover the
+    // ones, and the strewn haystacks and boulders), reeds and rock_small (229 and 2 placed at
+    // the yards' wall feet since 2026-12-27, G10, the rest strewn), then the strewn ones' in
+    // the order of their first thing: rock_b, crag, vine_row (the ground cover the
     // client grows since 2026-12-26, CONTENT.md 17, is none of the land's); then the
     // buildings' in the order of their first row in `buildings.csv`: cottage, cottage_b,
     // farmhouse, byre, barn, mill_house, porter_lodge, gatehouse, watch_tower, dungeon_front,
@@ -101,7 +102,7 @@ pub const FIRST: Counts = Counts {
     // monastery_barn, quarry_shelter, footbridge, bell_tower.
     instances: &[
         13_433, 652, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 752, 927, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
@@ -143,7 +144,7 @@ pub const LAKE: Counts = Counts {
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 752, 927, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 4,
@@ -175,7 +176,7 @@ pub const COUNTRY: Counts = Counts {
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
         13_433, 64_479, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 752, 927, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 9,

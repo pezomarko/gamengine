@@ -553,17 +553,18 @@ def flowers(im, seed, kinds):
     return im
 
 
-def short_blades(base, seed, layers, lean, reach, width):
+def short_blades(base, seed, layers, lean, reach, width, place=None):
     """As `blades`, for blades a few texels wide: each blade's ink runs a texel and a half
     past both of its ends, so that the softened mask never reaches past the ink (on a blade
-    of `blades`' widths that showed as a dark speck at every tip)."""
+    of `blades`' widths that showed as a dark speck at every tip); `place(r)` says where a
+    blade stands (anywhere by default)."""
     r = rng(seed)
     for tone, count in layers:
         layer = Image.new("RGB", (SIDE, SIDE), (0, 0, 0))
         mask = Image.new("L", (SIDE, SIDE), 0)
         inks, marks = ImageDraw.Draw(layer), ImageDraw.Draw(mask)
         for _ in range(count):
-            x, y = r() * SIDE, r() * SIDE
+            x, y = place(r) if place else (r() * SIDE, r() * SIDE)
             dx, dy = (r() - 0.5) * lean, -(reach[0] + r() * reach[1])
             shade = 0.85 + 0.3 * r()
             ink = tuple(min(255, int(c * shade)) for c in tone)
@@ -828,6 +829,18 @@ def turf():
     return flatten(out, 96, keep=0.6)
 
 
+def worn_turf():
+    """Ground a camp has trampled: dull olive turf grazed short (blades 3 to 9 texels) in
+    patches over bare brown earth that shows between them, about two fifths of the ground in
+    patches of 40 texels, the earth mottled and dotted with grit; no flowers."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (118, 98, 72)), speckle(181, cell=32), 0.45)
+    base = flowers(base, 182, (((92, 80, 64), 160, 1), ((150, 136, 112), 120, 1)))
+    grass = blur(speckle(183, cell=40).point(lambda v: 255 if v > 116 else 0).convert("RGB"), 4).convert("L")
+    out = short_blades(base, 184, (((98, 104, 64), 4200), ((122, 124, 78), 4600), ((144, 142, 94), 1300)),
+                       lean=12, reach=(3, 6), width=(4, 2), place=lambda r: inside(grass, r))
+    return flatten(out, 96, keep=0.6)
+
+
 def heather():
     """Heather moor: low bushes of fine foliage, olive to rust, close set over dark peat that
     shows between them, purple bloom in drifts over half of them."""
@@ -975,6 +988,7 @@ TILES = [
     ("reeds", 256, "ours", "drawn by the script", reeds),
     ("chalk", 256, "ph_rock", "rock_face, painted, made cream white, beds and flints drawn", chalk),
     ("turf", 192, "ours", "drawn by the script", turf),
+    ("worn_turf", 192, "ours", "drawn by the script", worn_turf),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in

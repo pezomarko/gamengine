@@ -32,11 +32,13 @@ metres = 8.0
 tint = [1.04, 1.02, 0.92]
 macro_m = 42.0
 
+# the valley's camps' clearings and Old Forest's Charcoal Clearing: ground a camp or the
+# burners have trampled, its own worn turf over bare earth (G10, 2026-12-27); the meadow
+# tinted lighter read as a bright glade with flowers in it
 [[ground]]
 kind = "bo_clearing"
-tile = "meadow"
-metres = 8.0
-tint = [1.15, 1.05, 1.2]
+tile = "worn_turf"
+metres = 6.0
 macro_m = 42.0
 
 # drier grass: above the open ground's line (the rule) and the monastery's outer court
