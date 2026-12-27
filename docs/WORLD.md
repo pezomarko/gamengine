@@ -286,7 +286,8 @@ drawn as a map had its air (two sources of one place).
 ### 2.3 Water
 
 A water body is a level and an outline, drawn as a flat surface. What a body may do in
-water (wade, be stopped by the bank, swim) is not decided: section 13.
+water was open in v0 (section 13) and is decided below: it wades to the waist, and deep
+water carries it back.
 
 **As built (2026-12-24, `gm_land::regions`, package WL2).** A body of water is a key, a
 level in quarter units and an outline of whole units in the land's frame, in the manifest
@@ -312,6 +313,77 @@ bed. So every bank of a water a body can get into is a slope the mover walks up 
 20 ticks a second, with no step over the mover's own 18 units, but where a table says a wall
 (a quay, a weir, the gorge, a bridge's abutment); `land check` holds it: from every reached
 triangle of a water's bed a body walks out (15, "The waters walked out of"; 16).
+
+**Deep water carries a body back (2026-12-27; the architect's answer 1 to W8, the World
+lead's decision of the same day, built as `gm-server` `zone/water.rs`).** The sea, the lake
+and the river close what the plan says they close, and by no wall. The rule is the zone's,
+on a land only (a map has no water and asks nothing); the mover knows no water, as before.
+
+- **Deep.** A body is deep when its feet (its origin less the hull's 24 units) stand more
+  than the waist under the level of the highest water whose outline holds its place
+  (`gm_land::regions::deep_at`; the waist is `regions::WAIST`, 30 units, the six zones'
+  `[water] waist_u`, which a test of the generator holds it to). It is asked of the feet and
+  not of the ground: who stands on a deck, a jetty or a bridge whose top is within the waist
+  of the level is held up by it and is not deep (the Old Causeway under water), who walks the
+  bed under one is, and so is who stands on a solid sunk deeper (the Sea Bridge's fallen
+  span). The zone reads no solid for it.
+- **The dry place.** Four times a second of the zone's ticks the zone looks at every living
+  body that is no ghost and that no scene holds: a client's, a creature's, a companion's and
+  a recruit's alike. One that stands on ground and is not deep has that place remembered as
+  its dry place, unless it stands in a zone a gate keeps it out of (`gate::keeping`: the dry
+  place is never beyond a gate shut to the body, so this rule and the net under the walls,
+  16, cannot throw a body back and forth).
+- **Carried back.** A body found deep at every look for a second of ticks (a short wade: a
+  jump into a pool's deep, a slip off a ford) is set down at its dry place, facing as it
+  faced, with no velocity (`Zone::put_at`, the gates' net's own means), and its client is
+  told one sentence (`said.deep_water`; once in five seconds at most, for one who keeps
+  walking in). Nothing is taken and nothing hurts. Where another
+  body stands on the dry place it is the nearest free spot round it that is not deep; for a
+  body with no dry place (it arrived deep) and where no such spot is, the rest place nearest
+  to it (5).
+- **Saved.** While a body is deep the hub is told its dry place, not where it is: who leaves
+  the game in the deep comes back on the strand.
+- **In a fight.** A body knocked into the deep is carried back as any other, after the same
+  second, and so is whoever follows it in; blows in that second land as anywhere. Each body
+  of a squad has its own dry place. One that dies in the deep lies where it fell and gets up
+  at the rest place nearest to it, as everywhere on land (5): a dead body is not carried.
+- **Minds.** The minds' grid floods the bed as any ground (water is no contents of the
+  land's), so a mind's way can lead through the deep; its body is then carried back like a
+  client's. Closing the deep in the grid's flood is not built.
+- **The line between zones.** One process holds the country (5), so a dry place is a place
+  of the land and nothing happens at a zone's line. At a seam between two processes (not
+  built) the dry place would have to go with the body.
+- **The client.** A body set down is a correction the client already takes (the record's
+  `placed` bit: not glided). No number of the wire moves and the client gains no code.
+- **Not closed by it:** a stretch of deep water narrower than a body runs in the wade (a
+  second and up to a quarter more: about 15 m at 379.5 units a second) is crossed on the
+  bed. `land check` closes every deep triangle, so it is stricter there than the zone.
+  The river is 2.5 m deep in Lake Country and River Mouth and is waded on the City's
+  reaches (17), so in the City nobody is carried back from it but at a weir's foot.
+
+Measured (2026-12-27, the built country, the Soldier's body with forward held for 20 s into
+the nearest deep water, the mover's own walk; `cargo test -p gm-server --lib on_the_country
+-- --ignored` with `GM_TEST_LAND`): from River Mouth's rest place into the sea, set down 10
+times, deep at most 74 ticks, 349 units into it at the most; off the Sea Cliffs' edge (a
+fall of 100 m into the sea) 4 times, 66 ticks, 306 units, each time back on the cliff's top;
+Salt Marsh 14, 70, 330; the lake at the Ferry House 10, 80, 370; the river in Lake Country
+(`river.01`) 11, 80, 378 and in River Mouth (`river.10`) 11, 78, 368; never set down in the
+deep. Not carried: a body that walks the Great Bridge from end to end, and one that stands
+30 units deep in the mill pond, the fishpond, the City's river and three reaches of the
+valley's stream, on the Sea Bridge's deck and at the Old Causeway's goal. The world's walk
+(the walk gate's loop, `walk-loop.csv`) stands in the deep at none of 85,151 places looked
+at along it, 16 units apart. Over real UDP on the suite's small land a walker held to a way
+into the sea was set down ten times in 20 s and told three times, and left 139 units past
+the line, the largest correction 387 units. The land holds 317 waters of 8,982 outline
+points; a look costs a body on dry land one comparison a water.
+
+Rejected: the shared mover meeting the deep line as a face (an invisible wall, and the
+client's prediction and the arena's pinned duels would have to follow it); swimming (a way
+of moving of its own: its clips, its fights, its balance are not this order); a lip raised
+along every coast (it cuts the beaches, and a jump clears it); drowning (a death the game's
+rules have no place for); the zone reading the solids under a body, as the check reads them
+over a triangle (the feet say the same, and say it for a body in the air too); a look every
+tick (a quarter second is 3 m of a run, and the look reads every water's outline).
 
 ### 2.4 Zones
 
@@ -3090,6 +3162,11 @@ that every zone's inputs share.
   go to the valley's buildings first). Open: the client draws a flame's seven glints no
   smaller than 5 to 8 units across (their floor, reached under a size of about 1) and its
   embers rising 24 units, so a candle's flame stays larger than a candle's (the client's).
+- 2026-12-27, the water rule (the open point 2 of v0, "water: wading, banks, or swimming").
+  A body wades to the waist and deep water carries it back: 2.3, with what was rejected.
+  Until this day `land check` closed deep water in the rule's stead and was green while a
+  body walked out along the sea's floor. Open after it: the minds' grid still floods the
+  bed; a deep stretch under about 15 m wide is crossed within the wade.
 
 ## 14. The land on disk
 
@@ -4964,10 +5041,12 @@ open (`[passes] states`): its shut block gives way to two leaves standing back s
 wall, as the West Pass's stand by their piers, and the dressing's four leaves stand open along
 them; the valley's goal `to:lake_country` is in a zone of the land and kept.
 
-**The check** (`land check` knows a build of the country by its zones). Until the water rule
-is built (the architect's answer 1 to W8) the flood does not enter a triangle under water deeper
+**The check** (`land check` knows a build of the country by its zones). The flood models the
+water rule (2.3, "Deep water carries a body back", built 2026-12-27; until then the check
+stood in its stead): it does not enter a triangle under water deeper
 than the waist (30 units over its middle) unless a solid's top within the waist of the level
-stands over it (a deck, a jetty). A triangle reached in a zone of the country the build does not
+stands over it (a deck, a jetty). The zone asks the same of a body's feet with the same
+waist (`gm_land::regions::WAIST`), and gives a body a second's wade the flood does not. A triangle reached in a zone of the country the build does not
 hold yet is counted and not gone on from (the build `lake`: 803 of Sea Cliffs and River Mouth
 across their open borders). A barrier's shot that ends in another zone is a crossing only into
 or out of the City (more than 12 m past the line) or the valley away from its south-west tip
