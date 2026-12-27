@@ -4299,6 +4299,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
+  role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
+  stays his shop), within the smith's reach, shows its line over its head for as long as the
+  Yard's teacher's stands (5 s); the prompt is `person.<role>.prompt` ("Talk to the
+  watchman"). A watchman's line is by the gate nearest him: `hello_shut` while it is shut to
+  the character, `hello_open` once it is open (on a land without a gate, open once bound).
+  Seen on the test land at the Narrows: bound, "The road is open. Mind yourself out there.";
+  unbound, "Nobody goes through until the gate opens for them." The miller, the farmer and the
+  porter say their `hello`. Rejected: the line in the toast lane (it is the person's, and
+  stands over the person as the teacher's does).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
