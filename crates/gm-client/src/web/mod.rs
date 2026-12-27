@@ -64,13 +64,19 @@ pub async fn fetch_bytes(url: &str) -> Result<Option<Vec<u8>>, String> {
 }
 
 /// The bytes at `url`, an address that names its contents (a hash in it), from the
-/// browser's cache without asking the site when it has them (`force-cache`), with the bytes
-/// that came over the network for them (the page's resource timing: 0 when the cache had
-/// them). A 404 is an error here: such a file is listed, so it must be there.
-pub async fn fetch_cached(url: &str) -> Result<(Vec<u8>, u64), String> {
+/// browser's cache without asking the site when it has them (`force-cache`), or from the
+/// site, the cache's entry written again (`reload`: what failed once, an HTTP error the
+/// cache would hand back at every ask, review RV7), with the bytes that came over the
+/// network for them (the page's resource timing: 0 when the cache had them). A 404 is an
+/// error here: such a file is listed, so it must be there.
+pub async fn fetch_cached(url: &str, reload: bool) -> Result<(Vec<u8>, u64), String> {
     let window = web_sys::window().ok_or("no window")?;
     let init = web_sys::RequestInit::new();
-    init.set_cache(web_sys::RequestCache::ForceCache);
+    init.set_cache(if reload {
+        web_sys::RequestCache::Reload
+    } else {
+        web_sys::RequestCache::ForceCache
+    });
     let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
         .await
         .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?

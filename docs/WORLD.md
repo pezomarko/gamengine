@@ -2127,7 +2127,11 @@ Both browser builds draw and walk a land; the native client does what it did.
   again is never fetched over the network again. What comes is checked by
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
-  where it lies and is asked again four seconds later. The tiles read are kept, 256 of
+  where it lies and is asked again four seconds later, of the site and not of the cache
+  (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
+  `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
+  not the manifest's, and a piece that fails (once more at the start, then every four
+  seconds behind it, its ground open until it comes). The tiles read are kept, 256 of
   them, trimmed once a frame and never inside a job, and a world made without a tile that
   may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
   own window go as it read the tiles that had come, walled them off under the body, and

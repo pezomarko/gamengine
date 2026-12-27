@@ -711,6 +711,9 @@ type PieceCame = (String, Result<gm_land::Piece, String>);
 #[derive(Default)]
 struct Coming {
     asked: std::collections::HashSet<String>,
+    /// Pieces that failed to come, and when: asked again, of the site, after a pause.
+    again: Vec<(String, f64)>,
+    failed: std::collections::HashSet<String>,
     flying: bool,
     inbox: std::rc::Rc<std::cell::RefCell<Vec<PieceCame>>>,
     came: Vec<gm_land::Piece>,
@@ -779,27 +782,43 @@ impl Land {
                     self.stream.piece_came(piece.clone());
                     self.coming.came.push(piece);
                 }
-                Err(e) => log::warn!("the land's piece {name}: {e}; its ground stays open"),
+                Err(e) => {
+                    // Asked again, of the site, after a pause (review RV7).
+                    log::warn!(
+                        "the land's piece {name}: {e}; its ground stays open until it comes"
+                    );
+                    self.coming.asked.remove(&name);
+                    self.coming.failed.insert(name.clone());
+                    self.coming.again.push((name, fetch::now()));
+                }
             }
         }
         if self.coming.flying {
             return;
         }
+        let now = fetch::now();
+        self.coming
+            .again
+            .retain(|(_, when)| now - *when < fetch::RETRY_SECS);
         let making = self.stream.making_shared();
         let next = making
             .land
             .manifest
             .pieces
             .iter()
-            .filter(|p| !self.coming.asked.contains(&p.name))
+            .filter(|p| {
+                !self.coming.asked.contains(&p.name)
+                    && !self.coming.again.iter().any(|(n, _)| *n == p.name)
+            })
             .min_by(|a, b| piece_gap(a, body).total_cmp(&piece_gap(b, body)))
             .map(|p| p.name.clone());
         let Some(name) = next else { return };
         self.coming.asked.insert(name.clone());
         self.coming.flying = true;
+        let reload = self.coming.failed.remove(&name);
         let inbox = self.coming.inbox.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            let got = making.land.piece(&name).await;
+            let got = making.land.piece(&name, reload).await;
             inbox.borrow_mut().push((name, got));
         });
     }
@@ -1046,7 +1065,15 @@ impl Land {
         let (tiles, got) = futures_join(fetch::all(&files, &ask), async {
             let mut got = Vec::new();
             for name in &near {
-                got.push(files.piece(name).await);
+                // One that failed is asked once more, of the site (review RV7).
+                let piece = match files.piece(name, false).await {
+                    Err(e) => {
+                        log::warn!("the land's piece {name}: {e}; asked of the site again");
+                        files.piece(name, true).await
+                    }
+                    piece => piece,
+                };
+                got.push(piece);
             }
             got
         })
