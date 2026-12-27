@@ -74,7 +74,8 @@ impl Side {
 /// How a hand is held.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum HandShape {
-    /// Flat, as the model has it: a palm on the ground or a wall.
+    /// Flat, a palm on the ground or a wall: the fingers as the model has them, the thumb,
+    /// which hangs in the T-pose, level beside them.
     Open,
     /// An empty hand's: the fingers a little bent.
     #[default]
@@ -481,6 +482,19 @@ impl Closing<'_> {
     }
 }
 
+impl Hand {
+    /// The thumb brought up from its root until its tip is level with it.
+    fn open(&self) -> Bent {
+        let mut bent = STRAIGHT;
+        if let Some([thumb, ..]) = &self.fingers {
+            let line = thumb.at[JOINTS] - thumb.at[0];
+            let level = line.with_z(0.0).normalize_or(line.normalize_or(Vec3::X));
+            bent[0] = Quat::from_rotation_arc(line.normalize_or(level), level);
+        }
+        bent
+    }
+}
+
 impl Finger {
     fn turned(&self, thumb: bool, plane: &Plane, turn: f32, bend: Bend) -> [Mat3; JOINTS] {
         std::array::from_fn(|j| {
@@ -606,7 +620,7 @@ impl Hands {
     pub fn bent(&self, side: Side, shape: HandShape) -> Bent {
         let round = |radius| self.round(side, side.haft(), radius);
         match shape {
-            HandShape::Open => STRAIGHT,
+            HandShape::Open => self.of(side).open(),
             HandShape::Relaxed => {
                 let round = round(RELAXED_ON);
                 std::array::from_fn(|k| Quat::IDENTITY.lerp(round[k], RELAXED[k / JOINTS]))
@@ -791,7 +805,21 @@ mod tests {
             let turned = p.rot[BODY_BONES..].iter().map(|q| q.to_axis_angle().1);
             turned.sum::<f32>()
         };
-        assert_eq!(bends(HandShape::Open), 0.0);
+        // Open, the thumb alone moves: up beside the fingers.
+        let open = shaped(&hands, [HandShape::Open; 2], Pose::REST);
+        for b in BODY_BONES..BONES {
+            let still = open.rot[b].angle_between(Quat::IDENTITY) < 1e-3;
+            assert!(still || b == bone::FINGERS_R || b == bone::FINGERS_L, "{b}");
+        }
+        let skin = crate::pose::skin_matrices(&mesh.pivots, mesh.bone_mask, &open);
+        for side in Side::BOTH {
+            let [root, tip] = [0, JOINTS].map(|j| {
+                let thumb = hands.of(side).fingers.unwrap()[0].at[j];
+                let palm = mesh.pivots[side.palm()];
+                skin[side.fingers()].transform_point3(palm + thumb).z
+            });
+            assert!((root - tip).abs() < 0.05, "{side:?}: {root} {tip}");
+        }
         let relaxed = bends(HandShape::Relaxed);
         let round = bends(HandShape::Round { radius: 2.0 * CM });
         assert!(relaxed > 1.0 && relaxed < 0.6 * round, "{relaxed} {round}");

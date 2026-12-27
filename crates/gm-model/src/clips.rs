@@ -10,6 +10,7 @@ use glam::{Quat, Vec3};
 
 use crate::grip::{Grip, Palm, Second, Stance};
 use crate::pose::Pose;
+use crate::stow::{Lay, Station};
 
 /// Bones a clip drives: the rig's first 21 (the three prop bones follow their parents).
 pub const DRIVEN: usize = 21;
@@ -28,8 +29,9 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// (3 since 2026-12-24, CH-11: a play may be a look's own, so that a smith stands as a
 /// smith and a keeper as a keeper.)
 /// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`. 5 the same
-/// evening: the second hand's spacing by the body, its palm's side and its slide.)
-pub const SET_VERSION: u16 = 5;
+/// evening: the second hand's spacing by the body, its palm's side and its slide. 6 the
+/// same night: how it lies when it is put away is a station, `stow::Lay`.)
+pub const SET_VERSION: u16 = 6;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
 
@@ -293,7 +295,7 @@ fn grip_numbers(g: &Grip) -> [f32; GRIP_NUMBERS] {
     (n[16], n[17]) = (g.drop, turn(g.stance));
     n[18..27].copy_from_slice(stance(g.guard).as_flattened());
     n[27] = turn(g.guard);
-    n[28..31].copy_from_slice(&g.back.to_array());
+    n[28..31].copy_from_slice(&[g.back.station as u8 as f32, g.back.lean, g.back.roll]);
     (n[31], n[32]) = g.second.map_or((0.0, 0.0), |s| (s.apart, s.slide));
     n
 }
@@ -345,7 +347,12 @@ impl Reader<'_> {
                 two: flags & GRIP_GUARD_TWO != 0,
                 turn: n[27],
             }),
-            back: Vec3::new(n[28], n[29], n[30]),
+            back: Lay {
+                station: *(Station::ALL.get(n[28] as usize))
+                    .ok_or(ClipError::Range("a station"))?,
+                lean: n[29],
+                roll: n[30],
+            },
         })
     }
 }
@@ -876,7 +883,11 @@ mod tests {
                     two: false,
                     turn: 0.0,
                 }),
-                back: Vec3::new(90.0, 0.0, -20.0),
+                back: Lay {
+                    station: Station::Up,
+                    lean: 20.0,
+                    roll: 90.0,
+                },
             }],
         };
         let bytes = set.encode().unwrap();

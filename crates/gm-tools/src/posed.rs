@@ -7,9 +7,12 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 use glam::Vec3;
 use gm_core::sim::anim;
+use gm_model::clips::ClipSet;
+use gm_model::hand::{self, HandShape, Hands};
 use gm_model::manifest::Manifest;
 use gm_model::raster::{self, ModelSoup, Soup, Window};
 use gm_model::rest::{Fit, Ground};
+use gm_model::stow::{self, Back, Bearer, Lay, Outline, Thing};
 use gm_model::{Model, Pose, rig, skin_matrices};
 
 /// The side of one body's cell, and the units it shows.
@@ -67,6 +70,14 @@ fn slope(fit: &Fit, mirrored: bool, deg: f32) -> Ground {
     }
 }
 
+/// The hands of a body at rest: the one it leans on flat, the other limp (`Rest::hands`).
+fn on_ground(mirrored: bool) -> [HandShape; 2] {
+    match mirrored {
+        true => [HandShape::Relaxed, HandShape::Open],
+        false => [HandShape::Open, HandShape::Relaxed],
+    }
+}
+
 /// The picture: RGBA, its width and height.
 pub fn sheet(asked: &Asked<'_>) -> Result<(u32, u32, Vec<u8>)> {
     let bytes = std::fs::read(asked.built.join("manifest.gmc"))?;
@@ -81,9 +92,14 @@ pub fn sheet(asked: &Asked<'_>) -> Result<(u32, u32, Vec<u8>)> {
         Some(key) => {
             let e = manifest.props.iter().find(|p| p.key == key);
             let e = e.with_context(|| format!("no prop `{key}`"))?;
-            Some(load(asked.built, &e.file)?)
+            // (It lies as its row says, LOOK.md 6.7.)
+            let clips = manifest.clips.as_ref().context("the bundle has no clips")?;
+            let set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+            let lay = set.grip_of(key).map_or(Lay::SLUNG, |g| g.back);
+            Some((load(asked.built, &e.file)?, lay))
         }
     };
+    let prop = prop.as_ref().map(|(m, lay)| (m, *lay));
     let columns = asked.moments.unwrap_or(4);
     let (w, h) = (columns * CELL.0, keys.len() * CELL.1);
     let mut out = [58u8, 62, 70, 255].repeat(w * h);
@@ -96,6 +112,7 @@ pub fn sheet(asked: &Asked<'_>) -> Result<(u32, u32, Vec<u8>)> {
         let model = load(asked.built, &entry.file)?;
         let pivots = model.pivots.map(Vec3::from);
         let fit = Fit::of_model(&model);
+        let hands = Hands::of_model(&model);
         let ground = slope(&fit, asked.mirrored, asked.slope);
         for column in 0..columns {
             let (u, side) = match asked.moments {
@@ -110,7 +127,8 @@ pub fn sheet(asked: &Asked<'_>) -> Result<(u32, u32, Vec<u8>)> {
                         hips_z: pivots[rig::bone::HIPS].z,
                         ..Default::default()
                     });
-                    stands.blend(&p, (u / 0.15).min(1.0))
+                    let p = stands.blend(&p, (u / 0.15).min(1.0));
+                    hand::shaped(&hands, on_ground(asked.mirrored), p)
                 }
                 "kneel" => gm_model::anim::pose(&gm_model::anim::AnimInput {
                     state: anim::KNEEL,
@@ -129,8 +147,9 @@ pub fn sheet(asked: &Asked<'_>) -> Result<(u32, u32, Vec<u8>)> {
                 side,
                 fall: asked.slope.to_radians().tan(),
                 ground,
+                down: u,
             };
-            draw(&mut out, &cell, &model, &pose, prop.as_ref());
+            draw(&mut out, &cell, &model, &pose, prop);
         }
     }
     Ok((w as u32, h as u32, out))
@@ -170,12 +189,14 @@ struct Cell {
     side: usize,
     fall: f32,
     ground: Ground,
+    down: f32,
 }
 
-fn draw(out: &mut [u8], cell: &Cell, model: &Model, pose: &Pose, prop: Option<&Model>) {
+fn draw(out: &mut [u8], cell: &Cell, model: &Model, pose: &Pose, prop: Option<(&Model, Lay)>) {
     let pivots = model.pivots.map(Vec3::from);
     let skin = skin_matrices(&pivots, model.bone_mask, pose);
     let mut body = ModelSoup::new(model);
+    let behind = skin[rig::bone::HIPS].transform_vector3(Vec3::NEG_X);
     for (i, (p, j, w)) in vertices(model).enumerate() {
         let normal = body.normals[i];
         let (mut at, mut n) = (Vec3::ZERO, Vec3::ZERO);
@@ -184,7 +205,8 @@ fn draw(out: &mut [u8], cell: &Cell, model: &Model, pose: &Pose, prop: Option<&M
             at += m.transform_point3(p) * w[k];
             n += m.transform_vector3(normal) * w[k];
         }
-        (body.positions[i], body.normals[i]) = (at, n);
+        // (Its cloth lies along the ground, as the client's shader has it.)
+        (body.positions[i], body.normals[i]) = (cell.ground.lain(at, behind), n);
     }
     // From before him, his right, behind him, his left; a little from above.
     let turn = [25.0f32, -90.0, 180.0, 90.0][cell.side].to_radians();
@@ -206,13 +228,21 @@ fn draw(out: &mut [u8], cell: &Cell, model: &Model, pose: &Pose, prop: Option<&M
         })
     };
     let a = view(&body.soup(), model);
-    let b = prop.map(|prop| {
+    let b = prop.map(|(prop, lay)| {
         let mut soup = ModelSoup::new(prop);
-        let reach = soup.positions.iter().fold(
-            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
-            |(lo, hi), p| (lo.min(*p), hi.max(*p)),
-        );
-        let at = gm_model::rest::attach_back(&pivots, &skin, reach, false, &cell.ground);
+        let on = Bearer {
+            pivots: &pivots,
+            skin: &skin,
+            backs: &[&Back::of_model(model)],
+            ground: &cell.ground,
+            down: cell.down,
+        };
+        let thing = Thing {
+            lay,
+            outline: &Outline::of_model(prop),
+            left: false,
+        };
+        let [at, _] = stow::stations(&on, [Some(thing), None]);
         for p in &mut soup.positions {
             *p = at.transform_point3(*p);
         }
@@ -262,8 +292,10 @@ mod tests {
         for key in BODIES {
             let model = load(&built, &format!("avatars/{key}.gmm")).unwrap();
             let fit = Fit::of_model(&model);
+            let hands = Hands::of_model(&model);
             for mirrored in [false, true] {
                 let pose = fit.resting(1.0, 0.0, 0.0, mirrored, &Ground::LEVEL);
+                let pose = hand::shaped(&hands, on_ground(mirrored), pose);
                 let low = lowest(&model, &pose);
                 use rig::bone::*;
                 let foot = |f: usize, t: usize| low[f].min(low[t]);
@@ -274,7 +306,12 @@ mod tests {
                     ("hand", low[HAND_L].min(low[HAND_R])),
                 ] {
                     // (The mirrored one is fitted to its other side's skin.)
-                    let give = if mirrored { 0.9 } else { 0.2 };
+                    // (And a thumb laid beside the palm is a little thicker than it.)
+                    let give = match (mirrored, what) {
+                        (true, _) => 0.9,
+                        (_, "hand") => 0.5,
+                        _ => 0.2,
+                    };
                     assert!(
                         z.abs() < give,
                         "{key}, mirrored {mirrored}: its {what} at {z}"

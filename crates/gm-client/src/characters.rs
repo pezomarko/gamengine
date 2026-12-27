@@ -2,7 +2,9 @@
 //! in a uniform block picked by a dynamic offset. Models and the mannequins share everything
 //! but their buffers and texture.
 
-use glam::{Mat4, Vec3};
+use std::sync::Arc;
+
+use glam::{Mat4, Vec3, Vec4};
 use gm_model::etc;
 use gm_model::format::TextureFormat;
 use gm_model::format::{Vertex, bc1_level_bytes, mip_count, quantize_vertices, texture_bytes};
@@ -10,6 +12,7 @@ use gm_model::grip::Hull;
 use gm_model::hand::Hands;
 use gm_model::mannequin::MeshData;
 use gm_model::rest::Fit;
+use gm_model::stow::{Back, Outline};
 use gm_model::{BONES, Model, Pose, bc1, skin_matrices};
 
 use crate::render::{DEPTH_FORMAT, Gpu};
@@ -35,6 +38,10 @@ pub struct CharacterDraw {
     pub hide: u32,
     /// How much of it is drawn before a near eye.
     pub veil: Veil,
+    /// The ground a body rests on, as a plane of the world (its normal and how far along it):
+    /// what of the body's cloth hangs below lies along it, away behind (LOOK.md 13.15).
+    /// Nothing: no ground is asked for.
+    pub ground: Vec4,
 }
 
 /// How a body gives way to an eye that is near it (MODES.md 14.3): pixels of it are left
@@ -57,7 +64,7 @@ impl Veil {
 }
 
 /// What the animation and the caches need to know about a loaded model.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct ModelInfo {
     pub pivots: [Vec3; BONES],
     pub mask: u64,
@@ -67,19 +74,14 @@ pub struct ModelInfo {
     pub fit: Option<Fit>,
     /// Its hands' measures (MODELS.md 9.2): a body's, `None` for a thing.
     pub hands: Option<Hands>,
-    /// The least and the greatest corner of its box.
-    pub reach: (Vec3, Vec3),
     /// How far its trunk stands out of its skeleton (LOOK.md 6.3): a broad body holds what
     /// it carries further out.
     pub hull: Hull,
-}
-
-/// The corners of the box round `places`.
-fn box_of(places: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
-    places.fold(
-        (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
-        |(lo, hi), p| (lo.min(p), hi.max(p)),
-    )
+    /// What is put away lies against this (LOOK.md 6.7): a body's, or that of an
+    /// armour's overlay; nothing for a thing.
+    pub back: Arc<Back>,
+    /// What it is along its haft: a thing's, nothing for a body.
+    pub outline: Arc<Outline>,
 }
 
 impl ModelInfo {
@@ -109,6 +111,8 @@ struct Block {
     tint: [f32; 4],
     /// w: `Veil::near`.
     light: [f32; 4],
+    /// `CharacterDraw::ground`.
+    ground: [f32; 4],
 }
 
 const BLOCK_BYTES: u64 = std::mem::size_of::<Block>() as u64;
@@ -120,6 +124,7 @@ struct Character {
     scale: vec4<f32>,
     tint: vec4<f32>,
     light: vec4<f32>,
+    ground: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> globals: Globals;
 @group(1) @binding(0) var<uniform> character: Character;
@@ -151,8 +156,18 @@ struct VsOut {
         + character.bones[in.joints.y] * in.weights.y
         + character.bones[in.joints.z] * in.weights.z
         + character.bones[in.joints.w] * in.weights.w;
-    let world = skin * vec4<f32>(in.pos.xyz * character.scale.xyz, 1.0);
-    let n = normalize((skin * vec4<f32>(in.normal.xyz, 0.0)).xyz);
+    var world = skin * vec4<f32>(in.pos.xyz * character.scale.xyz, 1.0);
+    var n = normalize((skin * vec4<f32>(in.normal.xyz, 0.0)).xyz);
+    // What hangs below the ground a body rests on lies along it, as far behind the body as it
+    // was below (LOOK.md 13.15; `gm_model::rest::Ground::lain`).
+    let floor = character.ground;
+    let under = floor.w - dot(floor.xyz, world.xyz);
+    if (under > 0.0 && dot(floor.xyz, floor.xyz) > 0.5) {
+        let behind = -(character.bones[0] * vec4<f32>(1.0, 0.0, 0.0, 0.0)).xyz;
+        let along = normalize(behind - floor.xyz * dot(floor.xyz, behind));
+        world = vec4<f32>(world.xyz + (floor.xyz + along) * under, 1.0);
+        n = normalize(mix(n, floor.xyz, min(under, 1.0) * 0.9));
+    }
     // Half-lambert against the pass's key light (the map's sun in the world, the doll's
     // own in its pass): shape without a lighting pass. The side the key does not reach
     // takes the fill's colour (LOOK.md 14).
@@ -554,6 +569,7 @@ impl Characters {
         let levels: Vec<(u32, u32, &[u8])> = model.mips().collect();
         let texture =
             Self::upload_chain(gpu, model.tex_w, model.tex_h, &levels, model.texture_format);
+        let body = !model.is_prop() && !model.is_overlay();
         let gpu_model = GpuModel {
             vertices: gpu.buffer(
                 "model vertices",
@@ -574,10 +590,17 @@ impl Characters {
                 mask: model.bone_mask,
                 triangles: model.triangles() as u32,
                 gpu_bytes: model_gpu_bytes(model, gpu.uploads(model.texture_format)),
-                fit: (!model.is_prop() && !model.is_overlay()).then(|| Fit::of_model(model)),
-                hands: (!model.is_prop() && !model.is_overlay()).then(|| Hands::of_model(model)),
-                reach: box_of((0..model.vertices.len()).map(|i| model.position(i))),
+                fit: body.then(|| Fit::of_model(model)),
+                hands: body.then(|| Hands::of_model(model)),
                 hull: Hull::of_model(model),
+                back: Arc::new(match !model.is_prop() {
+                    true => Back::of_model(model),
+                    false => Back::default(),
+                }),
+                outline: Arc::new(match model.is_prop() {
+                    true => Outline::of_model(model),
+                    false => Outline::default(),
+                }),
             },
         };
         self.insert(gpu_model)
@@ -607,7 +630,7 @@ impl Characters {
                 b.index_count,
                 b.scale,
                 b.two_sided,
-                b.info,
+                b.info.clone(),
             )
         };
         let mut levels: Vec<(u32, u32, &[u8])> = Vec::new();
@@ -700,8 +723,9 @@ impl Characters {
                 hands: Some(Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || {
                     mesh.weighed()
                 })),
-                reach: box_of(mesh.positions.iter().copied()),
                 hull: Hull::of_mesh(&mesh.pivots, mesh.weighed()),
+                back: Arc::new(Back::of_generated(mesh)),
+                outline: Arc::default(),
             },
         };
         self.insert(gpu_model)
@@ -748,6 +772,7 @@ impl Characters {
                 scale: [m.scale[0], m.scale[1], m.scale[2], d.hide as f32],
                 tint: [d.tint[0], d.tint[1], d.tint[2], d.veil.drawn],
                 light: [d.light[0], d.light[1], d.light[2], d.veil.near],
+                ground: d.ground.to_array(),
             };
             match d.attach {
                 Some(attach) => block.bones[0] = (d.world * attach).to_cols_array_2d(),

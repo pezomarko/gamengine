@@ -93,7 +93,13 @@ pub(crate) struct Online {
     pub(super) homing_said: bool,
     /// What this zone was last told of "no friendly fire" (MATRIX.md 26), as `homing_said`.
     pub(super) spare_said: bool,
+    /// The name the zone's map goes by, which is the word the journey's tables speak (a
+    /// stage's `zone`, a trial's `map`); empty without a hub. For every zone but one it is
+    /// the zone's id too: `zone_id` is the id the hub knows the zone by, and the two are
+    /// apart where a map is played under another id (the valley beside the Town: the
+    /// zone `monastery_valley`, whose map's name is `town`; HUB.md 3.12).
     pub(super) zone_name: String,
+    pub(super) zone_id: String,
     /// Events taken from the connection and not handled yet: while the zone's map is
     /// still on its way (a browser fetches it), everything after `Welcome` waits here.
     pub(super) backlog: VecDeque<NetEvent>,
@@ -1097,6 +1103,7 @@ pub(super) fn online(
         pending_travel: None,
         homing_said: false,
         spare_said: false,
+        zone_id: entry.zone_name.clone(),
         zone_name: entry.zone_name,
         backlog: VecDeque::new(),
         awaiting_map: None,
@@ -1877,6 +1884,10 @@ impl App {
         if !valid_map_name(&map) {
             let why = format!("the zone named a map this client will not load: {map:?}");
             return Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop));
+        }
+        // Under a hub the place is called by its map's name from here on (`zone_name`).
+        if !o.zone_name.is_empty() && o.zone_name != map {
+            o.zone_name.clone_from(&map);
         }
         if map_hash == o.map_hash {
             return Ok(());
@@ -3006,6 +3017,7 @@ impl App {
                 o.kinds.clear();
                 o.squad.clear();
                 o.stalls.clear();
+                o.zone_id.clone_from(&zone);
                 o.zone_name = zone;
                 o.stall_opened = false;
                 // The next zone says what the party is; who asked what stays here.
