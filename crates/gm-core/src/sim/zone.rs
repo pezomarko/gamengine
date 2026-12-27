@@ -81,6 +81,10 @@ pub struct Player {
     /// statuses do nothing to who is no enemy of its. The zone's keeper says it
     /// ([`Zone::set_spares`]); unsaid, a blow hurts whom it meets, as it always did.
     pub spares: bool,
+    /// At peace (W6's D4, docs/WORLD.md 16, set by the zone on land): nothing harmful of
+    /// another player's body lands on it, and nothing harmful of its lands on one, as if
+    /// both spared the other ([`Zone::spared`]); a creature's (party 0) lands as always.
+    pub peaceful: bool,
     /// The weapon's homing upgrade (MODES.md 17): the bolts of the body's first move follow
     /// whom they were let go at. The zone's keeper says it ([`Zone::set_homing`]).
     pub homing: bool,
@@ -764,6 +768,7 @@ impl Zone {
             friendly: false,
             pvp_at: None,
             spares: false,
+            peaceful: false,
             homing: false,
             executed_frames: 0,
             dropped_frames: 0,
@@ -889,13 +894,23 @@ impl Zone {
         }
     }
 
+    /// `id` is at peace with the other players' bodies from now on, or no longer is
+    /// ([`Player::peaceful`]).
+    pub fn set_peaceful(&mut self, id: EntityId, peaceful: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.peaceful = peaceful;
+        }
+    }
+
     /// Whether `attacker` spares `target`: it spares its own side, and `target` is another
-    /// body that is no enemy of its.
+    /// body that is no enemy of its; or the two are players' bodies (no creature's, party 0)
+    /// and either is at peace ([`Player::peaceful`]).
     fn spared(&self, attacker: EntityId, target: EntityId) -> bool {
         let (Some(a), Some(t)) = (self.players.get(&attacker), self.players.get(&target)) else {
             return false;
         };
-        attacker != target && a.spares && !Self::foes(a, t)
+        let peace = a.party != 0 && t.party != 0 && (a.peaceful || t.peaceful);
+        attacker != target && (peace || a.spares && !Self::foes(a, t))
     }
 
     /// `id`'s weapon has the homing upgrade, or no longer has ([`Player::homing`]).
@@ -3240,5 +3255,152 @@ fn compute_anim(p: &Player) -> u8 {
         anim::RUN
     } else {
         anim::IDLE
+    }
+}
+
+/// Peace (W6's D4, docs/WORLD.md 16): with the flag off nothing changes (every other test of
+/// the crate); with it on, a blow, a bolt, an area and its status between a body at peace and
+/// another player's land nothing, either way; a creature's blow lands as always.
+#[cfg(test)]
+mod peace_tests {
+    use super::*;
+    use crate::collide::BoxWorld;
+    use crate::sim::mover::buttons;
+    use crate::sim::test_content::{self, phase2_build};
+
+    const RATE: TickRate = TickRate::COMBAT;
+    const Z: f32 = 24.0;
+
+    fn zone_of(bodies: Vec<(Build, Vec3, f32)>) -> (Zone, Vec<EntityId>) {
+        let mut zone = Zone::new(RATE, 7, Vec::new(), test_content::pack(RATE));
+        let ids = bodies
+            .into_iter()
+            .map(|(b, o, y)| zone.add_player_at(b, 0, o, y))
+            .collect();
+        (zone, ids)
+    }
+
+    fn press(yaw: f32, buttons: u16) -> Input {
+        Input {
+            buttons,
+            yaw,
+            ..Input::default()
+        }
+    }
+
+    /// `first` for a tick, then `then` for `ticks`, every body its own input.
+    fn play(
+        zone: &mut Zone,
+        first: &[(EntityId, Input)],
+        then: &[(EntityId, Input)],
+        ticks: usize,
+    ) {
+        let world = BoxWorld::floor();
+        for k in 0..=ticks {
+            for (id, input) in if k == 0 { first } else { then } {
+                let t = zone
+                    .player(*id)
+                    .map_or(0, |p| p.last_input_tick + p.queued_frames() as u32)
+                    + 1;
+                zone.queue_input(*id, t, *input, 0);
+            }
+            zone.step(&world);
+        }
+    }
+
+    fn hurt(zone: &Zone, id: EntityId) -> i32 {
+        let p = zone.player(id).unwrap();
+        p.max_health() - p.health
+    }
+
+    /// A sword's blow from 48 units: (the attacker at peace, the struck at peace, the
+    /// attacker a creature) -> the health it takes.
+    fn blow(at_peace: [bool; 2], creature: bool) -> i32 {
+        let pack = test_content::pack(RATE);
+        let (mut zone, ids) = zone_of(vec![
+            (phase2_build(&pack), Vec3::new(0.0, 0.0, Z), 0.0),
+            (phase2_build(&pack), Vec3::new(48.0, 0.0, Z), 180.0),
+        ]);
+        let (a, b) = (ids[0], ids[1]);
+        zone.set_peaceful(a, at_peace[0]);
+        zone.set_peaceful(b, at_peace[1]);
+        if creature {
+            zone.set_party(a, 0);
+        }
+        let swing = [(a, press(0.0, buttons::PRIMARY)), (b, press(180.0, 0))];
+        play(&mut zone, &swing, &swing, 12);
+        hurt(&zone, b)
+    }
+
+    #[test]
+    fn a_blow_between_players_lands_nothing_when_either_is_at_peace() {
+        assert!(
+            blow([false, false], false) > 0,
+            "the blow lands between players at war"
+        );
+        assert_eq!(blow([false, true], false), 0, "on one at peace");
+        assert_eq!(blow([true, false], false), 0, "from one at peace");
+        assert!(
+            blow([false, true], true) > 0,
+            "a creature's blow on one at peace lands"
+        );
+    }
+
+    #[test]
+    fn a_bolt_lands_nothing_on_one_at_peace() {
+        let pack = test_content::pack(RATE);
+        let bolt = Build {
+            primary: pack.find("crossbow").unwrap(),
+            secondary: pack.find("kick").unwrap(),
+            ..phase2_build(&pack)
+        };
+        for peace in [false, true] {
+            let (mut zone, ids) = zone_of(vec![
+                (bolt.clone(), Vec3::new(0.0, 0.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(120.0, 0.0, Z), 0.0),
+            ]);
+            let (a, b) = (ids[0], ids[1]);
+            zone.set_peaceful(b, peace);
+            let idle = [(a, press(0.0, 0)), (b, press(0.0, 0))];
+            play(
+                &mut zone,
+                &[(a, press(0.0, buttons::PRIMARY)), (b, press(0.0, 0))],
+                &idle,
+                40,
+            );
+            assert_eq!(hurt(&zone, b) == 0, peace, "at peace {peace}");
+        }
+    }
+
+    #[test]
+    fn an_area_and_its_status_land_nothing_on_one_at_peace() {
+        let pack = test_content::pack(RATE);
+        let mut stomp = pack.build("ironclad").unwrap().clone();
+        stomp.secondary = pack.find("stomp").unwrap();
+        for peace in [false, true] {
+            let (mut zone, ids) = zone_of(vec![
+                (stomp.clone(), Vec3::new(0.0, 0.0, Z), 0.0),
+                (
+                    pack.build("blade").unwrap().clone(),
+                    Vec3::new(100.0, 0.0, Z),
+                    180.0,
+                ),
+            ]);
+            let (a, b) = (ids[0], ids[1]);
+            zone.set_peaceful(b, peace);
+            let idle = [(a, press(0.0, 0)), (b, press(180.0, 0))];
+            play(
+                &mut zone,
+                &[(a, press(0.0, buttons::SECONDARY)), (b, press(180.0, 0))],
+                &idle,
+                20,
+            );
+            let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
+            assert_eq!(
+                (hurt(&zone, b) == 0, !slowed),
+                (peace, peace),
+                "at peace {peace}"
+            );
+        }
     }
 }

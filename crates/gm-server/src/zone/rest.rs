@@ -728,6 +728,29 @@ mod tests {
         assert!(run.fell_at.contains_key(&human) && run.fell_rest.contains_key(&human));
     }
 
+    /// Peace for the unbound (W6's D4, WORLD.md 16): on land in a wild zone a body is at peace
+    /// until it is bound; in a zone of teams nothing is set.
+    #[tokio::test]
+    async fn on_land_in_the_wild_the_unbound_are_at_peace() {
+        let mut run = a_run(rested_land("peace"));
+        let id = a_body(&mut run, Vec3::new(3000.0, 3000.0, 40.0));
+        run.keep_the_peace(id, false);
+        assert!(run.zone.player(id).unwrap().peaceful, "unbound");
+        run.keep_the_peace(id, true);
+        assert!(!run.zone.player(id).unwrap().peaceful, "bound");
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let world = Arc::new(rested_land("peace-teams"));
+        let mut teams = Run::start(ZoneConfig::default(), world, endpoint, None);
+        let id = a_body(&mut teams, Vec3::new(3000.0, 3000.0, 40.0));
+        teams.keep_the_peace(id, false);
+        assert!(!teams.zone.player(id).unwrap().peaceful, "a zone of teams");
+    }
+
     /// A map zone given a claim that names another zone and a position there places the body at
     /// a spawn of its own, as before the hub named it (HUB.md 3.2, 2026-12-27).
     #[tokio::test]

@@ -164,6 +164,16 @@ impl Run {
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
     }
 
+    /// Peace for the unbound (W6's D4, WORLD.md 16): on land, in a wild zone, a character that
+    /// has not performed the Rite neither hurts nor is hurt by another player's body (gm-core's
+    /// `Player::peaceful`; a creature's blows land as always). On a map, or in a zone of teams,
+    /// nothing is set.
+    pub(super) fn keep_the_peace(&mut self, body: EntityId, bound: bool) {
+        if self.world.land().is_some() && self.cfg.wild {
+            self.zone.set_peaceful(body, !bound);
+        }
+    }
+
     /// On land, the spawns of the door a body coming from the zone `from` stands at (W6's E4,
     /// WORLD.md 16): those keyed `from:<zone>` (the valley's `from:dungeon`), or, for a zone
     /// that is a copy (`dungeon-soldier` of a gate), `from:<its id to the first '-'>`; in the
@@ -385,6 +395,8 @@ impl Run {
         self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
         // The rooms its journey has not opened are shut to it from its first step.
         self.keep_order(id);
+        // On land, peace with the other players until the Rite (WORLD.md 16).
+        self.keep_the_peace(id, reading.journey.bound);
         // Its build, when the claim's is not the hub's any more (MATRIX.md 25.2): one
         // this zone was given for the character while it had no body here, or the one
         // the reading's number says the hub has by now.
