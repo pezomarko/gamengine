@@ -314,11 +314,11 @@ start() {
     for who in "${SELLERS[@]}"; do looks+=(--keeper-look "${who#*=}=${who%%=*}"); done
     # The Arena's and the Dungeon's doors, read from play.sh as scripts/check-journey.sh reads
     # them. The valley lends the Dungeon's three to a bound character (its journey past the
-    # Rite) while he stands in it (docs/COMPANIONS.md 3.4).
+    # Rite) while he stands in it, to 32 of them at once (docs/COMPANIONS.md 3.4 and 14).
     arena_door="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
     dungeon_door="$(sed -n 's/^ *zone dungeon .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
     [[ -n "$arena_door" && -n "$dungeon_door" ]] || { echo "land-stack: no 'zone arena|dungeon ... --requires' in $PLAY"; "$PLAY" stop; exit 1; }
-    lend=(--squads --recruits ironclad,mender,frostweaver --lend-in monastery_valley --lend-after rite)
+    lend=(--squads --recruits ironclad,mender,frostweaver --lend-in monastery_valley --lend-after rite --lend-most 32)
   fi
   # The country in one process (WORLD.md 5): a wild zone (every human of one team, as the
   # town is not), the land read once.

@@ -378,8 +378,7 @@ impl Derived {
             focus: 4.0 + 0.5 * int + f.focus as f32,
             rest_focus: 0.3 + 0.03 * spr,
             rest_health: 1.0 + 0.04 * con,
-            // Agility counts twice for running since 2026-12-27; 11 runs as it did (MATRIX.md 6).
-            max_speed: (258.0 + 4.0 * agi) * f.mobility,
+            max_speed: (280.0 + 2.0 * agi) * f.mobility,
             physical_mult: 0.60 + 0.04 * str_,
             elemental_mult: 0.60 + 0.04 * int,
             armour: (0.015 * con + f.armour).min(MAX_ARMOUR),
@@ -776,14 +775,14 @@ mod tests {
         assert_eq!((lo.health, hi.health), (70, 150));
         assert_eq!((lo.stamina, hi.stamina), (9.0, 21.0));
         assert_eq!((lo.focus, hi.focus), (6.5, 16.5));
-        assert!((lo.max_speed - 278.0).abs() < 1e-3 && (hi.max_speed - 358.0).abs() < 1e-3);
+        assert!((lo.max_speed - 290.0).abs() < 1e-3 && (hi.max_speed - 330.0).abs() < 1e-3);
         assert!((lo.physical_mult - 0.8).abs() < 1e-6 && (hi.physical_mult - 1.6).abs() < 1e-6);
         assert!((lo.armour - 0.125).abs() < 1e-6 && (hi.armour - 0.425).abs() < 1e-6);
         assert!((lo.ward - 0.10).abs() < 1e-6 && (hi.ward - 0.50).abs() < 1e-6);
         // A colossus: slower by its mobility and nothing else (no armour class since
         // GEAR.md 12, 2026-10-17), armoured by its frame, heavy against knockback.
         let big = Derived::compute(Attributes::flat(25), ArchetypeFrame::Colossus);
-        assert!((big.max_speed - 358.0 * 0.92).abs() < 1e-3);
+        assert!((big.max_speed - 330.0 * 0.92).abs() < 1e-3);
         assert!((big.armour - 0.475).abs() < 1e-6);
         assert!((big.knockback_taken - 1.0 / 1.5).abs() < 1e-6);
         // Thirty points: all of them, or fewer; never more, never past the cap.

@@ -146,7 +146,7 @@ Bands are deliberately narrow.
 | ST regen /s | `1 + 0.06·AGI` | 1.3 → 2.5 |
 | MP (magic points; `focus` in the code) | `4 + 0.5·INT + frame.focus` | 6.5 → 16.5 (+2 Caster) |
 | MP regen /s | `0.5 + 0.06·SPR` | 0.8 → 2.0 |
-| Move speed (u/s) | `(258 + 4·AGI) · frame.mobility` | 278 → 358 before the frame |
+| Move speed (u/s) | `(280 + 2·AGI) · frame.mobility` | 290 → 330 before the frame |
 | Physical damage × | `0.60 + 0.04·STR` | 0.80 → 1.60 |
 | Elemental damage × | `0.60 + 0.04·INT` | 0.80 → 1.60 |
 | Armour (physical mitigation) | `min(0.50, 0.015·CON + frame.armour)` | 0.075 → 0.375 |
@@ -157,19 +157,16 @@ Bands are deliberately narrow.
 | Status duration taken × | `clamp(1.30 − 0.03·SPR, 0.6, 1.3)` | 1.15 → 0.60 (the floor from SPR 23.3; section 24, 2026-12-23) |
 | Stagger threshold | `40 + 3·CON` | 55 → 115 |
 
-**Agility counts twice as much for running (2026-12-27).** Until then move speed was
-`280 + 2·AGI`, 290 → 330: the fastest body ran 14 % faster than the slowest. After three
-human testers the owner said: "Those 100% agility guys, ok they need to be faster sure, but
-regulars really don't", and then "raise the slope to 4". The new line crosses the old one at
-AGI 11 (302 u/s): below it a body is slower than it was, above it faster, and AGI 25 runs
-29 % faster than AGI 5. The frames' mobility is as it was. AGI 10, the 0 % of the sheet's
-"Speed", is 298 on a medium build (300 before).
-
 Max speed feeds `MoveVars.max_speed`; jump velocity and acceleration are not attribute-scaled
 (movement skill is movement skill). ST regen pauses for 1 s after any ST spend. Since
 2026-10-22 (section 23) the three pools are named HP, MP and ST everywhere a player reads
 them; the primary costs nothing, every other skill costs MP, and ST is the guard's (a block's
 `stamina_per_hit`, a parry). CON buys HP and DEF (the armour) both.
+
+The table's 25 is not a cap (section 2). The fastest body there is has all thirty points in
+AGI: the Whelp, AGI 39, `358 · 1.06` = 379 u/s. Of the bodies with the Leap it is the Hunter
+and the Huntress, AGI 38, 356 u/s. `gm-tools land check` runs its bodies at these two speeds
+(`land/probe.rs`), and a test holds them to the content's bodies.
 
 Evasion is positional and readable: it applies only while the defender is **evading**, i.e.
 inside a `MoveSelf` (dash, leap, charge, blink) or for 2 ticks after one ends. Running or

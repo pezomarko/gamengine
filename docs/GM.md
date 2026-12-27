@@ -32,29 +32,11 @@ or `Refused` with why.
 |---|---|
 | `Tempo(x)` | every script's windups, active windows, recoveries, cast times (`Step.at`), parry windows, dashes and charges take `x` times as long; 0.25–4. Cooldowns, statuses, bolts' lifetimes and areas' pulses keep their time: the tempo is about what a body shows before it lands something. |
 | `Ability(AbilityTuning)` | numbers set outright on one ability, in milliseconds: `cast_ms` (the last step's moment, earlier steps in proportion), `windup_ms`, `active_ms`, `recovery_ms`, `cooldown_ms`; each `None` leaves the tempo's value; all `None` forgets the ability. |
-| `ResetTuning` | the content as loaded. The pace stays as it is. |
+| `ResetTuning` | the content as loaded. |
 | `Heal { everyone }` | full health, stamina and focus, every cooldown ready, every status gone, where the body stands; nothing for a dead body. |
 | `Respec(build)` | the build **now**, where the body stands, with full pools: validated as a respec is (the thirty points and the kit's budget of 40, MATRIX.md 9), told as a `Respawned` so the own prediction and everyone's picture of the body switch as they do at a respawn. Since 2026-12-23 (MATRIX.md 25) it is a costume for the stay in that zone: a save no longer writes a build, so the hub keeps the character's own. |
 | `Scene { key }` | a row of the scene table (SCENES.md 3.6) is played before the game master's own body, its anchor a point 64 units ahead of him that looks back at him, with whoever its cast's rule names; a row about a body, about the nearest other body within 512 units. Refused in the runner's own sentences (no such row, a fight, a scene already at it). Protocol 51. |
 | `Fixture { fixture, state }` | a fixture of the map (its place among the map's `gm_fixture`s) goes to a state of its kind at once, without its motion, and everybody is told: a door `shut`/`open`, a chest `guarded`/`ready`/`open`. What a chest holds is not given by this: it goes out at `E`, as those it owes leave, or as the zone stops. Typed `fixture KEY STATE` (START.md 5, "Doors") |
-| `Pace(x)` | the whole zone runs `x` times as fast by the wall clock; 0.5–1.5, refused outside it. The simulation is not touched: a tick is still 1/64 s of the game (1/20 s in a town), and the zone makes `x` times as many of them a second (44.8 at 0.7), so every balance is what it was and only the watching is slower. Protocol 57 (2026-12-27). |
-
-**The pace** (2026-12-27; three of three testers could not follow a fight) is a field of the
-tuning, `Tuning::pace`, and no part of the content: `Tuning::apply` does nothing with it. A
-change begins at the tick under way: that one stays due when it was, the next is due one new
-period after it (`gm-server`'s `TickScheduler::set_pace`), so the zone neither jumps nor makes
-up for anything. Every client is told it in `Content` (`pace`), at its entry and at every
-change. What is a person's or a wire's time stays the wall's at any pace: the half round trip
-lag compensation reckons with, a reaction (ANTICHEAT.md 4.2), what the clients count down
-(`Returning.in_ms`, `TrialResult.back`). **Bots keep it** (2026-12-27): `gm-bot`'s loop sends
-one frame for every tick the zone makes, at the pace of the last `Content`; what its brains count
-in ticks is the game's time and stays. `gm-server/tests/pace.rs` holds zone and bots to it at 0.7,
-over a change of it, and on a bad line.
-
-**The client plays at it** (2026-12-27; CLIENT.md 2.2): its prediction, everybody's clips,
-bolts and effects, what is heard of the fight and the countdowns that mirror the zone's go on
-at the zone's pace, and a change is taken in the frame after its word. The look, the camera
-and the screens stay the hand's. A cooldown's or a tooltip's seconds are still the game's.
 
 A tuning is applied to the pack **as loaded** (`gm_core::tuning::Tuning::apply`), never to
 one already tuned, so every change is reversible; what comes out is validated as content is
@@ -69,15 +51,11 @@ content refuses is dropped with a warning) and written after every change, as TO
 
 ```toml
 tempo = 1.5
-pace = 0.7
 
 [[ability]]
 key = "sword"
 windup_ms = 180
 ```
-
-`pace` (since 2026-12-27; 1 when it is not there) is kept inside 0.5–1.5 whatever the file says,
-and stands even when content refuses the rest of the file.
 
 The play stack gives its three zones one file (`~/.local/share/gamengine/play/tuning.toml`):
 numbers set in the town are read by the arena and the dungeon at their next start. When
@@ -91,9 +69,7 @@ editor of its Build tab (WEB.md 9, the browser diet), and say nothing of it: no 
 the menu or on its Keys page, no word at the grant. The zone still grants a game master who
 plays in a browser, and tuned content reaches them as it reaches everybody.
 
-- **Timing**: the tempo (a slider, `Set tempo`) and beside it the pace (`How fast the game
-  runs`, in per cent, `Set pace`; 2026-12-27), `Reset all tuning` (offered when there is more
-  than the pace to it, which it leaves); every ability with
+- **Timing**: the tempo (a slider, `Set tempo`), `Reset all tuning`; every ability with
   its cast, windup/active/recovery and cooldown as the zone's ticks make them (at 20 Hz a
   90 ms windup is 100), a `*` on a tuned one; pick one, drag its sliders, `Set this skill`
   (only what was moved is set), `Forget this skill`. The tempo reads as a signed percent
@@ -154,7 +130,5 @@ a UI script's `gm timing` / `gm build` / `gm body` (CLIENT.md 9).
 - Whether the tuning should reach the other zones at once (one hub-held tuning instead of a
   file read at start).
 - A tempo on statuses and cooldowns as a second knob.
-- (The slow-motion knob that stood here is the pace, section 2, since 2026-12-27. Open of it:
-  the timers of the zone that run by the wall, which leave less of the game in them the slower
-  it runs, and whether a second shown to a player is the game's or the wall's.)
+- A slow-motion knob for watching (the tick rate is the zone's; not built).
 - Whether moderators and game masters stay one flag.

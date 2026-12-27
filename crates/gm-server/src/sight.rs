@@ -3,8 +3,7 @@
 //! that was in front of a client and hidden, and then is not hidden, has *appeared*; the
 //! reaction is the time until the client's view arrives on it, counted in the client's own
 //! view of the world (the tick its frames say they were looking at), so that latency is
-//! not mistaken for slowness nor a fast connection for a fast hand. The times are the wall's,
-//! a person's own, whatever pace the zone runs at (GM.md 2).
+//! not mistaken for slowness nor a fast connection for a fast hand.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -93,15 +92,12 @@ fn angle_deg(a: Vec3, b: Vec3) -> f32 {
 
 impl Sight {
     /// One tick: half the viewers are swept (the even ids on even ticks), each over the
-    /// nearest few hostile bodies on its screen; every pending appearance is looked at.
-    /// `teams`: the zone has teams. `pace`: how fast it runs by the wall clock. `human(id)`:
-    /// a client's body.
+    /// nearest few hostile bodies on its screen; every pending appearance is looked at. `teams`: the zone has teams. `human(id)`: a client's body.
     pub fn tick(
         &mut self,
         zone: &Zone,
         world: &dyn CollisionWorld,
         teams: bool,
-        pace: f32,
         human: &dyn Fn(EntityId) -> bool,
         out: &mut Vec<Event>,
     ) {
@@ -146,9 +142,8 @@ impl Sight {
         }
         // `zone.players()` is in id order; the pending list finds its bodies by search.
         self.bodies.sort_unstable_by_key(|b| b.id);
-        // Ticks go by slower on the wall the lower the pace.
-        let ticks_in = |ms: u32| ((ms * hz) as f32 * pace / 1000.0) as u32;
-        let (hidden_ticks, limit_ticks) = (ticks_in(HIDDEN_TICKS_MS), ticks_in(LIMIT_MS));
+        let hidden_ticks = HIDDEN_TICKS_MS * hz / 1000;
+        let limit_ticks = LIMIT_MS * hz / 1000;
         let cos_screen = SCREEN_DEG.to_radians().cos();
         // Appearances waiting for the view to arrive are looked at every tick; there are few.
         let bodies = &self.bodies;
@@ -172,8 +167,7 @@ impl Sight {
             // In the client's own time: the world tick its frames were looking at when the
             // view arrived, against the tick the body appeared.
             let ticks = v.view_tick.wrapping_sub(appeared) as i32;
-            let ms =
-                (ticks as f32 * 1000.0 / hz as f32 / pace).clamp(i16::MIN as f32, i16::MAX as f32);
+            let ms = (ticks as f32 * 1000.0 / hz as f32).clamp(i16::MIN as f32, i16::MAX as f32);
             out.push(Event::Reaction {
                 viewer,
                 body,
@@ -251,84 +245,5 @@ impl Sight {
             self.pairs
                 .retain(|_, p| now.wrapping_sub(p.seen_sweep) < 512);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gm_core::sim::test_content;
-    use gm_core::tick::TickRate;
-    use gm_core::trace::Trace;
-
-    /// Open air, or a wall between any two points.
-    struct Curtain(bool);
-
-    impl CollisionWorld for Curtain {
-        fn trace(&self, _: Hull, start: Vec3, end: Vec3) -> Trace {
-            let mut t = Trace::clear(start, end);
-            if self.0 {
-                t.fraction = 0.0;
-            }
-            t
-        }
-    }
-
-    /// What is recorded of a viewer who turns onto a body `turn` ticks after it came out
-    /// from where it was hidden for `hidden` ticks (an even number: he is swept on every
-    /// second), in a zone at `pace`.
-    fn reaction(pace: f32, hidden: u32, turn: u32) -> Vec<i16> {
-        let rate = TickRate::COMBAT;
-        let pack = test_content::pack(rate);
-        let build = pack.build("blade").unwrap().clone();
-        let mut zone = Zone::new(rate, 1, Vec::new(), pack);
-        // (37 degrees off the way the viewer looks: on his screen, and far from his aim.)
-        let viewer = zone.add_player_at(build.clone(), 1, Vec3::ZERO, 0.0);
-        let body = zone.add_player_at(build, 2, Vec3::new(400.0, 300.0, 0.0), 0.0);
-        let onto = {
-            let (v, b) = (zone.player(viewer).unwrap(), zone.player(body).unwrap());
-            b.mover.mv.origin + Vec3::Z * CENTRE_Z - v.mover.eye()
-        };
-        let (mut sight, mut out) = (Sight::default(), Vec::new());
-        let appears = 2 - (viewer & 1) + hidden;
-        // What he sees is drawn this far behind the present.
-        let behind = gm_net::client::base_delay(rate);
-        for tick in 1..=appears + turn + behind + 8 {
-            zone.tick = tick;
-            let v = zone.player_mut(viewer).unwrap();
-            v.view_claimed = tick.wrapping_sub(behind);
-            if tick >= appears + turn + behind {
-                v.mover.yaw = onto.y.atan2(onto.x).to_degrees();
-                v.mover.pitch = -onto.z.atan2(onto.truncate().length()).to_degrees();
-            }
-            let world = Curtain(tick < appears);
-            sight.tick(&zone, &world, true, pace, &|_| true, &mut out);
-        }
-        out.iter()
-            .filter_map(|e| match e {
-                Event::Reaction { viewer: v, ms, .. } if *v == viewer => Some(*ms),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// ANTICHEAT.md 4.2: a person's reaction is as long as it is, however long the zone's
-    /// ticks are. Every pair below is one time by the wall, in ticks at 1.0 and at 0.7.
-    #[test]
-    fn a_reaction_is_the_wall_s_at_any_pace() {
-        for (quick, slow, ms) in [(20, 14, 312), (40, 28, 625), (80, 56, 1250)] {
-            assert_eq!(reaction(1.0, 20, quick), [ms]);
-            assert_eq!(reaction(0.7, 14, slow), [ms]);
-        }
-        // A second and a half is the longest that counts, and a quarter the shortest hiding.
-        assert!(reaction(1.0, 20, 100).is_empty() && reaction(0.7, 14, 70).is_empty());
-        assert_eq!(
-            (reaction(1.0, 16, 20).len(), reaction(1.0, 14, 20).len()),
-            (1, 0)
-        );
-        assert_eq!(
-            (reaction(0.7, 12, 14).len(), reaction(0.7, 10, 14).len()),
-            (1, 0)
-        );
     }
 }
