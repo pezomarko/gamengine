@@ -77,11 +77,13 @@ pub struct Player {
     /// a blow or a status's pulse between two bodies that clients drive. `None`: never.
     /// For `PVP_REST_MS` after it no rest of this body deepens.
     pub pvp_at: Option<Tick>,
-    /// Server tick at which it last landed a hit on another player's body, a companion's
-    /// included (unlike `pvp_at`, which is the rest's, both ways and two clients' alone). For
-    /// `PVP_REST_MS` after it no help passes between it and a body at peace (docs/WORLD.md
-    /// 16; review RV11: a body at peace hardened a squad in its fight with a person). Only
-    /// the striker's: one blow of a stranger does not shut the help of the one it struck.
+    /// Server tick at which it last landed a hit or a bane on another player's body, a
+    /// companion's included, or one of its companions did (unlike `pvp_at`, which is the
+    /// rest's, both ways and two clients' alone). For `PVP_REST_MS` after it no help passes
+    /// between it and a body at peace (docs/WORLD.md 16; review RV11: a body at peace
+    /// hardened a squad in its fight with a person; review RV12, finding 3: nor its
+    /// commander, nor one who lays a Taunt or a Weaken). Only the striker's and its
+    /// commander's: one blow of a stranger does not shut the help of the one it struck.
     pub strife_at: Option<Tick>,
     /// The body spares its own side (MATRIX.md 26): its blows, bolts, areas and harmful
     /// statuses do nothing to who is no enemy of its. The zone's keeper says it
@@ -1005,14 +1007,37 @@ impl Zone {
     /// Whether a help (a boon or a cleanse) of `source`'s on `target` is refused: one of the
     /// two is at peace and the other fought a person lately (review RV8, finding 2), so a
     /// body nobody can touch does not harden a fighter, nor is it made a fighter's helper.
+    /// A companion fought lately when its commander did (review RV12, finding 3: a squad is
+    /// one side; a companion's blow marks its commander, [`Zone::mark_strife`]).
     fn help_refused(&self, source: EntityId, target: EntityId) -> bool {
         let (Some(a), Some(t)) = (self.players.get(&source), self.players.get(&target)) else {
             return false;
         };
         let (now, dt) = (self.tick, self.rate.dt());
         let peace = |p: &Player| Self::peaceful_of(&self.players, p);
-        source != target
-            && (peace(a) && t.in_strife_lately(now, dt) || peace(t) && a.in_strife_lately(now, dt))
+        let strife = |p: &Player| {
+            p.in_strife_lately(now, dt)
+                || p.commander != 0
+                    && (self.players.get(&p.commander)).is_some_and(|c| c.in_strife_lately(now, dt))
+        };
+        source != target && (peace(a) && strife(t) || peace(t) && strife(a))
+    }
+
+    /// A hit or a bane of `striker`'s landed on `target`: between two players' bodies (no
+    /// creature's, party 0) the striker and, for a companion, its commander are in strife
+    /// from now ([`Player::strife_at`], the help rule's, docs/WORLD.md 16).
+    fn mark_strife(&mut self, striker: EntityId, target: EntityId) {
+        let party = |id: EntityId| self.players.get(&id).map_or(0, |p| p.party);
+        if striker == target || party(striker) == 0 || party(target) == 0 {
+            return;
+        }
+        let now = self.tick;
+        let commander = self.players.get(&striker).map_or(0, |p| p.commander);
+        for id in [striker, commander] {
+            if let Some(p) = self.players.get_mut(&id).filter(|_| id != 0) {
+                p.strife_at = Some(now);
+            }
+        }
     }
 
     /// `id`'s weapon has the homing upgrade, or no longer has ([`Player::homing`]).
@@ -2860,6 +2885,11 @@ impl Zone {
                 crate::status::Applied::Applied | crate::status::Applied::Frozen
             ),
         });
+        // A bane between two players' bodies is strife for who laid it, as a blow is, though
+        // it does no damage (a Taunt, a Weaken: review RV12, finding 3).
+        if bane {
+            self.mark_strife(source, target);
+        }
     }
 
     /// [`Player::apart`], by the two bodies' ids; one that is gone is apart from nobody.
@@ -3046,12 +3076,7 @@ impl Zone {
             && self.players.get(&attacker).is_some_and(person)
             && self.players.get(&target).is_some_and(person);
         // (Between two players' bodies, companions included: the help rule's, WORLD.md 16.)
-        let sides = attacker != target
-            && self.players.get(&attacker).is_some_and(|p| p.party != 0)
-            && self.players.get(&target).is_some_and(|p| p.party != 0);
-        if sides && let Some(p) = self.players.get_mut(&attacker) {
-            p.strife_at = Some(now);
-        }
+        self.mark_strife(attacker, target);
         if people {
             for id in [attacker, target] {
                 if let Some(p) = self.players.get_mut(&id) {
@@ -3935,7 +3960,8 @@ mod peace_tests {
     }
 
     /// Review RV11: a fight between a person and a squad's companion is strife: a body at
-    /// peace fortifies neither of them.
+    /// peace fortifies neither of them, nor the companion's commander, who struck nobody
+    /// (review RV12, finding 3).
     #[test]
     fn a_body_at_peace_hardens_no_squad_that_fights_a_person() {
         use crate::sim::test_content::status;
@@ -3965,7 +3991,9 @@ mod peace_tests {
             zone.step(&world);
         }
         assert!(hurt(&zone, foe) > 0 && hurt(&zone, lent) > 0, "they fight");
-        for to in [lent, foe] {
+        let (now, dt) = (zone.tick, RATE.dt());
+        assert!(zone.player(commander).unwrap().in_strife_lately(now, dt));
+        for to in [lent, foe, commander] {
             let s = status(
                 Status::Fortify,
                 6000,
@@ -3978,6 +4006,58 @@ mod peace_tests {
             zone.apply_status(to, unbound, &s);
             let has = zone.player(to).unwrap().mover.statuses.has(Status::Fortify);
             assert!(!has, "a body at peace fortifies {to} in that fight");
+        }
+    }
+
+    /// Review RV12, finding 3: a bane that does no damage (the roar's Taunt, the Weaken area)
+    /// laid between two players' bodies is strife for who laid it, as a blow is: a body at
+    /// peace does not heal it; the one it was laid on is healed. (The bodies stand on the wild
+    /// team, each its own party, as a wild zone's humans do: on one team a Taunt is refused
+    /// by its own rule.)
+    #[test]
+    fn a_bane_with_no_damage_is_strife_for_who_laid_it() {
+        use crate::sim::test_content::status;
+        use crate::vocab::StackRule;
+        for kind in [Status::Taunt, Status::Weaken] {
+            let pack = test_content::pack(RATE);
+            let mut zone = Zone::new(RATE, 7, Vec::new(), test_content::pack(RATE));
+            let wild = crate::sim::TEAM_WILD;
+            let mut body = |x: f32, y: f32, yaw: f32| {
+                zone.add_player_at(phase2_build(&pack), wild, Vec3::new(x, y, Z), yaw)
+            };
+            let (bound, victim, unbound) = (
+                body(0.0, 0.0, 0.0),
+                body(48.0, 0.0, 180.0),
+                body(48.0, 200.0, 180.0),
+            );
+            zone.set_peaceful(unbound, true);
+            let magnitude = if kind == Status::Taunt { 1.0 } else { 0.25 };
+            let bane = status(
+                kind,
+                4000,
+                magnitude,
+                StackRule::Refresh,
+                1,
+                StatusTarget::Area,
+                RATE,
+            );
+            zone.apply_status(victim, bound, &bane);
+            assert!(zone.player(victim).unwrap().mover.statuses.has(kind));
+            let (now, dt) = (zone.tick, RATE.dt());
+            assert!(zone.player(bound).unwrap().in_strife_lately(now, dt));
+            let regen = status(
+                Status::Regen,
+                6000,
+                2.0,
+                StackRule::Refresh,
+                1,
+                StatusTarget::Hit,
+                RATE,
+            );
+            zone.apply_status(bound, unbound, &regen);
+            zone.apply_status(victim, unbound, &regen);
+            let has = |id: EntityId| zone.player(id).unwrap().mover.statuses.has(Status::Regen);
+            assert_eq!((has(bound), has(victim)), (false, true), "{kind:?}");
         }
     }
 

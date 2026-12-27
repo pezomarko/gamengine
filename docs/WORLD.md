@@ -4202,7 +4202,14 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
   harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
   does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
-  the first body's feet as before.
+  the first body's feet as before. 2026-12-27 (package K15; review RV12, finding 3): a squad is
+  one side in the help rule. A companion's hit on another player's body marks its commander too,
+  and a companion counts as having fought lately when its commander has, so a body at peace
+  heals neither the commander whose squad fights a person nor the squad of a commander who does.
+  A bane that lands between two players' bodies marks who laid it, as a blow does, though it
+  does no damage (a Taunt, a Weaken); the one it is laid on is not marked. Rejected: asking every
+  companion of a commander at each help (a walk over the squad for every boon, where one mark at
+  the hit does it).
 - **Peace in the Dungeon, behind a switch** (2026-12-27, package K13; review RV8, finding 5). A
   wild zone that is a map keeps peace for the unbound too when it is started with
   `--peace-for-unbound`: the Dungeon on the land's journey stack (`land-stack.sh --journey`) is,
