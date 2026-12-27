@@ -35,6 +35,10 @@ pub struct Land {
     /// The ground's kinds (its palette's indices) that are a road's
     /// (`gm_nav::tiles::ROAD_KINDS`): a newcomer's ways pay less along them, as the minds'.
     pub road_kinds: Vec<u8>,
+    /// A walker walks its way from the way's first point (not from the point nearest to
+    /// where it was put), and leaves two seconds after it reached the end: a leg of the
+    /// world walk (scripts/check-world-walk.sh).
+    pub leg: bool,
 }
 
 /// The grid a bot walks on a land as the zone's minds walk it (docs/WORLD.md 7): the land's
@@ -81,6 +85,7 @@ impl std::fmt::Debug for Land {
             .field("walk_gap", &self.walk_gap)
             .field("lane", &self.lane)
             .field("road_kinds", &self.road_kinds)
+            .field("leg", &self.leg)
             .finish_non_exhaustive()
     }
 }
@@ -97,6 +102,7 @@ impl Land {
             walk_gap: 0.0,
             lane: 48.0,
             road_kinds: Vec::new(),
+            leg: false,
         }
     }
 }

@@ -15,25 +15,29 @@ use super::{FxMesh, Rgba};
 /// forge's or a campfire's; a `gm_flame` of size `s` is `s` wide and `1.8 s` tall).
 pub type Bed = (Vec3, f32, f32, f32);
 
-/// The beds of a map's fires as `App::fires` gathers them, for a frame drawn without the app
-/// (`headless.rs`): its forges' coals behind the mouth, a hand over the hearth's floor; its
-/// campfires' on the ground; and its `gm_flame`s where they stand.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn beds_of(bsp: &gm_bsp::Bsp) -> Vec<Bed> {
-    let forges = bsp.forge_posts().into_iter().map(|f| {
+/// The beds of a map's fires (`App::fires`, `beds_of`): its forges' coals behind the mouth,
+/// a hand over the hearth's floor, as wide as the hearth; its campfires' on the ground, a
+/// third as wide; and its `gm_flame`s where they stand (a torch's, size 1, a third of a
+/// campfire's across, and a tongue where theirs are beds of coals).
+pub fn beds(forges: &[gm_bsp::ForgePost], camps: &[Vec3], flames: &[gm_bsp::Flame]) -> Vec<Bed> {
+    let forges = forges.iter().map(|f| {
         let yaw = f.yaw.to_radians();
         let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
         (f.origin - facing * 40.0 + Vec3::Z * 20.0, yaw, 9.0, 0.0)
     });
-    let camps = bsp
-        .points("gm_campfire")
-        .into_iter()
-        .map(|c| (c + Vec3::Z * 4.0, 0.0, 3.0, 0.0));
-    let flames = bsp
-        .flames()
-        .into_iter()
-        .map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
+    let camps = camps.iter().map(|&c| (c + Vec3::Z * 4.0, 0.0, 3.0, 0.0));
+    let flames = flames.iter().map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
     forges.chain(camps).chain(flames).collect()
+}
+
+/// The beds of a map's fires, for a frame drawn without the app (`headless.rs`).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn beds_of(bsp: &gm_bsp::Bsp) -> Vec<Bed> {
+    beds(
+        &bsp.forge_posts(),
+        &bsp.points("gm_campfire"),
+        &bsp.flames(),
+    )
 }
 
 /// The coals' glints and the embers are drawn this near the eye, units (50 m): past it they
@@ -48,6 +52,10 @@ const ITS_FLAME: f32 = 48.0;
 const IN_HEARTH: f32 = 96.0;
 /// A bed wider than this is a forge's.
 const FORGE_SPREAD: f32 = 4.0;
+/// A `gm_flame` this large is a beacon, an open fire on a tower's top that smokes in full as a
+/// campfire of its size does (the land's dressing table: a beacon's flame is 2, the six
+/// zones' 4; a brazier's 1 to 1.4, a torch's 1).
+const BEACON: f32 = 2.0;
 /// A brazier's, a torch's or a candle's smoke against a campfire's of its size: how high it
 /// rises, how wide its puffs grow and how thick it is (G21's review: the Dungeon's door's
 /// braziers stood in broad grey sheets across the wall behind them).
@@ -123,8 +131,9 @@ pub fn fires(mesh: &mut FxMesh, beds: &[Bed], t: f32, eye: Vec3) {
             .iter()
             .any(|b| b.3 == 0.0 && b.2 > FORGE_SPREAD && (b.0 - bed).length() < IN_HEARTH);
         if !hearth {
-            // A campfire (its bed, or a flame on one) smokes in full, coals in a bowl little.
-            let camp = tall == 0.0 || near(ITS_FLAME, false);
+            // A campfire (its bed, or a flame on one) and a beacon smoke in full, coals in a
+            // bowl little.
+            let camp = tall == 0.0 || near(ITS_FLAME, false) || size >= BEACON;
             smoke(mesh, (bed, size, camp), t, seed, eye, fade);
         }
     }
@@ -335,6 +344,36 @@ mod tests {
         // From a metre beside its thread, next to nothing of it.
         let beside = Vec3::new(32.0, 0.0, 150.0);
         assert!(smoked(true, beside) < 0.25 * smoked(true, off));
+    }
+
+    /// G23: a beacon (a flame of 2) on a tower smokes as a campfire of its size, a brazier
+    /// (1.4) as coals in a bowl.
+    #[test]
+    fn a_beacon_smokes_in_full_and_a_brazier_little() {
+        let eye = Vec3::new(3000.0, 0.0, 200.0);
+        // Past the glints' reach: a fire is its flame and its smoke.
+        let drawn_as = |s: f32, camp: bool| {
+            let mut mesh = FxMesh::default();
+            flame(&mut mesh, Vec3::ZERO, s, 3.7, 0.0, eye, 1.0);
+            smoke(&mut mesh, (Vec3::ZERO, s, camp), 3.7, 0.0, eye, 1.0);
+            ink_of(&mesh)
+        };
+        let fire = |s: f32| {
+            let mut mesh = FxMesh::default();
+            fires(&mut mesh, &[(Vec3::ZERO, 0.0, s, 1.8 * s)], 3.7, eye);
+            ink_of(&mesh)
+        };
+        assert_eq!(
+            fire(2.0),
+            drawn_as(2.0, true),
+            "a beacon smokes as a campfire"
+        );
+        assert_eq!(
+            fire(1.4),
+            drawn_as(1.4, false),
+            "a brazier as coals in a bowl"
+        );
+        assert!(drawn_as(2.0, true) > drawn_as(2.0, false));
     }
 
     #[test]

@@ -52,6 +52,10 @@ max_bytes_per_player_s = 30720
 # Acceptance test network: round trip and independent datagram loss per direction.
 test_rtt_ms = 150
 test_loss = 0.03
+# WORLD.md 11, "The world walk" (2026-12-27, K17; the orchestrator's approval of that day): a
+# walker's corrections a minute on land, the world walk's bound on a loss of position
+# (scripts/check-world-walk.sh). Measured 0 on all eight legs of the 42 km loop over loopback UDP.
+max_walk_corrections_per_min = 1
 
 [server]
 # HUB.md 5: one zone with 200 duelist bots in the arena hall on the reference machine (the bots
@@ -257,7 +261,7 @@ max_zone_scenery_triangles_phone = 100000    # with those marked detail dropped
 max_map_bytes = 1572864               # .bsp + .lit of one zone as fetched; measured 1,286,680 (town, 2026-12-24: no pixels in it since the tiles)
 # Memory, the browser's store and frames, for check-art.sh when there is art to run it on: the
 # town with its tier, its scenery and 48 bodies.
-max_rss_bytes_desktop = 335544320     # 320 MiB; on land (WORLD.md 8, 2026-12-24, the pair to 5 km from the fork) 228 to 253 MB on the integrated GPU, 248 to 300 MB on the GTX 1070 Ti, and 309 to 312 MB on the software GPU to its 3 km (359 to 405 MB to 5 km: why its horizon is 3); measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24)
+max_rss_bytes_desktop = 335544320     # 320 MiB; on land (WORLD.md 8, 2026-12-24, the pair to 5 km from the fork) 228 to 253 MB on the integrated GPU, 248 to 300 MB on the GTX 1070 Ti, and 309 to 312 MB on the software GPU to its 3 km (359 to 405 MB to 5 km: why its horizon is 3); measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24); 2026-12-27 (K17, the architect's decision through the orchestrator; WORLD.md 11, "Why the software GPU holds the country over 320 MiB"): this is the line of a desktop with a GPU and holds, the country at North Street 245 MiB on the integrated GPU to its range; the software GPU, the gates' tool and no player's machine, holds in its process what a GPU holds in its own memory and is measured beside the line with no line of its own (the country at North Street 445 MiB, 176 of it the client before any land, and still 359 when held to 750 m): its 3 km horizon no longer keeps it inside, and was not what put it over
 max_store_bytes_desktop = 67108864    # the browser's art store
 max_store_bytes_phone = 25165824
 min_fps_reference = 60                # 1080p on the reference iGPU (--gate-fps)
