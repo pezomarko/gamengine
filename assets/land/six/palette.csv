@@ -6,7 +6,9 @@ bo_beckbed,150,142,124,ground (new),"the dry beck's bed: pale stones (decision 8
 bo_forest,76,82,50,ground (W4),"inside a wood (wood.00, .09 to .12) and under the wooded rise's belt: the floor under the trees",forest_floor,no
 bo_clearing,124,132,78,ground (new),the Charcoal Clearing's open ground,grass,yes
 bo_charcoal,40,38,36,ground (new),the clearing's two hearths and their mounds,coals,yes
-bo_grass,112,140,72,ground (W5),"Lake Country's, Salt Marsh's and River Mouth's open land; the ditch's bank",grass,yes
+bo_grass,112,140,72,ground (W5),"River Mouth's and Old Forest's open land; the ditch's bank",grass,yes
+bo_lakegrass,92,140,60,ground (new),"Lake Country's open land: lusher by the lake (params.toml [open_land])",meadow (lush),yes
+bo_saltgrass,128,140,96,ground (new),"Salt Marsh's dry land: grey-green, salt-bitten (params.toml [open_land])",meadow (grey),yes
 bo_field,196,176,104,ground (W4),the drawn field blocks of River Mouth and Lake Country,field_crop,no
 bo_reeds,150,150,96,ground (new),"reed beds: the lake's and the tarn's beach within 60 m of a drawn reed mark; the marsh's drawn reeds are its bo_marsh",reeds (none),no
 bo_marsh,112,128,108,ground (W4),inside the drawn marsh,mud,no

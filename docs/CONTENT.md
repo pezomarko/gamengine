@@ -2818,6 +2818,12 @@ two tiles).
 15.5): `bo_trodden` the yard's `dirt` darker, `bo_yardturf` the camps' `worn_turf`; no tile
 more (the country still wears 31 of 32).
 
+2026-12-27, G16: two ground rows for the six zones' open land (WORLD.md 17): `bo_lakegrass`,
+Lake Country's, the meadow tinted deeper (0.72, 0.95, 0.62); `bo_saltgrass`, Salt Marsh's dry
+land, the meadow tinted greyer and paler (1.6, 1.3, 2.0; at 1.25 to 1.5 it stayed the meadow's
+green); both in the rule's open kinds (rough above 370 m) and each a cover row (section 17); no
+tile more.
+
 ## 17. The ground cover a client grows (2026-12-26, the client track, K8)
 
 `assets/content/cover.toml` says what grows on a kind of ground round the eye (WORLD.md 8,

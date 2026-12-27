@@ -4455,3 +4455,12 @@ behind it. Kinds only: no height moves. Measured: 1,836 cells round the lake, 37
 from the shore it is a pale line along the water; from the Ferry House's pad, 60 m off, a thin one.
 Rejected: the beaches' sand (`bo_flats`), a sea's kind, which the wet rule darkens by height over
 the sea and which would read as a beach on a mountain lake.
+
+**Each zone its own open land** (2026-12-27, package G16). Lake Country, Salt Marsh's dry land
+and River Mouth wore one meadow (`bo_grass`, the valley's too), so the borders between them did
+not read (the country look's item 6). The generator now writes each zone's open land from the
+six zones' `params.toml [open_land]`: Lake Country `bo_lakegrass`, lusher, and Salt Marsh
+`bo_saltgrass`, grey-green and salt-bitten; River Mouth and Old Forest keep the meadow. Their
+wear and cover rows are in CONTENT.md 16 and 17 (the meadow's tile tinted, no tile more). Kinds
+only: no height moves; `land check` unchanged but the bytes.
+

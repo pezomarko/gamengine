@@ -74,6 +74,9 @@ pub struct SixKinds {
     strand: Vec<(SegIndex, Vec<P>, f64)>,
     strand_over: f64,
     strand_kind: String,
+    /// Lake Country's and Salt Marsh's open land (`[open_land]`; bo_grass when not named).
+    open_lc: &'static str,
+    open_sm: &'static str,
 }
 
 impl SixKinds {
@@ -190,6 +193,8 @@ impl SixKinds {
                 .collect::<Result<Vec<_>>>()?,
             strand_over: six.f64(&["water", "strand", "over_level_m"])?,
             strand_kind: six.str(&["water", "strand", "kind"])?.to_string(),
+            open_lc: open_land(six, "lake_country")?,
+            open_sm: open_land(six, "salt_marsh")?,
             index,
         })
     }
@@ -351,7 +356,7 @@ impl SixKinds {
             } else if self.inside("wood.09", x, y) || self.inside("wood.10", x, y) || rise() {
                 "bo_forest"
             } else {
-                "bo_grass"
+                self.open_lc
             }
         } else if zone == sm {
             if self.inside("marsh", x, y) {
@@ -361,7 +366,7 @@ impl SixKinds {
             } else if self.inside("wood.00", x, y) {
                 "bo_forest"
             } else {
-                "bo_grass"
+                self.open_sm
             }
         } else if zone == rm {
             if field() {
@@ -383,4 +388,21 @@ impl SixKinds {
             "bo_rock"
         }
     }
+}
+
+/// A zone's open land as `[open_land]` names it, or the meadow (`bo_grass`). The kinds are the
+/// palette's own keys, so a key read from the table is matched to one of them.
+fn open_land(six: &Six, zone: &str) -> Result<&'static str> {
+    const KINDS: [&str; 3] = ["bo_grass", "bo_lakegrass", "bo_saltgrass"];
+    let Some(k) = six.params.get("open_land").and_then(|t| t.get(zone)) else {
+        return Ok("bo_grass");
+    };
+    let k = k
+        .as_str()
+        .ok_or_else(|| anyhow!("[open_land] {zone} is not a kind"))?;
+    KINDS
+        .iter()
+        .find(|c| **c == k)
+        .copied()
+        .ok_or_else(|| anyhow!("[open_land] {zone}: {k} is not one of {KINDS:?}"))
 }
