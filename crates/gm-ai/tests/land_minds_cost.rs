@@ -10,7 +10,10 @@
 //! So is the valley with sixteen lent squads (COMPANIONS.md 3.4 and 14, 2026-12-27, package
 //! K15): `GM_LAND=DIR` (the first build, `gm-tools land build first --out DIR`), `GM_SECS`
 //! (120), `cargo test --release -p gm-ai --test land_minds_cost sixteen -- --nocapture
-//! --ignored`.
+//! --ignored`; and with sixty-four (`sixty_four`, package K16). Since K16 the director's
+//! renewals build their tiles on a worker, as a zone's do; `GM_TILES_INLINE=1` builds them on
+//! the tick's thread instead, as every renewal did before K16 (a renewal later, the same
+//! tiles: docs/WORLD.md 7, "As built: tiles built off the tick's thread").
 
 mod common;
 
@@ -325,7 +328,23 @@ fn a_renewal_holds_for_a_body_that_came_in_its_own_tick() {
 #[test]
 #[ignore = "a measurement: needs the first build in GM_LAND; run in a release build"]
 fn sixteen_lent_squads_in_the_valley() {
-    use gm_ai::director::{CompanionSpec, EncounterState};
+    lent_squads("sixteen", [("orchard", 6), ("ridge", 5), ("spring", 5)]);
+}
+
+/// The same with sixty-four commanders (package K16): 22 at Orchard Wood's goal, 21 at Ridge
+/// Wood's, 21 at the Spring's, in rings round each goal.
+#[test]
+#[ignore = "a measurement: needs the first build in GM_LAND; run in a release build"]
+fn sixty_four_lent_squads_in_the_valley() {
+    lent_squads(
+        "sixty-four",
+        [("orchard", 22), ("ridge", 21), ("spring", 21)],
+    );
+}
+
+/// `fights`' commanders (the fight's goal, how many) with the lent squad in the valley: above.
+fn lent_squads(label: &str, fights: [(&str, usize); 3]) {
+    use gm_ai::director::{CompanionSpec, EncounterState, TileWorker};
     use gm_ai::nav::Nav;
     use gm_ai::nav::tiles::{EDGE_COST, Land, TiledNav, Tiles};
     use gm_ai::view::ZoneView;
@@ -360,15 +379,20 @@ fn sixteen_lent_squads_in_the_valley() {
         .collect();
     let goals = gm_bsp::areas::goals_in(places);
     let goal = |key: &str| goals.iter().find(|g| g.key == key).expect(key).origin;
-    let fights = [("orchard", 6), ("ridge", 5), ("spring", 5)];
     let seeds: Vec<Vec3> = fights.iter().map(|(f, _)| goal(f)).collect();
     let mut zone = Zone::new(RATE, 1, vec![], pack.clone());
     let ground = move |x: f32, y: f32| world.ground_at(x, y).map(|g| g.height);
-    let grid = LandGrid::new(side, seeds.clone(), Box::new(ground)).unwrap();
+    let mut grid = LandGrid::new(side, seeds.clone(), Box::new(ground)).unwrap();
+    let inline = std::env::var("GM_TILES_INLINE").is_ok_and(|v| v == "1");
+    if !inline {
+        let collider: std::sync::Arc<gm_ai::director::Collider> = std::sync::Arc::new(world);
+        grid = grid.with_worker(TileWorker::start(collider));
+    }
     let started = Instant::now();
     let mut director = Director::on_land(&mut zone, world, "valley", grid, &posts, 7);
     let posts_s = started.elapsed().as_secs_f64();
     let (post_tiles, post_bytes) = director.land().unwrap().held();
+    let post_built = director.land().unwrap().tiles().stats().built;
     // The commanders' own tiles, as a bot walks them (the harness's rule).
     let own_tiles = Tiles::new(side).unwrap();
     let own_ground = |x: f32, y: f32| world.ground_at(x, y).map(|g| g.height);
@@ -393,9 +417,13 @@ fn sixteen_lent_squads_in_the_valley() {
             .collect();
         let middle =
             fight_posts.iter().map(|(_, p)| *p).sum::<Vec3>() / fight_posts.len().max(1) as f32;
+        // Eight to a ring round the goal at most (sixteen's are one ring each, as in K15).
+        let per_ring = n.min(8);
         for k in 0..n {
-            let turn = std::f32::consts::TAU * k as f32 / n as f32;
-            let p = at.truncate() + Vec2::new(turn.cos(), turn.sin()) * 160.0;
+            let (ring, place) = (k / per_ring, k % per_ring);
+            let turn = std::f32::consts::TAU * (place as f32 + 0.5 * ring as f32) / per_ring as f32;
+            let p =
+                at.truncate() + Vec2::new(turn.cos(), turn.sin()) * (160.0 + 112.0 * ring as f32);
             let z = world.ground_at(p.x, p.y).map_or(at.z, |g| g.height) + 40.0;
             let spot = zone.spot_near(world, p.extend(z), Hull::Player);
             let to = middle - spot;
@@ -427,10 +455,27 @@ fn sixteen_lent_squads_in_the_valley() {
     let hz = RATE.hz();
     let mut view = ZoneView::default();
     let (mut ticks_minds, mut ticks_step) = (Vec::new(), Vec::new());
-    // The ticks whose renewal built a tile (inside the tick: WORLD.md 7).
-    let mut building: Vec<bool> = Vec::new();
+    // The ticks a renewal ran in (with `GM_TILES_INLINE=1` those that posted a job built it
+    // inside the tick, as every renewal did before K16: WORLD.md 7).
+    let mut renewing: Vec<bool> = Vec::new();
     let (mut cleared, mut resets, mut orders) = (Vec::new(), 0, 0);
+    // At a zone's pace, a tick every 1/64 s (a tick that runs late is not made up for), so that
+    // the worker has the second a renewal gives it, as in a zone; `GM_PACE=0` runs the ticks
+    // back to back, as K15's measure did (a second of the zone is then some 60 ms of the
+    // clock, shorter than a tile's build, and every renewal waits for the worker).
+    let paced = std::env::var("GM_PACE").map_or(true, |v| v != "0");
+    let period = Duration::from_micros(1_000_000 / u64::from(hz));
+    let mut due = Instant::now();
     for _ in 0..secs * hz {
+        if paced {
+            due += period;
+            let now = Instant::now();
+            if due > now {
+                std::thread::sleep(due - now);
+            } else {
+                due = now;
+            }
+        }
         let kind = |id: EntityId| match director.kind_of(id) {
             BodyKind::Creature { def } => Some(def),
             _ => None,
@@ -464,7 +509,7 @@ fn sixteen_lent_squads_in_the_valley() {
             };
             zone.drive(leader, input);
         }
-        let built_before = director.land().unwrap().stats.built_renewing;
+        let renewals_before = director.land().unwrap().stats.renewals;
         let t0 = Instant::now();
         director.renew_tiles(&zone, world);
         director.pre_step(&mut zone, world);
@@ -477,7 +522,7 @@ fn sixteen_lent_squads_in_the_valley() {
         director.post_step(&mut zone, world, &events);
         thought += t2.elapsed();
         ticks_minds.push(thought);
-        building.push(director.land().unwrap().stats.built_renewing > built_before);
+        renewing.push(director.land().unwrap().stats.renewals > renewals_before);
         for e in director.events.drain(..) {
             if let DirectorEvent::Encounter { name, state, .. } = e {
                 match state {
@@ -506,10 +551,10 @@ fn sixteen_lent_squads_in_the_valley() {
         .filter(|c| c.len() == window)
         .map(|c| c.iter().map(us).sum::<f64>() / c.len() as f64)
         .fold(0.0, f64::max);
-    // The same with the ticks that built a tile left out (counted apart).
+    // The same with the renewals' ticks left out (counted apart).
     let quiet: Vec<Duration> = ticks_minds
         .iter()
-        .zip(&building)
+        .zip(&renewing)
         .filter(|(_, b)| !**b)
         .map(|(t, _)| *t)
         .collect();
@@ -518,20 +563,37 @@ fn sixteen_lent_squads_in_the_valley() {
         .filter(|c| c.len() == window)
         .map(|c| c.iter().map(us).sum::<f64>() / c.len() as f64)
         .fold(0.0, f64::max);
-    let builds: Vec<f64> = ticks_minds
+    let renewals: Vec<f64> = ticks_minds
         .iter()
-        .zip(&building)
+        .zip(&renewing)
         .filter(|(_, b)| **b)
         .map(|(t, _)| us(t) / 1000.0)
         .collect();
+    let stalls: Vec<String> = renewals
+        .iter()
+        .filter(|ms| **ms > 5.0)
+        .map(|ms| format!("{ms:.0}"))
+        .collect();
+    let renewal_most = renewals.iter().copied().fold(0.0, f64::max);
     let (m, s, b) = (stats(&ticks_minds), stats(&ticks_step), stats(&both));
     let q = stats(&quiet);
     let grid = director.land().unwrap();
     let (held, bytes) = grid.held();
     let l = grid.stats;
     println!(
-        "sixteen lent squads in the valley: {} posts of the valley, {minds} minds, {} bodies; the \
-         posts' tiles {post_tiles} ({:.1} MB) in {posts_s:.1} s",
+        "{label} lent squads in the valley, the renewals' tiles built {}, {}: {} posts of the \
+         valley, {minds} minds, {} bodies; the posts' tiles {post_tiles} ({:.1} MB) in \
+         {posts_s:.1} s",
+        if inline {
+            "on the tick's thread"
+        } else {
+            "on a worker"
+        },
+        if paced {
+            "at a zone's pace"
+        } else {
+            "the ticks back to back"
+        },
         posts.len(),
         zone.players().count(),
         post_bytes as f64 / 1048576.0
@@ -556,9 +618,11 @@ fn sixteen_lent_squads_in_the_valley() {
         b.3
     );
     println!(
-        "the {} ticks that built a tile took {builds:.0?} ms of the director; the others: a tick \
-         mean {:.0} us, p99 {:.0}, most {:.0}; a mind {:.1} us mean, {:.1} the worst 5 s",
-        builds.len(),
+        "the {} renewals' ticks: the director's most {renewal_most:.1} ms, over 5 ms in {} of them \
+         ({stalls:?} ms); the others: a tick mean {:.0} us, p99 {:.0}, most {:.0}; a mind {:.1} us \
+         mean, {:.1} the worst 5 s",
+        renewals.len(),
+        stalls.len(),
         q.0,
         q.2,
         q.3,
@@ -566,13 +630,17 @@ fn sixteen_lent_squads_in_the_valley() {
         worst_quiet / minds as f64
     );
     println!(
-        "tiles held {held} ({:.1} MB); renewals {}, built in them {}, the longest {:.0} ms; \
-         searches {}, gave up {}, held back {}, unheld asks {}; orders taken {orders}; cleared \
-         {cleared:?}; resets {resets}",
+        "tiles held {held} ({:.1} MB); renewals {}, built in them {} (with rebuilds: the store \
+         built {}), the longest {:.0} ms; waits for the worker {}, the longest {:.1} ms; searches \
+         {}, gave up {}, held back {}, unheld asks {}; orders taken {orders}; cleared {cleared:?}; \
+         resets {resets}",
         bytes as f64 / 1048576.0,
         l.renewals,
         l.built_renewing,
+        grid.tiles().stats().built - post_built,
         l.renew_max_ms,
+        l.waits,
+        l.wait_max_ms,
         l.searches,
         l.gave_up,
         l.held_back,

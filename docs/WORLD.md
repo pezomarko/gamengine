@@ -1400,8 +1400,10 @@ whatever a thread's speed:
    (`LandStats::waits`, the longest `wait_max_ms`), and the zone says so in a line when one
    passes 5 ms. The longest wait is the job's builds less the second: a tile is 0.16 to 0.39 s
    on this land at load 12 to 17, so a wait takes a tile and three rebuilds or more, or a
-   machine so loaded that the worker gets less than a third of a core. How often:
-   COMPANIONS.md 14.
+   machine so loaded that the worker gets less than a third of a core. How often: none of 120
+   renewals with sixteen lent squads in the valley, none with sixty-four (COMPANIONS.md 14,
+   "The tiles off the tick's thread, measured"), so the next cure (two renewals between the
+   post and the take-in, or a build in steps) is not needed now.
 5. A director without a worker (gm-ai's tests, an offline harness) runs the job on its own
    thread when the renewal posts it and takes it in at the next renewal as the worker's is
    taken: the same tiles in the same ticks. Until a tile is taken in the minds read it as

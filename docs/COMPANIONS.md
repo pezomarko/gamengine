@@ -1531,6 +1531,38 @@ alone (fewer builds, each still a stall). 2026-12-27 (package K16): built; the m
 with sixteen commanders and with sixty-four, and how often a renewal waits for its build: the
 next part.
 
+### The tiles off the tick's thread, measured (2026-12-27, package K16)
+
+The same measure (`land_minds_cost.rs`, `sixteen_lent_squads_in_the_valley`, and beside it
+`sixty_four_lent_squads_in_the_valley`: 22, 21 and 21 commanders at the three goals, eight to a
+ring), now **at a zone's pace**, a tick every 1/64 s; K15's ran its ticks back to back, and
+then a second of the zone is some 60 ms of the clock, shorter than a tile's build, so that every
+renewal waited for the worker (12 of 12 with sixteen, up to 201 ms; `GM_PACE=0`). Before: the
+same tree with the renewals' tiles built on the tick's thread (`GM_TILES_INLINE=1`: the same
+twelve tiles, each a renewal later than before K16, at the same cost). 120 s each, release, a
+Ryzen 9 9950X of 32 threads at load 15 falling to 4; one run a side.
+
+| A tick, 120 s | 16, before | 16, after | 64, before | 64, after |
+|---|---|---|---|---|
+| the director, mean / p99 | 699 / 3,318 us | 348 / 3,211 us | 1,748 / 4,252 us | 1,408 / 3,905 us |
+| a mind, the worst 5 s (`max_mind_us` 25) | 66.6 us | **11.9 us** | 25.0 us | 9.6 us |
+| director + step, p99 (`max_tick_p99_us` 4,000) | 3,492 us | 3,392 us | 5,149 us | 4,705 us |
+| the worst single tick | 429 ms | 9.3 ms | 244 ms | 7.0 ms |
+| the renewals' ticks: the most, and those over 5 ms | 428 ms, 13 | 2.7 ms, 0 | 243 ms, 12 | 3.2 ms, 0 |
+| renewals that waited for the worker | | 0 of 120 | | 0 of 120 |
+
+Sixteen: 71 minds, 87 bodies; sixty-four: 215 minds, 279 bodies; both build the same 12 tiles
+in 120 s (the commanders stand at the same three goals), 17 held at the end (18.1 MB).
+**`max_mind_us` holds with sixteen** (11.9 of 25; the tiles took it to 66.6). The worst tick of
+sixteen after (9.3 ms) is not a renewal's: no renewal tick passed 2.7 ms. **No renewal waited**
+at a zone's pace with either: a wait needs a job of more than a second on the worker, a tile and
+four rebuilds or more (a tile is 0.14 to 0.23 s here), or a machine that gives the worker less
+than a fifth of a core; the back-to-back run shows what a wait then costs (the build less the
+time to the next renewal). So the next cure (two renewals, a build in steps) is not proposed.
+**Sixty-four commanders pass `max_tick_p99_us`** with or without the tiles (4,705 and 5,149 us):
+279 bodies are more than the line's 16 humans and 48 companions, the zone's step alone 1,353 at
+its p99; a matter for the architect if 64 bound players in the valley is a case to hold.
+
 ## 15. Deliberately absent
 
 No taunt, no threat meter on the wire, no enrage timer (PLAN.md 1.2), no boss immunity
