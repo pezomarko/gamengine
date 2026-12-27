@@ -45,6 +45,16 @@ pub struct Rig<'a> {
 }
 
 impl Rig<'_> {
+    /// Half the breadth of the shoulders (joint to joint) in lengths of the arm, shoulder
+    /// to palm: by so much a stance of one hand and one of two are measured apart.
+    pub fn shoulder(&self) -> f32 {
+        let p = self.pivots;
+        let arm = (p[bone::FOREARM_R] - p[bone::UPPER_ARM_R]).length()
+            + (p[bone::HAND_R] - p[bone::FOREARM_R]).length()
+            + (p[bone::PROP_R] - p[bone::HAND_R]).length();
+        p[bone::UPPER_ARM_R].y.abs() / arm.max(1e-3)
+    }
+
     /// How far out of a palm's pivot a haft of `radius` is seated, in the hand bone's space
     /// (`Hands::seat`): the one place that offset enters here. The prop's attachment and
     /// the second hand's reach both go through it. Nothing for what has no haft (a
@@ -536,33 +546,52 @@ pub fn carry_slid(
     }
     // The least turn beyond the stance's own at which the second hand reaches: none, or
     // found between none and the most by halving (so that it grows and shrinks smoothly
-    // while a path moves the weapon, and does not leap).
-    let turned = |more: f32| {
+    // while a path moves the weapon, and does not leap). Where the most is not enough (a
+    // broad body, short arms, a place far out), the weapon is held nearer the middle
+    // before the chest at that turn, by the least share that is: found the same way.
+    let turned = |more: f32, nearer: f32| {
         let mut solved = *pose;
-        place(&mut solved, rig, grip, stance, left, stance.turn + more);
+        let held = Stance {
+            at: stance.at.lerp(Vec3::new(NEAR_FRONT, 0.0, stance.at.z), nearer),
+            ..*stance
+        };
+        place(&mut solved, rig, grip, &held, left, stance.turn + more);
         let reached = !stance.two || second_short(&solved, rig, grip, left, None, slid).3 <= 0.0;
         (solved, reached)
     };
-    let mut solved = turned(0.0);
-    if !solved.1 {
-        solved = turned(TURN_MOST);
-        let (mut short, mut enough) = (0.0, TURN_MOST);
+    // The least of 0 to `most` at which `tried` reaches; `most` itself where none does.
+    let least = |most: f32, tried: &dyn Fn(f32) -> (Pose, bool)| {
+        let mut solved = tried(most);
+        let (mut short, mut enough) = (0.0, most);
         for _ in 0..TURN_HALVINGS {
             if !solved.1 {
                 break;
             }
             let middle = (short + enough) * 0.5;
-            let tried = turned(middle);
-            match tried.1 {
-                true => (enough, solved) = (middle, tried),
+            let now = tried(middle);
+            match now.1 {
+                true => (enough, solved) = (middle, now),
                 false => short = middle,
             }
         }
+        solved
+    };
+    let mut solved = turned(0.0, 0.0);
+    if !solved.1 {
+        solved = least(TURN_MOST, &|more| turned(more, 0.0));
+    }
+    if !solved.1 {
+        solved = least(1.0, &|nearer| turned(TURN_MOST, nearer));
     }
     for b in 0..BONES {
         pose.rot[b] = pose.rot[b].slerp(solved.0.rot[b], weight).normalize();
     }
 }
+
+/// How far before the middle of the shoulders, in lengths of the arm, the place lies that a
+/// weapon of two hands is held nearer to when its second hand cannot reach it where its
+/// stance or its path has it: before the chest, where both hands reach on every body.
+const NEAR_FRONT: f32 = 0.45;
 
 /// How much further than its row's `turn` a stance of two hands may turn the trunk for the
 /// second hand's reach, degrees; and how often the least such turn is halved towards.
@@ -733,16 +762,28 @@ pub fn second_gap(pose: &Pose, rig: &Rig, grip: &Grip, left: bool) -> Option<f32
     Some(palm.distance(near + (far - near) * along))
 }
 
+/// What gives way when the second hand cannot reach its haft ([`second_hand`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gives {
+    /// The trunk is turned under the weapon, step by step, and then the weapon is drawn in:
+    /// a weapon a clip's arm holds, wherever the clip has it.
+    Trunk,
+    /// The weapon is drawn in by what is short; the trunk stands as it was placed. A weapon
+    /// on a blow's path (LOOK.md 6.8): the trunk was turned for the reach when it was
+    /// placed ([`carry`]), and a step of it now would be seen.
+    Weapon,
+    /// Nothing: the arm is bent as far as it reaches. After a weapon has been taken out of
+    /// its holder's body, where drawing it in would take it back.
+    Nothing,
+}
+
 /// The second hand brought to its point on the haft (EQUIPMENT.md 5.3), `weight` of the
 /// way: the other arm bent by its own reach, its fist round the haft with the thumb to
 /// the business end and turned about the haft so that the hand runs on from the forearm.
 /// A point out of that arm's reach is first slid along the haft towards the first hand
-/// (down to `SLIDE_LEAST` of the way: hands nearer together), and then, where the weapon
-/// is `led` by nothing (a clip's arm holds it), the shoulders are turned under the weapon,
-/// which stays where the clip has it ([`shoulders_under`]), and the weapon is drawn in.
-/// A weapon that is `led` (by a blow's path: LOOK.md 6.6) stays where it was put: the trunk
-/// was turned for the reach when it was placed ([`carry`]), and drawing it in would take it
-/// through what it was led round.
+/// (down to `SLIDE_LEAST` of the way: hands nearer together), and then what `gives` way
+/// gives it ([`Gives`]): the shoulders are turned under the weapon, which stays where the
+/// clip has it ([`shoulders_under`]), and the weapon is drawn in.
 /// `slid`: how far the leading hand has slid down the haft to the rear one (0: where it
 /// is carried; 1: as near as its hold lets it, in a blow).
 pub fn second_hand(
@@ -752,13 +793,13 @@ pub fn second_hand(
     left: bool,
     weight: f32,
     slid: f32,
-    led: bool,
+    gives: Gives,
 ) {
     if grip.second.is_none() || weight <= 0.0 {
         return;
     }
     let mut solved = *pose;
-    if !led && second_short(&solved, rig, grip, left, None, slid).3 > 0.0 {
+    if gives == Gives::Trunk && second_short(&solved, rig, grip, left, None, slid).3 > 0.0 {
         solved = shoulders_under(pose, rig, grip, left, slid);
     }
     // What is out of reach even so brings the weapon nearer: the first hand drawn, thrice
@@ -771,7 +812,7 @@ pub fn second_hand(
     while bends < 2 {
         let (wrist, hand, want, short) = second_short(&solved, rig, grip, left, forearm, slid);
         let other = Limb::of(rig, &solved, !left);
-        if short > 0.0 && pulls < 6 && !led {
+        if short > 0.0 && pulls < 6 && gives != Gives::Nothing {
             let main = Limb::of(rig, &solved, left);
             let ahead = if pulls < 3 { PULL_BEFORE } else { 0.0 };
             let before = other.shoulder + other.by_chest(Vec3::X) * (ahead * other.length());
@@ -1407,7 +1448,7 @@ mod tests {
                     let clip = set.clip_of(play).unwrap();
                     for f in 0..clip.frames() {
                         let mut pose = clip.sample(f as f32 / clip.fps as f32, hips);
-                        second_hand(&mut pose, &rig, grip, grip.left, 1.0, 1.0, false);
+                        second_hand(&mut pose, &rig, grip, grip.left, 1.0, 1.0, Gives::Trunk);
                         gap(&pose, &clip.key);
                     }
                 }

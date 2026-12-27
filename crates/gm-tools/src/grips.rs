@@ -150,6 +150,9 @@ struct Frame {
     left: Mat4,
     /// The right hand's prop is on the back.
     back: bool,
+    /// The second hand is asked to be on the haft in this frame: by its beat, and not
+    /// while the hand is on its way there (a fade's length after a beat begins to ask).
+    both: bool,
 }
 
 fn load(built: &Path, file: &str) -> Result<Model> {
@@ -243,18 +246,23 @@ impl World {
     /// them and casts with one; a bow never, the right hand draws). Not on the way to the
     /// ground, and not on the back.
     fn both(&self, weapon: &Weapon, stance: &Stance) -> bool {
+        Self::does(stance).is_some_and(|beat| self.asked(weapon, stance, &beat))
+    }
+
+    /// The same for one beat of a stance: a staff's blow is both hands', the standing before
+    /// and after it one's.
+    fn asked(&self, weapon: &Weapon, stance: &Stance, beat: &Beat) -> bool {
         let sits = stance.beats.iter().any(|b| b.state == anim::SIT);
         let grip = self.grip(&weapon.key).filter(|g| g.second.is_some());
-        let does = Self::does(stance);
-        // (On a path, by the path's word: LOOK.md 6.6.)
-        let path = does.and_then(|beat| {
-            let row = row_of(&self.set, beat.state, &self.motion(None, weapon, stance))?;
-            self.set.blows.get(row.path as usize)
-        });
+        // (On a path, by the path's word: LOOK.md 6.8.)
+        let path = anim::acts(beat.state)
+            .then(|| row_of(&self.set, beat.state, &self.motion(None, weapon, stance)))
+            .flatten()
+            .and_then(|row| self.set.blows.get(row.path as usize));
         !weapon.on_arm()
             && !sits
             && !stance.sheathed
-            && grip.zip(does).is_some_and(|(g, beat)| match path {
+            && grip.is_some_and(|g| match path {
                 Some(blow) => blow.two,
                 None => g.two_handed(beat.state, true),
             })
@@ -336,11 +344,26 @@ impl World {
             })
             .collect();
         let frames = (ends.last().unwrap_or(&0.0) / DT).ceil() as usize;
+        // From when each beat asks for the second hand: the start of the run of beats that
+        // ask which it is in (a body appears with its hands where they belong: the first
+        // beat's are on at once).
+        let asks: Vec<bool> = (stance.beats.iter())
+            .map(|b| self.asked(weapon, stance, b))
+            .collect();
+        let since = |at: usize| {
+            let first = (0..=at).rev().take_while(|k| asks[*k]).last()?;
+            Some(match first {
+                0 => f32::MIN,
+                k => ends[k - 1] + gm_model::anim::FADE_SECS + DT,
+            })
+        };
         (0..frames)
             .map(|n| {
                 let t = (n as f32 + 0.5) * DT;
                 let at = ends.iter().position(|e| t < *e);
-                let beat = stance.beats[at.unwrap_or(stance.beats.len() - 1)];
+                let at = at.unwrap_or(stance.beats.len() - 1);
+                let beat = stance.beats[at];
+                let both = since(at).is_some_and(|from| t >= from);
                 let motion = if anim::acts(beat.state) {
                     &motion
                 } else {
@@ -368,7 +391,10 @@ impl World {
                 }
                 let sits = laid && rest.down();
                 let second = motion.held.is_some() && animator.second_on();
-                self.frame(body, weapon, &p, (stance.sheathed, sits, second))
+                Frame {
+                    both,
+                    ..self.frame(body, weapon, &p, (stance.sheathed, sits, second))
+                }
             })
             .collect()
     }
@@ -428,6 +454,7 @@ impl World {
             right,
             skin,
             back: on_back,
+            both: false,
         }
     }
 

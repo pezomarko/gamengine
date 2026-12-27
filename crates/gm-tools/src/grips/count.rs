@@ -289,11 +289,20 @@ pub struct Row {
 }
 
 fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
-    let both = world.both(weapon, stance);
     let from = (stance.from / super::DT).ceil() as usize;
     let judged: Vec<Judged> = (world.play(body, weapon, stance).iter().skip(from))
-        .map(|f| judge(world, body, weapon, both, f))
+        .map(|f| judge(world, body, weapon, f.both, f))
         .collect();
+    if std::env::var_os("GM_GRIPS_FRAMES").is_some() {
+        for (n, j) in judged.iter().enumerate() {
+            if j.in_head() || j.in_trunk() || j.left_off() {
+                eprintln!(
+                    "{} {} {}: frame {n} ({:.3} s) head {:.1} trunk {:.1} left {:?}",
+                    body.key, weapon.key, stance.name, n as f32 * super::DT, j.head, j.trunk, j.left
+                );
+            }
+        }
+    }
     if std::env::var_os("GM_GRIPS_FRAMES").is_some() {
         for (n, j) in judged.iter().enumerate() {
             if j.in_head() || j.in_trunk() || j.left_off() {

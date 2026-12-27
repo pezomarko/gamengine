@@ -127,7 +127,7 @@ pub struct Built {
 }
 
 impl Built {
-    /// Each prop's outline measured from its built model (LOOK.md 6.6): what a held thing
+    /// Each prop's outline measured from its built model (LOOK.md 6.8): what a held thing
     /// keeps out of its holder by. A row of grips.toml does not write it.
     pub fn outline(&mut self, props: &std::collections::BTreeMap<String, gm_model::Model>) {
         for ((key, _), grip) in self.set.holds.iter().zip(&mut self.set.grips) {
@@ -371,7 +371,7 @@ pub fn build(
     } else if grips.problems().is_empty() {
         problems.push("grips.toml: a prop of a hold has no grip".to_string());
     }
-    // The blows' paths (LOOK.md 6.6), which a row names by `path`.
+    // The blows' paths (LOOK.md 6.8), which a row names by `path`.
     (built.paths, built.set.blows) = grips.paths().into_iter().unzip();
     for row in &table.play {
         match play_of(row, &mut built, abilities, models) {

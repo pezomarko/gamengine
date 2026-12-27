@@ -66,16 +66,19 @@
 #   turn, roll  beside its hold's, degrees (a musket's stock is held through the fist)
 #   back     how it is turned on the back beside the sheath's own lay (LOOK.md 6.7), degrees
 #            about its own X, then Y, then Z
-#   kick    on a hold of what is aimed: what a shot does to its stance (LOOK.md 6.6):
+#   kick    on a hold of what is aimed: what a shot does to its stance (LOOK.md 6.8):
 #           knocked `back` along the bore (lengths of the arm) and tipped `up` (degrees)
 #           at once, and let home over `secs`
-# [blow.NAME]  a kind of blow as THE PATH ITS WEAPON TAKES (LOOK.md 6.6): the weapon leads
+# [blow.NAME]  a kind of blow as THE PATH ITS WEAPON TAKES (LOOK.md 6.8): the weapon leads
 #           and the arms are solved onto it on every body, as onto a stance; the clip the
 #           row of anims.toml plays (`path = "NAME"` there) gives the hips and the legs.
 #   two     both hands are on the weapon through it (when the weapon has a `second`); its
 #           `at` is then from the middle of the shoulders, as a stance's of two hands. A
 #           weapon of one hand on such a path goes the same way from its own shoulder
-#   keys    the moments, each a stance: `t`, then `at`, `to`, `edge`, `turn` as a stance's
+#   keys    the moments between the blow's start and its end, each a stance (THE PATH
+#           BEGINS AND ENDS WHERE THE WEAPON IS CARRIED, at its hold's own stance, at
+#           the moments 0 and 3: a path names neither): `t`, then `at`, `to`, `edge`,
+#           `turn` as a stance's
 #           (every key names its `edge`, or none does) and `lean`, the trunk leaned
 #           forward from the hips, degrees: the trunk stands as the path says, upright
 #           over whatever the clip's hips do, turned and leaned. `t` is counted in the blow's
@@ -85,6 +88,9 @@
 #           the ability's own times, so the weapon cuts on the server's ticks whatever
 #           the path's keys are. Between the keys the weapon goes smoothly (each key's
 #           speed is the line between its neighbours)
+#           `slide` in a key: how far the leading hand of a long haft has slid down to
+#           the rear one, 0 (where it is carried, apart, its palm under) to 1 (as near
+#           as its hold's `second.slide` lets it): down through the swing, back up after
 # Every prop of a hold has a row; a body has none (everything is measured from its own
 # palms and shoulders). What is held is kept out of its holder's head and trunk in every
 # frame by its own outline, measured from its model when the bundle is built (no row).
@@ -160,7 +166,7 @@ roll = 180
 two = ["reload", "stagger"]
 stance = { at = [0.62, 0.42, -0.52], to = [0.96, -0.24, 0.08], edge = [0.0, 0.0, 1.0], two = true, turn = 30, states = ["idle", "run", "air", "dash", "cast"] }
 guard = { at = [0.70, 0.40, -0.48], to = [0.30, -0.68, 0.66], edge = [0.0, 0.7, 0.7], two = true }
-kick = { back = 0.10, up = 9, secs = 0.32 }
+kick = { back = 0.12, up = 11, secs = 0.32 }
 
 # A pistol in one hand before the chest, level.
 [hold.pistol]
@@ -182,7 +188,7 @@ guard = { at = [0.64, -0.08, -0.52], to = [0.16, 0.22, 1.0], edge = [0.75, -0.55
 shape = "plate"
 stance = { at = [0.40, 0.10, -0.75], to = [0.3, 0.2, 1.0], states = ["run", "air", "dash"] }
 
-# ---- the blows: the weapon's path, one a kind of blow (LOOK.md 6.6) ----
+# ---- the blows: the weapon's path, one a kind of blow (LOOK.md 6.8) ----
 
 # The blow of two hands from on high: lifted upright before the right shoulder, raised
 # before the brow with the point laid back over the head and the trunk wound and leaned
@@ -196,30 +202,40 @@ stance = { at = [0.40, 0.10, -0.75], to = [0.3, 0.2, 1.0], states = ["run", "air
 [blow.overhead]
 two = true
 keys = [
-    { t = 0.00, at = [0.40, 0.18, -0.54], to = [0.52, -0.76, 0.40], edge = [0.0, 0.6, 0.8] },
-    { t = 0.40, at = [0.48, 0.24, -0.12], to = [-0.08, -0.10, 0.99], edge = [0.2, 0.95, 0.2], turn = 10, lean = -4 },
-    { t = 0.80, at = [0.46, 0.20, 0.36], to = [-0.66, 0.12, 0.74], edge = [0.3, 0.9, 0.3], turn = 22, lean = -12 },
-    { t = 1.00, at = [0.52, 0.16, 0.46], to = [-0.30, 0.08, 0.95], edge = [0.75, 0.6, 0.25], turn = 16, lean = -8 },
-    { t = 1.50, at = [0.72, 0.02, 0.10], to = [0.82, 0.08, 0.56], edge = [0.56, 0.0, -0.82], turn = 0, lean = 14 },
-    { t = 2.00, at = [0.60, -0.20, -0.42], to = [0.93, 0.26, -0.27], edge = [-0.27, 0.0, -0.96], turn = -16, lean = 32 },
-    { t = 2.45, at = [0.56, -0.20, -0.46], to = [0.92, 0.24, -0.31], edge = [-0.31, 0.0, -0.95], turn = -14, lean = 30 },
-    { t = 3.00, at = [0.40, 0.18, -0.54], to = [0.52, -0.76, 0.40], edge = [0.0, 0.6, 0.8] },
+    { t = 0.40, at = [0.48, 0.24, -0.12], to = [-0.08, -0.10, 0.99], edge = [0.2, 0.95, 0.2], turn = 10, lean = -4, slide = 0.2 },
+    { t = 0.80, at = [0.46, 0.20, 0.36], to = [-0.66, 0.12, 0.74], edge = [0.3, 0.9, 0.3], turn = 22, lean = -12, slide = 0.4 },
+    { t = 1.00, at = [0.52, 0.16, 0.46], to = [-0.30, 0.08, 0.95], edge = [0.75, 0.6, 0.25], turn = 16, lean = -8, slide = 0.6 },
+    { t = 1.50, at = [0.72, 0.02, 0.10], to = [0.82, 0.08, 0.56], edge = [0.56, 0.0, -0.82], turn = 0, lean = 14, slide = 1.0 },
+    { t = 2.00, at = [0.60, -0.20, -0.42], to = [0.93, 0.26, -0.27], edge = [-0.27, 0.0, -0.96], turn = -16, lean = 32, slide = 1.0 },
+    { t = 2.45, at = [0.56, -0.20, -0.46], to = [0.92, 0.24, -0.31], edge = [-0.31, 0.0, -0.95], turn = -14, lean = 30, slide = 1.0 },
+    { t = 2.78, at = [0.58, 0.02, -0.42], to = [0.86, -0.36, 0.12], edge = [-0.1, 0.5, 0.86], turn = -4, lean = 12, slide = 1.0 },
+]
+
+# The slam: the same rise, and the head on the ground at the moment the ground is struck
+# (the slam is a cast: its moment 1 is where its shock leaves, and its stance ends there).
+[blow.slam]
+two = true
+keys = [
+    { t = 0.35, at = [0.48, 0.24, -0.10], to = [-0.08, -0.10, 0.99], edge = [0.2, 0.95, 0.2], turn = 8, lean = -4, slide = 0.2 },
+    { t = 0.65, at = [0.48, 0.18, 0.42], to = [-0.50, 0.10, 0.86], edge = [0.6, 0.7, 0.3], turn = 16, lean = -10, slide = 0.5 },
+    { t = 0.85, at = [0.70, 0.04, 0.16], to = [0.74, 0.08, 0.66], edge = [0.66, 0.0, -0.74], turn = 2, lean = 10, slide = 1.0 },
+    { t = 1.00, at = [0.62, -0.10, -0.50], to = [0.88, 0.14, -0.45], edge = [-0.45, 0.0, -0.89], turn = -10, lean = 34, slide = 1.0 },
+    { t = 2.00, at = [0.60, -0.10, -0.52], to = [0.86, 0.14, -0.48], edge = [-0.48, 0.0, -0.88], turn = -10, lean = 32, slide = 1.0 },
 ]
 
 # The blow of two hands from the side: drawn back to the right with the trunk wound, and
-# swept level from right to left through what stands before, the edge leading. A staff's
-# blow and a scythe's.
+# swept level from right to left through what stands before, the edge leading, about the
+# rear hand, which stays by the right hip (a scythe's snath runs 21 units behind that hand:
+# swept about the body's middle it went through the belly). A staff's blow and a scythe's.
 [blow.sweep]
 two = true
 keys = [
-    { t = 0.00, at = [0.36, 0.30, -0.50], to = [0.30, 0.10, 0.95], edge = [0.8, 0.5, -0.3] },
-    { t = 0.45, at = [0.16, 0.46, -0.30], to = [-0.45, 0.60, 0.66], edge = [0.8, 0.6, 0.0], turn = 22 },
-    { t = 0.85, at = [0.06, 0.50, -0.22], to = [-0.70, 0.62, 0.35], edge = [0.66, 0.75, 0.0], turn = 36, lean = -4 },
-    { t = 1.00, at = [0.22, 0.46, -0.24], to = [-0.12, 0.95, 0.28], edge = [1.0, 0.12, 0.0], turn = 28, lean = -2 },
-    { t = 1.50, at = [0.58, 0.12, -0.28], to = [0.92, 0.38, 0.06], edge = [0.38, -0.92, 0.0], turn = 0, lean = 8 },
-    { t = 2.00, at = [0.50, -0.20, -0.30], to = [0.45, -0.88, 0.10], edge = [-0.88, -0.45, 0.0], turn = -28, lean = 12 },
-    { t = 2.45, at = [0.46, -0.24, -0.32], to = [0.28, -0.95, 0.14], edge = [-0.95, -0.28, 0.0], turn = -30, lean = 10 },
-    { t = 3.00, at = [0.36, 0.30, -0.50], to = [0.30, 0.10, 0.95], edge = [-0.8, -0.5, 0.3] },
+    { t = 0.45, at = [0.18, 0.44, -0.30], to = [-0.25, 0.70, 0.66], edge = [0.9, 0.4, 0.0], turn = 26, slide = 0.5 },
+    { t = 0.85, at = [0.10, 0.48, -0.24], to = [-0.50, 0.75, 0.42], edge = [0.8, 0.6, 0.0], turn = 40, lean = -4, slide = 0.6 },
+    { t = 1.00, at = [0.16, 0.48, -0.26], to = [-0.12, 0.95, 0.28], edge = [1.0, 0.12, 0.0], turn = 30, lean = -2, slide = 0.8 },
+    { t = 1.50, at = [0.36, 0.40, -0.30], to = [0.92, 0.36, 0.06], edge = [0.38, -0.92, 0.0], turn = 0, lean = 8, slide = 1.0 },
+    { t = 2.00, at = [0.40, 0.22, -0.32], to = [0.52, -0.84, 0.10], edge = [-0.84, -0.52, 0.0], turn = -26, lean = 12, slide = 1.0 },
+    { t = 2.45, at = [0.38, 0.20, -0.34], to = [0.36, -0.92, 0.14], edge = [-0.92, -0.36, 0.0], turn = -28, lean = 10, slide = 1.0 },
 ]
 
 # The thrust of two hands: the shaft drawn back beside the right ribs with the left side
@@ -227,26 +243,22 @@ keys = [
 [blow.thrust]
 two = true
 keys = [
-    { t = 0.00, at = [0.50, 0.30, -0.74], to = [0.72, -0.50, 0.48] },
-    { t = 0.50, at = [0.10, 0.44, -0.44], to = [0.96, -0.26, 0.06], turn = 24, lean = -3 },
-    { t = 0.90, at = [0.00, 0.46, -0.40], to = [0.97, -0.24, 0.04], turn = 32, lean = -5 },
-    { t = 1.00, at = [0.08, 0.44, -0.39], to = [0.97, -0.22, 0.04], turn = 30, lean = -3 },
-    { t = 2.00, at = [0.52, 0.14, -0.32], to = [0.99, -0.10, 0.02], turn = 6, lean = 16 },
-    { t = 2.45, at = [0.48, 0.16, -0.33], to = [0.99, -0.12, 0.03], turn = 8, lean = 14 },
-    { t = 3.00, at = [0.50, 0.30, -0.74], to = [0.72, -0.50, 0.48] },
+    { t = 0.50, at = [0.06, 0.44, -0.44], to = [0.96, -0.26, 0.06], turn = 26, lean = -4 },
+    { t = 0.90, at = [-0.10, 0.46, -0.40], to = [0.97, -0.24, 0.04], turn = 36, lean = -8 },
+    { t = 1.00, at = [-0.04, 0.45, -0.39], to = [0.97, -0.22, 0.04], turn = 34, lean = -6, slide = 0.1 },
+    { t = 2.00, at = [0.60, 0.12, -0.30], to = [0.99, -0.08, 0.02], turn = 2, lean = 22, slide = 1.0 },
+    { t = 2.45, at = [0.56, 0.14, -0.31], to = [0.99, -0.10, 0.03], turn = 4, lean = 20, slide = 1.0 },
 ]
 
 # The pommel: the fist cocked by its own shoulder with the blade up and back past the
 # outside of the head, and the butt driven straight forward with the shoulder behind it.
 [blow.pommel]
 keys = [
-    { t = 0.00, at = [0.36, 0.20, -0.68], to = [0.82, 0.04, 0.57] },
     { t = 0.50, at = [0.24, 0.22, -0.22], to = [0.12, 0.22, 0.96], turn = 12 },
     { t = 0.90, at = [0.10, 0.18, 0.00], to = [-0.55, 0.30, 0.78], turn = 24, lean = -3 },
     { t = 1.00, at = [0.20, 0.15, 0.02], to = [-0.58, 0.28, 0.76], turn = 18, lean = -2 },
     { t = 2.00, at = [0.80, -0.06, 0.04], to = [-0.52, 0.22, 0.82], turn = -26, lean = 10 },
     { t = 2.45, at = [0.74, -0.04, 0.00], to = [-0.48, 0.24, 0.84], turn = -22, lean = 8 },
-    { t = 3.00, at = [0.36, 0.20, -0.68], to = [0.82, 0.04, 0.57] },
 ]
 
 # ---- blades ----

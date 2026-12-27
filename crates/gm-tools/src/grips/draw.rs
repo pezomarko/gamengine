@@ -248,7 +248,6 @@ pub fn sheet(world: &World, asked: &Sheet) -> (String, Vec<u8>) {
                 continue;
             }
             let frames = world.play(body, weapon, &stance);
-            let both = world.both(weapon, &stance);
             for (name, t) in &stance.shots {
                 let frame = &frames[((t / DT) as usize).min(frames.len() - 1)];
                 let cell = Cell {
@@ -270,7 +269,7 @@ pub fn sheet(world: &World, asked: &Sheet) -> (String, Vec<u8>) {
                     };
                     out.text(6, cell.y + 4, who, INK);
                 }
-                let j = count::judge(world, body, weapon, both, frame);
+                let j = count::judge(world, body, weapon, frame.both, frame);
                 let cm = |d: Option<f32>| (d.unwrap_or(0.0) * count::CM).round();
                 let mut wrong = Vec::new();
                 if j.in_head() {

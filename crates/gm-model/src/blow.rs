@@ -1,4 +1,4 @@
-//! The weapon leads, the hands follow (LOOK.md 6.6, EQUIPMENT.md 5.3).
+//! The weapon leads, the hands follow (LOOK.md 6.8, EQUIPMENT.md 5.3).
 //!
 //! **A blow is a path of the weapon** ([`Blow`], `[blow.NAME]` of `grips.toml`): where its
 //! grip is and where its haft and its edge point, moment by moment, in the same terms as a
@@ -86,7 +86,7 @@ pub struct Blow {
 /// lengths of its arm, (forward, outward, up): a fist before its own side of the chest.
 const FREE_HAND: Vec3 = Vec3::new(0.30, 0.06, -0.34);
 
-/// The arm `left` in a blow of the other hand's (LOOK.md 6.6), when it holds nothing: its
+/// The arm `left` in a blow of the other hand's (LOOK.md 6.8), when it holds nothing: its
 /// fist before its own side of the chest, the hand running on from the forearm. (The clip's
 /// own arm was keyed for the clip's trunk, which the path has taken: on the path's trunk it
 /// put a boxer's guard hand on the forehead.)
@@ -104,22 +104,26 @@ impl Blow {
     /// Where the weapon is at `phase` (0 to 3): through the keys, smoothly (each key's
     /// speed is that of the line between its neighbours, so a path of three keys is an arc
     /// and not two lines), with the trunk's lean and the leading hand's slide there. `both`:
-    /// the weapon is held in two hands (it has a second point). None for a path without keys.
-    pub fn at(&self, phase: f32, both: bool) -> Option<Led> {
-        let (first, last) = (self.keys.first()?, self.keys.last()?);
+    /// the weapon is held in two hands (it has a second point). **A path begins and ends
+    /// where the weapon is carried**: at `home`, its hold's stance, when it has one (a great
+    /// sword from its port, a staff from upright at the side), measured from the path's own
+    /// place (`shoulder`: half the shoulders' breadth in lengths of the arm, by which a
+    /// stance of one hand and a path of two differ). None for a path without keys.
+    pub fn at(&self, phase: f32, both: bool, home: Option<&Stance>, shoulder: f32) -> Option<Led> {
+        let two = self.two && both;
+        let keys = self.from_home(home, two, shoulder);
+        let keys = keys.as_deref().unwrap_or(&self.keys);
+        let (first, last) = (keys.first()?, keys.last()?);
         let phase = phase.clamp(first.t, last.t);
-        let next = self.keys.iter().position(|k| k.t > phase);
-        let i = next.unwrap_or(self.keys.len() - 1).max(1) - 1;
-        let j = (i + 1).min(self.keys.len() - 1);
-        let (a, b) = (&self.keys[i], &self.keys[j]);
+        let next = keys.iter().position(|k| k.t > phase);
+        let i = next.unwrap_or(keys.len() - 1).max(1) - 1;
+        let j = (i + 1).min(keys.len() - 1);
+        let (a, b) = (&keys[i], &keys[j]);
         let span = (b.t - a.t).max(1e-6);
         let u = ((phase - a.t) / span).clamp(0.0, 1.0);
         // (Hermite: the values at the two keys and their speeds there.)
         let speed = |k: usize| {
-            let (before, after) = (
-                &self.keys[k.saturating_sub(1)],
-                &self.keys[(k + 1).min(self.keys.len() - 1)],
-            );
+            let (before, after) = (&keys[k.saturating_sub(1)], &keys[(k + 1).min(keys.len() - 1)]);
             let over = (after.t - before.t).max(1e-6);
             let (p, n) = (before.numbers(), after.numbers());
             std::array::from_fn::<f32, KEY_NUMBERS, _>(|c| (n[c] - p[c]) / over)
@@ -145,7 +149,7 @@ impl Blow {
                 Vec3::new(n[6], n[7], n[8])
             },
             states: 0,
-            two: self.two && both,
+            two,
             turn: n[9],
         };
         Some(Led {
@@ -156,11 +160,52 @@ impl Blow {
     }
 }
 
+impl Blow {
+    /// The keys with the weapon's home before the first and after the last: where it is
+    /// carried, at the moments 0 and 3 (where the path has no key of its own there). The
+    /// home's edge, where it names none, is its neighbour's: the weapon is turned to the
+    /// path's first edge as it leaves, by the fade every change of stance has. Coming home
+    /// the leading hand stays as far down the haft as the last key has it: it goes back up
+    /// once the weapon is carried again.
+    fn from_home(&self, home: Option<&Stance>, two: bool, shoulder: f32) -> Option<Vec<Key>> {
+        let home = home?;
+        let (first, last) = (self.keys.first()?, self.keys.last()?);
+        // (A stance of one hand is measured from that hand's shoulder, one of two from the
+        // middle of the two: outward by half the shoulders' breadth.)
+        let out = match (home.two, two) {
+            (false, true) => shoulder,
+            (true, false) => -shoulder,
+            _ => 0.0,
+        };
+        let at = |t: f32, beside: &Key, slide: f32| Key {
+            t,
+            at: home.at + Vec3::Y * out,
+            to: home.to,
+            edge: match home.edge.length_squared() > 1e-6 {
+                true => home.edge,
+                false => beside.edge,
+            },
+            turn: home.turn,
+            lean: 0.0,
+            slide,
+        };
+        let mut keys = Vec::with_capacity(self.keys.len() + 2);
+        if first.t > 0.0 {
+            keys.push(at(0.0, first, 0.0));
+        }
+        keys.extend_from_slice(&self.keys);
+        if last.t < PHASES {
+            keys.push(at(PHASES, last, last.slide));
+        }
+        Some(keys)
+    }
+}
+
 /// The share of a path's lean that the neck and the head each take back: the eyes stay on
 /// what is struck.
 const HEAD_BACK: f32 = 0.3;
 
-/// A moment of a blow's path laid over a pose (LOOK.md 6.6): the trunk stood upright over
+/// A moment of a blow's path laid over a pose (LOOK.md 6.8): the trunk stood upright over
 /// whatever the hips do, facing where the body faces, and leaned by its `lean` degrees; then
 /// the weapon placed by its stance and the holding arm bent to it ([`crate::grip::carry`],
 /// which turns the trunk by the stance's `turn`, and further where the second hand could
@@ -400,7 +445,7 @@ impl Flesh {
 }
 
 /// How often a thing in the body is turned and pushed in one frame before it is left.
-const CLEAR_STEPS: usize = 5;
+const CLEAR_STEPS: usize = 8;
 /// The length of the lever, units, at which a push is half a turn about the fist and half a
 /// move of the fist: what is in the body near the fist takes the fist out with it, what is
 /// in it far along the haft is turned out.
@@ -491,8 +536,9 @@ mod tests {
                 key(3.0, [0.4, 0.2, -0.5], [0.5, -0.7, 0.4]),
             ],
         };
+        let at = |phase: f32, both: bool| blow.at(phase, both, None, 0.0);
         for k in &blow.keys {
-            let led = blow.at(k.t, true).unwrap();
+            let led = at(k.t, true).unwrap();
             let s = led.stance;
             assert!(s.at.abs_diff_eq(k.at, 1e-5) && s.to.abs_diff_eq(k.to, 1e-5));
             assert!((s.turn - k.turn).abs() < 1e-4 && (led.lean - k.lean).abs() < 1e-4 && s.two);
@@ -500,17 +546,52 @@ mod tests {
         }
         // Before the first and after the last it stands at them; a weapon of one hand is
         // one hand's on it.
-        assert_eq!(blow.at(-1.0, true), blow.at(0.0, true));
-        assert_eq!(blow.at(9.0, true), blow.at(3.0, true));
-        assert!(!blow.at(0.5, false).unwrap().stance.two);
+        assert_eq!(at(-1.0, true), at(0.0, true));
+        assert_eq!(at(9.0, true), at(3.0, true));
+        assert!(!at(0.5, false).unwrap().stance.two);
         // Between two keys it moves, without a leap: a hundredth of a part is a small step.
-        let mut before = blow.at(0.0, true).unwrap().stance;
+        let mut before = at(0.0, true).unwrap().stance;
         for n in 1..=300 {
-            let now = blow.at(n as f32 / 100.0, true).unwrap().stance;
+            let now = at(n as f32 / 100.0, true).unwrap().stance;
             assert!(now.at.distance(before.at) < 0.08, "{n}");
             before = now;
         }
-        assert_eq!(Blow::default().at(1.0, true), None);
+        assert_eq!(Blow::default().at(1.0, true, None, 0.0), None);
+    }
+
+    #[test]
+    fn a_path_begins_and_ends_where_the_weapon_is_carried() {
+        // A path of two hands with keys inside the blow only, and a stance of one hand.
+        let blow = Blow {
+            two: true,
+            keys: vec![
+                key(0.8, [0.2, 0.1, 0.6], [-0.5, 0.0, 0.8]),
+                key(2.0, [0.7, 0.0, -0.1], [0.9, 0.0, -0.2]),
+            ],
+        };
+        let home = Stance {
+            at: Vec3::new(0.38, 0.38, -0.58),
+            to: Vec3::new(0.04, 0.16, 1.0),
+            edge: Vec3::ZERO,
+            states: 0,
+            two: false,
+            turn: 0.0,
+        };
+        for phase in [0.0, 3.0] {
+            let led = blow.at(phase, true, Some(&home), 0.35).unwrap();
+            // From the middle of the shoulders, the place a hand's breadth out of one.
+            assert!(led.stance.at.abs_diff_eq(Vec3::new(0.38, 0.73, -0.58), 1e-5));
+            assert!(led.stance.to.abs_diff_eq(home.to, 1e-5) && led.stance.two);
+            // (The hand is where it is carried at the start, and still down at the end.)
+            assert_eq!((led.lean, led.slide), (0.0, phase * 2.0 / 9.0));
+            // (Its edge is the path's first, where the stance names none.)
+            assert!(led.stance.edge.abs_diff_eq(Vec3::Y, 1e-5));
+        }
+        // Its own keys stand; and a weapon of one hand on it is measured from its shoulder.
+        let own = blow.at(0.8, true, Some(&home), 0.35).unwrap();
+        assert!(own.stance.at.abs_diff_eq(Vec3::new(0.2, 0.1, 0.6), 1e-5));
+        let one = blow.at(0.0, false, Some(&home), 0.35).unwrap();
+        assert!(one.stance.at.abs_diff_eq(home.at, 1e-5) && !one.stance.two);
     }
 
     #[test]

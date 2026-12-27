@@ -124,7 +124,7 @@ pub struct Play {
     /// `play::OVER`, `play::CARRY`.
     pub flags: u8,
     /// The path the weapon takes while the row plays, an index into the set's `blows`
-    /// (LOOK.md 6.6): the arms are solved onto it, the clip gives the legs and the trunk.
+    /// (LOOK.md 6.8): the arms are solved onto it, the clip gives the legs and the trunk.
     /// `NO_PATH`: the arms are the clip's.
     pub path: u8,
 }

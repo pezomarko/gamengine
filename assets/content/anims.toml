@@ -52,7 +52,7 @@
 #                      played pure; between two rows' speeds the two are blended, and the
 #                      stride follows the distance covered
 #             path     the weapon's path while the row plays: a `[blow.NAME]` of
-#                      grips.toml (LOOK.md 6.6). The arms are solved onto the path on each
+#                      grips.toml (LOOK.md 6.8). The arms are solved onto the path on each
 #                      body and the trunk stands as the path says; the clip gives the hips
 #                      and the legs, and its `strike` and `rest` are the path's moments 1, 2
 #           Of several rows a stance could play, the one whose clip's own wind-up is
@@ -1116,7 +1116,7 @@ path = "overhead"
 [[play]]
 state = "blow"
 hold = "spear"
-clip = "thrust"
+clip = "slash"
 path = "thrust"
 
 [[play]]
@@ -1315,7 +1315,7 @@ clip = "throw"
 state = "cast"
 ability = "slam"
 clip = "smash"
-path = "overhead"
+path = "slam"
 
 # ---- the stances that stand ----
 

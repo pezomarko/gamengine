@@ -46,7 +46,7 @@ struct GripsToml {
     blow: BTreeMap<String, BlowRow>,
 }
 
-/// `[blow.NAME]`: a kind of blow as the path its weapon takes (LOOK.md 6.6).
+/// `[blow.NAME]`: a kind of blow as the path its weapon takes (LOOK.md 6.8).
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlowRow {
