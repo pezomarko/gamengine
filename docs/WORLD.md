@@ -4137,7 +4137,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the valley's rest places lie at most 816 m from their nearest neighbour (r9), so no walked
   ground of the valley's middle is more than about 408 m from one. The first cure, clearing the
   saved place of every character whose `pos_zone` is `town` before the land is served as `town`,
-  is the switch-over's.
+  is the switch-over's. 2026-12-27 (package K15; review RV12, finding 2): the bound holds only
+  outside every zone of the land. Inside a zone a saved place that is no open ground is put at
+  the rest place nearest to it, however far: the "408 m" above did not follow from the gap
+  between rest places (the Lower Farm lies whole up to 631 m from every rest place, 53 % of the
+  Old Quarry, where the Dungeon's door stands, up to 802 m, and each outer zone has one rest
+  place), and the Gateway is no place to send a character that lost its ground in the quarry.
+  The Town map's coordinates lie inside the City's zone (it spans about 48,000 units each way
+  round the land's origin), within 512 m of the Great Square's rest places for the most part,
+  so the bound never kept them out of the City: clearing them at the switch-over is their cure.
+  Rejected: a larger bound (an outer zone's single rest place is kilometres from its edges).
 - **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
   a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
   from within that door's reach on the ground's plane, the rule the client's prompt reads;
