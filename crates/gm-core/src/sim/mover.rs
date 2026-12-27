@@ -1612,8 +1612,10 @@ fn try_activate<W: CollisionWorld + ?Sized>(
         && let Some(b) = company.find(input.target)
         && sees(world, m.eye(), b.centre, &b.bounds)
     {
+        // (Through the tick the script ends in: a script that ends with its last step, a
+        // cone's, lets it go in that very tick, and the frame's yaw is the camera's.)
         let yaw = yaw_toward(m.mv.origin, b.centre);
-        m.lock_yaw = Some((yaw, ends));
+        m.lock_yaw = Some((yaw, ends.wrapping_add(1)));
         m.yaw = yaw;
     }
     true

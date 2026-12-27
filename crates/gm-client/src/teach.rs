@@ -98,6 +98,8 @@ pub(crate) enum Attack {
 pub(crate) enum How {
     /// On what stands in front of the body.
     Close,
+    /// Out before the body, a cone's length, at whom it faces.
+    Before,
     /// On an enemy it is aimed at, some way off.
     Aimed,
     /// On one of the own side it is aimed at. (It does an enemy good as well.)
@@ -127,6 +129,7 @@ impl How {
                     Origin::Aim { .. } if area.harmful() => return How::Place,
                     Origin::Aim { .. } => return How::Side,
                     Origin::Weapon { .. } => How::Close,
+                    _ if area.reach().is_some() => How::Before,
                     _ => How::Round,
                 },
                 Verb::MoveSelf(go) if matches!(go.kind, MoveKind::Charge { .. }) => {
@@ -138,7 +141,7 @@ impl How {
                 _ => continue,
             };
             let first = |how| match how {
-                How::Close => 0,
+                How::Close | How::Before => 0,
                 How::Round => 1,
                 How::Own => 2,
                 _ => 3,
@@ -152,7 +155,7 @@ impl How {
 
     pub(crate) fn click(self) -> Click {
         match self {
-            How::Close | How::Aimed => Click::Enemy,
+            How::Close | How::Before | How::Aimed => Click::Enemy,
             How::Friend => Click::Friend,
             How::Place | How::Side | How::Round | How::Own | How::Alone => Click::Ground,
         }
@@ -633,10 +636,13 @@ fn reach(f: &Facts, how: How) -> W {
         (how, None) if classic => to_click(how, finger),
         // Somebody is: it goes to him.
         (How::Friend | How::Side, Some(_)) if classic && f.friend => W::TeachHintPicked,
+        // (The body turns to whom he picked, and breathes at him.)
+        (How::Before, Some(_)) if classic => W::TeachHintPicked,
         (How::Friend | How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
         (How::Friend | How::Side, Some(_)) if classic => W::TeachHintPickClick,
         (How::Close | How::Aimed | How::Place, Some(_)) if classic => W::TeachHintChosen,
         (How::Close, _) => W::TeachHintClose,
+        (How::Before, _) => W::TeachHintBefore,
         (How::Aimed | How::Place, _) => W::TeachHintAimed,
         (How::Friend, _) => W::TeachHintFriend,
         (How::Side, _) => W::TeachHintSide,
@@ -666,7 +672,7 @@ fn at_hand(f: &Facts, cell: &Option<Cell>, up: bool) -> bool {
             How::Friend => (f.wounded, 25.0),
             How::Side if f.health < 0.9 => (Some(0.0), 25.0),
             How::Side => (f.wounded, 25.0),
-            How::Close | How::Round | How::Own | How::Alone => (enemy, 12.0),
+            How::Close | How::Before | How::Round | How::Own | How::Alone => (enemy, 12.0),
         };
         within(far, if up { reach + 10.0 } else { reach })
     })

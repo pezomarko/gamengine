@@ -108,3 +108,49 @@ fn a_press_on_the_run_waits_for_the_blow_and_a_fight_is_one_blow() {
         assert_eq!(a.rpg.act, None);
     }
 }
+
+/// The director, 2026-12-27, of Frost Breath: "say you stay 4m right of the target in classic
+/// mode and face forward ... your character runs 4m left towards target ... Expected outcome
+/// was, turn towards target, if in range, cast it." The camera looks 90 degrees past him.
+#[test]
+fn a_cone_is_breathed_from_where_one_stands_and_walked_to_only_from_beyond_it() {
+    let floor = BoxWorld::floor();
+    for skill in ["chill_wave", "flame_burst", "static", "gust"] {
+        for alone in [false, true] {
+            for (far, walks) in [(128.0, false), (185.0, false), (300.0, true)] {
+                let what = format!("{skill} from {far}, alone {alone}");
+                let mut a = Alone::new(&floor, skill);
+                a.rpg.only_keys(alone);
+                a.runs(0.2);
+                let foe = way(CAMERA + 90.0) * far;
+                let foe = a.foe(foe.x, foe.y);
+                a.rpg.target = Some(foe);
+                let (from, whole) = (a.at(), health(&a, foe));
+                a.astray = 0.0;
+                a.rpg.key(KEY);
+                let f = a.step();
+                assert_eq!(f.ability == 0, walks, "{what}: pressed at once or not");
+                for _ in 0..60 {
+                    if a.begun() {
+                        break;
+                    }
+                    a.step();
+                }
+                assert!(a.begun(), "{what}: cast");
+                let there = a.zone.player(foe).unwrap().mover.mv.origin;
+                let p = a.zone.player(a.me).unwrap();
+                assert!(off(p.mover.yaw, yaw_toward(a.at(), there)) < 0.5, "{what}");
+                let gone = (a.at() - from).truncate().length();
+                let left = (there - a.at()).truncate().length();
+                if walks {
+                    assert!((140.0..=210.0).contains(&left), "{what}: {left} left");
+                } else {
+                    assert!(gone < 0.5, "{what}: walked {gone}");
+                }
+                a.runs(0.8);
+                assert!(health(&a, foe) < whole, "{what}: struck");
+                assert!(a.astray < 0.01, "{what}: {} astray", a.astray);
+            }
+        }
+    }
+}

@@ -143,3 +143,60 @@ fn a_companion_spares_a_stranger_at_the_same_foe_until_he_is_a_foe() {
     assert!(!strikes(&[foe]));
     assert!(strikes(&[foe, stranger]));
 }
+
+/// Whether a mind that has Frost Breath among its skills breathes it, looking along +x, at
+/// a foe at `foe` with a friend at `friend`.
+fn breathes(foe: (f32, f32), friend: (f32, f32), careful: bool) -> bool {
+    let world = BoxWorld::floor();
+    let mut zone = Zone::new(TickRate::COMBAT, 1, vec![], content());
+    let build = zone.content.build("frostweaver").unwrap().clone();
+    let at = |(x, y): (f32, f32)| Vec3::new(x, y, ME.z);
+    let me = zone.add_player_at(build.clone(), 1, ME, 0.0);
+    let foe = zone.add_player_at(build.clone(), 0, at(foe), 0.0);
+    let mate = zone.add_player_at(build, 1, at(friend), 0.0);
+    let mut plan = KitPlan::of(&zone.player(me).unwrap().sheet.kit);
+    assert!(matches!(
+        plan.secondary,
+        Some((_, Use::Cone { length, arc, .. })) if (length, arc) == (200.0, 70.0)
+    ));
+    plan.actives.fill(None);
+    plan.actives[0] = plan.secondary;
+    let mut fighter = Fighter::new(1, plan, 0.0);
+    fighter.careful = careful;
+    let nav = NavGrid::build(&world, &[ME]);
+    let view = ZoneView::of(&zone, &|_| None);
+    let s = view.senses(&zone, me, &world, &nav).unwrap();
+    let engage = Engage {
+        target: s.body(foe).unwrap(),
+        tether: None,
+        within: &[],
+        flank: false,
+        range: 0.0,
+        artillery: None,
+        lane: None,
+        ally: &|b: &Body| b.id == mate,
+        hostile: &|b: &Body| b.id == foe,
+    };
+    fighter.fight(&s, &engage).ability == 1
+}
+
+/// A cone is no burst (2026-12-27): it is let go at whom the mind faces, from where it
+/// reaches, past a friend who stands beside or behind it.
+#[test]
+fn a_mind_breathes_a_cone_at_whom_it_faces_and_from_where_it_reaches() {
+    let away = (-600.0, 0.0);
+    for careful in [false, true] {
+        for foe in [(40.0, 0.0), (100.0, 0.0), (165.0, 0.0), (120.0, 20.0)] {
+            assert!(breathes(foe, away, careful), "{foe:?}, {careful}");
+        }
+        for foe in [(195.0, 0.0), (300.0, 0.0), (0.0, 100.0), (-100.0, 0.0)] {
+            assert!(!breathes(foe, away, careful), "{foe:?}, {careful}");
+        }
+        for friend in [(-80.0, 0.0), (0.0, 120.0), (10.0, -120.0)] {
+            assert!(breathes((100.0, 0.0), friend, careful), "past {friend:?}");
+        }
+        for friend in [(60.0, 20.0), (150.0, -40.0)] {
+            assert!(!breathes((100.0, 0.0), friend, careful), "into {friend:?}");
+        }
+    }
+}

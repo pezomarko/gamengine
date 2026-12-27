@@ -6300,3 +6300,171 @@ fn a_held_mind_s_clock_runs_and_it_is_not_driven() {
         "it is driven again"
     );
 }
+
+/// A cone from the body (MODES.md 5.3, 2026-12-27): Frost Breath pressed by a frostweaver
+/// of `mode` who stands at the origin and whose frames look along +x, `pitch` degrees down,
+/// with `bodies` round it, the first of them the target if `named`. Who was hit, in their
+/// order, and the zone a second later.
+fn breath(
+    (mode, driver): (Mode, Driver),
+    pitch: f32,
+    named: bool,
+    bodies: &[(f32, f32)],
+) -> (Vec<bool>, Zone, EntityId, Vec<EntityId>) {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let sheet = Sheet::new(in_mode(&pack, "frostweaver", mode), &pack, 1);
+    let me = zone.add_body(sheet, Vec3::new(0.0, 0.0, REST_Z), 0.0, driver);
+    let others: Vec<EntityId> = bodies
+        .iter()
+        .map(|(x, y)| {
+            let sheet = Sheet::new(in_mode(&pack, "blade", mode), &pack, 2);
+            zone.add_body(sheet, Vec3::new(*x, *y, REST_Z), 180.0, Driver::Mind)
+        })
+        .collect();
+    let frame = |buttons| Input {
+        pitch,
+        target: if named { others[0] } else { 0 },
+        ..input(0.0, 0.0, buttons)
+    };
+    let mut struck = vec![false; others.len()];
+    for t in 0..64 {
+        let now = frame(if t == 4 { buttons::SECONDARY } else { 0 });
+        match driver {
+            Driver::Client => tick(&mut zone, &world, &[(me, now)], 0),
+            Driver::Mind => {
+                zone.drive(me, now);
+                zone.step(&world);
+            }
+        }
+        for e in zone.events.drain(..) {
+            if let ZoneEvent::Hit { target, .. } = e
+                && let Some(i) = others.iter().position(|o| *o == target)
+            {
+                struck[i] = true;
+            }
+        }
+    }
+    (struck, zone, me, others)
+}
+
+/// So many units off, so many degrees to the left of +x.
+fn off_by(deg: f32, far: f32) -> (f32, f32) {
+    let (y, x) = deg.to_radians().sin_cos();
+    (x * far, y * far)
+}
+
+const CLASSIC: (Mode, Driver) = (Mode::Rpg, Driver::Client);
+
+/// The director, 2026-12-27: "say you stay 4m right of the target in classic mode and face
+/// forward ... turn towards target, if in range, cast it". The camera looks along +x and
+/// down at the ground all the while.
+#[test]
+fn a_cone_is_breathed_where_one_stands_at_a_target_to_the_side() {
+    // (A body counts by its edge, as in every shape: 14 units wide, 6.3 degrees at 128.)
+    let bodies = [
+        off_by(90.0, 128.0),
+        off_by(90.0 + 39.0, 128.0),
+        off_by(90.0 - 39.0, 128.0),
+        off_by(90.0 + 44.0, 128.0),
+        off_by(90.0 - 44.0, 128.0),
+        off_by(-90.0, 128.0),
+        off_by(0.0, 100.0),
+        off_by(90.0, 230.0),
+    ];
+    for pitch in [0.0, 35.0, 60.0] {
+        let (struck, zone, me, others) = breath(CLASSIC, pitch, true, &bodies);
+        assert_eq!(
+            struck,
+            [true, true, true, false, false, false, false, false],
+            "the frame looks {pitch} down"
+        );
+        let p = zone.player(me).unwrap();
+        assert!(p.mover.mv.origin.truncate().length() < 0.5, "no step taken");
+        assert_eq!(p.mover.yaw, 0.0, "and the turn is let go after it");
+        let mark = zone.player(others[0]).unwrap();
+        assert!(mark.mover.statuses.has(Status::Chill));
+    }
+}
+
+#[test]
+fn a_cone_s_turn_is_held_from_the_press_to_the_breath() {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let me = zone.add_player_at(pack.build("frostweaver").unwrap().clone(), 1, at, 0.0);
+    let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+    let foe = zone.add_body(foe, Vec3::new(0.0, 128.0, REST_Z), 0.0, Driver::Mind);
+    run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 2);
+    let press = Input {
+        target: foe,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
+    tick(&mut zone, &world, &[(me, press)], 0);
+    let mut held = 0;
+    for _ in 0..40 {
+        tick(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 0);
+        let m = &zone.player(me).unwrap().mover;
+        assert!(m.yaw == 90.0 || m.script.is_none(), "turned away in it");
+        held += (m.yaw == 90.0) as u32;
+        if hits(&zone, HitKind::Area) > 0 {
+            break;
+        }
+    }
+    assert_eq!(hits(&zone, HitKind::Area), 1);
+    // 400 ms of winding up, and the tick it leaves in.
+    assert!((25..=28).contains(&held), "{held} ticks");
+}
+
+#[test]
+fn a_cone_is_level_but_for_who_aims_by_the_sight() {
+    let near = [(40.0, 0.0), (128.0, 0.0)];
+    // Nobody picked: the way of the frame (the camera's, or the click's), level. A mind
+    // looks from its eyes at a middle: down, at who stands close.
+    for who in [
+        CLASSIC,
+        (Mode::Rpg, Driver::Mind),
+        (Mode::Action, Driver::Mind),
+    ] {
+        for pitch in [0.0, 30.0, 60.0] {
+            let (struck, ..) = breath(who, pitch, false, &near);
+            assert_eq!(struck, [true, true], "{who:?}, {pitch} down");
+        }
+    }
+    let sight = (Mode::Action, Driver::Client);
+    assert_eq!(breath(sight, 0.0, false, &near).0, [true, true]);
+    assert_eq!(breath(sight, 60.0, false, &near).0, [false, false]);
+}
+
+/// MATRIX.md 8: the breath's chill and the shard's are one, and the third freezes.
+#[test]
+fn a_breath_after_two_shards_freezes() {
+    use crate::vocab::{Trigger, Verb};
+    let (_, mut zone, _, others) = breath(CLASSIC, 0.0, true, &[(100.0, 0.0)]);
+    let pack = test_content::pack(RATE);
+    let steps = |key: &str| {
+        let at = pack.find(key).unwrap() as usize;
+        pack.abilities[at].ability.steps[0].verb.clone()
+    };
+    let (Verb::Projectile(shard), Verb::AreaEffect(cone)) =
+        (steps("ice_shard"), steps("chill_wave"))
+    else {
+        panic!("a shard and a cone");
+    };
+    let Trigger::Status(chill) = shard.on_hit[0] else {
+        panic!("the shard chills");
+    };
+    let breathed = crate::vocab::ApplyStatus {
+        target: chill.target,
+        ..cone.effects[0]
+    };
+    assert_eq!(breathed, chill);
+    let foe = others[0];
+    let frozen = |zone: &Zone| zone.player(foe).unwrap().mover.statuses.has(Status::Root);
+    zone.apply_status(foe, 0, &chill);
+    assert!(!frozen(&zone));
+    zone.apply_status(foe, 0, &chill);
+    assert!(frozen(&zone));
+}

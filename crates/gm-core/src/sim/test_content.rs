@@ -2879,7 +2879,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.6,
                 Interrupt::OnStagger,
                 vec![(
-                    150,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 200.0,
@@ -2889,8 +2889,16 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Water, 100.0, 10)),
-                        effects: vec![],
+                        damage: Some(packet(8, Water, 100.0, 10)),
+                        effects: vec![status(
+                            Status::Chill,
+                            6000,
+                            0.0,
+                            StackRule::Extend,
+                            3,
+                            StatusTarget::Area,
+                            r,
+                        )],
                         falloff: Falloff::None,
                         max_targets: 6,
                         requires_los: true,
@@ -3835,7 +3843,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         pack.abilities[i].gun_melee = true;
     }
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
-    // reach, an aimed area's range, 600 for a bolt or its flight when that is less, or what
+    // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.
     for def in &mut pack.abilities {
         let named = match def.key.as_str() {
@@ -3853,10 +3861,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                     Verb::Projectile(p) => {
                         Some((p.speed * p.lifetime as f32 * rate.dt()).min(600.0))
                     }
-                    Verb::AreaEffect(ae) => match ae.origin {
-                        Origin::Aim { range } => Some(range),
-                        _ => None,
-                    },
+                    Verb::AreaEffect(ae) => ae.reach(),
                     _ => None,
                 })
                 .unwrap_or(0.0)

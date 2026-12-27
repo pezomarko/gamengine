@@ -737,7 +737,7 @@ line = "A burst of fire in front of you that sets enemies burning."
 
 [ability.chill_wave]
 name = "Frost Breath"
-line = "A breath of frost that hurts everything in front of you."
+line = "A cone of frost in front of you. It hurts and chills everyone it reaches."
 
 [ability.briar_burst]
 name = "Thorn Ring"
@@ -2407,10 +2407,11 @@ click = "Then click an enemy."
 click_anywhere = "Then click the ground."
 tap = "Then tap an enemy."
 tap_anywhere = "Then tap the ground."
-# (By what the ability does in the content, teach.rs `How`: all round, on oneself, a charm
+# (By what the ability does in the content, teach.rs `How`: all round, a cone before him, on oneself, a charm
 # thrown to one friend, a thing set on the ground for the own side. In the Classic style
 # what is picked decides: `pick_*` with an enemy picked, for he would be healed.)
 round = "It works all round you."
+before = "It goes out in front of you."
 own = "It works on you alone."
 friend = "Aim it at the one to heal."
 friend_click = "Then click the one to heal."
