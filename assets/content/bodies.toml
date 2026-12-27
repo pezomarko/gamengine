@@ -20,6 +20,13 @@
 # are the player's to change until the rite (MATRIX.md 25); the body is for keeps. The
 # element is the one the starter weapon's spell needs where it needs one (a bow's and a
 # dagger's Air), a caster's first spell (Fire, Grass), else the body's defence or none.
+#
+# `man_of` (BODIES.md 6.10, 2026-12-27): the row is the man of the body named, which was a
+# woman only. The two are ONE body: the row repeats hers and differs in its key, its name
+# and its blurb and in nothing else (the loader refuses a man who does), so a change of
+# hers is made in both. The creation screen shows one face for the two and lets the
+# player pick the woman or the man; his look is his own row of avatars.toml. The men of
+# before (the brute, the veteran, the soldier, the whelp) have no other form.
 
 [[body]]
 key = "brute"
@@ -112,6 +119,61 @@ group = "melee"
 floors = { str = 4, agi = 8, con = 3, int = 6, spr = 4 }
 skill = "slip"
 blurb = "A small quick young woman. Daggers and tricks. Cannot take a hit."
+element = "air"
+mode = "action"
+start = { weapon = "dagger" }
+
+# The men of the four that were women only (`man_of`, above): after the eight, so that
+# no stored character's body changes its number.
+
+[[body]]
+key = "hunter"
+name = "Hunter"
+man_of = "huntress"
+frame = "striker"
+group = "ranged"
+floors = { str = 5, agi = 8, con = 5, int = 3, spr = 4 }
+skill = "leap"
+blurb = "A lean man of the woods. Bows and dodging. Not built for plate-weight blows."
+element = "air"
+mode = "action"
+start = { weapon = "bow" }
+
+[[body]]
+key = "sorcerer"
+name = "Sorcerer"
+man_of = "sorceress"
+frame = "caster"
+group = "magic"
+floors = { str = 3, agi = 4, con = 3, int = 9, spr = 6 }
+skill = "haste"
+blurb = "A tall learned man. Damage spells. Bad at everything physical."
+element = "fire"
+mode = "rpg"
+start = { weapon = "staff" }
+
+[[body]]
+key = "elderman"
+name = "Elder"
+man_of = "elder"
+frame = "caster"
+group = "magic"
+floors = { str = 3, agi = 3, con = 4, int = 6, spr = 9 }
+skill = "purify"
+blurb = "A small old man. Wards, healing, long statuses on others. Slow to move, weak to hit."
+element = "grass"
+mode = "rpg"
+start = { weapon = "wand", off = "focus" }
+
+[[body]]
+key = "thiefman"
+name = "Thief"
+man_of = "thief"
+frame = "infiltrator"
+group = "melee"
+floors = { str = 4, agi = 8, con = 3, int = 6, spr = 4 }
+skill = "slip"
+blurb = "A small quick young man. Daggers and tricks. Cannot take a hit."
 element = "air"
 mode = "action"
 start = { weapon = "dagger" }
