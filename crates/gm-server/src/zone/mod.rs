@@ -116,7 +116,7 @@ pub struct ZoneConfig {
     /// None on a map, which lends everywhere.
     pub lend_in: Vec<String>,
     /// With `lend_in`: the trials a commander's journey has passed before it is lent there
-    /// (the Dungeon's door, `yard`, on the journey's stack: COMPANIONS.md 3.4). A body the
+    /// (`rite`, a bound character, on the journey's stack: COMPANIONS.md 3.4). A body the
     /// zone has no reading of (no hub) is lent.
     pub lend_after: Vec<String>,
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For

@@ -151,17 +151,20 @@ of 2026-12-27). A zone on land lends its `--recruits` only inside the zones of t
 by `--lend-in` (the journey's stack: `--lend-in monastery_valley`); `--recruits` on land
 without it is refused at the start. A map lends as before, everywhere in it.
 
-- **Who.** The Dungeon's rule, kept. The Dungeon lends its `--recruits` in their order to fill
-  the slots a commander's hires left empty (3.2: three slots, up to five with a squad bonus;
-  one with three hires is lent none), to every commander who comes in, and only one who has
-  beaten the Yard's master comes in (its door, `--requires yard`). The valley has no door, so
-  the zone asks the journey instead: `--lend-after yard` (the journey's stack reads the
-  Dungeon's door from `play.sh`) lends to a commander whose journey has passed it, bound or
-  not; one the zone has no reading of (no hub) is lent. So the first blow, the rack and the
-  Yard are played alone, as in today's Town, and the squad comes on the Dungeon Road, for the
-  Dungeon and for the valley's three fights after the Rite. Rejected: every commander from the
-  Gateway (the Yard's lesson and the practice ground were never played beside a squad, the Town
-  allows none; and three more bodies a newcomer where every newcomer arrives).
+- **Who** (the architect, 2026-12-27). **A bound character**: the journey's stack starts the
+  zone with `--lend-after rite`, and the zone lends to a commander whose journey (the hub's
+  reading) has passed every trial `--lend-after` names; one it has no reading of (no hub) is
+  lent. The hub's `bound` is the journey's `rite` passed, so the switch asks what the zone
+  knows. How many: the Dungeon's rule, kept: the `--recruits` in their order, into the slots a
+  commander's hires left empty (3.2: three slots, up to five with a squad bonus; one with three
+  hires is lent none). Why bound: the valley's three fights are stages for after the Rite (W6
+  4); before it the journey's only fight is the Dungeon, which lends its own squad inside; a
+  newcomer's first minutes on the Green (the smith, the market, the road) stay solo, and the
+  Green stays free of three more bodies a newcomer, the cost rule (b) was chosen for; and an
+  unbound character is at peace, a squad beside it is not what peace shows. Rejected: after the
+  Yard (the Dungeon's door read literally, `--lend-after yard`, which the switch still allows:
+  four bodies a newcomer on the Green from the second stage on); every commander from the
+  Gateway (the Yard's lesson and the practice ground were never played beside a squad).
 - **When.** The zone asks at an arrival and then once a second where each commander's body
   stands (`LandWorld`'s zones, the outline that holds the point). Inside a lending zone with no
   recruit in its squad, it is lent: on arrival there (the Gateway, a rest place, back from the
@@ -185,13 +188,14 @@ without it is refused at the start. A map lends as before, everywhere in it.
 - **What stays.** Hires are never let go by this (`Director::dismiss_recruits` takes the
   recruits alone); on land they come along wherever the zone allows squads, as on a map. A
   session that ends, a travel or a logout takes the whole squad, as before (3.2).
-- **Peace.** A lent recruit follows its commander's peace in who hurts whom (docs/WORLD.md 16,
-  2026-12-27): an unbound newcomer's squad neither hurts nor is hurt by players' bodies or their
-  companions, and creatures fight it as always; after the Rite its commander is bound and the
-  squad with it. In who walks through whom it does not: a companion collides with every body
-  but its own commander (review RV12, finding 4), so a lent squad stands as four bodies.
-- **The cost.** In the valley a newcomer is four bodies and three minds; nowhere else on land
-  does a character bring lent bodies. At 16 players in the valley 64 bodies and 48 minds (16 and
+- **Peace.** A companion follows its commander's peace in who hurts whom (docs/WORLD.md 16,
+  2026-12-27). A lent squad's commander is bound, so it is at war as he is; an unbound
+  character's hires (and a lent squad of a zone told `--lend-after yard`) neither hurt nor are
+  hurt by players' bodies or their companions, and creatures fight them as always. In who walks
+  through whom it does not: a companion collides with every body but its own commander (review
+  RV12, finding 4), so a lent squad stands as four bodies.
+- **The cost.** In the valley a bound character is four bodies and three minds; nowhere else on
+  land does a character bring lent bodies. At 16 bound players in the valley 64 bodies and 48 minds (16 and
   none outside it), at 64 players 256 and 192; and each commander with a squad holds the tiles
   round it as far as a `MoveTo` reaches (4,096 units: up to four tiles of the land), inside the
   one budget of `MIND_EXPANSIONS` (4,096 nodes a tick) all minds share. Measured with sixteen

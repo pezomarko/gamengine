@@ -58,7 +58,8 @@ impl Run {
     }
 
     /// Whether `id` may be lent the recruits by its journey: it has passed every trial of
-    /// `--lend-after` (the Dungeon's door), or the zone has no reading of it (no hub).
+    /// `--lend-after` (`rite` on the journey's stack: bound), or the zone has no reading of it
+    /// (no hub).
     pub(super) fn may_borrow(&self, id: EntityId) -> bool {
         self.cfg.lend_after.is_empty()
             || self.hub_slots.get(&id).is_none_or(|slot| {
@@ -165,6 +166,11 @@ mod tests {
 
     /// A wild zone on `two_zones` that lends the Dungeon's three in Monastery Valley.
     fn a_lending_run(name: &str) -> Run {
+        a_lending_run_after(name, &[])
+    }
+
+    /// [`a_lending_run`] that lends only past the trials `after` (`--lend-after`).
+    fn a_lending_run_after(name: &str, after: &[&str]) -> Run {
         let identity = Identity::generate(&["localhost"]).unwrap();
         let endpoint = quinn::Endpoint::server(
             server_config(&identity).unwrap(),
@@ -178,6 +184,7 @@ mod tests {
                 .map(String::from)
                 .to_vec(),
             lend_in: vec!["monastery_valley".into()],
+            lend_after: after.iter().map(|t| t.to_string()).collect(),
             ..ZoneConfig::default()
         };
         Run::start(cfg, Arc::new(two_zones(name)), endpoint, None)
@@ -265,6 +272,47 @@ mod tests {
         run.on_leave(id);
         assert!(run.director.squad(id).is_empty(), "the squad left with it");
         assert!(bodies.iter().all(|b| run.zone.player(*b).is_none()));
+    }
+
+    /// With `--lend-after rite` (the journey's stack: a bound character) a commander whose
+    /// journey has not passed the Rite is lent nothing in the valley, past the Yard neither;
+    /// once its reading holds the Rite it is lent at the next check. With `--lend-after yard`
+    /// (the switch is general) the Yard is enough.
+    #[tokio::test]
+    async fn the_journey_says_who_is_lent() {
+        use crate::zone::practice::tests::a_yard;
+        use gm_core::vocab::Mode;
+        for (after, lent_past_yard) in [("rite", false), ("yard", true)] {
+            let mut run = a_lending_run_after(&format!("lend-after-{after}"), &[after]);
+            let id = a_body(&mut run, Vec3::new(3000.0, 3000.0, 40.0));
+            let (mut yard, in_yard) = a_yard(false, "soldier", Mode::Action, "starter_sword");
+            let mut slot = yard.hub_slots.remove(&in_yard).unwrap();
+            slot.journey.passed = vec!["arrival".into()];
+            run.hub_slots.insert(id, slot);
+            run.raise_squad(id, Vec::new());
+            assert_eq!(
+                squad(&run, id),
+                (0, 0),
+                "{after}: a newcomer at its arrival"
+            );
+            let at = Vec3::new(3000.0, 3000.0, 40.0);
+            run.hub_slots
+                .get_mut(&id)
+                .unwrap()
+                .journey
+                .passed
+                .push("yard".into());
+            run.lend_or_let_go(id, at);
+            let past_yard = if lent_past_yard { 3 } else { 0 };
+            assert_eq!(squad(&run, id), (past_yard, 0), "{after}: past the Yard");
+            let journey = &mut run.hub_slots.get_mut(&id).unwrap().journey;
+            journey
+                .passed
+                .extend(["gate", "hall", "antechamber", "warden", "rite"].map(String::from));
+            journey.bound = true;
+            run.lend_or_let_go(id, at);
+            assert_eq!(squad(&run, id), (3, 0), "{after}: bound");
+        }
     }
 
     /// Inside the valley a body is in; outside it, within the margin of its line near, past
