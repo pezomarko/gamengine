@@ -24,7 +24,7 @@
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
 #   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9) with the grips' table to that machine's
-#                                         ~/Downloads/gamengine-pose; a table worked on there is kept (--fresh: put aside)
+#                                         ~/Downloads/gamengine-pose; a table worked on there is kept (--fresh: put aside at the next start)
 #   scripts/dev/play.sh pose-back [USER@HOST]   the table saved there, brought here, and its difference from the repo's
 #   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
 #                                         exit 1 (a supervisor starts it again: the unit of scripts/dev/cloud.sh)
@@ -706,27 +706,89 @@ push() {
 
 # The pose bench for another Linux machine (docs/LOOK.md 6.9): the native client, the bodies,
 # the weapons and the clips, and the table that is set there. It has a directory of its own:
-# `push` empties the game's. The table he works on is my-grips.toml beside the program; one
-# that he saved into stays when the bench is shipped again, unless --fresh puts it aside.
+# `push` empties the game's. There:
+#   pose            the launcher, which decides about everything below when it is started
+#   my-grips.toml   the table he works on; base-grips.toml: what it began as
+#   bundle/         the bench that is started; new/: one that was shipped since
+# A ship touches neither a table nor `bundle`: a bench may be open there, and it reads its
+# weapons from the bundle as they are picked (until 2026-12-28 a ship replaced the files
+# under it, and took away a table that had nothing saved in it yet).
 POSE=Downloads/gamengine-pose
 pose() {
-  local fresh=""; [[ "${1:-}" == --fresh ]] && { fresh=1; shift; }
-  local to="${1:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}" made="$D/pose/gamengine-pose"
+  local fresh="" to="" a
+  for a in "$@"; do
+    case "$a" in
+      --fresh) fresh=1 ;;
+      -*) echo "pose: no such option: $a"; exit 2 ;;
+      *) to="$a" ;;
+    esac
+  done
+  to="${to:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
+  local made="$D/pose/gamengine-pose" said
   need_client
   mkdir -p "$made/assets/maps" "$made/assets/content" "$made/assets/built" "$made/assets/textures"
   ln -sfn "$B/gm-client" "$made/gm-client"
   ln -sfn "$R/assets/built/content" "$made/assets/built/content"
   ln -sfn "$R/assets/textures/palette.lmp" "$made/assets/textures/palette.lmp"
   for f in grips anims abilities; do ln -sfn "$R/assets/content/$f.toml" "$made/assets/content/$f.toml"; done
+  # The client itself is asked whether it has the bench and whether the content fits it (one
+  # built from another branch was shipped without it, 2026-12-27).
+  said="$(cd "$made" && timeout 30 ./gm-client --pose-check 2>&1 </dev/null)"
+  if [[ "$said" != *"pose bench: ready"* ]]; then
+    echo "not shipped: $B/gm-client does not open the pose bench on this content. It says:"
+    tail -n 3 <<<"$said" | cut -c1-300
+    echo "build it from the branch that has the bench:  cargo build --release -p gm-client"
+    exit 1
+  fi
   cat >"$made/pose" <<'EOF'
 #!/usr/bin/env bash
 # The pose bench on this machine's own table (made by scripts/dev/play.sh pose).
-cd "$(dirname "$0")" || exit 1
-# (base-grips.toml: what the table worked on began as.)
-if [[ ! -f my-grips.toml ]]; then
-  cp assets/content/grips.toml base-grips.toml && cp base-grips.toml my-grips.toml || exit 1
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+HERE="$PWD"
+tell() { # what went wrong, on the screen too when no terminal shows it
+  echo "$1" >&2
+  [[ -t 2 ]] && return
+  if command -v zenity; then zenity --error --no-markup --text="$1"
+  elif command -v kdialog; then kdialog --error "$1"
+  elif command -v xmessage; then xmessage "$1"
+  elif command -v notify-send; then notify-send -u critical "Pose bench" "$1"; fi >/dev/null 2>&1
+}
+# Whoever has the bench open holds this lock, shared; alone with it, nothing is open here.
+# (The bench shipped until 2026-12-28 took none: it is looked for by its command line.)
+exec 9>>lock
+if flock -n -x 9 && ! pgrep -f 'gm-client --pose --grips my-grips.toml' >/dev/null; then
+  if [[ -d new ]]; then
+    rm -rf old && { [[ ! -d bundle ]] || mv bundle old; } && mv new bundle && rm -rf old
+  fi
+  shipped=bundle/assets/content/grips.toml
+  if [[ -f fresh && -f my-grips.toml ]]; then
+    aside="$(date +%Y%m%d-%H%M%S).toml"
+    mv my-grips.toml "my-grips.$aside" && echo "the table worked on here was put aside as my-grips.$aside"
+    [[ -f base-grips.toml ]] && mv base-grips.toml "base-grips.$aside"
+  fi
+  rm -f fresh
+  # A table nobody has worked on is renewed from the shipped one; a worked-on one is kept.
+  if [[ ! -f my-grips.toml ]] || cmp -s my-grips.toml base-grips.toml || cmp -s my-grips.toml "$shipped"; then
+    cp "$shipped" my-grips.part && cp "$shipped" base-grips.toml && mv my-grips.part my-grips.toml
+  fi
+elif [[ ! -d bundle && -d new ]]; then
+  mv new bundle
+elif [[ -d new ]]; then
+  echo "a newer bench was shipped: it is started once every bench that is open here is closed"
 fi
-exec ./gm-client --pose --grips my-grips.toml "$@"
+flock -s 9
+[[ -f my-grips.toml ]] || cp bundle/assets/content/grips.toml my-grips.toml
+cd bundle || { tell "The pose bench is not whole here: ship it again (play.sh pose)."; exit 1; }
+./gm-client --pose --grips "$HERE/my-grips.toml" "$@" 2>"$HERE/pose.log"
+code=$?
+if [[ $code != 0 ]]; then
+  tell "The pose bench ended with an error. What was saved is in $HERE/my-grips.toml.
+
+$(tail -n 4 "$HERE/pose.log" | cut -c1-400)
+
+The whole log: $HERE/pose.log"
+fi
+exit $code
 EOF
   chmod +x "$made/pose"
   # (The scenery's pack is not drawn there.)
@@ -734,18 +796,19 @@ EOF
   scp -q "$D/pose/gamengine-pose.tar.gz" "$to:Downloads/" || exit 1
   # shellcheck disable=SC2087  # (FRESH is this side's word, the rest that side's.)
   ssh "$to" "FRESH='$fresh' bash -s" <<'EOF' || exit 1
-cd ~/Downloads && mkdir -p gamengine-pose || exit 1
-tar xzf gamengine-pose.tar.gz && cd gamengine-pose && ls -l pose || exit 1
-if [[ ! -f my-grips.toml ]] || cmp -s my-grips.toml base-grips.toml || cmp -s my-grips.toml assets/content/grips.toml; then
-  rm -f my-grips.toml base-grips.toml
+cd ~/Downloads && mkdir -p gamengine-pose && cd gamengine-pose || exit 1
+rm -rf new.part && mkdir new.part && tar xzf ../gamengine-pose.tar.gz --strip-components=1 -C new.part || exit 1
+rm -rf new && mv new.part new && cp new/pose pose.part && mv pose.part pose && ls -l pose || exit 1
+[[ -n "$FRESH" ]] && touch fresh
+if [[ ! -f my-grips.toml ]] || cmp -s my-grips.toml base-grips.toml || cmp -s my-grips.toml new/assets/content/grips.toml; then
+  echo "nobody has saved into the table there: it is the shipped one from the next start on"
 elif [[ -n "$FRESH" ]]; then
-  aside="my-grips.$(date +%Y%m%d-%H%M%S).toml"
-  mv my-grips.toml "$aside" && echo "the table worked on there was put aside as $aside"
+  echo "the table worked on there is put aside at the next start (my-grips.TIME.toml)"
 else
   echo "the table worked on there is kept (my-grips.toml); play.sh pose-back brings it, --fresh begins anew"
 fi
 EOF
-  echo "on $to:  ~/$POSE/pose"
+  echo "on $to:  ~/$POSE/pose   (a bench that is open there goes on as it is; the next start is this one)"
 }
 
 # His saved table, brought into the play directory, and how it differs from the repo's.
