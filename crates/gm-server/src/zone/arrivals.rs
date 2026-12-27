@@ -430,6 +430,7 @@ impl Run {
         session.announced = self.zone.player(id).and_then(|p| session.wears(p.frame()));
         let look = look_of(
             &self.cfg.looks,
+            &self.pack,
             &self.zone,
             &self.hub_slots,
             &self.sheaths,
@@ -516,6 +517,7 @@ impl Run {
                 kind: BodyKind::Human,
                 look: look_of(
                     &self.cfg.looks,
+                    &self.pack,
                     &self.zone,
                     &self.hub_slots,
                     &self.sheaths,
