@@ -56,6 +56,7 @@ pub struct Chat {
     /// Whom this player's last whisper went to: the line opens with `/w NAME ` on it, to
     /// go on with the talk, until `/s` says the next words are for everybody again.
     talks_to: Option<String>,
+    asked: Option<(String, Option<String>)>,
     /// The line was written by a page or a rewrite, not typed: the caret goes to its end.
     written: bool,
     /// The log's plate as the last frame drew it: the names over the heads keep clear of it.
@@ -67,9 +68,17 @@ pub(super) fn ignores(ignored: &[String], who: &str) -> bool {
     ignored.iter().any(|i| skeleton(i) == skeleton(who))
 }
 
-fn name_and_text(rest: &str) -> (&str, &str) {
-    let (to, text) = rest.split_once(' ').unwrap_or((rest, ""));
-    (to, text.trim_start())
+fn first_words(text: &str, n: usize) -> Option<(&str, &str)> {
+    let ends = text.match_indices(' ').map(|(at, _)| at);
+    let (words, rest) = text.split_at(ends.chain([text.len()]).nth(n.checked_sub(1)?)?);
+    Some((words, rest.trim_start()))
+}
+
+fn with_the_next_word(to: &str, text: &str) -> Option<String> {
+    let capital = |name: &str| name.chars().next().is_some_and(char::is_uppercase);
+    let next = text.split(' ').next()?;
+    let name = gm_hub_proto::names::check_name(&format!("{to} {next}")).ok()?;
+    (capital(next) || !capital(to)).then(|| name.replace(' ', ""))
 }
 
 impl Chat {
@@ -90,10 +99,37 @@ impl Chat {
                 true
             }
             None => {
+                let nobody = self.reached_nobody(&text);
                 self.keep(Voice::Zone, String::new(), text);
+                if let Some(name) = nobody {
+                    let how = say(W::UiChatWhisperSpace, &[("name", (&name).into())]);
+                    self.keep(Voice::Zone, String::new(), how);
+                }
                 true
             }
         }
+    }
+
+    fn reached_nobody(&mut self, answer: &str) -> Option<String> {
+        let (to, whole) = self.asked.take_if(|(to, _)| {
+            answer == say(W::SaidPartyNotInGameText, &[("who", (&*to).into())])
+                || answer == w(W::SaidWhisperSelfText)
+        })?;
+        self.talks_to.take_if(|with| *with == to);
+        whole
+    }
+
+    fn name_and_text<'a>(&self, rest: &'a str, known: &[String]) -> (&'a str, &'a str) {
+        use gm_hub_proto::names::skeleton;
+        let rest = rest.trim_start();
+        let known = known.iter().chain(&self.reply_to).chain(&self.talks_to);
+        known
+            .filter_map(|name| first_words(rest, name.split(' ').count()).zip(Some(name)))
+            .filter(|((to, _), name)| skeleton(to) == skeleton(name))
+            .map(|(found, _)| found)
+            .max_by_key(|(to, _)| to.len())
+            .or_else(|| first_words(rest, 1))
+            .unwrap_or((rest, ""))
     }
 
     /// What the game itself showed in its lanes (CLIENT.md 4.7), kept as the game's own
@@ -124,6 +160,9 @@ impl Chat {
         }
         if voice == Voice::Whisper {
             self.reply_to = Some(from.clone());
+        }
+        if voice == Voice::Whispered {
+            self.asked = None;
         }
         self.keep(voice, from, text);
         true
@@ -177,6 +216,7 @@ impl Chat {
         self.log.clear();
         self.reply_to = None;
         self.talks_to = None;
+        self.asked = None;
     }
 
     /// Close the line without sending it (what Escape does).
@@ -188,9 +228,15 @@ impl Chat {
     /// What a line that begins with `/` asks for. `/ignore NAME` and `/unignore NAME` are
     /// the client's own (speech cannot be reported, ANTICHEAT.md 5: not hearing somebody
     /// is what there is); the rest are said to the zone (PARTY.md 5). A name after `/w`
-    /// is one word: a name with a space in it is written without; and a command behind it
-    /// is that command, never a whisper.
-    pub(super) fn command(&mut self, rest: &str, ignored: &mut Vec<String>) -> Option<Said> {
+    /// is the longest one of `known` that stands there whole, else one word: a name with a
+    /// space in it is written without; and a command behind it is that command, never a
+    /// whisper.
+    pub(super) fn command(
+        &mut self,
+        rest: &str,
+        ignored: &mut Vec<String>,
+        known: &[String],
+    ) -> Option<Said> {
         use gm_hub_proto::names::{check_name, skeleton};
         let (word, rest) = rest.split_once(' ').unwrap_or((rest, ""));
         let rest = rest.trim();
@@ -198,13 +244,14 @@ impl Chat {
         let said = match (word, rest.is_empty()) {
             ("p", false) => return line(rest).map(Said::Party),
             ("w", false) => {
-                let (to, text) = name_and_text(rest);
+                let (to, text) = self.name_and_text(rest, known);
                 if let Some(rest) = text.strip_prefix('/') {
-                    return self.command(rest, ignored);
+                    return self.command(rest, ignored, known);
                 }
                 match (check_name(to), line(text)) {
                     (Ok(to), Some(text)) => {
                         self.talks_to = Some(to.clone());
+                        self.asked = Some((to.clone(), with_the_next_word(&to, &text)));
                         return Some(Said::Whisper { to, text });
                     }
                     (Err(_), _) => w(W::SaidPartyNoSuchNameText).to_string(),
@@ -216,6 +263,7 @@ impl Chat {
                     // (Names are told apart without what is between their letters.)
                     let to = to.replace(' ', "");
                     self.talks_to = Some(to.clone());
+                    self.asked = Some((to.clone(), None));
                     return Some(Said::Whisper { to, text });
                 }
                 (None, _) => w(W::UiChatNoReply).to_string(),
@@ -318,7 +366,7 @@ impl Chat {
         ignored: &mut Vec<String>,
     ) -> Option<Said> {
         let at = crate::notice::HudLayout::of(ui.size(), ui.scale, ui.touch);
-        self.frame_in(ui, ignored, at.chat, at.chat_top)
+        self.frame_in(ui, ignored, &[], at.chat, at.chat_top)
     }
 
     /// One frame of the chat, on its plate bottom left (mockup 05): the log, and the line
@@ -329,6 +377,7 @@ impl Chat {
         &mut self,
         ui: &mut Ui<'_, C>,
         ignored: &mut Vec<String>,
+        known: &[String],
         room: Rect,
         top: f32,
     ) -> Option<Said> {
@@ -412,9 +461,8 @@ impl Chat {
                 return None;
             }
         }
-        // A line's beginning typed behind `/w NAME ` begins the line anew.
         if let Some(rest) = self.line.strip_prefix("/w ")
-            && let (_, text @ ("/s " | "/p " | "/w " | "/r ")) = name_and_text(rest)
+            && let (_, text @ ("/s " | "/p " | "/w " | "/r ")) = self.name_and_text(rest, known)
         {
             self.line = text.to_string();
             self.written = true;
@@ -441,7 +489,7 @@ impl Chat {
             self.open = false;
             let said = std::mem::take(&mut self.line);
             return match said.trim().strip_prefix('/') {
-                Some(rest) => self.command(rest, ignored),
+                Some(rest) => self.command(rest, ignored, known),
                 None => gm_net::control::valid_chat(&said).map(Said::Say),
             };
         }

@@ -1533,7 +1533,8 @@ already, and so was every other). What stands behind `/w NAME ` and begins with 
 if it stood alone: `/s `, `/p `, `/w ` and `/r ` begin the line anew as they are typed, and on
 Enter every command is that command, an unknown one is answered as ever, and nothing of it is
 sent to NAME. All but `/s` and another whisper leave the talk as it was. A `/` further inside
-the text is text.
+the text is text. The name is read as it stands over the head, space and all, where this
+client knows it (PARTY.md 5), and a whisper that reached nobody is not the talk that goes on.
 
 ## 6. Who gets a key
 

@@ -250,10 +250,15 @@ New in v7:
 ## 5. Channels
 
 - `/p TEXT` says a line to the party; `/w NAME TEXT` whispers to one character anywhere in
-  the game; `/r TEXT` whispers to whoever whispered last. The name is **one word**: a
-  name with a space in it is written without (`/w DeVil hello` finds `De Vil`: names are
-  told apart by their letters, not by what is between them), and the page's Whisper
-  button writes it so. A line without a command goes to
+  the game; `/r TEXT` whispers to whoever whispered last. The name is read **as it stands
+  over the head** where this client knows it (2026-12-27, TB-26: the zone's players, the
+  party, who whispered last): the longest of them that stands there whole, word for word
+  (`/w De Vil hello`); never the beginning of one, and `/w Iva no` is not `Ivano`. Of anybody
+  else it is **one word**: a name with a space in it is written without (`/w DeVil hello`
+  finds `De Vil`: names are told apart by their letters, not by what is between them), the
+  page's Whisper button writes it so, and where nobody of the first word is in the game and
+  the next could be the rest of a name, the line under the refusal says how. A whisper that
+  reached nobody is let go: the chat's key does not open on that name (`Chat::asked`). A line without a command goes to
   the zone, as before. `/invite NAME` and `/leave` do what the page's buttons do.
 - All three are **chat**: a line is checked as a line is (PROTOCOL.md 8), and it is taken
   from the same account's bucket, in the connection's own task, before the tick loop or
@@ -559,7 +564,7 @@ split, the numbered readings and "one open trade" sound. All but two points were
 | A trade's end was left to a zone request that does not exist; two openings for one character could both pass; a trade accepted on one side waits for ever | **Accepted.** The hub calls a character's open trades off at every claim, and any trade untouched for ten minutes; opening takes both characters' rows whole. *Rejected:* refusing to open a trade within ten seconds of a fight (both asked for the window; nobody has it put on them) |
 | The tavern page makes old holes reachable: the build sold can be changed after the sale; an owner enters for a second, keeps the 70% and the listing; two hundred listings at a copper are the whole list | **Accepted in part.** A hire keeps the build it was bought with, and names its price. The owner's taking back is ECONOMY.md 11's rule: the page says it before anybody pays, and paying by time served is put to the director (11). The list's pages: written down (10) |
 | Two people who clear the tutorial together pass no trial, and learn it after the kill | **Accepted.** Said when the fight begins (2); whether a party should pass is the director's (11) |
-| `/w De Vil hello` goes to "De" | **Accepted.** One word; names are found without what is between their letters (5) |
+| `/w De Vil hello` goes to "De" | **Accepted.** One word; names are found without what is between their letters (5). Since 2026-12-27 a name this client knows is taken with its space |
 | An invitation for a character between two zones finds no body and is not kept | **Accepted.** Kept for the body (4) |
 | `Party` is names only: a hired copy bears a real character's name | **Accepted in part.** The client matches the names among the bodies that are people. (A hired copy's owner is offline; the two overlap only for the moment a hire ends) |
 | The People page moves by itself | **Accepted.** The rows keep their places while it is up (8.1) |
