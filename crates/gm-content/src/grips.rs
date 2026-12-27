@@ -10,7 +10,9 @@ use std::path::Path;
 
 use glam::Vec3;
 use gm_core::sim::anim;
+use gm_model::blow::{Blow, Key, Kick, PHASES};
 use gm_model::grip::{CARRIED, GUARDED, Grip, Palm, Second, Shape, Stance};
+use gm_model::stow::{Lay, Station};
 use serde::Deserialize;
 
 use crate::ContentError;
@@ -41,6 +43,51 @@ struct GripsToml {
     hold: BTreeMap<String, HoldRow>,
     #[serde(default)]
     prop: BTreeMap<String, PropRow>,
+    #[serde(default)]
+    blow: BTreeMap<String, BlowRow>,
+}
+
+/// `[blow.NAME]`: a kind of blow as the path its weapon takes (LOOK.md 6.8).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlowRow {
+    /// Both hands are on the weapon through it, when the weapon has a second point.
+    #[serde(default)]
+    pub two: bool,
+    pub keys: Vec<KeyRow>,
+}
+
+/// A moment of a path: a stance's `at`, `to`, `edge` and `turn` at the time `t`, counted
+/// in the blow's parts (0 its start, 1 where it lands, 2 the end of its active part, 3
+/// its end).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeyRow {
+    pub t: f32,
+    pub at: [f32; 3],
+    pub to: [f32; 3],
+    #[serde(default)]
+    pub edge: Option<[f32; 3]>,
+    #[serde(default)]
+    pub turn: f32,
+    /// The trunk leaned forward from the hips, degrees.
+    #[serde(default)]
+    pub lean: f32,
+    /// How far the leading hand has slid down the haft to the rear one, 0 to 1.
+    #[serde(default)]
+    pub slide: f32,
+}
+
+/// A hold's `kick`: what a shot does to its stance.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KickRow {
+    /// Back along the bore, lengths of the arm.
+    pub back: f32,
+    /// The muzzle tipped up, degrees.
+    pub up: f32,
+    /// Over so long, seconds.
+    pub secs: f32,
 }
 
 /// `[hold.NAME]`: what every prop of the hold shares.
@@ -67,9 +114,53 @@ pub struct HoldRow {
     /// Where the weapon is held to guard and to parry: a stance in the same terms.
     #[serde(default)]
     pub guard: Option<StanceRow>,
+    /// What a shot does to the stance (what is aimed).
+    #[serde(default)]
+    pub kick: Option<KickRow>,
+    /// How it lies when it is put away (LOOK.md 6.7).
+    #[serde(default)]
+    pub back: Option<BackRow>,
     /// How the second hand holds what the hold's props are (`gm_model::grip::Second`).
     #[serde(default)]
     pub second: Option<SecondRow>,
+}
+
+/// How a thing lies on the back: its station, and its turns there.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackRow {
+    #[serde(default)]
+    pub way: Laid,
+    /// From the upright, degrees.
+    #[serde(default)]
+    pub lean: Option<f32>,
+    /// About its own haft, degrees.
+    #[serde(default)]
+    pub roll: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Laid {
+    #[default]
+    Down,
+    Up,
+    Flat,
+}
+
+impl BackRow {
+    fn lay(self) -> Lay {
+        let (station, lean) = match self.way {
+            Laid::Down => (Station::Down, Lay::SLUNG.lean),
+            Laid::Up => (Station::Up, Lay::SLUNG.lean),
+            Laid::Flat => (Station::Flat, 0.0),
+        };
+        Lay {
+            station,
+            lean: self.lean.unwrap_or(lean),
+            roll: self.roll,
+        }
+    }
 }
 
 /// A hold's `second`: the second hand's way with a long haft.
@@ -134,9 +225,9 @@ pub struct PropRow {
     /// The haft's radius there (the palm's without).
     #[serde(default)]
     pub radius2: Option<f32>,
-    /// Turned on the back beside the sheath's own lay, degrees about its X, then Y, then Z.
+    /// How it lies when it is put away, in place of its hold's.
     #[serde(default)]
-    pub back: Option<[f32; 3]>,
+    pub back: Option<BackRow>,
     /// Turned in the fist beside the hold's `turn` and `roll`, degrees.
     #[serde(default)]
     pub turn: f32,
@@ -165,6 +256,8 @@ pub enum Reach {
 pub struct Grips {
     pub holds: BTreeMap<String, HoldRow>,
     pub props: BTreeMap<String, PropRow>,
+    /// The blows' paths, by name (a play row of `anims.toml` names one: `path`).
+    pub blows: BTreeMap<String, BlowRow>,
     /// `anims.toml`'s `[holds]`: the props of each hold.
     pub of: BTreeMap<String, Vec<String>>,
 }
@@ -203,6 +296,31 @@ fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, Cont
     })
 }
 
+/// What is wrong with a hold's second hand's way and its kick.
+fn way_problems(hold: &str, row: &HoldRow) -> Vec<String> {
+    let mut problems = Vec::new();
+    if let Some(second) = &row.second {
+        let palm = matches!(second.palm.as_deref(), None | Some("under" | "over"));
+        let sane =
+            (0.0..=3.0).contains(&second.apart) && second.slide > 0.05 && second.slide <= 1.0;
+        if !palm || !sane {
+            problems.push(format!(
+                "{FILE}: hold {hold}: `second` has `apart` within 3 breadths of the \
+                 shoulders, `palm` \"under\" or \"over\", `slide` within 0.05 to 1"
+            ));
+        }
+    }
+    let sane = |k: KickRow| {
+        (0.0..=0.5).contains(&k.back) && k.up.abs() <= 45.0 && (0.0..=1.0).contains(&k.secs)
+    };
+    if row.kick.is_some_and(|k| !sane(k)) {
+        problems.push(format!(
+            "{FILE}: hold {hold}: a kick is at most half an arm back, 45 degrees up, a second long"
+        ));
+    }
+    problems
+}
+
 impl Grips {
     /// `dir/grips.toml` with the holds of `dir/anims.toml`; an empty table for a content
     /// directory without the file.
@@ -212,6 +330,7 @@ impl Grips {
         Ok(Grips {
             holds: table.hold,
             props: table.prop,
+            blows: table.blow,
             of: anims.holds,
         })
     }
@@ -273,12 +392,7 @@ impl Grips {
                 ));
             }
             let (palm, drop) = row.palm.map_or((0.0, 0.0), Reach::pair);
-            let back = row
-                .back
-                .unwrap_or_default()
-                .iter()
-                .all(|a| a.abs() <= 360.0);
-            let turns = row.roll.abs() <= 360.0 && row.turn.abs() <= 360.0 && back;
+            let turns = row.roll.abs() <= 360.0 && row.turn.abs() <= 360.0;
             if !(palm.abs() <= 64.0 && drop.abs() <= 16.0 && turns) {
                 problems.push(format!(
                     "{FILE}: {owner}: `palm` is within 64 units, `turn` and `roll` within a turn"
@@ -296,6 +410,15 @@ impl Grips {
                 }
             }
         }
+        let props = self.props.iter().map(|(k, r)| (k, r.back));
+        for (key, back) in props.chain(self.holds.iter().map(|(k, r)| (k, r.back))) {
+            let lay = back.map_or(Lay::SLUNG, BackRow::lay);
+            if !(0.0..=50.0).contains(&lay.lean) || lay.roll.abs() > 360.0 {
+                problems.push(format!(
+                    "{FILE}: {key}: on the back a thing leans 0 to 50 degrees and is rolled within a turn"
+                ));
+            }
+        }
         for (hold, row) in &self.holds {
             if !matches!(row.hand.as_deref(), None | Some("left") | Some("right")) {
                 problems.push(format!(
@@ -311,18 +434,7 @@ impl Grips {
                 ));
             }
             states(&row.two, &format!("hold {hold}"), &mut problems);
-            if let Some(second) = &row.second {
-                let palm = matches!(second.palm.as_deref(), None | Some("under" | "over"));
-                let sane = (0.0..=3.0).contains(&second.apart)
-                    && second.slide > 0.05
-                    && second.slide <= 1.0;
-                if !palm || !sane {
-                    problems.push(format!(
-                        "{FILE}: hold {hold}: `second` has `apart` within 3 breadths of the \
-                         shoulders, `palm` \"under\" or \"over\", `slide` within 0.05 to 1"
-                    ));
-                }
-            }
+            problems.extend(way_problems(hold, row));
             for s in [&row.stance, &row.guard].into_iter().flatten() {
                 let unit =
                     |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
@@ -338,7 +450,63 @@ impl Grips {
                 }
             }
         }
+        self.path_problems(&mut problems);
         problems
+    }
+
+    /// What is wrong with the blows' paths: their keys' count, order and numbers.
+    fn path_problems(&self, problems: &mut Vec<String>) {
+        for (name, row) in &self.blows {
+            let unit = |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
+            let timed = row.keys.windows(2).all(|w| w[0].t < w[1].t);
+            let within = (row.keys.iter()).all(|k| (0.0..=PHASES).contains(&k.t));
+            if row.keys.len() < 2 || row.keys.len() > 32 || !timed || !within {
+                problems.push(format!(
+                    "{FILE}: blow {name}: a path is 2 to 32 keys in the order of their times, \
+                     each `t` within 0 to {PHASES}"
+                ));
+            }
+            let edged = row.keys.iter().filter(|k| k.edge.is_some()).count();
+            if edged != 0 && edged != row.keys.len() {
+                problems.push(format!(
+                    "{FILE}: blow {name}: every key names its `edge`, or none does"
+                ));
+            }
+            for k in &row.keys {
+                let near = Vec3::from(k.at).length() <= 1.3
+                    && k.turn.abs() <= 75.0
+                    && k.lean.abs() <= 75.0
+                    && (0.0..=1.0).contains(&k.slide);
+                if !unit(k.to) || k.edge.is_some_and(|e| !unit(e)) || !near {
+                    problems.push(format!(
+                        "{FILE}: blow {name}, t = {}: `to` and `edge` are directions, `at` is \
+                         within the arm's reach (lengths of the arm), `turn` and `lean` within \
+                         75 degrees, `slide` within 0 to 1",
+                        k.t
+                    ));
+                }
+            }
+        }
+    }
+
+    /// The paths for the bundle, in their names' order: what a play row's `path` indexes.
+    pub fn paths(&self) -> Vec<(String, Blow)> {
+        let key = |k: &KeyRow| Key {
+            t: k.t,
+            at: Vec3::from(k.at),
+            to: Vec3::from(k.to),
+            edge: k.edge.map_or(Vec3::ZERO, Vec3::from),
+            turn: k.turn,
+            lean: k.lean,
+            slide: k.slide,
+        };
+        let blow = |row: &BlowRow| Blow {
+            two: row.two,
+            keys: row.keys.iter().map(key).collect(),
+        };
+        (self.blows.iter())
+            .map(|(name, row)| (name.clone(), blow(row)))
+            .collect()
     }
 
     /// A prop's row for the bundle: its own numbers on its hold's. None for a prop of no
@@ -397,7 +565,14 @@ impl Grips {
             second,
             stance,
             guard,
-            back: row.back.map_or(Vec3::ZERO, Vec3::from),
+            kick: hold.kick.map_or(Kick::default(), |k| Kick {
+                back: k.back,
+                up: k.up,
+                secs: k.secs,
+            }),
+            // (Measured from the built prop when the bundle is built.)
+            outline: Default::default(),
+            back: (row.back.or(hold.back)).map_or(Lay::SLUNG, BackRow::lay),
         })
     }
 }

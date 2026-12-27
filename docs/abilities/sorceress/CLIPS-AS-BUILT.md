@@ -243,7 +243,7 @@ the haft pointing to the body's left, 3.4 deg up). The same rotations lay the st
 way on every body; the left arm's keys are where the second hand's solve has it on her, and
 are what an empty left hand shows.
 
-**Measured** (the bundle of content version 86, every body of it with two arms, both staffs,
+**Measured** (the bundle of content version 88, over main `1c7d523a`: the weapon's paths of the blows and the resting pose merged in, every body of it with two arms, both staffs,
 standing and at 174 u/s, 60 frames a second; `crates/gm-model/tests/held_in_two.rs` holds
 each line):
 
@@ -255,11 +255,11 @@ each line):
   the trunk, 0 right hand off, 0 left hand off; the left palm 0.9 cm from the haft's middle
   at worst (Sorceress 0.6, Brute 0.1, Whelp 0.1). With a wind-up of 0.4 s, 0.5 s after it
   and 0.4 s of the return (78 frames, standing and walking; Sorceress, Brute, Whelp): the
-  same zeros. The staff's totals stay at their ceilings (3, 198, 0, 465): the count now
-  wants the left hand in a `two` row's frames too (`Frame.two`).
-- **Joints.** Both elbows bend forward in every frame (18 to 66 deg the right, 46 to 86
+  same zeros. The staff's totals are 0, 0, 0, 0, its ceilings: the count asks for the left
+  hand in a `two` row's beat as it does on a path that says so (`World::asked`).
+- **Joints.** Both elbows bend forward in every frame (18 to 66 deg the right, 47 to 86
   the left; none inside out); a wrist twists 52 deg at most (the Warden's left; the right
-  34) and bends 48 at most.
+  36) and bends 48 at most.
 - **Where it is**, the held pose in the body's frame (forward, left, up; units of 32 to a
   metre; the staff's head points to the body's left):
 

@@ -8,8 +8,9 @@
 use glam::{Quat, Vec3};
 use gm_core::sim::anim;
 
-use crate::clips::{Clip, ClipSet, hold};
-use crate::grip::{Grip, Palm, Rig};
+use crate::blow::Blow;
+use crate::clips::{Clip, ClipSet, Play, hold};
+use crate::grip::{Gives, Grip, Palm, Rig};
 use crate::pose::Pose;
 use crate::rig::bone::*;
 
@@ -411,14 +412,60 @@ fn walks_under(state: u8) -> bool {
     )
 }
 
-/// Whether the row a stance plays lays its clip over the procedural pose (`play::OVER`:
-/// the stagger's flinch), by the hand `Animator::played` reads it with.
-fn own_over(set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> bool {
-    let shielded = matches!(i.state, anim::GUARD | anim::PARRY) && motion.off != hold::EMPTY;
-    let held = if shielded { motion.off } else { motion.hold };
+/// The row a stance plays. By what the right hand holds; but a guard and a parry are the
+/// left hand's when it holds something (a row for its hold or the ability's own, else none:
+/// the procedural shield arm), and so is a cast when the left hand's hold has a cast of its
+/// own (a shield is not waved overhead: the other hand casts).
+pub fn row_of<'a>(set: &'a ClipSet, state: u8, motion: &Motion<'_>) -> Option<&'a Play> {
     let windup = motion.act.map(|a| a.windup);
-    set.play(i.state, held, motion.ability, motion.look, windup)
-        .is_some_and(|p| p.flags & crate::clips::play::OVER != 0)
+    let by = |held: u8| set.play(state, held, motion.ability, motion.look, windup);
+    let none = crate::clips::NONE;
+    match state {
+        _ if motion.off == hold::EMPTY => by(motion.hold),
+        anim::GUARD | anim::PARRY => {
+            by(motion.off).filter(|p| p.hold == motion.off || p.ability != none)
+        }
+        anim::CAST => by(motion.off)
+            .filter(|p| p.hold == motion.off && p.ability == none && p.model == none)
+            .or_else(|| by(motion.hold)),
+        _ => by(motion.hold),
+    }
+}
+
+/// Whether the row a stance plays lays its clip over the procedural pose (`play::OVER`:
+/// the stagger's flinch).
+fn own_over(set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> bool {
+    row_of(set, i.state, motion).is_some_and(|p| p.flags & crate::clips::play::OVER != 0)
+}
+
+/// Where in a blow's parts a clip is at `seconds` (LOOK.md 6.8): 0 to 1 over its wind-up,
+/// 1 to 2 over its active part, 2 to 3 over what is left. A clip without the second mark
+/// has no active part; one without either is all wind-up.
+pub fn phase(clip: &Clip, seconds: f32) -> f32 {
+    let end = clip.seconds();
+    let strike = clip.mark(clip.strike).unwrap_or(end);
+    let rest = clip.mark(clip.rest).unwrap_or(strike).max(strike);
+    let share = |from: f32, to: f32| match to > from {
+        true => ((seconds - from) / (to - from)).clamp(0.0, 1.0),
+        false => 1.0,
+    };
+    if seconds < strike {
+        share(0.0, strike)
+    } else if seconds < rest {
+        1.0 + share(strike, rest)
+    } else {
+        2.0 + share(rest, end)
+    }
+}
+
+/// The path the weapon takes in a stance (LOOK.md 6.8), when the row the stance plays
+/// names one, and where on it the body is.
+fn path<'a>(set: &'a ClipSet, i: &AnimInput, motion: &Motion<'_>) -> Option<(&'a Blow, f32)> {
+    let play = row_of(set, i.state, motion)?;
+    let blow = set.blows.get(play.path as usize)?;
+    let clip = set.clip_of(play)?;
+    let at = phase(clip, clip_seconds(clip, i.state, i.t, motion.act));
+    Some((blow, at))
 }
 
 /// Whether the stance is a guard or a parry of the off hand's (a shield, a book).
@@ -450,10 +497,7 @@ enum RowTwo {
 
 fn own_two(i: &AnimInput, motion: &Motion<'_>) -> RowTwo {
     use crate::clips::play::{TWO, TWO_OVER, TWO_UNDER};
-    let windup = motion.act.map(|a| a.windup);
-    let row = motion
-        .clips
-        .and_then(|c| c.play(i.state, motion.hold, motion.ability, motion.look, windup));
+    let row = motion.clips.and_then(|set| row_of(set, i.state, motion));
     match row.map(|r| r.flags) {
         Some(flags) if flags & TWO == 0 => RowTwo::No,
         Some(flags) if flags & TWO_OVER != 0 => RowTwo::Over,
@@ -747,6 +791,10 @@ pub struct Animator {
     /// How far the second hand is on the haft of what is held in two, 0 to 1; none before
     /// the first pose (a body appears with its hands where they belong).
     two: Option<f32>,
+    /// Seconds since a shot left what is aimed (LOOK.md 6.8): its stance is kicked for its
+    /// row's time. And whether the cast under way has had its shot.
+    kick: Option<f32>,
+    shot: bool,
     /// How far the leading hand of what is held in two has slid down the haft to the rear
     /// one, 0 (where it is carried) to 1 (in a blow); none before the first pose.
     slid: Option<f32>,
@@ -756,7 +804,18 @@ pub struct Animator {
     /// The pose last drawn was held in both hands by its row (`play::TWO`): what is let go
     /// over `RETURN_SECS`.
     row_two: bool,
+    /// On a blow's path (LOOK.md 6.8): how far the path has the leading hand slid down.
+    led: Option<f32>,
 }
+
+/// A part of a blow that ran this share of its time was played out: the next part goes on
+/// along the weapon's path without a fade (a frame may fall on either side of its end).
+const PLAYED_OUT: f32 = 0.85;
+/// A kick is forgotten after so long, whatever its row's time.
+const KICK_MOST: f32 = 1.0;
+/// A cast that ends within this share of its time has had its shot (the stance of the
+/// shot is a tick long, and a frame may fall on either side of its end).
+const KICK_NEAR: f32 = 0.8;
 
 impl Default for Animator {
     fn default() -> Self {
@@ -784,9 +843,12 @@ impl Animator {
             flinch: None,
             rising: None,
             two: None,
+            kick: None,
+            shot: false,
             slid: None,
             palm: None,
             row_two: false,
+            led: None,
         }
     }
 
@@ -906,15 +968,7 @@ impl Animator {
     /// the pose stands on the clip's own hips (a row laid over the procedural pose stands
     /// on that pose's).
     fn played(&self, set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> Option<(Pose, bool)> {
-        // A guard and a parry are the left hand's when it holds something: a row for its
-        // hold, else the procedural shield arm.
-        let shielded = matches!(i.state, anim::GUARD | anim::PARRY) && motion.off != hold::EMPTY;
-        let held = if shielded { motion.off } else { motion.hold };
-        let windup = motion.act.map(|a| a.windup);
-        let play = set.play(i.state, held, motion.ability, motion.look, windup)?;
-        if shielded && play.hold != held && play.ability == crate::clips::NONE {
-            return None;
-        }
+        let play = row_of(set, i.state, motion)?;
         let clip = set.clip_of(play)?;
         let mut p = clip.sample(clip_seconds(clip, i.state, i.t, motion.act), i.hips_z);
         if let Some(legs) = set.clips.get(play.legs as usize) {
@@ -988,17 +1042,10 @@ impl Animator {
         if let (Some(set), true, anim::RUN | anim::AIR) = (set, clipped, i.state) {
             p = self.carried(set, i, motion.hold, p);
         }
-        // The hold's stance over whatever the legs and the trunk play (LOOK.md 6.3).
-        if let Some(held) = motion.held.filter(|_| !own_row(i, motion)) {
-            // (A guard with something in the off hand is that hand's: the other keeps
-            // the clip's arm, beside the shield.)
-            let right = held.right.filter(|_| !shielded(i, motion));
-            for (grip, off) in [(right, false), (held.off, true)] {
-                if let Some((grip, stance)) = grip.and_then(|g| Some((g, g.stance_in(i.state)?))) {
-                    crate::grip::carry(&mut p, &held.rig, grip, &stance, grip.hand(off), 1.0);
-                }
-            }
-        }
+        self.led = match motion.held {
+            Some(held) => self.lay_held(&mut p, i, motion, &held),
+            None => None,
+        };
         // The squat is measured from hips that stand level over the feet: a clip's own
         // sunk or turned hips under it would put the feet through the floor and the
         // head off the crouched hitbox.
@@ -1008,6 +1055,56 @@ impl Animator {
         }
         finish(&mut p, i);
         p
+    }
+
+    /// What the hands hold laid over the pose. The weapon's path, where the row the stance
+    /// plays names one (LOOK.md 6.8): the arms are solved onto it, whatever the clip's arms
+    /// do. Else the hold's stance over whatever the legs and the trunk play (LOOK.md 6.3),
+    /// kicked by a shot just fired; not over a row that is a look's own or an ability's.
+    /// On a path, how far the leading hand has slid down the haft.
+    fn lay_held(
+        &self,
+        p: &mut Pose,
+        i: &AnimInput,
+        motion: &Motion<'_>,
+        held: &Held<'_>,
+    ) -> Option<f32> {
+        let path = motion.clips.and_then(|set| path(set, i, motion));
+        let path = path.zip(held.right).and_then(|((blow, at), grip)| {
+            let (both, home) = (grip.second.is_some(), grip.stance.as_ref());
+            Some((grip, blow.at(at, both, home, held.rig.shoulder())?))
+        });
+        if let Some((grip, led)) = path {
+            let hand = grip.hand(false);
+            crate::blow::lead(p, &held.rig, grip, &led, hand);
+            // The other arm is not the clip's either (its trunk is gone from under it):
+            // what it holds stays where it is carried, and an empty hand of a blow of one
+            // hand is a fist before its own side.
+            match held.off.and_then(|g| Some((g, g.stance?))) {
+                Some((off, stance)) => {
+                    crate::grip::carry(p, &held.rig, off, &stance, off.hand(true), 1.0)
+                }
+                None if !led.stance.two => crate::blow::free_hand(p, &held.rig, !hand),
+                None => {}
+            }
+            return Some(led.slide);
+        }
+        if own_row(i, motion) {
+            return None;
+        }
+        // (A guard with something in the off hand is that hand's: the other keeps the
+        // clip's arm, beside the shield.)
+        let right = held.right.filter(|_| !shielded(i, motion));
+        for (grip, off) in [(right, false), (held.off, true)] {
+            if let Some((grip, stance)) = grip.and_then(|g| Some((g, g.stance_in(i.state)?))) {
+                let stance = match self.kick {
+                    Some(t) if !off => grip.kick.laid(&stance, t),
+                    _ => stance,
+                };
+                crate::grip::carry(p, &held.rig, grip, &stance, grip.hand(off), 1.0);
+            }
+        }
+        None
     }
 
     /// The getting up's pose while it lasts (`GET_UP` at `GET_UP_RATE`); when it is over the
@@ -1074,32 +1171,7 @@ impl Animator {
         motion: &Motion<'_>,
     ) -> Pose {
         if state != self.state {
-            // A knockdown that ends gets the body up (SOLDIER-KIT.md 2.4), when the set has
-            // the clip; a stance but the idle and the stride cuts the getting up.
-            let up = self.state == anim::DOWN && !motion.rigid;
-            self.rising = match motion.clips {
-                Some(set) if up && matches!(state, anim::IDLE | anim::RUN) => set
-                    .clips
-                    .iter()
-                    .position(|c| c.key == GET_UP)
-                    .map(Beside::begun),
-                _ if matches!(state, anim::IDLE | anim::RUN) => self.rising,
-                _ => None,
-            };
-            self.from = self.current;
-            self.fade = 0.0;
-            self.fade_over = fade_secs(state);
-            // What a row held out in both hands goes back to where it is carried: a longer
-            // way than a stance's fade is for.
-            if self.row_two && matches!(state, anim::IDLE | anim::RUN | anim::AIR) {
-                self.fade_over = self.fade_over.max(RETURN_SECS);
-            }
-            // (Into a swing from whatever came before it, its wind-up's samples lost too.)
-            self.struck =
-                state == anim::SWING || (self.state == anim::WINDUP && state == anim::RECOVER);
-            self.t = 0.0;
-            self.state = state;
-            self.crouched = crouched;
+            self.change(state, crouched, motion);
         } else if crouched != self.crouched {
             self.from = self.current;
             self.fade = 0.0;
@@ -1120,6 +1192,14 @@ impl Animator {
         let dt = moving;
         let distance = moved.truncate().length();
         self.t += dt;
+        // The shot (LOOK.md 6.8): what is aimed kicks from the moment the bolt leaves.
+        self.kick = self.kick.map(|t| t + dt).filter(|t| *t < KICK_MOST);
+        let leaves = motion
+            .act
+            .filter(|a| state == anim::CAST && self.t >= a.windup);
+        if leaves.is_some() && !std::mem::replace(&mut self.shot, true) {
+            self.kick = Some(0.0);
+        }
         self.cycle = (self.cycle + distance / cycle_units(weight) * std::f32::consts::TAU)
             .rem_euclid(std::f32::consts::TAU);
         self.fade = (self.fade + dt / self.fade_over).min(1.0);
@@ -1155,8 +1235,86 @@ impl Animator {
             let eased = if self.struck { ease_out } else { ease };
             self.from.blend(&target, eased(self.fade))
         };
+        self.keep_clear(&input, motion);
         self.second_hand(&input, dt, motion);
         self.current
+    }
+
+    /// The stance changes: the fade from where the body is, the getting up after a
+    /// knockdown, a shot's kick, the clock from nothing.
+    fn change(&mut self, state: u8, crouched: bool, motion: &Motion<'_>) {
+        // A knockdown that ends gets the body up (SOLDIER-KIT.md 2.4), when the set has
+        // the clip; a stance but the idle and the stride cuts the getting up.
+        let up = self.state == anim::DOWN && !motion.rigid;
+        self.rising = match motion.clips {
+            Some(set) if up && matches!(state, anim::IDLE | anim::RUN) => set
+                .clips
+                .iter()
+                .position(|c| c.key == GET_UP)
+                .map(Beside::begun),
+            _ if matches!(state, anim::IDLE | anim::RUN) => self.rising,
+            _ => None,
+        };
+        self.from = self.current;
+        // A blow on its weapon's path goes on along it from its wind-up into its swing
+        // and from its swing into its recovery (LOOK.md 6.8): the path is one, and a
+        // fade from where the last part ended would hold the weapon back behind it.
+        self.fade = match self.on_path(state, motion) {
+            true => 1.0,
+            false => 0.0,
+        };
+        self.fade_over = fade_secs(state);
+        // What a row held out in both hands goes back to where it is carried: a longer
+        // way than a stance's fade is for.
+        if self.row_two && matches!(state, anim::IDLE | anim::RUN | anim::AIR) {
+            self.fade_over = self.fade_over.max(RETURN_SECS);
+        }
+        // (Into a swing from whatever came before it, its wind-up's samples lost too.)
+        self.struck =
+            state == anim::SWING || (self.state == anim::WINDUP && state == anim::RECOVER);
+        // A cast that reached its moment and is over the next frame still kicks.
+        let cast = self.state == anim::CAST && !self.shot;
+        if cast && motion.act.is_some_and(|a| self.t >= a.windup * KICK_NEAR) {
+            self.kick = Some(0.0);
+        }
+        self.shot = false;
+        self.t = 0.0;
+        self.state = state;
+        self.crouched = crouched;
+    }
+
+    /// Whether the stance `next` goes on along the path the present one is on: the swing
+    /// after a wind-up that was played out, the recovery after such a swing.
+    fn on_path(&self, next: u8, motion: &Motion<'_>) -> bool {
+        let out = |of: f32| self.t >= of * PLAYED_OUT;
+        let goes_on = match (self.state, next, motion.act) {
+            (anim::WINDUP, anim::SWING, Some(act)) => out(act.windup),
+            (anim::SWING, anim::RECOVER, Some(act)) => out(act.active),
+            _ => false,
+        };
+        let led = |set: &ClipSet| {
+            row_of(set, next, motion).is_some_and(|p| p.path != crate::clips::NO_PATH)
+        };
+        goes_on && self.led.is_some() && motion.clips.is_some_and(led)
+    }
+
+    /// What the hands hold kept out of the body's own head and trunk in the pose that is
+    /// drawn (LOOK.md 6.8): whatever the clip, the path or the fade between two of them
+    /// would take through. Not on the ground (the resting pose lays its own hands). A
+    /// hold's own stance is not touched once the body stands in it (its numbers were set
+    /// clear, close to the body, on every body): on the way into it, by as much as is
+    /// left of the fade.
+    fn keep_clear(&mut self, i: &AnimInput, motion: &Motion<'_>) {
+        let Some(held) = motion.held.filter(|_| !motion.rigid && !lies(i.state)) else {
+            return;
+        };
+        let own = own_row(i, motion) || self.led.is_some();
+        for (grip, off) in [(held.right, false), (held.off, true)] {
+            let Some(grip) = grip else { continue };
+            let stands = grip.carried(i.state) && !own && (off || !shielded(i, motion));
+            let weight = if stands { 1.0 - ease(self.fade) } else { 1.0 };
+            crate::blow::keep_clear(&mut self.current, &held.rig, grip, grip.hand(off), weight);
+        }
     }
 
     /// Whether the second hand is on a two-hander's haft in the pose last drawn: its
@@ -1170,16 +1328,23 @@ impl Animator {
     /// `FADE_SECS`, and is on it in every frame between.
     fn second_hand(&mut self, i: &AnimInput, dt: f32, motion: &Motion<'_>) {
         let held = motion.held.and_then(|h| Some((h.rig, h.right?)));
-        // (A row may hold it in both hands through its own clip: `play::TWO`.)
+        // (On a path, by the path's word: a thrust of two hands, a punch of one. And a row
+        // may hold it in both hands through its own clip: `play::TWO`.)
+        let path = motion.clips.and_then(|set| path(set, i, motion));
         let row = match shielded(i, motion) {
             true => RowTwo::No,
             false => own_two(i, motion),
         };
         let by_row = row != RowTwo::No;
+        let stance = held.is_some_and(|(_, grip)| {
+            grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion)
+        });
         let on = held.is_some_and(|(_, grip)| {
-            let carried = grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion);
-            let two = grip.two_handed(i.state, carried) || (by_row && grip.second.is_some());
-            !motion.rigid && !lies(i.state) && two
+            let both = match path {
+                Some((blow, _)) => blow.two && grip.second.is_some(),
+                None => grip.two_handed(i.state, stance) || (by_row && grip.second.is_some()),
+            };
+            !motion.rigid && !lies(i.state) && both
         });
         let step = dt / FADE_SECS;
         let two = match self.two {
@@ -1192,13 +1357,13 @@ impl Animator {
         // the body's measure; in a clip's blow it has slid down the haft to it, and it
         // goes back up after (EQUIPMENT.md 3): over a fade's length either way. A row that
         // holds it in both hands holds it as it is carried.
-        let carried = held.is_some_and(|(_, grip)| {
-            by_row || (grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion))
-        });
-        let slid = match (self.slid, carried) {
-            (None, _) => !carried as u8 as f32,
-            (Some(slid), false) => (slid + step).min(1.0),
-            (Some(slid), true) => (slid - step).max(0.0),
+        let carried = stance || by_row;
+        // (On a path the path says how far, moment by moment.)
+        let slid = match (self.slid, carried, self.led.filter(|_| path.is_some())) {
+            (_, _, Some(led)) => led,
+            (None, ..) => !carried as u8 as f32,
+            (Some(slid), false, _) => (slid + step).min(1.0),
+            (Some(slid), true, _) => (slid - step).max(0.0),
         };
         self.slid = Some(slid);
         // (The palm's way a row gave stays while the hand leaves the haft after it.)
@@ -1212,12 +1377,23 @@ impl Animator {
             RowTwo::No => {}
         }
         if let Some((rig, grip)) = held.filter(|_| two > 0.0) {
-            let (on, slid) = (ease(two), ease(slid));
-            let mut grip = *grip;
-            if let (Some(second), Some(palm)) = (&mut grip.second, self.palm) {
+            let led = path.is_some();
+            let (on, slid) = (ease(two), if led { slid } else { ease(slid) });
+            let gives = if led { Gives::Weapon } else { Gives::Trunk };
+            // (A row's own word for the second palm goes over its hold's.)
+            let mut laid = *grip;
+            if let (Some(second), Some(palm)) = (&mut laid.second, self.palm) {
                 second.palm = palm;
             }
-            crate::grip::second_hand(&mut self.current, &rig, &grip, grip.left, on, slid);
+            let grip = &laid;
+            crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
+            // (What drawing it in took into the body is taken out again, and drawn in once
+            // more by what is then short: a finger's breadth, within what it is kept clear
+            // by. Not in a hold's own stance, which is left as it was placed.)
+            let stands = stance && self.fade >= 1.0;
+            if !stands && crate::blow::keep_clear(&mut self.current, &rig, grip, grip.left, 1.0) {
+                crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
+            }
         }
     }
 }
@@ -1496,6 +1672,7 @@ mod tests {
             abilities: Vec::new(),
             models: Vec::new(),
             grips: Vec::new(),
+            blows: Vec::new(),
         }
     }
 

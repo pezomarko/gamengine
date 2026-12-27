@@ -11,7 +11,7 @@ use gm_core::vocab::{ArchetypeFrame, Mode};
 use gm_hub_proto::player::{PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{
     BodyChoice, BuildChoice, CharacterId, CharacterSummary, HubError, LocationSummary,
-    MAX_CHARACTERS_PER_ACCOUNT, NameAnswer, PLACES, SessionId, ZoneTicket,
+    MAX_CHARACTERS_PER_ACCOUNT, NameAnswer, PLACES, SessionId, ZoneSummary, ZoneTicket,
 };
 use gm_model::ModelId;
 use gm_words::{W, say, w};
@@ -22,6 +22,7 @@ use crate::ui::{self, Canvas, Field, Id, Ink, Key, Rect, Style, Ui};
 
 mod words;
 pub use words::*;
+mod begin;
 mod create;
 mod login;
 mod name;
@@ -75,6 +76,9 @@ pub enum Screen {
     Characters,
     /// A new character: one state, three steps; what was chosen is kept between them.
     Create(CreateStep),
+    /// Where to begin: asked only when the hub runs more than one place to begin in
+    /// (CLIENT.md 4.2, HUB.md 3.12).
+    Begin,
     Entering,
 }
 
@@ -87,7 +91,7 @@ impl Screen {
             Screen::Login => "title",
             Screen::Create(CreateStep::Style) => "creation_style",
             Screen::Create(CreateStep::Name) => "creation_name",
-            Screen::Characters | Screen::Create(_) | Screen::Entering => "creation",
+            Screen::Characters | Screen::Create(_) | Screen::Begin | Screen::Entering => "creation",
         }
     }
 
@@ -99,6 +103,7 @@ impl Screen {
             Screen::Create(CreateStep::Body) => "create body",
             Screen::Create(CreateStep::Style) => "create style",
             Screen::Create(CreateStep::Name) => "create name",
+            Screen::Begin => "begin",
             Screen::Entering => "entering",
         }
     }
@@ -206,6 +211,12 @@ pub struct Front {
     touch: bool,
     /// The zone being entered, for the screen that says so.
     entering: String,
+    /// Play was pressed: the hub's zones are asked for, and the way in waits for them
+    /// (`play`).
+    zones_asked: Option<(CharacterId, Pending<Answer>)>,
+    /// The places the character may begin in, when the hub runs several, and the one
+    /// picked.
+    begin: Option<begin::Begin>,
 }
 
 /// What the stage draws (CLIENT.md 4.2): the build, the model worn and the templates
@@ -248,6 +259,8 @@ impl Front {
             dressed: None,
             touch: false,
             entering: String::new(),
+            zones_asked: None,
+            begin: None,
         };
         if let Some(auto) = auto {
             front.email = auto.email.clone();
@@ -296,6 +309,7 @@ impl Front {
             Screen::Create(CreateStep::Body) => self.create_body(ui, looks),
             Screen::Create(CreateStep::Style) => self.create_style(ui, looks),
             Screen::Create(CreateStep::Name) => self.create_name(ui, looks),
+            Screen::Begin => self.begin_screen(ui),
             Screen::Entering => self.entering(ui),
         };
         [answered, clicked]
@@ -332,7 +346,9 @@ impl Front {
             Some((Step::Content, _)) => true,
             _ => false,
         };
-        (self.wait.is_some() && !behind) || matches!(self.retry, Some((_, Step::Enter, _, _)))
+        (self.wait.is_some() && !behind)
+            || matches!(self.retry, Some((_, Step::Enter, _, _)))
+            || self.zones_asked.is_some()
     }
 
     /// Why a button that asks the hub is off just now, if it is.

@@ -56,6 +56,14 @@ test_loss = 0.03
 # walker's corrections a minute on land, the world walk's bound on a loss of position
 # (scripts/check-world-walk.sh). Measured 0 on all eight legs of the 42 km loop over loopback UDP.
 max_walk_corrections_per_min = 1
+# The same walk, after review RV16 (2026-12-27; a rate over a leg of nine minutes let eight
+# corrections of any size through, and a stop of 2.4 s at a border passed the walk's stall
+# line): the largest correction a walker may take, in units (measured 0.0 on every leg), and
+# the longest it may wait for a snapshot by the wall, in milliseconds (15.6 is none missed at
+# 64 Hz; measured 28 on every leg on a machine at load 5.4 falling to 0.5). Bounds of the
+# gate, not of a player's link.
+max_walk_correction_units = 16
+max_walk_snapshot_wait_ms = 250
 
 [server]
 # HUB.md 5: one zone with 200 duelist bots in the arena hall on the reference machine (the bots
@@ -63,6 +71,13 @@ max_walk_corrections_per_min = 1
 max_tick_mean_us = 8000
 max_tick_p99_us = 12000
 max_rss_bytes = 536870912   # 512 MiB with 200 players
+# The world walk (scripts/check-world-walk.sh; review RV16, 2026-12-27): no tick of the zone's
+# while the walkers walk takes more of its own thread's time than WORLD.md 1's 50 ms, which a
+# mean and a p99 over thirty seconds do not see (one tick of a second adds half a millisecond
+# to the mean). Its own time, not the wall's: a loaded machine makes a tick late, not long.
+# Measured 877 us for the longest tick of nineteen windows with eight walkers (by the wall
+# 12,413 us, on a zone at nice 10).
+max_walk_tick_own_us = 50000
 
 [companions]
 # COMPANIONS.md 14, PLAN.md 11.8 Phase 7 (scripts/check-dungeon.sh): the tutorial dungeon with

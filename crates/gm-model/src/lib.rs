@@ -31,6 +31,7 @@
 pub mod anim;
 pub mod atlas;
 pub mod bc1;
+pub mod blow;
 pub mod clips;
 pub mod det;
 pub mod envelope;
@@ -51,6 +52,7 @@ pub mod rest;
 pub mod rig;
 pub mod smallfont;
 pub mod sound;
+pub mod stow;
 pub mod worldpack;
 
 pub use format::{Model, ModelError, ModelId, Vertex, id_from_hex, id_hex, limits, model_id};
