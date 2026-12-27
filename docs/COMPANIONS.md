@@ -1264,7 +1264,21 @@ the measure: with three bandages no make-up of existing rows gets every body to 
 of one leader (the Whelp and the Thief still pass none); the valley's men made weaker (no number
 of an existing row changes); W6's line for the Captain alone, "3 to 6 of 8": a boss one body
 fells alone is no boss for four. The squad on land is not built yet (the land's zone refuses
-`--squads`): the switch-over needs it.
+`--squads`): the switch-over needs it. 2026-12-27 (package K15): built, lent in the valley only
+(3.4). The measure asserts now: `cargo test -p gm-ai --test valley` runs one short test in the
+suite (below, "The Captain with the lent squad, in the suite"); the sweep above stays ignored.
+
+**The Captain with the lent squad, in the suite** (2026-12-27, package K15). The suite has no
+first build (it is built, not committed), so the test plays the Captain's fight on a level ground
+of two by two tiles that stands for his hollow (level, about 60 m across), with the Spring's goal
+where the first build has it from his post (992 and 864 units off): the Soldier, the gate's body,
+with the lent squad and no bandages, against the Captain as the content has him, seeds 1 to 6. It
+asserts that the fight is won at its first go inside the Warden's line (45 to 300 s) in at least
+4 of the 6. Measured on that ground (debug and release give the same fights): 5 of 6 (120, 158,
+122, -, 140, 150 s; seed 4 lost with 5 deaths), 11 of the first 12 seeds (98 to 166 s), against
+8 of 8 on the first build (132 to 185 s). With the Captain at 1,500, 2.0, 400 it fails: 0 of 6.
+The six fights take about 35 s of the suite in a debug build. Rejected: four seeds and three won
+(the ground's 3 of 4 is no margin); the first build in the suite (a land build in a test).
 
 ## 12. The tutorial dungeon
 
