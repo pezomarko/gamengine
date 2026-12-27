@@ -535,6 +535,7 @@ impl Run {
     pub(super) fn practise(&mut self, id: EntityId, next: Option<Practice>) {
         let before = look_of(
             &self.cfg.looks,
+            &self.pack,
             &self.zone,
             &self.hub_slots,
             &self.sheaths,
@@ -572,6 +573,7 @@ impl Run {
         }
         let look = look_of(
             &self.cfg.looks,
+            &self.pack,
             &self.zone,
             &self.hub_slots,
             &self.sheaths,
