@@ -4262,12 +4262,19 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
   names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
   shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
-  open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
+  open to the character, as the Arena's. The leaves are no solids: the land's build makes none
+  of a prop whose `when` names a gate (`things::Builder::props`; the Arena's portcullis and
+  every other `when` keep their boxes), and `land check` faults a solid of the land that
+  stands in a gate's bar (review RV13: the shut leaves were solids for every body, so the
+  Narrows opened to nobody; on the test land since, bound, through the Narrows to 330 units
+  past the bar and through the West Pass with `spring` passed, held there without it, and
+  unbound held at the Narrows). Within 5 m of a shut gate's bar the tracker says its
   sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
   finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
   **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
   leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
-  for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  for everybody, and `land check`'s dressing faults a shut leaf that stands in an open one left
+  there) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
   table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
   answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
   is not one); a solid of the land per character (the land's world is one for every body);

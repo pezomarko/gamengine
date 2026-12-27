@@ -447,6 +447,7 @@ fn check_all(
         }
     };
     holes(view, &mut r);
+    gate_bars(&world, &mut r);
     match reach_with(
         view,
         &world,
@@ -487,6 +488,37 @@ fn check_all(
         r.fault(format!("roads: {e:#}"));
     }
     r
+}
+
+/// Every gate's bar is clear of the land (docs/WORLD.md 16, "A gate that opens by the
+/// journey"): the bar is the collider for whom the gate is shut, and a solid that stands in
+/// it shuts the road to everybody (review RV13: a gate's leaves made solids of the land).
+/// Asked along the bar's long middle every 16 units, a standing body's knee and chest high
+/// over the ground there.
+pub fn gate_bars(world: &LandWorld, r: &mut Report) {
+    let gates = world.gates();
+    for g in gates {
+        let (lo, hi) = (g.bar.mins, g.bar.maxs);
+        let along = if hi.x - lo.x >= hi.y - lo.y { 0 } else { 1 };
+        let mid = (lo + hi) * 0.5;
+        let steps = ((hi[along] - lo[along]) / 16.0).floor() as usize;
+        let shut = (1..steps).find_map(|k| {
+            let mut p = mid;
+            p[along] = lo[along] + 16.0 * k as f32;
+            let ground = world.ground_at(p.x, p.y)?.height;
+            [24.0, 56.0].into_iter().find_map(|up| {
+                let at = Vec3::new(p.x, p.y, ground + up);
+                (world.point_contents(Hull::Point, at) == Contents::Solid).then_some(at)
+            })
+        });
+        match shut {
+            Some(at) => r.fault(format!(
+                "gates: a solid of the land stands in the bar of the gate {} at ({:.0}, {:.0}, {:.0})",
+                g.key, at.x, at.y, at.z
+            )),
+            None => r.say(format!("gates: the bar of the gate {} is clear of the land", g.key)),
+        }
+    }
 }
 
 /// Every hole of the ground under a piece: a hole is a piece's floor (docs/WORLD.md 2.2), and
