@@ -423,6 +423,12 @@ entities, written as a land's places and read back, are the map's own, and every
 gives the map's answer from them; study W5's 134 entities (19 areas, 3 goals, 66 props, 13
 signs, 31 spawns, a stall grid, the start) are read and written back unchanged.
 
+**The things that sound (2026-12-27, package C1).** The places' `gm_sound`s are read by
+the air as a map's are (SOUND.md 3.3), and the client's map of nothing adds a `gm_sound`
+of `stream` along the outline of each body of running water (2.3; LOOK.md 15.9's flow),
+its gain by how fast it runs, so that the stream is heard along its banks; still water adds
+none. Nothing of it is written into the land's files.
+
 ### 2.6 Rejected
 
 - **One BSP a zone.** At the town's density a zone is 723 MB of `.bsp` and `.lit` (460

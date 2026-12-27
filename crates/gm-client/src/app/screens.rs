@@ -1463,6 +1463,21 @@ impl App {
         {
             self.sound.air_named(air);
         }
+        // Offline the zone the body stands in names the air too, as online (SOUND.md 3.3,
+        // since 2026-12-27); the same word again changes nothing.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.opts.offline
+            && let Some(land) = self.land.as_ref()
+        {
+            let at = self.sim.origin();
+            let zones = land.world.zones();
+            if let Some(key) =
+                gm_land::regions::zone_at(zones, at.x, at.y).map(|z| &zones[z.zone].key)
+                && let Some(air) = crate::land::zone_ambience(zones, key)
+            {
+                self.sound.air_named(air);
+            }
+        }
         // Its music is the zone's too, as a map's is its worldspawn's (MUSIC.md 11), and the
         // holy places are the land's: taken when the body is in another zone than the last
         // (the music keeps which), so that a join and a border are one rule.
