@@ -2668,6 +2668,8 @@ nobody = "Something"
 [advice]
 no_guard = "A guard stops a blow like that. Hold {k.guard} when one is coming."
 no_guard_touch = "A guard stops a blow like that. Hold the guard on your bar when one is coming."
+no_parry = "A guard stops a blow like that. Tap {k.guard} just before it lands."
+no_parry_touch = "A guard stops a blow like that. Tap the guard on your bar just before it lands."
 no_stamina = "You ran out of stamina and your guard dropped. Step back and let it return."
 no_mana = "You ran out of mana. Sit by the fire before the next room: {k.sit}."
 never_healed = "You still had bandages. {k.item} uses one."
@@ -2683,7 +2685,8 @@ dodge_heavy = "That was a heavy blow. When you see the long windup, step out of 
 close_in = "It hit you from range. Close the distance, or put a wall between you."
 town_altar = "The altar in the Town will do as well."   # first, to one who fell in the Dungeon with nothing but the Rite before him
 # The zone picks the advice and sends its code (`Death`): UseKit -> never_healed,
-# Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard,
+# Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard
+# or no_parry (what the body's own guard is),
 # CloseIn -> close_in. The others are the client's own, from what it saw.
 default = "Watch what it does before it hits. Every blow here can be seen coming."
 

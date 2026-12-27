@@ -1233,8 +1233,9 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   and the card comes with the pass, at the shrine.
 - **The death card**: how one died in a sentence, up to three last blows (a log the client
   keeps itself of the `Hit`s, the ticks of one bleed being one row), what to try (the zone's
-  `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get
-  up" is off, with its reason, until the zone's timer is over or while a fight holds its
+  `Advice` by its code, then the creature's own `tip`; "a guard stops that" in the words of the
+  guard the body has, as the Sparring Master asks it: who blocks holds, who parries taps just
+  before the blow), where one gets up and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
   dead; Close puts the card away before. "Change my build" is there while unbound. The zone
   does not say which ability a blow was of: it is one the zone's snapshots had its body
   acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a
