@@ -124,6 +124,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             pending_gpu: Default::default(),
             pending_fetch: Default::default(),
             land_wait: None,
+            land_wanted: None,
             pending_title: Default::default(),
             first_frame_ms: 0.0,
             was_locked: false,

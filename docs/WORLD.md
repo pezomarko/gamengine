@@ -2209,14 +2209,21 @@ Both browser builds draw and walk a land; the native client does what it did.
 
 - **Online (2026-12-27).** A zone's Welcome that names a land the page has no map of has
   the page open the land by that name with the zone's hash (its manifest at
-  `land.gmlm?h=HASH`, another build refused with a sentence), about the land's first spawn,
+  `land.gmlm?h=HASH`, another build refused with a sentence), about the body's place, which
+  the zone's first whole snapshot gives (2 s at most, then about the land's first spawn),
   taken as a native client takes its land (`switch_land`: the renderer's pipelines made
   again for the land's depth). The zone places the body: where the world about it is not
   made yet (an arrival far from the first spawn: a returning character at its rest place),
   the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
   the page says the game is loading, until the world of its window is made, behind the
-  frames; after 30 s the page says the land is still coming (the zone waits a minute for a
-  first tick). Run through `scripts/dev/land-stack.sh` on a stage slot, both builds: a
+  frames; after 30 s the page says the land is still coming (the zone waits two minutes
+  for a first tick, `FIRST_INPUT_SECS`). Until its first tick the body is solid in the zone
+  and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
+  about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
+  the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,
+  524 on WebGPU, 4.0 s with every land file 100 ms late, where it was opened about the first
+  spawn and waited 246 ms and 1.2 s more besides); the zone's half (a body that has not
+  ticked is not hurt) is the server's. Run through `scripts/dev/land-stack.sh` on a stage slot, both builds: a
   character at the Gateway ran 200 m south, the client's last place and the hub's record
   of it the same to the unit (77,760.5, 62,076.0), no correction in 2,537 snapshots; a
   character placed 2.3 km from the first spawn waited 246 ms for its world (1,229 ms with

@@ -1047,7 +1047,9 @@ impl Land {
         crate::art::fetch_index(&opts.assets).await;
         let files = fetch::Files::open(&opts.assets, name, hash).await?;
         let (fine, held) = Land::reach_of(&files.manifest, detail, cpu);
-        let start = if hash.is_some() { None } else { opts.start };
+        // A zone's land is opened about where the zone placed the body when the page knows
+        // it (`LandOpts::start`), else about the land's first spawn.
+        let start = opts.start;
         let first = Land::first(&files.manifest, name, start, (fine, held))?;
         // What the first frame and the world about the body read: the first frame's tiles
         // with their neighbours, and the world's window.
