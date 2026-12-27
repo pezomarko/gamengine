@@ -715,8 +715,12 @@ struct Coming {
     again: Vec<(String, f64)>,
     failed: std::collections::HashSet<String>,
     flying: bool,
-    /// Whether the page was told the land ahead is still coming.
-    said: bool,
+    /// The page's status line as the land last told it: the land is its one writer while
+    /// it is open (review RV10, finding 4: the wait's end wiped the land's line).
+    said: &'static str,
+    /// Whether a body the zone placed waits for the world about it, and whether long
+    /// (`Land::wait`).
+    waiting: Option<bool>,
     inbox: std::rc::Rc<std::cell::RefCell<Vec<PieceCame>>>,
     came: Vec<gm_land::Piece>,
 }
@@ -758,6 +762,11 @@ impl Land {
     /// the hole until its piece came: review RV10, 311 corrections in 10 s), each in the
     /// world or failed to come (a wall, asked again).
     #[cfg(target_arch = "wasm32")]
+    pub fn wait(&mut self, waiting: Option<bool>) {
+        self.coming.waiting = waiting;
+    }
+
+    #[cfg(target_arch = "wasm32")]
     pub fn holds_about(&self, body: Vec3) -> bool {
         self.stream.holds_about(body)
             && pieces_held(&self.stream.making().land.manifest.pieces, body, |name| {
@@ -777,17 +786,20 @@ impl Land {
             self.world = world;
         }
         // In a browser the page says so while a tile within the world's reach keeps
-        // failing to come (review RV7, finding 6), and says nothing once it has come.
+        // failing to come (review RV7, finding 6), or a placed body has waited long; that
+        // the game is loading while it waits; and nothing once all has come.
         #[cfg(target_arch = "wasm32")]
         {
-            let coming = self.stream.failing_near(body);
-            if coming != self.coming.said {
-                self.coming.said = coming;
-                let line = if coming {
-                    gm_words::w(gm_words::W::UiWebLandComing)
-                } else {
-                    ""
-                };
+            use gm_words::{W, w};
+            let line = if self.stream.failing_near(body) || self.coming.waiting == Some(true) {
+                w(W::UiWebLandComing)
+            } else if self.coming.waiting.is_some() {
+                w(W::UiWebLoading)
+            } else {
+                ""
+            };
+            if line != self.coming.said {
+                self.coming.said = line;
                 log::info!("the page's status line: {line:?}");
                 crate::web::tell_page("status", line);
             }

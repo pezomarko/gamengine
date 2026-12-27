@@ -1549,25 +1549,30 @@ impl App {
             (Some(land), Some(at)) => !land.holds_about(at),
             _ => false,
         };
+        // (The page's line is the land's to say: `Land::wait`.)
         if !waiting {
             if let Some((since, _)) = self.web.land_wait.take() {
                 log::info!(
                     "the world about the placed body is made after {:.0} ms: it is predicted from here",
                     since.elapsed().as_secs_f32() * 1000.0
                 );
-                crate::web::tell_page("status", "");
+            }
+            if let Some(land) = &mut self.land {
+                land.wait(None);
             }
             return false;
         }
         let (since, told) = self.web.land_wait.get_or_insert_with(|| {
             log::info!("the zone placed the body where the world is not made yet: it waits");
-            crate::web::tell_page("status", w(W::UiWebLoading));
             (Instant::now(), false)
         });
         if !*told && since.elapsed().as_secs_f32() > LONG_SECS {
             *told = true;
             log::warn!("the world about the placed body is not made in {LONG_SECS} s");
-            crate::web::tell_page("status", w(W::UiWebLandComing));
+        }
+        let long = *told;
+        if let Some(land) = &mut self.land {
+            land.wait(Some(long));
         }
         if let Some(at) = at {
             self.sim.curr.origin = at;

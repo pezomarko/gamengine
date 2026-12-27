@@ -2218,7 +2218,11 @@ Both browser builds draw and walk a land; the native client does what it did.
   the page says the game is loading, until the world of its window is made, behind the
   frames, with every piece whose inner bounds lie within the window (in it, or failed to
   come: review RV10, a body on the church's floor was predicted over the hole until its
-  piece came, 311 corrections in 10 s; with the church 5 s late it waited 11.3 s, none); after 30 s the page says the land is still coming (the zone waits two minutes
+  piece came, 311 corrections in 10 s; with the church 5 s late it waited 11.3 s, none);
+  a tile of the window that failed to come keeps the wait until it comes, for a failed
+  tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
+  with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
+  page's line is the land's alone to say (the wait's end wiped it); after 30 s the page says the land is still coming (the zone waits two minutes
   for a first tick, `FIRST_INPUT_SECS`). Until its first tick the body is solid in the zone
   and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
   about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
