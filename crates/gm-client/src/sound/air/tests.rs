@@ -1174,13 +1174,13 @@ fn running_water_is_heard_along_its_banks_from_its_loudest_point() {
     let mut heard = 0;
     for _ in 0..400 {
         let from = Vec3::new(draw() * 13_000.0, draw() * 8000.0 - 1000.0, 50.0);
-        let found = air.lines[0].loudest(from, 6.0);
+        let found = air.lines[0].loudest(from, 12.0);
         // Every stretch, the long way.
         let want = segs
             .iter()
             .map(|s| {
                 let p = nearest(*s, from);
-                (p, table::falloff(p.distance(from) / 32.0, 6.0) * s.gain)
+                (p, table::falloff(p.distance(from) / 32.0, 12.0) * s.gain)
             })
             .filter(|(_, g)| *g > 0.0)
             .max_by(|a, b| a.1.total_cmp(&b.1));
@@ -1212,11 +1212,11 @@ fn running_water_is_heard_along_its_banks_from_its_loudest_point() {
     let s = level(&mut air, bank(&slow));
     let db = 20.0 * (s / f).log10();
     assert!((-4.2..=-3.8).contains(&db), "{db} dB");
-    // At 10 m: 6 / (6 + 10) of the stream's own, its two voices.
+    // At 10 m: 12 / (12 + 10) of the stream's own, its two voices.
     let own = (0.4314_f32.powi(2) + 0.4336_f32.powi(2)).sqrt();
-    assert!((f - own * 6.0 / 16.0).abs() < 0.02, "{f}");
-    // 50 m from every line: nothing.
-    let away = Vec3::new(fast[100][0], 3000.0, 0.0);
+    assert!((f - own * 12.0 / 22.0).abs() < 0.02, "{f}");
+    // 110 m from every line (past eight times 12 m): nothing.
+    let away = Vec3::new(fast[100][0], -4000.0, 0.0);
     assert_eq!(level(&mut air, away), 0.0);
 }
 
@@ -1237,4 +1237,73 @@ fn the_same_word_again_changes_nothing_until_the_place_is_left() {
     assert!(air.kinds.is_empty());
     air.named("wood");
     assert_eq!(air.kinds.len(), 1, "placed again after the place was left");
+}
+
+/// By hand: what the air's frame costs walking along a stream of the country's size (about
+/// 8,000 stretches, the valley's bed, two falls and a wheel near), against the same walk with
+/// no water placed (SOUND.md 3.3: "nothing may show in the frame time").
+/// `cargo test --release -p gm-client --bin gm-client a_frame_along_the_stream -- --ignored --nocapture`
+#[test]
+#[ignore = "a measure of time, by hand"]
+fn a_frame_along_the_stream_costs_microseconds() {
+    use web_time::Instant;
+    let line = |x0: f32, y0: f32, n: usize| -> Vec<[f32; 2]> {
+        let mid: Vec<[f32; 2]> = (0..n)
+            .map(|k| {
+                let x = x0 + 64.0 * k as f32;
+                [x, y0 + 400.0 * (x / 1500.0).sin()]
+            })
+            .collect();
+        let mut o: Vec<[f32; 2]> = mid.iter().map(|p| [p[0], p[1] - 64.0]).collect();
+        o.extend(mid.iter().rev().map(|p| [p[0], p[1] + 64.0]));
+        o
+    };
+    let sounds: Vec<gm_bsp::air::AirSound> = (0..20)
+        .map(|k| {
+            let l = line(0.0, 3000.0 * k as f32, 200);
+            gm_bsp::air::AirSound {
+                thing: "stream".into(),
+                at: Vec3::new(l[0][0], l[0][1], 0.0),
+                reach: None,
+                gain: Some(0.8),
+                pitch: None,
+                line: l,
+            }
+        })
+        .collect();
+    let point = |thing: &str, x: f32| gm_bsp::air::AirSound {
+        thing: thing.into(),
+        at: Vec3::new(x, 300.0, 0.0),
+        reach: None,
+        gain: None,
+        pitch: None,
+        line: Vec::new(),
+    };
+    for with_water in [false, true] {
+        let mut air = Air::new(false);
+        air.named("vale");
+        air.place(&[], &[], Vec::new());
+        let mut placed = vec![
+            point("falls", 2000.0),
+            point("falls", 6000.0),
+            point("wheel", 4000.0),
+        ];
+        if with_water {
+            placed.extend(sounds.iter().cloned());
+        }
+        air.place_sounds(&placed);
+        let frames = 20_000;
+        let t = Instant::now();
+        for f in 0..frames {
+            // A runner along the bank, 10 m off: 6 m/s at 250 frames a second.
+            let x = f as f32 * 0.77;
+            let pos = Vec3::new(x, 400.0 * (x / 1500.0).sin() - 384.0, 50.0);
+            air.frame(1.0 / 250.0, Listener { pos, yaw: 0.0 }, 32);
+        }
+        let us = t.elapsed().as_secs_f64() * 1e6 / f64::from(frames);
+        println!(
+            "water placed: {with_water}; {} stretches; {us:.2} us a frame",
+            air.lines.iter().map(|l| l.segs.len()).sum::<usize>()
+        );
+    }
 }

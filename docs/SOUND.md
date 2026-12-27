@@ -655,13 +655,18 @@ and a bell rings by the world's clock.
   all the lines of one thing are one source, heard from their loudest point (each stretch's own
   gain by its distance) and panned from there. A land writes one for each body of running water
   (one that flows, LOOK.md 15.9) into the map of nothing that stands for it (WORLD.md 2.5): the
-  `stream` thing (two `water` voices 3 % apart, reach 6 m: heard to 48 m) at the body's level,
+  `stream` thing (two `water` voices 3 % apart, reach 12 m: heard to 96 m) at the body's level,
   its gain by how fast it runs, `sqrt(speed / 2 m/s)` held to 0.4 to 1: the Spring's channel
   (about 2 m/s) in full, -30.1 LUFS at its bank, the reach by the mill (0.8 m/s) 4 dB under.
   Still water (the ponds, the lake) writes none and is silent. A frame looks only at the
   stretches in the nine square bins about the listener, each as wide as the thing's hearing,
   and only once it has moved a quarter of a metre; a test holds that this finds the point a
-  search of every stretch finds. Rejected: the nearest point by distance alone (a slow reach
+  search of every stretch finds. The reach is twice the composer's 6 m (AIR.md 6.1), measured
+  on the Spring's reach in the game's own dumps: with 6 m the water stood 3.0 dB over the
+  valley's bed in its 2 kHz octave 10 m from the bank (5.1 at 5 m, 6.3 at 3 m), with 12 m
+  4.2 (7.1 at 5 m), where W6 asked it heard within about 30 m; the bank's own level is the
+  composer's. Rejected: the
+  nearest point by distance alone (a slow reach
   nearer than a fast one would win though quieter); a source a body (two reaches side by side
   would take four voices for one stream); a patch of their own for a fall or a stream (the
   composer's rows are layers of today's `water` and `wind`).

@@ -1741,10 +1741,11 @@ pub static BELL_THING: Thing = Thing {
 /// Running water heard along its banks (AIR.md 6.1): two voices of water 3 % apart, -30.1
 /// LUFS at the bank of a stream that runs [`STREAM_FULL`] metres a second; placed along the
 /// outline of every running body of a land (a `gm_sound` with a `line`), heard from the
-/// loudest point of them all.
+/// loudest point of them all. Its reach is 12 m, heard to 96 m (2026-12-27, SOUND.md 3.3:
+/// the composer's 6 m left it level with the valley's bed 10 m from the bank).
 pub static STREAM: Thing = Thing {
     name: "stream",
-    reach_m: 6.0,
+    reach_m: 12.0,
     layers: &[(Cue::Water, 0.4314, 1.0), (Cue::Water, 0.4336, 1.031)],
     shots: None,
 };
