@@ -378,7 +378,10 @@ impl Derived {
             focus: 4.0 + 0.5 * int + f.focus as f32,
             rest_focus: 0.3 + 0.03 * spr,
             rest_health: 1.0 + 0.04 * con,
-            max_speed: (280.0 + 2.0 * agi) * f.mobility,
+            // TRIAL (the owner feels it on the LAN, 2026-12-27; not for main as it is): slower
+            // and wider apart, (258 + 4·agi) × 0.7. AGI 5 = 195, 11 = 212, 25 = 251 units a
+            // second (21.9, 23.8 and 28.2 km/h at 32 units a metre); it was (280 + 2·agi).
+            max_speed: (181.0 + 2.8 * agi) * f.mobility,
             physical_mult: 0.60 + 0.04 * str_,
             elemental_mult: 0.60 + 0.04 * int,
             armour: (0.015 * con + f.armour).min(MAX_ARMOUR),

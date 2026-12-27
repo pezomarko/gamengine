@@ -34,7 +34,9 @@ const LEG_SECS: u32 = 36;
 /// How hard a stroller pushes forward: a fifth of its speed, some 60 units a second, which
 /// the stride draws as a walk (MODELS.md 9.1: the walk's clip is pure at 31, the jog's at
 /// 172). It was 0.6 until 2026-12-24, and a town of joggers.
-pub const PACE: f32 = 0.2;
+// TRIAL with the slower run speed (2026-12-27): 0.3 of some 210 is the same 60 units a second;
+// at 0.2 the push falls under what friction takes below its stop speed and a stroller stands.
+pub const PACE: f32 = 0.3;
 /// The most a stroller's way rises: a kerb or the altar's step, not a bench or a table.
 const RISE: f32 = 12.0;
 /// In half a second a stroller goes 30 units; one that went less than this has somebody
