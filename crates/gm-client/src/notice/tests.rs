@@ -19,6 +19,7 @@ pub(crate) fn open(time: f32) -> Frame<'static> {
         typing: false,
         idle: false,
         here: "town",
+        tally: None,
     }
 }
 
@@ -49,7 +50,7 @@ pub(crate) fn lanes_and_chat(
     ui.touch = touch;
     let at = HudLayout::of(size, ui.scale, touch);
     if let Some(chat) = chat {
-        chat.frame_in(&mut ui, &mut Vec::new(), at.chat, at.chat_top);
+        chat.frame_in(&mut ui, &mut Vec::new(), &[], at.chat, at.chat_top);
     }
     let card = notices.frame(&mut ui, &at, frame);
     ui.end();
@@ -73,6 +74,35 @@ fn all(_: Lane) -> bool {
 }
 
 #[test]
+fn what_is_about_the_place_goes_with_it() {
+    let mut n = Notices::default();
+    n.arrive("arena", "arena");
+    n.unlock("rite", Banner::line("The Rite", ""));
+    n.toast_here("death", Tone::Bad, "Borna killed you. You get up in 3 s.");
+    n.toast("bought", Tone::Good, "Bought.");
+    n.toast_here("order", Tone::Bad, "Borna got away.");
+    n.toast("loot", Tone::Good, "+1 bandage");
+    n.toast_here("room_returns", Tone::Plain, "It fills again.");
+    n.toast("way", Tone::Plain, "Follow the gold marker.");
+    n.answer_press("Not yet.");
+    n.tick(0.0, all);
+    assert!(ids(&n, Lane::Toast).iter().any(|(id, _)| id == "death"));
+    assert!(n.waiting(Lane::Toast) > 0 && n.answered().is_some());
+    n.in_another_zone();
+    n.arrive("town", "town");
+    let left = |n: &Notices, lane: Lane| -> Vec<String> {
+        let q = &n.lanes[lane as usize];
+        let all = q.shown.iter().chain(&q.waiting);
+        all.map(|e| e.notice.id.clone()).collect()
+    };
+    assert_eq!(left(&n, Lane::Toast), ["bought", "loot", "way"]);
+    assert_eq!(left(&n, Lane::Banner), ["rite", "place.town"]);
+    assert_eq!(n.answered(), None);
+    let said = n.take_said().join(" ");
+    assert!(said.contains("Borna killed you."), "the log keeps it");
+}
+
+#[test]
 fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
     let mut n = Notices::default();
     for (id, priority) in [
@@ -86,6 +116,7 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
             priority,
             id: id.to_string(),
             ttl: BANNER_SECS,
+            local: false,
             payload: Payload::Banner(Banner::line(id, "")),
         });
     }
@@ -100,6 +131,7 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
         priority: 255,
         id: "urgent".to_string(),
         ttl: BANNER_SECS,
+        local: false,
         payload: Payload::Banner(Banner::line("urgent", "")),
     });
     n.tick(1.0, all);
@@ -111,6 +143,7 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
         priority: NORMAL,
         id: "e".to_string(),
         ttl: BANNER_SECS,
+        local: false,
         payload: Payload::Banner(Banner::line("e", "")),
     });
     assert_eq!(n.waiting(Lane::Banner), BANNERS_WAITING);
@@ -319,11 +352,12 @@ fn nothing_is_said_before_the_body_is_in_the_world() {
     };
     lanes_on(&mut canvas, &mut n, &later, false);
     let (state, _) = lanes_on(&mut canvas, &mut n, &open(60.1), false);
+    // (In a frame this low the news, first of the toasts' lane, has the third toast's room.)
     for id in [
         "notice.banner",
         "notice.teach",
         "notice.prompt",
-        "notice.toast.2",
+        "notice.toast.1",
     ] {
         assert!(state.find_id(id).is_some(), "{id} is not drawn");
     }
@@ -438,16 +472,95 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
             .iter()
             .filter(|(id, _)| id.starts_with("notice.toast"))
             .count();
+        // The news is the first of their lane (CLIENT.md 4.7): where the lane is low and a
+        // toast is two rows, the third has no room under it for the news's seconds.
+        let low = size.0 < 760.0 * s || size.1 < 440.0 * s;
         if touch {
             assert_eq!(toasts, 0, "{size:?}");
+        } else if whole && low {
+            assert!((2..=3).contains(&toasts), "{size:?}: {toasts}");
         } else if whole {
             assert_eq!(toasts, 3, "{size:?}");
+        }
+        // And the news is there, at the lane's top and against its right edge, under
+        // fingers in the upper middle.
+        let news = state.find_id("notice.banner").expect("the news").rect;
+        match HudLayout::of(size, s, touch).toasts {
+            Some(room) => {
+                assert_eq!(news.y, room.y.round(), "{size:?}");
+                assert_eq!(news.x + news.w, room.x + room.w, "{size:?}");
+            }
+            None => assert!(news.x + news.w * 0.5 < size.0 * 0.75, "{size:?}: {news:?}"),
         }
         assert_eq!(
             state.find_id("notice.corner").is_some(),
             !touch && size.0 >= 760.0 * s && size.1 >= 440.0 * s
         );
     }
+}
+
+/// CLIENT.md 4.7: the count of what the own hand dealt and healed stands on the foot of the
+/// toasts' lane, against its right edge, in the table's words, clear of the HUD's plates and
+/// of every other lane at every size; a phone, which has no such lane, has none; and nobody
+/// who did not ask for it.
+#[test]
+fn the_count_stands_on_the_foot_of_the_toasts_lane() {
+    let sums = [
+        Sum {
+            dealt: 1240,
+            healed: 310,
+        },
+        Sum {
+            dealt: 58_700,
+            healed: 11_200,
+        },
+    ];
+    for (size, touch) in SIZES
+        .map(|s| (s, false))
+        .into_iter()
+        .chain([((1560.0, 720.0), true)])
+    {
+        let mut n = Notices::default();
+        sample(&mut n);
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let frame = Frame {
+            tally: Some(sums),
+            ..open(0.0)
+        };
+        let (state, _) = lanes_on(&mut canvas, &mut n, &frame, touch);
+        tidy_in(&canvas, &state, PANEL_HIGH, true);
+        let s = scale_for(size, PANEL_HIGH, 0);
+        let count = state.find_id("notice.meter");
+        let Some(room) = HudLayout::of(size, s, touch).toasts else {
+            assert!(count.is_none(), "{size:?}: fingers have no lane for it");
+            continue;
+        };
+        if size.0 < 640.0 * s || size.1 < 360.0 * s {
+            continue;
+        }
+        let count = count.unwrap_or_else(|| panic!("{size:?}: no count"));
+        assert_eq!(
+            count.text, "Fight 1240 dealt 310 healed Town 58700 dealt 11200 healed",
+            "{size:?}"
+        );
+        let r = count.rect;
+        assert_eq!(r.x + r.w, room.x + room.w, "{size:?}");
+        assert_eq!(r.y + r.h, (room.y + room.h).round(), "{size:?}");
+        for seen in &state.seen {
+            let other = seen.id.as_ref().map(|id| id.as_str().to_string());
+            if let Some(other) = other.filter(|id| id != "notice.meter" && id != "game.zone") {
+                assert!(apart(&r, &seen.rect), "{size:?}: the count is over {other}");
+            }
+        }
+        for (name, plate) in hud_plates(size, s) {
+            assert!(apart(&r, &plate), "{size:?}: the count is over {name}");
+        }
+    }
+    let mut n = Notices::default();
+    sample(&mut n);
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), false);
+    assert!(state.find_id("notice.meter").is_none());
 }
 
 /// PLAY-C C-31: a visitor stood in a dark room without a word of what it was.

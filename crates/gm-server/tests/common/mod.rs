@@ -199,6 +199,7 @@ pub fn zone_of(
                 }
             });
             let mut cfg = ZoneConfig {
+                friendly: false,
                 rate: TickRate::COMBAT,
                 open: true,
                 seed,

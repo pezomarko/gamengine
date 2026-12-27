@@ -1,13 +1,16 @@
 //! Where a body stands on land (docs/WORLD.md 5): a body that fell gets up at the rest place
 //! nearest to where it fell, out of a fight's reach when another is as near; a character that
-//! left the game on the land arrives where it stood when a body can stand there, else at the
-//! rest place nearest to that. On a map nothing here is asked: its bodies get up at a free
-//! spawn of their team (gm-core's respawn) and arrive where the map says, as before.
+//! left the game on the land arrives where it stood when a body can stand there, beside it when
+//! only a body is in the way, else at the rest place nearest to that; one that left while down
+//! was saved where it would have got up. On a map nothing here is asked: its bodies get up at a
+//! free spawn of their team (gm-core's respawn) and arrive where the map says, as before.
+
+use std::collections::HashMap;
 
 use glam::{Vec2, Vec3};
 use gm_core::collide::Aabb;
 use gm_core::movement::PlayerState;
-use gm_core::sim::Zone;
+use gm_core::sim::{Player, Spawn, Zone};
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::vocab::EntityId;
 use tracing::info;
@@ -56,19 +59,33 @@ pub fn rest_place_for<'a>(
         .or(Some(nearest))
 }
 
-/// Whether a body can stand at `origin`: the hull is in open space there, ground is under it
-/// within 96 units, and no living body is in the way.
-pub fn stands_free(zone: &Zone, world: &dyn CollisionWorld, origin: Vec3) -> bool {
+/// Whether a body could stand at `origin` if nobody were there: the hull is in open space and
+/// ground is under it within 96 units.
+pub fn open_ground(world: &dyn CollisionWorld, origin: Vec3) -> bool {
     let hull = Hull::Player;
     if !origin.is_finite() || world.point_contents(hull, origin) != Contents::Empty {
         return false;
     }
     let down = world.trace(hull, origin, origin - Vec3::Z * GROUND_BELOW);
-    if down.start_solid || down.fraction >= 1.0 {
+    !down.start_solid && down.fraction < 1.0
+}
+
+/// Whether a body can stand at `origin`: [`open_ground`], and no living body is in the way.
+pub fn stands_free(zone: &Zone, world: &dyn CollisionWorld, origin: Vec3) -> bool {
+    if !open_ground(world, origin) {
         return false;
     }
-    let bb = Aabb::around(origin, hull);
+    let bb = Aabb::around(origin, Hull::Player);
     !zone.players().any(|p| p.alive && p.aabb().overlaps(&bb))
+}
+
+/// Where a character is saved, and facing which way: where it stands; on land, while it is
+/// down, the rest spot it gets up at (`fell_rest`, written when it fell; review RV2, F5).
+pub fn saved_place(p: &Player, fell_rest: &HashMap<EntityId, (Vec3, f32)>) -> (Vec3, f32) {
+    match fell_rest.get(&p.id) {
+        Some(&spot) if !p.alive => spot,
+        _ => (p.mover.mv.origin, p.mover.yaw),
+    }
 }
 
 /// Where in a rest place a body stands, and which way it faces: the first of its spawns it
@@ -112,14 +129,44 @@ impl Run {
         Some((origin, yaw, place.key.clone()))
     }
 
-    /// `ZoneEvent::Killed`, on land: where the body fell, for where it gets up.
+    /// `ZoneEvent::Killed`, on land: where the body fell, for where it gets up, and the rest
+    /// spot nearest to that as it is now, where the character is saved while it is down.
     pub(super) fn note_fall(&mut self, victim: EntityId) {
         if self.world.land().is_none() {
             return;
         }
-        if let Some(p) = self.zone.player(victim) {
-            self.fell_at.insert(victim, p.mover.mv.origin);
+        let Some(fell) = self.zone.player(victim).map(|p| p.mover.mv.origin) else {
+            return;
+        };
+        self.fell_at.insert(victim, fell);
+        if let Some((at, yaw, _)) = self.rest_spot(fell) {
+            self.fell_rest.insert(victim, (at, yaw));
         }
+    }
+
+    /// On land, where a character that left at `saved` (where it stood, facing) arrives, and
+    /// how (a key for the log): there, when a body can stand there; beside it, spread as
+    /// arrivals are ([`crate::world::free_spot`] round it), when it is open ground and only a
+    /// body is in the way (2026-12-26, review RV2, F6); else at the rest place nearest to it.
+    /// `None` when none of these is to be had.
+    pub(super) fn land_return(&self, saved: (Vec3, f32)) -> Option<((Vec3, f32), &'static str)> {
+        let (origin, yaw) = saved;
+        let walled = super::fixtures::walled(&self.world, &self.fixed);
+        if stands_free(&self.zone, &walled, origin) {
+            return Some((saved, "left"));
+        }
+        if open_ground(&walled, origin) {
+            let spot = [Spawn {
+                origin,
+                yaw,
+                team: 0,
+            }];
+            if let Some(at) = crate::world::free_spot(&self.zone, &walled, &spot, 0) {
+                return Some((at, "beside"));
+            }
+        }
+        self.rest_spot(origin)
+            .map(|(at, yaw, _)| ((at, yaw), "rest"))
     }
 
     /// `ZoneEvent::Respawned` of a body a client drives, on land: it stands at the rest place
@@ -136,6 +183,7 @@ impl Run {
         if self.world.land().is_none() {
             return;
         }
+        self.fell_rest.remove(&id);
         let Some(fell) = self.fell_at.remove(&id) else {
             return;
         };
@@ -446,6 +494,49 @@ mod tests {
         assert_eq!(
             p.mover.mv.origin, stood,
             "a game master's respec moved the body to a rest place"
+        );
+    }
+
+    /// A character that leaves while down is saved at the rest spot it would get up at, not
+    /// where it fell (review RV2, F5); once up, where it stands.
+    #[tokio::test]
+    async fn on_land_a_body_that_is_down_is_saved_at_its_rest_place() {
+        let mut run = a_run(rested_land("saved"));
+        let id = a_body(&mut run, Vec3::new(5000.0, 5000.0, 40.0));
+        kill(&mut run, id);
+        let p = run.zone.player(id).unwrap();
+        let saved = saved_place(p, &run.fell_rest);
+        println!("fell at 5000,5000: saved at {saved:?}");
+        assert_eq!(saved, (Vec3::new(6000.0, 6000.0, 40.0), 180.0));
+        let (_, at, yaw) = rise(&mut run, id);
+        let p = run.zone.player(id).unwrap();
+        assert!(run.fell_rest.is_empty());
+        assert_eq!(saved_place(p, &run.fell_rest), (at, yaw));
+    }
+
+    /// A return to land whose spot a body stands on stands beside it, spread as arrivals are
+    /// (the architect's, 2026-12-26; review RV2, F6); where it stood when it is free; at the
+    /// rest place nearest to it when that is no place to stand.
+    #[tokio::test]
+    async fn on_land_a_return_whose_spot_is_taken_stands_beside_it() {
+        let mut run = a_run(rested_land("beside"));
+        let spot = Vec3::new(4500.0, 4500.0, 40.0);
+        let (at, how) = run.land_return((spot, 33.0)).unwrap();
+        assert_eq!((at, how), ((spot, 33.0), "left"));
+        let other = a_body(&mut run, spot);
+        let ((at, yaw), how) = run.land_return((spot, 33.0)).unwrap();
+        println!("{spot} taken: {how} at {at} facing {yaw}");
+        assert_eq!((how, yaw), ("beside", 33.0));
+        let away = (at - spot).truncate().length();
+        assert!(away > 0.0 && away <= 160.0, "beside it: {away} units off");
+        let bb = Aabb::around(at, Hull::Player);
+        assert!(!run.zone.player(other).unwrap().aabb().overlaps(&bb));
+        // Under the ground: no place to stand, the rest place nearest to it (`r2`).
+        let under = Vec3::new(4500.0, 4500.0, -500.0);
+        let (at, how) = run.land_return((under, 33.0)).unwrap();
+        assert_eq!(
+            (at, how),
+            ((Vec3::new(6000.0, 6000.0, 40.0), 180.0), "rest")
         );
     }
 

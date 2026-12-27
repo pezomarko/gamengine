@@ -92,7 +92,6 @@ pub(super) fn from_hand(
     (ability, step): (u8, u8),
     p: &gm_core::vocab::Projectile,
     (world, eye, dir): (&dyn CollisionWorld, Vec3, Vec3),
-    team: u8,
 ) -> crate::fx::FromHand {
     use gm_core::vocab::{Origin, Verb};
     let ability = &c.sheet.kit.abilities[ability as usize];
@@ -109,7 +108,7 @@ pub(super) fn from_hand(
         _ => [0.0; 3],
     };
     let range = p.speed * p.lifetime as f32 * c.rate.dt();
-    let bodies = rpg_bodies_of(c, team);
+    let bodies = rpg_bodies_of(c);
     let capsules = bodies.iter().map(crate::rpg::Body::capsule);
     let reach = sight_reach(world, eye, dir, range, capsules);
     crate::fx::FromHand {

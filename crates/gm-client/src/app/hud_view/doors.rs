@@ -61,6 +61,7 @@ impl Step {
             at: p.origin + over,
             name: gm_words::capital(said::the(&p.key)),
             dist: (p.origin - me).length(),
+            here: all.in_reach(self.at(), facts::feet_of(me)),
         }
     }
 
@@ -83,6 +84,7 @@ pub(super) fn gone(
     encounter: &str,
     second: u32,
     came: Option<u32>,
+    won: &Won,
 ) -> Option<Gone> {
     let its =
         |i: &usize| all.is(*i) == Some(FixtureIs::Chest) && all.placed()[*i].encounter == encounter;
@@ -91,26 +93,51 @@ pub(super) fn gone(
     if now.state == chest::GUARDED {
         return None;
     }
-    let since = |tick: u32| gm_core::sim::tick_delta(tick, now.since);
+    let fell = won.at(chest).unwrap_or(now.since);
+    let since = |tick: u32| gm_core::sim::tick_delta(tick, fell);
     if came.is_some_and(|came| since(came) >= 0) {
         return Some(Gone::BeforeHeCame);
     }
     (since(tick) > 5 * second as i32).then_some(Gone::WithoutHim)
 }
 
+#[derive(Default)]
+pub(crate) struct Won(Vec<(usize, u32)>);
+
+impl Won {
+    fn step(&mut self, all: &Fixtures) {
+        let down =
+            |i: usize| all.is(i) == Some(FixtureIs::Chest) && all.state(i) != Some(chest::GUARDED);
+        self.0.retain(|(i, _)| down(*i));
+        for i in (0..all.len()).filter(|i| down(*i)) {
+            if self.at(i).is_none() {
+                self.0.push((i, all.now()[i].since));
+            }
+        }
+    }
+
+    fn at(&self, chest: usize) -> Option<u32> {
+        let (_, at) = self.0.iter().find(|(i, _)| *i == chest)?;
+        Some(*at)
+    }
+}
+
+pub(crate) fn out_of_here(marks: &HudMarks) -> Option<(&gm_bsp::Goal, &str)> {
+    let mut goals = marks.goals.iter();
+    goals.find_map(|g| Some((g, g.key.strip_prefix("to:")?)))
+}
+
 /// Where the tracker sends one whose stage this raid cannot give: the way out of the place
 /// (the map's first goal to another zone), by that zone's name.
 pub(super) fn way_out(marks: &HudMarks, me: Vec3) -> Option<GoalFacts> {
-    let (goal, zone) = marks
-        .goals
-        .iter()
-        .find_map(|g| Some((g, g.key.strip_prefix("to:")?)))?;
+    let (goal, zone) = out_of_here(marks)?;
     Some(GoalFacts {
         at: goal.origin,
         name: gm_words::find("place", zone, "name")
             .unwrap_or(zone)
             .to_string(),
         dist: (goal.origin - me).length(),
+        here: marks.is_here(&goal.key, goal.origin, me),
     })
 }
 
@@ -178,12 +205,17 @@ impl Online {
         stage: &gm_core::build::StageDef,
     ) -> Option<Gone> {
         let c = self.client.as_ref()?;
+        let passed = |j: &gm_net::control::Journey| j.has(&stage.trial);
+        if self.hud.journey.as_ref().is_some_and(passed) {
+            return None;
+        }
         let fight = pack.trials.iter().find(|t| t.key == stage.trial)?;
         if fight.map != self.zone_name || self.hud.part_of(&fight.key).is_some() {
             return None;
         }
         let (all, tick) = (c.fixtures(), c.zone_tick());
-        gone(all, tick, &fight.encounter, c.rate.hz(), self.hud.came)
+        let hud = &self.hud;
+        gone(all, tick, &fight.encounter, c.rate.hz(), hud.came, &hud.won)
     }
 
     /// Before the HUD's facts are read: which keys the raid holds, and since which of the
@@ -198,6 +230,7 @@ impl Online {
         let held = (0..all.len()).filter(|&i| crate::fixtures::to_unlock(all, i, tick));
         let held: Vec<usize> = held.collect();
         o.hud.keys.step(&held, Instant::now());
+        o.hud.won.step(all);
     }
 }
 
@@ -274,26 +307,130 @@ mod tests {
         assert_eq!(step(&all, Some(2)), Some(Step::Locked(1, 0)));
     }
 
+    fn built(map: &str) -> Bsp {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
+        Bsp::load(std::path::Path::new(&format!("{dir}/{map}.bsp"))).expect("the map is built")
+    }
+
+    fn round(at: Vec3) -> impl Iterator<Item = Vec3> {
+        let step = |i: i32| (i as f32 * 0.196_35).sin_cos();
+        (0..32).flat_map(move |i| {
+            let (y, x) = step(i);
+            (0..60).map(move |far| at + Vec3::new(x, y, 0.0) * (far * 4) as f32)
+        })
+    }
+
+    #[test]
+    fn a_door_is_here_where_e_opens_it() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let pack = gm_content::load_dir(std::path::Path::new(dir), crate::describe::RATE);
+        let pack = pack.expect("the content");
+        let placed = gm_bsp::fixtures::placed(&built("dungeon").fixtures(), &pack.fixtures);
+        let all = Fixtures::new(placed, &pack.fixtures);
+        assert_eq!(all.len(), 8);
+        let up = Vec3::Z * -Hull::Player.mins().z;
+        for i in 0..all.len() {
+            let p = &all.placed()[i];
+            let step = match all.is(i) {
+                Some(FixtureIs::Door) => Step::Door(i),
+                _ => Step::Chest(i),
+            };
+            let (mut near, mut waits) = (0, 0);
+            for feet in round(p.origin) {
+                let goal = step.goal(&all, feet + up);
+                let opens = crate::app::doors::at_hand(&all, feet) == Some(i);
+                assert_eq!(goal.here, opens, "{} from {}", p.key, feet - p.origin);
+                assert_eq!(goal.far().is_none(), opens, "{}", p.key);
+                near += opens as u32;
+                waits += (!opens && goal.dist <= facts::HERE_UNITS) as u32;
+            }
+            assert!(near > 0 && waits > 0, "{}: {near} {waits}", p.key);
+        }
+    }
+
+    #[test]
+    fn what_e_is_pressed_at_is_here_where_e_answers() {
+        let up = Vec3::Z * -Hull::Player.mins().z;
+        for (map, keys) in [
+            ("town", &["rite", "to:dungeon", "to:arena"][..]),
+            ("dungeon", &["rite", "shrine", "to:town"]),
+        ] {
+            let bsp = built(map);
+            let marks = HudMarks::of(&bsp);
+            for key in keys {
+                let goal = marks.goals.iter().find(|g| g.key == *key).expect(key);
+                let answers = |feet: Vec3| match key.strip_prefix("to:") {
+                    Some(zone) => bsp.door_at(feet).is_some_and(|door| door.to == zone),
+                    None => {
+                        let class = if *key == "rite" {
+                            "gm_altar"
+                        } else {
+                            "gm_shrine"
+                        };
+                        let by = |p: Vec3| gm_net::control::stall_in_reach(p.into(), feet.into());
+                        bsp.points(class).into_iter().any(by)
+                    }
+                };
+                let floor = goal.origin - up;
+                assert!(marks.is_here(key, goal.origin, goal.origin), "{map} {key}");
+                for feet in round(floor) {
+                    let here = marks.is_here(key, goal.origin, feet + up);
+                    assert_eq!(here, answers(feet), "{map} {key} from {}", feet - floor);
+                }
+            }
+        }
+        let marks = HudMarks::default();
+        let at = |x: f32| marks.is_here("gate", Vec3::ZERO, Vec3::X * x);
+        assert!(at(96.0) && !at(97.0), "a place is here within three metres");
+    }
+
     #[test]
     fn a_room_won_is_told_to_who_has_it_before_him_still() {
         let mut all = two_rooms();
         // (He came at the zone's tick 500.)
-        let won = |all: &Fixtures, tick| gone(all, tick, "", 64, Some(500));
+        let mut seen = Won::default();
+        let mut won = |all: &Fixtures, tick| {
+            seen.step(all);
+            gone(all, tick, "", 64, Some(500), &seen)
+        };
         assert_eq!(won(&all, 1000), None);
         all.set(0, chest::READY, Motion::NONE, 1000);
         assert_eq!(won(&all, 1100), None, "the pass is on its way");
         assert_eq!(won(&all, 1400), Some(Gone::WithoutHim));
         // Opened, it is as much down as ready.
         all.set(0, chest::OPEN, Motion::NONE, 1500);
+        assert_eq!(won(&all, 1501), Some(Gone::WithoutHim));
         assert_eq!(won(&all, 2000), Some(Gone::WithoutHim));
-        assert_eq!(gone(&all, 1400, "nobody", 64, Some(500)), None);
+        let none = Won::default();
+        assert_eq!(gone(&all, 1400, "nobody", 64, Some(500), &none), None);
         // A guest who came after it fell is told so, and at once; one whose coming is not
         // known yet is told nothing false.
         assert_eq!(
-            gone(&all, 1510, "", 64, Some(1505)),
+            gone(&all, 1510, "", 64, Some(1505), &none),
             Some(Gone::BeforeHeCame)
         );
-        assert_eq!(gone(&all, 1510, "", 64, None), None);
+        assert_eq!(gone(&all, 1510, "", 64, None, &none), None);
+    }
+
+    #[test]
+    fn a_chest_opened_after_a_guest_came_does_not_win_its_room_again() {
+        let mut all = two_rooms();
+        let mut seen = Won::default();
+        let mut won = |all: &Fixtures, tick| {
+            seen.step(all);
+            gone(all, tick, "", 64, Some(1200), &seen)
+        };
+        all.set(0, chest::READY, Motion::NONE, 1000);
+        assert_eq!(won(&all, 1210), Some(Gone::BeforeHeCame));
+        all.set(0, chest::OPEN, Motion::NONE, 1500);
+        for tick in [1501, 1600, 2000] {
+            assert_eq!(won(&all, tick), Some(Gone::BeforeHeCame), "{tick}");
+        }
+        all.set(0, chest::GUARDED, Motion::NONE, 3000);
+        assert_eq!(won(&all, 3001), None);
+        all.set(0, chest::READY, Motion::NONE, 4000);
+        assert_eq!(won(&all, 4100), None);
+        assert_eq!(won(&all, 4400), Some(Gone::WithoutHim));
     }
 
     #[test]

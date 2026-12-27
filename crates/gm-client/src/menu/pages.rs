@@ -467,8 +467,9 @@ fn settings_body<C: Canvas>(
         settings.sensitivity = sensitivity_of(speed + step);
         changed = true;
     }
-    // The Classic style has a box of its own; under fingers, where the page is as high as it
-    // may be, two that stand under each other elsewhere share a row for it.
+    // The Classic style has a box of its own; the page is as high as it may be (under a
+    // mouse since the keyboard alone has a box too, MODES.md 13.1), so two that stand under
+    // each other elsewhere share a row for it.
     let classic = offers.style == keys::Style::Rpg;
     let half = |r: Rect, k: f32| {
         Rect::new(
@@ -479,7 +480,7 @@ fn settings_body<C: Canvas>(
         )
     };
     let row = col.take(h);
-    let (invert, jolt) = if classic && ui.touch {
+    let (invert, jolt) = if classic {
         (half(row, 0.0), half(row, 1.0))
     } else {
         (row, col.take(h))
@@ -508,6 +509,25 @@ fn settings_body<C: Canvas>(
             col.take(h),
             w(W::UiSettingsKeepStriking),
             &mut settings.keep_striking,
+        );
+    }
+    // The keyboard alone (MODES.md 13.1), for who has no mouse: off unless turned on here.
+    // A finger has no keyboard to be alone.
+    // The count of what the own hand dealt and healed (CLIENT.md 4.7) stands beside it: the
+    // HUD has its plate where a mouse plays, and the page no row to spare.
+    if !ui.touch {
+        let halves = ui::Row::new(col.take(h), 8.0 * s).split(2);
+        changed |= ui.checkbox(
+            id!("settings.keyboard_only"),
+            halves[0],
+            w(W::UiSettingsKeyboardOnly),
+            &mut settings.keyboard_only,
+        );
+        changed |= ui.checkbox(
+            id!("settings.meter"),
+            halves[1],
+            w(W::UiSettingsMeter),
+            &mut settings.meter,
         );
     }
     rule(ui, col.take(5.0 * s));
@@ -553,14 +573,44 @@ fn settings_body<C: Canvas>(
         settings.world_detail = detail as u8;
         changed = true;
     }
-    if offers.fullscreen {
+    // The window's box and the homing upgrade's switch (MODES.md 17) share the last row: the
+    // page has none to spare. A finger has no lock and no sight to let a bolt go by: no
+    // switch there.
+    // So does "no friendly fire" (MATRIX.md 26): three in the row where a window has its
+    // box, two in a browser.
+    let homing = !ui.touch;
+    if offers.fullscreen || homing {
         rule(ui, col.take(5.0 * s));
-        changed |= ui.checkbox(
-            id!("settings.fullscreen"),
-            col.take(h),
-            w(W::UiSettingsFullscreen),
-            &mut settings.fullscreen,
-        );
+        let row = col.take(h);
+        let parts = if offers.fullscreen && homing { 3 } else { 2 };
+        let cells = ui::Row::new(row, 8.0 * s).split(parts);
+        let (window, switch, spare) = match (offers.fullscreen, homing) {
+            (true, true) => (cells[0], cells[1], cells[2]),
+            (false, true) => (row, cells[0], cells[1]),
+            _ => (row, row, row),
+        };
+        if offers.fullscreen {
+            changed |= ui.checkbox(
+                id!("settings.fullscreen"),
+                window,
+                w(W::UiSettingsFullscreen),
+                &mut settings.fullscreen,
+            );
+        }
+        if homing {
+            changed |= ui.checkbox(
+                id!("settings.homing"),
+                switch,
+                w(W::UiSettingsHoming),
+                &mut settings.homing,
+            );
+            changed |= ui.checkbox(
+                id!("settings.spare"),
+                spare,
+                w(W::UiSettingsSpare),
+                &mut settings.spare,
+            );
+        }
     }
     changed
 }
@@ -600,6 +650,7 @@ mod tests {
                         style: keys::Style::Action,
                         platform: keys::Platform::Native,
                         dash: false,
+                        restyle: None,
                     };
                     menu.settings(&mut ui, offers, &mut settings);
                     ui.end();

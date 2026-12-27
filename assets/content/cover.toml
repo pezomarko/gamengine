@@ -6,15 +6,19 @@
 # row says: `feet` things a square metre to `feet_m` from the eye, falling linearly to
 # `at_30` at `mid_m` and on to none at `gone_m`. Nothing grows on ground steeper than
 # `steep_deg`, in water, or where a body could not stand (a solid, a trunk, a rock, a
-# piece). A kind no row names grows nothing.
+# piece). A kind no row names grows nothing, and keeps its neighbours' cover off by 1.5 m.
 #
 # The values are the designer's (G5, 2026-12-26: "Ground cover grown round the eye: what
-# grows where", kept outside the repository). The models' scales are the land's strewn
-# rules' of that day. `on` stays false while the land still strews the same models
-# (the generator's commit takes them out of its rules); a client run with `--grown-cover`
-# grows them anyway and leaves the land's own instances of these models undrawn.
+# grows where", kept outside the repository), tuned by pictures (G9, the same night).
+# `on` was false while the land still strewed the same models; since 2026-12-26 (G9) no
+# land's rule strews them (the valley's cover_meadows, cover_woods and cover_verges went),
+# and it is true.
+#
+# `feet` and `at_30` are equal or near: a thing appears the frame the density at its
+# distance passes its share, so the cover changes only where the density falls, past 30 m.
+# A density over one a cell (1.0 at a cell of 1 m) is cut to one.
 
-on = false
+on = true
 cell_m = 1.0
 steep_deg = 35.0
 feet_m = 8.0
@@ -30,7 +34,7 @@ scale = [0.8, 1.2]
 
 [[model]]
 key = "flowers"
-scale = [0.8, 1.2]
+scale = [0.6, 1.0]
 
 [[model]]
 key = "pebbles"
@@ -38,101 +42,145 @@ scale = [0.8, 1.2]
 
 [[model]]
 key = "mushrooms"
-scale = [0.8, 1.3]
+scale = [0.6, 1.0]
 
-# --------------------------------------------------------------------- the valley's kinds
+# --------------------------------------------------------------------- the open grass
 
-# meadow, the Green, the terraces' banks
+# meadow, the Green, the terraces' banks; the City's Green and Castle Hill; Lake Country's,
+# Salt Marsh's and River Mouth's open land
 [[ground]]
 kind = "bo_grass"
-grows = [["grass_tuft", 0.6], ["flowers", 0.2], ["grass_tall", 0.2]]
-feet = 0.40
-at_30 = 0.15
+grows = [["grass_tuft", 0.75], ["flowers", 0.15], ["grass_tall", 0.1]]
+feet = 0.45
+at_30 = 0.45
 gone_m = 60.0
 
-# above 370 to 430 m, the outer court
+# the valley above 370 to 430 m and the monastery's outer court; High Moor outside the
+# drawn moor: rougher, drier
 [[ground]]
 kind = "bo_rough"
-grows = [["grass_tuft", 0.4], ["grass_tall", 0.5], ["flowers", 0.1]]
+grows = [["grass_tuft", 0.45], ["grass_tall", 0.45], ["flowers", 0.1]]
 feet = 0.35
-at_30 = 0.12
+at_30 = 0.35
 gone_m = 60.0
 
-# the orchard's ground
+# the orchard's ground, the cottages' gardens
 [[ground]]
 kind = "bo_garden"
-grows = [["grass_tuft", 0.5], ["flowers", 0.35], ["grass_tall", 0.15]]
+grows = [["grass_tuft", 0.55], ["flowers", 0.35], ["grass_tall", 0.1]]
 feet = 0.35
-at_30 = 0.12
+at_30 = 0.35
 gone_m = 60.0
 
-# the ways' shoulders
+# Quarry Hills' grey-green hills
+[[ground]]
+kind = "bo_hills"
+grows = [["grass_tuft", 0.65], ["grass_tall", 0.2], ["flowers", 0.15]]
+feet = 0.3
+at_30 = 0.3
+gone_m = 60.0
+
+# Sea Cliffs' downs: short turf, no tall grass
+[[ground]]
+kind = "bo_downs"
+grows = [["grass_tuft", 0.75], ["flowers", 0.25]]
+feet = 0.3
+at_30 = 0.3
+gone_m = 60.0
+
+# the ways' shoulders (the half away from the way: nothing grows within 1.5 m of it)
 [[ground]]
 kind = "bo_verge"
-grows = [["grass_tuft", 0.5], ["pebbles", 0.4], ["flowers", 0.1]]
-feet = 0.30
-at_30 = 0.10
+grows = [["grass_tuft", 0.6], ["pebbles", 0.3], ["flowers", 0.1]]
+feet = 0.3
+at_30 = 0.3
 gone_m = 50.0
 
-# the camps' clearings
+# the camps' clearings, the Charcoal Clearing
 [[ground]]
 kind = "bo_clearing"
 grows = [["grass_tuft", 0.6], ["pebbles", 0.4]]
-feet = 0.12
-at_30 = 0.05
+feet = 0.1
+at_30 = 0.1
 gone_m = 40.0
 
-# the woods' floors
+# --------------------------------------------------------------------- the woods
+
+# the woods' floors (the valley's, Old Forest, Lake Country's, River Mouth's, Sea Cliffs'):
+# mushrooms and sparse tufts under the trees, not a meadow's
 [[ground]]
 kind = "bo_forest"
-grows = [["grass_tuft", 0.5], ["mushrooms", 0.3], ["pebbles", 0.2]]
+grows = [["grass_tuft", 0.55], ["mushrooms", 0.2], ["pebbles", 0.25]]
 feet = 0.15
-at_30 = 0.06
+at_30 = 0.15
 gone_m = 40.0
 
-# the Yard, the mill's and the farms' yards: a sprinkle
+# Quarry Hills' pine woods: as bo_forest without mushrooms
 [[ground]]
-kind = "bo_yard"
-grows = [["pebbles", 0.7], ["grass_tuft", 0.3]]
-feet = 0.02
-at_30 = 0.02
+kind = "bo_pinefloor"
+grows = [["grass_tuft", 0.6], ["pebbles", 0.4]]
+feet = 0.12
+at_30 = 0.12
 gone_m = 40.0
+
+# --------------------------------------------------------------------- the moor and the wet
+
+# High Moor's heather: the tile is the heather; dry tall grass and tufts stand in it
+[[ground]]
+kind = "bo_moor"
+grows = [["grass_tall", 0.5], ["grass_tuft", 0.35], ["pebbles", 0.15]]
+feet = 0.15
+at_30 = 0.15
+gone_m = 50.0
+
+# Salt Marsh inside the drawn marsh: rushes (the tall grass) and tufts between the pools
+[[ground]]
+kind = "bo_marsh"
+grows = [["grass_tall", 0.6], ["grass_tuft", 0.4]]
+feet = 0.3
+at_30 = 0.3
+gone_m = 50.0
+
+# the lake's and the tarn's reed beds: tall grass thick (the bank's reeds are the land's)
+[[ground]]
+kind = "bo_reeds"
+grows = [["grass_tall", 0.8], ["grass_tuft", 0.2]]
+feet = 0.4
+at_30 = 0.4
+gone_m = 50.0
+
+# --------------------------------------------------------------------- the stony ground
 
 [[ground]]
 kind = "bo_scree"
 grows = [["pebbles", 1.0]]
 feet = 0.03
-at_30 = 0.02
+at_30 = 0.03
 gone_m = 40.0
 
 [[ground]]
 kind = "bo_quarry"
 grows = [["pebbles", 1.0]]
 feet = 0.03
-at_30 = 0.02
+at_30 = 0.03
 gone_m = 40.0
 
-# ----------------------------------------------------------------------- the pair's kinds
-
-# as bo_grass, at 0.3 at the feet
+# High Moor's dry beck: stones in its bed
 [[ground]]
-kind = "bo_hills"
-grows = [["grass_tuft", 0.6], ["flowers", 0.2], ["grass_tall", 0.2]]
-feet = 0.30
-at_30 = 0.11
-gone_m = 60.0
-
-[[ground]]
-kind = "bo_downs"
-grows = [["grass_tuft", 0.6], ["flowers", 0.2], ["grass_tall", 0.2]]
-feet = 0.40
-at_30 = 0.15
-gone_m = 60.0
-
-# as bo_forest without mushrooms
-[[ground]]
-kind = "bo_pinefloor"
-grows = [["grass_tuft", 0.5], ["pebbles", 0.2]]
-feet = 0.15
-at_30 = 0.06
+kind = "bo_beckbed"
+grows = [["pebbles", 1.0]]
+feet = 0.05
+at_30 = 0.05
 gone_m = 40.0
+
+# --------------------------------------------------------------------- what grows nothing
+#
+# Each of these is bare on purpose (no row): the ways and the built ground (bo_road,
+# bo_lane, bo_gravel, bo_paving, bo_market, bo_bank: a path and a church's floor stay
+# bare); the yards (bo_yard: the Yard, the smith's plot, the mill's yard, the City's
+# ground between houses, the harbour and the pads; bo_mud: the farms' yards and the
+# ditch's bed); bo_flats (sand: the sparring rings, the beaches, the tidal flats, the sea's
+# floor); bo_field and bo_soil (the crop and the plough are the tile); bo_peat and
+# bo_charcoal (cut and burnt ground); bo_riverbed and bo_earthbank (under the water and
+# at its edge, where the land strews the banks' reeds); bo_rock, bo_chalk and bo_snow
+# (steeper than the cover's 35 degrees, or snow).

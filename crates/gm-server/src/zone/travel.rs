@@ -22,7 +22,7 @@ impl Run {
         if slot.ghost_since.is_some() {
             return;
         }
-        let Some(state) = character_state(&self.zone, &link, id, slot) else {
+        let Some(state) = character_state(&self.zone, &link, id, slot, &self.fell_rest) else {
             return;
         };
         // One handoff request per player at the hub, and no more than one a

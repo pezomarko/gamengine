@@ -1,7 +1,7 @@
 //! The authoritative simulation of one zone (server only): the frame ledger, melee with lag
 //! compensation, projectiles, areas, statuses, guards, deaths, respawns and respecs.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use glam::Vec3;
 
@@ -17,14 +17,14 @@ use crate::rng::Rng;
 use crate::sim::aim::sight_radius;
 use crate::sim::mover::{
     Action, Company, GuardState, Input, Mover, Nearby, anim, capsule_at, melee_hit_point,
-    step_mover,
+    other_side, step_mover,
 };
 use crate::sim::{
     CONTROL_WINDOW_MS, CREDIT_BURST, DRAIN_DEPTH, HISTORY_TICKS, MAX_FRAMES_PER_TICK,
     MAX_QUEUED_FRAMES, MAX_REWIND_TICKS, PROJECTILE_OWNER_GRACE, RESERVE_FRAMES, RESPAWN_MS,
-    REWIND_ALLOWANCE_TICKS, TEAM_WILD, tick_delta,
+    REST_MS, REWIND_ALLOWANCE_TICKS, deep_rest, tick_delta,
 };
-use crate::tick::{Tick, TickRate};
+use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
 use crate::vocab::{
     ApplyStatus, ArchetypeFrame, AreaEffect, Bypass, DamagePacket, DamageType, EntityId, Falloff,
@@ -70,6 +70,24 @@ pub struct Player {
     pub health: i32,
     /// The rest's HP not yet whole (SKILLS.md 2).
     rest_hp: f32,
+    /// For how long the body and all the people of its party have rested with no fight,
+    /// seconds: what deepens the rest (SKILLS.md 2.1).
+    pub rest_shared: f32,
+    /// Server tick at which it last hurt another person or was hurt by one (SKILLS.md 2.3):
+    /// a blow or a status's pulse between two bodies that clients drive. `None`: never.
+    /// For `PVP_REST_MS` after it no rest of this body deepens.
+    pub pvp_at: Option<Tick>,
+    /// The body spares its own side (MATRIX.md 26): its blows, bolts, areas and harmful
+    /// statuses do nothing to who is no enemy of its. The zone's keeper says it
+    /// ([`Zone::set_spares`]); unsaid, a blow hurts whom it meets, as it always did.
+    pub spares: bool,
+    /// The weapon's homing upgrade (MODES.md 17): the bolts of the body's first move follow
+    /// whom they were let go at. The zone's keeper says it ([`Zone::set_homing`]).
+    pub homing: bool,
+    /// The body stands on friendly ground (SKILLS.md 2.2): a town, or a place its map marks
+    /// so. The zone's keeper says it ([`Zone::set_friendly`]); there the rest's own rate
+    /// comes to a body on its feet too.
+    pub friendly: bool,
     pub alive: bool,
     pub respawn_at: Tick,
     pub anim: u8,
@@ -255,15 +273,58 @@ impl Player {
 
     /// HP comes back only while resting, in whole points, with no event: a rest is no
     /// heal, so it draws no threat (SKILLS.md 2).
-    fn rest(&mut self, frame: Tick, dt: f32) {
+    ///
+    /// A rest the whole party shares deepens (SKILLS.md 2.1): `together` says that every
+    /// person of the body's party in the zone rests, `now` is the zone's tick. While that
+    /// holds and the body neither dealt nor took damage for `REST_MS`, the rest gives
+    /// `deep_rest` times its own, HP, ST and MP alike. The mover gave ST and MP their own
+    /// rate (`step_mover`, which a client predicts); what the depth adds is the zone's, as
+    /// HP is, and a client takes it as it takes a blocked blow's stamina.
+    ///
+    /// On friendly ground (SKILLS.md 2.2, [`Player::friendly`]) a body that does not rest
+    /// has the rest's own rate all the same, sitting or on its feet, while it neither dealt
+    /// nor took damage for `REST_MS`: HP and MP, and ST up to the rest's rate. That is never
+    /// deep: the depth is of a rest.
+    fn rest(&mut self, frame: Tick, now: Tick, dt: f32, together: bool) {
+        let quiet = !self.fought_within(now, ms_ticks(REST_MS, dt));
         if !self.mover.resting(frame, dt) {
-            self.rest_hp = 0.0;
+            self.rest_shared = 0.0;
+            if !(self.friendly && quiet) {
+                self.rest_hp = 0.0;
+                return;
+            }
+            let d = self.sheet.derived;
+            self.rest_hp += d.rest_health * dt;
+            let whole = self.rest_hp.floor();
+            self.rest_hp -= whole;
+            self.health = (self.health + whole as i32).min(self.max_health());
+            // (The mover gave ST its standing rate: the zone adds what the rest's is more.)
+            let more = (d.rest_stamina - d.stamina_regen).max(0.0) * dt;
+            if tick_delta(frame, self.mover.regen_pause_until) >= 0 {
+                self.mover.stamina = (self.mover.stamina + more).min(d.stamina);
+            }
+            self.mover.focus = (self.mover.focus + d.rest_focus * dt).min(d.focus);
             return;
         }
-        self.rest_hp += self.sheet.derived.rest_health * dt;
+        // (A fight between people keeps the rest at its own rate for five minutes.)
+        let pvp = self.pvp_at.is_some_and(|at| {
+            (tick_delta(now, at).max(0) as u32) < ms_ticks(crate::sim::PVP_REST_MS, dt)
+        });
+        let calm = together && quiet && !pvp;
+        self.rest_shared = if calm { self.rest_shared + dt } else { 0.0 };
+        let deep = deep_rest(self.rest_shared);
+        let d = self.sheet.derived;
+        self.rest_hp += d.rest_health * deep * dt;
         let whole = self.rest_hp.floor();
         self.rest_hp -= whole;
         self.health = (self.health + whole as i32).min(self.max_health());
+        let more = (deep - 1.0) * dt;
+        if more > 0.0 {
+            if tick_delta(frame, self.mover.regen_pause_until) >= 0 {
+                self.mover.stamina = (self.mover.stamina + d.rest_stamina * more).min(d.stamina);
+            }
+            self.mover.focus = (self.mover.focus + d.rest_focus * more).min(d.focus);
+        }
     }
 
     fn attacker_stats(&self) -> AttackerStats {
@@ -334,6 +395,8 @@ pub struct Projectile {
     /// The eye a First Person shot left (MODES.md 15.1): near it the bolt is thinner
     /// ([`crate::sim::aim::sight_radius`]). `None` for one that left the weapon.
     pub sight: Option<Vec3>,
+    /// Whom it follows (MODES.md 17): a homing bolt's target, while that lives.
+    pub homing: Option<EntityId>,
 }
 
 /// How long an instant area (one pulse, no duration) stays on the wire after its pulse,
@@ -697,6 +760,11 @@ impl Zone {
             queue: VecDeque::new(),
             starved_ticks: 0,
             rest_hp: 0.0,
+            rest_shared: 0.0,
+            friendly: false,
+            pvp_at: None,
+            spares: false,
+            homing: false,
             executed_frames: 0,
             dropped_frames: 0,
             kills: 0,
@@ -811,6 +879,36 @@ impl Zone {
     pub fn set_commander(&mut self, id: EntityId, commander: EntityId) {
         if let Some(p) = self.players.get_mut(&id) {
             p.commander = commander;
+        }
+    }
+
+    /// `id` spares its own side from now on, or no longer does ([`Player::spares`]).
+    pub fn set_spares(&mut self, id: EntityId, spares: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.spares = spares;
+        }
+    }
+
+    /// Whether `attacker` spares `target`: it spares its own side, and `target` is another
+    /// body that is no enemy of its.
+    fn spared(&self, attacker: EntityId, target: EntityId) -> bool {
+        let (Some(a), Some(t)) = (self.players.get(&attacker), self.players.get(&target)) else {
+            return false;
+        };
+        attacker != target && a.spares && !Self::foes(a, t)
+    }
+
+    /// `id`'s weapon has the homing upgrade, or no longer has ([`Player::homing`]).
+    pub fn set_homing(&mut self, id: EntityId, homing: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.homing = homing;
+        }
+    }
+
+    /// `id` stands on friendly ground, or no longer does ([`Player::friendly`]).
+    pub fn set_friendly(&mut self, id: EntityId, friendly: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.friendly = friendly;
         }
     }
 
@@ -1249,14 +1347,28 @@ impl Zone {
             .map(|o| Nearby {
                 id: o.id,
                 centre: o.capsule().center(),
+                bounds: o.aabb(),
                 velocity: o.mover.mv.velocity,
                 team: o.team(),
                 party: o.party,
+                unhurt: o.unhurt,
             })
+            .collect();
+        // The parties with a person in the zone who does not rest (SKILLS.md 2.1), where
+        // the tick began: a rest deepens only when all of them do. A companion is not
+        // asked; whoever is down or on its way out of the zone is not either.
+        let awake: BTreeSet<u32> = self
+            .players
+            .values()
+            .filter(|o| o.alive && !o.ghost && o.commander == 0)
+            .filter(|o| !o.mover.resting(o.last_input_tick, dt))
+            .map(|o| o.party)
             .collect();
         for &id in &ids {
             let passes = squads.get(&id).map_or(&[][..], Vec::as_slice);
             let p = self.players.get_mut(&id).expect("id from keys");
+            // (A creature has no party, 0, and no rest to share.)
+            let together = p.party != 0 && !awake.contains(&p.party);
             p.credits = (p.credits + 1.0).min(CREDIT_BURST);
             // The stacks before the frames (MODES.md 11): what the frames took off them
             // is told below.
@@ -1323,7 +1435,7 @@ impl Zone {
                             company,
                             &mut sink,
                         );
-                        p.rest(t, dt);
+                        p.rest(t, now, dt, together);
                         actions.extend(sink.drain(..).map(|a| (t, now, a)));
                     }
                 }
@@ -1370,7 +1482,7 @@ impl Zone {
                         company,
                         &mut sink,
                     );
-                    p.rest(t, dt);
+                    p.rest(t, now, dt, together);
                     actions.extend(sink.drain(..).map(|a| (t, view, a)));
                 } else {
                     p.mover.yaw = input.yaw;
@@ -1745,6 +1857,17 @@ impl Zone {
         } else {
             dir
         };
+        // Whom a homing bolt follows (MODES.md 17): the target the shot names, when it is an
+        // enemy in sight; else the enemy the sight was on as it was let go.
+        let follows = (p.homing && p.sheet.kit.primary == Some(ability))
+            .then(|| {
+                let named = self.target_seen(world, p, shot.target);
+                named
+                    .filter(|t| Self::foes(p, t))
+                    .map(|t| t.id)
+                    .or_else(|| self.under_the_sight(world, p, eye))
+            })
+            .flatten();
         let owner_vel = p.mover.mv.velocity;
         let view_lag =
             tick_delta(self.tick, p.view_claimed).clamp(0, MAX_CLAIMED_VIEW_LAG as i32) as Tick;
@@ -1783,6 +1906,7 @@ impl Zone {
                 hit: Vec::new(),
                 headshot: shot.headshot,
                 sight: matches!(def.spawn, Origin::SelfEyes).then_some(origin),
+                homing: follows,
                 def: def.clone(),
             };
             self.events.push(ZoneEvent::ProjectileSpawned {
@@ -1845,7 +1969,27 @@ impl Zone {
             return false;
         }
         let dt = self.rate.dt();
-        proj.vel.z -= MoveVars::QUAKE.gravity * proj.def.gravity_scale * dt;
+        // A homing bolt (MODES.md 17) turns toward whom it follows, where that one was at
+        // the tick it is stepped for, and does not fall; with nobody left to follow it is a
+        // bolt like any other.
+        let followed = proj
+            .homing
+            .and_then(|id| self.players.get(&id))
+            .filter(|t| t.alive)
+            .map(|t| {
+                match rewind_to.and_then(|at| self.history.body_at(at, t.id)) {
+                    Some((origin, crouched)) => t.capsule_then(origin, crouched),
+                    None => t.capsule(),
+                }
+                .center()
+            });
+        match followed {
+            Some(centre) => proj.vel = crate::sim::home(proj.vel, centre - proj.pos, dt),
+            None => {
+                proj.homing = None;
+                proj.vel.z -= MoveVars::QUAKE.gravity * proj.def.gravity_scale * dt;
+            }
+        }
         if proj.def.drag > 0.0 {
             proj.vel *= (1.0 - proj.def.drag * dt).max(0.0);
         }
@@ -2081,6 +2225,37 @@ impl Zone {
         };
         let point = crate::sim::aim::lead(origin, centre, t.mover.mv.velocity, speed, gravity);
         Some((point - origin).normalize_or_zero())
+    }
+
+    /// Whether `t` is an enemy of `p`'s: on another team, or, in the wild where everybody
+    /// is on one, of another party; one that nothing hurts is nobody's.
+    fn foes(p: &Player, t: &Player) -> bool {
+        !t.unhurt && other_side((p.team(), p.party), (t.team(), t.party))
+    }
+
+    /// The living enemy the look from `eye` first meets before the world, within the range
+    /// a free-aimed bolt converges in: whom a homing bolt follows when the shot names
+    /// nobody (MODES.md 17).
+    fn under_the_sight(
+        &self,
+        world: &dyn CollisionWorld,
+        p: &Player,
+        eye: Vec3,
+    ) -> Option<EntityId> {
+        let dir = p.mover.view_dir();
+        let range = CONVERGE_RANGE;
+        let mut reach = range * world.trace(Hull::Point, eye, eye + dir * range).fraction;
+        let mut met = None;
+        for o in self.players.values() {
+            if o.id == p.id || !o.alive {
+                continue;
+            }
+            if let Some(t) = ray_capsule(eye, dir, reach, &o.capsule()) {
+                reach = t;
+                met = Some(o);
+            }
+        }
+        met.filter(|t| Self::foes(p, t)).map(|t| t.id)
     }
 
     /// `Origin::Aim` (VOCABULARY.md 4): the first body or world surface along the actor's view
@@ -2330,6 +2505,10 @@ impl Zone {
 
     /// Put a status on `target` (MATRIX.md 8), scaling the duration by the target's factor.
     pub fn apply_status(&mut self, target: EntityId, source: EntityId, s: &ApplyStatus) {
+        // Who spares its own side (MATRIX.md 26) puts nothing harmful on it.
+        if !s.status.is_boon() && self.spared(source, target) {
+            return;
+        }
         // A taunt is for enemies (MATRIX.md 8): an ally in the roar is not turned by it. A
         // status for `Allies` (VOCABULARY.md 5.4) is for the source's own side, the source
         // among them.
@@ -2338,8 +2517,12 @@ impl Zone {
             else {
                 return;
             };
-            let enemy = src.team() != t.team() || (t.team() == TEAM_WILD && src.party != t.party);
-            if enemy == (s.target == StatusTarget::Allies) {
+            let other = other_side((src.team(), src.party), (t.team(), t.party));
+            let its = match s.target {
+                StatusTarget::Allies => !other,
+                _ => other && !t.unhurt,
+            };
+            if !its {
                 return;
             }
         }
@@ -2508,6 +2691,11 @@ impl Zone {
             }
             return false;
         }
+        // Who spares its own side (MATRIX.md 26) hurts nobody of it: nothing is told, the
+        // blow met nobody.
+        if self.spared(attacker, target) {
+            return false;
+        }
         // The least health the blow leaves, where a sparring partner is in it.
         let floor = self.floor_of(attacker, target);
         let striker = self.players.get(&attacker);
@@ -2634,7 +2822,19 @@ impl Zone {
                 _ => {}
             }
         }
-        // The hit lands: both are in a fight from now.
+        // The hit lands: both are in a fight from now; and in one between people when both
+        // are driven by clients (SKILLS.md 2.3: a companion and a hired copy are minds').
+        let person = |p: &Player| p.driver == Driver::Client;
+        let people = attacker != target
+            && self.players.get(&attacker).is_some_and(person)
+            && self.players.get(&target).is_some_and(person);
+        if people {
+            for id in [attacker, target] {
+                if let Some(p) = self.players.get_mut(&id) {
+                    p.pvp_at = Some(now);
+                }
+            }
+        }
         if let Some(a) = self.players.get_mut(&attacker) {
             a.fought_at = Some(now);
             if kind != HitKind::Dot {

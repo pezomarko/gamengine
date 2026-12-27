@@ -82,6 +82,9 @@ impl Run {
             ClientEvent::Use { id, fixture } => self.on_use(id, fixture),
             ClientEvent::KillAnswered { reference } => self.on_kill_answered(reference),
             ClientEvent::SceneLeave { id, scene } => self.scene_leave(id, scene),
+            // (A player's own switch until a quest or a craft gives it: MODES.md 17.)
+            ClientEvent::Homing { id, on } => self.zone.set_homing(id, on),
+            ClientEvent::Spare { id, on } => self.zone.set_spares(id, on),
             ClientEvent::Practice { id, ask } => self.on_practice(id, ask),
             ClientEvent::Altar { id } => self.on_altar(id),
             ClientEvent::Bind { id, item } => self.on_bind(id, item),

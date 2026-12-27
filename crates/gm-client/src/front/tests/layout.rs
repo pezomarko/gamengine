@@ -170,6 +170,9 @@ fn the_name_step_is_whole_with_the_longest_name_and_every_verdict() {
         run.settle();
         assert_eq!(run.front.verdict(), name::Verdict::Free);
         whole(&mut run);
+        run.field("#create.name", "W");
+        assert!(run.reads("No more fits: 24 characters at most"));
+        whole(&mut run);
         run.key(Key::Backspace);
         run.settle();
         assert_eq!(run.front.verdict(), name::Verdict::Taken);

@@ -93,15 +93,16 @@ pub const FIRST: Counts = Counts {
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
     // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
     // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
-    // their first thing: reeds, grass_tall, grass_tuft, flowers, pebbles, mushrooms,
-    // rock_small, rock_b, crag, vine_row; then the buildings' in the order of their first row
-    // in `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn, mill_house, porter_lodge,
-    // gatehouse, watch_tower, dungeon_front, mill_bridge, range_butt, crate_stack, street_arch,
-    // guest_hall, infirmary, monastery_barn, quarry_shelter, footbridge, bell_tower.
+    // their first thing: reeds, rock_small, rock_b, crag, vine_row (the ground cover the
+    // client grows since 2026-12-26, CONTENT.md 17, is none of the land's); then the
+    // buildings' in the order of their first row in `buildings.csv`: cottage, cottage_b,
+    // farmhouse, byre, barn, mill_house, porter_lodge, gatehouse, watch_tower, dungeon_front,
+    // mill_bridge, range_butt, crate_stack, street_arch, guest_hall, infirmary,
+    // monastery_barn, quarry_shelter, footbridge, bell_tower.
     instances: &[
         13_433, 652, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852, 4,
-        4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -142,8 +143,8 @@ pub const LAKE: Counts = Counts {
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852,
-        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -174,8 +175,8 @@ pub const COUNTRY: Counts = Counts {
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
         13_433, 64_479, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 5377, 12_081, 5304, 590, 950, 925, 632, 19, 1852,
-        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,

@@ -1139,3 +1139,31 @@ Tests: `gm-hub/tests/starter.rs` (`the_hands_follow_the_style_there_and_back`,
 
 Open: a gun taken off and put on again by hand is still loaded by that (25.1). The
 client's prediction of cooldowns at `BuildApplied` is still by slot (the build screen's).
+
+## 26. Sparing one's own side: no friendly fire, a player's switch (2026-12-27)
+
+Josip: "In menu,settings should be possible to disable friendly fire".
+
+A blow hurts whom it meets, one's own side too: a bolt takes the first body in its line,
+an area everybody in it. That stays the rule. What is new is a switch of the player's own:
+
+- **The switch.** A box on the Settings page, "No friendly fire" (`Settings::spare`, off
+  to begin with, none under fingers), in the last row beside the window's and the homing
+  upgrade's. The client tells its zone (`FromClient::Spare`, PROTOCOL.md 61, on arrival
+  and when it changes) and the zone keeps it on the body (`Player::spares`).
+- **What it does.** While it is on, that body's blows, bolts, areas' pulses and harmful
+  statuses do nothing to a body that is no enemy of its (the same team, and in the wild
+  the same party): no damage, no status, no word of a hit (`Zone::spared`, asked in
+  `apply_damage` and `apply_status`). A boon still reaches a friend, and an enemy is hurt
+  as before.
+- **What it does not do.** A bolt still stops at the friend it meets (it is spent on
+  him and hurts nobody); what others' blows do to this body is their switch, not this
+  one's; a body's harm to itself (a fireball at its own feet) is not spared.
+
+It is each player's choice and costs nothing, so everybody may switch it on: whether
+friendly fire should rather be a zone's rule (off in the dungeon, on in the arena) is the
+owner's to say.
+
+Test (`gm-core`): a friend struck and slowed without the switch; spared of both with it,
+and still hasted; an enemy struck and slowed with it.
+

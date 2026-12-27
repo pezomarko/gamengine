@@ -2,7 +2,7 @@ use glam::{Vec2, Vec3};
 
 use super::*;
 use crate::build::{Build, ContentPack, Sheet};
-use crate::collide::{Aabb, BoxWorld};
+use crate::collide::{Aabb, BoxWorld, Composite};
 use crate::geom::Capsule;
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::sim::test_content::{self, phase2_build};
@@ -219,6 +219,111 @@ fn crossbow_bolt_hits_the_first_body_in_line_even_an_ally() {
             .any(|e| matches!(e, ZoneEvent::ProjectileRemoved(_)))
     );
     assert!(zone.projectiles().is_empty());
+}
+
+/// MODES.md 17: a homing bolt's turn is 240 degrees a second at the most, the short way
+/// round, its pace kept; within that it is on its way at once; straight back it turns too.
+#[test]
+fn a_homing_bolt_turns_by_its_pace_and_keeps_its_speed() {
+    let dt = 1.0 / 64.0;
+    let vel = Vec3::new(900.0, 0.0, 0.0);
+    let a_little = crate::sim::home(vel, Vec3::new(100.0, 3.0, 0.0), dt);
+    assert!((a_little.normalize() - Vec3::new(100.0, 3.0, 0.0).normalize()).length() < 1e-4);
+    let mut v = vel;
+    let to = Vec3::new(0.0, 1.0, 0.0);
+    for _ in 0..12 {
+        let next = crate::sim::home(v, to, dt);
+        let turned = v.angle_between(next).to_degrees();
+        assert!((turned - 3.75).abs() < 0.01, "{turned}");
+        assert!((next.length() - 900.0).abs() < 0.01);
+        v = next;
+    }
+    assert!((v.angle_between(to).to_degrees() - 45.0).abs() < 0.1);
+    let back = crate::sim::home(vel, Vec3::new(-1.0, 0.0, 0.0), dt);
+    assert!((vel.angle_between(back).to_degrees() - 3.75).abs() < 0.01);
+    assert_eq!(crate::sim::home(vel, Vec3::ZERO, dt), vel);
+}
+
+/// MODES.md 17: with the upgrade the first move's bolt follows the enemy the sight was on as
+/// it was let go, round its sidestep, at the pace it left with; without it the runner is
+/// missed; and an ally under the sight is not followed.
+#[test]
+fn a_homing_bolt_follows_the_enemy_the_sight_was_on() {
+    let pack = test_content::pack(RATE);
+    let (here, far) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(1500.0, 0.0, REST_Z));
+    let shoot = |homing: bool, foe: bool| {
+        let world = BoxWorld::floor();
+        let mut zone = zone_with(vec![(here, 0.0), (far, 180.0)]);
+        let a = zone.add_player_at(bolt_build(&pack, "crossbow"), 1, here, 0.0);
+        let team = if foe { 2 } else { 1 };
+        let b = zone.add_player_at(phase2_build(&pack), team, far, 180.0);
+        zone.set_homing(a, homing);
+        let idle = input(0.0, 0.0, 0);
+        let press = input(0.0, 0.0, buttons::PRIMARY);
+        tick(&mut zone, &world, &[(a, press), (b, idle)], 0);
+        // Until the bolt is let go the other stands under the sight; then it runs aside.
+        for _ in 0..64 {
+            if !zone.projectiles().is_empty() {
+                break;
+            }
+            tick(&mut zone, &world, &[(a, idle), (b, idle)], 0);
+        }
+        let speed = zone
+            .projectiles()
+            .first()
+            .expect("a bolt in the air")
+            .vel
+            .length();
+        let aside = Input {
+            side: 1.0,
+            ..input(180.0, 0.0, 0)
+        };
+        let full = zone.player(b).unwrap().health;
+        let mut kept = true;
+        for _ in 0..90 {
+            tick(&mut zone, &world, &[(a, idle), (b, aside)], 0);
+            if let Some(bolt) = zone.projectiles().first() {
+                kept &= !homing || !foe || (bolt.vel.length() - speed).abs() < 1.0;
+            }
+        }
+        (zone.player(b).unwrap().health < full, kept)
+    };
+    assert_eq!(shoot(false, true), (false, true), "a runner is missed");
+    assert_eq!(
+        shoot(true, true),
+        (true, true),
+        "and followed with the upgrade"
+    );
+    assert_eq!(shoot(true, false), (false, true), "an ally is not followed");
+}
+
+#[test]
+fn a_homing_bolt_does_not_follow_one_that_nothing_hurts() {
+    let pack = test_content::pack(RATE);
+    let (here, far) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(1500.0, 0.0, REST_Z));
+    for (unhurt, named) in [(true, false), (true, true), (false, false), (false, true)] {
+        let world = BoxWorld::floor();
+        let mut zone = zone_with(vec![(here, 0.0), (far, 180.0)]);
+        let me = zone.add_player_at(bolt_build(&pack, "crossbow"), 1, here, 0.0);
+        let smith = Sheet::creature(pack.creature("smith").unwrap().1, &pack, TEAM_WILD);
+        let smith = zone.add_body(smith, far, 180.0, Driver::Mind);
+        zone.set_unhurt(smith, unhurt);
+        zone.set_homing(me, true);
+        let mut press = Input {
+            target: if named { smith } else { 0 },
+            ..input(0.0, 0.0, buttons::PRIMARY)
+        };
+        for _ in 0..64 {
+            tick(&mut zone, &world, &[(me, press)], 0);
+            press.buttons = 0;
+            if !zone.projectiles().is_empty() {
+                break;
+            }
+        }
+        let bolt = zone.projectiles().first().expect("a bolt in the air");
+        let follows = (!unhurt).then_some(smith);
+        assert_eq!(bolt.homing, follows, "unhurt {unhurt}, named {named}");
+    }
 }
 
 #[test]
@@ -780,6 +885,112 @@ fn whom_a_classic_guard_turns_to() {
         let faces = guards(&floor, &[foe], Some(1)) % 360.0;
         assert_eq!(faces, deg as f32, "a foe at {deg} degrees");
     }
+}
+
+fn round_about(deg: i32) -> Vec3 {
+    let way = (deg as f32).to_radians();
+    Vec3::new(way.cos(), way.sin(), 0.0)
+}
+
+fn beside(deg: i32) -> f32 {
+    let way = round_about(deg);
+    33.0 / way.x.abs().max(way.y.abs())
+}
+
+fn faces_with(me: Build, press: u16, target: Vec3, view: f32, picked: bool) -> f32 {
+    let pack = test_content::pack(RATE);
+    let me_at = Vec3::new(0.0, 0.0, REST_Z);
+    let mut zone = zone_with(vec![(me_at, view), (target, 0.0)]);
+    let me = zone.add_player_at(me, 1, me_at, view);
+    let foe = zone.add_player_at(pack.build("blade").unwrap().clone(), 2, target, 0.0);
+    let pressed = at(if picked { foe } else { 0 }, input(view, 0.0, press));
+    run(&mut zone, &BoxWorld::floor(), &[(me, pressed)], 2);
+    let m = &zone.player(me).unwrap().mover;
+    assert!(m.script.is_some() || m.guard == GuardState::Block);
+    m.yaw
+}
+
+#[test]
+fn a_blow_and_a_guard_turn_to_the_enemy_in_every_direction() {
+    let pack = test_content::pack(RATE);
+    let me_at = Vec3::new(0.0, 0.0, REST_Z);
+    let mut missed = Vec::new();
+    for deg in 0..360 {
+        for far in [beside(deg), 60.0, 90.0, 600.0] {
+            let foe = me_at + round_about(deg) * far;
+            for (name, mode, press, off_by, picked, reach) in [
+                ("blade", Mode::Rpg, buttons::PRIMARY, 150.0, true, 600.0),
+                ("blade", Mode::Action, buttons::PRIMARY, 20.0, false, 90.0),
+                ("ironclad", Mode::Rpg, buttons::GUARD, 150.0, false, 600.0),
+            ] {
+                if far > reach {
+                    continue;
+                }
+                let me = in_mode(&pack, name, mode);
+                let yaw = faces_with(me, press, foe, deg as f32 + off_by, picked);
+                let off = (yaw - deg as f32 + 180.0).rem_euclid(360.0) - 180.0;
+                if off.abs() > 0.5 {
+                    missed.push((name, mode, deg, far.round()));
+                }
+            }
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "{} missed: {:?}",
+        missed.len(),
+        &missed[..missed.len().min(40)]
+    );
+}
+
+#[test]
+fn a_body_is_not_in_its_own_way_but_walls_and_other_bodies_are() {
+    let from = Vec3::new(0.0, 0.0, REST_Z);
+    let eye = from + Vec3::Z * Hull::Player.eye_height();
+    let seen = |walls: &[Aabb], bodies: &[Aabb], body: Aabb, centre: Vec3| {
+        let world = Composite {
+            world: &BoxWorld {
+                solids: walls.to_vec(),
+            },
+            solids: bodies,
+            own: Some(Aabb::around(from, Hull::Player)),
+            wards: &[],
+        };
+        sees(&world, eye, centre, &body)
+    };
+    for deg in 0..360 {
+        for far in [beside(deg), 60.0, 300.0, 1500.0] {
+            for lift in [-250.0, -60.0, -18.0, 0.0, 18.0, 60.0, 250.0] {
+                for hull in [Hull::Player, Hull::Crouch] {
+                    let at = from + round_about(deg) * far + Vec3::Z * lift;
+                    let body = Aabb::around(at, hull);
+                    let what = format!("{hull:?} at {deg}, {far} off, {lift} up");
+                    for centre in [body.center(), body.center() + Vec3::Z * 8.0] {
+                        assert!(seen(&[], &[body], body, centre), "{what}");
+                    }
+                    if far < 300.0 {
+                        continue;
+                    }
+                    let half = eye + (body.center() - eye) * 0.5;
+                    let mate = Aabb::around(half, Hull::Player);
+                    assert!(!seen(&[], &[body, mate], body, body.center()), "{what}");
+                    let wall = Aabb::new(half - Vec3::splat(8.0), half + Vec3::splat(8.0));
+                    assert!(!seen(&[wall], &[body], body, body.center()), "{what}");
+                }
+            }
+        }
+    }
+    let body = Aabb::around(from + Vec3::X * 200.0, Hull::Player);
+    let flush = Aabb::new(
+        Vec3::new(body.mins.x - 8.0, -200.0, 0.0),
+        Vec3::new(body.mins.x, 200.0, 200.0),
+    );
+    assert!(!seen(&[flush], &[body], body, body.center()));
+    let behind = Aabb::new(
+        Vec3::new(body.maxs.x, -200.0, 0.0),
+        Vec3::new(body.maxs.x + 8.0, 200.0, 200.0),
+    );
+    assert!(seen(&[behind], &[body], body, body.center()));
 }
 
 /// The ironclad with the stomp as its second move (BODIES.md 3.6: the staff's, and a
@@ -2638,6 +2849,50 @@ fn the_magnet_turns_a_swing_toward_the_nearest_enemy_but_not_an_ally() {
         } else {
             assert!((yaw - 70.0).abs() < 1e-3, "left alone: {yaw}");
         }
+    }
+}
+
+#[test]
+fn one_that_nothing_hurts_is_nobody_s_enemy() {
+    let pack = test_content::pack(RATE);
+    let (me_at, smith_at) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(48.0, 0.0, REST_Z));
+    for unhurt in [true, false] {
+        let met = |build: Build, press: Input| {
+            let mut zone = zone_with(vec![(me_at, 70.0), (smith_at, 180.0)]);
+            let me = zone.add_player_at(build, 1, me_at, 70.0);
+            let smith = Sheet::creature(pack.creature("smith").unwrap().1, &pack, TEAM_WILD);
+            let smith = zone.add_body(smith, smith_at, 180.0, Driver::Mind);
+            zone.set_unhurt(smith, unhurt);
+            run(&mut zone, &BoxWorld::floor(), &[(me, press)], 13);
+            (zone, me, smith)
+        };
+        let faces = |build: Build, press: Input| {
+            let (zone, me, _) = met(build, press);
+            zone.player(me).unwrap().mover.yaw.round()
+        };
+        let guard = input(70.0, 0.0, buttons::GUARD);
+        let strike = input(70.0, 0.0, buttons::PRIMARY);
+        let held = in_mode(&pack, "ironclad", Mode::Rpg);
+        let (turned, pulled) = if unhurt { (70.0, 70.0) } else { (0.0, 40.0) };
+        assert_eq!(faces(held, guard), turned, "the guard, unhurt {unhurt}");
+        assert_eq!(
+            faces(phase2_build(&pack), strike),
+            pulled,
+            "unhurt {unhurt}"
+        );
+        let (mut zone, me, smith) = met(phase2_build(&pack), input(70.0, 0.0, 0));
+        let taunt = crate::vocab::ApplyStatus {
+            status: Status::Taunt,
+            duration: 64,
+            magnitude: 1.0,
+            max_stacks: 1,
+            stacking: crate::vocab::StackRule::Refresh,
+            target: crate::vocab::StatusTarget::Hit,
+            dispellable: true,
+        };
+        zone.apply_status(smith, me, &taunt);
+        let mover = &zone.player(smith).unwrap().mover;
+        assert_eq!(mover.statuses.has(Status::Taunt), !unhurt);
     }
 }
 
@@ -5121,6 +5376,124 @@ fn a_seated_body_rests_after_three_seconds() {
     assert!(p.mover.stamina - st > rested * d.rest_stamina);
 }
 
+/// SKILLS.md 2.1: a rest shared for five seconds deepens: twice its own every five seconds
+/// more, sixteen times at the most.
+#[test]
+fn a_shared_rest_doubles_every_five_seconds_up_to_sixteen_times() {
+    assert_eq!(deep_rest(0.0), 1.0);
+    assert_eq!(deep_rest(5.0), 1.0);
+    assert!((deep_rest(10.0) - 2.0).abs() < 1e-4);
+    assert!((deep_rest(15.0) - 4.0).abs() < 1e-4);
+    assert_eq!(deep_rest(25.0), 16.0);
+    assert_eq!(deep_rest(600.0), 16.0);
+}
+
+/// What a rest that deepened from its fifth second gives in `secs` seconds, in seconds of
+/// the rest's own rate.
+fn deep_seconds(secs: f32) -> f32 {
+    let over = (secs - 5.0).max(0.0);
+    secs.min(5.0) + 5.0 / std::f32::consts::LN_2 * ((over / 5.0).exp2() - 1.0)
+}
+
+/// SKILLS.md 2.1: somebody alone is all of its party. Its rest is the rest's own for five
+/// seconds and deepens then: HP, ST and MP alike.
+#[test]
+fn a_rest_alone_deepens_after_five_seconds() {
+    let (world, mut zone, a) = seated_zone();
+    let idle = [(a, input(0.0, 0.0, 0))];
+    // Three seconds until it rests, and five of the rest's own.
+    run(&mut zone, &world, &idle, 8 * 64);
+    let p = zone.player(a).unwrap();
+    let d = p.sheet.derived;
+    let own = 5.0 - 1.0 / 64.0;
+    assert!((p.rest_shared - own).abs() < 0.1, "{}", p.rest_shared);
+    let hp = 10 + (own * d.rest_health) as i32;
+    assert!((p.health - hp).abs() <= 1, "{} vs {hp}", p.health);
+    assert!((p.mover.focus - own * d.rest_focus).abs() < 0.1);
+    // Ten seconds more: four times as deep at their end.
+    let (focus, health) = (p.mover.focus, p.health);
+    run(&mut zone, &world, &idle, 10 * 64);
+    let p = zone.player(a).unwrap();
+    let gave = deep_seconds(15.0) - deep_seconds(5.0);
+    assert!(gave > 21.0, "{gave}");
+    let hp = (health as f32 + gave * d.rest_health).min(d.health as f32);
+    assert!((p.health as f32 - hp).abs() <= 2.0, "{} vs {hp}", p.health);
+    let mp = (focus + gave * d.rest_focus).min(d.focus);
+    assert!(
+        (p.mover.focus - mp).abs() < 0.3,
+        "{} vs {mp}",
+        p.mover.focus
+    );
+}
+
+/// SKILLS.md 2.1: with somebody of the party on its feet the rest is the rest's own, however
+/// long; it deepens once the last one rests too, for both. A companion is not asked.
+#[test]
+fn a_rest_deepens_only_when_the_whole_party_rests() {
+    let (world, mut zone, a) = seated_zone();
+    let build = zone.content.build("blade").unwrap().clone();
+    let b = zone.add_player_at(build.clone(), 0, Vec3::new(200.0, 0.0, REST_Z), 0.0);
+    zone.set_party(b, a);
+    let sits = input(0.0, 0.0, buttons::SIT);
+    let idle = input(0.0, 0.0, 0);
+    run(&mut zone, &world, &[(a, idle), (b, idle)], 20 * 64);
+    let p = zone.player(a).unwrap();
+    let d = p.sheet.derived;
+    assert_eq!(p.rest_shared, 0.0, "one of the two stands");
+    let own = 17.0 * d.rest_health;
+    assert!((p.health as f32 - 10.0 - own).abs() <= 2.0, "{}", p.health);
+    // The other sits down: three seconds on it rests, and from then the rest is shared.
+    run(&mut zone, &world, &[(a, idle), (b, sits)], 1);
+    run(&mut zone, &world, &[(a, idle), (b, idle)], 9 * 64);
+    for id in [a, b] {
+        let shared = zone.player(id).unwrap().rest_shared;
+        assert!((shared - 6.0).abs() < 0.2, "{id}: {shared}");
+    }
+    // A companion of the one who rests stands by: the rest stays shared.
+    let c = zone.add_player_at(build, 0, Vec3::new(-200.0, 0.0, REST_Z), 0.0);
+    zone.set_party(c, a);
+    zone.set_commander(c, a);
+    run(&mut zone, &world, &[(a, idle), (b, idle), (c, idle)], 64);
+    assert!(zone.player(a).unwrap().rest_shared > 6.5);
+    // Somebody of another party beside them is not asked either.
+    zone.set_commander(c, 0);
+    zone.set_party(c, c);
+    run(&mut zone, &world, &[(a, idle), (b, idle), (c, idle)], 64);
+    assert!(zone.player(a).unwrap().rest_shared > 7.5);
+    // One of the party gets up: the depth is gone for the one who sits on.
+    run(&mut zone, &world, &[(a, idle), (b, sits)], 2);
+    run(&mut zone, &world, &[(a, idle), (b, idle)], 64);
+    assert_eq!(zone.player(a).unwrap().rest_shared, 0.0);
+}
+
+/// SKILLS.md 2.1: damage keeps the rest (2) and takes its depth: a bleed's pulses hold the
+/// rest at its own rate until three seconds after the last.
+#[test]
+fn damage_takes_the_depth_of_a_rest() {
+    use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
+    let (world, mut zone, a) = seated_zone();
+    let idle = [(a, input(0.0, 0.0, 0))];
+    run(&mut zone, &world, &idle, 12 * 64);
+    assert!(zone.player(a).unwrap().rest_shared > 8.0);
+    let bleed = ApplyStatus {
+        status: Status::Bleed,
+        duration: RATE.ms_to_ticks(2000),
+        magnitude: 1.0,
+        max_stacks: 1,
+        stacking: StackRule::Refresh,
+        target: StatusTarget::Hit,
+        dispellable: true,
+    };
+    zone.apply_status(a, a, &bleed);
+    run(&mut zone, &world, &idle, 2 * 64);
+    let p = zone.player(a).unwrap();
+    assert!(p.mover.resting(p.last_input_tick, RATE.dt()), "it rests on");
+    assert_eq!(p.rest_shared, 0.0, "a bleed's pulse is a fight");
+    run(&mut zone, &world, &idle, 5 * 64);
+    let shared = zone.player(a).unwrap().rest_shared;
+    assert!((1.0..3.5).contains(&shared), "{shared}");
+}
+
 #[test]
 fn a_move_stands_a_sitter_up_over_half_a_second() {
     let (world, mut zone, a) = seated_zone();
@@ -5182,6 +5555,186 @@ fn standing_brings_back_stamina_alone() {
     let p = zone.player(a).unwrap();
     assert_eq!((p.mover.focus, p.health), (0.0, 10));
     assert!((p.mover.stamina - 4.0 * p.sheet.derived.stamina_regen).abs() < 0.2);
+}
+
+/// MATRIX.md 26: who spares its own side hurts nobody of it, by a blow or by a harmful
+/// status, and still hurts an enemy; who does not, hurts whom the blow meets, as always.
+#[test]
+fn who_spares_its_own_side_hurts_nobody_of_it() {
+    use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
+    let strike = |spares: bool, foe: bool| {
+        let world = BoxWorld::floor();
+        let (here, there) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(56.0, 0.0, REST_Z));
+        let mut zone = zone_with(vec![(here, 0.0), (there, 180.0)]);
+        let build = phase2_build(&zone.content);
+        let a = zone.add_player_at(build.clone(), 1, here, 0.0);
+        let b = zone.add_player_at(build, if foe { 2 } else { 1 }, there, 180.0);
+        zone.set_spares(a, spares);
+        let (idle, turned) = (input(0.0, 0.0, 0), input(180.0, 0.0, 0));
+        let press = input(0.0, 0.0, buttons::PRIMARY);
+        tick(&mut zone, &world, &[(a, press), (b, turned)], 0);
+        run(&mut zone, &world, &[(a, idle), (b, turned)], 64);
+        let struck = zone.player(b).unwrap().health < zone.player(b).unwrap().max_health();
+        let slow = ApplyStatus {
+            status: Status::Slow,
+            duration: RATE.ms_to_ticks(2000),
+            magnitude: 0.5,
+            max_stacks: 1,
+            stacking: StackRule::Refresh,
+            target: StatusTarget::Hit,
+            dispellable: true,
+        };
+        zone.apply_status(b, a, &slow);
+        let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
+        let haste = ApplyStatus {
+            status: Status::Haste,
+            ..slow
+        };
+        zone.apply_status(b, a, &haste);
+        let hasted = zone.player(b).unwrap().mover.statuses.has(Status::Haste);
+        (struck, slowed, hasted)
+    };
+    assert_eq!(
+        strike(false, false),
+        (true, true, true),
+        "a friend, as always"
+    );
+    assert_eq!(
+        strike(true, false),
+        (false, false, true),
+        "a friend spared; a boon is one"
+    );
+    assert_eq!(
+        strike(true, true),
+        (true, true, true),
+        "an enemy is not spared"
+    );
+}
+
+/// SKILLS.md 2.3: a blow between two bodies that clients drive is a fight between people:
+/// for five minutes after it neither's rest deepens, however long they sit, and it is the
+/// rest's own all that time; then it deepens as any rest. A mind's blow is no such fight.
+#[test]
+fn a_fight_between_people_keeps_a_rest_from_deepening_for_five_minutes() {
+    let world = BoxWorld::floor();
+    let (here, there) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(56.0, 0.0, REST_Z));
+    let mut zone = zone_with(vec![(here, 0.0), (there, 180.0)]);
+    let build = phase2_build(&zone.content);
+    let a = zone.add_player_at(build.clone(), 1, here, 0.0);
+    let b = zone.add_player_at(build.clone(), 2, there, 180.0);
+    let (idle, turned) = (input(0.0, 0.0, 0), input(180.0, 0.0, 0));
+    let strike = input(0.0, 0.0, buttons::PRIMARY);
+    tick(&mut zone, &world, &[(a, strike), (b, turned)], 0);
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 64);
+    let full = zone.player(b).unwrap().max_health();
+    assert!(zone.player(b).unwrap().health < full, "the blow landed");
+    let fought = zone
+        .player(a)
+        .unwrap()
+        .pvp_at
+        .expect("the striker fought a person");
+    assert_eq!(zone.player(b).unwrap().pvp_at, Some(fought));
+    // Both sit down. Four minutes on, neither's rest has any depth.
+    let sits = buttons::SIT;
+    tick(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, 0.0, sits)), (b, input(180.0, 0.0, sits))],
+        0,
+    );
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 4 * 60 * 64);
+    for id in [a, b] {
+        let p = zone.player(id).unwrap();
+        assert!(p.mover.resting(p.last_input_tick, RATE.dt()), "{id} rests");
+        assert_eq!(p.rest_shared, 0.0, "{id}: no depth within five minutes");
+    }
+    // Past the fifth minute it deepens as any rest.
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 70 * 64);
+    for id in [a, b] {
+        let shared = zone.player(id).unwrap().rest_shared;
+        assert!((5.0..12.0).contains(&shared), "{id}: {shared}");
+    }
+    // A mind's blow is a fight, and no fight between people.
+    let c = zone.add_player_at(build, 2, Vec3::new(0.0, 56.0, REST_Z), 270.0);
+    zone.player_mut(c).unwrap().driver = Driver::Mind;
+    zone.player_mut(a).unwrap().pvp_at = None;
+    let bleed = crate::vocab::ApplyStatus {
+        status: Status::Bleed,
+        duration: RATE.ms_to_ticks(2000),
+        magnitude: 3.0,
+        max_stacks: 1,
+        stacking: crate::vocab::StackRule::Refresh,
+        target: crate::vocab::StatusTarget::Hit,
+        dispellable: true,
+    };
+    let before = zone.player(a).unwrap().health;
+    zone.apply_status(a, c, &bleed);
+    run(&mut zone, &world, &[(a, idle), (b, turned)], 3 * 64);
+    assert!(
+        zone.player(a).unwrap().health < before,
+        "the mind's bleed bit"
+    );
+    assert_eq!(zone.player(a).unwrap().pvp_at, None);
+}
+
+/// SKILLS.md 2.2: on friendly ground a body on its feet has the rest's own rate, HP, ST and
+/// MP, walking too, and never deeper; not within three seconds of damage; and off that
+/// ground standing brings back stamina alone, as it did.
+#[test]
+fn friendly_ground_rests_a_body_on_its_feet_at_the_rest_s_own_rate() {
+    use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
+    let (world, mut zone, a) = tired_zone();
+    zone.set_friendly(a, true);
+    let idle = [(a, input(0.0, 0.0, 0))];
+    run(&mut zone, &world, &idle, 10 * 64);
+    run(&mut zone, &world, &[(a, input(0.0, 1.0, 0))], 10 * 64);
+    let p = zone.player(a).unwrap();
+    let d = p.sheet.derived;
+    assert!(!p.mover.seated());
+    assert_eq!(p.rest_shared, 0.0, "no rest, no depth");
+    let hp = (10.0 + 20.0 * d.rest_health).min(d.health as f32);
+    assert!((p.health as f32 - hp).abs() <= 2.0, "{} vs {hp}", p.health);
+    let mp = (20.0 * d.rest_focus).min(d.focus);
+    assert!(
+        (p.mover.focus - mp).abs() < 0.3,
+        "{} vs {mp}",
+        p.mover.focus
+    );
+    let st = (20.0 * d.rest_stamina).min(d.stamina);
+    assert!(
+        (p.mover.stamina - st).abs() < 0.5,
+        "{} vs {st}",
+        p.mover.stamina
+    );
+    // A bleed's pulses are a fight: nothing comes back until three seconds after the last.
+    let bleed = ApplyStatus {
+        status: Status::Bleed,
+        duration: RATE.ms_to_ticks(2000),
+        magnitude: 1.0,
+        max_stacks: 1,
+        stacking: StackRule::Refresh,
+        target: StatusTarget::Hit,
+        dispellable: true,
+    };
+    zone.player_mut(a).unwrap().mover.focus = 0.0;
+    zone.apply_status(a, a, &bleed);
+    // (The second before its first pulse is still quiet.)
+    run(&mut zone, &world, &idle, 3 * 64);
+    let held = zone.player(a).unwrap().mover.focus;
+    assert!(held < 1.3 * d.rest_focus, "{held}");
+    run(&mut zone, &world, &idle, 64 + 32);
+    assert_eq!(zone.player(a).unwrap().mover.focus, held);
+    run(&mut zone, &world, &idle, 4 * 64 + 32);
+    assert!(zone.player(a).unwrap().mover.focus > held + 3.0 * d.rest_focus);
+    // Off friendly ground a body on its feet gets its stamina and nothing else.
+    zone.set_friendly(a, false);
+    let (focus, health) = {
+        let p = zone.player(a).unwrap();
+        (p.mover.focus, p.health)
+    };
+    run(&mut zone, &world, &idle, 5 * 64);
+    let p = zone.player(a).unwrap();
+    assert_eq!((p.mover.focus, p.health), (focus, health));
 }
 
 #[test]

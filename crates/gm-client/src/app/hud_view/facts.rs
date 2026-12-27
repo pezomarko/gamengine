@@ -122,6 +122,85 @@ pub(crate) struct TargetFacts {
     pub elements: Vec<Element>,
     pub weak: Vec<Element>,
     pub shrugs: Vec<Element>,
+    /// What ails a foe (LOOK.md 3.4): the harmful statuses on it, under its health.
+    pub harms: Vec<HarmFacts>,
+}
+
+/// A harmful status on the one fought: its name, how long it still lasts where the own
+/// hand put it there (`6 s`; the zone sends that a body has it, not for how long), and what
+/// it does to it, in a few words.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct HarmFacts {
+    pub name: String,
+    pub left: Option<String>,
+    pub line: String,
+}
+
+/// The most statuses the plate of the one fought tells of.
+pub(crate) const HARMS_SHOWN: usize = 3;
+
+/// The harmful statuses the moves of a kit put on whom they strike, each with the longest
+/// any of them puts it there for, in ticks: what the own hand may have put on a body it hit.
+pub(crate) fn kit_puts(kit: &gm_core::build::Kit) -> Vec<(gm_core::vocab::Status, u32)> {
+    use gm_core::vocab::{ApplyStatus, Status, StatusTarget, Trigger, Verb};
+    let mut out: Vec<(Status, u32)> = Vec::new();
+    let mut put = |st: &ApplyStatus| {
+        let never_kept = matches!(st.status, Status::Cleanse | Status::Dispel);
+        if st.status.is_boon() || never_kept || st.target == StatusTarget::Actor {
+            return;
+        }
+        match out.iter_mut().find(|(status, _)| *status == st.status) {
+            Some((_, ticks)) => *ticks = (*ticks).max(st.duration),
+            None => out.push((st.status, st.duration)),
+        }
+    };
+    for ability in &kit.abilities {
+        for step in &ability.steps {
+            match &step.verb {
+                Verb::ApplyStatus(st) => put(st),
+                Verb::AreaEffect(area) => area.effects.iter().for_each(&mut put),
+                Verb::Projectile(bolt) => {
+                    for trigger in bolt.on_hit.iter().chain(&bolt.on_expire) {
+                        match trigger {
+                            Trigger::Status(st) => put(st),
+                            Trigger::Area(area) => area.effects.iter().for_each(&mut put),
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// What ails the foe `id`, whose statuses are `mask`: each harmful one by the table's name
+/// and its line about an enemy, with the time left of one the own hand put there (`put`).
+pub(crate) fn harms_of(
+    id: u32,
+    mask: u32,
+    put: &[(u32, gm_core::vocab::Status, web_time::Instant)],
+    now: web_time::Instant,
+) -> Vec<HarmFacts> {
+    use gm_core::vocab::Status;
+    Status::ALL
+        .into_iter()
+        .filter(|status| mask & (1 << status.index()) != 0)
+        .filter(|status| !status.is_boon() && !matches!(status, Status::Cleanse | Status::Dispel))
+        .take(HARMS_SHOWN)
+        .map(|status| {
+            let key = status.name();
+            let until = put.iter().find(|(on, s, _)| *on == id && *s == status);
+            let left = until
+                .and_then(|(.., until)| until.checked_duration_since(now))
+                .map(|left| num::secs((left.as_millis() as u32 / 1000 + 1) * 1000));
+            HarmFacts {
+                name: find("status", key, "name").unwrap_or(key).to_string(),
+                left: left.filter(|_| !status.lingers()),
+                line: find("status", key, "foe").unwrap_or_default().to_string(),
+            }
+        })
+        .collect()
 }
 
 /// The objective's paper: the stage, what to do, the own part of the trial under way,
@@ -197,6 +276,13 @@ pub(crate) struct GoalFacts {
     pub name: String,
     /// How far from the own body, in the engine's units.
     pub dist: f32,
+    pub here: bool,
+}
+
+impl GoalFacts {
+    pub(crate) fn far(&self) -> Option<f32> {
+        (!self.here).then_some(self.dist)
+    }
 }
 
 /// The firearm in hand (MODES.md 3.8).
@@ -219,6 +305,9 @@ pub(crate) struct HudMarks {
     /// Where the practice ground's weapon racks stand, those side by side as one.
     pub racks: Vec<Vec3>,
     pub forges: Vec<Vec3>,
+    pub altars: Vec<Vec3>,
+    pub doors: Vec<gm_bsp::Travel>,
+    pub travels: Vec<gm_bsp::Travel>,
     /// The map's places by their keys (`yard`, `square`), as boxes.
     pub areas: Vec<gm_bsp::Area>,
 }
@@ -231,7 +320,31 @@ impl HudMarks {
             shrines: bsp.points("gm_shrine"),
             racks: rack_signs(bsp),
             forges: bsp.points("gm_forge"),
+            altars: bsp.points("gm_altar"),
+            doors: bsp.doors(),
+            travels: bsp.travels(),
             areas: bsp.areas(),
+        }
+    }
+
+    pub(super) fn is_here(&self, key: &str, goal: Vec3, me: Vec3) -> bool {
+        let feet = feet_of(me);
+        let by = |points: &[Vec3]| {
+            let mut points = points.iter();
+            points.any(|p| gm_net::control::stall_in_reach((*p).into(), feet.into()))
+        };
+        match key {
+            "shrine" => by(&self.shrines),
+            "forge" => by(&self.forges),
+            gm_net::control::RITE if !self.altars.is_empty() => by(&self.altars),
+            _ => match key.strip_prefix("to:") {
+                Some(zone) => {
+                    let door =
+                        gm_bsp::marks::door_among(&self.doors, &self.travels, &self.areas, feet);
+                    door.is_some_and(|door| door.to == zone)
+                }
+                None => (goal - me).length() <= HERE_UNITS,
+            },
         }
     }
 
@@ -352,6 +465,8 @@ pub(crate) struct TargetSeen {
     pub health: Option<u16>,
     /// Its elements, bits by `Element`'s order.
     pub aspects: u8,
+    /// Its statuses, a bit each by `Status`'s index, as the zone sends them.
+    pub status: u32,
 }
 
 /// A body's name as a player reads it: a creature's and a townsman's from the table by
@@ -461,7 +576,6 @@ impl HudFacts {
         // raid, so he is told that and sent to the way out, not to a room with nobody in it.
         let gone = stage.and_then(|(_, s)| Some((o.stage_gone(pack, s)?, s)));
         let goal = match (stage, on) {
-            (Some(_), _) if gone.is_some() => doors::way_out(seen.marks, c.mover.mv.origin),
             (Some((_, s)), _) => goal_of(o, c, s, seen.marks),
             (None, Some(after::On::To(row))) => {
                 after::goal(row, &o.zone_name, c.mover.mv.origin, seen.marks)
@@ -502,8 +616,7 @@ impl HudFacts {
                 if let (Some(step), Some(goal)) = (step, &goal) {
                     t.task = step.task(doors);
                     t.share = None;
-                    let far = (goal.dist > HERE_UNITS).then_some(goal.dist);
-                    t.place = Some((goal.name.clone(), far));
+                    t.place = Some((goal.name.clone(), goal.far()));
                 }
                 // What is true of a stage this raid cannot give, and what to do about it.
                 if let Some((gone, s)) = gone {
@@ -676,6 +789,10 @@ fn target_facts(
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),
         shrugs: against(|m| m < 1.0),
+        harms: match t.side {
+            BodySide::Foe => harms_of(t.id, t.status, &o.hud.put, web_time::Instant::now()),
+            _ => Vec::new(),
+        },
     }
 }
 
@@ -746,6 +863,9 @@ pub(crate) fn goal_of(
 ) -> Option<GoalFacts> {
     let me = c.mover.mv.origin;
     let far = |at: &Vec3| (*at - me).length();
+    if o.stage_gone(o.pack.as_ref()?, stage).is_some() {
+        return doors::way_out(marks, me);
+    }
     // The fight is won and the wash is left: the way is to the shrine.
     if o.hud.part_of(&stage.trial).is_some_and(|part| part.over)
         && let Some(at) = marks
@@ -758,6 +878,7 @@ pub(crate) fn goal_of(
             at,
             name: crate::words::place("shrine").0.to_string(),
             dist: far(&at),
+            here: marks.is_here("shrine", at, me),
         });
     }
     // A stage that is one creature's fight, wherever it stands: over its head.
@@ -766,6 +887,7 @@ pub(crate) fn goal_of(
             at,
             name: name_of(o, id),
             dist: far(&at),
+            here: far(&at) <= HERE_UNITS,
         });
     }
     let way = format!("to:{}", stage.zone);
@@ -789,21 +911,25 @@ pub(crate) fn goal_of(
         at: goal.origin,
         name: name.to_string(),
         dist: far(&goal.origin),
+        here: marks.is_here(&goal.key, goal.origin, me),
     })
 }
 
-/// The stage the tracker is on and how far its place is from the own body, in the
-/// engine's units (`None` where this map has no mark for it): my character's window
-/// says the same (CLIENT.md 4.5.1).
-pub(crate) fn way_now(o: &Online, marks: &HudMarks) -> Option<(String, Option<f32>)> {
+/// The stage the tracker is on and its place (`None` where this map has no mark for it): my
+/// character's window says the same (CLIENT.md 4.5.1).
+pub(crate) fn way_now(o: &Online, marks: &HudMarks) -> Option<(String, Option<GoalFacts>)> {
     let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
     let (_, stage) = stage_now(o, pack)?;
-    let far = goal_of(o, c, stage, marks).map(|goal| goal.dist);
-    Some((stage.key.clone(), far))
+    Some((stage.key.clone(), goal_of(o, c, stage, marks)))
 }
 
-/// Nearer than this the tracker says "Here" and no waypoint is drawn: 3 m.
-pub(crate) const HERE_UNITS: f32 = 96.0;
+pub(super) fn feet_of(me: Vec3) -> Vec3 {
+    me + Vec3::Z * Hull::Player.mins().z
+}
+
+/// Nearer than this to a place where nothing is used the tracker says "Here" and no waypoint
+/// is drawn: 3 m. Where `E` is pressed, "Here" is where it works (`GoalFacts::here`).
+pub(super) const HERE_UNITS: f32 = 96.0;
 
 fn tracker_facts(
     o: &Online,
@@ -849,7 +975,7 @@ fn tracker_facts(
             None => part.filter(|part| !part.over).map(ShareFacts::of),
         },
         earns: earns(o, pack, stage),
-        place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
+        place: goal.map(|g| (g.name.clone(), g.far())),
     })
 }
 

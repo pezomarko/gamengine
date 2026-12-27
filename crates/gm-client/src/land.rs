@@ -1850,10 +1850,11 @@ impl TileMesh {
                 0,
                 0,
             ];
+            let o = fall.out;
             flat(
                 &[
-                    [a[0], a[1], fall.foot],
-                    [b[0], b[1], fall.foot],
+                    [a[0] + o[0], a[1] + o[1], fall.foot],
+                    [b[0] + o[0], b[1] + o[1], fall.foot],
                     [b[0], b[1], fall.top],
                     [a[0], a[1], fall.top],
                 ],
@@ -4270,6 +4271,7 @@ mod tests {
             frame: gm_core::vocab::ArchetypeFrame::Striker,
             crouched: false,
             enemy: true,
+            unhurt: false,
         };
         let towards = (body.capsule().center() - eye).normalize();
         let vp = glam::camera::rh::proj::directx::perspective(
@@ -4879,7 +4881,7 @@ mod tests {
     /// `tend` called for a body standing at `body` until nothing has come for a while;
     /// the seconds it took.
     fn rv5_settle(land: &mut Land, shown: &mut Scoped, body: Vec3) -> f32 {
-        let began = std::time::Instant::now();
+        let began = web_time::Instant::now();
         let (mut quiet, mut last) = (0, (0, 0));
         while quiet < 60 && began.elapsed().as_secs() < 60 {
             land.tend(shown, body, 1.0 / 60.0);

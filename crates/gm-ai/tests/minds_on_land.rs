@@ -447,17 +447,18 @@ fn on_land_a_camp_of_five_answers_as_one_each_keeps_its_leash_and_all_stand_home
     }
     // Each chased, never in anything, and kept its leash: a venomer as far as its tether (its
     // 640 leash less the chase's margin), the sentinel and the cutthroats a dash past theirs
-    // (Dash is in both kits; a cutthroat's 400 leash is a tether of 200, half the leash), and
-    // no farther than a dash's slide past the leash, as on a map. (Inside the leash until
-    // main's fights of 2026-12-26: the east cutthroat then dashed twice a second apart, the
-    // second from 313 units out, and slid to 415.6 of its 400 before it walked back.)
+    // (Dash is in both kits; a cutthroat's 400 leash is a tether of 200, half the leash). What
+    // the land needs of the others is that they stay on the ground their post holds, the leash
+    // and the chase's margin (review RV2, 2026-12-26): how far a dash slides past the tether
+    // is the maps' fighter's, not the land's. (On main's fights of 2026-12-26 the east
+    // cutthroat dashed twice a second apart and slid to 415.6 of its leash of 400.)
     for (p, s) in posts.iter().zip(&seen) {
         let leash = zone.content.creature(&p.creature).unwrap().1.leash;
         let tether = (leash - 256.0).max(leash * 0.5);
         let bound = if p.creature == "venomer" {
             tether + 64.0
         } else {
-            leash + 64.0
+            leash + gm_ai::creature::CHASE_MARGIN
         };
         assert!(s.farthest > 96.0, "{}: {s:?}", p.creature);
         assert!(s.farthest < bound, "{}: {s:?}", p.creature);

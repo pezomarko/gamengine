@@ -100,6 +100,7 @@ fn cast_at(
             frame: p.frame(),
             crouched: false,
             enemy: true,
+            unhurt: false,
         }];
         let p = zone.player(me).unwrap();
         let (mover, sheet) = (p.mover, p.sheet.clone());
@@ -296,4 +297,82 @@ fn a_walk_at_a_wall_ends_on_a_land_as_it_ends_on_a_map() {
     assert_eq!(still, None, "on a land the walk ends");
     // About a second to the wall and one standing at it.
     assert!(secs < 3.0, "the keys were pressed for {secs:.1} s of 20");
+}
+
+#[test]
+fn blows_land_from_wherever_the_walk_up_ended() {
+    let mut world = BoxWorld { solids: Vec::new() };
+    world.push(
+        Vec3::new(-300.0, -300.0, -64.0),
+        Vec3::new(300.0, 300.0, 0.0),
+    );
+    let rate = TickRate::COMBAT;
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("the content");
+    const BLOWS: u32 = 4;
+    let mut beside = Vec::new();
+    for (weapon, off) in [("sword", 200.0), ("dagger", 200.0), ("dagger", 50.0)] {
+        for deg in (0..360).step_by(3) {
+            let way = Vec3::from((glam::Vec2::from_angle((deg as f32).to_radians()), 0.0));
+            let camera = deg as f32 + 170.0;
+            let mut zone = Zone::new(rate, 7, Vec::new(), pack.clone());
+            let start = Vec3::new(0.0, 0.0, 24.0);
+            let me = zone.add_body(soldier(&pack, weapon), start, camera, Driver::Mind);
+            let foe = Sheet::new(pack.build("ironclad").unwrap().clone(), &pack, 2);
+            let foe = zone.add_body(foe, start + way * off, 0.0, Driver::Mind);
+            let mut rpg = Rpg::new();
+            rpg.target = Some(foe);
+            let (mut pressed, mut landed, mut idle) = (0, 0, 0);
+            for tick in 1..=12 * rate.hz() {
+                let p = zone.player(foe).unwrap();
+                let bodies = [Body {
+                    id: foe,
+                    origin: p.mover.mv.origin,
+                    frame: p.frame(),
+                    crouched: false,
+                    enemy: true,
+                    unhurt: false,
+                }];
+                let p = zone.player(me).unwrap();
+                let (mover, sheet) = (p.mover, p.sheet.clone());
+                let busy = mover.script.is_some() || rpg.act.is_some();
+                idle = if busy { 0 } else { idle + 1 };
+                if pressed < BLOWS && (pressed == 0 || idle > 20) {
+                    rpg.ask(Act::Primary);
+                    pressed += 1;
+                    idle = 0;
+                }
+                let still = Hands::default();
+                let f = rpg.frame(
+                    &world,
+                    &sheet,
+                    &mover,
+                    &bodies,
+                    still,
+                    camera,
+                    tick,
+                    rate.hz(),
+                );
+                let input = Input {
+                    buttons: f.buttons,
+                    yaw: camera,
+                    forward: f.forward,
+                    side: f.side,
+                    ability: f.ability,
+                    target: f.target,
+                    ..Input::default()
+                };
+                zone.drive(me, input);
+                zone.step(&world);
+                for e in std::mem::take(&mut zone.events) {
+                    if let ZoneEvent::Hit { attacker, .. } = e {
+                        landed += u32::from(attacker == me);
+                    }
+                }
+            }
+            if landed != BLOWS {
+                beside.push((weapon, off, deg, landed));
+            }
+        }
+    }
+    assert!(beside.is_empty(), "{} of 360: {beside:?}", beside.len());
 }

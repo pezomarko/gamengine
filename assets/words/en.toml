@@ -71,12 +71,12 @@ line = "Spent by your guard, by bows and by the body's moves. It returns by itse
 [stat.mana]
 name = "Mana"
 format = "{n}"
-line = "Spent by spells. It returns only while you sit and rest."
+line = "Spent by spells. It returns while you sit and rest, and in a town on your feet too."
 
 [stat.rest_health]
 name = "Health while resting"
 format = "+{rate}/s"
-line = "Sit down for three seconds and health starts to return."
+line = "Sit for three seconds and health returns, faster the longer your whole party rests."
 
 [stat.rest_stamina]
 name = "Stamina while resting"
@@ -86,7 +86,7 @@ line = "Stamina returns faster while you sit."
 [stat.rest_mana]
 name = "Mana while resting"
 format = "+{rate}/s"
-line = "Mana returns only while you sit."
+line = "Mana returns while you sit; in a town also on your feet."
 
 [stat.weapon_damage]
 name = "Weapon damage"
@@ -347,6 +347,7 @@ hover = "An element is what your spells are made of, and it changes what spells 
 [status.slow]
 name = "Slowed"
 line = "You move slower."
+foe = "Moves slower."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.haste]
 name = "Quickened"
@@ -355,30 +356,37 @@ line = "You move faster."
 [status.root]
 name = "Rooted"
 line = "You cannot move. You can still turn, guard and strike."
+foe = "Cannot move."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.bleed]
 name = "Bleeding"
 line = "You lose health every second, armour or not. Each new wound adds to it."
+foe = "Loses health every second, armour or not."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.burn]
 name = "Burning"
 line = "Fire damage every second."
+foe = "Fire damage every second."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.chill]
 name = "Chilled"
 line = "You move slower with each layer. The third freezes you in place."
+foe = "Slower with each layer; the third freezes it."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.shock]
 name = "Shocked"
 line = "Your move and your guard are interrupted."
+foe = "Its move and its guard are interrupted."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.silence]
 name = "Silenced"
 line = "You cannot cast spells."
+foe = "Cannot cast spells."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.stagger]
 name = "Staggered"
 line = "You cannot act or guard, and you barely move."
+foe = "Cannot act or guard."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.fortify]
 name = "Hardened"
@@ -387,10 +395,12 @@ line = "You take less damage."
 [status.weaken]
 name = "Weakened"
 line = "You deal less damage."
+foe = "Deals less damage."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.expose]
 name = "Exposed"
 line = "Your armour counts for nothing."
+foe = "Its armour counts for nothing."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.regen]
 name = "Mending"
@@ -403,14 +413,17 @@ line = "Nobody sees you until they are close."
 [status.knockdown]
 name = "Knocked Down"
 line = "You are on the ground: no moves, no guard, and every hit lands in full."
+foe = "On the ground: every hit lands in full."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.launched]
 name = "Airborne"
 line = "Thrown into the air. You can do nothing until you land and get up."
+foe = "In the air: it can do nothing."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.taunt]
 name = "Taunted"
 line = "You are turned to face whoever roared, and held there."
+foe = "Held facing whoever roared."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [status.fury]
 name = "Fury"
@@ -428,6 +441,7 @@ line = "Removes every helpful effect."
 name = "Venom"
 being = "full of venom"      # "You are {being}", where the name is no word for that (the other harms' are)
 line = "You lose health every second for each dose, until a shrine washes it off."
+foe = "Loses health every second for each dose."   # the same, said of an enemy on its plate (LOOK.md 3.4)
 
 [statusword]
 harm = "Harmful effect"
@@ -2211,7 +2225,7 @@ arena_here = "Strike whoever has a red name. Blue names are on your side."
 arena_first = "Blue names fight beside you. Strike whoever has a red one."
 arena_rules = "No rounds and no prize. Who falls is up again in a moment."
 arena_leave = "To leave: Escape, then Travel."
-tally = "Since you came: {a} felled, {b} times down."   # {a} by the own hand, {b} oneself
+tally = "Kills since you came: {a}. Deaths: {b}."   # {a} by the own hand, {b} oneself
 smith = "Better weapons to forge."
 smith_at = "Smith"
 smith_do = "Forge better weapons, and move your Essence into one."
@@ -2291,6 +2305,7 @@ held = "Your party is still watching."
 [teach.look]
 text = "Move the mouse to look around."
 text_free = "Click once, then move the mouse to look around."
+text_keys = "The arrow keys turn the view."   # the keyboard alone (MODES.md 13.1)
 text_classic = "{k.look} to turn the camera. {k.zoom} to zoom."
 text_touch = "Drag on the right half of the screen to look around."
 text_touch_classic = "Drag to turn the camera. Pinch to zoom."
@@ -2994,7 +3009,8 @@ not_sure = "Not sure? Take any. In the Yard you can switch as often as you like,
 [ui.create_name]
 title = "What are you called?"
 name = "Name"
-hint = "2 to 24 characters: letters, digits, and single spaces, - or ' between them. A letter first."
+hint = "2 to 24 characters: letters, digits, and single spaces, - or ' between them. A letter first. A letter with a mark counts for two."
+full = "No more fits: 24 characters at most, and a letter with a mark counts for two."
 begin = "Begin"
 back = "Back"
 for_good = "The name is for good."
@@ -3013,7 +3029,7 @@ stack = "{item} ×{n}"
 # name errors (gm-hub-proto names.rs character_name: the hub's words today)
 [ui.name_error]
 too_short = "A name needs at least 2 characters."
-too_long = "A name can be 24 characters at most."
+too_long = "A name can be 24 characters at most. A letter with a mark counts for two."
 first_letter = "A name starts with a letter."
 letters = "Letters, digits, and single spaces, hyphens or apostrophes between them."
 reserved = "That name is kept for the game. Choose another."
@@ -3292,6 +3308,10 @@ invert = "Invert mouse up and down"
 invert_look = "Invert look up and down"   # the same, under a finger
 jolt = "Camera jolt on heavy blows"      # FEEL.md 3.6: a small jolt of the view's angles, on by default
 keep_striking = "Classic: keep striking the picked enemy"   # MODES.md 5.7: shown to who plays Classic, off by default
+spare = "No friendly fire"   # MATRIX.md 26: the own blows spare the own side; off by default
+homing = "Homing shots"   # MODES.md 17: the weapon's upgrade as a switch, until a quest or a craft gives it; off by default
+meter = "Count damage and healing"   # CLIENT.md 4.7: what the own hand dealt and healed, on the HUD; off by default
+keyboard_only = "Keyboard only: no mouse"   # MODES.md 13.1: the arrows turn the view, 1 and 2 are the mouse's buttons; off by default
 fullscreen = "Fullscreen"
 back = "Back"
 size_small = "Small"
@@ -3328,6 +3348,9 @@ scope = "Scope, or a closer look"
 weapon_in_hand = "Take in hand: weapon, second move, knife"
 target = "Walk there; pick an enemy, then strike it"
 next_target = "Pick the next enemy in sight"
+lock = "Lock on the enemy in front, if switched on"   # MODES.md 16: the action style's Tab
+style_bound = "The Rite bound your control style."   # the Controls page: why the style's switch is not there (MATRIX.md 25)
+lock_box = "Tab locks on an enemy: the view stays on it"   # the page's own box (Settings::target_lock)
 turn_camera = "Turn the camera"
 zoom = "Zoom"
 use = "Use what you stand at"
@@ -3427,7 +3450,17 @@ shared = "It shares a cooldown with {ability}."
 full = "{n} skills are the most. Take one out first."
 
 # ---------- the HUD (hud_view.rs) ----------
+# The count of what the own hand dealt and healed (CLIENT.md 4.7, Settings::meter).
+[ui.meter]
+fight = "Fight"
+stay = "Here"
+dealt = "{n} dealt"
+healed = "{n} healed"
+fight_over = "Fight over: {dealt} damage dealt, {healed} healed."
+stay_over = "{place}, in all: {dealt} damage dealt, {healed} healed."
+
 [ui.hud]
+lock_none = "No enemy in front to lock on."   # MODES.md 16: Tab found nobody
 objective = "{do}"
 objective_key = "{k.journey}"
 target_health = "{n} / {max}"
@@ -3444,8 +3477,6 @@ cast_heal = "{ability}: click whom to heal"
 cast_heal_touch = "{ability}: tap whom to heal"
 cast_enemy = "{ability}: click an enemy"
 cast_enemy_touch = "{ability}: tap an enemy"
-cast_whom = "{ability}: click whom to use it on"
-cast_whom_touch = "{ability}: tap whom to use it on"
 cast_place = "{ability}: click where to use it"
 cast_place_touch = "{ability}: tap where to use it"
 touch_menu = "Menu"
@@ -3486,12 +3517,14 @@ party = "[Party] {who}: {text}"
 whisper_from = "[Whisper] {who}: {text}"
 whisper_to = "[To {who}] {text}"
 whisper_how = "Type /w, a name and your words to whisper."
+whisper_space = "A name with a space is written without it: /w {name} and your words."   # after "Nobody called Qa is in the game.", where a word of the text may be the rest of the name
 no_reply = "Nobody has whispered to you."
+aloud = "You speak to everybody again."   # the answer to /s after a whisper (CLIENT.md 5)
 ignoring = "You no longer hear {who}."
 hearing = "You hear {who} again."
 ignoring_none = "You ignore nobody."
 ignoring_list = "You do not hear {list}."
-help = "/p to your party · /w NAME to one player · /r to answer a whisper · /invite NAME · /leave · /ignore NAME · /unignore NAME"
+help = "/p to your party · /w NAME to one player · /r to answer a whisper · /s to everybody again · /invite NAME · /leave · /ignore NAME · /unignore NAME"
 
 # ---------- people, party, trade (people.rs) ----------
 [ui.people]
@@ -3782,7 +3815,7 @@ text = "Something is in the way."
 [said.bag_full]
 text = "Your inventory is full. Put something in storage or sell it first."  # HubError::Full "no room"; hub_link.rs:280, 305
 [said.stack_full]
-text = "That is too many. The limit is {item} {n}."  # gm-hub economy.rs `at_the_cap`: said to whoever asked, so it is true of both sides of a trade ({n} is "×5")
+text = "That is too many. The limit is {item} {n}."  # gm-hub economy.rs `at_the_cap` ({n} is "×5"); a trade says `trade_limit`, to both
 [said.storage_full]
 text = "Your storage is full."
 [said.bar_cells]
@@ -4072,7 +4105,9 @@ text = "Something in the offer is no longer there. Look at it again."
 [said.trade_coin_short]
 text = "One of you has less coin than was offered. Look at the offer again."
 [said.trade_no_room]
-text = "One of you has no room for what was offered. If that is you, make room and accept again."
+text = "One of you has no room for what was offered. Offer something back, or cancel and make room."
+[said.trade_limit]
+text = "One of you cannot carry that many of one thing. Look at the offer again."
 [said.hire_own]
 text = "You cannot hire your own character."                     # economy.rs:3780
 [said.hire_gone]

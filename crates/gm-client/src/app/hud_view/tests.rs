@@ -115,6 +115,20 @@ fn fight() -> HudFacts {
             elements: vec![Element::Ground],
             weak: vec![Element::Water, Element::Grass],
             shrugs: vec![Element::Electric],
+            // What ails it (LOOK.md 3.4): one the own hand put there, with its time, and
+            // one of somebody else's, whose time nobody told.
+            harms: vec![
+                HarmFacts {
+                    name: "Burning".to_string(),
+                    left: Some("4 s".to_string()),
+                    line: "Fire damage every second.".to_string(),
+                },
+                HarmFacts {
+                    name: "Chilled".to_string(),
+                    left: None,
+                    line: "Slower with each layer; the third freezes it.".to_string(),
+                },
+            ],
         }),
         tracker: Some(TrackerFacts {
             title: "The Gate".to_string(),
@@ -175,6 +189,7 @@ fn arrival() -> HudFacts {
         at: Vec3::new(0.0, -900.0, 0.0),
         name: "Sparring Master".to_string(),
         dist: 1024.0,
+        here: false,
     });
     facts
 }
@@ -268,6 +283,7 @@ fn lesson_from_afar() -> HudFacts {
         at,
         name: "Sparring Master".to_string(),
         dist: 330.0,
+        here: false,
     });
     facts.speech.as_mut().expect("he speaks").at = at + Vec3::Z * 40.0;
     facts
@@ -538,6 +554,55 @@ fn the_dot_in_the_middle_is_not_the_classic_style_s() {
         assert_eq!(drawn, dots, "{style:?}");
         assert!(canvas.texts.iter().any(|t| t.2 == "3 hits"), "{style:?}");
     }
+}
+
+#[test]
+fn the_lesson_and_the_waiting_cast_order_the_same_click() {
+    use crate::teach::{Click, How, to_click};
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let pack = gm_content::load_dir(std::path::Path::new(dir), gm_core::tick::TickRate::COMBAT)
+        .expect("the content");
+    let mut seen = std::collections::HashMap::new();
+    for def in &pack.abilities {
+        let how = How::of(&def.ability);
+        *seen.entry(format!("{:?}", how.click())).or_insert(0) += 1;
+        for finger in [false, true] {
+            let sentences = (to_click(how, finger), waits::asks(&def.ability, finger));
+            let agree: &[(W, W)] = match (how.click(), finger) {
+                (Click::Enemy, false) => &[(W::TeachHintClick, W::UiHudCastEnemy)],
+                (Click::Enemy, true) => &[(W::TeachHintTap, W::UiHudCastEnemyTouch)],
+                (Click::Friend, false) => &[(W::TeachHintFriendClick, W::UiHudCastHeal)],
+                (Click::Friend, true) => &[(W::TeachHintFriendTap, W::UiHudCastHealTouch)],
+                (Click::Ground, false) => &[
+                    (W::TeachHintClickAnywhere, W::UiHudCastPlace),
+                    (W::TeachHintSideClick, W::UiHudCastPlace),
+                ],
+                (Click::Ground, true) => &[
+                    (W::TeachHintTapAnywhere, W::UiHudCastPlaceTouch),
+                    (W::TeachHintSideTap, W::UiHudCastPlaceTouch),
+                ],
+            };
+            assert!(agree.contains(&sentences), "{}: {sentences:?}", def.key);
+        }
+    }
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    let click = |key: &str| {
+        let def = pack.abilities.iter().find(|d| d.key == key);
+        How::of(&def.expect("an ability").ability).click()
+    };
+    for key in [
+        "frost_nova",
+        "seal_of_silence",
+        "whirlwind",
+        "quake",
+        "haste",
+    ] {
+        assert_eq!(click(key), Click::Ground, "{key}");
+    }
+    for key in ["firebolt", "sword", "charge", "poison_cloud", "dispel"] {
+        assert_eq!(click(key), Click::Enemy, "{key}");
+    }
+    assert_eq!(click("mend"), Click::Friend);
 }
 
 /// MODES.md 5.3 (PLAY-B, B-42): a cast that waits for its click says over the bar what to
@@ -1338,6 +1403,91 @@ fn a_townsman_chosen_is_told_and_not_weighed() {
     }
 }
 
+/// LOOK.md 3.4 (the owner, 2026-12-26): what ails the one fought stands under its health,
+/// each status by its name with the time left of one the own hand put there and what it
+/// does in a few words, inside the plate at every size; fingers, under whose plate the
+/// banner hangs, have none of it; and the plate of one that ails nothing is as it was.
+#[test]
+fn the_plate_of_the_one_fought_tells_what_ails_it() {
+    for size in SIZES {
+        let touch = size == (1560.0, 720.0);
+        let (_, state, _) = draw(size, &fight(), touch);
+        let plate = rect_of(&state, "hud.target");
+        let at = format!("{}x{}", size.0, size.1);
+        let row = |text: &str| state.seen.iter().find(|s| s.text == text);
+        assert_eq!(row("Burning 4 s").is_some(), !touch, "{at}");
+        assert_eq!(row("Chilled").is_some(), !touch, "{at}");
+        let mut healthy = fight();
+        healthy.target.as_mut().unwrap().harms.clear();
+        let (_, without, _) = draw(size, &healthy, touch);
+        let bare = rect_of(&without, "hud.target");
+        if touch {
+            assert_eq!(plate, bare, "{at}");
+            continue;
+        }
+        assert!(plate.h > bare.h, "{at}: {plate:?} against {bare:?}");
+        for text in ["Burning 4 s", "Chilled"] {
+            let r = row(text).unwrap().rect;
+            let inside = r.x >= plate.x && r.x + r.w <= plate.x + plate.w;
+            assert!(
+                inside && r.y + r.h <= plate.y + plate.h,
+                "{at}: {text} {r:?}"
+            );
+        }
+        assert!(state.shows("Fire damage every second."), "{at}");
+    }
+}
+
+/// LOOK.md 3.4: what the own hand may have put on a body is every harmful status a move
+/// of the kit puts on whom it strikes, for the longest any move does; and what ails a foe
+/// is what the zone says it has, harmful, with the time left of what the own hand put.
+#[test]
+fn what_ails_a_foe_is_what_the_zone_says_and_the_time_is_the_own_hand_s() {
+    use gm_core::vocab::Status;
+    let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::COMBAT);
+    let mut all: Vec<(Status, u32)> = Vec::new();
+    for preset in &pack.builds {
+        let sheet = gm_core::build::Sheet::new(preset.build.clone(), &pack, 1);
+        for (status, ticks) in kit_puts(&sheet.kit) {
+            assert!(
+                !status.is_boon() && ticks > 0,
+                "{}: {status:?}",
+                preset.name
+            );
+            all.push((status, ticks));
+        }
+    }
+    assert!(all.iter().any(|(s, _)| *s == Status::Chill), "{all:?}");
+    let now = web_time::Instant::now();
+    let later = |secs: u64| now + std::time::Duration::from_secs(secs);
+    let bit = |s: Status| 1u32 << s.index();
+    let put = [
+        (7, Status::Burn, later(4)),
+        (7, Status::Slow, later(9)),
+        (8, Status::Chill, later(2)),
+    ];
+    // The body has a burn of the own hand's, a chill of somebody's, and a boon.
+    let mask = bit(Status::Burn) | bit(Status::Chill) | bit(Status::Haste);
+    let harms = harms_of(7, mask, &put, now);
+    let said: Vec<(&str, Option<&str>)> = harms
+        .iter()
+        .map(|h| (h.name.as_str(), h.left.as_deref()))
+        .collect();
+    assert_eq!(said, [("Burning", Some("5 s")), ("Chilled", None)]);
+    assert!(
+        harms
+            .iter()
+            .all(|h| !h.line.is_empty() && !h.line.contains("You"))
+    );
+    // Its time over, the status is told while the zone says it is there, without a time.
+    let harms = harms_of(7, mask, &put, later(30));
+    assert_eq!(harms[0].left, None);
+    // Never more than three, and nothing of a body that ails nothing.
+    let many = Status::ALL.into_iter().fold(0, |m, s| m | bit(s));
+    assert_eq!(harms_of(7, many, &put, now).len(), HARMS_SHOWN);
+    assert!(harms_of(7, bit(Status::Haste), &put, now).is_empty());
+}
+
 /// LOOK.md 3.7: nothing that follows the world lies under a plate that stands still: a
 /// name whose head is behind one stops at its edge or is not drawn, the way's mark goes
 /// beside it or becomes the plate at the frame's edge, and that covers no button.
@@ -1408,6 +1558,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                     at: at - Vec3::Z * 40.0,
                     name: "Sparring Master".to_string(),
                     dist: 1024.0,
+                    here: false,
                 };
                 // The way first, then the names, which keep clear of it too.
                 let (marks, edge) = match way_of(&ui, vp, &goal, &still).expect("a way") {
@@ -1532,4 +1683,54 @@ fn a_locked_cell_says_whose_it_is_and_where_it_is_earned() {
     );
     c.earned_at = None;
     assert_eq!(c.why_locked(), "You have not earned that yet.");
+}
+
+#[test]
+fn another_zone_forgets_all_of_the_last_one_but_the_character_s_own() {
+    use gm_net::control::{Acts, Journey, Lesson, PartMix, TakingPart, Wash};
+    let now = Instant::now();
+    let part = TakingPart {
+        key: "gate".into(),
+        part: 0,
+        need: 100,
+        mix: PartMix::from([0; 4]),
+        acts: Acts::of([0; 4], gm_core::trial::Acts::default()),
+        holding: false,
+        role: 0,
+        wash: Wash::NotAsked,
+        over: false,
+        round: None,
+    };
+    let journey = Journey {
+        passed: vec!["arrival".into(), "yard".into()],
+        bound: false,
+    };
+    let mut hud = HudState {
+        journey: Some(journey.clone()),
+        fresh: Some((1, now)),
+        fought: Some((7, now)),
+        part: Some(part),
+        way_to: Some("gate".into()),
+        struck: true,
+        taught: Some(Taught {
+            by: 7,
+            said: Lesson::NotYet,
+            at: now,
+        }),
+        shown: vec!["smith".into()],
+        closes: Some(now),
+        came: Some(4000),
+        ..HudState::default()
+    };
+    hud.order.again = Some(now);
+    assert_eq!(hud.fought_now(), Some(7));
+    let hud = hud.in_another_zone();
+    assert_eq!(hud.fought_now(), None);
+    assert!(hud.part.is_none() && hud.taught.is_none());
+    assert!(hud.order.again.is_none() && hud.closes.is_none() && hud.came.is_none());
+    assert_eq!(hud.journey, Some(journey));
+    assert_eq!(hud.fresh_cells(), 1);
+    assert_eq!(hud.way_to.as_deref(), Some("gate"));
+    assert!(hud.struck);
+    assert_eq!(hud.shown, ["smith"]);
 }

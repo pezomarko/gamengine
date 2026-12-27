@@ -133,8 +133,10 @@ impl Run {
             }
             let (centre, head) = (p.mover.mv.origin + Vec3::Z * 8.0, p.mover.eye());
             self.probed.0 += 1;
-            let seen =
-                gm_core::sim::sees(&world, eye, centre) || gm_core::sim::sees(&world, eye, head);
+            let own = p.aabb();
+            let seen = [centre, head]
+                .iter()
+                .any(|&to| gm_core::sim::sees(&world, eye, to, &own));
             self.probed.1 += u64::from(!seen);
         }
     }
