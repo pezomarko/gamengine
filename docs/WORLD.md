@@ -4056,6 +4056,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   architect's decision of that day: an untouchable body in the monastery's gate is the worse
   fault): taken. Two players' bodies, either at peace, walk through each other, as a commander
   and its companions do; the client is told by a free bit of the status mask (PROTOCOL.md 7.5).
+  2026-12-27 (package K13; review RV8, finding 6): a companion follows its commander's peace. It
+  is at peace while its commander is (`commander != 0`), read in the same check: no flag of its
+  own to keep in step. Until now a bound player's blow on an unbound leader's companion landed,
+  the squad's grievance followed, and the leader stood by untouched.
   2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
   for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
   fire" too, where until now Purify and Healing Spring washed nobody but the caster.

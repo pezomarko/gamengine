@@ -943,9 +943,10 @@ impl Zone {
         a.waiting() || b.waiting() || Self::at_peace(&self.players, a, b)
     }
 
-    /// Whether body `p` is at peace ([`Player::peaceful`]).
-    fn peaceful_of(_players: &BTreeMap<EntityId, Player>, p: &Player) -> bool {
-        p.peaceful
+    /// Whether body `p` is at peace ([`Player::peaceful`]): its own flag, or for a companion
+    /// its commander's (review RV8, finding 6: no second flag to keep in step).
+    fn peaceful_of(players: &BTreeMap<EntityId, Player>, p: &Player) -> bool {
+        p.peaceful || p.commander != 0 && players.get(&p.commander).is_some_and(|c| c.peaceful)
     }
 
     /// Whether two bodies are at peace with each other (W6's D4, docs/WORLD.md 16): two
@@ -3657,6 +3658,37 @@ mod peace_tests {
                     "{boon:?}, fought {fought}, from peace {peace_gives}"
                 );
             }
+        }
+    }
+
+    /// Review RV8, finding 6: a companion follows its commander's peace. A bound player's
+    /// blow lands nothing on the companion of one at peace, nor its blow on him; with the
+    /// commander at war both land.
+    #[test]
+    fn a_companion_follows_its_commanders_peace() {
+        let pack = test_content::pack(RATE);
+        for peace in [false, true] {
+            let (mut zone, ids) = zone_of(vec![
+                (phase2_build(&pack), Vec3::new(0.0, 0.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(48.0, 0.0, Z), 180.0),
+                (phase2_build(&pack), Vec3::new(600.0, 0.0, Z), 180.0),
+            ]);
+            let (bound, companion, leader) = (ids[0], ids[1], ids[2]);
+            zone.set_peaceful(leader, peace);
+            zone.set_party(companion, leader);
+            zone.set_commander(companion, leader);
+            let swing = [
+                (bound, press(0.0, buttons::PRIMARY)),
+                (companion, press(180.0, buttons::PRIMARY)),
+            ];
+            play(&mut zone, &swing, &swing, 12);
+            let (on_it, on_him) = (hurt(&zone, companion), hurt(&zone, bound));
+            assert_eq!(
+                (on_it == 0, on_him == 0),
+                (peace, peace),
+                "at peace {peace}"
+            );
+            assert_eq!(zone.passes_through(bound, companion), peace);
         }
     }
 
