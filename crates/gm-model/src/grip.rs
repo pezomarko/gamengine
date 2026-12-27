@@ -790,9 +790,6 @@ pub enum Gives {
     /// on a blow's path (LOOK.md 6.8): the trunk was turned for the reach when it was
     /// placed ([`carry`]), and a step of it now would be seen.
     Weapon,
-    /// Nothing: the arm is bent as far as it reaches. After a weapon has been taken out of
-    /// its holder's body, where drawing it in would take it back.
-    Nothing,
 }
 
 /// The second hand brought to its point on the haft (EQUIPMENT.md 5.3), `weight` of the
@@ -830,7 +827,7 @@ pub fn second_hand(
     while bends < 2 {
         let (wrist, hand, want, short) = second_short(&solved, rig, grip, left, forearm, slid);
         let other = Limb::of(rig, &solved, !left);
-        if short > 0.0 && pulls < 6 && gives != Gives::Nothing {
+        if short > 0.0 && pulls < 6 {
             let main = Limb::of(rig, &solved, left);
             let ahead = if pulls < 3 { PULL_BEFORE } else { 0.0 };
             let before = other.shoulder + other.by_chest(Vec3::X) * (ahead * other.length());
