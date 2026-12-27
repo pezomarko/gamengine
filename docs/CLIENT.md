@@ -1528,6 +1528,12 @@ line with `/w NAME ` on it (`Chat::open_line`): what is typed goes to the same c
 and the name can still be typed over. `/s` ends it: `/s ` is taken off the line as it is
 typed and the line is everybody's again, `/s TEXT` says the text aloud, and `/s` alone is
 answered "You speak to everybody again." Another character's chat begins with nobody.
+**A command is never whispered** (2026-12-27: `/s` was, behind the name that stands there
+already, and so was every other). What stands behind `/w NAME ` and begins with `/` is taken as
+if it stood alone: `/s `, `/p `, `/w ` and `/r ` begin the line anew as they are typed, and on
+Enter every command is that command, an unknown one is answered as ever, and nothing of it is
+sent to NAME. All but `/s` and another whisper leave the talk as it was. A `/` further inside
+the text is text.
 
 ## 6. Who gets a key
 

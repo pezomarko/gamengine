@@ -67,6 +67,11 @@ pub(super) fn ignores(ignored: &[String], who: &str) -> bool {
     ignored.iter().any(|i| skeleton(i) == skeleton(who))
 }
 
+fn name_and_text(rest: &str) -> (&str, &str) {
+    let (to, text) = rest.split_once(' ').unwrap_or((rest, ""));
+    (to, text.trim_start())
+}
+
 impl Chat {
     pub(super) fn keep(&mut self, voice: Voice, who: String, text: String) {
         self.log.push_back((Instant::now(), voice, who, text));
@@ -183,7 +188,8 @@ impl Chat {
     /// What a line that begins with `/` asks for. `/ignore NAME` and `/unignore NAME` are
     /// the client's own (speech cannot be reported, ANTICHEAT.md 5: not hearing somebody
     /// is what there is); the rest are said to the zone (PARTY.md 5). A name after `/w`
-    /// is one word: a name with a space in it is written without.
+    /// is one word: a name with a space in it is written without; and a command behind it
+    /// is that command, never a whisper.
     pub(super) fn command(&mut self, rest: &str, ignored: &mut Vec<String>) -> Option<Said> {
         use gm_hub_proto::names::{check_name, skeleton};
         let (word, rest) = rest.split_once(' ').unwrap_or((rest, ""));
@@ -192,7 +198,10 @@ impl Chat {
         let said = match (word, rest.is_empty()) {
             ("p", false) => return line(rest).map(Said::Party),
             ("w", false) => {
-                let (to, text) = rest.split_once(' ').unwrap_or((rest, ""));
+                let (to, text) = name_and_text(rest);
+                if let Some(rest) = text.strip_prefix('/') {
+                    return self.command(rest, ignored);
+                }
                 match (check_name(to), line(text)) {
                     (Ok(to), Some(text)) => {
                         self.talks_to = Some(to.clone());
@@ -402,6 +411,13 @@ impl Chat {
                 self.drop_line();
                 return None;
             }
+        }
+        // A line's beginning typed behind `/w NAME ` begins the line anew.
+        if let Some(rest) = self.line.strip_prefix("/w ")
+            && let (_, text @ ("/s " | "/p " | "/w " | "/r ")) = name_and_text(rest)
+        {
+            self.line = text.to_string();
+            self.written = true;
         }
         // `/r ` becomes `/w NAME ` as it is typed: whom the answer goes to is on the
         // screen before it is sent, whatever whisper arrives meanwhile.
