@@ -4671,6 +4671,92 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
       Leap's shots;
     - an invisible wall;
     - a face cut before the walls' ends (the Dash would be launched harder from it).
+  - **The rule against the mover's real numbers** (2026-12-27, package G22). The rule's slope
+    term clipped the jump into the floor's plane (`up sin^2 + v sin cos`, only where that is
+    more than its own up). At 37 degrees that is 256 u/s for a running jump, under its own
+    270, so the rule counted 45.6 u (59.6 tucked), as on level ground. The mover does
+    otherwise (`movement.rs`): on the ground it clips the walk into the floor, which gives it
+    `v sin cos` up, and the jump adds its 270 to that. K18 measured this ramp jump at the
+    Narrows' wall ends: 97.9 u over the floor left (144.5 tucked, with a skim up the slope
+    the rule counts from the higher floors), the feet at most 100.9 u over the ground under
+    them. Every move now leaves a floor rising towards the barrier at `up + g sin cos`, `g`
+    the walk before it (330 u/s, 413 hasted, the Leap's too): 428.6 u/s and 114.8 u (128.8
+    tucked) at 37 degrees. The Dash had been left out of the slope term (`held`): its slide
+    up a slope could not be stopped by any height, so the rule asked of it only a jump's
+    45.6 u. Since K18's cure (docs/SKILLS.md 3.1) a dashing body follows the ground, so the
+    Dash and the Bull Rush ask what the jump before them asks. That is what the `held` case
+    was for, and it is gone. The Leap asks more from every floor, so neither decides a top.
+    A pass's barrier no longer counts the ground under its own line as a floor (the code had
+    counted the ground under the stretches beside it). It counts the floors on both its
+    sides: `land check` shoots into the valley as well as out of it. A first version counted
+    the valley's side alone (W13's text: "on the zone's side and along it"). It held only
+    because the table's old tops still stood over the outside's floors, so it was withdrawn
+    the same day. The architect's decision (A), the same day: the valley's two ways out
+    (its pass walls, piers, block and grille, and its field walls) hold a body LEAVING it
+    only. Whoever stands outside them is bound and may walk in through the Narrows' gate at
+    any time, so a jump over them into the valley takes nothing the gate would not give. A
+    pass's barrier counts the floors on the valley's side again (beyond its inner face), and
+    `land check` takes no shot that comes down in the valley from another zone for a fault
+    (it counts them: 1,497 on lake and country with the glacis below, 0 without it). Every
+    other barrier of every zone keeps both ways. Rejected (B), holding both ways: twice the
+    earthworks, on the neighbours' side, for a wall nobody needs to be stopped by.
+    The rule's speeds (2026-12-27, package G24, the architect's decision): no body's speed
+    is written by hand in `[barrier_moves]`. A move names its body, the fastest or the
+    fastest with the Leap, and the generator takes that body's run from gm-core as `land
+    check`'s shots do (`probe::fastest`, MATRIX.md 6: the Whelp, 379 u/s; the Hunter and the
+    Huntress, 356). So the running jump runs at 379, hasted (Quickening's 1.25) at 474; the
+    jump and the Leap at 356 + 400 = 756, hasted at 845. A test goes over the content's
+    bodies, each with every free point in agility, and over Quickening's haste, and fails
+    when a body outruns a move. Against the 380 / 475 / 780 / 875 the branch had written by
+    hand (agility 25 on the reverted (258 + 4 agility) line), nothing rises: 38 of the West
+    Pass's 144 stretches and piers fall by 11 u on the mean (15 at most), 48 of the Narrows'
+    233 by 12 u (15), and the tallest stay 23.5 m and 23.2 m over their ground. The piers
+    stand at 8,143 u (the south one 8,108) at the West Pass and 6,184 u (the east one 6,172)
+    at the Narrows. `land check` on first, lake and country: 0 faults. Rejected: agility 43
+    (`Attributes::MAX`, 456 u/s), which no body of the content reaches (its floors and thirty
+    points stop at 39); numbers kept in the params with a test beside them, a second source
+    that a change of the formula leaves behind (#437 did).
+    Measured (`land build country`, solids standing 3 m or more over their ground): the
+    Narrows' tallest stretch stays 26.0 m. By the gates the walls and piers stand 3.5 to 4 m higher, from the
+    raised road's banks (1 in 2, rising along the walls to the gateways). The piers now
+    reach 8,133 u at the West Pass and 6,172 u at the Narrows, so the switch-over's bars
+    must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
+    held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
+    a slope that falls towards the barrier (the walk's lift points away from it).
+  - **The valley shut** (2026-12-27, package G22, review RV14). `land check`'s flood runs
+    through the open gateways and found no way round the walls. A newcomer on foot walked
+    round the Narrows wall's west end in 209 s and off the south-west corner in 50 s, both
+    bars set. `land check` now floods the valley with its gateways barred: each `gm_gate`'s
+    bar, or, while a land has none, the box of each gateway's two piers. Cells are 32 units.
+    The flood starts from every spawn inside the valley. A body stands where gm-core's
+    player hull, let down onto the land, rests on a plane whose normal's z is 0.7 or more. It
+    goes to the eight cells round it up a step (18 u) and a floor's rise. It drops any
+    height. It slides down ground it cannot stand on, the steepest way, to where it stands.
+    A cell more than 12 m past the valley's line is a fault. On first, lake and country it
+    reaches 6.0 million cells and none beyond.
+    The walker's two ways are the mover's air climb. Pressing into a face it cannot stand on,
+    a body's 30 u/s of air control is clipped into the face. At 64 ticks a second that lifts
+    it by `30 tan - 12.5 tan^2` u/s against gravity on every face under 67.4 degrees: 18 u/s
+    at 50 degrees, as measured on its way. The check reports that flood too (a body gets onto
+    any plane of normal z 0.385 or more): 3,655 cells beyond the line in 68 places, nearly
+    all of the south edge among them. That flood is reported, not a fault: the cure is the
+    mover's, as K18's was for the Dash (branch `world/no-air-climb`, 2026-12-27). It becomes
+    a fault once that cure is on `main`. Rejected: closing it by land (every face of the ring
+    cut over 67 degrees); the reviewer's flood (any step of 0.9 per cell, standing where the
+    hull is not in a solid), which walks across faces no body stands on.
+  - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
+    package). The K18 harness walked out of every zone at four places on the world's edge.
+    The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh
+    (-137485, -56286) and High Moor (-135809, 50194 and -136043, 46839), with water deeper
+    than the waist closed as `land check` closes it, dry ground goes only 68 to 77 units past
+    the zones (108 to 135 with the air climb). Beyond that lies the sea floor, which the flood
+    walks for more than 6,000 units once the water is open. The water rule that carries a body
+    back from deep water (the architect's answer 1 to W8, W8 2.4) is not in the mover yet, so
+    today a body walks out on the sea floor. Salt Marsh's 98 u face only drops into it. The
+    fourth, Quarry Hills (6373, 131950), is ground just outside the line: 786 units at most
+    (993 with the air climb), within the 48 m that `land check` allows (EDGE_M). From where a
+    body slides down there (118, 133024) it walks back into the zone. Rejected: a lip along the
+    coast by the generator, which would cut the beaches and the wading strip.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
