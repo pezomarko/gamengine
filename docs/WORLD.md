@@ -3829,10 +3829,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
 - **Where a character arrives on the land** (W6 5.1 and its E4). One that comes from a zone
   behind a door (the hub's record of its place is that zone's: the join now carries the zone a
-  position of another zone belongs to, read from the claim, no change of the wire) stands at
+  position of another zone belongs to, read from the claim, no change of the wire; the hub's
+  claim names it since 2026-12-27, HUB.md 3.2: until then it cleared it, and the arrival at the
+  door, tested in the zone alone, never came through a real hub) stands at
   that door: the spawns keyed `from:<zone>` (the valley's nine `from:dungeon` in the quarry,
   facing out), or for a zone whose id is a copy, `from:<its id to the first '-'>`; spread over
-  them as arrivals are; the zone's log says `how="door"`. One with no place of its own here that
+  them as arrivals are; the zone's log says `how="door"` (the journey's gate, below: back from
+  the Dungeon 201 units from its door's middle, at a `from:dungeon` spawn). One with no place of its own here that
   comes from no door (a character that played elsewhere, or whose place is no place to stand
   and has no rest place near) arrives where newcomers do, at the land's `first` spawns, the
   Gateway; until then it stood round the land's first spawn, which in the first build is the
@@ -3847,6 +3850,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
   client is not the rule).
+- **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
+  newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
+  `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever
+  it sees (a sight above none: not a dummy, a person or a Sparring Master, who fight only who
+  strikes them) and beyond its camp's leash and 256 units of the camp's middle; a goal of the
+  camp's own name is its stage's and stands by it. The other half of E19, every goal, rest place
+  and spawn reached on foot from the first spawns, is the places' check (234 of 234). On the
+  first build (release, load about 8): 2 camps, 6 posts, 155 spawns and 20 goals clear, no road's
+  ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
+  The Captain's post waits for his row, and with it his clearance.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

@@ -277,11 +277,9 @@ pub(super) async fn claim(
         hub.notify(from, HubNotice::Claimed { character: row.id })
             .await;
     }
-    let mut state = row.state();
-    if state.zone.as_deref() != Some(zone.as_str()) {
-        // The saved position is on another zone's map, or there is none: spawn here.
-        state.zone = None;
-    }
+    // The state as saved, its zone too (HUB.md 3.2, 2026-12-27): a zone places a body at the
+    // position only when it is its own, and on land reads another's as where it comes from.
+    let state = row.state();
     // What follows can fail after the character has been moved here; the zone would
     // hear "claim failed" and have nothing to give back, so the hub does.
     let rest = async {
