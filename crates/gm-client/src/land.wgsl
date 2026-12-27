@@ -250,6 +250,9 @@ struct GroundOut {
     // What the steep rule lays over the cells about the corner (far off): the steep
     // table's entry, or 255 where a cell keeps its own tile.
     @location(8) @interpolate(flat) steep: u32,
+    // The rock's far macro at the corner: x its light (about 0.7 to 1.3), y how warm it is
+    // (0 cool, 1 warm).
+    @location(9) mass: vec2<f32>,
 };
 
 @vertex
@@ -279,6 +282,10 @@ fn vs_ground(in: GroundIn) -> GroundOut {
         (2.0 * noise(world / 3840.0 + 3.3) - 1.0) * wears.snow_rule.z,
         fold * wears.rock_rule.w,
     );
+    // The rock's far macro (LOOK.md 15.5, "The far faces"): its light by three octaves of
+    // 700 m and its warmth by a noise of 1.5 km, in the land's frame, so that two walls, or
+    // two buttresses of one, are not the same grey where the tiles are not read.
+    out.mass = vec2<f32>(1.0 + 1.3 * (noise3(world / 22400.0 + 1.3) - 0.5), noise(world / 48000.0 + 4.4));
     return out;
 }
 
@@ -471,6 +478,10 @@ fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far
             if (wears.rock_rule.w > 0.0) {
                 rock *= beds(in, n, world, w.more.z);
             }
+            // Its far macro, and darker as it steepens: ledges and slabs catch the light
+            // and hold scree, sheer faces and the gullies' sides do not.
+            let warmth = mix(vec3<f32>(0.94, 0.98, 1.06), vec3<f32>(1.07, 1.0, 0.9), in.mass.y);
+            rock *= warmth * (in.mass.x * (1.12 - 0.3 * smoothstep(42.0, 78.0, slope)));
             albedo = mix(albedo, rock, r);
         }
     }

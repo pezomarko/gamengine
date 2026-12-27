@@ -2699,6 +2699,13 @@ zone's olive) with level bands. What holds, step by step:
   the light), read along the axis the face looks least: from the Green and the downs a wall
   reads as rock, and 30 m from a face they are soft streaks under the tile. Rejected: the
   beds at 1.0 (folded, they did not show), runnels at 0.6 (lost under the fog at 2 km).
+- **A far macro, and darker as it steepens.** Where the tiles are not read every wall was
+  the rock's one flat colour. Now the rock's light is varied by three octaves of 700 m (about
+  0.7 to 1.3) and its warmth by a noise of 1.5 km (from a cool grey to a warm ochre), in the
+  land's frame and worked out at the vertices (no cost to a pixel): two walls, or two
+  buttresses of one, are not the same grey, and the near tiles wear the same variation. A
+  face is darker as it steepens past 42 degrees (1.12 to 0.82 of its light by 78): ledges and
+  slabs catch the light and hold scree, sheer faces do not.
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
