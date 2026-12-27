@@ -1518,7 +1518,7 @@ fn the_banner_hangs_under_the_plate_of_the_one_fought() {
         let lanes = |facts: &HudFacts| {
             let (_, state, layout) = draw(size, facts, touch);
             let own = crate::notice::HudLayout::of(size, layout.scale, touch);
-            let mut at = own.clone();
+            let mut at = own;
             layout.lanes(&mut at);
             (own.banner, at.banner, state)
         };
