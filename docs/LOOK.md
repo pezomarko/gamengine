@@ -2726,6 +2726,15 @@ zone's olive) with level bands. What holds, step by step:
   heights, so its edge follows the faces and not a level line, and the valley's north wall,
   which faces the sun, keeps it on its crest and in its gullies rather than as a cap with an
   even hem. Rejected: 120 m by bearing (the north wall from the valley lost most of its snow).
+- **The far ground lit by the full heights** (WORLD.md 8, "The relief"). Past 256 m the ground
+  is lit at the pixel by the normal of the full heights across 16 m, not by the coarse step's
+  vertices (one light every 32 m, smoothed over 64 m): from the Green and the Dungeon Road the
+  north wall's buttresses and gullies stand in light and shade down the whole face, and the
+  east wall's ribs show from the downs. Rock and snow are laid by the same slope, so the far
+  ring wears them as the near ground does. A gully's floor is darker and a rib's crest lighter
+  by how far it lies under or over the ground 16 m about it (to 12 m: 0.7 to 1.1 of its light),
+  from 768 m on and none within 256 m: near to, a cut's notch read as a dark patch with an
+  edge. Rejected: hollows at full from 64 m (that patch), and at 6 m of depth (the same).
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third

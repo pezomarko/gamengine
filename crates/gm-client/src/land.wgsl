@@ -90,6 +90,8 @@ struct Wears {
 @group(0) @binding(5) var noise_tex: texture_2d<f32>;
 // The kinds are gathered four at a time, not filtered.
 @group(0) @binding(6) var kind_sampler: sampler;
+// Each tile's relief from the full heights, a block a tile (land.rs `relief_block`).
+@group(0) @binding(7) var relief: texture_2d<f32>;
 
 fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -247,6 +249,8 @@ struct GroundIn {
     @location(3) corner: vec4<f32>,
     // x: how far its skirts hang; y: how far apart its nodes are.
     @location(4) more: vec4<f32>,
+    // xy: where its relief's block begins, texels; z: 1 where it has one.
+    @location(6) relief: vec4<f32>,
 };
 
 struct GroundOut {
@@ -271,6 +275,8 @@ struct GroundOut {
     // The rock's far macro at the corner: x its light (about 0.7 to 1.3), y how warm it is
     // (0 cool, 1 warm).
     @location(9) mass: vec2<f32>,
+    // Where the relief is read, and 1 where the tile has one.
+    @location(10) relief: vec3<f32>,
 };
 
 @vertex
@@ -304,6 +310,8 @@ fn vs_ground(in: GroundIn) -> GroundOut {
     // 700 m and its warmth by a noise of 1.5 km, in the land's frame, so that two walls, or
     // two buttresses of one, are not the same grey where the tiles are not read.
     out.mass = vec2<f32>(1.0 + 1.3 * (noise3(world / 22400.0 + 1.3) - 0.5), noise(world / 48000.0 + 4.4));
+    // Texel `a` of the block stands at node 2a - 1.
+    out.relief = vec3<f32>((in.relief.xy + node * 0.5 + 1.0) / vec2<f32>(textureDimensions(relief)), in.relief.z);
     return out;
 }
 
@@ -311,6 +319,25 @@ fn vs_ground(in: GroundIn) -> GroundOut {
 // rule for areas): each kind's weight by the pixel's place between the cells, raised or
 // lowered by a noise of 3 m of its own, and worn as far as it comes within its softness
 // of the strongest. Where all four are one kind, that kind.
+// The relief at the pixel (LOOK.md 15.5, "The far faces"): the normal of the full heights
+// across 16 m, and how far the ground lies under its surroundings 16 m off, units (a hollow
+// above 0, a rib below); the vertices' normal and nothing where the tile has no relief.
+fn relief_at(in: GroundOut, n: vec3<f32>) -> vec4<f32> {
+    if (in.relief.z < 0.5) {
+        return vec4<f32>(n, 0.0);
+    }
+    let t = textureSampleLevel(relief, tile_sampler, in.relief.xy, 0.0);
+    let xy = t.xy * 2.0 - 1.0;
+    return vec4<f32>(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)), (t.z * 255.0 - 128.0) * 8.0);
+}
+
+// How much of the relief's hollows darken the rock at a distance: none within 256 m (a
+// cut's notch near to read as a dark patch with an edge; the tile and the light carry the
+// near), all of it from 768 m.
+fn hollow_share(d: f32) -> f32 {
+    return smoothstep(8192.0, 24576.0, d);
+}
+
 // What `areas` gives: the colour, and what the steep rule lays over the cells there (255
 // where any of them keeps its own tile, else the highest entry they name).
 struct Areas {
@@ -480,7 +507,7 @@ fn beds(in: GroundOut, n: vec3<f32>, world: vec2<f32>, strength: f32) -> f32 {
 
 // Rock by steepness (banded by height) and snow by height, off the steepest faces, laid
 // over `base`: their tiles as far as `far` (0 to 1) is under 1, their flat colours past it.
-fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far: f32, dx: vec3<f32>, dy: vec3<f32>, steep: u32) -> vec3<f32> {
+fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far: f32, dx: vec3<f32>, dy: vec3<f32>, steep: u32, hollow: f32) -> vec3<f32> {
     var albedo = base;
     let slope = degrees(acos(clamp(n.z, -1.0, 1.0)));
     let jitter = in.wobble.x;
@@ -500,6 +527,9 @@ fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far
             // and hold scree, sheer faces and the gullies' sides do not.
             let warmth = mix(vec3<f32>(0.94, 0.98, 1.06), vec3<f32>(1.07, 1.0, 0.9), in.mass.y);
             rock *= warmth * (in.mass.x * (1.12 - 0.3 * smoothstep(42.0, 78.0, slope)));
+            // A gully's floor darker, a rib's crest lighter, by how far it lies under or over
+            // the ground 16 m about it (to 12 m), far off (`hollow_share`).
+            rock *= 1.0 - 0.3 * smoothstep(0.0, 384.0, hollow) + 0.1 * smoothstep(0.0, 384.0, -hollow);
             albedo = mix(albedo, rock, r);
         }
     }
@@ -527,9 +557,18 @@ fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far
 fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
     let dx = dpdx(in.rel);
     let dy = dpdy(in.rel);
-    let n = normalize(in.normal);
     let world = in.rel.xy + land.anchor.xy;
     let d = distance(in.rel, land.eye.xyz);
+    // The relief takes over from the vertices' normals from 64 to 256 m, where the steps
+    // drawn grow coarser than its texels; the light with it, worked out at the pixel.
+    let near_n = normalize(in.normal);
+    let r = relief_at(in, near_n);
+    let w = smoothstep(2048.0, 8192.0, d) * in.relief.z;
+    let n = normalize(mix(near_n, r.xyz, w));
+    var light = in.light;
+    if (w > 0.0) {
+        light = mix(in.light, land_light(n), w);
+    }
     // 0 where the tiles are read, 1 where only the flat colours are.
     let far = select(1.0, smoothstep(wears.reach.x, wears.reach.y, d), wears.reach.w > 0.0);
     // Open ground: low below its line, high above it.
@@ -544,8 +583,8 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
         albedo = mix(a.colour, albedo, far);
         steep = a.steep;
     }
-    albedo = laid_over(albedo, in, n, world, far, dx, dy, steep);
-    return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
+    albedo = laid_over(albedo, in, n, world, far, dx, dy, steep, r.w * hollow_share(d) * in.relief.z);
+    return vec4<f32>(fogged(albedo * light, in.fog), 1.0);
 }
 
 // The ground of a tile wholly past the tiles' reach (and all of it on an adapter that is
@@ -553,10 +592,16 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
 // pipeline of its own, so that its pixels do not pay for the near ground's registers.
 @fragment
 fn fs_ground_far(in: GroundOut) -> @location(0) vec4<f32> {
-    let n = normalize(in.normal);
     let world = in.rel.xy + land.anchor.xy;
-    let albedo = laid_over(in.paint, in, n, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0), in.steep);
-    return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
+    // Lit by the relief of the full heights at the pixel, where the tile has one.
+    let r = relief_at(in, normalize(in.normal));
+    var light = in.light;
+    if (in.relief.z > 0.5) {
+        light = land_light(r.xyz);
+    }
+    let d = distance(in.rel, land.eye.xyz);
+    let albedo = laid_over(in.paint, in, r.xyz, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0), in.steep, r.w * hollow_share(d));
+    return vec4<f32>(fogged(albedo * light, in.fog), 1.0);
 }
 
 // A corner of a face of a solid (land.rs `SolidVertex`), and the tile that draws it.
