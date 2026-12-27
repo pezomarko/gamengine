@@ -6,6 +6,7 @@ mod conduct;
 mod events;
 mod fixtures;
 mod gear;
+mod lend;
 #[cfg(test)]
 mod look_tests;
 mod market;
@@ -110,6 +111,14 @@ pub struct ZoneConfig {
     pub squads: bool,
     /// Preset builds the zone lends to fill squad slots hires left empty (tutorial zones).
     pub recruits: Vec<String>,
+    /// On land, the zones of the land (by key) inside which the recruits are lent, and let go
+    /// past `LEND_MARGIN` (`zone/lend.rs`) outside every one of them (COMPANIONS.md 3.4).
+    /// None on a map, which lends everywhere.
+    pub lend_in: Vec<String>,
+    /// With `lend_in`: the trials a commander's journey has passed before it is lent there
+    /// (`rite`, a bound character, on the journey's stack: COMPANIONS.md 3.4). A body the
+    /// zone has no reading of (no hub) is lent.
+    pub lend_after: Vec<String>,
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For
     /// dungeons: nobody logs out past the gate and comes back at the boss's feet.
     pub arrive_at_entry: bool,
@@ -178,6 +187,8 @@ impl Default for ZoneConfig {
             friendly: false,
             squads: false,
             recruits: Vec::new(),
+            lend_in: Vec::new(),
+            lend_after: Vec::new(),
             arrive_at_entry: false,
             arrive_at: Vec::new(),
             sky: Default::default(),
@@ -371,6 +382,7 @@ fn consume_stack(
 
 fn look_of(
     looks: &gm_content::looks::Looks,
+    pack: &ContentPack,
     zone: &Zone,
     hub_slots: &std::collections::BTreeMap<u32, HubSlot>,
     sheaths: &HashMap<EntityId, bool>,
@@ -384,13 +396,16 @@ fn look_of(
             .mover
             .in_hand(&p.sheet.kit)
             .and_then(|slot| p.sheet.kit.abilities.get(slot as usize))
-            .map(|a| a.id.0.saturating_sub(1) as usize);
+            .map(|a| a.id.0.saturating_sub(1));
+        let dressed = hub_slots.get(&body).map_or(Look::EMPTY, |slot| Look {
+            off: gm_content::worn::left_beside(looks, pack, in_hand, &slot.templates()[1]),
+            body: slot.look,
+            ..worn_look(looks, slot.templates(), false)
+        });
         return Look {
-            held: looks.held(None, in_hand),
-            worn: [Look::NONE; gm_net::control::BODY_PLACES],
-            off: Look::NONE,
+            held: looks.held(None, in_hand.map(usize::from)),
             sheathed: false,
-            body: Look::NONE,
+            ..dressed
         };
     }
     // Out of a fight the weapon rests on the back (LOOK.md 6.7): the sheath pass of the

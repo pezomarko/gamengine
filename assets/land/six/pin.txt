@@ -1,8 +1,8 @@
 # The land as `gm-tools land build` writes it from its inputs (docs/WORLD.md 15): the
 # land's hash, then each file's length and FNV-1a 64. Written by `land build --pin`;
 # `land build --check` and the generator's test rebuild it and compare.
-land 0x90d3a7f4f41aef40
-land.gmlm 150719 0x90d3a7f4f41aef40
+land 0x4506185b7cb0ea80
+land.gmlm 150721 0x4506185b7cb0ea80
 pieces/church.bsp 282248 0xefdc2b8a2a7e6075
 pieces/church.lit 281564 0x0084726ab3a137fc
 pieces/cloister.bsp 208620 0x57de1179406f91fd
@@ -831,7 +831,7 @@ tiles/c10_r18.gmlt 3371 0x35fee474b4fa6838
 tiles/c10_r2.gmlt 3312 0x77b0d756beb2bc41
 tiles/c10_r3.gmlt 3806 0x72c6b5aa520da645
 tiles/c10_r4.gmlt 4319 0x543db45239952e3b
-tiles/c10_r5.gmlt 6754 0x1eb4d015b17d7de6
+tiles/c10_r5.gmlt 6724 0x8be2d583372592d3
 tiles/c10_r6.gmlt 6531 0x93aa2f1b286a7864
 tiles/c10_r7.gmlt 4917 0x90fa087d948c251e
 tiles/c10_r8.gmlt 4816 0x083ba3bcad6afe1f
@@ -861,7 +861,7 @@ tiles/c11_r1.gmlt 177 0x80e04a1c05d7a7a3
 tiles/c11_r10.gmlt 6171 0x21f700cf67214612
 tiles/c11_r11.gmlt 3424 0x250766dc5d581581
 tiles/c11_r12.gmlt 4429 0x34be16bf92d4a3be
-tiles/c11_r13.gmlt 4661 0x1bc4161479e61552
+tiles/c11_r13.gmlt 4665 0xd06c2fa831c91edd
 tiles/c11_r14.gmlt 9059 0xbaba999f340ff107
 tiles/c11_r15.gmlt 45703 0x35dd6e8364f3b042
 tiles/c11_r16.gmlt 3617 0x3cd90706b98542e2
@@ -1065,7 +1065,7 @@ tiles/c16_r18.gmlt 3840 0x6f158308d352fde5
 tiles/c16_r2.gmlt 3952 0x8f3c6936190eb5de
 tiles/c16_r3.gmlt 3431 0xb1002991d8f8847d
 tiles/c16_r4.gmlt 3550 0x0293846215029d43
-tiles/c16_r5.gmlt 3461 0x45ab6d89be73295a
+tiles/c16_r5.gmlt 3458 0xdea1282627c4c63b
 tiles/c16_r6.gmlt 3241 0x66dd95a758dfa3d9
 tiles/c16_r7.gmlt 3418 0x5104118ce99d53d1
 tiles/c16_r8.gmlt 4546 0x2ce2dd1db9494cab
@@ -1365,8 +1365,8 @@ tiles/c6_r-8.gmlt 3215 0xd022c2c0fd40b1e6
 tiles/c6_r-9.gmlt 3079 0xa8601a4c328aed3b
 tiles/c6_r0.gmlt 3892 0xf0f7e4b748111141
 tiles/c6_r1.gmlt 11907 0x545c66f01e6bfb4c
-tiles/c6_r10.gmlt 6413 0xdc7acaa81e3c8200
-tiles/c6_r11.gmlt 5837 0x6faedd7af1a57b63
+tiles/c6_r10.gmlt 6422 0x0a54b7a77f74429e
+tiles/c6_r11.gmlt 5831 0xf76ceb4bd2b32db3
 tiles/c6_r12.gmlt 6743 0xc3232221ffe81f12
 tiles/c6_r13.gmlt 10579 0x7295e09c904417a4
 tiles/c6_r14.gmlt 7383 0xae7e6724eb1d9cf1
@@ -1377,7 +1377,7 @@ tiles/c6_r18.gmlt 3465 0xb6a7c4333c8767c2
 tiles/c6_r2.gmlt 11674 0x73977800594781fe
 tiles/c6_r3.gmlt 2910 0xfdf239f129a9a2d4
 tiles/c6_r4.gmlt 3050 0x8cd4d004c0bae4df
-tiles/c6_r5.gmlt 4222 0x9c1b7477ad6e2676
+tiles/c6_r5.gmlt 4222 0x1bca5e5f947cfae0
 tiles/c6_r6.gmlt 5664 0x6f1de9ed43009ee4
 tiles/c6_r7.gmlt 6125 0x00e1b0cdbbb8e31a
 tiles/c6_r8.gmlt 4576 0xbfed32cad89e4f44
@@ -1407,8 +1407,8 @@ tiles/c7_r1.gmlt 22651 0xe6e9c26bdcf7fe1b
 tiles/c7_r10.gmlt 33761 0x204cc7fe9916c79e
 tiles/c7_r11.gmlt 6115 0xfc355e2f46ee2b1a
 tiles/c7_r12.gmlt 22723 0x0fa79066079d6c7c
-tiles/c7_r13.gmlt 24830 0x0b4dbabffc1fca01
-tiles/c7_r14.gmlt 31115 0xd902f413f82f65f1
+tiles/c7_r13.gmlt 24762 0x21ca3b51151c7856
+tiles/c7_r14.gmlt 29819 0x26931cfa0cd29ddf
 tiles/c7_r15.gmlt 44347 0xc1c249bd5cb35870
 tiles/c7_r16.gmlt 3738 0xaf8d8290837fa97d
 tiles/c7_r17.gmlt 3824 0x6cde1245824604bd
@@ -1445,10 +1445,10 @@ tiles/c8_r0.gmlt 12926 0xee0eb9df17d932f0
 tiles/c8_r1.gmlt 22926 0xab27787ce5bd4ab5
 tiles/c8_r10.gmlt 3583 0x05e3df3c583337d2
 tiles/c8_r11.gmlt 3370 0x757e796a17867ae1
-tiles/c8_r12.gmlt 3575 0x3bcaa9ddcc4705f4
-tiles/c8_r13.gmlt 4389 0x713dd34042a43464
-tiles/c8_r14.gmlt 3332 0xa69a64b4bc7a3b50
-tiles/c8_r15.gmlt 47616 0x4046c0d6291dde3c
+tiles/c8_r12.gmlt 3590 0x4ac559a11ff75fe3
+tiles/c8_r13.gmlt 4278 0x360bcd767e1b8f6e
+tiles/c8_r14.gmlt 3166 0x9ad33752071de07d
+tiles/c8_r15.gmlt 47594 0x459a82a26a33539a
 tiles/c8_r16.gmlt 3401 0x50b7d39a9b2f3d8e
 tiles/c8_r17.gmlt 4272 0x8ee4f545939d10e9
 tiles/c8_r18.gmlt 3469 0xb89f8784f6f460c1
@@ -1484,17 +1484,17 @@ tiles/c9_r0.gmlt 3750 0xebcd47e041242929
 tiles/c9_r1.gmlt 12689 0x5e4ce2bce029c6e1
 tiles/c9_r10.gmlt 3825 0xb6d47f160714eba2
 tiles/c9_r11.gmlt 3718 0x81199bdbc6cbf66b
-tiles/c9_r12.gmlt 3695 0xcc171d312cf26caf
-tiles/c9_r13.gmlt 3487 0xa0dcf6d3d303a086
+tiles/c9_r12.gmlt 3724 0x24e13fd2c9822f6e
+tiles/c9_r13.gmlt 3500 0xbad8eba48ed38c45
 tiles/c9_r14.gmlt 3264 0x24bcb265e39c25b3
-tiles/c9_r15.gmlt 46461 0x59818000ef184ef7
+tiles/c9_r15.gmlt 46460 0xcd6d46bad81ee962
 tiles/c9_r16.gmlt 3385 0x3612686138d45cbc
 tiles/c9_r17.gmlt 4249 0x8f8d839df82211b2
 tiles/c9_r18.gmlt 3681 0x67d76b7e6ffd4ae4
 tiles/c9_r2.gmlt 10697 0xfb3f5e5f39db57f3
 tiles/c9_r3.gmlt 3055 0xdb6f32ef8f6842ba
 tiles/c9_r4.gmlt 3386 0xeb5e1a9e4d4ea422
-tiles/c9_r5.gmlt 4654 0x6aef52da468fc831
+tiles/c9_r5.gmlt 4634 0xcb0bd3dba10197a3
 tiles/c9_r6.gmlt 4019 0xb74bb07d53668e3f
 tiles/c9_r7.gmlt 3484 0x6af0c75f19dcc598
 tiles/c9_r8.gmlt 9683 0x253a8cab5ec85c34

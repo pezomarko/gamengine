@@ -6,6 +6,13 @@
 //!
 //! The ledge is a measurement: run it in a release build,
 //! `cargo test --release -p gm-ai --test land_minds_cost -- --nocapture --ignored`.
+//!
+//! So is the valley with sixteen lent squads (COMPANIONS.md 3.4 and 14, 2026-12-27, package
+//! K15): `GM_LAND=DIR` (the first build, `gm-tools land build first --out DIR`), `GM_SECS`
+//! (120), `cargo test --release -p gm-ai --test land_minds_cost sixteen -- --nocapture
+//! --ignored`.
+
+mod common;
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -304,4 +311,271 @@ fn a_renewal_holds_for_a_body_that_came_in_its_own_tick() {
     );
     assert_eq!(stats.bodies_held, 1, "the body that came this tick");
     assert!(!director.renewal_due(&zone), "the renewal was made");
+}
+
+/// Sixteen bound commanders with the lent squad in Monastery Valley, as a zone on the first
+/// build would hold them (COMPANIONS.md 3.4; the numbers in COMPANIONS.md 14, "Sixteen lent
+/// squads in the valley"): six at Orchard Wood's goal, five at Ridge Wood's, five at the
+/// Spring's, each a bound Soldier with the Dungeon's three, played by the raider brain from its
+/// own fight's goal (its own tiles, as a bot walks them), against every post of the valley's
+/// zone of the land. Counted a tick: the director (the renewal of its tiles, the minds' pre-
+/// and post-step) and the zone's step; the commanders' brains are not counted (a zone's
+/// commanders are clients). Against budgets.toml `[companions]`: `max_mind_us` 25 a mind, the
+/// worst five seconds, and `max_tick_p99_us` 4,000. It prints and judges nothing.
+#[test]
+#[ignore = "a measurement: needs the first build in GM_LAND; run in a release build"]
+fn sixteen_lent_squads_in_the_valley() {
+    use gm_ai::director::{CompanionSpec, EncounterState};
+    use gm_ai::nav::Nav;
+    use gm_ai::nav::tiles::{EDGE_COST, Land, TiledNav, Tiles};
+    use gm_ai::view::ZoneView;
+    use gm_ai::{BodyKind, Mate, Raider, Request, encounter_base, objectives};
+    use gm_core::build::Sheet;
+    use gm_core::trace::Hull;
+
+    let dir = std::env::var("GM_LAND").expect("GM_LAND names the first build's directory");
+    let secs: u32 = std::env::var("GM_SECS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(120);
+    let found = gm_land::LandDir::open(Path::new(&dir)).expect("the land");
+    let side = found.manifest.side;
+    let world: &'static LandWorld = Box::leak(Box::new(found.world().expect("its world")));
+    let pack = content();
+    let places = world.places();
+    let in_valley = |p: Vec3| {
+        world
+            .zone_at(p.x, p.y)
+            .is_some_and(|z| world.zones()[z.zone].key == "monastery_valley")
+    };
+    let posts: Vec<CreatureSpawn> = gm_bsp::creature_posts_in(places)
+        .into_iter()
+        .filter(|p| in_valley(p.origin) && pack.creature(&p.creature).is_some())
+        .map(|p| CreatureSpawn {
+            creature: p.creature,
+            encounter: p.encounter,
+            origin: p.origin,
+            yaw: p.yaw,
+        })
+        .collect();
+    let goals = gm_bsp::areas::goals_in(places);
+    let goal = |key: &str| goals.iter().find(|g| g.key == key).expect(key).origin;
+    let fights = [("orchard", 6), ("ridge", 5), ("spring", 5)];
+    let seeds: Vec<Vec3> = fights.iter().map(|(f, _)| goal(f)).collect();
+    let mut zone = Zone::new(RATE, 1, vec![], pack.clone());
+    let ground = move |x: f32, y: f32| world.ground_at(x, y).map(|g| g.height);
+    let grid = LandGrid::new(side, seeds.clone(), Box::new(ground)).unwrap();
+    let started = Instant::now();
+    let mut director = Director::on_land(&mut zone, world, "valley", grid, &posts, 7);
+    let posts_s = started.elapsed().as_secs_f64();
+    let (post_tiles, post_bytes) = director.land().unwrap().held();
+    // The commanders' own tiles, as a bot walks them (the harness's rule).
+    let own_tiles = Tiles::new(side).unwrap();
+    let own_ground = |x: f32, y: f32| world.ground_at(x, y).map(|g| g.height);
+    let own = TiledNav {
+        tiles: &own_tiles,
+        land: Land {
+            world,
+            ground: &own_ground,
+            places: &seeds,
+            roads: None,
+        },
+        edges: EDGE_COST,
+    };
+    let (build, worn, passed) = common::bound_starter(&pack, "soldier");
+    let mut leaders: Vec<(EntityId, Raider)> = Vec::new();
+    for (fight, n) in fights {
+        let at = goal(fight);
+        let fight_posts: Vec<(String, Vec3)> = posts
+            .iter()
+            .filter(|p| encounter_base(&p.encounter) == fight)
+            .map(|p| (p.encounter.clone(), p.origin))
+            .collect();
+        let middle =
+            fight_posts.iter().map(|(_, p)| *p).sum::<Vec3>() / fight_posts.len().max(1) as f32;
+        for k in 0..n {
+            let turn = std::f32::consts::TAU * k as f32 / n as f32;
+            let p = at.truncate() + Vec2::new(turn.cos(), turn.sin()) * 160.0;
+            let z = world.ground_at(p.x, p.y).map_or(at.z, |g| g.height) + 40.0;
+            let spot = zone.spot_near(world, p.extend(z), Hull::Player);
+            let to = middle - spot;
+            let yaw = to.y.atan2(to.x).to_degrees();
+            let sheet = Sheet::wearing(build.clone(), worn.clone(), &pack, 1);
+            let id = zone.add_body(sheet.clone(), spot, yaw, Driver::Mind);
+            zone.set_worn(id, worn.clone());
+            director.set_passed(id, &passed);
+            for (i, name) in ["ironclad", "mender", "frostweaver"].iter().enumerate() {
+                let spec = CompanionSpec {
+                    name: format!("{name}-{i}"),
+                    build: pack.build(name).expect(name).clone(),
+                    recruit: true,
+                    hire: None,
+                };
+                assert!(director.add_companion(&mut zone, world, id, spec).is_some());
+            }
+            let mut raider = Raider::new(
+                7 ^ u64::from(id),
+                &sheet,
+                yaw,
+                objectives(&own, spot, &fight_posts),
+            );
+            raider.fights = true;
+            leaders.push((id, raider));
+        }
+    }
+    let minds = director.minds();
+    let hz = RATE.hz();
+    let mut view = ZoneView::default();
+    let (mut ticks_minds, mut ticks_step) = (Vec::new(), Vec::new());
+    // The ticks whose renewal built a tile (inside the tick: WORLD.md 7).
+    let mut building: Vec<bool> = Vec::new();
+    let (mut cleared, mut resets, mut orders) = (Vec::new(), 0, 0);
+    for _ in 0..secs * hz {
+        let kind = |id: EntityId| match director.kind_of(id) {
+            BodyKind::Creature { def } => Some(def),
+            _ => None,
+        };
+        view.refresh(&zone, &kind);
+        for (leader, raider) in leaders.iter_mut() {
+            let leader = *leader;
+            let input = match zone.player(leader).filter(|p| p.alive) {
+                None => Input::default(),
+                Some(_) => {
+                    let mates: Vec<Mate> = director
+                        .squad(leader)
+                        .iter()
+                        .enumerate()
+                        .map(|(slot, m)| Mate {
+                            id: m.id,
+                            slot: slot as u8,
+                            role: m.role(),
+                            attacking: m.mind.attack_order(),
+                        })
+                        .collect();
+                    let nav: &dyn Nav = &own;
+                    let s = view.senses(&zone, leader, world, nav).unwrap();
+                    let (input, request) = raider.think(&s, &mates);
+                    if let Some(Request::Order { slots, order }) = request {
+                        let r = director.order_on(&zone, world, leader, slots, order, &|_| true);
+                        orders += r.is_ok() as u32;
+                    }
+                    input
+                }
+            };
+            zone.drive(leader, input);
+        }
+        let built_before = director.land().unwrap().stats.built_renewing;
+        let t0 = Instant::now();
+        director.renew_tiles(&zone, world);
+        director.pre_step(&mut zone, world);
+        let mut thought = t0.elapsed();
+        let t1 = Instant::now();
+        zone.step(world);
+        ticks_step.push(t1.elapsed());
+        let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
+        let t2 = Instant::now();
+        director.post_step(&mut zone, world, &events);
+        thought += t2.elapsed();
+        ticks_minds.push(thought);
+        building.push(director.land().unwrap().stats.built_renewing > built_before);
+        for e in director.events.drain(..) {
+            if let DirectorEvent::Encounter { name, state, .. } = e {
+                match state {
+                    EncounterState::Cleared { secs } => cleared.push((name, secs)),
+                    EncounterState::Reset => resets += 1,
+                    EncounterState::Engaged => {}
+                }
+            }
+        }
+    }
+    let us = |d: &Duration| d.as_secs_f64() * 1e6;
+    let stats = |v: &[Duration]| {
+        let mut s: Vec<f64> = v.iter().map(us).collect();
+        s.sort_by(f64::total_cmp);
+        let mean = s.iter().sum::<f64>() / s.len() as f64;
+        (mean, s[s.len() / 2], s[s.len() * 99 / 100], s[s.len() - 1])
+    };
+    let both: Vec<Duration> = ticks_minds
+        .iter()
+        .zip(&ticks_step)
+        .map(|(a, b)| *a + *b)
+        .collect();
+    let window = (5 * hz) as usize;
+    let worst = ticks_minds
+        .chunks(window)
+        .filter(|c| c.len() == window)
+        .map(|c| c.iter().map(us).sum::<f64>() / c.len() as f64)
+        .fold(0.0, f64::max);
+    // The same with the ticks that built a tile left out (counted apart).
+    let quiet: Vec<Duration> = ticks_minds
+        .iter()
+        .zip(&building)
+        .filter(|(_, b)| !**b)
+        .map(|(t, _)| *t)
+        .collect();
+    let worst_quiet = quiet
+        .chunks(window)
+        .filter(|c| c.len() == window)
+        .map(|c| c.iter().map(us).sum::<f64>() / c.len() as f64)
+        .fold(0.0, f64::max);
+    let builds: Vec<f64> = ticks_minds
+        .iter()
+        .zip(&building)
+        .filter(|(_, b)| **b)
+        .map(|(t, _)| us(t) / 1000.0)
+        .collect();
+    let (m, s, b) = (stats(&ticks_minds), stats(&ticks_step), stats(&both));
+    let q = stats(&quiet);
+    let grid = director.land().unwrap();
+    let (held, bytes) = grid.held();
+    let l = grid.stats;
+    println!(
+        "sixteen lent squads in the valley: {} posts of the valley, {minds} minds, {} bodies; the \
+         posts' tiles {post_tiles} ({:.1} MB) in {posts_s:.1} s",
+        posts.len(),
+        zone.players().count(),
+        post_bytes as f64 / 1048576.0
+    );
+    println!(
+        "over {secs} s ({} ticks): the director a tick mean {:.0} us, median {:.0}, p99 {:.0}, most \
+         {:.0}; a mind {:.1} us mean, {:.1} the worst 5 s (max_mind_us 25); the zone's step mean \
+         {:.0} us, p99 {:.0}, most {:.0}; both a tick mean {:.0} us, p99 {:.0} (max_tick_p99_us \
+         4000), most {:.0}",
+        ticks_minds.len(),
+        m.0,
+        m.1,
+        m.2,
+        m.3,
+        m.0 / minds as f64,
+        worst / minds as f64,
+        s.0,
+        s.2,
+        s.3,
+        b.0,
+        b.2,
+        b.3
+    );
+    println!(
+        "the {} ticks that built a tile took {builds:.0?} ms of the director; the others: a tick \
+         mean {:.0} us, p99 {:.0}, most {:.0}; a mind {:.1} us mean, {:.1} the worst 5 s",
+        builds.len(),
+        q.0,
+        q.2,
+        q.3,
+        q.0 / minds as f64,
+        worst_quiet / minds as f64
+    );
+    println!(
+        "tiles held {held} ({:.1} MB); renewals {}, built in them {}, the longest {:.0} ms; \
+         searches {}, gave up {}, held back {}, unheld asks {}; orders taken {orders}; cleared \
+         {cleared:?}; resets {resets}",
+        bytes as f64 / 1048576.0,
+        l.renewals,
+        l.built_renewing,
+        l.renew_max_ms,
+        l.searches,
+        l.gave_up,
+        l.held_back,
+        l.unheld
+    );
 }

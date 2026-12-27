@@ -3071,7 +3071,7 @@ impl App {
         let dt = o.rate.dt();
         o.accumulator += frame_dt.min(0.25);
         let mut steps = 0;
-        let bodies = c.latest_boxes();
+        let bodies = c.aimed_boxes();
         // What the own body did this frame, for the sound: its predicted actions and
         // the ground it covered by its own ticks (SOUND.md 3).
         let mut own_actions: Vec<gm_core::sim::Action> = Vec::new();

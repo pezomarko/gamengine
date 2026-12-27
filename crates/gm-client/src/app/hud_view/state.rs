@@ -40,6 +40,9 @@ pub(crate) struct HudState {
     /// The sentence of a land's gate shut to the character within reach of the own body
     /// (`said.gate_<key>`; docs/WORLD.md, "A gate that opens by the journey"), this frame.
     pub gate: Option<&'static str>,
+    /// A person of the place spoken to: who, its line, and when (WORLD.md 16, "A person who
+    /// speaks").
+    pub said: Option<(u32, &'static str, Instant)>,
     /// The raid's keys as the tracker has shown them, and when the place closes (START.md 5,
     /// "Doors").
     pub keys: Keys,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::notice::{HudLayout, Prompt};
-use gm_words::{W, say, w};
+use gm_words::{W, find, say, w};
 
 impl App {
     /// A screen has the pointer and the keys: one before the game, or the game menu
@@ -126,6 +126,10 @@ impl App {
             let does = w(W::PersonSmithPrompt).to_string();
             return Some(at(w(W::PersonSmithName), does));
         }
+        if let Some((_, role)) = self.speaker_in_reach() {
+            let word = |field| find("person", &role, field).unwrap_or_default();
+            return Some(at(word("name"), word("prompt").to_string()));
+        }
         if let Some(way) = self.way_in_reach() {
             return Some(Self::way_prompt(way.as_deref()));
         }
@@ -208,6 +212,8 @@ impl App {
             self.open_forge();
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
             self.open_smithy(smith);
+        } else if let Some((who, role)) = self.speaker_in_reach() {
+            self.speak(who, &role);
         } else if let Some(way) = self.way_in_reach() {
             match way {
                 Some(door) => self.go_through(door),
@@ -221,7 +227,55 @@ impl App {
     pub(super) fn speak_to(&mut self, who: u32) {
         if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) == Some(who) {
             self.open_smithy(who);
+        } else if let Some((id, role)) = self.speaker_in_reach().filter(|s| s.0 == who) {
+            self.speak(id, &role);
         }
+    }
+
+    /// Somebody of the place who speaks and keeps no shop (W6 3: a role with a `hello`
+    /// line) within the smith's reach of the own body, alive: its id and its role.
+    fn speaker_in_reach(&self) -> Option<(u32, String)> {
+        let o = self.online.as_ref()?;
+        let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
+        let me = c.mover.mv.origin;
+        let speaks = |role: &str| {
+            let line = |field| find("person", role, field).is_some_and(|l| !l.is_empty());
+            line("hello") || line("hello_shut")
+        };
+        let near = c.others_at(c.render_tick(0.0));
+        near.iter()
+            .filter(|e| e.alive() && (e.pos - me).length() <= NPC_REACH)
+            .find_map(|e| {
+                let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
+                    return None;
+                };
+                let d = pack.creatures.get(*def as usize)?;
+                (d.npc && speaks(&d.role)).then(|| (e.id, d.role.clone()))
+            })
+    }
+
+    /// `E` at a person who speaks (WORLD.md 16, "A person who speaks"): its `hello` over its
+    /// head, as long as a teacher's line stands; a watchman's by whether the gate nearest
+    /// him is open to the character (`hello_open`, `hello_shut`; with no gate on the land,
+    /// open once it is bound).
+    fn speak(&mut self, who: u32, role: &str) {
+        let gates = self.land.as_ref().map_or(&[][..], |l| l.world.gates());
+        let Some(o) = &mut self.online else {
+            return;
+        };
+        let (Some(c), Some(j)) = (&o.client, &o.hud.journey) else {
+            return;
+        };
+        let near = c.others_at(c.render_tick(0.0));
+        let Some(at) = near.iter().find(|e| e.id == who).map(|e| e.pos) else {
+            return;
+        };
+        let far = |g: &&gm_land::gate::Gate| (g.bar.mins + g.bar.maxs).distance(at * 2.0);
+        let gate = gates.iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+        let open = gate.map_or(j.bound, |g| !g.shut_to(&j.passed, j.bound));
+        let field = if open { "hello_open" } else { "hello_shut" };
+        let line = find("person", role, field).or_else(|| find("person", role, "hello"));
+        o.hud.said = line.map(|line| (who, line, Instant::now()));
     }
 
     /// The smith's wares (ITEMS.md 6.6): of the smith with this entity id.
@@ -1334,6 +1388,19 @@ impl App {
         self.hud_kept.marks.place_of(at, &o.zone_name, stages)
     }
 
+    /// The named place the own body stands in (WORLD.md 16, "A place says its name"): the
+    /// first `gm_area` that holds it and has a name, as the first box wins for fog; empty
+    /// at none.
+    fn area_at(&self) -> &str {
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return "";
+        };
+        let at = c.mover.mv.origin;
+        let named = |a: &&gm_bsp::Area| a.contains(at) && find("place", &a.key, "name").is_some();
+        let mut areas = self.hud_kept.marks.areas.iter();
+        areas.find(named).map_or("", |a| a.key.as_str())
+    }
+
     /// Where the lanes and the chat stand this frame: the HUD, drawn before them, knows
     /// where its plates really are (the tracker's foot, the bar).
     fn lanes_at<C: ui::Canvas>(&self, ui: &Ui<'_, C>) -> HudLayout {
@@ -1409,8 +1476,8 @@ impl App {
         }
         if playing {
             let place = self.place_arrived_at().unwrap_or(here).to_string();
-            let here = here.to_string();
-            self.screens.notices.arrive(&here, &place);
+            let (here, area) = (here.to_string(), self.area_at().to_string());
+            self.screens.notices.arrive(&here, &place, &area);
             #[cfg(not(target_arch = "wasm32"))]
             self.screens.notices.demo_once();
         }

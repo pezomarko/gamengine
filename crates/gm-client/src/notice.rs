@@ -247,6 +247,9 @@ pub(crate) struct Notices {
     last: Option<f32>,
     /// The zone whose name was last said on arrival.
     here: String,
+    /// The named place of it (a `gm_area`) the body stands in, or none: said once on coming
+    /// in, kept in the corner (`arrive`).
+    area: String,
     /// `GM_NOTICE_DEMO` was looked for (`demo_once`).
     #[cfg(not(target_arch = "wasm32"))]
     demo_asked: bool,
@@ -415,11 +418,18 @@ impl Notices {
     /// The body stands in `zone` (said every frame it does), at `place` of it (the zone
     /// itself where it is at no place of the journey's): a zone newly come to is named in a
     /// banner, once, by the place one stands at.
-    pub(crate) fn arrive(&mut self, zone: &str, place: &str) {
+    ///
+    /// The named place it stands in (`area`, a `gm_area`'s key; empty at none) is named
+    /// in a banner once on coming into it (WORLD.md 16, "A place says its name"), and on
+    /// arriving in a zone only by the zone's own banner.
+    pub(crate) fn arrive(&mut self, zone: &str, place: &str, area: &str) {
         if !zone.is_empty() && self.here != zone {
             self.here = zone.to_string();
             self.place(place);
+        } else if self.area != area && !area.is_empty() {
+            self.place(area);
         }
+        self.area = area.to_string();
     }
 
     /// The first time in a `zone` that has more to say than its name: in place of that.

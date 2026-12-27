@@ -47,6 +47,15 @@ const LINE_U: f64 = 400.0;
 pub const REACH_U: f64 = 12.0 * 32.0;
 /// A barrier's top over that ground, by the rule.
 pub const CLEAR_U: f64 = 96.0;
+/// The Leap, a body skill from the first second (the Huntress's, the Hunter's): its speed
+/// forward and up, which gm-core's mover adds to the body's speed (`MoveKind::Leap`;
+/// `assets/content/abilities.toml` leap, held to it by a test). G19 (review RV13): a jump
+/// and the Leap in the next frame carried a body over the walls by both gates.
+pub const LEAP_FORWARD: f32 = 400.0;
+pub const LEAP_UP: f32 = 320.0;
+/// The zone a body is shot with the Leap from: the valley's, at every side that faces it.
+/// The pair's test edge and the City's walls keep the run-up and the jump.
+const VALLEY: &str = "monastery_valley";
 
 /// The keys of a body for a tick.
 #[derive(Clone, Copy, Default)]
@@ -380,6 +389,10 @@ pub struct Face {
     pub zone: usize,
     pub top: f64,
     pub over: f64,
+    /// Whether it is shot with a jump and the Leap too: a side that faces the valley, so a
+    /// body in the valley is shot at it (G19: the valley's closing barriers hold a newcomer
+    /// in until its gates open).
+    pub leap: bool,
 }
 
 /// A solid's footprint corners (units), base and top of its walls (units).
@@ -432,6 +445,7 @@ pub fn faces(w: &LandWorld, lines: &Lines, flood: &Flood) -> Vec<Face> {
                 continue;
             }
             let ground = flood.highest_near(a, b, n, REACH_U);
+            let valley = w.zones().iter().position(|z| z.key == VALLEY);
             out.push(Face {
                 solid: k,
                 a,
@@ -440,6 +454,7 @@ pub fn faces(w: &LandWorld, lines: &Lines, flood: &Flood) -> Vec<Face> {
                 zone,
                 top,
                 over: ground.map_or(f64::INFINITY, |g| top - f64::from(g)),
+                leap: valley == Some(zone),
             });
         }
     }
@@ -448,13 +463,15 @@ pub fn faces(w: &LandWorld, lines: &Lines, flood: &Flood) -> Vec<Face> {
 
 /// A shot at a face: where along it it aims (0 to 1), its approach turned from the face's
 /// normal (degrees), how far from the face the jump is pressed (beyond the body's half
-/// width; none: a walk), and how many ticks in the air before the crouch (none: none).
+/// width; none: a walk), how many ticks in the air before the crouch (none: none), and
+/// whether the Leap is pressed in the jump's next frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Shot {
     pub t: f64,
     pub angle: f64,
     pub launch: Option<f64>,
     pub crouch: Option<u32>,
+    pub leap: bool,
 }
 
 /// How a shot ended.
@@ -607,6 +624,11 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
             }
             if jumped && !m.mv.on_ground {
                 air += 1;
+                // The Leap in the jump's next frame: its speed added to the body's.
+                if s.leap && air == 1 {
+                    m.mv.velocity += along * LEAP_FORWARD + Vec3::new(0.0, 0.0, LEAP_UP);
+                    m.mv.on_ground = false;
+                }
             }
             keys.crouch = s.crouch.is_some_and(|k| jumped && air > k);
         }
@@ -704,7 +726,23 @@ pub fn shots(f: &Face, rate: u32) -> Vec<Shot> {
                         angle,
                         launch: Some(l),
                         crouch,
+                        leap: false,
                     });
+                }
+            }
+            // A jump and the Leap (G19): from near the face, from where the flight is at its
+            // top at the face, and from beyond.
+            if f.leap && angle.abs() <= 30.0 {
+                for l in [80.0, 240.0, 400.0] {
+                    for crouch in [None, Some(0)] {
+                        out.push(Shot {
+                            t,
+                            angle,
+                            launch: Some(l),
+                            crouch,
+                            leap: true,
+                        });
+                    }
                 }
             }
         }
@@ -719,6 +757,7 @@ pub fn shots(f: &Face, rate: u32) -> Vec<Shot> {
                     angle,
                     launch: None,
                     crouch,
+                    leap: false,
                 });
             }
         }
@@ -757,4 +796,35 @@ pub fn jump_height(rate: u32) -> f32 {
     }
     debug_assert!(top > CROUCH_TUCK);
     top
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_probe_s_leap_is_the_content_s() {
+        // G19: the Leap's shots add what the content's Leap adds (abilities.toml, gm-core's
+        // `MoveKind::Leap`).
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+        let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT).expect("content");
+        let leap = pack
+            .abilities
+            .iter()
+            .find(|a| a.key == "leap")
+            .expect("the content's leap");
+        let moves: Vec<(f32, f32)> = leap
+            .ability
+            .steps
+            .iter()
+            .filter_map(|s| match &s.verb {
+                gm_core::vocab::Verb::MoveSelf(m) => match m.kind {
+                    gm_core::vocab::MoveKind::Leap { forward, up } => Some((forward, up)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert_eq!(moves, vec![(LEAP_FORWARD, LEAP_UP)]);
+    }
 }

@@ -127,20 +127,31 @@ impl Online {
     }
 
     /// What the teacher has over his head this frame: what he asks for, until it is done; what
-    /// else he said for as long as it is read.
+    /// else he said for as long as it is read. A person of the place spoken to (`hud.said`,
+    /// WORLD.md 16, "A person who speaks") has its line there as long.
     pub(super) fn speech(&self, platform: Platform) -> Option<SpeechFacts> {
-        let taught = self.hud.taught?;
+        let said = self
+            .hud
+            .said
+            .filter(|s| s.2.elapsed().as_secs_f32() < READ_SECS);
+        let (by, words) = match (said, self.hud.taught) {
+            (Some((by, line, _)), _) => (by, line.to_string()),
+            (None, Some(taught)) => {
+                let round = self.hud.part.as_ref().and_then(|p| p.round);
+                let stands = asked(taught.said).is_some_and(|a| round.is_some_and(|r| r.asks == a));
+                if !stands && taught.at.elapsed().as_secs_f32() >= READ_SECS {
+                    return None;
+                }
+                (taught.by, self.lesson_words(taught.said, platform)?)
+            }
+            (None, None) => return None,
+        };
         let c = self.client.as_ref()?;
-        let round = self.hud.part.as_ref().and_then(|p| p.round);
-        let stands = asked(taught.said).is_some_and(|a| round.is_some_and(|r| r.asks == a));
-        if !stands && taught.at.elapsed().as_secs_f32() >= READ_SECS {
-            return None;
-        }
         let others = c.others_at(c.render_tick(0.0));
-        let him = others.iter().find(|e| e.id == taught.by)?;
+        let him = others.iter().find(|e| e.id == by)?;
         Some(SpeechFacts {
             at: him.pos + Vec3::Z * 40.0,
-            words: self.lesson_words(taught.said, platform)?,
+            words,
         })
     }
 

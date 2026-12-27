@@ -1295,6 +1295,23 @@ bit.
   director's map grid is empty, so such an order is refused as "nobody can stand there"), and
   a commander's hold, four of the pair's tiles round him, is built as he walks, a fifth of a
   second for each new tile, inside the tick, until tiles are built off the tick's thread.
+  2026-12-27 (package K15; COMPANIONS.md 3.4): taken, lent in Monastery Valley only. A zone on
+  land takes `--squads`, and `--recruits` with `--lend-in ZONE[,ZONE]` (the zones of the land
+  that lend; the journey's stack names `monastery_valley`). The hold round a commander is still
+  built at the renewals, one tile a renewal (`BUILDS_A_RENEWAL`); measured with sixteen lent
+  squads in COMPANIONS.md 14.
+- **Orders on land** (2026-12-27, package K15). The zone hands its world to the order
+  (`Director::order_on`; `Director::order` stays the world-less call, a map's, and on land it
+  refuses a `MoveTo` as before). On land a `MoveTo` is asked of the held tiles with the store's
+  builds off, as the minds' searches are (a tile nobody holds is no floor, and nothing is built
+  in an order): the point must have a floor of a held tile within `MOVE_TO_SNAP` (64 units) on the
+  ground's plane, else "nobody can stand there"; each companion's way to it is searched on the
+  held tiles to `MIND_EXPANSIONS` (4,096 nodes), and only a search that finds no way refuses it
+  ("there is no way there"); a way, or a search that ran out of nodes, takes it, and the
+  companion goes to that floor (the minds' own searches, under the tick's budget, walk it).
+  Rejected: the map's question "is there a way at all" (on land a search of up to 2,000,000
+  nodes: the Gateway to the church's altar looked at a million); building the tiles the order
+  asks for (a fifth of a second a tile, inside the tick).
 
 Measured (`cargo test -p gm-ai --test minds_on_land`, a land of six by six tiles of 1,024 units
 with hills of 48 units, a wall 230 units high, the test room as a piece on a level ground, and
@@ -2184,7 +2201,8 @@ Both browser builds draw and walk a land; the native client does what it did.
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
   where it lies and is asked again four seconds later (one that fails again twice as long
-  after, up to a minute: review RV7, finding 6; while one within the world's reach of the
+  after, up to 16 s since 2026-12-27, a minute before, well inside a placed body's 30 s
+  wait: review RV7, finding 6, and RV11, finding 10; while one within the world's reach of the
   body is failing the page's status line says "The land ahead is still coming.", gone when
   it has come), of the site and not of the cache
   (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
@@ -2228,7 +2246,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
   (the site lists the scenery's files, `files.txt`); a model or its crown that fails is
   asked again after 4 s, waiting in the queue and not in a worker, three times at the most,
-  the last time drawn without the crown (review RV7, finding 4 and its recheck).
+  the last time drawn without the crown (review RV7, finding 4 and its recheck). Since RV9's
+  cure it is asked again for as long as it fails, waits doubling to 16 s; a crown that fails a
+  third time has its trees drawn bare (2026-12-27, review RV11, finding 10: they stayed
+  undrawn for ever). Left open: the model is fetched again with its crown at every try.
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
@@ -2245,9 +2266,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   made yet (an arrival far from the first spawn: a returning character at its rest place),
   the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
   the page says the game is loading, until the world of its window is made, behind the
-  frames, with every piece whose inner bounds lie within the window (in it, or failed to
-  come: review RV10, a body on the church's floor was predicted over the hole until its
-  piece came, 311 corrections in 10 s; with the church 5 s late it waited 11.3 s, none);
+  frames, with every piece whose inner bounds lie within the window (review RV10, a body on
+  the church's floor was predicted over the hole until its piece came, 311 corrections in
+  10 s; with the church 5 s late it waited 11.3 s, none; until 2026-12-27 a piece that had
+  failed counted as held where a tile did not: one rule for both since, RV11, finding 10);
   a tile of the window that failed to come keeps the wait until it comes, for a failed
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
@@ -2830,7 +2852,11 @@ that every zone's inputs share.
   posts' tiles built in threads at the zone's start (8.2 s on one thread for sixteen spread
   camps before it serves); (3) tiles built off the tick's thread before squads come to land (a
   commander's hold is four tiles, a fifth of a second each, at a renewal); (4) the road's cost of
-  0.5 kept, to be measured again on the valley's ways.
+  0.5 kept, to be measured again on the valley's ways. 2026-12-27 (the architect, on package
+  K15's measure, COMPANIONS.md 14, "Sixteen lent squads in the valley"): (3) decided and
+  scheduled as the next package; sixteen lent squads in the valley built twelve tiles inside the
+  tick in 120 s, 158 to 388 ms each, and put `max_mind_us` over its line. The switch-over waits
+  for it.
 
 - 2026-12-25, package WL5, the client in a zone on land (team World, coder seat: the land in
   the client). Built as 8 says ("the land a zone runs on") and measured there; section 4
@@ -4287,7 +4313,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
   harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
   does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
-  the first body's feet as before. 2026-12-27 (package K15; review RV12, finding 3): a squad is
+  the first body's feet as before. The client's own aim does the same since 2026-12-27 (K12):
+  the camera's ray (`re_aim`) meets no body whose status mask carries `PASSES` (the bodies the
+  zone says the own one walks through for peace), where it stopped at them while the zone's
+  passed over. 2026-12-27 (package K15; review RV12, finding 3): a squad is
   one side in the help rule. A companion's hit on another player's body marks its commander too,
   and a companion counts as having fought lately when its commander has, so a body at peace
   heals neither the commander whose squad fights a person nor the squad of a commander who does.
@@ -4320,7 +4349,8 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
 - **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
   land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
   the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
-  bound). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  bound), `inside` (the land's zone it closes, `monastery_valley`; none: the one its bar's
+  middle stands in). It opens to a bound character that has its trial: the Narrows with no `needs`, the
   West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
   body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
   journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
@@ -4329,17 +4359,52 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
   names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
   shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
-  open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
+  open to the character, as the Arena's. The leaves are no solids: the land's build makes none
+  of a prop whose `when` names a gate (`things::Builder::props`; the Arena's portcullis and
+  every other `when` keep their boxes), and `land check` faults a solid of the land that
+  stands in a gate's bar (review RV13: the shut leaves were solids for every body, so the
+  Narrows opened to nobody; on the test land since, bound, through the Narrows to 330 units
+  past the bar and through the West Pass with `spring` passed, held there without it, and
+  unbound held at the Narrows). **The net under the walls** (review RV13, second finding: a
+  body with the Leap went round the bar over the Narrows' wall's west end, 41 of 1,125 ways
+  tried): once a second the zone puts back a body found out of the zone that every gate of
+  it keeps the body in (`gate::keeping`: an unbound one, outside Monastery Valley; a bound one
+  without `spring` is not kept, the Narrows being open to it and the way round with them), at
+  that zone's rest place nearest to it, and tells it the nearest gate's sentence; out of
+  every zone (the world's edge) counts as outside; a map has no gate and asks nothing. The
+  walls' ends themselves are the designer's. Within 5 m of a shut gate's bar the tracker says its
   sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
   finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
   **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
   leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
-  for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  for everybody, and `land check`'s dressing faults a shut leaf that stands in an open one left
+  there) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
   table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
   answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
   is not one); a solid of the land per character (the land's world is one for every body);
   the open leaves hidden per character among the tiles' instances (the trees' draw knows no
   character).
+- **A place says its name** (2026-12-27, K12; W6 2.2, its E6; BUILDING.md's vocabulary
+  promised it). The `gm_area` the own body comes into is named once in the banner lane, for
+  the 3 s a zone's name stands ("You arrive at the Yard." in the log), and kept in the corner
+  beside the zone's: "Monastery Valley · The Yard". The area is the first in the places'
+  order that holds the body and has a `place.<key>` row (as the first box wins for fog, so
+  the church inside the monastery); leaving one for none says nothing, and on arriving in a
+  zone only the zone's banner speaks. On a map too (the Town's Yard and Range). The zone in
+  the corner is the land's region the body stands in (`land::zone_said`, 2.4), as before:
+  the switch-over's case 56 asked for that, and it keeps the last region outside every one.
+  Rejected: the area in the arrival's banner beside the zone (two names at once for one who
+  has just come).
+- **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
+  role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
+  stays his shop), within the smith's reach, shows its line over its head for as long as the
+  Yard's teacher's stands (5 s); the prompt is `person.<role>.prompt` ("Talk to the
+  watchman"). A watchman's line is by the gate nearest him: `hello_shut` while it is shut to
+  the character, `hello_open` once it is open (on a land without a gate, open once bound).
+  Seen on the test land at the Narrows: bound, "The road is open. Mind yourself out there.";
+  unbound, "Nobody goes through until the gate opens for them." The miller, the farmer and the
+  porter say their `hello`. Rejected: the line in the toast lane (it is the person's, and
+  stands over the person as the teacher's does).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
@@ -4422,6 +4487,109 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   - a larger crane: true scale, and 18 m would still be 12 px from the Green;
   - a rest place for every 500 m: few and meaningful (W6 9.1);
   - a "Cloister" arm on S7: its path leaves 8 m from the post.
+- **Shapes of the valley that did not read** (2026-12-27, package G19; the generator's
+  `valley/shapes.rs`, each rule from a table of its own in `params.toml`, skipped without it).
+  - **The Old Quarry is a wound in a hill** (`[quarry_shape]`). The land gives the quarry a
+    slope of 1 in 20, so its faces were 5 to 9 m and seen edge on: from the Dungeon Road
+    520 m out the meadow before the pit hides everything under 284 m at the rim, and the rim's
+    own ground stood at 288 to 297 m (a sightline over the ground, metre by metre). Now a hill
+    is raised behind the arc of the rim that looks down the road to the Green (raise only,
+    before the quarry's cut; full from 75 to 140 degrees about the pit's middle, nothing at 55
+    and 160): level at 311 m out to 30 m from the rim, then down at 1 in 4 to the land. Its
+    back wall is cut in two lifts of 14 m with a bench 6 m wide at 297 m, the brink 19.8 m out
+    from the rim, 2.3 m before the crane (whose model now stands on it at 311 m). Every face of
+    the pit stands steep (3 in 1) from where W5's toe ended, the toe cut away, so a face is one
+    steep cell of the 4 m sheet and wears `bo_quarry`'s pale rock from foot to brink, the
+    benches its pale scree; a natural node more than 2 m over a quarry node beside it is the
+    quarry's too, so no face's top cell wears the dark `bo_rock`. From the road halfway the
+    back wall shows as a pale stepped band up to 30 px high and 410 px wide under the north
+    wood (1920 by 1080), where nothing showed; from the Green 20 by 200 px. What moved: 2,521 nodes raised (up to 21.5 m) and 523 lowered
+    (up to 3.0 m, the toes), all within x 1,824 to 2,320 and y 3,492 to 3,884 m; 692 cells of
+    another kind; the land 1,667 bytes smaller; wood.04 19 trees and 18 bushes fewer, 4
+    strewn rocks fewer (their tables and the counts follow). No solid moved but the crane's
+    model. The rest place r13 (at 50 degrees), the door, its spawns, the works and the floor's
+    things are where they were; `land check` reaches every place on first, lake and country.
+    Rejected: deepening the pit (from the road the meadow before it hides a deeper pit as
+    much); a new ground tile (the land wears 31 of its 32); one face of 28 m (a cliff, not a
+    quarry's benches).
+  - **The Dungeon's door reads from the quarry's mouth, and the way out from the door**
+    (`[door_way]`, after the cutting's cut, cut only). The Dungeon Road climbed from 252.0 m at
+    the quarry's mouth to a crest of 255.5 m where the cutting began and went down 3.5 m to the
+    door's sill: from the road the crest hid the door's front but its top (from the mouth,
+    137 m off, the top 3 m of its 9), and from the door (a character's eye at 254.2 m) it hid
+    the way out and the valley. The crest is cut away: the floor of the road and the cutting is
+    at most 252.5 m (at the door's spawns it was under that and stays), and the cutting opens
+    towards the road: as it was within 15 m of the door (6 m either side of the axis, sides 3
+    in 1, its front and spawns untouched), its floor widening to 14 m either side and its sides
+    laying back to 1 in 1 by 60 m from the door. The cart track leaves the new floor at 252.5 m
+    and climbs at 8% to its own profile (55 m on), W5's cut banks beside it. The door's whole
+    front now stands at the end of the cutting from S4 and from the mouth; from the door the
+    level floor runs out to the standards, and the slot over it, twice as wide (about 11
+    degrees), shows the valley's far side and its mountains. The near valley floor stays
+    under the floor's edge (500 m off it lies 20 m and more below the eye): seeing it would
+    need the road's profile lowered by about 10 m for 300 m, rejected. Rejected too: raising
+    the door's front (it does nothing for the view out of the door); a narrow head (6 m
+    either side keeps S4 and the standards where they stood, but leaves a slot of 6 degrees).
+    What moved: 356 nodes lowered (up to 6.4 m on the splayed east bank), none raised, all
+    within x 2,256 to 2,348 and y 3,280 to 3,436 m; 230 cells of another kind; the land 61
+    bytes larger; S4 (its post and three arms) and the two standards down with the ground to
+    the floor (84 and 100 units), x and y as they were; a rock of the meadows fewer. The
+    cutting's fixed point is 252.5 m, twenty check heights of the road into the cutting are
+    the land's.
+  - **The church from the court: the infirmary moved, no cut** (the architect's decision). G18
+    read "from the court the church is hidden by a grass bank". Measured, the land does not
+    hide it. From every point of the court but its north edge, the ground hides 0.8 to 1.2 m
+    of the west front's 18 m and 0.8 to 1.5 m of the tower's foot. Between the court and the
+    pad the land rises evenly (about 3.5%). The court's 2.4 m north bank hides the church only
+    from its own foot, where G18's picture was taken. What hid the tower from inside the gate
+    (all but its spire), and the front from the gate itself, was the infirmary behind the
+    guest hall. It now stands on the court's west side as W10 5.9 words it ("by the gate and
+    west of the court"): turned along y at (2,872, 3,390), its door to the court, its floor
+    the ground at its middle (279.76 m), clear of the precinct wall, the lodge and the barn.
+    From inside the gate (N11) the west front with its door and the whole tower now stand over
+    the court; from just inside the gate too, where neither showed. Nothing else moved: no
+    node, no count; the bot's walk from the Green to the altar still passes. Rejected: a cut
+    (a ramp, terraces, the court's level: under 1 m more of the church from the gate, and
+    the infirmary would rise with the court); moving the infirmary 10 m east (from the gate
+    itself the tower would stay behind it).
+  - **The ways out hold a jump with every moving body skill** (`[barrier_moves]`, review
+    RV13 finding 2). A newcomer Huntress jumped, pressed the Leap in the next frame and came
+    down beyond the walls by both gates and over the piers beside their bars (tops 97 to
+    154 u over the ground); a jump and the Leap rise about 218 u. The closing barriers' rule
+    now also takes each move at its speed towards the barrier and its speed up as it leaves
+    the ground (the numbers from the mover and `assets/content`): a running jump at the
+    fastest body's 330 u/s and hasted at 413, a jump and the Leap at 730 and 590 (hasted 813),
+    the Dash at 900 and the Bull Rush at 700, each with a jump before it (270 up). From every
+    floor within 17 m (where a jump and the Leap reach the top of their flight) the top
+    stands 32 u over the highest arrival: the floor's highest corner, the tuck's 14 u and the
+    flight's height at the barrier, up to the top of the flight while the body still rises
+    (it slides up the face). A walked slope adds one clip to a move given once (`up sin^2 +
+    v sin cos`). A held move's slide up a slope is not counted. That is the mover's fault:
+    the Dash's speed is set every frame and clipped into the ground every frame. Measured on
+    the first build with gm-core's own movement, it rose up to 804 u from a slope of 25 to 30
+    degrees and 1,886 u from a face of 60. No height stops that, so it went to a coder as the
+    mover's own package. Once a dashing body follows the ground, the Dash may rise by no more
+    than the jump before it, 45.6 u (59.6 tucked) over the floor it leaves, the number this
+    rule holds it to. The rule holds the ways out: the passes' walls, piers, shut block and
+    grille, and the two field walls. The precinct's wall and gates close nothing to the
+    outside and keep the running jump's rule.
+    What moved: no ground, only tops.
+    - The passes' wall stretches: 338 raised (by 219 u on the mean, 311 u at most).
+    - The field walls: 29 raised (206 u on the mean, 345 u at most).
+    - The gates' piers: by 112 to 140 u, to 8,007 u at the West Pass (8.3 m over its sill) and
+      6,050 to 6,054 u at the Narrows (9.2 m over their ground). By the gates the walls stand
+      about 7 to 9 m, under the towers' 11 m and parapets.
+    `land check`'s barrier shots now include a jump with the Leap in its next frame (at 80, 240
+    and 400 u, standing and tucked, square and 20 degrees off) at every side that faces the
+    valley; the probe's Leap is held to the content's by a test. Before: 112 faults on first,
+    102 on lake and on country (1,227, 886 and 886 shots over a wall). After: none on any of
+    the three. The bar of each gate must now cover the opening up to the piers' tops (the
+    switch-over's data). Rejected:
+    - counting the floors up to 40 m: on the climbing parts it asked 15 to 33 m (a Leap from
+      beside an upper stretch onto a lower one's top), where 17 m and the margin hold the
+      Leap's shots;
+    - an invisible wall;
+    - a face cut before the walls' ends (the Dash would be launched harder from it).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

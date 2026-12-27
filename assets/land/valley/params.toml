@@ -132,6 +132,18 @@ faces = "W5 2.3: a 3 m toe at 1 in 1.5, then 3 in 1; every drawn line is the foo
 heaps = [ { at_m = [2045, 3335], h_m = 8, r_m = 10 }, { at_m = [2175, 3315], h_m = 7, r_m = 9 } ]   # W5's spoil heap rule: a flat top r at the natural ground of its centre + h, sides 1 in 0.7; beside the pit's open side, 40 m or more off a way
 heap_side_run_per_rise = 0.7
 
+[quarry_shape]                                # G19 (2026-12-27): the quarry as a wound in a hill. On the slope the land gives it (1 in 20), its faces were 5 to 9 m and seen edge on: from the Dungeon Road 520 m out the meadow hid everything under 284 m at the rim, and the rim's own ground stood at 288 to 297 m. A hill behind the arc of the rim that looks down the road to the Green (raise only, before the quarry's cut), its back wall cut in two lifts with a bench, and every face of the pit steep from where W5's toe ended: pale rock from foot to brink (docs/WORLD.md 16)
+centre_m = [2110, 3570]                       # the pit's middle: the arc is by bearing from it
+bearings_deg = [55, 75, 140, 160]             # the back wall: nothing at 55 deg, full from 75 to 140 (the Green lies at 284.5 and the road halfway at 293 from here, the wall looks at both), nothing again at 160; the crane is at 78, the rest place r13 at 50 (untouched)
+crest_m = 311.0                               # the hill's top: 27 m over what the road halfway sees at the rim (284 m)
+top_m = 30.0                                  # level from the rim out to 30 m (the crane, 22 m out, stands on it), then down
+back_run_per_rise = 4.0                       # to the land behind (it rises 1 in 20 to the north wood)
+reach_m = 120.0
+face_rise_per_run = 3.0                       # every face of the pit (the rim's and the two steps'): W5's 3 in 1 without its toe, its foot where the toe ended
+foot_out_m = 4.5
+bench = { level_m = 297.0, width_m = 6.0, note = "the back wall in two lifts of 14 m: 283 to 297 m, a bench 6 m wide, 297 to 311 m; its brink 19.8 m out from the rim, 2.3 m before the crane" }
+lip_m = 2.0                                   # a natural node more than this over a quarry node beside it is the face's brink: the quarry's too
+
 [door_cutting]                                # the Dungeon's door in a face (W10 2.8): the Dungeon Road's last 86 m run down a cutting to the door
 axis = "path.dungeon from s 1000 to its end (s 1086.2), then straight on to the door (2257.5, 3450)"
 door_m = [2257.5, 3450]
@@ -141,6 +153,15 @@ half_width_m = 6.0
 side_rise_per_run = 3.0                       # the sides and the end face behind the door: 3 in 1 from the floor, no toe (cut only)
 door_sill_m = 252.0
 floor_past_door_m = 4.0                       # the floor runs on 4 m (a cell) past the door's plane, under the door's front (W10 5.6), so the cell before the door is level: a 3 in 1 face from the door's plane would leave the last 4 m cell too steep to stand on, 3 to 4 m short of the door
+
+[door_way]                                    # G19 (2026-12-27): the door seen from its road and the road from its door. The Dungeon Road climbed from 252.0 m at the quarry's mouth to a crest of 255.5 m where the cutting begins and went down 3.5 m to the door: from the road the crest hid the door's front but its top, and from the door (the eye at 254.2 m) it hid the way out and the valley. Cut only, after the cutting (docs/WORLD.md 16)
+hold_m = 252.5                                # the floor of the road and the cutting at most this: the crest cut away; the floor at the door's spawns (252.0 to 252.5) is under it and stays
+fade_s_m = [910, 950]                         # along path.dungeon: the rule grows from nothing to full (the road's profile passes 252.5 m at s 943.7)
+splay = { from_m = 15, to_m = 60 }            # from the door along the axis: the cutting as it was within 15 m (its front and the spawns), splayed by 60 m (smoothstep)
+half_width_m = { door = 6.0, head = 14.0 }    # the floor: the cutting's 6 m at the door, 14 m from 60 m out to the mouth (S4 and the two standards stand on it)
+rise_per_run = { door = 3.0, head = 1.0 }     # the sides: the cutting's 3 in 1 at the door, laid back to 1 in 1: the cutting opens towards the road and the slot a character at the door sees out through is twice as wide
+reach_m = 30.0
+cart_track = { grade = 0.08, note = "the cart track left the road at 255.2 m on the crest's ramp; it leaves the new floor at 252.5 m and climbs at 8% to its own profile (55 m on), W5's cut banks (1 in 1.5) beside it" }
 
 [ridge_shelf]                                 # Ridge Wood's camp: a rock shelf 3 m up at the clearing's back, its edge facing east, a ramp at its side (W6 4.2)
 rect_m = [1938, 2061, 1956, 2079]
@@ -253,7 +274,7 @@ fishpond_kerb = { width_m = 0.4, height_m = 0.3, colour = "bo_stone" }
 court_well = { at_m = [2950, 3390], radius_m = 1.0, height_m = 0.9, sides = 12, colour = "bo_stone", prop = "well_roof", why = "W6 R6, the court's well" }
 guest_buildings = [                           # W10 5.9: by the gate and west of the court, not in the drawn south-east block, which lies across the Gateway's line to the bell tower (8.1)
   { key = "guest hall", at_m = [2995, 3352], size_m = [40, 14], yaw = 0,  eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate" },
-  { key = "infirmary",  at_m = [2995, 3380], size_m = [40, 14], yaw = 0,  eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate" },
+  { key = "infirmary",  at_m = [2872, 3390], size_m = [40, 14], yaw = 90, eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate", was = [2995, 3380, 0], note = "G19 (2026-12-27, the architect's decision): on the court's west side as W10 5.9 words it; behind the guest hall it hid the bell tower from inside the gate (all but the spire) and the church's front from the gate itself" },
   { key = "barn",       at_m = [2885, 3470], size_m = [36, 12], yaw = 90, eaves_m = 7.0, ridge_m = 11.0, colour = "bo_timber", roof_colour = "bo_thatch" },
 ]
 
@@ -513,6 +534,22 @@ grille = { under_bed_u = 32, rule = "a grille reaches 32 u under the lowest bed 
 body = { half_u = 16, standing_u = 56, crouched_u = 28, step_u = 18, jump_u = 45.6, crouch_tuck_u = 14, crouch_jump_u = 59.6, why = "gm-core at 673404b5: jump_velocity 270 u/s, gravity 800; CROUCH_TUCK = (32 - 4) / 2: the feet reach 59.6 u over the launch at 64 ticks a second (TW2)" }
 falls = "the gorge's rim, the cliffs' lip and the decks' ends are falls, not walls: a running jump off them lands in deep water (carried back) or on ground the zones reach (W13's jump check, W13-tables-corrected.md 1)"
 check = "drafts/world/corrected/reference/barrier13.mjs pair|A|B: every stretch of every barrier against the rule and the jump, every joint, every grille against its bed, every spawn against every solid"
+
+[barrier_moves]                               # G19 (2026-12-27, review RV13 finding 2): the closing barriers stand over a jump with every body skill that moves a body, not over a running jump alone. A newcomer Huntress jumped and pressed the Leap in the next frame and came down beyond the walls by both gates and the piers beside their bars (tops 97 to 154 u over the ground); the Whelp's Dash up the 37 degree slope at the Narrows' wall's ends rose 338 u. Each move: its speed towards the barrier and its speed up as it leaves the ground (units a second), a walked slope before the barrier adding the speed times its rise per run; the feet reach the tuck's 14 u and the flight's height at the barrier (`things::Move::rise`: up to the top of the flight while still rising, sliding up the face). From every floor within [barrier] jump.from_m (40 m), the top 1 u over the highest arrival
+moves = [
+  { key = "a running jump", speed_u_s = 330, up_u_s = 270, why = "the fastest body (BODIES.md: 290 to 330 u/s), gm-core's jump (movement.rs jump_velocity 270), now with the walked slope's" },
+  { key = "a hasted running jump", speed_u_s = 413, up_u_s = 270, why = "Quickening's haste (abilities.toml haste: magnitude 0.25, status.rs speed_scale): 330 x 1.25" },
+  { key = "a jump and the Leap", speed_u_s = 730, up_u_s = 590, why = "the Leap in the next frame (abilities.toml leap: forward 400, up 320, added to the body's speed: mover.rs MoveKind::Leap): 330 + 400 and 270 + 320 (the frame's gravity, 12.5 u/s at 64 ticks, is the margin)" },
+  { key = "a hasted jump and the Leap", speed_u_s = 813, up_u_s = 590, why = "the same, hasted: 413 + 400" },
+  { key = "the Dash", speed_u_s = 900, up_u_s = 270, held = true, why = "abilities.toml dash: 900 u/s for 150 ms, the body's speed set to it every frame (mover.rs, DASH_VARS): held; up a slope it slides at 900 times the rise per run; with a jump before it in the air (its own up is none)" },
+  { key = "the Bull Rush", speed_u_s = 700, up_u_s = 270, held = true, why = "abilities.toml charge: 700 u/s for 400 ms, held the same way; with a jump before it" },
+]
+margin = "the moves' bounds: the speeds rounded up (the fastest body, the haste's whole quarter), the Leap's up without the frame's gravity (12.5 u/s), a walked slope's one clip at the move's whole speed, a body coming to a barrier while still rising sliding up its face to the top of its flight, the floor's highest corner, and 1 u over the arrival"
+held = "not counted: a held speed's slide up a slope. The Dash's (and the Rush's) speed is set every frame and clipped into the ground's plane every frame: measured on the first build with gm-core's own movement, a body dashing up a slope of 25 to 30 degrees rose up to 804 u, one into a face of 60 degrees 1,886 u. No barrier's height stops that, and a face cut steeper than a floor before a wall makes it worse: the mover must not turn a dash's speed into height (sent to the orchestrator, 2026-12-27)"
+where = "the barriers on a way out of the valley (things::way_out): the passes' walls, piers, shut block and grille, and the two field walls, where they stand on gentle ground (where_over_u); the precinct's wall and gates close nothing to the outside and keep the running jump's rule"
+margin_u = 32.0                               # over the highest arrival (W13's jump: 1 u): the land check's Leap shots crossed two stretches at the Narrows' ends by a unit with 1 u (the triangles a body stands on against the floors' corners, the walls' mitres)
+reach_m = 17.0                                # the floors counted: within the distance a jump and the Leap fly to the top of their flight (590 / 800 s at 730 u/s: 17 m); from farther a body comes to the barrier falling
+where_over_u = 100000                            # the moves hold a way out's barrier whose table's top stands at most 8 m over the ground at its middle: the passes' floors, the gates' piers and block. On the climbing parts W13's rule already stands the walls 8 to 18 m over their ground; there the rule counted from walked ground up to 40 m uphill asked 15 to 33 m (a Leap from beside the wall's upper stretches onto a lower one's top), RV13's runs found the Leap over the walls on the passes' floors, not on their climbing parts, and land check's Leap shots hold them
 
 [trees]                                       # W13 (W12 7, the architect's answers 1 to 5 of 2026-12-25 00:28): the valley's real trees in place of the two placeholders; the pair's and the six zones' woods keep bo_tree and bo_pine
 stored = "every tree model is stored at half size: placed at 2 x the rule's scale (bushes and ferns at their own size, x 1); the origin is the trunk's foot at the lowest ground under the trunk; its solid is its row's shadowed box (below) x the placed scale, turned by its yaw"

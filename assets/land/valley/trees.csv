@@ -1,12 +1,12 @@
 rule,model,count
-"woods wood.04",oak,500
+"woods wood.04",oak,495
 "woods wood.04",broadleaf,311
-"woods wood.04",broadleaf_b,292
-"woods wood.04",oak_b,433
+"woods wood.04",broadleaf_b,290
+"woods wood.04",oak_b,429
 "woods wood.04",pine_c,9
-"wood edge",broadleaf_b,1921
-"edge bushes",bush_flowers,2420
-"edge bushes",bush,2360
+"wood edge",broadleaf_b,1913
+"edge bushes",bush_flowers,2410
+"edge bushes",bush,2352
 "woods wood.05",oak,660
 "woods wood.05",oak_b,429
 "woods wood.05",broadleaf,348
@@ -30,7 +30,7 @@ rule,model,count
 "slopes",pine_c,10
 "single",oak,77
 "monastery garden",orchard_tree,2
-"understorey",bush,1333
+"understorey",bush,1331
 "understorey",bush_flowers,1216
 "understorey",fern,885
-"understorey",broadleaf_b,863
+"understorey",broadleaf_b,862

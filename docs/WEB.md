@@ -828,7 +828,7 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 
 | What | Budget | Measured |
 |---|---|---|
-| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
+| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below); **3.25 MiB from 2026-12-27** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1); 3,146,913 on 2026-12-27 |
 | the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24** | 298,756 bytes |
 | `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27 |
@@ -882,6 +882,20 @@ once, to **4 MiB**, **1.25 MiB** and **256 KiB**, with the native client's cap (
 the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every client pull
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
+
+**The WebGPU build's raw line, moved by 256 KiB (2026-12-27).** The same day the WebGPU
+build stood at 3,138,879 of 3,145,728 with the journey on land in the client (stages in
+parts, a gate that opens by the journey, a place that says its name, a person who speaks:
+what the valley needs before it takes over the start of the game). The far faces of rock
+(the land's shader and a relief texture a tile, so that the mountains that close the world
+read as rock from afar: +4,916 bytes) put the run's merged tree at 3,146,913, 1,185 over.
+Nothing cheap is left to cut, and a fire seen by day and falling water are still to come.
+Josip's architect, under his delegation and by the day's rule (a line crossed by a run's
+merged tree, with nothing cheap to cut, moves once in that run: a packed line by 131,072
+bytes, a raw line by 262,144), moved the raw line to **3,407,872** (3.25 MiB). The WebGPU
+packed line stays (1,035,041 of 1,048,576), and both WebGL2 lines (5,110,433 of 5,242,880;
+1,593,497 packed of 1,703,936). Rejected: holding the far faces back (the valley is the
+zone ordered finished, and its walls were its worst look); a larger raise once.
 
 **The WebGL2 build's packed line, moved by 128 KiB (2026-12-27).** Since the raise below the
 land came to both browser builds for good (drawn, walked, played online, its waiting said to

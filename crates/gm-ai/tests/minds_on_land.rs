@@ -533,3 +533,84 @@ fn on_land_a_bolt_crosses_open_ground_and_a_hill_stops_one() {
     assert!(open_line >= 1.0 && open, "the open shot");
     assert!(hill_line < 1.0 && !hill, "the shot into the hill");
 }
+
+/// Orders on land (docs/WORLD.md 7, "Orders on land"; COMPANIONS.md 3.4): a `MoveTo` is asked
+/// of the land's held tiles. Before anything is held round the commander it is refused and
+/// builds nothing; once the renewals hold the tiles round him it is taken, snapped to a floor of
+/// them, and the companion walks there; a point in the air is refused; and the world-less
+/// `order` refuses it on land, as every order was refused there before.
+#[test]
+fn a_move_to_on_land_is_checked_and_snapped_on_the_held_tiles() {
+    use gm_ai::companion::Order;
+    use gm_ai::director::CompanionSpec;
+    let (mut zone, mut director) = zone_with(&[]);
+    let commander = soldier(&mut zone, Vec2::new(1800.0, 1800.0), 0.0);
+    let spec = CompanionSpec {
+        name: "tank".into(),
+        build: zone.content.build("ironclad").unwrap().clone(),
+        recruit: true,
+        hire: None,
+    };
+    let companion = director
+        .add_companion(&mut zone, world(), commander, spec)
+        .expect("a slot");
+    let goal = Vec2::new(2300.0, 1500.0);
+    let goal = goal.extend(ground_z(goal) + 24.0);
+    let stance = Input {
+        buttons: buttons::COMMAND,
+        ..Input::default()
+    };
+    let tick = |zone: &mut Zone, director: &mut Director, input: Input| {
+        zone.drive(commander, input);
+        director.renew_tiles(zone, world());
+        director.pre_step(zone, world());
+        zone.step(world());
+        let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
+        director.post_step(zone, world(), &events);
+    };
+    tick(&mut zone, &mut director, stance);
+    let move_to = |director: &mut Director, zone: &Zone, at: Vec3| {
+        director.order_on(zone, world(), commander, 1, Order::MoveTo(at), &|_| true)
+    };
+    let held_before = director.land().unwrap().held().0;
+    // (The first renewal held one tile, the commander's; the goal's is another.)
+    let refused = move_to(&mut director, &zone, goal);
+    println!("before the goal's tile is held: {refused:?}, {held_before} held");
+    assert_eq!(refused, Err("nobody can stand there".to_string()));
+    assert_eq!(
+        director.land().unwrap().held().0,
+        held_before,
+        "built nothing"
+    );
+    let worldless = director.order(&zone, commander, 1, Order::MoveTo(goal), &|_| true);
+    assert_eq!(worldless, Err("nobody can stand there".to_string()));
+    // A renewal a second, one tile each: until the goal's tile is held (36 tiles at most).
+    let mut seconds = 0;
+    let taken = loop {
+        assert!(seconds < 40, "the goal's tile never held");
+        for _ in 0..RATE.hz() {
+            tick(&mut zone, &mut director, stance);
+        }
+        seconds += 1;
+        if move_to(&mut director, &zone, goal).is_ok() {
+            break zone.player(companion).unwrap().mover.mv.origin;
+        }
+    };
+    let Order::MoveTo(spot) = director.squad(commander)[0].mind.order() else {
+        panic!("no MoveTo: {:?}", director.squad(commander)[0].mind.order());
+    };
+    println!("taken after {seconds} s at {spot}, the companion at {taken}");
+    assert!((spot - goal).truncate().length() <= 64.0, "snapped: {spot}");
+    let air = goal + Vec3::Z * 400.0;
+    assert_eq!(
+        move_to(&mut director, &zone, air),
+        Err("nobody can stand there".to_string())
+    );
+    for _ in 0..RATE.hz() * 8 {
+        tick(&mut zone, &mut director, Input::default());
+    }
+    let at = zone.player(companion).unwrap().mover.mv.origin;
+    let off = (at - spot).truncate().length();
+    println!("walked to {at}: {off:.0} units off the spot");
+    assert!(off <= 96.0, "the companion stands at the spot: {off} off");
+}

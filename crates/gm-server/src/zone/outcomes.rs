@@ -331,6 +331,7 @@ impl Run {
         // everyone is told either way, in one message or the other.
         let look = look_of(
             &self.cfg.looks,
+            &self.pack,
             &self.zone,
             &self.hub_slots,
             &self.sheaths,
