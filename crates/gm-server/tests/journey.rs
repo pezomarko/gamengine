@@ -5,6 +5,12 @@
 //! the card, the bind and what follows it, in order, and a bind whose answer is late.
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the database
 //! tests are skipped.
+//!
+//! The tests that stand at a place of the Town (its first spawn, its Yard, its altar) have a
+//! form on a land beside the Town's (docs/WORLD.md 16, "The journey on land"): the same body,
+//! the zone `town` on the tests' own court (`gm_bot::court`), a land with the valley's keys,
+//! served as the land's journey stack serves the first build. Their names begin
+//! `on_the_land_`.
 
 #[path = "../../gm-hub/tests/bots/mod.rs"]
 mod bots;
@@ -31,6 +37,35 @@ const TOWN: &str = concat!(
 );
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "journey-zone-secret";
+
+/// What the zone `town` runs on: today's Town, a map; or a land, the tests' own court
+/// (`gm_bot::court`: the valley's keys in a few hundred units).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ground {
+    Town,
+    Land,
+}
+
+/// The court as a zone's world and as a bot's, read from a directory called `town`: a land's
+/// map name is its directory's, and the Town's trials are read against it (docs/WORLD.md 16).
+fn court() -> (ZoneWorld, Arc<gm_bot::Land>) {
+    static MADE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("gm-journey-court-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = root.join("town");
+    let land = gm_bot::court::write(&dir).expect("the court");
+    let (world, _) = ZoneWorld::load_land(&dir).expect("the court is a land");
+    let _ = std::fs::remove_dir_all(&root);
+    (world, Arc::new(gm_bot::Land::new(land)))
+}
+
+/// How far `at` is from where the journey begins: from the nearest of the zone's `first`
+/// spawns (the Town has the one that was made it; a land spreads its newcomers over its own).
+fn off_the_first(world: &ZoneWorld, at: glam::Vec3) -> f32 {
+    let off = |s: &gm_core::sim::Spawn| s.origin.truncate().distance(at.truncate());
+    world.first_spawns.iter().map(off).fold(f32::MAX, f32::min)
+}
 
 /// The zone's side of one client, read by hand: the control stream after the handshake.
 struct Wire {
@@ -115,20 +150,18 @@ struct Stand {
     hub_addr: std::net::SocketAddr,
     hub_cert: Vec<u8>,
     content: ContentPack,
-    /// The spawn that was made the journey's first, and no one else's.
-    first: gm_core::sim::Spawn,
-    /// The town as the zone runs it.
+    /// The town as the zone runs it: one of the Town's spawns was made the journey's first,
+    /// and no one else's; a land has its own.
     world: Arc<ZoneWorld>,
+    /// On a land, what a bot stands on in the zone: the land by its map name.
+    land: Option<(String, Arc<gm_bot::Land>)>,
 }
 
-/// `None` without `GM_TEST_DATABASE_URL`.
-async fn stand_up() -> Option<Stand> {
-    stand_up_patient(gm_server::HUB_PATIENCE).await
-}
-
-/// The same, with a zone that waits `patience` for the hub's answer to a change of
-/// build or a bind before it tells its player that the answer is late.
-async fn stand_up_patient(patience: Duration) -> Option<Stand> {
+/// `None` without `GM_TEST_DATABASE_URL`. The zone `town` runs on `ground` (the Town's map,
+/// or the court) and waits `patience` (`gm_server::HUB_PATIENCE` as the play stack runs it)
+/// for the hub's answer to a change of build or a bind before it tells its player that the
+/// answer is late.
+async fn stand_up_on(ground: Ground, patience: Duration) -> Option<Stand> {
     let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
@@ -175,9 +208,20 @@ async fn stand_up_patient(patience: Duration) -> Option<Stand> {
     // The town, as the play stack runs it: wild, the map's own creatures on their posts.
     let zone_identity = Identity::generate(&["localhost"]).unwrap();
     // One of its spawns is made the journey's first (START.md 4) and no one else's.
-    let mut world = ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built");
-    let first = world.spawns.remove(0);
-    world.first_spawns = vec![first];
+    let (world, land) = match ground {
+        Ground::Town => {
+            let mut world = ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built");
+            let first = world.spawns.remove(0);
+            world.first_spawns = vec![first];
+            (world, None)
+        }
+        // (The court's first spawns are its Gateway's, as the valley's.)
+        Ground::Land => {
+            let (world, land) = court();
+            let land = (world.name.clone(), land);
+            (world, Some(land))
+        }
+    };
     let world = Arc::new(world);
     let zone_endpoint = quinn::Endpoint::server(
         server_config(&zone_identity).unwrap(),
@@ -223,22 +267,31 @@ async fn stand_up_patient(patience: Duration) -> Option<Stand> {
         hub_addr,
         hub_cert,
         content,
-        first,
         world,
+        land,
     })
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_joiner_is_told_its_journey() {
+    a_joiner_s_journey(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_joiner_is_told_its_journey() {
+    a_joiner_s_journey(Ground::Land).await;
+}
+
+async fn a_joiner_s_journey(ground: Ground) {
     let _database = DATABASE.lock().await;
     let Some(Stand {
         db,
         hub_addr,
         hub_cert,
         content,
-        first,
+        world,
         ..
-    }) = stand_up().await
+    }) = stand_up_on(ground, gm_server::HUB_PATIENCE).await
     else {
         return;
     };
@@ -414,7 +467,7 @@ async fn a_joiner_is_told_its_journey() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     let at = saved.expect("the zone saves a leaver's place");
-    let off = glam::Vec2::new(at[0], at[1]).distance(first.origin.truncate());
+    let off = off_the_first(&world, at.into());
     assert!(off < 40.0, "arrived {off} units from the first spawn");
 
     // The first spawn is for who has passed nothing at all. A character with the Yard
@@ -466,8 +519,14 @@ async fn a_joiner_is_told_its_journey() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     let at = saved.expect("the zone saves a leaver's place");
-    let off = glam::Vec2::new(at[0], at[1]).distance(first.origin.truncate());
-    assert!(off > 60.0, "arrived {off} units from the first spawn");
+    let off = off_the_first(&world, at.into());
+    match ground {
+        Ground::Town => assert!(off > 60.0, "arrived {off} units from the first spawn"),
+        // On a land one with no place of its own that comes from no door arrives where
+        // newcomers do, at the `first` spawns: the land's own rule (docs/WORLD.md 16, "Where
+        // a character arrives on the land"), since its ordinary spawns are rest places.
+        Ground::Land => assert!(off < 40.0, "arrived {off} units from the first spawns"),
+    }
 }
 
 /// START.md 5, end to end over the real protocol: a new character walks from the Yard's
@@ -478,9 +537,18 @@ async fn a_joiner_is_told_its_journey() {
 /// the same trial again: passed, not the first, nothing paid.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
+    a_newcomer_s_first_blow_and_the_yard(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
+    a_newcomer_s_first_blow_and_the_yard(Ground::Land).await;
+}
+
+async fn a_newcomer_s_first_blow_and_the_yard(ground: Ground) {
     use gm_bot::{Behaviour, BotConfig, HubFlowConfig, run_hub_flow};
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up().await else {
+    let Some(stand) = stand_up_on(ground, gm_server::HUB_PATIENCE).await else {
         return;
     };
     let flow = HubFlowConfig {
@@ -517,7 +585,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         sell_at: None,
         trade_for: None,
         hire: 0,
-        land: None,
+        land: stand.land.clone(),
     };
     bots::mark(&flow.email, &flow.password).await;
     let report = run_hub_flow(flow).await.expect("the newcomer plays");
@@ -721,16 +789,21 @@ impl Candidate {
     }
 }
 
-/// A place to stand within reach of the town's altar, and a spawn far from it.
+/// A place to stand within reach of the town's altar, and a spawn far from it. (On a land
+/// the place is 40 over the land's ground under it, which rises and falls round an altar.)
 fn by_the_altar(world: &ZoneWorld) -> (glam::Vec3, glam::Vec3) {
-    use gm_core::trace::{CollisionWorld, Contents, Hull};
+    use gm_core::trace::{Contents, Hull};
     let altar = *world.altars.first().expect("the town has an altar");
     let near = (0..8)
         .map(|i| {
             let (sin, cos) = (i as f32 * 45.0).to_radians().sin_cos();
-            altar + glam::Vec3::new(cos * 72.0, sin * 72.0, 40.0)
+            let at = altar + glam::Vec3::new(cos * 72.0, sin * 72.0, 40.0);
+            match world.land().and_then(|land| land.ground_at(at.x, at.y)) {
+                Some(ground) => glam::Vec3::new(at.x, at.y, ground.height + 40.0),
+                None => at,
+            }
         })
-        .find(|at| world.bsp().point_contents(Hull::Player, *at) == Contents::Empty)
+        .find(|at| world.collision().point_contents(Hull::Player, *at) == Contents::Empty)
         .expect("room to stand by the altar");
     let far = world
         .spawns
@@ -785,8 +858,17 @@ async fn a_moment() {
 /// `Unlocked` for the arena. After it the card says bound and a second bind is refused.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_rite_at_the_town_s_altar() {
+    the_rite_at_the_altar(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_the_rite_at_the_altar() {
+    the_rite_at_the_altar(Ground::Land).await;
+}
+
+async fn the_rite_at_the_altar(ground: Ground) {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up().await else {
+    let Some(stand) = stand_up_on(ground, gm_server::HUB_PATIENCE).await else {
         return;
     };
     let (near, far) = by_the_altar(&stand.world);
@@ -895,8 +977,17 @@ async fn the_rite_at_the_town_s_altar() {
 /// and what follows, as in time.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_bind_whose_answer_is_late_is_still_the_rite() {
+    a_late_bind_is_still_the_rite(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_bind_whose_answer_is_late_is_still_the_rite() {
+    a_late_bind_is_still_the_rite(Ground::Land).await;
+}
+
+async fn a_late_bind_is_still_the_rite(ground: Ground) {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up_patient(Duration::from_millis(400)).await else {
+    let Some(stand) = stand_up_on(ground, Duration::from_millis(400)).await else {
         return;
     };
     let (near, _) = by_the_altar(&stand.world);
@@ -965,9 +1056,18 @@ async fn a_bind_whose_answer_is_late_is_still_the_rite() {
 /// and the verdict's sentence names the one who was.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
+    a_second_character_passes_the_yard(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
+    a_second_character_passes_the_yard(Ground::Land).await;
+}
+
+async fn a_second_character_passes_the_yard(ground: Ground) {
     use gm_bot::{Behaviour, BotConfig, HubFlowConfig, run_hub_flow};
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up().await else {
+    let Some(stand) = stand_up_on(ground, gm_server::HUB_PATIENCE).await else {
         return;
     };
     let flow = |name: &str, register: bool, play: u64| HubFlowConfig {
@@ -1004,7 +1104,7 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         sell_at: None,
         trade_for: None,
         hire: 0,
-        land: None,
+        land: stand.land.clone(),
     };
     // (Presets, so a bot's account: HUB.md 2.1.)
     bots::mark("two@example.test", "correct horse battery").await;
@@ -1463,9 +1563,18 @@ mod moments {
 /// the stage was, paid and opened, as `scripts/check-journey.sh` reads it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
+    a_newborn_bot_walks_the_stages(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_newborn_bot_is_the_body_s_suggestion_and_walks_its_stages() {
+    a_newborn_bot_walks_the_stages(Ground::Land).await;
+}
+
+async fn a_newborn_bot_walks_the_stages(ground: Ground) {
     use gm_bot::{Behaviour, BotConfig, HubFlowConfig, Newborn, run_newcomer_flow};
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up().await else {
+    let Some(stand) = stand_up_on(ground, gm_server::HUB_PATIENCE).await else {
         return;
     };
     let flow = HubFlowConfig {
@@ -1502,7 +1611,7 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
         sell_at: None,
         trade_for: None,
         hire: 0,
-        land: None,
+        land: stand.land.clone(),
     };
     let newborn = Newborn {
         body: "elder".into(),
@@ -1530,7 +1639,7 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
     let build = row.expect("it is on the books").build;
     assert_eq!(build, made.build(&stand.content).unwrap());
 
-    let off = (journey.arrived - stand.first.origin).truncate().length();
+    let off = off_the_first(&stand.world, journey.arrived);
     assert!(off <= 128.0, "arrived {off} units from the first spawn");
     assert!(journey.blow_s.is_some() && journey.done, "{journey:?}");
     // At the rack (START.md 3.3): a weapon lent, every cell open with it in hand, and

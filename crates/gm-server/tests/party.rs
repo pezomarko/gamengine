@@ -4,6 +4,10 @@
 //! a trade is opened by two who stand together and both ask, and the party a body fights
 //! under does not change in the middle of a fight. Needs `GM_TEST_DATABASE_URL` (a
 //! Postgres the test may wipe); without it the test is skipped.
+//!
+//! The town's half has a form on a land beside the Town's (docs/WORLD.md 16, "The journey on
+//! land"): the same body, the zone `town` on the tests' own court (`gm_bot::court`), a land
+//! with the valley's keys, from which one goes on into the Dungeon at its door.
 
 #[path = "../../gm-hub/tests/bots/mod.rs"]
 mod bots;
@@ -15,7 +19,6 @@ use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use glam::Vec3;
-use gm_bsp::Bsp;
 use gm_core::build::Sheet;
 use gm_core::sim::{Input, buttons};
 use gm_core::tick::TickRate;
@@ -40,6 +43,32 @@ const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "party-zone-secret";
 const PASSWORD: &str = "correct horse battery";
+
+/// What the zone `town` runs on: today's Town, a map; or a land, the tests' own court
+/// (`gm_bot::court`: the valley's keys in a few hundred units).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ground {
+    Town,
+    Land,
+}
+
+/// What a client of these tests predicts its body in: a map, or the land.
+type Map = dyn CollisionWorld + Send + Sync;
+
+/// The court as a zone's world, read from a directory called `town`: a land's map name is
+/// its directory's, as the land's journey stack serves the first build (docs/WORLD.md 16).
+fn court() -> ZoneWorld {
+    let root = std::env::temp_dir().join(format!("gm-party-court-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = root.join("town");
+    gm_bot::court::write(&dir).expect("the court");
+    let (world, _) = ZoneWorld::load_land(&dir).expect("the court is a land");
+    let _ = std::fs::remove_dir_all(&root);
+    world
+}
+
+/// The two forms share one database and wipe it: one at a time.
+static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// The zone's "one thing at a time", in the words table's words as the zone says it.
 fn gate() -> &'static str {
     w(W::SaidOneAtATimeText)
@@ -83,7 +112,7 @@ impl Hand {
         token: Vec<u8>,
         name: &str,
         yaw: f32,
-        world: Arc<Bsp>,
+        world: Arc<Map>,
     ) -> Hand {
         Hand::try_join(addr, cert_der, token, name, yaw, world)
             .await
@@ -97,7 +126,7 @@ impl Hand {
         token: Vec<u8>,
         name: &str,
         yaw: f32,
-        world: Arc<Bsp>,
+        world: Arc<Map>,
     ) -> Result<Hand, String> {
         let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
         endpoint.set_default_client_config(
@@ -469,7 +498,7 @@ impl Someone {
     }
 
     /// Enter `zone` as a hand-driven client.
-    async fn enter(&self, zone: &str, name: &str, yaw: f32, world: Arc<Bsp>) -> Hand {
+    async fn enter(&self, zone: &str, name: &str, yaw: f32, world: Arc<Map>) -> Hand {
         self.try_enter(zone, name, yaw, world)
             .await
             .unwrap_or_else(|why| panic!("{name}: not let in: {why}"))
@@ -481,7 +510,7 @@ impl Someone {
         zone: &str,
         name: &str,
         yaw: f32,
-        world: Arc<Bsp>,
+        world: Arc<Map>,
     ) -> Result<Hand, String> {
         let req = HubRequest::Enter {
             session: self.session,
@@ -547,7 +576,7 @@ impl Someone {
 
 struct Started {
     world: Arc<ZoneWorld>,
-    map: Arc<Bsp>,
+    map: Arc<Map>,
 }
 
 async fn zone(
@@ -556,9 +585,21 @@ async fn zone(
     hub_cert: &[u8],
     content: &gm_core::build::ContentPack,
 ) -> Started {
-    let identity = Identity::generate(&["localhost"]).unwrap();
     let path = format!("{MAPS}/{name}.bsp");
-    let world = Arc::new(ZoneWorld::load(Path::new(&path)).expect("the map is built"));
+    let world = ZoneWorld::load(Path::new(&path)).expect("the map is built");
+    zone_on(world, name, hub_addr, hub_cert, content).await
+}
+
+/// The zone `name` on a world already read: a map's, or the court's.
+async fn zone_on(
+    world: ZoneWorld,
+    name: &str,
+    hub_addr: std::net::SocketAddr,
+    hub_cert: &[u8],
+    content: &gm_core::build::ContentPack,
+) -> Started {
+    let identity = Identity::generate(&["localhost"]).unwrap();
+    let world = Arc::new(world);
     let endpoint = quinn::Endpoint::server(
         server_config(&identity).unwrap(),
         "127.0.0.1:0".parse().unwrap(),
@@ -592,17 +633,31 @@ async fn zone(
         endpoint,
         std::future::pending(),
     ));
-    Started {
-        map: Arc::new(world.bsp().clone()),
-        world,
-    }
+    let map: Arc<Map> = match world.land() {
+        Some(land) => Arc::new(land.clone()),
+        None => Arc::new(world.bsp().clone()),
+    };
+    Started { map, world }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_parties() {
+    people_join_each_other(Ground::Town).await;
+}
+
+/// The town's half on a land: the invitations, the lines, the trades and the party held into
+/// the Dungeon, entered at its door. (The Dungeon's half is the Town's form's alone: the
+/// Dungeon is a map under either.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_people_join_each_other_through_their_zones() {
+    people_join_each_other(Ground::Land).await;
+}
+
+async fn people_join_each_other(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
+    let _one_at_a_time = DATABASE.lock().await;
     if let Ok(filter) = std::env::var("GM_TRACE") {
         let _ = tracing_subscriber::fmt()
             .with_env_filter(filter)
@@ -648,7 +703,10 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         endpoint,
         std::future::pending(),
     ));
-    let town = zone("town", hub_addr, &hub_cert, &content).await;
+    let town = match ground {
+        Ground::Town => zone("town", hub_addr, &hub_cert, &content).await,
+        Ground::Land => zone_on(court(), "town", hub_addr, &hub_cert, &content).await,
+    };
     let dungeon = zone("dungeon", hub_addr, &hub_cert, &content).await;
 
     // --- The town: Ana and Bojan a hundred units apart, Cvita across the square.
@@ -660,16 +718,38 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
         assert!(passed.is_ok(), "{passed:?}");
     }
-    let grid = town.world.stall_grids[0];
-    let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
-    let (sin, cos) = grid.yaw.to_radians().sin_cos();
-    let beside = tile + Vec3::new(cos, sin, 0.0) * 100.0;
-    // (Across the market: before the first row stand the houses of the Arena Road.)
-    let far = grid.centre(grid.base_x + 4, grid.base_y).expect("a tile");
+    let (tile, beside, far) = match ground {
+        Ground::Town => {
+            let grid = town.world.stall_grids[0];
+            let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
+            let (sin, cos) = grid.yaw.to_radians().sin_cos();
+            let beside = tile + Vec3::new(cos, sin, 0.0) * 100.0;
+            // (Across the market: before the first row stand the houses of the Arena Road.)
+            let far = grid.centre(grid.base_x + 4, grid.base_y).expect("a tile");
+            (tile, beside, far)
+        }
+        // On a land a travel into a zone behind a door is taken at that door (docs/WORLD.md
+        // 16): Bojan, who goes on into the Dungeon below, stands at its door's goal, within
+        // the door's reach; Ana a hundred units beside him; Cvita at the Green's well. Each
+        // 40 over the land's ground there, as a land's places stand a body.
+        Ground::Land => {
+            let on_the_ground = |key: &str, off: Vec3| {
+                let goal = town.world.goals.iter().find(|g| g.key == key);
+                let at = goal.expect("a goal of the court").origin + off;
+                let under = town.world.land().and_then(|l| l.ground_at(at.x, at.y));
+                Vec3::new(at.x, at.y, under.expect("ground").height + 40.0)
+            };
+            (
+                on_the_ground("to:dungeon", Vec3::X * 100.0),
+                on_the_ground("to:dungeon", Vec3::ZERO),
+                on_the_ground("well", Vec3::ZERO),
+            )
+        }
+    };
     for (who, at) in [(&ana, tile), (&bojan, beside), (&cvita, far)] {
         assert_eq!(
-            town.world.bsp().point_contents(Hull::Player, at + up),
+            town.map.point_contents(Hull::Player, at + up),
             Contents::Empty,
             "{at:?} is a place to stand"
         );
@@ -948,6 +1028,10 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         w(W::SaidPartyNoneText)
     );
     drop(bojan_hand);
+    // (The Dungeon is a map under either ground: what follows is the Town's form's.)
+    if ground == Ground::Land {
+        return;
+    }
 
     // --- The dungeon: two in one party walk into the hall's pack (in plate: the fight is
     // to last). In the middle of it a third is asked in and one of the two is removed.
