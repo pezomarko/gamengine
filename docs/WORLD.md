@@ -3850,7 +3850,7 @@ two the first build's by design (the Narrows shut, Lake Country bare).
 **The Yard dressed as a place people train** (2026-12-27, package G12; the first minute looked at
 from the arrival, a list kept outside the repository). From the arrival nothing stood nearer than
 60 m, and the rack had no model: its `gm_rack` lent, but a newcomer sent to it saw bare earth.
-`dressing.csv` (125 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
+`dressing.csv` (119 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
 `boxes.csv`) and eight fires with their lights (`entities.map.txt`, each over its brazier's bowl or
 at its torch's cup) dress it; no post, goal, spawn, rest place or signpost moved, and nothing stands
 within 6 m of the line from the arrival to the arch.
@@ -3866,6 +3866,14 @@ within 6 m of the line from the arrival to the arch.
   west ring.
 - *The arch*: a `banner_yard` on each pier's outer face (broadside to the Yard and the Green), a torch
   on each pier's south and north faces.
+- *The arrival framed* (the same day, judged on V01's picture: what stood in its near third was 30 to
+  70 px high, the Yard read as a plain; 19 rows, six of them moved from the Yard's): within 10 to
+  18 m of the arrival a lamp post either side (280 and 303 px high in V01), a stack of crates two
+  high on the left and a loaded cart on the right (about 150 and 140 px), then a lesser group at 20
+  to 31 m either side (stores stacked two high; a
+  bench, water and straw), all 3 m off the lines from the arrival to the first dummy and to the rack,
+  6 m off the line to the arch and 3 m off the arrival's spawns. The first dummy stands 18 degrees
+  inside V01's left edge, so on that side only a thin thing (the lamp) fits within 12 m.
 - Rejected: weapon racks along the walls (a dressing row is no `gm_prop`, so it would not lend:
   a rack that answers nobody was the fault cured on 2026-12-25); banners on the Yard's wall (a
   `banner_yard` is 2.4 m tall, the wall 1.5). `land check` on the first build, the lake and the
