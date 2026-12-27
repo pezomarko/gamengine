@@ -10,10 +10,11 @@ use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::Status;
 use gm_model::Model;
-use gm_model::anim::{Act, Animator, Motion};
+use gm_model::anim::{Act, Animator, Held, Motion};
 use gm_model::clips::{ClipSet, hold};
 use gm_model::format::TextureFormat;
-use gm_model::hand::{self, HandShape, Shapes, Side};
+use gm_model::grip::{Grip, Rig};
+use gm_model::hand::{self, HandShape, Shapes};
 use gm_model::mannequin::{self, MANNEQUIN_TEXTURE_SIZE, MANNEQUIN_TINT, Shape};
 use gm_model::rest::{self, Fit, Ground, Rest};
 use gm_model::{ModelId, Patch, Pose, patch, rig};
@@ -138,7 +139,8 @@ struct Track {
 }
 
 /// A body as it was drawn: in which frame, with what model, posed how and where in the world,
-/// and what is in its hands or, `on_back`, rests on its back.
+/// the grips' rows of what its right hand and its off hand hold, and whether that rests on
+/// its back (`on_back`).
 #[derive(Clone, Copy)]
 struct Posed {
     frame: u64,
@@ -146,13 +148,30 @@ struct Posed {
     pose: Pose,
     world: Mat4,
     on_back: bool,
-    held: [InHand; 2],
+    grips: [Option<Grip>; 2],
 }
 
-/// Where what a hand holds is drawn, over the pose `skin` (`hand::Hands::attach`).
-fn in_hand(info: &ModelInfo, skin: &[Mat4; rig::BONES], side: Side, held: InHand) -> Mat4 {
-    let hands = info.hands.unwrap_or_default();
-    hands.attach(side, held.radius(), &info.pivots, skin)
+/// A body as the grips are solved on it (LOOK.md 6.3): its own joints, hull and hands.
+fn rig_of(info: &ModelInfo) -> Rig<'_> {
+    Rig {
+        pivots: &info.pivots,
+        mask: info.mask,
+        hull: info.hull,
+        hands: info.hands,
+    }
+}
+
+/// Where what a hand holds is drawn out of the sheath, over the pose `skin` (LOOK.md 6.3): by
+/// its grip's row, in the hand the row gives it (`off`: what is worn in the off hand), seated
+/// on that palm (`Grip::attach`); by the plain grip without a row.
+fn in_hand(info: &ModelInfo, skin: &[Mat4; rig::BONES], grip: Option<Grip>, off: bool) -> Mat4 {
+    let grip = grip.unwrap_or_default();
+    grip.attach(grip.hand(off), &rig_of(info), skin)
+}
+
+/// A sheathed prop's own turn on the back (LOOK.md 6.7): nothing without a row.
+fn back_turn(grip: Option<Grip>) -> Mat4 {
+    grip.map_or(Mat4::IDENTITY, |g| g.on_back())
 }
 
 /// What each hand of a body has in it this frame, the right one's first: the haft it is closed
@@ -165,21 +184,29 @@ enum InHand {
 }
 
 impl InHand {
-    /// THE place that says how thick what is held is. (Every haft is the default's 2 cm until
-    /// the table of grips says each weapon's.)
-    fn of(prop: Option<usize>, on_arm: bool) -> InHand {
+    /// THE place that says how thick what is held is: its row of the grips' table (LOOK.md
+    /// 6.3), the default's 2 cm for a prop without one.
+    fn of(prop: Option<usize>, on_arm: bool, grip: Option<Grip>) -> InHand {
         match prop {
             None => InHand::Nothing,
             Some(_) if on_arm => InHand::OnArm,
-            Some(_) => InHand::Haft(hand::HAFT),
+            Some(_) => InHand::Haft(grip.map_or(hand::HAFT, |g| g.radius)),
         }
     }
 
-    /// The haft's radius (`Hands::attach`).
-    fn radius(self) -> Option<f32> {
-        match self {
-            InHand::Haft(radius) => Some(radius),
-            _ => None,
+    /// What the two hands have in them, the right one's first: the right hand's prop and
+    /// the off hand's as `of` has them, but a weapon whose own hand is the left (a bow) is
+    /// in the left, and the second hand of what is held in two is round the haft at its
+    /// point while it is on it (`second`: the player has it there).
+    fn both(held: [InHand; 2], grip: Option<Grip>, second: bool) -> [InHand; 2] {
+        let [main, off] = held;
+        let other = match grip.and_then(|g| g.second) {
+            Some(point) if second && main != InHand::Nothing => InHand::Haft(point.radius),
+            _ => off,
+        };
+        match grip.is_some_and(|g| g.left) {
+            true => [other, main],
+            false => [main, other],
         }
     }
 
@@ -687,13 +714,16 @@ impl Avatars {
         let posed = self.tracks.get(&key)?.posed?;
         let info = characters.info(posed.slot);
         let info = info.filter(|_| posed.frame == self.frame)?;
-        let (world, sheathed, held) = (posed.world, posed.on_back, posed.held);
+        let (world, sheathed, grips) = (posed.world, posed.on_back, posed.grips);
         let skin = gm_model::skin_matrices(&info.pivots, info.mask, &posed.pose);
         let hand = |left: bool| match (left, sheathed) {
-            (false, false) => in_hand(info, &skin, Side::Right, held[0]),
-            (false, true) => gm_model::pose::prop_attach_back(&info.pivots, &skin),
-            (true, false) => in_hand(info, &skin, Side::Left, held[1]),
-            (true, true) => gm_model::pose::prop_attach_back_left(&info.pivots, &skin),
+            (left, false) => in_hand(info, &skin, grips[left as usize], left),
+            (false, true) => {
+                gm_model::pose::prop_attach_back(&info.pivots, &skin) * back_turn(grips[0])
+            }
+            (true, true) => {
+                gm_model::pose::prop_attach_back_left(&info.pivots, &skin) * back_turn(grips[1])
+            }
         };
         let palm = |bone: usize| world * skin[bone] * Mat4::from_translation(info.pivots[bone]);
         let (right, left) = (world * hand(false), world * hand(true));
@@ -717,6 +747,13 @@ impl Avatars {
             (Some(_), false, None) => hold::OTHER,
             _ => hold::EMPTY,
         }
+    }
+
+    /// The grip's row of what a hand holds (LOOK.md 6.3): none for an empty hand, a prop
+    /// of no hold, or a set without the table.
+    fn grip_of(&self, prop: Option<usize>) -> Option<Grip> {
+        let key = self.prop_keys.get(&prop?)?;
+        self.clips.as_ref()?.grip_of(key).copied()
     }
 
     /// A body is drawn `by` times its model's size this frame (a boss's `scale`).
@@ -928,7 +965,8 @@ impl Avatars {
             tint = tint.map(|c| c + (2.2 - c) * body.lit.min(1.0));
         }
         let hips_z = characters.info(slot).map_or(29.0, |i| i.hips_z());
-        let motion = Motion {
+        let grips = [self.grip_of(body.prop), self.grip_of(body.off)];
+        let mut motion = Motion {
             clips: self.clips.as_ref(),
             hold: self.hold_of(body.prop, body.sheathed),
             off: self.hold_of(body.off, body.sheathed),
@@ -947,6 +985,12 @@ impl Avatars {
                         .filter(|k| !k.is_empty())
                 }),
             rigid: body.named.is_some_and(|slot| self.rigid.contains(&slot)),
+            // What the hands hold is held as its rows say, on this body's own arms.
+            held: characters.info(slot).map(|i| Held {
+                rig: rig_of(i),
+                right: grips[0].as_ref(),
+                off: grips[1].as_ref(),
+            }),
         };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
@@ -975,6 +1019,9 @@ impl Avatars {
             .filter(|_| track.rest.drawn(body.anim) && !motion.rigid)
             .filter(|_| clip.is_none());
         let stance = fit.map_or(body.anim, |_| Rest::under(body.anim));
+        // (On the ground the hands are the resting pose's, and what they held is on the back;
+        // out of a fight it is there too.)
+        motion.held = motion.held.filter(|_| fit.is_none() && !body.sheathed);
         let mut pose = track.animator.advance_motion(
             stance,
             body.crouched && !anim::sits(body.anim),
@@ -1044,9 +1091,11 @@ impl Avatars {
         // How its hands are closed (MODELS.md 9.2), over whatever made the pose: round what
         // they hold; flat on the ground and the knee; a fist where an empty hand strikes.
         let in_hands = [
-            InHand::of(body.prop.filter(|_| !on_back), false),
-            InHand::of(body.off.filter(|_| !on_back || on_arm), on_arm),
+            InHand::of(body.prop.filter(|_| !on_back), false, grips[0]),
+            InHand::of(body.off.filter(|_| !on_back || on_arm), on_arm, grips[1]),
         ];
+        let second = motion.held.is_some() && track.animator.second_on();
+        let in_hands = InHand::both(in_hands, grips[0], second);
         let empty = match body.anim {
             _ if on_back && sits.is_some() => HandShape::Open,
             anim::WINDUP | anim::SWING | anim::RECOVER if motion.hold == hold::EMPTY => {
@@ -1064,7 +1113,7 @@ impl Avatars {
             pose,
             world,
             on_back,
-            held: in_hands,
+            grips,
         });
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
@@ -1086,7 +1135,11 @@ impl Avatars {
             } else if sheathed {
                 gm_model::pose::prop_attach_back(&info.pivots, &skin)
             } else {
-                in_hand(info, &skin, Side::Right, in_hands[0])
+                in_hand(info, &skin, grips[0], false)
+            };
+            let right = match sheathed {
+                true => right * back_turn(grips[0]),
+                false => right,
             };
             // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
             // sheathed, over the left shoulder crossing the right hand's. A shield and a
@@ -1101,7 +1154,11 @@ impl Avatars {
             } else if sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
-                in_hand(info, &skin, Side::Left, in_hands[1])
+                in_hand(info, &skin, grips[1], true)
+            };
+            let left = match sheathed && !on_arm {
+                true => left * back_turn(grips[1]),
+                false => left,
             };
             for (held, attach) in [(body.prop, right), (body.off, left)] {
                 let Some(held) = held else { continue };

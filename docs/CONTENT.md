@@ -172,29 +172,45 @@ A prop is authored like a glTF avatar (MODELS.md 3: metres, +Y up, facing +Z; on
 texture; triangles) with two differences: it has **no skin** (a skin, if present, is
 dropped), and its **grip** is its origin: the hand closes on the origin, the business end
 points along +Z (a blade's tip, a barrel's muzzle, a staff's head), the edge or the sight
-along +Y. The fist holds +Z **across the forearm** (LOOK.md 6.3: a blade, a hammer); what
-is aimed and not swung is turned about Y by its fit to lie along the arm (`turn = [0, 100,
-0]` for the crossbow, 88 for the musket), a staff a little the other way to stand up.
-Models from packs rarely come the right way round either, so a row may carry a `fit`:
+along +X.
+
+**The props' convention** (2026-12-27; LOOK.md 6.3). Every prop of a hold, as built
+(model space: glTF's +Z is +X, its +X is +Y, its +Y is +Z), has **its grip at the origin**
+(the middle of the fist that holds it), **its haft along +X** towards the business end (a
+blade's point, an axe's head, a muzzle, a staff's head, a bow's upper limb), **its edge
+towards +Y** (a blade's edge, an axe's bit, a hammer's face, a gun's sights, a bow's
+string) and **its flat across Z** (a shield's face is +Z, its top +X). How it lies in the
+hand is not the model's business: that is its hold's row of `grips.toml`. Models from
+packs rarely come the right way round, so a **prop's** row of `grips.toml` may carry a
+`fit` (until that day an item's row did, and a turn in it also laid what is aimed along
+the arm: one model, two meanings):
 
 ```toml
-[[template]]
-id = "sword"
-model = "sword"
-fit = { move = [0.0, -0.02, 0.0], turn = [0, 90, 0], scale = 1.0 }   # metres, degrees, after
+[prop.sword]
+fit = { turn = [90, 0, 0], scale = 0.36 }   # metres, degrees about X, then Y, then Z; scaled, turned, moved
+radius = 0.6
 ```
 
-`gm-tools content build` applies the fit before quantising, so the `.gmm` is already in hand
-space and the client does nothing at draw time. `gm-tools content look sword --out x.png`
-(9) shows the result on the mannequin in every stance, to tune a fit by eye.
+`gm-tools content build` applies the fit before quantising, so the `.gmm` is in the
+convention and the client does nothing at draw time, and it **refuses a prop that is off
+the convention or off its row** (`gm_model::grip::off_convention`): a hafted prop whose
+length is not along +X, whose longer end is behind the grip, or whose flat is not across
+Z; a palm's point or a second hand's point that is not on the mesh (nothing of it within
+reach of the point, or the point off the middle of the haft there) or that gives a radius
+the mesh does not have (the mean radius of the cut across the haft there, within a half
+and twice). What is aimed (`shape = "stock"`) may be broader across Z (a crossbow's prod);
+a board (`shape = "plate"`: a shield, a book) is asked only for its points. Every prop a
+hold names has a row, and the build says which has none. **A new weapon is a model in the
+convention, its key in a hold's list of anims.toml, and one row.** `gm-tools content look
+sword --out x.png` (9) shows the result on the mannequin.
 
-A row may carry a `fit_view` as well: a second fit in the same terms (metres, degrees
-about glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop
-and nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit`
-turns it into model space). What the fit laid along the arm for the third person is
-turned back to point along the look: `fit_view = { turn = [0, -88, 0] }` for the musket,
-the pistol's also moved 0.3 m nearer the eye. `gm-client --offline --prop KEY` in the
-first person shows it (`R` held: the reload).
+An item's row may carry a `fit_view`: a fit in the same terms (metres, degrees about
+glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop and
+nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit` turns
+it into model space): what is aimed is rolled a quarter to have its sights up
+(`fit_view = { turn = [0, 0, 90] }` for the musket), the pistol's also moved 0.3 m nearer
+the eye. `gm-client --offline --prop KEY` in the first person shows it (`R` held: the
+reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
 character pipeline's uniform block (MODELS.md 9: 54 matrices, the scale, a tint, the light)

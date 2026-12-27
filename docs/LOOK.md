@@ -799,11 +799,93 @@ forearm**, not as the arm's continuation. Its business end (+X of hand space) po
 of a hanging arm and is tipped 12° towards the elbow, so a sword at rest is level with its
 tip a little raised; its edge follows the knuckles. (v1 laid the blade on along the arm:
 a sword pointing at the ground like a walking stick. The director, playing it: "it should
-be perpendicular to the arm, like held in hand": 11.4.) What is not swung is laid
-otherwise by its row's `fit` (CONTENT.md 3.1), a turn about glTF's Y: the **crossbow**,
-the **musket** and the **spear** lie along the arm (carried muzzle or point down, levelled
-when the arm is raised: a thrust), the **staff** stands 20° nearer upright than a blade, and
-the **bow** takes the plain hold so that it stands upright when the arm is raised to aim.
+be perpendicular to the arm, like held in hand": 11.4.)
+
+**A grip for each weapon** (2026-12-27; the director: "many weapons are improperly held,
+not grabbed by hand and moving through head when running ... fix this properly ...
+something reusable, must work perfectly, fit all bodies, fit different weapons"). Until
+that day there was the one grip, and a turn in an item's `fit` laid what is not swung
+some other way (a spear, a crossbow and a musket along the arm, in open palms; a staff 20°
+off). Now:
+
+- **Every prop's model is in one convention** (CONTENT.md 3.1): the grip at the origin,
+  the haft along +X towards the business end, the edge towards +Y, the flat across Z. A
+  file that comes otherwise is brought into it by its prop's own row, and the build
+  refuses a prop that is off it.
+- **`assets/content/grips.toml`** is the table (`gm_content::grips`, carried to every
+  client in `clips.gmk` as `gm_model::grip::Grip` rows, one a prop). **A hold's row**
+  says how the convention's axes lie in the fist (`turn` about the palm's normal, `roll`
+  about the haft: a haft runs through the fist, a gun's bore along the knuckles over the
+  fist that holds its stock), which hand is the weapon's own (a **bow is the left
+  hand's**, the right draws), in which states of a clip the second hand is on the haft,
+  and the hold's **stance**. **A prop's row** says only what is that prop's own: where
+  the palm sits along its haft, the haft's radius there (what the fist closes round),
+  the second hand's point and the radius there. Every prop of a hold has a row; a body
+  has none.
+- **A stance** is where a hold's weapon is while nothing is done with it: one a hold,
+  laid over the arms **whatever the legs play** (standing, walking, running, in the air,
+  dashing: any stride that exists or comes later), so no hold needs an idle or a run of
+  its own. The palm's place is measured from the shoulder of the arm that holds in
+  lengths of that arm, the weapon's direction in the body's own frame (where it faces and
+  its up, not its trunk's, which leans and turns in a stride: what stands upright stays
+  upright), and the arm is bent to it on each body (`gm_model::grip::carry`). What is
+  held in two hands is the body's and not one arm's: its place is measured from the
+  middle of the two shoulders. A body broader than the ordinary holds what it carries
+  further out by as much as its trunk stands out of its skeleton (`grip::Hull`,
+  measured on its own mesh when it is loaded: a plated chest, a pair of pauldrons), so
+  the same numbers serve a girl and the Warden. A blade is low at the ready; a great
+  weapon is at the port, across before the body in both hands, its head beyond the left
+  shoulder; a spear is at the low port; a staff stands upright at the side in one hand;
+  a bow is low at the left side, its limbs fore and aft; a long gun is at the hip in
+  both hands, the trunk turned; a pistol is before the chest; a shield is before the
+  left side. A hold has a second
+  stance in the same terms, its **guard**, held in the guard and the parry: a blade
+  across before the chest, a haft as a bar across the body in both hands, a shield
+  raised, a bow upright before its shoulder; while the off hand holds something the
+  guard is that hand's, and the other keeps the clip's arm. Where a stance is of two
+  hands and the second cannot reach with the shoulders as they stand (a broad body, short
+  arms), the trunk is turned, the other shoulder brought forward, until it can. A look's
+  own row (a smith's folded arms) and an ability's are not overlaid. The stances and what they
+  cure are in the table below.
+- **The second hand** (EQUIPMENT.md 5.3) is brought to its point on the haft by its own
+  reach, on the pose that is drawn, in every frame (`gm_model::grip::second_hand`): in
+  the stance, and in the wind-up, the blow, the recovery and the guard of what is held in
+  two.
+- **Drawn through one function**: `Grip::attach` (the skinning matrix of the hand's prop
+  bone, the translation to its pivot, the fist's grip above, the row's lay, and out of
+  the palm's flesh by the seat of a haft of the row's radius: `hand::Hands::seat`,
+  MODELS.md 9.2) for the world's bodies, the screens before the game and the paperdoll,
+  which are the same road (`Avatars::push`), for the grip sheet and the fitting room.
+  The seat enters the grips in one place, `grip::Rig::seat`, which the attachment and the
+  second hand's reach both go through. The fingers close round the row's radius
+  (`InHand::of` and `InHand::both` in the client: the first hand's at the palm, the
+  second's at its point while it is on the haft; a bow in the left hand). What hangs
+  from the arm (a shield, a book) has no haft and no seat.
+- **On the back** (6.7) a prop lies by the sheath's own lay; a row may turn it there
+  (`back`): the crossbow and the two staves lie as they lay before their models were
+  brought into the convention.
+
+| Hold (props) | In the fist | Its stance | The fault of 25 December it cures |
+|---|---|---|---|
+| blade (sword, katana, axe, mace, hammer, practice sword) | the haft through the fist, the edge to the knuckles (the axe's bit was to the wrist: its model is turned) | low at the ready before the hip, the point forward and up | "the sword upright behind an open palm": the forearm is not raised any more; the open palm is the hands' own package |
+| dagger | as a blade | low at the side, the point forward | |
+| wand | as a blade | before the hip on the move; standing, its bearer's own idle | |
+| heavy (greatsword, claymore, greataxe, warhammer, scythe, maul) | as a blade; the second hand above the first on a haft, below it on a hilt | at the port: across before the body in both hands, the right at the hip, the head beyond the left shoulder and no higher, its flat to the front | "the double head end-on to the viewer": its flat faces the viewer; "the left hand flat against the chest, not on it": on the haft |
+| spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
+| staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn) | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
+| bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up | "its lower limb and the string go through the thigh and the boot": clear of the leg |
+| gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
+| pistol | its handle in the fist, the bore over the knuckles | before the chest, level, also while it is shot | |
+| shield (shield, buckler, tower shield) | the left grip | before the left side, its face forward | |
+| focus (the book) | the left grip | before the left hip on the move; standing, its bearer's own idle | |
+
+A test draws every prop of a hold on every body of the bundle through every stride
+(standing, walking, jogging, sprinting, in the air, dashing) and in its guard and its
+parry, standing and striding, and finds the line of its haft outside the body's head (a ball round the head's own vertices, and two units) and
+outside its trunk (`gm_model::grip`'s tests). What it does not look at: an arm or a leg
+(a tower shield before a running knee), the breadth of a head off the haft's line (an
+axe's blade), and any frame of an attack or a cast: those are the clips' own (a cast
+with a shield on the arm still lifts the shield overhead, as before).
 
 The animation set gains one thing: in the **cast** stance the arms are raised from where
 they hang (a turn about the shoulders' axis) instead of swept round from the T-pose, so
@@ -852,15 +934,15 @@ pressed against (the near plane is 4 units); a pass of its own is written down f
 15 with `fit_view` per template, which the manifest already carries. Third person shows
 the prop in the hand as everybody sees it.
 
-**The view fit** (2026-10-07, 13.10): a prop laid along the arm by its `fit` (the
-crossbow, the musket: 6.3) lay across the view, its muzzle to the left of the look. A
-template's `fit_view` (CONTENT.md 3.1) is a second fit in the same terms, applied to the
-built prop in the view only (`gm_model::pose::view_fit`: the same matrix in model space,
-after the attach): the crossbow and the musket are turned back by their 100° and 88° (the
-crossbow since 2026-12-25 a quarter about its bore too, and a little lower and further out: its
-`fit` had been rolled by that quarter the day before, and in the view it stood on edge), the
-pistol by its 88° and brought 0.3 m nearer the eye, a short thing. A prop no template
-fits is drawn as built.
+**The view fit** (2026-10-07, 13.10): a template's `fit_view` (CONTENT.md 3.1) is a fit
+applied to the built prop in the view only (`gm_model::pose::view_fit`: the same matrix
+in model space, after the attach). Since 2026-12-27 every prop is built in the props'
+convention (6.3), its haft along the look as it comes, so nothing is turned back any more
+(until then the crossbow, the musket and the pistol, which their `fit` laid along the arm,
+were turned back by their 100° and 88°); what is aimed has its sights to the edge's side
+in the convention and is rolled a quarter to have them up in the view, the crossbow is a
+little lower and further out, the pistol 0.3 m nearer the eye, a short thing. A prop no
+template fits is drawn as built.
 
 **The hand in the gun mode** (MODES.md 3.7): the view model is the weapon switched to,
 `1 2 3`, read from the own mover and the manifest (the ability in hand, its `prop`) the
@@ -885,7 +967,8 @@ nothing; a worn item does not reach the off hand yet (a shield item is a templat
 `held = "left"` for a later phase). On the wire it is **`Look.off`** (protocol v17, section
 29 there), chosen by the zone with `held` and sent in the same `Look` (First Person's:
 below). It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
-that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`):
+that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`;
+since 2026-12-27 through its prop's row, 6.3: `Grip::attach`):
 the right grip mirrored through the body's plane, which is not a rotation, so it is the
 right grip turned half round about the business end instead; a shield's face (+Z of its
 model, the back of the fist's side) then stands out of the back of the hand, and the

@@ -19,9 +19,10 @@ use gm_core::build::{AbilityDef, ContentPack, Slot};
 use gm_core::sim::anim;
 use gm_core::tick::TickRate;
 use gm_core::vocab::Ability;
-use gm_model::anim::{Act, Animator, Motion};
-use gm_model::clips::{self, ClipSet, Play, hold};
-use gm_model::hand::{self, HAFT, HandShape, Hands, Side};
+use gm_model::anim::{Act, Animator, Held, Motion};
+use gm_model::clips::{ClipSet, hold};
+use gm_model::grip::{Grip, Hull, Rig};
+use gm_model::hand::{self, HAFT, HandShape, Hands};
 use gm_model::manifest::{AvatarEntry, Manifest};
 use gm_model::raster::ModelSoup;
 use gm_model::rest::{self, Fit, Ground, Rest};
@@ -59,6 +60,7 @@ struct Body {
     pivots: [Vec3; BONES],
     fit: Fit,
     hands: Hands,
+    hull: Hull,
     closed: Mutex<hand::Solved>,
     solid: count::Solid,
 }
@@ -76,8 +78,6 @@ struct Weapon {
     key: String,
     right: String,
     off: Option<String>,
-    /// A template of its hold says both hands (`held = "two"`).
-    two: bool,
     /// A firearm: reloaded, and never on the back (LOOK.md 6.7).
     fires: bool,
     /// The abilities it acts, the primary first.
@@ -171,7 +171,7 @@ impl World {
         let mut props = BTreeMap::new();
         let mut weapons = Vec::new();
         for key in keys {
-            let weapon = weapon(&key, &set, &pack, &looks);
+            let weapon = weapon(&key, &pack, &looks);
             for held in [Some(&weapon.right), weapon.off.as_ref()] {
                 let Some(held) = held.filter(|k| !props.contains_key(*k)) else {
                     continue;
@@ -193,39 +193,44 @@ impl World {
         })
     }
 
-    /// The row of a hold for a stance, when it has one of its own.
-    fn own_row(&self, state: u8, held: u8) -> Option<&Play> {
-        (self.set.plays(state, held, None, None)).find(|p| p.hold == held)
+    /// The grip's row of a prop (LOOK.md 6.3), when the set has the table.
+    fn grip(&self, key: &str) -> Option<Grip> {
+        self.set.grip_of(key).copied()
     }
 
-    /// Whether the second hand is to be on it too. By the content's own word: a thing whose
-    /// hold's idle is a `carry` is carried in both hands, whatever its body does, but on the way
-    /// to the ground and in a reload (not a thing shorter than a forearm, the pistol); any other
-    /// with `held = "two"` is held in both in the guard its hold has and in a blow (the staff:
-    /// it hangs from one hand between them, and casts with one; a bow has neither, the left hand
-    /// draws).
+    /// What a stance does: its first beat that is neither standing nor striding, else its
+    /// stride, else its standing.
+    fn does(stance: &Stance) -> Option<Beat> {
+        let mut does = stance.beats.iter().filter(|b| b.state != anim::IDLE);
+        let acts = does.clone().find(|b| b.state != anim::RUN);
+        acts.or_else(|| does.next())
+            .or(stance.beats.first())
+            .copied()
+    }
+
+    /// Whether the second hand is to be on it too. By the content's own word, its row of
+    /// grips.toml (EQUIPMENT.md 5.3): a thing with a second point is held in both in its
+    /// hold's stance where the stance is of two hands, and in the states its hold names (a
+    /// great weapon always; a staff in a blow and in the guard, it stands in one hand between
+    /// them and casts with one; a bow never, the right hand draws). Not on the way to the
+    /// ground, and not on the back.
     fn both(&self, weapon: &Weapon, stance: &Stance) -> bool {
-        const FOREARM: f32 = 18.0;
-        let does = |states: &[u8]| stance.beats.iter().any(|b| states.contains(&b.state));
-        let held = self.set.hold_of(&weapon.key);
-        let idle = self.own_row(anim::IDLE, held);
-        let (lo, hi) = self.props[&weapon.key].reach;
-        if weapon.on_arm() || does(&[anim::SIT, anim::RELOAD]) {
-            false
-        } else if idle.is_some_and(|p| p.flags & clips::play::CARRY != 0) {
-            (hi - lo).max_element() > FOREARM
-        } else {
-            let guards = does(&[anim::GUARD]) && self.own_row(anim::GUARD, held).is_some();
-            weapon.two && (guards || does(&[anim::SWING]))
-        }
+        let sits = stance.beats.iter().any(|b| b.state == anim::SIT);
+        let grip = self.grip(&weapon.key).filter(|g| g.second.is_some());
+        let does = Self::does(stance);
+        !weapon.on_arm()
+            && !sits
+            && !stance.sheathed
+            && grip
+                .zip(does)
+                .is_some_and(|(g, beat)| g.two_handed(beat.state, true))
     }
 
     /// The clip a stance is drawn from, as `Animator` picks it.
     fn clip(&self, weapon: &Weapon, stance: &Stance) -> String {
-        let motion = self.motion(weapon, stance);
+        let motion = self.motion(None, weapon, stance);
         // What it does, before the ground it does it over.
-        let mut does = stance.beats.iter().filter(|b| b.state != anim::IDLE);
-        let does = (does.clone().find(|b| b.state != anim::RUN)).or_else(|| does.next());
+        let does = Self::does(stance).filter(|b| b.state != anim::IDLE);
         let Some(beat) = does else {
             let row = self
                 .set
@@ -245,11 +250,11 @@ impl World {
         let row = row.filter(|p| !shielded || p.hold == held);
         match row.and_then(|p| self.set.clip_of(p)) {
             _ if beat.state == anim::RUN => {
-                let idle = self.own_row(anim::IDLE, motion.hold);
-                let carry = idle.filter(|p| p.flags & clips::play::CARRY != 0);
-                match carry.and_then(|p| self.set.clip_of(p)) {
-                    Some(c) => format!("stride+{}", c.key),
-                    None => "stride".into(),
+                // (Under a stride the holding arm is its hold's stance, where it has one.)
+                let grip = self.grip(&weapon.key).filter(|_| !stance.sheathed);
+                match grip.is_some_and(|g| g.carried(anim::RUN)) {
+                    true => "stride+stance".into(),
+                    false => "stride".into(),
                 }
             }
             Some(c) => c.key.clone(),
@@ -257,8 +262,14 @@ impl World {
         }
     }
 
-    fn motion<'a>(&'a self, weapon: &'a Weapon, stance: &'a Stance) -> Motion<'a> {
+    fn motion<'a>(
+        &'a self,
+        held: Option<Held<'a>>,
+        weapon: &'a Weapon,
+        stance: &'a Stance,
+    ) -> Motion<'a> {
         Motion {
+            held: held.filter(|_| !stance.sheathed),
             clips: Some(&self.set),
             hold: match stance.sheathed {
                 true => hold::EMPTY,
@@ -275,7 +286,17 @@ impl World {
 
     /// Every frame of a stance from its start, as `Avatars::push` draws one.
     fn play(&self, body: &Body, weapon: &Weapon, stance: &Stance) -> Vec<Frame> {
-        let motion = self.motion(weapon, stance);
+        // What the hands hold is held as its rows say, on this body's own arms.
+        let grips = (
+            self.grip(&weapon.right),
+            weapon.off.as_ref().and_then(|k| self.grip(k)),
+        );
+        let held = Held {
+            rig: body.rig(),
+            right: grips.0.as_ref(),
+            off: grips.1.as_ref(),
+        };
+        let motion = self.motion(Some(held), weapon, stance);
         let quiet = Motion {
             act: None,
             ability: None,
@@ -301,6 +322,11 @@ impl World {
                     &quiet
                 };
                 let laid = rest.drawn(beat.state);
+                // (On the ground the hands are the resting pose's.)
+                let motion = &Motion {
+                    held: motion.held.filter(|_| !laid),
+                    ..*motion
+                };
                 let state = if laid {
                     Rest::under(beat.state)
                 } else {
@@ -315,40 +341,65 @@ impl World {
                         (body.fit).resting(u, t, 0.0, weapon.on_arm(), &Ground::LEVEL)
                     });
                 }
-                self.frame(body, weapon, &p, stance.sheathed, laid && rest.down())
+                let sits = laid && rest.down();
+                let second = motion.held.is_some() && animator.second_on();
+                self.frame(body, weapon, &p, (stance.sheathed, sits, second))
             })
             .collect()
     }
 
-    /// Where the props of a posed body are drawn: the client's own attaches.
-    fn frame(&self, body: &Body, weapon: &Weapon, p: &Pose, sheathed: bool, sits: bool) -> Frame {
-        // (The hands closed as the client closes them: MODELS.md 9.2.)
+    /// Where the props of a posed body are drawn: the client's own attaches. `second`: the
+    /// second hand is on a two-hander's haft (the player says so).
+    fn frame(
+        &self,
+        body: &Body,
+        weapon: &Weapon,
+        p: &Pose,
+        (sheathed, sits, second): (bool, bool, bool),
+    ) -> Frame {
+        // (The hands closed as the client closes them: MODELS.md 9.2. Round what they hold,
+        // at its row's radius; a bow is the left hand's.)
         let on_back = sheathed || sits;
         let empty = if sits {
             HandShape::Open
         } else {
             HandShape::Relaxed
         };
-        let shape = |holds: bool| match holds {
-            true => HandShape::Round { radius: HAFT },
-            false => empty,
+        let grip = self.grip(&weapon.right);
+        let round = |radius: f32| HandShape::Round { radius };
+        let main = match on_back {
+            true => empty,
+            false => round(grip.map_or(HAFT, |g| g.radius)),
         };
-        let shapes = [shape(!on_back), shape(weapon.on_arm())];
+        let other = match grip.and_then(|g| g.second) {
+            _ if weapon.on_arm() => round(HAFT),
+            Some(point) if second && !on_back => round(point.radius),
+            _ => empty,
+        };
+        let shapes = match grip.is_some_and(|g| g.left) {
+            true => [other, main],
+            false => [main, other],
+        };
         let mut closed = body.closed.lock().expect("the hands");
         let p = hand::shaped_with(&mut closed, &body.hands, shapes, *p);
         drop(closed);
         let skin = skin_matrices(&body.pivots, body.model.bone_mask, &p);
-        let held = |side, radius| body.hands.attach(side, radius, &body.pivots, &skin);
+        let rig = body.rig();
         let right = if sits {
             let reach = self.props[&weapon.right].reach;
             rest::attach_back(&body.pivots, &skin, reach, false, &Ground::LEVEL)
         } else if sheathed {
             pose::prop_attach_back(&body.pivots, &skin)
         } else {
-            held(Side::Right, Some(HAFT))
+            let grip = grip.unwrap_or_default();
+            grip.attach(grip.hand(false), &rig, &skin)
         };
+        // (On the back a prop has its own turn beside the sheath's lay, LOOK.md 6.7.)
+        let turned = grip.filter(|_| on_back);
+        let right = right * turned.map_or(Mat4::IDENTITY, |g| g.on_back());
+        let off = weapon.off.as_ref().and_then(|k| self.grip(k));
         Frame {
-            left: held(Side::Left, (!weapon.on_arm()).then_some(HAFT)),
+            left: off.unwrap_or_default().attach(true, &rig, &skin),
             right,
             skin,
             back: on_back,
@@ -490,7 +541,7 @@ fn held_keys(set: &ClipSet, looks: &Looks) -> Vec<String> {
 /// in the left hand is carried with the weapon a body starts with beside it, else the one a
 /// preset `holds` beside it, else that of the first body that starts with anything there. It
 /// acts every ability that names it as its `prop` and those it brings as a second move.
-fn weapon(key: &str, set: &ClipSet, pack: &ContentPack, looks: &Looks) -> Weapon {
+fn weapon(key: &str, pack: &ContentPack, looks: &Looks) -> Weapon {
     let of = |id: &str| looks.templates.iter().find(|t| t.key == id);
     let mine = looks
         .templates
@@ -535,10 +586,6 @@ fn weapon(key: &str, set: &ClipSet, pack: &ContentPack, looks: &Looks) -> Weapon
         key: key.into(),
         right: beside.clone().unwrap_or(key.into()),
         off: beside.map(|_| key.into()),
-        two: looks.templates.iter().any(|t| {
-            let like = |m: &String| set.hold_of(m) == set.hold_of(key);
-            t.held == "two" && t.model.as_ref().is_some_and(like)
-        }),
         fires: left.is_none() && acts.iter().any(|d| d.ability.firearm.is_some()),
         acts: (acts.iter())
             .map(|d| (d.key.clone(), d.ability.clone()))
@@ -556,9 +603,20 @@ impl Body {
             hands: Hands::of_model(&model),
             closed: Mutex::default(),
             solid: count::Solid::new(&soup, &pivots),
+            hull: Hull::of_model(&model),
             soup,
             pivots,
             model,
+        }
+    }
+
+    /// The body as the grips are solved on it (LOOK.md 6.3).
+    fn rig(&self) -> Rig<'_> {
+        Rig {
+            pivots: &self.pivots,
+            mask: self.model.bone_mask,
+            hull: self.hull,
+            hands: Some(self.hands),
         }
     }
 }
@@ -646,36 +704,47 @@ mod tests {
     /// What the count may find by weapon, over every body and stance: frames in the head, in
     /// the trunk, the right hand off, the left hand off. **Lower a number when a pose is
     /// mended; never raise one.** A weapon with no line here may show nothing at all.
-    /// (2026-12-27: what the owner saw, before the grips are remade, and measured again the same
-    /// day, the one time they went up: a haft lies on the palm now and not in the flesh of the
-    /// hand (`Hands::seat`), and a hanging arm's palm looks at the thigh, so what the old grips
-    /// carry is 3 to 5 cm nearer the body. The grip of each weapon is what lowers them.)
+    /// (2026-12-27, origin/main a4d26e88: what the owner saw, before the grips were remade:
+    /// `campaign/shots/GRIP/before/counts.tsv`. Measured again the same day with a grip's row a
+    /// prop, a stance a hold, the second hand solved on each body and the haft seated on the palm
+    /// (LOOK.md 6.3): over all weapons 10,032 frames in the head became 1,015, 26,442 in the
+    /// trunk 6,032, and 26,752 with the left hand off 509. Against that before set these are
+    /// HIGHER, and are named so that nobody takes it for the rule: mace in the trunk 466 to 543,
+    /// hammer in the trunk 420 to 433, practice_sword in the trunk 6 to 11, crossbow in the trunk
+    /// 0 to 125, musket in the trunk 0 to 6, pistol in the trunk 0 to 5, greatsword in the head
+    /// 10 to 112, claymore in the head 0 to 59, claymore in the trunk 103 to 219, warhammer in
+    /// the head 1 to 11, warhammer in the trunk 37 to 65, scythe in the head 0 to 15, scythe in
+    /// the trunk 45 to 49. Both hands are on a great weapon through its whole blow now, which
+    /// draws it nearer in the wind-up, and its blade is in the head or the trunk for a few frames
+    /// more than it was in one hand; a body sitting down holds what it holds low until it is on
+    /// its back, through its lap for some frames; and a crossbow on a seated back lies as its new
+    /// model's box lays it.)
     const CEILINGS: &[(&str, [usize; 4])] = &[
-        ("sword", [910, 801, 0, 0]),
-        ("katana", [473, 1268, 0, 0]),
-        ("axe", [2011, 5037, 0, 0]),
-        ("mace", [912, 860, 0, 0]),
-        ("hammer", [1044, 809, 0, 0]),
-        ("practice_sword", [645, 353, 0, 0]),
-        ("bow", [639, 1604, 0, 0]),
-        ("dagger", [446, 1679, 0, 0]),
+        ("sword", [71, 83, 0, 0]),
+        ("katana", [45, 36, 0, 0]),
+        ("axe", [115, 609, 0, 0]),
+        ("mace", [0, 543, 0, 0]),
+        ("hammer", [0, 433, 0, 0]),
+        ("practice_sword", [0, 11, 0, 0]),
+        ("bow", [0, 216, 0, 0]),
+        ("dagger", [26, 10, 0, 0]),
         ("focus", [0, 0, 0, 0]),
-        ("crossbow", [154, 20, 0, 2348]),
-        ("musket", [24, 99, 0, 2345]),
-        ("pistol", [19, 0, 0, 0]),
-        ("greatsword", [10, 4553, 0, 2459]),
-        ("claymore", [0, 26, 0, 4655]),
-        ("greataxe", [1000, 1786, 0, 5307]),
-        ("warhammer", [0, 0, 0, 5929]),
-        ("scythe", [0, 21, 0, 5354]),
-        ("maul", [13, 2322, 0, 6086]),
+        ("crossbow", [149, 125, 0, 0]),
+        ("musket", [0, 6, 0, 0]),
+        ("pistol", [0, 5, 0, 0]),
+        ("greatsword", [112, 1161, 0, 0]),
+        ("claymore", [59, 219, 0, 0]),
+        ("greataxe", [380, 862, 0, 0]),
+        ("warhammer", [11, 65, 0, 0]),
+        ("scythe", [15, 49, 0, 0]),
+        ("maul", [19, 578, 0, 0]),
         ("shield", [0, 2, 0, 0]),
-        ("buckler", [0, 1189, 0, 0]),
-        ("tower_shield", [466, 3950, 0, 0]),
-        ("spear", [223, 150, 0, 4943]),
-        ("staff", [1369, 4100, 0, 1222]),
-        ("thorn_staff", [1387, 3049, 0, 545]),
-        ("wand", [0, 155, 0, 0]),
+        ("buckler", [0, 207, 0, 0]),
+        ("tower_shield", [10, 579, 0, 0]),
+        ("spear", [0, 2, 0, 0]),
+        ("staff", [3, 198, 0, 472]),
+        ("thorn_staff", [0, 33, 0, 37]),
+        ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.
     const GIVE: usize = 3;
@@ -725,7 +794,7 @@ mod tests {
         let world = official(&["sword".into(), "greataxe".into()]);
         let weapon = &world.weapons[0];
         for body in &world.bodies {
-            let mut frame = world.frame(body, weapon, &Pose::REST, false, false);
+            let mut frame = world.frame(body, weapon, &Pose::REST, (false, false, false));
             let head = body.pivots[bone::HEAD] + Vec3::Z * 4.0;
             let judged = |frame: &Frame| count::judge(&world, body, weapon, true, frame);
             // The blade level and across, its middle in the head; and as far as an arm before.
@@ -739,7 +808,7 @@ mod tests {
             let j = judged(&frame);
             assert!(!j.in_head() && !j.in_trunk(), "{}: {j:?}", body.key);
             // The palm in the middle of the fist's place on it.
-            frame.right = Mat4::from_translation(count::palm(body, &frame, false));
+            frame.right = Mat4::from_translation(count::palm(body, &frame, false, HAFT));
             assert!(!judged(&frame).right_off(), "{}", body.key);
             assert!(judged(&frame).left_off(), "{}", body.key);
         }
