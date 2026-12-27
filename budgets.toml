@@ -52,6 +52,10 @@ max_bytes_per_player_s = 30720
 # Acceptance test network: round trip and independent datagram loss per direction.
 test_rtt_ms = 150
 test_loss = 0.03
+# WORLD.md 11, "The world walk" (2026-12-27, K17; the orchestrator's approval of that day): a
+# walker's corrections a minute on land, the world walk's bound on a loss of position
+# (scripts/check-world-walk.sh). Measured 0 on all eight legs of the 42 km loop over loopback UDP.
+max_walk_corrections_per_min = 1
 
 [server]
 # HUB.md 5: one zone with 200 duelist bots in the arena hall on the reference machine (the bots

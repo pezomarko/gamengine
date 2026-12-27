@@ -2543,7 +2543,8 @@ it with one bot. Its rules: *no travel card or handoff*: one session in one zone
 nothing the zone hands or asks (a ticket, a refusal, a scene, a kick); *no stall*: in every 5 s at
 least half of what running covers (800 of 1,600 units, the body's own steps), no stretch let off
 (a gate's turn and a stair included); *no loss of position*: at most one
-correction a minute (proposed: `budgets.toml [net]` counts none, and a lone walker has 0), the
+correction a minute (`budgets.toml [net] max_walk_corrections_per_min`, a new line approved by
+the orchestrator on 2026-12-27 on this run's 0 on every leg; no cap moved), the
 hub's record within a unit of where the bot stood and facing as it faced, the body set down
 within 64 units of its leg's start; *each zone named as it is entered*: the zones the bot is told
 it is in by the client's rule (`zone_said`, 4 m inside a line; gm-bot reads it as the client

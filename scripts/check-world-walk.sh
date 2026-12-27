@@ -18,10 +18,10 @@
 #  - a stall: in some 5 s of a leg the body covered less than half of what running covers
 #    (800 of 1,600 units: its own steps as its prediction made them, a correction not counted;
 #    no stretch is let off, a gate's turn and a stair included: none is slower);
-#  - a loss of position: more than CORR_MAX corrections a minute (budgets.toml [net] has no
-#    line for them; 1 is proposed: a lone walker on the pair and on the country has 0); the
-#    hub's record after the bot left more than a unit from where it stood, or facing another
-#    way; a bot not set down where its leg begins (within 64 units);
+#  - a loss of position: more corrections a minute than budgets.toml [net]
+#    max_walk_corrections_per_min (1; a lone walker on the country has 0); the hub's record
+#    after the bot left more than a unit from where it stood, or facing another way; a bot not
+#    set down where its leg begins (within 64 units);
 #  - a zone not named as it is entered: the zones the bot was told it stands in (the client's
 #    rule, `zone_said`: 4 m inside a line) are not those of the loop's `zone` column, in order;
 #  - the zone's tick over budgets.toml [server] in any report window while they walk;
@@ -32,7 +32,7 @@
 #
 # Environment: LEGS (8), WHOLE=1 (one leg, the whole loop), LAND (target/land/country, built
 # when missing or not this tree's), PORT (26440: the first of slot 22's twenty ports; its
-# Postgres on PORT+19), CORR_MAX (1), OUT (a directory to keep the logs in), SKIP_BUILD=1.
+# Postgres on PORT+19), OUT (a directory to keep the logs in), SKIP_BUILD=1.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -42,11 +42,12 @@ LEGS="${LEGS:-8}"
 DEFAULT_LAND=target/land/country
 LAND="${LAND:-$DEFAULT_LAND}"
 PORT="${PORT:-26440}"
-CORR_MAX="${CORR_MAX:-1}"
 LOOP=assets/land/six/walk-loop.csv
 budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $3; exit}' budgets.toml; }
 MAX_MEAN="$(budget server max_tick_mean_us)"
 MAX_P99="$(budget server max_tick_p99_us)"
+CORR_MAX="$(budget net max_walk_corrections_per_min)"
+[[ -n "$MAX_MEAN" && -n "$MAX_P99" && -n "$CORR_MAX" ]] || { echo "FAIL: budgets.toml lacks a line the walk reads"; exit 1; }
 if [[ "${SKIP_BUILD:-}" != 1 ]]; then
   cargo build --release -p gm-hub -p gm-server -p gm-bot -p gm-tools --locked -q
 fi
