@@ -818,10 +818,13 @@ off). Now:
   about the haft: a haft runs through the fist, a gun's bore along the knuckles over the
   fist that holds its stock), which hand is the weapon's own (a **bow is the left
   hand's**, the right draws), in which states of a clip the second hand is on the haft,
-  and the hold's **stance**. **A prop's row** says only what is that prop's own: where
+  the second hand's way with a long haft (`second`: how far apart the hands are by the
+  body's own shoulders, the leading palm under the haft, its slide down in a blow:
+  EQUIPMENT.md 3), and the hold's **stance**. **A prop's row** says only what is that prop's own: where
   the palm sits along its haft, the haft's radius there (what the fist closes round),
-  the second hand's point and the radius there. Every prop of a hold has a row; a body
-  has none.
+  the second hand's point and the radius there (for a prop of a hold that spreads the
+  hands, the furthest up the haft a hand may hold, below the head). Every prop of a hold
+  has a row; a body has none.
 - **A stance** is where a hold's weapon is while nothing is done with it: one a hold,
   laid over the arms **whatever the legs play** (standing, walking, running, in the air,
   dashing: any stride that exists or comes later), so no hold needs an idle or a run of
@@ -850,7 +853,11 @@ off). Now:
 - **The second hand** (EQUIPMENT.md 5.3) is brought to its point on the haft by its own
   reach, on the pose that is drawn, in every frame (`gm_model::grip::second_hand`): in
   the stance, and in the wind-up, the blow, the recovery and the guard of what is held in
-  two.
+  two. **What has a long haft is carried in a mixed grip** (the owner, 2026-12-27, after
+  he played: "hammers and axes are held wrongly, both hands from upper side"): the hands
+  apart by the breadth of the body's shoulders, the rear palm over the haft near the butt,
+  the leading palm under it, as a felling axe or a sledge is carried; in a blow the
+  leading hand slides down to the rear one and goes back up after.
 - **Drawn through one function**: `Grip::attach` (the skinning matrix of the hand's prop
   bone, the translation to its pivot, the fist's grip above, the row's lay, and out of
   the palm's flesh by the seat of a haft of the row's radius: `hand::Hands::seat`,
@@ -870,10 +877,11 @@ off). Now:
 | blade (sword, katana, axe, mace, hammer, practice sword) | the haft through the fist, the edge to the knuckles (the axe's bit was to the wrist: its model is turned) | low at the ready before the hip, the point forward and up | "the sword upright behind an open palm": the forearm is not raised any more; the open palm is the hands' own package |
 | dagger | as a blade | low at the side, the point forward | |
 | wand | as a blade | before the hip on the move; standing, its bearer's own idle | |
-| heavy (greatsword, claymore, greataxe, warhammer, scythe, maul) | as a blade; the second hand above the first on a haft, below it on a hilt | at the port: across before the body in both hands, the right at the hip, the head beyond the left shoulder and no higher, its flat to the front | "the double head end-on to the viewer": its flat faces the viewer; "the left hand flat against the chest, not on it": on the haft |
-| spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
-| staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn) | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
-| bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up | "its lower limb and the string go through the thigh and the boot": clear of the leg |
+| heavy (greatsword, claymore) | as a blade; the second hand below the first on the hilt | at the port: across before the body in both hands, the right at the hip, the point beyond the left shoulder and no higher, its flat to the front | "the left hand flat against the chest, not on it": on the hilt |
+| hafted (greataxe, warhammer, scythe, maul; 2026-12-27) | as a blade, the rear fist near the butt (the great axe's and the maul's are set back on their hafts); the leading hand up the haft by the breadth of the body's shoulders, no further than under the head, its palm UNDER the haft where the rear palm is over it | at the port: across before the body, the rear hand at the right hip, the leading hand before the left side, the head beyond the left shoulder and no higher, its flat to the front; to guard, the bar raised before the chest | "the double head end-on to the viewer": its flat faces the viewer; "both hands from upper side" (27 December): a mixed grip, the hands apart |
+| spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third; the leading hand as a hafted weapon's: apart by the shoulders, its palm under the shaft | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
+| staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn); in its guard the leading hand as a hafted weapon's | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
+| bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up and turned in: it runs between the arm and the body, the belly outward (a quarter of the way in: flat to the body it ran through a slim body's waist in a stride) | "its lower limb and the string go through the thigh and the boot": clear of the leg; "bow string is on the wrong side of arm" (27 December): between the arm and the body |
 | gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
 | pistol | its handle in the fist, the bore over the knuckles | before the chest, level, also while it is shot | |
 | shield (shield, buckler, tower shield) | the left grip | before the left side, its face forward | |
