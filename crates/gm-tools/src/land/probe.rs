@@ -1,6 +1,6 @@
 //! What a body can do on a land, for `land check` (docs/WORLD.md 15): gm-core's own
 //! movement as `gm_core::sim::step_mover` runs it for a body with nothing but its keys (the
-//! posture by `crouch_step`, half speed crouched, then `player_move`), at the client's 64
+//! posture by `crouch_step`, half speed crouched, then `keys_move`), at the client's 64
 //! ticks a second and the zone's 20. The check's flood says which triangles a body walks to;
 //! the mover is asked what the flood cannot see: where a body that walks off a ledge comes
 //! down, where a body set at a place comes to rest, and whether a run-up, a jump and a
@@ -16,8 +16,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glam::Vec3;
 use gm_core::matrix::{Attributes, Derived};
-use gm_core::movement::{MoveInput, MoveVars, categorize_position, player_move};
-use gm_core::sim::{CROUCH_TUCK, Mover, crouch_step};
+use gm_core::movement::{MoveInput, MoveVars, categorize_position};
+use gm_core::sim::{CROUCH_TUCK, Mover, crouch_step, keys_move};
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::vocab::ArchetypeFrame;
 use gm_land::LandWorld;
@@ -141,7 +141,7 @@ fn tick_at<W: CollisionWorld>(w: &W, m: &mut Mover, k: Keys, dt: f32, max_speed:
         side: 0.0,
         jump: k.jump,
     };
-    player_move(w, &vars, &mut m.mv, &input, dt);
+    keys_move(w, &vars, &mut m.mv, &input, dt);
 }
 
 /// A direction's yaw in degrees as the wire carries it, in tenths.
