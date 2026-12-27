@@ -823,6 +823,34 @@ impl Director {
         self.events.push(DirectorEvent::Removed { id });
     }
 
+    /// The recruits a zone lent `commander` leave (it walked out of where the land lends,
+    /// COMPANIONS.md 3.4); its hires stay. How many left. Whoever calls sees to it that the
+    /// commander is in no engaged encounter ([`Director::engaged`]): a ledger never loses a
+    /// participant in the middle of a fight.
+    pub fn dismiss_recruits(&mut self, zone: &mut Zone, commander: EntityId) -> usize {
+        let Some(members) = self.squads.get_mut(&commander) else {
+            return 0;
+        };
+        let (lent, kept): (Vec<Member>, Vec<Member>) =
+            std::mem::take(members).into_iter().partition(|m| m.recruit);
+        *members = kept;
+        if members.is_empty() {
+            self.squads.remove(&commander);
+        }
+        for m in &lent {
+            self.drop_member(zone, m.id);
+        }
+        if !lent.is_empty() {
+            self.events.push(DirectorEvent::Squad { commander });
+        }
+        lent.len()
+    }
+
+    /// Whether `commander` has a recruit in its squad, standing or down.
+    pub fn has_recruits(&self, commander: EntityId) -> bool {
+        self.squad(commander).iter().any(|m| m.recruit)
+    }
+
     /// One companion leaves (its hire ended).
     pub fn remove_companion(&mut self, zone: &mut Zone, id: EntityId) {
         let Some(commander) = self.owners.get(&id).copied() else {

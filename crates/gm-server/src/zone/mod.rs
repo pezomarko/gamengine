@@ -6,6 +6,7 @@ mod conduct;
 mod events;
 mod fixtures;
 mod gear;
+mod lend;
 #[cfg(test)]
 mod look_tests;
 mod market;
