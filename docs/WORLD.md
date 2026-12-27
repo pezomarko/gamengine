@@ -2100,6 +2100,19 @@ the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, t
 again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
 cover's reach (the same models twice on a meadow, and the cap kept full).
 
+**Grown things rise from the ground (2026-12-26, package K10; review RV6, finding 1).** A
+grown thing came and went at its whole size the frame the density at its distance passed
+its share (668 in one frame within 20 m in 10 s at a run on the old table). Each thing now
+knows the distance it grows to (where the density times a cell's area falls to its share,
+found once when its block is looked at) and rises from the ground over the last 4 m before
+it, sinking past it: nothing appears or goes whole. The things drawn and their count are
+the same, only their size changes, and a frame no longer asks the table's density of each.
+The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the nearest first
+(review RV6, finding 4: the first frame and every arrival looked at about sixty blocks at
+once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
+in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
+change keeps the last frame's things (it made about 130 runs anew).
+
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
 moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its
@@ -2165,6 +2178,15 @@ the network. The wasm memory with the whole country held 39.5 MB (WebGPU) and 50
 (WebGL2) at the Gateway, 37.9 and 46.9 MB after the walk, under the 64 MiB line. Frames at
 60 Hz, the 99th percentile 17.4 to 20.9 ms. On the software GPU (SwiftShader, `land-cpu`,
 483 tiles held, load 29) 20.8 ms a frame (WebGPU) and 29.7 ms (WebGL2) at 1920x941.
+
+What it costs the browser builds (2026-12-27, the merged tree on main a2a1bc37): the land
+added 450,571 and 460,025 bytes of wasm to the WebGPU and WebGL2 builds (133,989 and 135,279
+packed), 2,880 to the native client; of the code, 86 copies of the sort (each sort with a
+closure of its own: 83 KB) and the shaders' comments (16 KB, a browser fetches every byte)
+were the cheap part to cut: the land's sorts call two functions (`stream::by_rows`,
+`stream::nearest_first`) and `build.rs` gives the client its shaders without comments or
+indentation. That took 38,246 bytes off the WebGL2 wasm (5,309 packed: 1,551,382 of the
+1,572,864 line).
 
 Rejected: tiles in packs (the land's format would change, a pack carries tiles nobody wants
 and one changed tile is a new pack); a Web Worker (a second instance of the module, a second

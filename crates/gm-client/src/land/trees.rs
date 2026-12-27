@@ -103,6 +103,12 @@ impl Instance {
             ],
         }
     }
+
+    /// Its scale.
+    #[cfg(test)]
+    pub fn scale(&self) -> f32 {
+        self.at[3]
+    }
 }
 
 const INSTANCE_BYTES: u64 = std::mem::size_of::<Instance>() as u64;
