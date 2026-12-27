@@ -586,7 +586,13 @@ line.
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
 skin's `waypoint` over it and a plate with the place and the metres. While it is not: a
 plate at the edge of the side it is on, with a chevron (behind the camera: the side it is
-on). Nothing within three metres. (The third place START.md 5 names, the first creature of
+on). Nothing where it is **here**, and the tracker, the journey's map and my character's window
+say "Here" by the same answer (`GoalFacts::here`): where `E` is pressed at it (a door or a chest,
+the altar, the shrine, the forge, a way out) from where `E` works, by the rule the prompt itself
+goes by; at a place, within three metres. (Until 2026-12-27 it was three metres of the mark for
+all of them. A door answers from 72 units of its middle, and the marks of the altar and of the
+town's ways out stand a step beside the thing: there it said "Here", and `E` did nothing.) (The
+third place START.md 5 names, the first creature of
 the stage's encounter, a client cannot find: the zone does not say which creature is of
 which encounter.) `HudState::way_to` holds a stage whose way was asked for (`App::lead_to`,
 CLIENT.md 4.5.2): the tracker and the way are then that stage's until it is passed. Since

@@ -276,6 +276,13 @@ pub(crate) struct GoalFacts {
     pub name: String,
     /// How far from the own body, in the engine's units.
     pub dist: f32,
+    pub here: bool,
+}
+
+impl GoalFacts {
+    pub(crate) fn far(&self) -> Option<f32> {
+        (!self.here).then_some(self.dist)
+    }
 }
 
 /// The firearm in hand (MODES.md 3.8).
@@ -298,6 +305,9 @@ pub(crate) struct HudMarks {
     /// Where the practice ground's weapon racks stand, those side by side as one.
     pub racks: Vec<Vec3>,
     pub forges: Vec<Vec3>,
+    pub altars: Vec<Vec3>,
+    pub doors: Vec<gm_bsp::Travel>,
+    pub travels: Vec<gm_bsp::Travel>,
     /// The map's places by their keys (`yard`, `square`), as boxes.
     pub areas: Vec<gm_bsp::Area>,
 }
@@ -310,7 +320,31 @@ impl HudMarks {
             shrines: bsp.points("gm_shrine"),
             racks: rack_signs(bsp),
             forges: bsp.points("gm_forge"),
+            altars: bsp.points("gm_altar"),
+            doors: bsp.doors(),
+            travels: bsp.travels(),
             areas: bsp.areas(),
+        }
+    }
+
+    pub(super) fn is_here(&self, key: &str, goal: Vec3, me: Vec3) -> bool {
+        let feet = feet_of(me);
+        let by = |points: &[Vec3]| {
+            let mut points = points.iter();
+            points.any(|p| gm_net::control::stall_in_reach((*p).into(), feet.into()))
+        };
+        match key {
+            "shrine" => by(&self.shrines),
+            "forge" => by(&self.forges),
+            gm_net::control::RITE if !self.altars.is_empty() => by(&self.altars),
+            _ => match key.strip_prefix("to:") {
+                Some(zone) => {
+                    let door =
+                        gm_bsp::marks::door_among(&self.doors, &self.travels, &self.areas, feet);
+                    door.is_some_and(|door| door.to == zone)
+                }
+                None => (goal - me).length() <= HERE_UNITS,
+            },
         }
     }
 
@@ -582,8 +616,7 @@ impl HudFacts {
                 if let (Some(step), Some(goal)) = (step, &goal) {
                     t.task = step.task(doors);
                     t.share = None;
-                    let far = (goal.dist > HERE_UNITS).then_some(goal.dist);
-                    t.place = Some((goal.name.clone(), far));
+                    t.place = Some((goal.name.clone(), goal.far()));
                 }
                 // What is true of a stage this raid cannot give, and what to do about it.
                 if let Some((gone, s)) = gone {
@@ -845,6 +878,7 @@ pub(crate) fn goal_of(
             at,
             name: crate::words::place("shrine").0.to_string(),
             dist: far(&at),
+            here: marks.is_here("shrine", at, me),
         });
     }
     // A stage that is one creature's fight, wherever it stands: over its head.
@@ -853,6 +887,7 @@ pub(crate) fn goal_of(
             at,
             name: name_of(o, id),
             dist: far(&at),
+            here: far(&at) <= HERE_UNITS,
         });
     }
     let way = format!("to:{}", stage.zone);
@@ -876,21 +911,25 @@ pub(crate) fn goal_of(
         at: goal.origin,
         name: name.to_string(),
         dist: far(&goal.origin),
+        here: marks.is_here(&goal.key, goal.origin, me),
     })
 }
 
-/// The stage the tracker is on and how far its place is from the own body, in the
-/// engine's units (`None` where this map has no mark for it): my character's window
-/// says the same (CLIENT.md 4.5.1).
-pub(crate) fn way_now(o: &Online, marks: &HudMarks) -> Option<(String, Option<f32>)> {
+/// The stage the tracker is on and its place (`None` where this map has no mark for it): my
+/// character's window says the same (CLIENT.md 4.5.1).
+pub(crate) fn way_now(o: &Online, marks: &HudMarks) -> Option<(String, Option<GoalFacts>)> {
     let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
     let (_, stage) = stage_now(o, pack)?;
-    let far = goal_of(o, c, stage, marks).map(|goal| goal.dist);
-    Some((stage.key.clone(), far))
+    Some((stage.key.clone(), goal_of(o, c, stage, marks)))
 }
 
-/// Nearer than this the tracker says "Here" and no waypoint is drawn: 3 m.
-pub(crate) const HERE_UNITS: f32 = 96.0;
+pub(super) fn feet_of(me: Vec3) -> Vec3 {
+    me + Vec3::Z * Hull::Player.mins().z
+}
+
+/// Nearer than this to a place where nothing is used the tracker says "Here" and no waypoint
+/// is drawn: 3 m. Where `E` is pressed, "Here" is where it works (`GoalFacts::here`).
+pub(super) const HERE_UNITS: f32 = 96.0;
 
 fn tracker_facts(
     o: &Online,
@@ -936,7 +975,7 @@ fn tracker_facts(
             None => part.filter(|part| !part.over).map(ShareFacts::of),
         },
         earns: earns(o, pack, stage),
-        place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
+        place: goal.map(|g| (g.name.clone(), g.far())),
     })
 }
 

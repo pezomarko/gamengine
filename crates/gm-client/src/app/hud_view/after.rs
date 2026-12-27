@@ -65,6 +65,7 @@ pub(super) fn goal(row: &AfterDef, here: &str, me: Vec3, marks: &HudMarks) -> Op
                 at,
                 name: find("place", "forge", "name")?.to_string(),
                 dist: far(&at),
+                here: marks.is_here("forge", at, me),
             });
         }
     }
@@ -74,15 +75,16 @@ pub(super) fn goal(row: &AfterDef, here: &str, me: Vec3, marks: &HudMarks) -> Op
         .goals
         .iter()
         .find(|g| row.zone != here && g.key == way);
-    let (at, name) = match (own.filter(|_| row.zone == here), there) {
-        (Some(goal), _) => (goal.origin, word(&row.key, "at").unwrap_or(&row.name)),
-        (None, Some(goal)) => (goal.origin, find("place", &row.zone, "name")?),
+    let (goal, name) = match (own.filter(|_| row.zone == here), there) {
+        (Some(goal), _) => (goal, word(&row.key, "at").unwrap_or(&row.name)),
+        (None, Some(goal)) => (goal, find("place", &row.zone, "name")?),
         (None, None) => return None,
     };
     Some(GoalFacts {
-        at,
+        at: goal.origin,
         name: name.to_string(),
-        dist: (at - me).length(),
+        dist: (goal.origin - me).length(),
+        here: marks.is_here(&goal.key, goal.origin, me),
     })
 }
 
@@ -129,7 +131,7 @@ pub(super) fn tracker(
                 .to_string(),
             share: costs.map(|line| ShareFacts { line, bar: None }),
             notes: lacks.into_iter().collect(),
-            place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
+            place: goal.map(|g| (g.name.clone(), g.far())),
             ..TrackerFacts::default()
         },
         On::Free => TrackerFacts {
