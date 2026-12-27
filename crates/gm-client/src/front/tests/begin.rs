@@ -48,19 +48,21 @@ fn with_two_places_to_begin_in_play_asks_where_and_enters_the_one_picked() {
     assert_eq!(run.front.screen, Screen::Begin);
     assert_eq!(entered(&run), None, "nothing is entered before the choice");
     assert!(run.says("Where do you begin?"), "{:?}", run.said());
-    // The places by their names, each with what it is; no zone that plays another map.
+    // The places by their names, each with what it is to one about to begin there (the
+    // card's own pair of lines, not the places' own); no zone that plays another map.
     assert!(
         run.says("Monastery Valley") && run.says("Town"),
         "{:?}",
         run.said()
     );
+    for line in [
+        "Open land and a monastery. Your journey begins in the open.",
+        "A walled town and its Yard. Your journey begins inside the walls.",
+    ] {
+        assert!(run.reads(line), "{line}: {:?}", run.said());
+    }
     assert!(
-        run.reads("A high valley ringed by mountains"),
-        "{:?}",
-        run.said()
-    );
-    assert!(
-        run.reads("Where you train, trade and prepare."),
+        !run.reads("beyond the West Pass") && !run.reads("Where you train, trade"),
         "{:?}",
         run.said()
     );
@@ -80,6 +82,19 @@ fn with_two_places_to_begin_in_play_asks_where_and_enters_the_one_picked() {
     );
     assert_eq!(run.front.screen, Screen::Entering);
     assert_eq!(entered(&run).as_deref(), Some("town"));
+}
+
+#[test]
+fn a_place_the_card_has_no_line_for_says_its_own_line() {
+    let mut run = Run::logged_in(vec![character(5, "Aldric", None)], Vec::new());
+    both(&run);
+    run.hub.zones.borrow_mut().push(place("high_moor", "town"));
+    run.click("#roster.play");
+    assert_eq!(run.front.screen, Screen::Begin);
+    assert!(run.says("High Moor"), "{:?}", run.said());
+    let own = gm_words::find("place", "high_moor", "line").expect("the place's own line");
+    assert!(run.reads(own), "{own}: {:?}", run.said());
+    run.tidy();
 }
 
 #[test]

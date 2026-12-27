@@ -1567,6 +1567,9 @@ signpost = "Read the sign"
 door_dungeon = "Enter the Dungeon"
 door_arena = "Enter the Arena"
 door_town = "Back to the Town"
+# the same stairs for one whose journey began elsewhere: {place} is that place's `the` form
+# (app/screens.rs way_prompt; CLIENT.md 4.2)
+door_home = "Back to {place}"
 
 # ---------- the lent squad (builds.toml presets; zone/mod.rs:451 capitalises the key today) ----------
 [companion.ironclad]
@@ -3017,10 +3020,16 @@ journey = "The journey"
 
 # where a character begins, asked after Play when the hub runs more than one place to begin
 # in: the valley on the land beside today's Town (front/begin.rs; CLIENT.md 4.2, HUB.md 3.12).
-# The rows are the places' own names and lines (place.<zone>).
+# A row is the place's own name (place.<zone>.name) and, under it, the card's own line for
+# it (ui.begin.line.<zone>): the two written as a pair, for one about to begin there
+# (CLIENT.md 4.2, 2026-12-27). A zone without one here shows its place.<zone>.line.
 [ui.begin]
 title = "Where do you begin?"
 back = "Back"
+
+[ui.begin.line]
+monastery_valley = "Open land and a monastery. Your journey begins in the open."
+town = "A walled town and its Yard. Your journey begins inside the walls."
 
 # ---------- creation, step 1: who are you? (front.rs:900-976; showcase.rs:118-160, 345-490) ----------
 [ui.create_body]

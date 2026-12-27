@@ -100,6 +100,11 @@ pub(crate) struct Online {
     /// zone `monastery_valley`, whose map's name is `town`; HUB.md 3.12).
     pub(super) zone_name: String,
     pub(super) zone_id: String,
+    /// The id of the last zone this connection played that plays the journey's first
+    /// stage's map: where the character's journey began (the valley or the Town; HUB.md
+    /// 3.12). Kept across travel, so the Dungeon's stairs can name it (CLIENT.md 4.2);
+    /// `None` for one that came into the world elsewhere (a dungeon it logged out in).
+    pub(super) home: Option<String>,
     /// Events taken from the connection and not handled yet: while the zone's map is
     /// still on its way (a browser fetches it), everything after `Welcome` waits here.
     pub(super) backlog: VecDeque<NetEvent>,
@@ -1105,6 +1110,7 @@ pub(super) fn online(
         spare_said: false,
         zone_id: entry.zone_name.clone(),
         zone_name: entry.zone_name,
+        home: None,
         backlog: VecDeque::new(),
         awaiting_map: None,
     })
@@ -2443,6 +2449,10 @@ impl App {
                 client.set_squad(o.squad.iter().map(|e| e.id));
                 o.client = Some(client);
             }
+        }
+        // A zone that plays the first stage's map is where the journey began.
+        if (pack.stages.first()).is_some_and(|s| s.zone == o.zone_name) && !o.zone_id.is_empty() {
+            o.home = Some(o.zone_id.clone());
         }
         o.pack = Some(pack);
         o.tell_unhurt();

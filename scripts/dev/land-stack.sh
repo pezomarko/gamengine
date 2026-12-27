@@ -144,7 +144,9 @@ journey_land() { # LAND-DIR
     "$B/gm-tools" land build first --out "$first" >"$D/log/land-build.log" 2>&1 || { tail -5 "$D/log/land-build.log"; exit 1; }
   fi
   [[ -L "$land" || ! -e "$land" ]] || { echo "land-stack: $land is there and is no link: --land it, or move it"; exit 1; }
-  ln -sfn first "$land"
+  # Every slot of a worktree shares the link: it is made only when missing or pointing
+  # elsewhere, so one slot's start never swaps it under another's running stack.
+  [[ "$(readlink "$land" 2>/dev/null)" == first ]] || ln -sfn first "$land"
 }
 
 start_pg() {
