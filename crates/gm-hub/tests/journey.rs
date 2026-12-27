@@ -1302,6 +1302,7 @@ async fn row(db: &Db, id: CharacterId) -> (Vec<String>, bool, bool) {
 /// door, and a zone with no door is given as before.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_zone_behind_a_door_is_given_by_name_only_to_who_is_in_it() {
+    let _database = DATABASE.lock().await;
     let Some(stand) = stand_up().await else {
         return;
     };
