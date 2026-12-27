@@ -403,6 +403,18 @@ pub fn stream(inp: &Inputs, v: &Valley) -> Result<Stream> {
             },
         });
     }
+    // A reach's flat bed is no narrower than `[stream] bed_half_min_m` each side of the line,
+    // its half width widened to hold it with W8 2.7's banks: within the template the bed of a
+    // 4 m channel is 1.3 m wide and its water 2.5 m, which the 4 m cells do not resolve where
+    // the line runs between their nodes, and the water of the steep reaches (every reach from
+    // the pool to the mill falls 1 in 26 to 1 in 10) broke into puddles (TB-88).
+    let bed_min = v.f64(&["stream", "bed_half_min_m"])?;
+    let freeboard = v.f64(&["stream", "bank_top_over_reach_m"])?;
+    let depth = v.f64(&["stream", "depth_m"])?;
+    let run = v.f64(&["stream", "bank_run_per_rise"])?;
+    for r in reaches.iter_mut().filter(|r| r.kind == ReachKind::Reach) {
+        r.hw = r.hw.max(bed_min + run * (freeboard + depth));
+    }
     // The valley's last metres take W8's first reach: from its start, a weir wherever the
     // concept has fallen 3 m (W8's stepped model; W8 lifts its reaches to the lake's 30 m,
     // which this one is far over).

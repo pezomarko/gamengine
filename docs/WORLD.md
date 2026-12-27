@@ -3883,6 +3883,20 @@ reach in seven, and the tail race holds none. A weir's sill is a solid: at each 
 weirs but the mill's (a row of the table) a stone sill across the channel by the mill weir's
 rule (1 m thick, 2 m into each bank, 0.1 m over the reach above).
 
+*Amended 2026-12-27 (TB-88).* **A reach's flat bed is at least 1.5 m each side of its line**
+(`[stream] bed_half_min_m`), its half width widened to hold it with the template's banks (2.85
+m: the stream 5.7 m across at its bank tops from the pool to the bridge, its water about 4.2 m).
+The chain of pools was what the tester saw at V29: every reach from the pool to the mill falls
+1 in 26 to 1 in 10, and none of the valley's water reads as one running stream where its 2.5 m
+of water runs between the 4 m cells' nodes. The valley's bodies are 122 now (34 fewer): the
+stream's reaches are one piece each but for ten slivers of a few metres at weir ends and
+stream.93 (past the bridge, untouched); the head reach is still seven pieces and the tail race
+still holds none (both later). A rock of the dressing at the pool's outlet stood in the wider
+water and moved 8.5 m west. The first build's pin, the lake's and the country's moved; `land
+check` 0 faults on all three. Rejected: widening only the steep reaches (all are steep);
+drawing strips across the gaps in the client (the gaps are the land's: the water a body wades
+in should be where it is drawn); a narrower bed of 1 m (2.1 m of water still misses the nodes
+where the line runs along a cell's middle).
 
 **Water a body walks out of** (2.3, 15's check; the architect's answer 4 of 2026-12-25, after
 TW3). The stream's, the race's and the pool's banks are the template's 1 in 1.5 (W8 2.7) and

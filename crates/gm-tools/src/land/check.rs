@@ -90,7 +90,7 @@ pub const FIRST: Counts = Counts {
     // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body. Since 2026-12-27 (G19) 39 fewer: the trees and
     // bushes wood.04 lost to the Old Quarry's hill and steep faces.
-    unseen: 38_139,
+    unseen: 38_140,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -109,16 +109,16 @@ pub const FIRST: Counts = Counts {
     // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
     // 2026-12-27), footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3405, 2308, 1819, 7023, 922, 125, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18, 5,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 751, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94, 6,
+        13_433, 652, 3405, 2308, 1819, 7023, 922, 126, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18, 5,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94, 6,
         2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
     zones: 3,
-    // The pair's 15 and the valley's 156 (W10 10's 102 bodies, some in pieces on the land's
-    // 4 m cells).
-    waters: 171,
+    // The pair's 15 and the valley's 122 (W10 10's 102 bodies, some in pieces on the land's
+    // 4 m cells; 34 fewer since the stream's beds were widened to a cell, TB-88).
+    waters: 137,
     areas: 41,
     signs: 90,
     // The pair's 5 (W5's 3, G8's `hire` and `to:arena`) and the valley's 18 but to:lake_country.
@@ -151,19 +151,19 @@ pub const LAKE: Counts = Counts {
     solids: 11_208,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_511,
+    unseen: 46_512,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3405, 2308, 1819, 7023, 922, 125, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 751, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
+        13_433, 9017, 3405, 2308, 1819, 7023, 922, 126, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
     pieces: 7,
-    // The first build's 171; the six zones' tarn, the stream's and Forest Brook's reaches and
+    // The first build's 137; the six zones' tarn, the stream's and Forest Brook's reaches and
     // the six pans (W8 1.5: the whole country's water, whichever zones a build opens).
-    waters: 317,
+    waters: 283,
     // Lake Country's four and the three gates'.
     areas: 48,
     signs: 102,
@@ -186,17 +186,17 @@ pub const COUNTRY: Counts = Counts {
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
     solids: 11_213,
-    unseen: 101_982,
+    unseen: 101_983,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 3405, 2308, 1819, 7023, 922, 125, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 751, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
+        13_433, 64_478, 3405, 2308, 1819, 7023, 922, 126, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 9,
     pieces: 7,
-    waters: 317,
+    waters: 283,
     // The Broken Bridge's, the Sea Bridge's and the Old Causeway's areas and the last two's
     // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
     areas: 62,
