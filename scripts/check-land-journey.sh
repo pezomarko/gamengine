@@ -185,6 +185,11 @@ arrived="$(field "$home" arrived)"
 near="$(awk -v a="$arrived" -v b="$door" 'BEGIN { if (split(a, p, ",") < 2 || split(b, q, ",") < 2) { print "-"; exit } printf "%.0f", sqrt((p[1]-q[1])^2 + (p[2]-q[2])^2) }')"
 check "and stands there, by the door" "$([[ "$near" != - ]] && awk -v g="$near" 'BEGIN { print (g <= 640) ? 1 : 0 }' || echo 0)" "${near} units from the door's middle"
 
+# ---- the door at the hub (HUB.md 3.5): past the Yard, the Dungeon named from the valley ----
+door_said=0
+bot knock-door --zone dungeon --secs 2 --behaviour hold || { grep -q "Walk up to the door of the Dungeon first" "$LOGS/knock-door.log" && door_said=1; }
+check "the Dungeon named from the valley: walk up to its door" "$door_said" "$(tail -1 "$LOGS/knock-door.log" | cut -c1-120)"
+
 # ---- the books ----
 early="$(q "with stage (trial, n) as (values ('yard', 1), ('gate', 2), ('hall', 3), ('antechamber', 4), ('warden', 5), ('rite', 6))
   select coalesce(string_agg(t.trial || ' before ' || e.trial, ', '), '') from trials t
