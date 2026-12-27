@@ -758,8 +758,10 @@ impl Land {
             self.world = world;
         }
         self.opened.tiles = self.stream.held().0;
-        if let Some(cover) = &mut self.cover {
-            shown.grown(cover.grow(&self.world, body));
+        if let Some(cover) = &mut self.cover
+            && let Some(runs) = cover.grow(&self.world, body)
+        {
+            shown.grown(runs);
         }
     }
 

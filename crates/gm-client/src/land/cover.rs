@@ -15,8 +15,11 @@
 //!   that grows nothing (a way, a bank, a bed) by 1.5 m, and where a body's box would meet
 //!   a solid, a trunk, a rock or a piece (a margin of about half a metre: the land's solids
 //!   are what the client has).
-//! - **By block** of 16 m: a block's cells are looked at once, when it comes within reach,
-//!   nearest first and a few a frame; it is let go past its reach and a block.
+//! - **By block** of 16 m: a block's cells are looked at when it comes within reach,
+//!   nearest first, a row at a time within a frame's budget (`LOOK_MS`, a row at least:
+//!   review RV6, finding 4, sixty blocks at once were 65 ms); it is let go past its reach
+//!   and a block. While the eye stands and no block came or went, the last frame's things
+//!   stand.
 
 use std::collections::HashMap;
 
@@ -41,8 +44,12 @@ const BLOCK_CELLS: i32 = 16;
 /// How far a thing keeps off a kind of ground that grows nothing (a way, a bank, a
 /// bed), metres.
 const KEEP_OFF: f32 = 1.5;
-/// The most blocks looked at in a frame once the first frame's are.
-const BLOCKS_A_FRAME: usize = 6;
+/// What a frame may spend looking at blocks, milliseconds (a row of a block at least):
+/// beside the stream's 2 ms, the land's other share of a frame (a block's 256 cells cost
+/// about 1.1 ms natively).
+const LOOK_MS: f32 = 1.0;
+/// An eye that moved less than this since the last frame's things were made stands, units.
+const STANDS: f32 = 3.2;
 /// Over how many metres nearer than the distance it grows to a thing rises from the ground
 /// to its whole size (a run covers them in about four tenths of a second).
 const GROW_M: f32 = 4.0;
@@ -92,6 +99,12 @@ pub struct Cover {
     /// The farthest any row grows, units.
     reach: f32,
     blocks: HashMap<[i32; 2], Block>,
+    /// A block being looked at: where, its next row of cells, what it may grow so far.
+    looking: Option<([i32; 2], i32, Block)>,
+    /// Where the eye was when the things were last made, and whether a block came or went
+    /// since.
+    made_at: Option<Vec3>,
+    changed: bool,
     /// How many things were grown last frame, and how many cells are held.
     pub grown: usize,
     pub held: usize,
@@ -151,6 +164,9 @@ impl Cover {
             keys,
             reach,
             blocks: HashMap::new(),
+            looking: None,
+            made_at: None,
+            changed: false,
             grown: 0,
             held: 0,
         }
@@ -160,13 +176,13 @@ impl Cover {
         self.cell * BLOCK_CELLS as f32
     }
 
-    /// What the cells of block `b` may grow, asked of the world a body walks on.
-    fn look(&self, world: &LandWorld, b: [i32; 2]) -> Block {
-        let mut block = Block::default();
+    /// What the cells of row `j` of block `b` may grow, asked of the world a body walks on,
+    /// into `block`.
+    fn look_row(&self, world: &LandWorld, b: [i32; 2], j: i32, block: &mut Block) {
         let steep = self.table.steep_deg.to_radians().tan();
         let area = self.table.cell_m * self.table.cell_m;
         let probe = self.cell * 0.25;
-        for j in b[1] * BLOCK_CELLS..(b[1] + 1) * BLOCK_CELLS {
+        {
             for i in b[0] * BLOCK_CELLS..(b[0] + 1) * BLOCK_CELLS {
                 let share = unit(hash(i, j, 0x434F_5645));
                 let x = (i as f32 + unit(hash(i, j, 1))) * self.cell;
@@ -243,20 +259,26 @@ impl Cover {
                 });
             }
         }
-        block
     }
 
     /// The frame's grown things about the eye at `eye`: the blocks within reach looked at
-    /// (all of them on the first frame or after a jump, else a few, nearest first), those
-    /// past it let go, and the things whose share is under their row's density at their
-    /// distance, by block and model.
-    pub fn grow(&mut self, world: &LandWorld, eye: Vec3) -> Vec<Grown> {
+    /// within the frame's budget (nearest first, a row of cells at a time), those past it
+    /// let go, and the things that grow at their distance, by block and model. `None`
+    /// where the eye stands and no block came or went: the last frame's things stand.
+    pub fn grow(&mut self, world: &LandWorld, eye: Vec3) -> Option<Vec<Grown>> {
+        let began = web_time::Instant::now();
         let side = self.block_side();
         let keep = self.reach + side;
-        self.blocks.retain(|b, _| {
+        let near = |b: &[i32; 2]| {
             let mid = [(b[0] as f32 + 0.5) * side, (b[1] as f32 + 0.5) * side];
             (mid[0] - eye.x).hypot(mid[1] - eye.y) <= keep + side
-        });
+        };
+        let before = self.blocks.len();
+        self.blocks.retain(|b, _| near(b));
+        self.changed |= self.blocks.len() != before;
+        if self.looking.as_ref().is_some_and(|(b, ..)| !near(b)) {
+            self.looking = None;
+        }
         let (lo, hi) = (
             [
                 ((eye.x - self.reach) / side).floor() as i32,
@@ -270,7 +292,9 @@ impl Cover {
         let mut wanted: Vec<(f32, [i32; 2])> = Vec::new();
         for bj in lo[1]..=hi[1] {
             for bi in lo[0]..=hi[0] {
-                if self.blocks.contains_key(&[bi, bj]) {
+                if self.blocks.contains_key(&[bi, bj])
+                    || self.looking.as_ref().is_some_and(|(b, ..)| *b == [bi, bj])
+                {
                     continue;
                 }
                 // How far the eye is from the block's square.
@@ -285,13 +309,36 @@ impl Cover {
             }
         }
         wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let first = self.blocks.is_empty();
-        let take = if first { wanted.len() } else { BLOCKS_A_FRAME };
-        for (_, b) in wanted.into_iter().take(take) {
-            let block = self.look(world, b);
-            self.blocks.insert(b, block);
+        // Rows of the nearest blocks while the budget lasts, one at least.
+        let mut wanted = wanted.into_iter().map(|(_, b)| b);
+        let mut rows = 0;
+        loop {
+            if rows > 0 && began.elapsed().as_secs_f32() * 1000.0 >= LOOK_MS {
+                break;
+            }
+            let (b, j, mut block) = match self.looking.take() {
+                Some(l) => l,
+                None => match wanted.next() {
+                    Some(b) => (b, b[1] * BLOCK_CELLS, Block::default()),
+                    None => break,
+                },
+            };
+            self.look_row(world, b, j, &mut block);
+            rows += 1;
+            if j + 1 < (b[1] + 1) * BLOCK_CELLS {
+                self.looking = Some((b, j + 1, block));
+            } else {
+                self.blocks.insert(b, block);
+                self.changed = true;
+            }
         }
-        self.runs(eye)
+        let stands = self.made_at.is_some_and(|at| at.distance(eye) < STANDS);
+        if stands && !self.changed {
+            return None;
+        }
+        self.made_at = Some(eye);
+        self.changed = false;
+        Some(self.runs(eye))
     }
 
     /// The things of the blocks held that grow for an eye at `eye`, by block and model,
@@ -359,6 +406,58 @@ fn appears_m(table: &Table, row: &gm_content::cover::Ground, of_density: f32) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A meadow of 256 m a side about the origin: level grass, nothing on it.
+    fn meadow() -> LandWorld {
+        let mut tiles = Vec::new();
+        for r in -2..2 {
+            for c in -2..2 {
+                let tile = gm_land::Tile::flat([c, r], 2048, 128, 0).unwrap();
+                let data = gm_land::file::TileData {
+                    kinds: vec![0; 16 * 16],
+                    ..Default::default()
+                };
+                tiles.push((tile, data));
+            }
+        }
+        LandWorld::from_parts(gm_land::Parts {
+            tiles,
+            pieces: Vec::new(),
+            zones: Vec::new(),
+            waters: Vec::new(),
+            places: Vec::new(),
+        })
+        .unwrap()
+    }
+
+    /// Review RV6, finding 4: the blocks are looked at within a frame's budget, a row at a
+    /// time (sixty blocks at once were 65 ms on the first frame), and a frame whose eye
+    /// stands and whose blocks did not change makes nothing new.
+    #[test]
+    fn the_cover_is_looked_at_within_a_frames_budget_and_stands_while_the_eye_does() {
+        let world = meadow();
+        let mut cover = Cover::new(table(), &["bo_grass".to_string()]);
+        let eye = Vec3::new(0.0, 0.0, 0.0);
+        let (mut frames, mut longest, mut grown) = (0, 0.0f32, 0);
+        loop {
+            let began = web_time::Instant::now();
+            let runs = cover.grow(&world, eye);
+            longest = longest.max(began.elapsed().as_secs_f32() * 1000.0);
+            frames += 1;
+            match runs {
+                Some(runs) => grown = runs.iter().map(|r| r.things.len()).sum(),
+                None => break,
+            }
+            assert!(frames < 100_000, "the blocks were never all looked at");
+        }
+        // About sixty blocks of sixteen rows: many frames, none long (a test's build).
+        assert!(frames > 20, "{frames} frames");
+        assert!(longest < 25.0, "the longest frame looked for {longest} ms");
+        assert!(grown > 1_000, "{grown} things grown about the eye");
+        assert_eq!(cover.grow(&world, eye), None, "the eye stands");
+        let moved = cover.grow(&world, eye + Vec3::new(5.0 * UNITS_PER_METRE, 0.0, 0.0));
+        assert!(moved.is_some(), "the eye moved 5 m");
+    }
 
     /// Review RV6, finding 1: nothing comes or goes at its whole size. A thing grows to
     /// the distance where the density falls to its share, and is whole only `GROW_M`

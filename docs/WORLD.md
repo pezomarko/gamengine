@@ -2088,6 +2088,11 @@ knows the distance it grows to (where the density times a cell's area falls to i
 found once when its block is looked at) and rises from the ground over the last 4 m before
 it, sinking past it: nothing appears or goes whole. The things drawn and their count are
 the same, only their size changes, and a frame no longer asks the table's density of each.
+The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the nearest first
+(review RV6, finding 4: the first frame and every arrival looked at about sixty blocks at
+once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
+in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
+change keeps the last frame's things (it made about 130 runs anew).
 
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
