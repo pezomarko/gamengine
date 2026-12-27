@@ -209,6 +209,11 @@ impl Rpg {
         self.fight &= on;
     }
 
+    pub fn know_sides(&mut self, squad: Vec<u32>, others: impl FnOnce() -> Vec<u32>) {
+        let others = self.keeps_on.then(others).unwrap_or_default();
+        self.sides = Sides { others, squad };
+    }
+
     pub(super) fn begin_fight(&mut self) {
         if !self.fight {
             self.fight = true;

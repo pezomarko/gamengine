@@ -105,13 +105,27 @@ fn a_walk_onto_somebody_ends_beside_them() {
 fn ones_own_squad_is_walked_through_and_not_round() {
     let floor = BoxWorld::floor();
     let between = way(CAMERA) * 50.0;
-    for squad in [false, true] {
+    for (squad, keeps_on) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut a = picked(&floor, way(CAMERA) * 400.0, &[between]);
         let id = a.zone.players().map(|p| p.id).max().unwrap();
-        a.rpg.sides.squad = Vec::from_iter(squad.then_some(id));
+        a.rpg.keep_on(keeps_on);
+        a.rpg
+            .know_sides(Vec::from_iter(squad.then_some(id)), Vec::new);
         a.rpg.key(KEY);
         let f = a.step();
-        assert_eq!(f.side.abs() < 0.01, squad, "{}", f.side);
+        assert_eq!(f.side.abs() < 0.01, squad, "{} {keeps_on}", f.side);
         assert!(f.forward > 0.0);
+    }
+}
+
+#[test]
+fn the_squad_is_known_whatever_keep_striking_says_and_the_others_only_with_it() {
+    let floor = BoxWorld::floor();
+    let mut a = picked(&floor, way(CAMERA) * 400.0, &[]);
+    for (keeps_on, squad, others) in [(false, 7, &[][..]), (true, 8, &[9]), (false, 6, &[])] {
+        a.rpg.keep_on(keeps_on);
+        a.rpg.know_sides(vec![squad], || vec![9]);
+        assert_eq!(a.rpg.sides.squad, [squad], "{keeps_on}");
+        assert_eq!(a.rpg.sides.others, others, "{keeps_on}");
     }
 }

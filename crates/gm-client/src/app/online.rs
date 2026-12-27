@@ -2811,8 +2811,9 @@ impl App {
             _ => Vec::new(),
         };
         self.rpg.keep_on(self.settings.keep_striking);
-        if rpg && self.rpg.keeps_on {
-            self.rpg.sides = rpg_sides_of(o);
+        if rpg {
+            let squad = o.squad.iter().map(|m| m.id).collect();
+            self.rpg.know_sides(squad, || rpg_others_of(o));
         }
         let alone = rpg && self.settings.keyboard_only && !self.pointer.fingers.seen;
         self.rpg.only_keys(alone);

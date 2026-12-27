@@ -156,7 +156,7 @@ pub struct Rpg {
     /// The player's switch (`Settings::keep_striking`, off to begin with): one click on an
     /// enemy has it fought until it is dead (MODES.md 5.7).
     pub keeps_on: bool,
-    pub sides: Sides,
+    sides: Sides,
     /// The target is fought: the weapon's first move again and again.
     fight: bool,
     blow_asked: bool,
