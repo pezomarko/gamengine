@@ -138,20 +138,39 @@ impl Reach {
     /// the nearest first.
     pub fn wanted(&self, manifest: &Manifest, body: Vec3, ahead: Vec3) -> Vec<([i32; 2], Level)> {
         let side = manifest.side as f64;
-        let mut out: Vec<([i32; 2], Level, f64)> = manifest
+        let mut out: Vec<(f64, [i32; 2], Level)> = manifest
             .tiles
             .iter()
             .filter_map(|t| {
                 let d = gap(t.at, side, body).min(gap(t.at, side, ahead));
-                self.shown(d).map(|level| (t.at, level, d))
+                self.shown(d).map(|level| (d, t.at, level))
             })
             .collect();
-        out.sort_by(|a, b| {
-            a.2.total_cmp(&b.2)
-                .then((a.0[1], a.0[0]).cmp(&(b.0[1], b.0[0])))
-        });
-        out.into_iter().map(|(at, level, _)| (at, level)).collect()
+        nearest_first(&mut out);
+        out.into_iter().map(|(_, at, level)| (at, level)).collect()
     }
+}
+
+/// Tiles by row, then column. One function the land's every such sort calls, so that a
+/// browser's build carries the sort's code once (each sort with a closure of its own was
+/// a copy of it: 86 sorts were 83 KB of the WebGL2 build's code, 2026-12-27).
+pub fn by_rows(tiles: &mut [[i32; 2]]) {
+    tiles.sort_unstable_by_key(row_major);
+}
+
+fn row_major(at: &[i32; 2]) -> (i32, i32) {
+    (at[1], at[0])
+}
+
+/// Things by a distance, then by their tile's row and column (a total order: the same in
+/// every build), the nearest first; one copy of the sort's code for each kind of thing.
+pub fn nearest_first<T>(things: &mut [(f64, [i32; 2], T)]) {
+    things.sort_unstable_by(nearer::<T>);
+}
+
+fn nearer<T>(a: &(f64, [i32; 2], T), b: &(f64, [i32; 2], T)) -> std::cmp::Ordering {
+    a.0.total_cmp(&b.0)
+        .then_with(|| row_major(&a.1).cmp(&row_major(&b.1)))
 }
 
 /// How far the square of the tile at `at` (a side of `side` units) is from `p`, level.
@@ -653,7 +672,7 @@ impl Stream {
                 }
             }
         }
-        ask.sort_by_key(|at| (at[1], at[0]));
+        by_rows(&mut ask);
         ask.dedup();
         #[cfg(target_arch = "wasm32")]
         let read = read_kept(&self.making, &self.raw, &ask)?;
@@ -1015,7 +1034,7 @@ impl Stream {
     /// asked and not begun. Whether nothing was left to coarsen.
     fn plan(&mut self, shown: &mut impl Shown, body: Vec3, ahead: Vec3) -> bool {
         let side = self.making.land.manifest.side as f64;
-        let mut asks: Vec<([i32; 2], Level, f64)> = Vec::new();
+        let mut asks: Vec<(f64, [i32; 2], Level)> = Vec::new();
         let mut coarsened = 0;
         let mut done = true;
         for t in &self.making.land.manifest.tiles {
@@ -1046,10 +1065,10 @@ impl Stream {
                 && held.is_none_or(|h| h < want)
                 && !self.failed.contains(&at)
             {
-                asks.push((at, want, d));
+                asks.push((d, at, want));
             }
         }
-        asks.sort_by(|a, b| a.2.total_cmp(&b.2));
+        nearest_first(&mut asks);
         let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
         // What was asked and not begun is asked again in the new order, or not at all.
         let mut kept = VecDeque::new();
@@ -1063,7 +1082,7 @@ impl Stream {
                 world => kept.push_back(world),
             }
         }
-        for (at, want, _) in asks {
+        for (_, at, want) in asks {
             if self.asked.get(&at).is_some_and(|&a| a >= want) {
                 continue;
             }

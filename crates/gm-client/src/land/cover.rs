@@ -289,7 +289,7 @@ impl Cover {
                 ((eye.y + self.reach) / side).floor() as i32,
             ],
         );
-        let mut wanted: Vec<(f32, [i32; 2])> = Vec::new();
+        let mut wanted: Vec<(f64, [i32; 2], ())> = Vec::new();
         for bj in lo[1]..=hi[1] {
             for bi in lo[0]..=hi[0] {
                 if self.blocks.contains_key(&[bi, bj])
@@ -304,13 +304,13 @@ impl Cover {
                 };
                 let d = off(eye.x, bi).hypot(off(eye.y, bj));
                 if d <= self.reach {
-                    wanted.push((d, [bi, bj]));
+                    wanted.push((d as f64, [bi, bj], ()));
                 }
             }
         }
-        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        super::stream::nearest_first(&mut wanted);
         // Rows of the nearest blocks while the budget lasts, one at least.
-        let mut wanted = wanted.into_iter().map(|(_, b)| b);
+        let mut wanted = wanted.into_iter().map(|(_, b, ())| b);
         let mut rows = 0;
         loop {
             if rows > 0 && began.elapsed().as_secs_f32() * 1000.0 >= LOOK_MS {

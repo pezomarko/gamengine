@@ -2160,6 +2160,15 @@ the network. The wasm memory with the whole country held 39.5 MB (WebGPU) and 50
 60 Hz, the 99th percentile 17.4 to 20.9 ms. On the software GPU (SwiftShader, `land-cpu`,
 483 tiles held, load 29) 20.8 ms a frame (WebGPU) and 29.7 ms (WebGL2) at 1920x941.
 
+What it costs the browser builds (2026-12-27, the merged tree on main a2a1bc37): the land
+added 450,571 and 460,025 bytes of wasm to the WebGPU and WebGL2 builds (133,989 and 135,279
+packed), 2,880 to the native client; of the code, 86 copies of the sort (each sort with a
+closure of its own: 83 KB) and the shaders' comments (16 KB, a browser fetches every byte)
+were the cheap part to cut: the land's sorts call two functions (`stream::by_rows`,
+`stream::nearest_first`) and `build.rs` gives the client its shaders without comments or
+indentation. That took 38,246 bytes off the WebGL2 wasm (5,309 packed: 1,551,382 of the
+1,572,864 line).
+
 Rejected: tiles in packs (the land's format would change, a pack carries tiles nobody wants
 and one changed tile is a new pack); a Web Worker (a second instance of the module, a second
 copy of the land and a protocol for meshes; shared memory needs headers static hosts do not
