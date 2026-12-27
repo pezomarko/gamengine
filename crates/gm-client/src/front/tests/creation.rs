@@ -164,6 +164,61 @@ fn the_words_of_a_style_s_keys_stand_in_one_column() {
     }
 }
 
+#[test]
+fn with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse() {
+    let walk = ["W", "A", "S", "D"];
+    for size in crate::ui::tests::SIZES {
+        crate::keys::set_keyboard_only(true);
+        let mut run = newcomer(Vec::new());
+        (run.size, run.bundle) = (size, true);
+        run.frame(&UiInput::default());
+        run.click("#create.next");
+        run.frame(&UiInput::default());
+        run.tidy();
+        let said = run.said().join("\n");
+        for mouse in ["ouse", "LMB", "RMB", "drag", "Wheel", "lick", "zoom"] {
+            assert!(!said.contains(mouse), "{size:?}: {mouse} in {said}");
+        }
+        for (mode, line) in [
+            (Mode::Action, "The arrow keys aim, 1 and 2 strike."),
+            (Mode::Rpg, "Tab picks an enemy, 1 walks up and strikes"),
+            (Mode::Fps, "Through your character's eyes."),
+        ] {
+            let card = run.state.find_id(&format!("create.card.{}", key_of(mode)));
+            let card = card.expect("a card").rect;
+            let inside = |s: &&crate::ui::Seen| {
+                s.id.is_none() && s.rect.x >= card.x && s.rect.x < card.x + card.w
+            };
+            let seen: Vec<&crate::ui::Seen> = run.state.seen.iter().filter(inside).collect();
+            let words = seen
+                .iter()
+                .map(|s| s.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(words.contains(line), "{size:?} {mode:?}: {words}");
+            let caps: Vec<&str> = seen
+                .iter()
+                .filter(|s| s.kind == crate::ui::SeenKind::Label && s.text.len() <= 6)
+                .inspect(|s| {
+                    let (right, foot) = (s.rect.x + s.rect.w, s.rect.y + s.rect.h);
+                    let fits = right <= card.x + card.w && foot <= card.y + card.h;
+                    assert!(fits, "{size:?} {mode:?}: {} is out of its card", s.text);
+                })
+                .map(|s| s.text.as_str())
+                .collect();
+            let has = |want: &[&str]| caps.windows(want.len()).any(|c| c == want);
+            assert!(
+                has(&walk) && has(&["Arrows"]),
+                "{size:?} {mode:?}: {caps:?}"
+            );
+            if mode == Mode::Rpg {
+                assert!(has(&["W", "A", "S", "D", "Tab", "1"]), "{caps:?}");
+            }
+        }
+    }
+    crate::keys::set_keyboard_only(false);
+}
+
 fn key_of(mode: Mode) -> &'static str {
     match mode {
         Mode::Action => "action",

@@ -1,7 +1,7 @@
 //! The cards on the real faces and the real skin at every frame, and what they say.
 
 use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
-use gm_core::vocab::{DamageType, Mode, Status};
+use gm_core::vocab::{DamageType, Guard, Mode, Status};
 use gm_net::control::{Acts, Advice, Did, OfSide, PartMix, TrialFailure, TrialResult, Wash};
 use gm_words::{W, lint, part, w};
 
@@ -164,6 +164,19 @@ fn kit(pack: &ContentPack, body: &str, mode: Mode, spell: &str) -> Kit {
     Kit::from_build(&build.expect("a build"), &worn, pack)
 }
 
+fn guard(pack: &ContentPack, off_hand: Option<&str>) -> Option<Guard> {
+    let n = pack.bodies.iter().position(|b| b.key == "thief").unwrap();
+    let floors = pack.bodies[n].floors;
+    let (n, mode) = (n as u16, Mode::Action);
+    let build = Build::of_body(pack, n, mode, floors, Default::default(), Vec::new());
+    let worn = Worn {
+        guard: off_hand.map(|key| index(pack, key)),
+        ..Worn::default()
+    };
+    let kit = Kit::from_build(&build.expect("a build"), &worn, pack);
+    kit.guard_verb().cloned()
+}
+
 fn unlocked(pack: &ContentPack, cell: u8, key: Option<&str>) -> unlock::Facts {
     let kit = kit(pack, "elder", Mode::Rpg, "firebolt");
     let ability = key.map(|key| index(pack, key));
@@ -205,6 +218,7 @@ fn death_facts() -> death::Facts {
             "",
             None,
             Some(&who),
+            guard(&pack(), None).as_ref(),
             Keys::Rpg,
             Platform::Native,
         ),
@@ -1502,7 +1516,9 @@ fn a_death_is_a_card_wherever_the_journey_is_walked() {
 /// One or two lines, never none; a key only where the style has it; under a finger none.
 #[test]
 fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
-    let creatures: Vec<Who> = pack()
+    let pack = pack();
+    let guards = [None, guard(&pack, None), guard(&pack, Some("shield_wall"))];
+    let creatures: Vec<Who> = pack
         .creatures
         .iter()
         .map(|c| Who::creature(&c.key, &c.name))
@@ -1521,9 +1537,19 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
         for advice in advices {
             for style in [Keys::Action, Keys::Rpg, Keys::Fps] {
                 for platform in [Platform::Native, Platform::Browser, Platform::Touch] {
-                    for cleanse in [None, Some("Purify")] {
-                        let lines =
-                            death::tries(advice, "Bleeding", cleanse, Some(who), style, platform);
+                    let cleanses = [None, Some("Purify")].into_iter();
+                    let hands = cleanses.flat_map(|c| guards.iter().map(move |g| (c, g.as_ref())));
+                    for (cleanse, guard) in hands {
+                        let effect = "Bleeding";
+                        let lines = death::tries(
+                            advice,
+                            effect,
+                            cleanse,
+                            Some(who),
+                            guard,
+                            style,
+                            platform,
+                        );
                         assert!((1..=2).contains(&lines.len()), "{lines:?}");
                         for line in &lines {
                             let drawn = crate::words::caps(line, style, platform);
@@ -1543,10 +1569,40 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
         "Bleeding",
         Some("Purify"),
         Some(venomer),
+        None,
         Keys::Rpg,
         Platform::Native,
     );
     assert!(own[0].starts_with("Your Purify"), "{own:?}");
+}
+
+#[test]
+fn a_guard_is_advised_the_way_its_own_words_say() {
+    let pack = pack();
+    for (off_hand, own) in [
+        (None, "parry"),
+        (Some("shield_wall"), "shield_wall"),
+        (Some("brace"), "brace"),
+    ] {
+        let guard = guard(&pack, off_hand);
+        let own = gm_words::find("ability", own, "line").expect("its words");
+        let taps = own.starts_with("Tap just before a blow lands");
+        assert!(taps || own.starts_with("Hold "), "{own}");
+        for (style, platform) in [
+            (Keys::Action, Platform::Native),
+            (Keys::Rpg, Platform::Browser),
+            (Keys::Action, Platform::Touch),
+            (Keys::Rpg, Platform::Touch),
+        ] {
+            let tries =
+                |g| death::tries(Advice::Guard, "", None, None, g, style, platform).remove(0);
+            let line = tries(guard.as_ref());
+            let said = [" Hold ", " Tap ", " just before it lands."].map(|s| line.contains(s));
+            assert_eq!(said, [!taps, taps, taps], "{own} {platform:?}: {line}");
+            assert_eq!(line.contains("{k.guard}"), platform != Platform::Touch);
+            assert_eq!(tries(None), w(W::AdviceDodgeHeavy));
+        }
+    }
 }
 
 /// Who falls in the Dungeon with nothing before him but the rite is told of the altar in the

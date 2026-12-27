@@ -169,6 +169,8 @@ impl App {
         let at_the_rite = pack.is_some_and(|pack| death::at_the_rite(pack, &zone, self.passed()));
         let town = at_the_rite.then(|| w(W::AdviceTownAltar).to_string());
         let cleanse = self.own_cleanse();
+        let client = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let guard = client.and_then(|c| c.sheet.kit.guard_verb());
         death::Facts {
             said: death::sentence_of(killer.as_ref(), with.as_deref(), over_time),
             rows,
@@ -179,6 +181,7 @@ impl App {
                     named,
                     cleanse.as_deref(),
                     killer.as_ref(),
+                    guard,
                     self.style(),
                     platform,
                 ))

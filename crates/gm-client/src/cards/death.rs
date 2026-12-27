@@ -6,7 +6,7 @@ use std::collections::{HashMap, VecDeque};
 
 use gm_core::build::{AbilityDef, ContentPack, StageDef};
 use gm_core::sim::tick_delta;
-use gm_core::vocab::{AreaEffect, DamageType, Status, Trigger, Verb};
+use gm_core::vocab::{AreaEffect, DamageType, Guard, Status, Trigger, Verb};
 use gm_net::client::ClientState;
 use gm_net::control::{Advice, Delivery};
 use gm_words::{W, find, num, say, w};
@@ -267,15 +267,26 @@ pub(crate) fn sentence_of(killer: Option<&Who>, by: Option<&str>, over_time: boo
 /// What the zone advises, in the table's words for who plays: the key caps are left in for
 /// the card to draw; under a finger, and for a style that has no such key, a form without
 /// one, or nothing.
-fn advised(advice: Advice, effect: &str, style: keys::Style, platform: Platform) -> Option<String> {
+fn advised(
+    advice: Advice,
+    effect: &str,
+    guard: Option<&Guard>,
+    style: keys::Style,
+    platform: Platform,
+) -> Option<String> {
     let touch = platform == Platform::Touch;
-    let guards = keys::first(Action::Guard, style, platform).is_some();
+    let guard = guard.filter(|_| keys::first(Action::Guard, style, platform).is_some());
     Some(match advice {
         Advice::UseKit if touch => w(W::AdviceNeverHealedTouch).to_string(),
         Advice::UseKit => w(W::AdviceNeverHealed).to_string(),
-        Advice::Guard if !guards => w(W::AdviceDodgeHeavy).to_string(),
-        Advice::Guard if touch => w(W::AdviceNoGuardTouch).to_string(),
-        Advice::Guard => w(W::AdviceNoGuard).to_string(),
+        Advice::Guard => w(match guard {
+            None => W::AdviceDodgeHeavy,
+            Some(Guard::Block(_)) if touch => W::AdviceNoGuardTouch,
+            Some(Guard::Block(_)) => W::AdviceNoGuard,
+            Some(Guard::Parry(_)) if touch => W::AdviceNoParryTouch,
+            Some(Guard::Parry(_)) => W::AdviceNoParry,
+        })
+        .to_string(),
         Advice::DodgeHeavy => w(W::AdviceDodgeHeavy).to_string(),
         Advice::StepOut => w(W::AdviceStoodInRing).to_string(),
         Advice::Cleanse if !effect.is_empty() => say(W::AdviceEffect, &[("effect", effect.into())]),
@@ -287,12 +298,13 @@ fn advised(advice: Advice, effect: &str, style: keys::Style, platform: Platform)
 
 /// "What to try": what answers the blow that killed, then what is known of who struck it,
 /// two lines at most and never nothing. `cleanse` is the own skill that washes an effect
-/// off, where one has it.
+/// off, where one has it, and `guard` what the own body turns a blow with.
 pub(crate) fn tries(
     advice: Advice,
     effect: &str,
     cleanse: Option<&str>,
     killer: Option<&Who>,
+    guard: Option<&Guard>,
     style: keys::Style,
     platform: Platform,
 ) -> Vec<String> {
@@ -303,7 +315,7 @@ pub(crate) fn tries(
         }
         // The creature's own line says where its poison is washed off.
         (Advice::Cleanse, None, Some(_)) => None,
-        _ => advised(advice, effect, style, platform),
+        _ => advised(advice, effect, guard, style, platform),
     };
     let mut out: Vec<String> = first.into_iter().chain(tip).collect();
     if out.is_empty() {

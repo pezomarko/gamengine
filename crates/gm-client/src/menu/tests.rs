@@ -113,6 +113,8 @@ struct Bench {
     /// The breadth the frame's scale is chosen for: the widest page's here, the app's
     /// own (340 dots) in the test of a small frame.
     need: f32,
+    /// The text size somebody chose, `Settings::ui_scale`.
+    chosen: u8,
     stages: Vec<StageDef>,
     /// The last frame's canvas, for `tidy`.
     drawn: Option<Recorder>,
@@ -130,6 +132,7 @@ impl Bench {
             here: "town",
             size: (1280.0, 720.0),
             need: 620.0,
+            chosen: 0,
             stages: stages(),
             drawn: None,
             touch: false,
@@ -139,7 +142,8 @@ impl Bench {
     fn frame(&mut self, input: &UiInput, hub: Option<&dyn HubApi>) -> MenuAction {
         let mut canvas = Recorder::with_bundle(self.size.0, self.size.1);
         let name = self.menu.page.name();
-        let mut ui = Ui::begin(&mut canvas, &mut self.st, input, name, self.need);
+        let (st, need) = (&mut self.st, self.need);
+        let mut ui = Ui::begin_at(&mut canvas, st, input, name, need, self.chosen);
         ui.touch = self.touch;
         let place = Place {
             here: self.here,
@@ -193,6 +197,21 @@ impl Bench {
             ..Default::default()
         };
         self.frame(&release, hub)
+    }
+
+    /// No two texts of the page overlap (a long line and the next column).
+    fn apart(&self, at: &str) {
+        let label = |s: &&crate::ui::Seen| s.kind == SeenKind::Label && !s.text.is_empty();
+        let texts: Vec<_> = self.st.seen.iter().filter(label).collect();
+        for (i, a) in texts.iter().enumerate() {
+            for other in &texts[i + 1..] {
+                let (p, q) = (a.rect, other.rect);
+                let apart =
+                    p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y;
+                // (A cap's letter lies on its cap: the same rectangle.)
+                assert!(apart || p == q, "{at}: {:?} over {:?}", a.text, other.text);
+            }
+        }
     }
 
     fn has(&self, id: &str) -> bool {
@@ -676,11 +695,9 @@ fn the_controls_of_the_keyboard_alone_name_no_mouse() {
                 for cap in ["LMB", "RMB", "Mouse", "Right drag", "Wheel"] {
                     assert!(lines.iter().all(|l| !l.caps.contains(&cap)), "{at}: {cap}");
                 }
-                let look = lines
-                    .iter()
-                    .find(|l| l.caps.contains(&"Left"))
-                    .unwrap_or_else(|| panic!("{at}: no arrow turns the view"));
-                assert_eq!(look.caps, ["Left", "Right", "Up", "Down"], "{at}");
+                let look = lines.iter().find(|l| l.caps.contains(&"Arrows"));
+                let look = look.unwrap_or_else(|| panic!("{at}: no arrow turns the view"));
+                assert_eq!(look.caps, ["Arrows"], "{at}");
                 let fight: Vec<&str> = lines
                     .iter()
                     .filter(|l| l.group == keys::Group::Fight)
@@ -755,27 +772,78 @@ fn the_controls_are_the_styles_on_the_platform() {
                         style == keys::Style::Fps && keyboard,
                         "{at}"
                     );
-                    // No two texts of the page overlap (a long line and the next column).
-                    let texts: Vec<_> =
-                        b.st.seen
-                            .iter()
-                            .filter(|s| s.kind == SeenKind::Label && !s.text.is_empty())
-                            .collect();
-                    for (i, a) in texts.iter().enumerate() {
-                        for other in &texts[i + 1..] {
-                            let (p, q) = (a.rect, other.rect);
-                            let apart = p.x + p.w <= q.x
-                                || q.x + q.w <= p.x
-                                || p.y + p.h <= q.y
-                                || q.y + q.h <= p.y;
-                            // (A cap's letter lies on its cap: the same rectangle.)
-                            assert!(apart || p == q, "{at}: {:?} over {:?}", a.text, other.text);
+                    b.apart(&at);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn every_line_of_the_controls_ends_before_the_next_column() {
+    let four = ["Left", "Right", "Up", "Down"];
+    for alone in [false, true] {
+        keys::set_keyboard_only(alone);
+        for size in SIZES {
+            for chosen in 0..=3 {
+                for style in keys::Style::ALL {
+                    for platform in [Platform::Native, Platform::Browser] {
+                        let mut b = Bench::new();
+                        (b.size, b.chosen) = (size, chosen);
+                        b.menu.page = Page::Keys;
+                        b.offers = Offers {
+                            style,
+                            platform,
+                            gm: true,
+                            dash: true,
+                            restyle: Some(None),
+                            ..ALL
+                        };
+                        b.idle(None);
+                        let at = format!("{style:?} {platform:?} {size:?} {chosen} {alone}");
+                        if chosen == 0 {
+                            b.tidy(&at);
                         }
+                        b.apart(&at);
+                        assert!(b.st.clipped.is_empty(), "{at}: {:?}", b.st.clipped);
+                        let canvas = b.drawn.as_ref().expect("a frame");
+                        let window = canvas.grounds.first().expect("a window");
+                        for seen in b.st.seen.iter().filter(|s| s.kind == SeenKind::Label) {
+                            let (r, w) = (seen.rect, window);
+                            let across = r.x >= w.x && r.x + r.w <= w.x + w.w;
+                            let down = r.y >= w.y && r.y + r.h <= w.y + w.h;
+                            assert!(across && down, "{at}: {} is outside", seen.text);
+                        }
+                        let mut lines = controls::lines(style, platform, true, true);
+                        for line in &mut lines {
+                            assert!(b.st.shows(line.words), "{at}: {}", line.words);
+                            if line.caps == ["Arrows"] {
+                                line.caps = four.to_vec();
+                            }
+                        }
+                        let mut canvas = Recorder::with_bundle(size.0, size.1);
+                        let input = UiInput::default();
+                        let mut ui =
+                            Ui::begin_at(&mut canvas, &mut b.st, &input, "keys", 620.0, chosen);
+                        let s = ui.fit_window(620.0, 352.0);
+                        let cols = controls::columns(&lines, true);
+                        let widths = controls::widths(&ui, &cols);
+                        for (rows, (gap, wide)) in cols.iter().zip(&widths) {
+                            for (_, caps, words) in rows {
+                                let caps = caps.iter().map(|cap| ui.cap_width(cap) + 3.0 * s);
+                                assert!(caps.sum::<f32>() < *gap, "{at}: {words}");
+                                let end = gap + ui.measure(Style::Text, words);
+                                assert!(end <= *wide + 0.01, "{at}: {words}");
+                            }
+                        }
+                        let all: f32 = widths.iter().map(|(_, wide)| wide + 12.0 * s).sum();
+                        assert!(all + 12.0 * s <= size.0 + 0.01, "{at}: {all}");
                     }
                 }
             }
         }
     }
+    keys::set_keyboard_only(false);
 }
 
 /// The controls follow a change of style made while the page is up (a live build change,

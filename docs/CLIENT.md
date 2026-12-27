@@ -531,8 +531,9 @@ left is **Back** to the characters, or **Log out** for an account that has none.
 `.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
 gold; the body's own style is picked as the step opens and its card says "Suggested for
 this body". Each card: one sentence (`style.<mode>.line`; under fingers `line_touch` where the style has
-one, because nobody aims a phone with a mouse), four rows of what the hands of **this body** do,
-each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
+one, because nobody aims a phone with a mouse, and `line_keys` with the keyboard alone, MODES.md
+13.1), four rows of what the hands of **this body** do,
+each with its keys as key caps from the action map (`keys::inputs`: a browser's Ctrl and Shift
 show by themselves, and nothing here writes a key's name): how to walk, a dash on Space for
 the body that has one, its own skill by name, the weapon in its hand on First Person's `1` and
 a scope where that has one. The words of a card's rows stand in one column beside the keys,
@@ -1232,8 +1233,9 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   and the card comes with the pass, at the shrine.
 - **The death card**: how one died in a sentence, up to three last blows (a log the client
   keeps itself of the `Hit`s, the ticks of one bleed being one row), what to try (the zone's
-  `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get
-  up" is off, with its reason, until the zone's timer is over or while a fight holds its
+  `Advice` by its code, then the creature's own `tip`; "a guard stops that" in the words of the
+  guard the body has, as the Sparring Master asks it: who blocks holds, who parries taps just
+  before the blow), where one gets up and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
   dead; Close puts the card away before. "Change my build" is there while unbound. The zone
   does not say which ability a blow was of: it is one the zone's snapshots had its body
   acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a

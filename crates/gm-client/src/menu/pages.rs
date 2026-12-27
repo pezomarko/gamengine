@@ -23,7 +23,7 @@ type Entry = Option<(Id, W, Option<keys::Action>, Does)>;
 const ROW: f32 = 21.0;
 /// The same under fingers (WEB.md 3.5), where the menu stands in two columns.
 const FINGER_ROW: f32 = 40.0;
-const WINDOW: (f32, f32) = (24.0, 52.0);
+pub(super) const WINDOW: (f32, f32) = (24.0, 52.0);
 
 /// The menu's rows, grouped as mockup 16 groups them: back to the game; the character's
 /// windows and the ways out; the settings; leaving. What is not offered is not there.
