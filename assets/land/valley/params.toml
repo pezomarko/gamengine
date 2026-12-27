@@ -274,7 +274,7 @@ fishpond_kerb = { width_m = 0.4, height_m = 0.3, colour = "bo_stone" }
 court_well = { at_m = [2950, 3390], radius_m = 1.0, height_m = 0.9, sides = 12, colour = "bo_stone", prop = "well_roof", why = "W6 R6, the court's well" }
 guest_buildings = [                           # W10 5.9: by the gate and west of the court, not in the drawn south-east block, which lies across the Gateway's line to the bell tower (8.1)
   { key = "guest hall", at_m = [2995, 3352], size_m = [40, 14], yaw = 0,  eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate" },
-  { key = "infirmary",  at_m = [2995, 3380], size_m = [40, 14], yaw = 0,  eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate" },
+  { key = "infirmary",  at_m = [2872, 3390], size_m = [40, 14], yaw = 90, eaves_m = 6.5, ridge_m = 10.5, colour = "bo_wall", roof_colour = "bo_slate", was = [2995, 3380, 0], note = "G19 (2026-12-27, the architect's decision): on the court's west side as W10 5.9 words it; behind the guest hall it hid the bell tower from inside the gate (all but the spire) and the church's front from the gate itself" },
   { key = "barn",       at_m = [2885, 3470], size_m = [36, 12], yaw = 90, eaves_m = 7.0, ridge_m = 11.0, colour = "bo_timber", roof_colour = "bo_thatch" },
 ]
 
