@@ -4216,7 +4216,11 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
-  through by every body; all of it ends with its first frame. From the Welcome to the first frame
+  through by every body; all of it ends with the first frame its client sends (the first that
+  comes, not the first that runs: one frame sent again and again stays the queue's reserve and
+  never runs, and the body was out of harm for good, review RV11 finding 1). A browser's client
+  sends no frame while it fetches its land, so the wait still covers it; one that sends nothing
+  is put out at the first-input limit as before. From the Welcome to the first frame
   its player has not seen the world: natively 0.3 s, in a browser on land seconds to tens of
   seconds (the land is fetched first), and a bound character set down beside a camp was dead
   before it. The zone's keeper says it of every session's arriving body, on a map as on land
