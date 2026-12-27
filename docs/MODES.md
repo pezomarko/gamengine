@@ -363,7 +363,14 @@ in camera direction)". It is a rule of the shape and not of that row (`AreaEffec
   middle, and a cone along that line missed who stood nearest. In Action and First Person the
   player aims, and the cone goes along his sight as before;
 - without a target it asks for **an enemy**, as a cloud before the weapon does, and not for the
-  ground (`How::Close`); a click on the ground still places it, and it goes that way.
+  ground (`How::Close`); a click on the ground still places it, and it goes that way;
+- the turn **follows the target** until the area leaves the body (2026-12-28, `step_mover`):
+  the turn was taken once, at the press, and a body that walked on through a wind-up of 400
+  ms (a movement key held: seen on the stage) breathed along the old bearing, beside a target
+  it had passed. While a script with a target still has an area to let go from the body
+  itself, the body is turned to where that target stands in each tick; from the release on
+  it faces the way it breathed, through the row's recovery (VOCABULARY.md 6). A target that
+  is gone leaves the turn where it was.
 
 A body counts by its edge, as in every shape: at 128 units a striker's middle may stand 41
 degrees off the axis of a cone of 35 to each side and be caught.

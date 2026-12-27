@@ -112,6 +112,7 @@ each the key of a file in 2:
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
 | | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
+| | `recovery_ms` | how long its script goes on after its last step, the body held in its stance (VOCABULARY.md 6, since 2026-12-28; at most 2000; absent: 0). `chill_wave` says 500 |
 | | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. One row names one since 2026-12-27: Frost Breath (`chill_wave`), the first skill the director took in hand |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
@@ -835,7 +836,9 @@ today's look (23 layers, 14 inks, no point) are 3,295 bytes of the manifest, 19,
 they are the interface's part of the bundle, read with the manifest. `content report` prints
 every layer, every ink and every point. (2026-12-27: Frost Breath's recipe, the first of a
 row's own, is 15 layers and the ink `water`; with it the manifest is 31,306 bytes, from
-28,542. A layer's field may be a yes or no since then, `again = true`, carried as its word.)
+28,542. A layer's field may be a yes or no since then, `again = true`, carried as its word.
+2026-12-28: 13 layers, the gathering one mote layer and one glint between the hands; the
+manifest is 30,917 bytes.)
 
 ### 5.3 Baking icons
 

@@ -451,6 +451,9 @@ it does not know goes on to the next: one stream, one notice.
   and `PROTOCOL_VERSION` 56 (the zone's `Content`, PROTOCOL.md 62). Until then an old client
   passed the player's version, failed to read the pack at the roster ("invalid utf8") and
   asked again every second, never told it was another build.
+  2026-12-28: an ability of the pack grew by its `recovery` (VOCABULARY.md 6), and the three
+  moved again, by the same rule: `PLAYER_VERSION` 23, `HUB_VERSION` 40, `PROTOCOL_VERSION`
+  57 (PROTOCOL.md 63).
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; its
   home (3.12, since 2026-12-27); the hub's `--start-zone ID`; the zone called `town`; every other
