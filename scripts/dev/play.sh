@@ -23,6 +23,9 @@
 #   scripts/dev/play.sh web               serve the browser build against this hub on http://127.0.0.1:24510
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
+#   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9) with the grips' table to that machine's
+#                                         ~/Downloads/gamengine-pose; a table worked on there is kept (--fresh: put aside)
+#   scripts/dev/play.sh pose-back [USER@HOST]   the table saved there, brought here, and its difference from the repo's
 #   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
 #                                         exit 1 (a supervisor starts it again: the unit of scripts/dev/cloud.sh)
 #   scripts/dev/play.sh revive            `people`, but whoever is still there is left alone (`run` does it every five minutes)
@@ -701,6 +704,69 @@ push() {
   echo "on $to:  ~/Downloads/gamengine-client/play"
 }
 
+# The pose bench for another Linux machine (docs/LOOK.md 6.9): the native client, the bodies,
+# the weapons and the clips, and the table that is set there. It has a directory of its own:
+# `push` empties the game's. The table he works on is my-grips.toml beside the program; one
+# that he saved into stays when the bench is shipped again, unless --fresh puts it aside.
+POSE=Downloads/gamengine-pose
+pose() {
+  local fresh=""; [[ "${1:-}" == --fresh ]] && { fresh=1; shift; }
+  local to="${1:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}" made="$D/pose/gamengine-pose"
+  need_client
+  mkdir -p "$made/assets/maps" "$made/assets/content" "$made/assets/built" "$made/assets/textures"
+  ln -sfn "$B/gm-client" "$made/gm-client"
+  ln -sfn "$R/assets/built/content" "$made/assets/built/content"
+  ln -sfn "$R/assets/textures/palette.lmp" "$made/assets/textures/palette.lmp"
+  for f in grips anims abilities; do ln -sfn "$R/assets/content/$f.toml" "$made/assets/content/$f.toml"; done
+  cat >"$made/pose" <<'EOF'
+#!/usr/bin/env bash
+# The pose bench on this machine's own table (made by scripts/dev/play.sh pose).
+cd "$(dirname "$0")" || exit 1
+# (base-grips.toml: what the table worked on began as.)
+if [[ ! -f my-grips.toml ]]; then
+  cp assets/content/grips.toml base-grips.toml && cp base-grips.toml my-grips.toml || exit 1
+fi
+exec ./gm-client --pose --grips my-grips.toml "$@"
+EOF
+  chmod +x "$made/pose"
+  # (The scenery's pack is not drawn there.)
+  tar -czhf "$D/pose/gamengine-pose.tar.gz" --exclude=built/content/world -C "$D/pose" gamengine-pose || exit 1
+  scp -q "$D/pose/gamengine-pose.tar.gz" "$to:Downloads/" || exit 1
+  # shellcheck disable=SC2087  # (FRESH is this side's word, the rest that side's.)
+  ssh "$to" "FRESH='$fresh' bash -s" <<'EOF' || exit 1
+cd ~/Downloads && mkdir -p gamengine-pose || exit 1
+tar xzf gamengine-pose.tar.gz && cd gamengine-pose && ls -l pose || exit 1
+if [[ ! -f my-grips.toml ]] || cmp -s my-grips.toml base-grips.toml || cmp -s my-grips.toml assets/content/grips.toml; then
+  rm -f my-grips.toml base-grips.toml
+elif [[ -n "$FRESH" ]]; then
+  aside="my-grips.$(date +%Y%m%d-%H%M%S).toml"
+  mv my-grips.toml "$aside" && echo "the table worked on there was put aside as $aside"
+else
+  echo "the table worked on there is kept (my-grips.toml); play.sh pose-back brings it, --fresh begins anew"
+fi
+EOF
+  echo "on $to:  ~/$POSE/pose"
+}
+
+# His saved table, brought into the play directory, and how it differs from the repo's.
+# Nothing of the repo is changed: the last line says how to take it.
+pose_back() {
+  local from="${1:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
+  local mine="$R/assets/content/grips.toml" his="$D/pose/his-grips.toml" base="$D/pose/base-grips.toml"
+  mkdir -p "$D/pose"
+  scp -q "$from:$POSE/my-grips.toml" "$his" || { echo "no table was saved there yet (~/$POSE/my-grips.toml)"; exit 1; }
+  scp -q "$from:$POSE/base-grips.toml" "$base" || exit 1
+  if diff -u --label "the repo's grips.toml" --label "his" "$mine" "$his"; then
+    echo "his table is the repo's"
+  elif cmp -s "$mine" "$base"; then
+    echo "to take it:  cp $his $mine"
+  else
+    echo "the repo's table has changed since he began (the difference above has both); to take his rows into it:"
+    echo "  git merge-file $mine $base $his"
+  fi
+  echo "(the game plays it after:  cargo run -q -p gm-tools -- content build)"
+}
+
 # The stack under a supervisor (the unit scripts/dev/cloud.sh writes): started with the
 # arguments of `start` unless it runs, its page served, and then watched. When Postgres, the
 # hub, a zone or the page's server is gone, the rest is stopped and this exits 1, for the
@@ -776,5 +842,7 @@ case "${1:-}" in
   client) shift; client "$@" ;;
   web) web ;;
   push) shift; push "$@" ;;
-  *) sed -n '2,27p' "$0"; exit 2 ;;
+  pose) shift; pose "$@" ;;
+  pose-back) shift; pose_back "$@" ;;
+  *) sed -n '2,30p' "$0"; exit 2 ;;
 esac
