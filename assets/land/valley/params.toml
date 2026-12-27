@@ -165,6 +165,15 @@ connectivity = "8 neighbours; spill level = the highest ground on the lowest pat
 [water_bodies]                                # still water of the valley besides the stream (W10 2.3)
 fishpond = { rect_m = [3066, 3345, 3114, 3365], level_m = 273.0, shelf_m = 2.0, depth_m = 1.2, note = "the monastery's fishpond, 48 by 20 m, in its level ground (273.5): a wading shelf of 2 m, then 1 in 2 to 1.2 m: deep in its middle" }
 
+# ------------------------------------------------------------------------------------------------ the mountains round the valley (G13)
+[mountains]                                   # G13 (2026-12-27): the walls beyond the mountain line on the north and the east (outside every zone) were one smooth curtain under one ramp of a crest; they get a skyline of peaks and saddles. Last of the valley's rules; nothing a body may come to moves (docs/WORLD.md 16)
+line = "edge.mountains"                       # the frame: along the line from the corner with Lake Country, and the distance beyond it
+ends_m = [[4200, 1275], [1470, 4140]]         # the valley's part of the line: border.mv_lc's east end (the corner with Lake Country) and border.qh_mv's north end (the corner with Quarry Hills); beyond them no node moves (the neighbours' mountains)
+end_fade_m = 300                              # the shape grows from nothing over this length inside either end
+reach_m = 1100                                # how far beyond the line (the sheet ends 660 to 720 m beyond it)
+keep = { rise_per_run = 1.43, margin_m = 12, fade_m = 60, note = "what a body may come to is not moved: every node of a zone, every node another rule wrote (the Spring's shelf, the hollow fill), and every node a flood from them reaches over cells whose gentler triangle rises at most 1.43 (55 deg; the mover stands on 45.6 deg at most); the shape is nothing within 12 m of them and grows to its full over the next 60 m" }
+skyline = { amplitude_m = 90, period_m = 360, octaves = 2, seed = 0x47313353, ridge = 0.5, round = 0.15, from_m = 550, full_m = 950, note = "n = gm_land::noise::ValueNoise::new(seed).fractal(x_u, y_u, period_u, octaves) / 65536 at the node (the land's own frame: a frame along the line drew fans of stripes beyond its bends); t = min((sqrt(n^2 + round^2) - round) / ridge, 1) (a ridge's top rounded, not a knife, which the far ring's coarse cells drew as teeth); the ground moves by amplitude x (1 - 2 t (2 - t)): +90 m on the sharp ridges where n crosses nothing, -90 m on the broad saddles between, times smoothstep((h - from) / (full - from)) of the ground's height h: nothing on the face under 550 m, all of it from 950 m (the crest stands at 890 to 1,310 m)" }
+
 # ------------------------------------------------------------------------------------------------ the valley's edge: the two passes (W10 4)
 # Every solid below: a box at a middle, a length along its yaw, a width across, from a foot to a top in units; the foot
 # 32 u under the lowest ground under it (sampled every 2 m) unless it says otherwise, the top over the ground at its middle.

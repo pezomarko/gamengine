@@ -1933,6 +1933,14 @@ fn nothing_a_body_walks_on_moves_with_the_mountains() {
         "{} kept nodes moved: {say:?}",
         moved.len()
     );
+    let m = &b.vground.as_ref().unwrap().mountains;
+    let flipped: Vec<_> = base
+        .heights
+        .half
+        .symmetric_difference(&b.heights.half)
+        .collect();
+    println!("the mountains' rule: {m:?}; tiles whose step changed: {flipped:?}");
+    assert_eq!(m.grew, 0, "the walkable flood from the zones' ground grew");
     if changed.is_empty() {
         println!("the mountains: the two builds are one: the flood is the base's");
         return;
