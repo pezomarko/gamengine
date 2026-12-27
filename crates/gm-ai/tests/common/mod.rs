@@ -586,7 +586,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 let (input, request) = raider.think(&s, &mates);
                 match request {
                     Some(Request::Order { slots, order }) => {
-                        let r = director.order(&zone, leader, slots, order, &|_| true);
+                        let r = director.order_on(&zone, world, leader, slots, order, &|_| true);
                         if verbose {
                             println!("[{now:6.1}s] order of {leader} {order:?}: {r:?}");
                         }
