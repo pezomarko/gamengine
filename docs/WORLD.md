@@ -4080,6 +4080,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   its help all the same, outside its `max_targets`; and "fought lately" for the help rule is any
   hit between two players' bodies, companions included (`strife_at`), so a body at peace hardens
   no squad in its fight with a person. The rest's `pvp_at` (SKILLS.md 2.3) is not changed.
+  The help rule asks the one who struck, not the one struck (`strife_at` is the striker's alone):
+  one blow of a stranger on a newcomer's friend does not shut the newcomer's help for five
+  minutes. And the look passes over what a bolt passes over (review RV11, finding 7): the eye's
+  ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
+  harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
+  does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
+  the first body's feet as before.
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed

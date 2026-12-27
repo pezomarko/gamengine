@@ -77,10 +77,11 @@ pub struct Player {
     /// a blow or a status's pulse between two bodies that clients drive. `None`: never.
     /// For `PVP_REST_MS` after it no rest of this body deepens.
     pub pvp_at: Option<Tick>,
-    /// Server tick at which a hit last landed between it and another player's body, a
-    /// companion's included (unlike `pvp_at`, which is the rest's and two clients' alone).
-    /// For `PVP_REST_MS` after it no help passes between it and a body at peace (docs/WORLD.md
-    /// 16; review RV11: a body at peace hardened a squad in its fight with a person).
+    /// Server tick at which it last landed a hit on another player's body, a companion's
+    /// included (unlike `pvp_at`, which is the rest's, both ways and two clients' alone). For
+    /// `PVP_REST_MS` after it no help passes between it and a body at peace (docs/WORLD.md
+    /// 16; review RV11: a body at peace hardened a squad in its fight with a person). Only
+    /// the striker's: one blow of a stranger does not shut the help of the one it struck.
     pub strife_at: Option<Tick>,
     /// The body spares its own side (MATRIX.md 26): its blows, bolts, areas and harmful
     /// statuses do nothing to who is no enemy of its. The zone's keeper says it
@@ -2327,7 +2328,15 @@ impl Zone {
         };
         let origin = match (ae.origin, under) {
             (_, Some(at)) => at,
-            (Origin::Aim { range }, None) => self.aim_point(world, p, range),
+            (Origin::Aim { range }, None) => {
+                // (An area that also helps, the Briar Patch, is laid under a mate at peace
+                // as before; one that only harms passes over whom its owner is at peace with.)
+                let helps = ae.effects.iter().any(|s| {
+                    s.target != StatusTarget::Actor
+                        && (s.status.is_boon() || s.status == Status::Cleanse)
+                });
+                self.aim_point(world, p, range, ae.harmful() && !helps)
+            }
             (other, None) => resolve_origin(p, other, None),
         };
         let dir = p.mover.view_dir();
@@ -2412,7 +2421,8 @@ impl Zone {
         let mut reach = range * world.trace(Hull::Point, eye, eye + dir * range).fraction;
         let mut met = None;
         for o in self.players.values() {
-            if o.id == p.id || !o.alive {
+            // (What a bolt of its would pass over, the look passes over too: review RV11.)
+            if o.id == p.id || !o.alive || Self::passed_over(&self.players, Some(p), o) {
                 continue;
             }
             if let Some(t) = ray_capsule(eye, dir, reach, &o.capsule()) {
@@ -2439,7 +2449,8 @@ impl Zone {
         let tr = world.trace(Hull::Point, eye, eye + dir * range);
         let mut reach = range * tr.fraction;
         for o in self.players.values() {
-            if o.id == p.id || !o.alive {
+            // (What a bolt of its would pass over, the look passes over too: review RV11.)
+            if o.id == p.id || !o.alive || Self::passed_over(&self.players, Some(p), o) {
                 continue;
             }
             if let Some(t) = ray_capsule(eye, dir, reach, &o.capsule()) {
@@ -2449,14 +2460,23 @@ impl Zone {
         eye + dir * reach
     }
 
-    pub fn aim_point(&self, world: &dyn CollisionWorld, p: &Player, range: f32) -> Vec3 {
+    /// (`passes`: the bodies its owner is at peace with, and those not yet in, are passed
+    /// over, as a harmful area passes them over: review RV11.)
+    pub fn aim_point(
+        &self,
+        world: &dyn CollisionWorld,
+        p: &Player,
+        range: f32,
+        passes: bool,
+    ) -> Vec3 {
         let eye = p.mover.eye();
         let dir = p.mover.view_dir();
         let tr = world.trace(Hull::Point, eye, eye + dir * range);
         let mut reach = range * tr.fraction;
         let mut body: Option<Vec3> = None;
         for o in self.players.values() {
-            if o.id == p.id || !o.alive {
+            let passed = passes && Self::passed_over(&self.players, Some(p), o);
+            if o.id == p.id || !o.alive || passed {
                 continue;
             }
             if let Some(t) = ray_capsule(eye, dir, reach, &o.capsule()) {
@@ -3029,12 +3049,8 @@ impl Zone {
         let sides = attacker != target
             && self.players.get(&attacker).is_some_and(|p| p.party != 0)
             && self.players.get(&target).is_some_and(|p| p.party != 0);
-        if sides {
-            for id in [attacker, target] {
-                if let Some(p) = self.players.get_mut(&id) {
-                    p.strife_at = Some(now);
-                }
-            }
+        if sides && let Some(p) = self.players.get_mut(&attacker) {
+            p.strife_at = Some(now);
         }
         if people {
             for id in [attacker, target] {
@@ -3963,6 +3979,82 @@ mod peace_tests {
             let has = zone.player(to).unwrap().mover.statuses.has(Status::Fortify);
             assert!(!has, "a body at peace fortifies {to} in that fight");
         }
+    }
+
+    /// Review RV11, finding 10: the help rule asks the one who struck, not the one struck: a
+    /// newcomer heals a friend a bound player struck, and not the bound player.
+    #[test]
+    fn the_help_rule_asks_who_struck_not_who_was_struck() {
+        use crate::sim::test_content::status;
+        use crate::vocab::StackRule;
+        let pack = test_content::pack(RATE);
+        let (mut zone, ids) = zone_of(vec![
+            (phase2_build(&pack), Vec3::new(0.0, 0.0, Z), 0.0),
+            (phase2_build(&pack), Vec3::new(48.0, 0.0, Z), 180.0),
+            (phase2_build(&pack), Vec3::new(48.0, 300.0, Z), 180.0),
+        ]);
+        let (bound, friend, newcomer) = (ids[0], ids[1], ids[2]);
+        zone.set_peaceful(newcomer, true);
+        let swing = [
+            (bound, press(0.0, buttons::PRIMARY)),
+            (friend, press(180.0, 0)),
+        ];
+        play(&mut zone, &swing, &swing, 12);
+        assert!(hurt(&zone, friend) > 0, "struck");
+        let regen = status(
+            Status::Regen,
+            6000,
+            2.0,
+            StackRule::Refresh,
+            1,
+            StatusTarget::Hit,
+            RATE,
+        );
+        zone.apply_status(friend, newcomer, &regen);
+        zone.apply_status(bound, newcomer, &regen);
+        let has = |id: EntityId| zone.player(id).unwrap().mover.statuses.has(Status::Regen);
+        assert_eq!((has(friend), has(bound)), (true, false));
+    }
+
+    /// Review RV11, finding 7: the look passes over what the bolt passes over, so a body at
+    /// peace close in front does not turn a bolt from the foe behind it.
+    #[test]
+    fn a_body_at_peace_close_in_front_does_not_turn_a_bolt_from_the_foe_behind() {
+        let pack = test_content::pack(RATE);
+        // (where the third stands on the line, at peace) -> what the foe 700 units off took.
+        let foe_took = |third: Option<f32>| {
+            let bolt = Build {
+                primary: pack.find("crossbow").unwrap(),
+                secondary: pack.find("kick").unwrap(),
+                ..phase2_build(&pack)
+            };
+            let (x, y) = match third {
+                Some(x) => (x, 0.0),
+                None => (60.0, 600.0),
+            };
+            let (mut zone, ids) = zone_of(vec![
+                (bolt, Vec3::new(0.0, 0.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(x, y, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(700.0, 0.0, Z), 0.0),
+            ]);
+            let (a, third, foe) = (ids[0], ids[1], ids[2]);
+            zone.set_peaceful(third, true);
+            let world = BoxWorld::floor();
+            for k in 0..RATE.ms_to_ticks(2_000) {
+                let button = if k < 4 { buttons::PRIMARY } else { 0 };
+                feed(&mut zone, a, press(0.0, button));
+                feed(&mut zone, third, press(0.0, 0));
+                feed(&mut zone, foe, press(0.0, 0));
+                zone.step(&world);
+            }
+            hurt(&zone, foe)
+        };
+        assert!(foe_took(None) > 0, "nobody on the line: the bolt lands");
+        assert!(foe_took(Some(350.0)) > 0, "one at peace half way: it lands");
+        assert!(
+            foe_took(Some(60.0)) > 0,
+            "one at peace close in front: it lands"
+        );
     }
 
     /// A cleanse is no harm (review RV8, finding 4): it washes a creature's venom off a
