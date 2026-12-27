@@ -205,6 +205,14 @@ units before its foot, the move pressed with forward held, two seconds), rise ov
   lands on rising ground, and a body under Haste beyond 360. The Leap measured: the same at
   20 and 30 degrees, 3% higher at 45 (565 against 548: on the ground no slope slows a body,
   in the air gravity did), a quarter lower up faces (97 against 132 at 60 degrees).
+  2026-12-27 (main's 7a47b676, agility counting twice for the run): the fastest body now runs
+  at 379.5 u/s, 474 hasted, so "no body runs that fast" is false of 360. The rule holds a body
+  faster than 360 u/s and than its own run by a tenth (`TURN_OVERSHOOT`: a walker's turn takes
+  it 5 % past its run): a runner of any speed runs and jumps up a slope as every body does (up
+  37 degrees with a jump the two rose 306.2 and 306.8 units; held by 360 alone, 359.1 and 426.5,
+  where no slope slows a body). Rejected: the rule dropped for bodies on foot (a held move's
+  remainder is what it is for) and 360 raised to 521 (a number that moves with every change of
+  the run's formula).
   2026-12-27 (review RV14, finding 6): a blow's knock over 360 u/s follows the ground on a
   land too. A standing body knocked up a slope, nothing pressed: 500 u/s at 30 degrees goes
   50 units and never leaves the ground (the map's path: 141 units, 19 frames in the air), 640

@@ -325,17 +325,18 @@ type Recorded = (&'static str, [f32; 3], f32, u8, bool, [f32; 3], f32, u32);
 
 /// On level land the cure has nothing to do: a dash, a dash with a jump at its end, a
 /// charge, a dash off a box and one up a kerb end where they ended before it, to the bit
-/// (recorded on 2026-12-27 before the change).
+/// (recorded on 2026-12-27 before the change; again on main c64aaba4, whose bodies run
+/// faster, with main's mover and with the cure alike).
 #[test]
 fn on_level_land_a_held_move_is_what_it_was() {
     let level = land(|_| 0.0, vec![block(0, 0, 128, 48), block(600, 0, 64, 16)]);
     #[rustfmt::skip]
     let cases: [Level; 5] = [
-        ("dash", [-600.0, 300.0, 60.0], 20.0, DASH, false, [-63.5635, 495.2462, 24.03125], 0.0),
-        ("dash, a jump at its end", [-600.0, 300.0, 60.0], 20.0, DASH, true, [237.06444, 604.66675, 24.03125], 43.476563),
-        ("charge", [-600.0, 300.0, 60.0], 20.0, CHARGE, false, [-11.210218, 514.3012, 24.03125], 0.0),
-        ("off a box 48 high", [64.0, 0.0, 100.0], 0.0, DASH, false, [803.6134, 0.0, 24.03125], 0.0),
-        ("up a kerb 16 high", [450.0, 0.0, 60.0], 0.0, DASH, false, [1020.8634, 0.0, 24.03125], 16.0),
+        ("dash", [-600.0, 300.0, 60.0], 20.0, DASH, false, [-65.85397, 494.41306, 24.03125], 0.0),
+        ("dash, a jump at its end", [-600.0, 300.0, 60.0], 20.0, DASH, true, [236.0071, 604.2822, 24.03125], 43.476563),
+        ("charge", [-600.0, 300.0, 60.0], 20.0, CHARGE, false, [-13.089773, 513.6176, 24.03125], 0.0),
+        ("off a box 48 high", [64.0, 0.0, 100.0], 0.0, DASH, false, [801.7384, 0.0, 24.03125], 0.0),
+        ("up a kerb 16 high", [450.0, 0.0, 60.0], 0.0, DASH, false, [1018.4259, 0.0, 24.03125], 16.0),
     ];
     for (what, from, yaw, slot, jump, end, top) in cases {
         let went = run(&level, from, slot, &frames(yaw, slot, 1.0, 1.5, jump));
@@ -346,24 +347,25 @@ fn on_level_land_a_held_move_is_what_it_was() {
 /// On a map the held moves are what they were, to the bit: the arena's flat floor, off its
 /// platform, up its centre ramp (20.6 degrees: the dash still rises 112.8 units, three frames
 /// of it in the air, the charge 91.3 and seventeen) and at an angle onto it, and the
-/// Dungeon's stairs (recorded on 2026-12-27 before the change).
+/// Dungeon's stairs (recorded on 2026-12-27 before the change; again on main c64aaba4, whose
+/// bodies run faster, with main's mover and with the cure alike).
 #[test]
 fn on_a_map_a_held_move_is_what_it_was_to_the_bit() {
     let (arena, dungeon) = (map("arena"), map("dungeon"));
     #[rustfmt::skip]
     let cases: [(&Bsp, Recorded); 12] = [
-        (&arena, ("arena, flat, dash", [-600.0, 450.0, 60.0], 200.0, DASH, false, [-1007.96875, 245.87743, 24.03125], 0.0, 0)),
-        (&arena, ("arena, flat, a jump at its end", [-600.0, 450.0, 60.0], 200.0, DASH, true, [-1043.1376, 119.43019, 24.03125], 43.476563, 0)),
+        (&arena, ("arena, flat, dash", [-600.0, 450.0, 60.0], 200.0, DASH, false, [-1007.96875, 247.1598, 24.03125], 0.0, 0)),
+        (&arena, ("arena, flat, a jump at its end", [-600.0, 450.0, 60.0], 200.0, DASH, true, [-1042.9032, 119.91115, 24.03125], 43.476563, 0)),
         (&arena, ("arena, off the platform", [100.0, 120.0, 100.0], 90.0, DASH, false, [100.0, 751.96875, 24.03125], 0.0, 4)),
         (&arena, ("arena, up the centre ramp, dash", [-440.0, 0.0, 60.0], 0.0, DASH, false, [-48.03125, 0.0, 72.03125], 112.79877, 3)),
         (&arena, ("arena, up the centre ramp, charge", [-440.0, 0.0, 60.0], 0.0, CHARGE, false, [-48.03125, 0.0, 72.03125], 91.30596, 17)),
-        (&arena, ("arena, the ramp at 30 degrees", [-440.0, -60.0, 60.0], 30.0, DASH, false, [500.6658, 516.936, 24.03125], 93.756, 2)),
-        (&dungeon, ("dungeon, up the way out, dash", [-1960.0, 0.0, 60.0], 180.0, DASH, false, [-2275.9688, -2.7622853e-5, 120.03125], 96.0, 0)),
-        (&dungeon, ("dungeon, up the way out, a jump at its end", [-1960.0, 0.0, 60.0], 180.0, DASH, true, [-2275.9688, -2.7442253e-5, 120.03125], 96.0, 0)),
+        (&arena, ("arena, the ramp at 30 degrees", [-440.0, -60.0, 60.0], 30.0, DASH, false, [500.20578, 516.67035, 24.03125], 93.756, 2)),
+        (&dungeon, ("dungeon, up the way out, dash", [-1960.0, 0.0, 60.0], 180.0, DASH, false, [-2275.9688, -2.762285e-5, 120.03125], 96.0, 0)),
+        (&dungeon, ("dungeon, up the way out, a jump at its end", [-1960.0, 0.0, 60.0], 180.0, DASH, true, [-2275.9688, -2.7442506e-5, 120.03125], 96.0, 0)),
         (&dungeon, ("dungeon, up the way out, charge", [-1960.0, 0.0, 60.0], 180.0, CHARGE, false, [-2275.9688, -2.762287e-5, 120.03125], 96.0, 0)),
-        (&dungeon, ("dungeon, down the way out", [-2272.0, 0.0, 150.0], 0.0, DASH, false, [-1448.0115, 0.0, 24.03125], 0.0, 5)),
-        (&dungeon, ("dungeon, up the gate's stair", [-1250.0, 0.0, 0.0], 180.0, DASH, false, [-1820.8635, -4.990642e-5, 24.03125], 64.0, 0)),
-        (&dungeon, ("dungeon, up the broad stair", [832.0, -420.0, -320.0], 90.0, DASH, false, [832.0, 150.86351, -231.96875], 128.0, 0)),
+        (&dungeon, ("dungeon, down the way out", [-2272.0, 0.0, 150.0], 0.0, DASH, false, [-1449.6052, 0.0, 24.03125], 0.0, 5)),
+        (&dungeon, ("dungeon, up the gate's stair", [-1250.0, 0.0, 0.0], 180.0, DASH, false, [-1818.426, -4.9693313e-5, 24.03125], 64.0, 0)),
+        (&dungeon, ("dungeon, up the broad stair", [832.0, -420.0, -320.0], 90.0, DASH, false, [832.0, 148.42601, -231.96875], 128.0, 0)),
     ];
     for (bsp, (what, from, yaw, slot, jump, end, top, air)) in cases {
         let went = run(bsp, from, slot, &frames(yaw, slot, 1.0, 1.5, jump));
@@ -558,7 +560,8 @@ fn jumps_and_falls() -> [(f32, Vec3); 4] {
 }
 
 /// A jump up a walkable slope, a jump onto a ledge and a fall along a face end where they
-/// ended before the cure, to the bit (recorded on 2026-12-27 with 4c665e91's mover); a body
+/// ended before the cure, to the bit (recorded on 2026-12-27 with 4c665e91's mover, again on
+/// main c64aaba4 with its mover); a body
 /// thrown into a face rises over nothing (it rose 1.09 before).
 #[test]
 fn a_jump_a_ledge_a_fall_and_a_push_on_a_land() {
@@ -582,12 +585,12 @@ fn a_jump_a_ledge_a_fall_and_a_push_on_a_land() {
     let was = |(top, end): (f32, Vec3)| (top, end.to_array());
     assert_eq!(
         was(slope),
-        (299.71973, [597.8873, 0.0, 486.60263]),
+        (297.70862, [595.2197, 0.0, 484.59152]),
         "the slope's jump"
     );
     assert_eq!(
         was(ledge),
-        (43.476563, [393.5355, 0.0, 24.03125]),
+        (43.476563, [391.23376, 0.0, 24.03125]),
         "the ledge's jump"
     );
     assert_eq!(
@@ -596,4 +599,47 @@ fn a_jump_a_ledge_a_fall_and_a_push_on_a_land() {
         "the fall"
     );
     assert!(push.0 <= 0.0, "thrown into the face it rose {}", push.0);
+}
+
+/// The fastest bodies' run up a walkable slope with a jump (docs/SKILLS.md 3.1, 2026-12-27):
+/// agility 25 on the lightest body runs at 379.5 u/s since main's 7a47b676, hasted 474. `(top,
+/// end)` for each, forward held up a 37 degree slope from on it, a jump after 40 frames.
+fn fastest_runs() -> [(f32, Vec3); 2] {
+    let (content, b) = build();
+    let face = slope(37.0);
+    [379.5f32, 474.0].map(|run| {
+        let mut sheet = Sheet::new(b.clone(), &content, 0);
+        sheet.derived.max_speed = run;
+        let at = start(&face, [200.0, 0.0, 4000.0]);
+        let mut m = Mover::spawn(at, 0.0, &sheet);
+        let (mut top, mut sink) = (f32::MIN, Vec::new());
+        for tick in 1..=90u32 {
+            let f = input(0.0, 1.0, 0, tick == 40);
+            step_mover(
+                &face,
+                &sheet,
+                &mut m,
+                &f,
+                tick,
+                RATE.dt(),
+                Company::NONE,
+                &mut sink,
+            );
+            top = top.max(m.mv.origin.z - at.z);
+        }
+        (top, m.mv.origin)
+    })
+}
+
+/// They run and jump as every body does (the frame's own movement, its slope's lift kept): with
+/// the rule's 360 u/s alone they were held to the ground as a held move's remainder is, and
+/// rose 359.1 and 426.5 (where no slope slows a body) against a run's 306.2 and 306.8.
+#[test]
+fn the_fastest_run_and_its_jump_up_a_slope_are_a_run_s() {
+    let [plain, hasted] = fastest_runs();
+    println!("379.5 u/s: rose {:?}, ended {:?}", plain.0, plain.1);
+    println!("474 u/s: rose {:?}, ended {:?}", hasted.0, hasted.1);
+    let was = |(top, end): (f32, Vec3)| (top, end.to_array());
+    assert_eq!(was(plain), (306.18964, [606.4587, 0.0, 493.1037]));
+    assert_eq!(was(hasted), (306.7632, [607.2194, 0.0, 493.67728]));
 }
