@@ -1709,8 +1709,9 @@ target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
 
 **In a browser (2026-12-26, WORLD.md 8, "The land in a browser").** `scripts/build-web.sh`
 serves the lands a page is meant to name: `country` by default, or what `LANDS="a b"` names
-(empty: none), each built into `target/land` first when it is not there; no other land
-under `target/land` reaches the site (2026-12-27, review RV7). A page
+(empty: none), each built into `target/land` first when it is not there or is not its
+pin's (its manifest's hash against the first line of the land's `pin.txt`: review RV9); no
+other land under `target/land` reaches the site (2026-12-27, review RV7). A page
 walks one offline: `?land=country&start=77760,68448,6472,90` (the Gateway), with
 `land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn and
 `report=1` for the land's line (`land_held=... land_net_bytes=...`).
