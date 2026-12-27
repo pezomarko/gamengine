@@ -4073,6 +4073,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   when it leaves the zone, as its swings did (review RV11, finding 2): a bolt or an area whose
   owner is gone was asked of nobody's peace, and it kept hurting after its owner left; kept with
   the owner's flag remembered at the throw was rejected, as that leaves a leaver's damage going.
+  What only helps is no harm (review RV11, second rank): a packet of amount 0 (Mend's bolt, which
+  carries a Regen) is asked only the switch of "No friendly fire", not peace, and a bolt that only
+  helps is not passed over, so Mend heals a mate at peace (each status it carries is asked again
+  where it lands); a harmful area that also helps (the Briar Patch) gives a body it passes over
+  its help all the same, outside its `max_targets`; and "fought lately" for the help rule is any
+  hit between two players' bodies, companions included (`strife_at`), so a body at peace hardens
+  no squad in its fight with a person. The rest's `pvp_at` (SKILLS.md 2.3) is not changed.
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
