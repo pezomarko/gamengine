@@ -146,18 +146,7 @@ pub(super) fn template_prop(
     template: Option<&str>,
 ) -> Option<usize> {
     let model = template_model(content, template)?;
-    let active = active?;
-    let (gpu, characters) = (&active.gpu, &mut active.renderer.characters);
-    let slot = content.prop(&model, |m| Some(characters.add_model(gpu, m)))?;
-    active
-        .avatars
-        .prop_keys
-        .entry(slot)
-        .or_insert(model.clone());
-    if content.is_shield(&model) {
-        active.avatars.flat.insert(slot);
-    }
-    Some(slot)
+    prop_of(content, active, &model)
 }
 
 /// The overlays of the armour a character wears, on the selector (LOOK.md 6.6,
@@ -203,7 +192,16 @@ pub(super) fn prop_slot(
     props: &[String],
     index: u16,
 ) -> Option<usize> {
-    let key = props.get(index as usize)?;
+    prop_of(content, active, props.get(index as usize)?)
+}
+
+/// A prop by its key, as a slot of the character renderer; the avatars are told which it is
+/// (its hold and its grip's row are looked up by the key).
+pub(super) fn prop_of(
+    content: &mut Content,
+    active: Option<&mut Active>,
+    key: &str,
+) -> Option<usize> {
     let active = active?;
     let (gpu, characters) = (&active.gpu, &mut active.renderer.characters);
     let slot = content.prop(key, |model| Some(characters.add_model(gpu, model)))?;
@@ -211,26 +209,11 @@ pub(super) fn prop_slot(
         .avatars
         .prop_keys
         .entry(slot)
-        .or_insert_with(|| key.clone());
+        .or_insert_with(|| key.to_string());
     if content.is_shield(key) {
         active.avatars.flat.insert(slot);
     }
     Some(slot)
-}
-
-/// Where the view model of a prop sits (LOOK.md 6.4): the `fit_view` of the template
-/// whose model it is, as a matrix in model space; identity for a prop no template fits.
-pub(super) fn view_fit_of(content: &Content, key: &str) -> Mat4 {
-    content
-        .manifest
-        .as_ref()
-        .and_then(|m| {
-            m.templates
-                .iter()
-                .find(|t| t.model.as_deref() == Some(key))
-                .and_then(|t| t.fit_view.as_ref())
-        })
-        .map_or(Mat4::IDENTITY, gm_model::pose::view_fit)
 }
 
 /// The prop of the weapon in the own hand in the gun mode (MODES.md 3.7): the ability

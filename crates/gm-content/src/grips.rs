@@ -114,6 +114,10 @@ pub struct HoldRow {
     /// Where the weapon is held to guard and to parry: a stance in the same terms.
     #[serde(default)]
     pub guard: Option<StanceRow>,
+    /// How it is held up into the first person's view: a stance in the same terms, without
+    /// states (`gm_model::grip::in_view`; `Stance::VIEW` without).
+    #[serde(default)]
+    pub view: Option<StanceRow>,
     /// What a shot does to the stance (what is aimed).
     #[serde(default)]
     pub kick: Option<KickRow>,
@@ -300,13 +304,16 @@ fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, Cont
 fn way_problems(hold: &str, row: &HoldRow) -> Vec<String> {
     let mut problems = Vec::new();
     if let Some(second) = &row.second {
-        let palm = matches!(second.palm.as_deref(), None | Some("under" | "over"));
+        let palm = matches!(
+            second.palm.as_deref(),
+            None | Some("under" | "over" | "beneath")
+        );
         let sane =
             (0.0..=3.0).contains(&second.apart) && second.slide > 0.05 && second.slide <= 1.0;
         if !palm || !sane {
             problems.push(format!(
                 "{FILE}: hold {hold}: `second` has `apart` within 3 breadths of the \
-                 shoulders, `palm` \"under\" or \"over\", `slide` within 0.05 to 1"
+                 shoulders, `palm` \"under\", \"over\" or \"beneath\", `slide` within 0.05 to 1"
             ));
         }
     }
@@ -435,7 +442,7 @@ impl Grips {
             }
             states(&row.two, &format!("hold {hold}"), &mut problems);
             problems.extend(way_problems(hold, row));
-            for s in [&row.stance, &row.guard].into_iter().flatten() {
+            for s in [&row.stance, &row.guard, &row.view].into_iter().flatten() {
                 let unit =
                     |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
                 let near = Vec3::from(s.at).length() <= 1.2 && s.turn.abs() <= 60.0;
@@ -529,6 +536,7 @@ impl Grips {
                     palm: match way.palm.as_deref() {
                         Some("under") => Palm::Under,
                         Some("over") => Palm::Over,
+                        Some("beneath") => Palm::Beneath,
                         _ => Palm::Nearest,
                     },
                     slide: way.slide,
@@ -550,6 +558,7 @@ impl Grips {
                 turn: s.turn,
             })
         };
+        let view = stance(&hold.view, 0);
         let (stance, guard) = (stance(&hold.stance, CARRIED), stance(&hold.guard, GUARDED));
         Some(Grip {
             left: hold.hand.as_deref() == Some("left"),
@@ -565,6 +574,7 @@ impl Grips {
             second,
             stance,
             guard,
+            view,
             kick: hold.kick.map_or(Kick::default(), |k| Kick {
                 back: k.back,
                 up: k.up,

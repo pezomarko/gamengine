@@ -20,10 +20,7 @@
 # (models/props/<model>.glb). How its file is brought into the props' convention, how it
 # lies in the hand and how it is carried are the prop's and its hold's rows of grips.toml
 # (LOOK.md 6.3; until 2026-12-27 a `fit` on these rows). `gm-tools content look KEY --out
-# x.png` shows it; `fit_view` is where the first-person view model sits (LOOK.md 6.4): a
-# fit (metres, degrees about glTF's X, Y, Z in that order, a scale) applied to the built
-# prop in the view only: a short thing brought nearer the eye. An icon is baked from the
-# model unless icons/<icon>.png is given.
+# x.png` shows it. An icon is baked from the model unless icons/<icon>.png is given.
 
 [[template]]
 id = "sword"
@@ -163,7 +160,6 @@ kind = "weapon"
 strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "crossbow"
-fit_view = { move = [-0.08, -0.05, 0.0], turn = [0, 0, 90] }   # its sights up in the view (the convention has them to the edge's side), a little lower and further out
 
 [[template]]
 id = "musket"
@@ -171,7 +167,6 @@ kind = "weapon"
 strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "musket"
-fit_view = { turn = [0, 0, 90] }   # its sights up in the view
 
 # The pistol of a gun build (MODES.md 3.7), ours (scripts/art/made-prop.py): a hold of
 # its own, one hand's (grips.toml).
@@ -182,7 +177,6 @@ strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "pistol"
 secondary = "pistol"
-fit_view = { move = [0.0, -0.02, -0.3], turn = [0, 0, 90] }   # its sights up, and nearer the eye: a short thing
 
 # The body's places (EQUIPMENT.md 10.8, 2026-10-14: the chest, the head and the legs, the
 # six places of the director's simplification): `place` names where an armour goes (the
