@@ -380,6 +380,9 @@ meadow = { seed = 0x564d4544, cell_m = 141, chance = "d2 < 0.5", group = "1 + fl
 slopes = { seed = 0x56534c4f, cell_m = 80, chance = "d2 < 0.45", group = "1 + floor(5 d3) trees", centre = "(80 i + 12 + 56 d0, 80 j + 12 + 56 d1)", tree_t = "as W5's pines on the open hills", inside = "the valley's land above 330 m natural, not in a wood", model = "bo_pine", why = "W4 3.1: pines on the slopes under the mountains" }
 single = [
   { what = "the Green's oak", at_local = [-28, 232], scale = 1.3, yaw = 40, model = "bo_tree" },
+  # 2026-12-27 (G12, the Green looked at from its four sides: open meadow with its one oak): two more, in its south-west and north-east quarters, clear of the ways from the well.
+  { what = "the Green's oak (south-west)", at_local = [-30, 168], scale = 1.3, yaw = 160, model = "bo_tree" },
+  { what = "the Green's oak (north-east)", at_local = [32, 236], scale = 1.3, yaw = 290, model = "bo_tree" },
   # 2026-12-26 (G6, the look of G5 item 4): the monastery's slope was open meadow from the mill to the gate. An avenue up the
   # abbey path's last climb (every 32 m from s 700, 11 m either side of its line) and two groves on the slope below the
   # precinct's south wall, either side of the forecourt and clear of the Green's sight of the gate and the church (a 22 by 20 m lattice). The rule plants each as the Green's oak.
