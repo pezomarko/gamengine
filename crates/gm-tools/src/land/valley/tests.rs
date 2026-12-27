@@ -45,6 +45,10 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // W10 2.15: the 1,193 heights of the valley's check-heights.csv (on the whole-unit
     // samples) within a quarter unit, but within a cell of a face, a weir or a formation's
     // edge (W5's tolerance): all but the four of Lake Country (EXCEPTIONS) are met.
+    // Two rows are the land's since the mountains' relief (G13, 2026-12-27), on the east
+    // wall's face 16 and 20 m beyond the hollow fill under it, where the face rises 4 to 5 m a
+    // metre and no body stands: (133632, 78464) 38978 to 38976 and (133760, 78464) 41606 to
+    // 41590 quarter units (the relief growing in from nothing at the face's foot).
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -911,10 +915,10 @@ fn the_dressing_stands_where_its_table_says() {
     let v = b.valley.as_ref().unwrap();
     let rows = super::dressing::rows(v).unwrap();
     // W14's 83, the 231 tufts and stones at the yards' wall feet (G10, 2026-12-27) and the
-    // 56 things of the camps, the Spring and the passes' walls (G11, the same day); the 125
-    // of the Yard, the Gateway, the rings and the arch and the 97 of the Green (G12, the same
-    // day).
-    assert_eq!(rows.len(), 592);
+    // 56 things of the camps, the Spring and the passes' walls (G11, the same day); the 235
+    // of the heart: the Yard, the Gateway, the rings, the arch, the Green and the arrival
+    // framed (G12, the same day).
+    assert_eq!(rows.len(), 605);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {
@@ -1971,4 +1975,125 @@ fn a_moved_node_a_body_walks_on_is_found() {
     q[floor] += 1;
     q[face] += 50 * 128;
     assert_eq!(moved_nodes(keep, &base.heights.q, &q), vec![floor]);
+}
+
+/// The key of the kind of the first build's cell whose middle is `(x, y)` metres.
+fn kind_at(b: &Built, x: f64, y: f64) -> &str {
+    let (tx, ty) = ((x / 256.0).floor() as i32, (y / 256.0).floor() as i32);
+    let i = ((x - f64::from(tx) * 256.0) / 4.0).floor() as usize;
+    let j = ((y - f64::from(ty) * 256.0) / 4.0).floor() as usize;
+    b.source
+        .tiles
+        .iter()
+        .find(|(t, _)| t.at() == [tx, ty])
+        .and_then(|(_, d)| d.kinds.get(j * 64 + i))
+        .and_then(|&k| b.source.palette.get(usize::from(k)))
+        .map_or("?", |p| p.key.as_str())
+}
+
+#[test]
+fn the_yard_s_ground_is_worn_where_people_tread() {
+    // G14 (docs/WORLD.md 16, the valley's `[yard]`): the heart's packed earth is hard-trodden
+    // on the street from the Gateway to the arch (a line that wanders across one or two
+    // cells), thin turf in the Yard's corners away from the gaps and the crouch course, the
+    // yard's own between; neither kind is a road's, and neither lies outside the heart.
+    let b = first();
+    let v = super::Valley::load(&valley_dir()).unwrap();
+    let (trodden, turf) = (
+        v.str(&["yard", "trodden"]).unwrap(),
+        v.str(&["yard", "turf"]).unwrap(),
+    );
+    for k in [trodden, turf] {
+        assert!(
+            !gm_nav::tiles::ROAD_KINDS.contains(&k),
+            "{k} is a road's kind"
+        );
+    }
+    let letter = |k: &str| match k {
+        _ if k == trodden => 'T',
+        _ if k == turf => 't',
+        "bo_yard" => '.',
+        "bo_flats" => 'S',
+        "bo_road" | "bo_verge" => 'R',
+        "bo_grass" => 'g',
+        _ => '?',
+    };
+    let mut count = std::collections::BTreeMap::new();
+    for y in (2118..=2290).rev().step_by(4) {
+        let row: String = (2364..2500)
+            .step_by(4)
+            .map(|x| letter(kind_at(b, f64::from(x), f64::from(y))))
+            .collect();
+        println!("{y} {row}");
+    }
+    // The valley's cells of each kind (a cell is the valley's when its south-west node is).
+    let s = &b.ground.sheet;
+    let mv = b.inputs.zone_index("mv").unwrap() as i8;
+    for j in 0..s.h - 1 {
+        for i in 0..s.w - 1 {
+            if b.ground.zone[s.idx(i, j)] == mv {
+                let k = kind_at(b, s.x(i) + 2.0, s.y(j) + 2.0);
+                *count.entry(k).or_insert(0usize) += 1;
+            }
+        }
+    }
+    println!(
+        "the valley's packed earth: {} cells trodden, {} turf, {} yard",
+        count.get(trodden).unwrap_or(&0),
+        count.get(turf).unwrap_or(&0),
+        count.get("bo_yard").unwrap_or(&0)
+    );
+    // Only the heart's cells (its level areas and their banks) wear them.
+    for (t, d) in &b.source.tiles {
+        let [cx, cy] = t.corner();
+        for (n, &k) in d.kinds.iter().enumerate() {
+            let key = b.source.palette[usize::from(k)].key.as_str();
+            if key == trodden || key == turf {
+                let (x, y) = (
+                    cx as f64 / 32.0 + (n % 64) as f64 * 4.0 + 2.0,
+                    cy as f64 / 32.0 + (n / 64) as f64 * 4.0 + 2.0,
+                );
+                assert!(
+                    (2350.0..2510.0).contains(&x) && (2110.0..2300.0).contains(&y),
+                    "{key} at ({x}, {y}), outside the heart"
+                );
+            }
+        }
+    }
+    // The street from the Gateway to the north wall: on every row of cells, its column or
+    // one beside it is trodden.
+    for y in (2134..2218).step_by(4) {
+        let on = [2426.0, 2430.0, 2434.0]
+            .iter()
+            .any(|&x| kind_at(b, x, f64::from(y)) == trodden);
+        assert!(on, "the street's row {y} is not trodden");
+    }
+    // The first cells inside the Yard's walls (their middles 3 m in): most are turf, the
+    // rest broken by a thing standing there or a gap; none is turf in the Gateway or the
+    // north gap, nor on the street.
+    let (mut ring, mut green) = (0, 0);
+    for k in 0..28 {
+        let x = 2378.0 + 4.0 * f64::from(k);
+        for (x, y) in [(x, 2134.0), (x, 2214.0)] {
+            ring += 1;
+            green += usize::from(kind_at(b, x, y) == turf);
+        }
+    }
+    for k in 0..20 {
+        let y = 2138.0 + 4.0 * f64::from(k);
+        for (x, y) in [(2378.0, y), (2482.0, y)] {
+            ring += 1;
+            green += usize::from(kind_at(b, x, y) == turf);
+        }
+    }
+    println!("the walls' first cells: {green} of {ring} turf");
+    assert!(
+        2 * green > ring,
+        "{green} of {ring} of the walls' first cells are turf"
+    );
+    for x in (2422..=2438).step_by(4) {
+        for y in [2134.0, 2138.0, 2214.0] {
+            assert_ne!(kind_at(b, f64::from(x), y), turf, "({x}, {y}) in a gap");
+        }
+    }
 }
