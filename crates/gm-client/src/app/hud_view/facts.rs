@@ -891,7 +891,8 @@ pub(crate) fn goal_of(
         });
     }
     let way = format!("to:{}", stage.zone);
-    let own = marks.goals.iter().find(|g| g.key == stage.key);
+    let home = goal_counts(&stage.zone, &o.zone_name, !c.fixtures().is_empty());
+    let own = marks.goals.iter().find(|g| g.key == stage.key && home);
     let (goal, place) = match own {
         Some(goal) => (goal, stage.key.as_str()),
         None if stage.zone != o.zone_name => (
@@ -913,6 +914,13 @@ pub(crate) fn goal_of(
         dist: far(&goal.origin),
         here: marks.is_here(&goal.key, goal.origin, me),
     })
+}
+
+/// Whether a goal of a stage's key in this map marks the stage (START.md 5, "A stage's goal
+/// in its own zone"): in the stage's zone, and in another only where no raid's doors stand,
+/// so that the Dungeon's altar room does not catch the pointer of a Rite of the valley's.
+pub(super) fn goal_counts(stage_zone: &str, here: &str, raid: bool) -> bool {
+    stage_zone == here || !raid
 }
 
 /// The stage the tracker is on and its place (`None` where this map has no mark for it): my

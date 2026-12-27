@@ -450,6 +450,16 @@ hub's tests. Rejected: "In order" within each part (the Spring's room would be s
 unbound newcomer who had not cleared Orchard Wood, against W6 4); a table of its own for a part
 (two lists for every reader where one field does).
 
+**A stage's goal in its own zone (2026-12-27, K12; W6 1.3 and 7, its E9).** The tracker takes
+the `gm_goal` of a stage's key in the stage's zone, and in another zone's map only where no raid's
+doors stand (a map with fixtures: the Dungeon); else it points `to:<zone>`. So once the Rite is
+the valley's (`zone = "town"` at the switch-over), the Dungeon's altar room does not catch its
+pointer and the way out does, and the Dungeon's map stays byte for byte. Rejected: W6's rule as
+written, "only in the stage's zone": while the Rite is still the Dungeon's, it would point
+today's Town (and the land's church) at the Dungeon's door instead of the altar beside the body,
+after the raid that held the Warden has closed and a new raid's altar room is shut again;
+renaming the Dungeon's goal `rite` (a rebuilt map for a client's rule).
+
 **The way goes on by one step at a time (2026-12-25, RITE-2; B-38).** The tracker's paper said
 "The Arena is open. The smith and the Tavern have more now." and pointed nowhere. Now it goes on
 as it did for the stages, one thing with its mark in the world and its metres: the smith's forge,
