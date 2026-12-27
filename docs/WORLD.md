@@ -3188,8 +3188,9 @@ the generator makes none for the City since), so that no point of a street or la
 than 420 m from one, measured on the plan's sampled lines; every spawn faces the Bell Tower.
 **Signposts**: a second post on the square, inside and outside each gate, East, South and West
 Street at the ring, and the forks of East Street with lane.13 and of West Street with lane.11
-(14 posts of 46 arms, and the Gardens a fifth arm on North Street's at the ring; a post holds five). `market_quarter`'s box now holds the Great Market and
-the Storehouse; the City's green is **The Common** (DECISIONS 2026-12-24, 18). Measured: `land
+(14 posts of 46 arms, and the Gardens a fifth arm on North Street's at the ring; a post holds
+five). `market_quarter`'s box now holds the Great Market and the Storehouse; the City's green is
+**The Common** (DECISIONS 2026-12-24, 18). Measured: `land
 check` green on the pair (186 of 186 places) and the country (461 of 461); the four pins and
 the counts of every build taken again (the pair 2,701 solids, 115 spawns, 51 signs, 5 goals,
 20 areas, 115 props; the country 59 areas of 64, 125 signs, 34 goals, 262 spawns, 258 props).
@@ -3473,6 +3474,16 @@ two since the dressing's seats took the benches' places, 2026-12-26) moves out a
 to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
+**Goals within reach of what they point at** (2026-12-27, package G8; the orchestrator's finding:
+a newcomer who walked to the rack's marker was lent nothing). A goal of the start stands within
+reach of its thing, on the side a walker comes from, as the Town's did: `rack` 64 units south of
+the `gm_rack` (was 144; a rack lends within 120), `arrival` 64 south of the nearest dummy (was
+128), `to:dungeon` 64 south of the `gm_travel` (was 176; its prompt reaches 96), `market` 96 west
+of the grid's first tile, before its counter (was 226 from every tile; a stall sells within 120),
+`smith` inside the smithy's open front, 100 from the `gm_forge` and 107 from the smith (was 303
+from the forge; the forge works within 120, the smith speaks within 160). `rite` stands 48 from
+the altar and keeps its place. The first, lake and country pins move.
+
 **Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
 refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
 `assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
