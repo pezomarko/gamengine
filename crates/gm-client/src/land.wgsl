@@ -782,27 +782,90 @@ fn depth_at(in: SolidOut) -> f32 {
 
 // How much of the light from the bed the water takes a metre of the way through it.
 const WATER_ABSORB: f32 = 2.4;
+// How long one phase of the flow is carried along before it fades into the other, seconds.
+const FLOW_PERIOD: f32 = 2.0;
 
-// Still and running water, and the white at a fall's foot, seen through (LOOK.md 15.9). The
-// water's own colour by how much of it there is between the eye and the bed: its depth,
-// longer at a glancing look (bent by the surface, so less than the eye's own slant), and
-// nothing of it where the bed comes up to its level, so that the bank is no line; the line
-// where it meets the bank wavers by a few centimetres.
+// The lines of flow at `q` (the land's frame), drawn out along `along`: a noise read three
+// times a metre and a half apart up the flow, averaged (not turned to the flow: a turned
+// noise read 100 km from the frame's origin jumps where the way turns by a hair); 0 to 1.
+fn flow_lines(q: vec2<f32>, along: vec2<f32>) -> f32 {
+    let p = q / 24.0;
+    let step = along * 2.0;
+    return (noise3(p) + noise3(p - step) + noise3(p - 2.0 * step)) / 3.0;
+}
+
+// The slope of the water's ripple at `q`, x and y, about -0.5 to 0.5.
+fn ripple(q: vec2<f32>, t: f32) -> vec2<f32> {
+    let p = q / 56.0;
+    return vec2<f32>(
+        noise(p + vec2<f32>(t * 0.11, t * 0.07)) - noise(p * 1.7 - vec2<f32>(t * 0.09, -t * 0.13)),
+        noise(p.yx + vec2<f32>(3.1, t * 0.1)) - noise(p.yx * 1.7 + vec2<f32>(-t * 0.12, 5.3)),
+    );
+}
+
+// Still and running water, and the white at a fall's foot, seen through (LOOK.md 15.9).
+// The bank: the water's own colour by how much of it there is between the eye and the bed
+// (its depth, longer at a glancing look, bent by the surface so less than the eye's own
+// slant), nothing where the bed comes up to its level, the line wavering by a few
+// centimetres. Running water (its velocity in `uv`, units a second) carries lighter threads
+// along its flow, faster where it runs faster, in two phases each carried for a stretch and
+// faded into the other, so that no line shears where the speed changes; still water a slow
+// ripple. The surface gives back the sky by the angle it is seen at (pale and much of it at
+// a glancing look, little and deep looking down) and the sun in glints off its ripple; no
+// reflection of the world.
 @fragment
 fn fs_water(in: SolidOut) -> @location(0) vec4<f32> {
+    // What a pixel covers of the surface, units: the threads and the ripple fade as it
+    // grows, where they would only shimmer.
+    let footprint = length(fwidth(in.rel.xy));
+    let fine = 1.0 - smoothstep(6.0, 24.0, footprint);
+    let rough_light = land_light(vec3<f32>(0.0, 0.0, 1.0));
     if (in.kind == FOAM) {
-        let rough = land_light(vec3<f32>(0.0, 0.0, 1.0));
-        return vec4<f32>(fogged(WHITE_WATER * rough, in.fog), foam_white(in));
+        return vec4<f32>(fogged(WHITE_WATER * rough_light, in.fog), foam_white(in));
     }
     let t = land.motion.x;
     let world = in.rel.xy + land.anchor.xy;
     let waver = 0.05 * (noise(world / 48.0 + vec2<f32>(t * 0.07, 0.0)) - 0.5);
     let d = max(depth_at(in) / 32.0 + waver, 0.0);
     let to_eye = land.eye.xyz - in.rel;
-    let slant = abs(to_eye.z) / max(length(to_eye), 1e-3);
-    let path = d / mix(max(slant, 0.05), 1.0, 0.45);
-    let a = (1.0 - exp(-WATER_ABSORB * path)) * smoothstep(0.0, 0.06, d);
-    return vec4<f32>(fogged(in.colour * in.light, in.fog), a);
+    let v = to_eye / max(length(to_eye), 1e-3);
+    let path = d / mix(max(abs(v.z), 0.05), 1.0, 0.45);
+    let own = (1.0 - exp(-WATER_ABSORB * path)) * smoothstep(0.0, 0.06, d);
+    // The flow.
+    let flow = in.uv;
+    let speed = length(flow);
+    let runs = speed > 1.0;
+    let along = select(vec2<f32>(1.0, 0.0), flow / max(speed, 1.0), runs);
+    let ph = fract(vec2<f32>(t / FLOW_PERIOD, t / FLOW_PERIOD + 0.5));
+    let w = 1.0 - abs(2.0 * ph.x - 1.0);
+    let q0 = world - flow * (ph.x * FLOW_PERIOD);
+    let q1 = world - flow * (ph.y * FLOW_PERIOD) + vec2<f32>(371.0, 113.0);
+    var threads = 0.0;
+    var slope = ripple(world, t) * 0.12;
+    if (runs) {
+        let lines = mix(flow_lines(q1, along), flow_lines(q0, along), w);
+        let fast = smoothstep(16.0, 48.0, speed);
+        threads = smoothstep(0.54 - 0.06 * fast, 0.7, lines) * (0.3 + 0.4 * fast) * fine;
+        slope = mix(ripple(q1, t), ripple(q0, t), w) * (0.2 + 0.2 * fast);
+    }
+    let edge = smoothstep(0.0, 0.12, d);
+    let n = normalize(vec3<f32>(slope * edge * (0.3 + 0.7 * fine), 1.0));
+    // The sky it gives back, and the sun's glints (none seen from under the water).
+    let r = reflect(-v, n);
+    let stored = mix(land.sky_horizon.rgb, land.sky_zenith.rgb, pow(clamp(r.z, 0.0, 1.0), 0.45));
+    let sky = mix(land.fog_color.rgb, stored * stored, smoothstep(0.0, land.reach.z, r.z));
+    let above = select(0.0, 1.0, to_eye.z > 0.0);
+    // (A thread is where the running surface is ridged and catches more of the sky.)
+    let sheen = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    let fresnel = min(sheen * 0.9 + threads * 0.35, 0.95) * edge * above;
+    let glint = pow(max(dot(r, land.sun_dir.xyz), 0.0), 300.0) * 3.0 * land.sun_dir.w * edge * above;
+    // The water's own colour, a little white in the threads of fast water (they are on its
+    // surface: as much of them shows over a shallow bed as over a deep one).
+    let body = mix(in.colour * in.light, WHITE_WATER * rough_light * 0.75, threads * 0.4);
+    let seen = max(own, threads * edge * 0.5);
+    let a = 1.0 - (1.0 - seen) * (1.0 - fresnel);
+    let c = (body * seen * (1.0 - fresnel) + sky * fresnel + land.sun_disc.rgb * glint) / max(a, 1e-3);
+    return vec4<f32>(fogged(min(c, vec3<f32>(4.0)), in.fog), clamp(a + glint, 0.0, 1.0));
 }
 
 // The spray over a fall's foot (land.rs `SPRAY`): sheets standing crossed, seen through,

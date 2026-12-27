@@ -2371,7 +2371,11 @@ impl TileMesh {
                         ]
                     })
                     .collect();
-                let still = vec![[0.0; 2]; corners.len()];
+                // Its flow at each corner, units a second (LOOK.md 15.9): still water none.
+                let still: Vec<[f32; 2]> = part
+                    .iter()
+                    .map(|p| body.flow_at(p[0] as f32, p[1] as f32))
+                    .collect();
                 flat(
                     &corners,
                     &still,
@@ -2383,9 +2387,10 @@ impl TileMesh {
                 // And its underside: an eye that wades under the level (WORLD.md 2.3: a
                 // body walks on the bed) sees the surface over it, not the sky.
                 let under: Vec<[f32; 3]> = corners.iter().rev().copied().collect();
+                let under_flow: Vec<[f32; 2]> = still.iter().rev().copied().collect();
                 flat(
                     &under,
-                    &still,
+                    &under_flow,
                     [0, 0, -127, WATER],
                     body.paint,
                     wear::NO_LAYER,

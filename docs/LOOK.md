@@ -2965,6 +2965,28 @@ no reflection, no colour by depth"). A valley body's outline is its level's cont
   table has eight), in full in the water and at its edge, less as it lies farther from the
   nearest shore (to 3 m) and higher over that shore's level (dry from 0.8 m). The bed
   seen through shallow water is wet ground too.
+- **Running water runs** (the stream's reaches, the race, the head reach, the rivers and
+  brooks, by their keys): each such body flows from the highest body above it whose outline
+  comes within 16 m to the highest below it, and a water vertex carries its velocity (the
+  run of the bank nearest it, a bank across the way passed over, signed the way the body
+  flows) in the place a solid's tile repeats go. Its speed is 0.35 m/s plus 12 times its
+  fall over that way, held to 0.3 to 1.6, times 4.5 m over its width (0.7 to 1.5): about
+  2 m/s in the Spring's steep 4 m channel, 0.8 by the mill, 0.35 in the City's river.
+  Lighter threads ride on it, faster as it is faster: a noise read three times a metre and
+  a half apart up the flow and averaged, in two phases each carried along for two seconds
+  and faded into the other, so that no line shears where the speed changes; a thread is
+  where the surface is ridged and gives back more of the sky, white only in fast water. The
+  rapids' and the falls' white (15.8) is kept.
+- **Still water** (the mill's pond, the fishpond, the Spring's pool, the lake, the sea) has
+  a slow ripple. Every surface gives back the sky by the angle it is seen at (Schlick's
+  0.02 to 1: pale and nearly all sky at a glancing look, deep looking down), the sky's own
+  two colours and its haze by the ripple's slope, and the sun in glints off the ripple; the
+  ripple and the threads fade where a pixel covers more than 20 cm of the surface, where
+  they would only shimmer. No reflection pass, no second draw of the world.
+- Rejected: the threads by a noise turned to the flow (read 100 km from the land's origin,
+  a turn of the way by a hair moved it a cell: pixel noise); the speed carried along without
+  phases (the lines sheared into knots within a minute where the speed changes); a white
+  thread over every flow (the pond's race read as foam).
 - Rejected: the water's colour by a depth carried in its vertices (an outline's corners
   are all on the contour, depth nothing: the water would need cutting into the 4 m cells,
   some 200,000 for the lake); a copy of the frame's depth to read the bed by (a second

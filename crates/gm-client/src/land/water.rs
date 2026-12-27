@@ -157,6 +157,128 @@ pub struct Body {
     pub low: [i32; 2],
     pub high: [i32; 2],
     pub triangles: Vec<[[i32; 2]; 3]>,
+    /// How it runs, where it is running water (LOOK.md 15.9); still water has none.
+    pub flow: Option<Flow>,
+}
+
+/// How a running body flows (LOOK.md 15.9): the way from where it is fed to where it leaves
+/// it, unit; how fast, units a second; and its outline, to find the bank's run near a point.
+pub struct Flow {
+    pub way: [f32; 2],
+    pub speed: f32,
+    ring: Vec<[f32; 2]>,
+}
+
+/// The keys (up to the first dot) of the bodies that run: the rest stand still.
+const RUNNING: [&str; 5] = ["stream", "race", "head", "river", "brook"];
+/// How near another body's outline must come for it to feed or take a running body, units
+/// (16 m: past the ramp a weir makes of the bed).
+const FED_WITHIN: i64 = 512;
+
+impl Body {
+    /// The water's velocity at `(x, y)` (the land's frame), units a second: along the run of
+    /// its bank nearest the point (a bank that runs across the way, as a weir's straight
+    /// cut, is passed over), the way it flows; nothing for still water.
+    pub fn flow_at(&self, x: f32, y: f32) -> [f32; 2] {
+        let Some(f) = &self.flow else {
+            return [0.0, 0.0];
+        };
+        let mut best: Option<(f32, [f32; 2])> = None;
+        for k in 0..f.ring.len() {
+            let (p, q) = (f.ring[k], f.ring[(k + 1) % f.ring.len()]);
+            let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+            let length = dx.hypot(dy);
+            if length <= 0.0 {
+                continue;
+            }
+            let t = [dx / length, dy / length];
+            let along = t[0] * f.way[0] + t[1] * f.way[1];
+            if along.abs() < 0.4 {
+                continue;
+            }
+            let u = (((x - p[0]) * dx + (y - p[1]) * dy) / (length * length)).clamp(0.0, 1.0);
+            let d = (x - p[0] - u * dx).hypot(y - p[1] - u * dy);
+            if best.is_none_or(|b| d < b.0) {
+                best = Some((d, t.map(|c| c * along.signum())));
+            }
+        }
+        let t = best.map_or(f.way, |b| b.1);
+        [t[0] * f.speed, t[1] * f.speed]
+    }
+}
+
+/// Each body's flow (LOOK.md 15.9): a body whose key runs flows from the highest body above
+/// it whose outline comes within `FED_WITHIN` to the highest below it that does, as fast as
+/// its fall over that way says and its width (twice its area over its outline's length),
+/// 0.3 to 1.6 m a second, faster where it is narrower than 4.5 m.
+fn flows_of(waters: &[Water], bodies: &[Body], rings: &[Vec<P>]) -> Vec<Option<Flow>> {
+    let m = |v: f64| v / 32.0;
+    (0..waters.len())
+        .map(|k| {
+            let stem = waters[k].key.split('.').next().unwrap_or("");
+            if !RUNNING.contains(&stem) || rings[k].len() < 3 {
+                return None;
+            }
+            // The body that feeds it and the one that takes it: their level, and the corner
+            // of its outline nearest theirs.
+            let mut fed: Option<(f32, P)> = None;
+            let mut takes: Option<(f32, P)> = None;
+            for (j, other) in bodies.iter().enumerate() {
+                let apart = (0..2).any(|a| {
+                    i64::from(other.low[a]) > i64::from(bodies[k].high[a]) + FED_WITHIN
+                        || i64::from(other.high[a]) < i64::from(bodies[k].low[a]) - FED_WITHIN
+                });
+                if j == k || apart || other.level == bodies[k].level {
+                    continue;
+                }
+                let mut near: Option<(i64, P)> = None;
+                for &p in &rings[k] {
+                    for &q in &rings[j] {
+                        let d = (p[0] - q[0]).abs().max((p[1] - q[1]).abs());
+                        if near.is_none_or(|n| d < n.0) {
+                            near = Some((d, p));
+                        }
+                    }
+                }
+                let Some((_, at)) = near.filter(|n| n.0 <= FED_WITHIN) else {
+                    continue;
+                };
+                if other.level > bodies[k].level {
+                    if fed.is_none_or(|f| other.level < f.0) {
+                        fed = Some((other.level, at));
+                    }
+                } else if takes.is_none_or(|t| other.level > t.0) {
+                    takes = Some((other.level, at));
+                }
+            }
+            let v = &rings[k];
+            let middle =
+                [0, 1].map(|a| v.iter().map(|p| p[a] as f64).sum::<f64>() / v.len() as f64);
+            let point = |p: Option<(f32, P)>| p.map(|p| [p.1[0] as f64, p.1[1] as f64]);
+            let (from, to) = (point(fed).unwrap_or(middle), point(takes).unwrap_or(middle));
+            let way = [to[0] - from[0], to[1] - from[1]];
+            let length = way[0].hypot(way[1]);
+            if length < 32.0 {
+                return None;
+            }
+            let fall = takes.map_or(0.0, |t| f64::from(bodies[k].level - t.0));
+            let slope = fall / length.max(128.0);
+            let (mut area2, mut around) = (0.0, 0.0);
+            for e in 0..v.len() {
+                let (p, q) = (v[e], v[(e + 1) % v.len()]);
+                area2 += (p[0] as f64) * (q[1] as f64) - (q[0] as f64) * (p[1] as f64);
+                around += ((q[0] - p[0]) as f64).hypot((q[1] - p[1]) as f64);
+            }
+            let width = m(area2.abs() / around.max(1.0));
+            let speed =
+                (0.35 + 12.0 * slope).clamp(0.3, 1.6) * (4.5 / width.max(0.1)).clamp(0.7, 1.5);
+            Some(Flow {
+                way: [(way[0] / length) as f32, (way[1] / length) as f32],
+                speed: (speed * 32.0) as f32,
+                ring: v.iter().map(|p| [p[0] as f32, p[1] as f32]).collect(),
+            })
+        })
+        .collect()
 }
 
 /// A fall: the face under a body's edge where the edge stands over a lower body's water, from
@@ -334,7 +456,7 @@ impl Wet {
                 .or_else(|| named(WATER_PAINT))
                 .unwrap_or(NO_WATER_PAINT)
         };
-        let bodies: Vec<Body> = waters
+        let mut bodies: Vec<Body> = waters
             .iter()
             .map(|w| {
                 let reach = |a: usize, pick: fn(i32, i32) -> i32| {
@@ -346,10 +468,15 @@ impl Wet {
                     low: [reach(0, i32::min), reach(1, i32::min)],
                     high: [reach(0, i32::max), reach(1, i32::max)],
                     triangles: triangles(&w.outline),
+                    flow: None,
                 }
             })
             .collect();
         let rings: Vec<Vec<P>> = waters.iter().map(|w| ring(&w.outline)).collect();
+        let flows = flows_of(waters, &bodies, &rings);
+        for (body, flow) in bodies.iter_mut().zip(flows) {
+            body.flow = flow;
+        }
         let lengths = rings
             .iter()
             .map(|v| {
@@ -663,6 +790,41 @@ mod tests {
         assert_eq!(s.wet(2000.0, 990.0, 127.0), 0, "past 0.8 m over the level");
         assert_eq!(s.wet(6000.0, 6000.0, 0.0), 0, "far from any shore");
         assert!(Shores::of(Vec::new(), 8192.0).is_empty());
+    }
+
+    /// LOOK.md 15.9: a running body flows along its banks towards the lower body that takes
+    /// it, faster where it falls more; still water has no flow.
+    #[test]
+    fn a_stream_flows_along_its_banks_towards_the_lower_reach() {
+        // Two reaches of a channel 4 m wide along x, the upper west of x = 1000 falling 2 m
+        // to the lower; a pond beside them, apart.
+        let upper = water(
+            "stream.00",
+            80 * 4,
+            &[[0, 0], [1000, 0], [1000, 128], [0, 128]],
+        );
+        let lower = water(
+            "stream.01",
+            16 * 4,
+            &[[1000, 0], [2000, 0], [2000, 128], [1000, 128]],
+        );
+        let pond = water(
+            "pond",
+            80 * 4,
+            &[[0, 5000], [900, 5000], [900, 5900], [0, 5900]],
+        );
+        let wet = Wet::bodies_of(&[upper, lower, pond], &[], 8192);
+        let v = wet.bodies[0].flow_at(500.0, 64.0);
+        assert!(v[0] > 0.0 && v[1].abs() < 1e-3, "{v:?}");
+        // Its way from its middle (nothing feeds it) to the lower reach, 504 units: 2 m over
+        // it is held to 1.6 m a second, times 4.5 over the channel's 3.55 m width.
+        let speed = v[0] / 32.0;
+        assert!((1.95..2.1).contains(&speed), "{speed}");
+        // The lowest reach is fed from the west and flows on east, more slowly (no fall).
+        let w = wet.bodies[1].flow_at(1500.0, 64.0);
+        assert!(w[0] > 0.0 && w[0] < v[0], "{w:?}");
+        assert_eq!(wet.bodies[2].flow_at(450.0, 5450.0), [0.0, 0.0]);
+        assert!(wet.bodies[2].flow.is_none());
     }
 
     fn water(key: &str, level: i32, outline: &[[i32; 2]]) -> Water {
