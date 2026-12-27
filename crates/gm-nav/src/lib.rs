@@ -110,11 +110,15 @@ fn cell_of(p: Vec3) -> (i32, i32) {
 /// distance across, as it was before, said more than a step on a slope costs (32 across and
 /// 20 up is 37.7 long, 52 by that estimate): on the land's hills a search looked at the same
 /// nodes again and again, and the way from the valley's Gateway to the church gave up after
-/// 60,000,000 nodes inside fourteen tiles.
+/// 60,000,000 nodes inside fourteen tiles. The square root of the sum of the squares, not
+/// `hypot`: `hypot` is the platform's library and its last bit is not the same everywhere (it
+/// changed the way in 1 to 9 of 300 searches, review RV9); IEEE's square root is, natively and
+/// in the browser alike.
 fn estimate(d: Vec3) -> f32 {
     let d = d.abs();
     let (lo, hi) = (d.x.min(d.y), d.x.max(d.y));
-    (hi + lo * 0.41421354).hypot(d.z)
+    let across = hi + lo * 0.41421354;
+    (across * across + d.z * d.z).sqrt()
 }
 
 fn centre(cell: (i32, i32)) -> Vec2 {

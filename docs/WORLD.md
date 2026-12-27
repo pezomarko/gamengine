@@ -1089,7 +1089,7 @@ same nodes again and again, and nothing that walks by the tiles found a way from
 into the church (2,000,000 nodes looked at inside fourteen tiles; the piece's doors were never
 the fault: from the court before the west door to the altar the way was 85 nodes before and
 after). Now a newcomer bot's way from the Gateway's first spawn to the Rite's goal is 1,624
-nodes, 1.93 km, 1,030,659 looked at; into the cloister by its slype 2,615, the smithy by its
+nodes, 1.93 km, 1,030,701 looked at; into the cloister by its slype 2,615, the smithy by its
 front 300, through the North Gate 1,162 (`cargo test --release -p gm-bot --test church --
 --ignored` with `GM_LAND` the first build). Rejected: the church's west door widened, its
 nave's floor seeded from a place, and the long way's cap raised.
