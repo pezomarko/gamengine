@@ -67,6 +67,10 @@ pub struct HoldRow {
     /// Where the weapon is held to guard and to parry: a stance in the same terms.
     #[serde(default)]
     pub guard: Option<StanceRow>,
+    /// How it is held up into the first person's view: a stance in the same terms, without
+    /// states (`gm_model::grip::in_view`; `Stance::VIEW` without).
+    #[serde(default)]
+    pub view: Option<StanceRow>,
 }
 
 /// A hold's stance: `at` the palm from the shoulder in arm lengths, `to` the haft's and
@@ -287,7 +291,7 @@ impl Grips {
                 ));
             }
             states(&row.two, &format!("hold {hold}"), &mut problems);
-            for s in [&row.stance, &row.guard].into_iter().flatten() {
+            for s in [&row.stance, &row.guard, &row.view].into_iter().flatten() {
                 let unit =
                     |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
                 let near = Vec3::from(s.at).length() <= 1.2 && s.turn.abs() <= 60.0;
@@ -318,6 +322,7 @@ impl Grips {
                 off,
                 radius: row.radius2.unwrap_or(row.radius),
                 states: states(&hold.two, "", &mut unused),
+                under: self.shape(prop) == Shape::Stock,
             }
         });
         let mut stance = |row: &Option<StanceRow>, held: u32| {
@@ -333,6 +338,7 @@ impl Grips {
                 turn: s.turn,
             })
         };
+        let view = stance(&hold.view, 0);
         let (stance, guard) = (stance(&hold.stance, CARRIED), stance(&hold.guard, GUARDED));
         Some(Grip {
             left: hold.hand.as_deref() == Some("left"),
@@ -348,6 +354,7 @@ impl Grips {
             second,
             stance,
             guard,
+            view,
             back: row.back.map_or(Vec3::ZERO, Vec3::from),
         })
     }

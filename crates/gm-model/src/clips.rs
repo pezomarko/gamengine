@@ -28,7 +28,7 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// (3 since 2026-12-24, CH-11: a play may be a look's own, so that a smith stands as a
 /// smith and a keeper as a keeper.)
 /// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`.)
-pub const SET_VERSION: u16 = 4;
+pub const SET_VERSION: u16 = 5;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
 
@@ -263,13 +263,17 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A grip's row on the wire: a byte of these, its thirty-one numbers, its three sets of states.
-const GRIP_LEFT: u8 = 1;
-const GRIP_SECOND: u8 = 2;
-const GRIP_STANCE: u8 = 4;
-const GRIP_TWO: u8 = 8;
-const GRIP_GUARD: u8 = 16;
-const GRIP_GUARD_TWO: u8 = 32;
+/// A grip's row on the wire: two bytes of these, its thirty-one numbers, its three sets of states,
+/// and with `GRIP_VIEW` the ten numbers of its view's stance.
+const GRIP_LEFT: u16 = 1;
+const GRIP_SECOND: u16 = 2;
+const GRIP_STANCE: u16 = 4;
+const GRIP_TWO: u16 = 8;
+const GRIP_GUARD: u16 = 16;
+const GRIP_GUARD_TWO: u16 = 32;
+const GRIP_VIEW: u16 = 64;
+const GRIP_VIEW_TWO: u16 = 128;
+const GRIP_UNDER: u16 = 256;
 
 /// A grip's numbers in the file's order (what it has not is written as nothing).
 fn grip_numbers(g: &Grip) -> [f32; 31] {
@@ -293,8 +297,8 @@ fn grip_numbers(g: &Grip) -> [f32; 31] {
 
 impl Reader<'_> {
     fn grip(&mut self) -> Result<Grip, ClipError> {
-        let flags = self.u8()?;
-        if flags >= 64 {
+        let flags = self.u16()?;
+        if flags >= GRIP_UNDER * 2 {
             return Err(ClipError::Range("a grip's flags"));
         }
         let mut n = [0.0f32; 31];
@@ -302,6 +306,12 @@ impl Reader<'_> {
             *v = self.f32()?;
         }
         let states = [self.u32()?, self.u32()?, self.u32()?];
+        let mut v = [0.0f32; 10];
+        if flags & GRIP_VIEW != 0 {
+            for n in &mut v {
+                *n = self.f32()?;
+            }
+        }
         Ok(Grip {
             left: flags & GRIP_LEFT != 0,
             turn: n[0],
@@ -314,6 +324,7 @@ impl Reader<'_> {
                 off: n[5],
                 radius: n[6],
                 states: states[0],
+                under: flags & GRIP_UNDER != 0,
             }),
             stance: (flags & GRIP_STANCE != 0).then_some(Stance {
                 at: Vec3::new(n[7], n[8], n[9]),
@@ -330,6 +341,14 @@ impl Reader<'_> {
                 states: states[2],
                 two: flags & GRIP_GUARD_TWO != 0,
                 turn: n[27],
+            }),
+            view: (flags & GRIP_VIEW != 0).then_some(Stance {
+                at: Vec3::new(v[0], v[1], v[2]),
+                to: Vec3::new(v[3], v[4], v[5]),
+                edge: Vec3::new(v[6], v[7], v[8]),
+                states: 0,
+                two: flags & GRIP_VIEW_TWO != 0,
+                turn: v[9],
             }),
             back: Vec3::new(n[28], n[29], n[30]),
         })
@@ -638,8 +657,14 @@ impl ClipSet {
             let guard = g
                 .guard
                 .map_or(0, |s| GRIP_GUARD | if s.two { GRIP_GUARD_TWO } else { 0 });
-            let second = if g.second.is_some() { GRIP_SECOND } else { 0 };
-            raw.push(g.left as u8 | second | stance | guard);
+            let second = g
+                .second
+                .map_or(0, |s| GRIP_SECOND | if s.under { GRIP_UNDER } else { 0 });
+            let view = g
+                .view
+                .map_or(0, |s| GRIP_VIEW | if s.two { GRIP_VIEW_TWO } else { 0 });
+            let flags = g.left as u16 | second | stance | guard | view;
+            raw.extend_from_slice(&flags.to_le_bytes());
             for n in grip_numbers(g) {
                 raw.extend_from_slice(&n.to_le_bytes());
             }
@@ -650,6 +675,12 @@ impl ClipSet {
             ];
             for states in states {
                 raw.extend_from_slice(&states.unwrap_or(0).to_le_bytes());
+            }
+            if let Some(s) = g.view {
+                let axes = [s.at, s.to, s.edge].map(|v| v.to_array());
+                for n in axes.as_flattened().iter().chain([&s.turn]) {
+                    raw.extend_from_slice(&n.to_le_bytes());
+                }
             }
         }
         if raw.len() > limits::MAX_RAW_BYTES {
@@ -837,6 +868,7 @@ mod tests {
                     off: 0.9,
                     radius: 0.8,
                     states: 1 << 3 | 1 << 8,
+                    under: true,
                 }),
                 stance: Some(Stance {
                     at: Vec3::new(0.5, 0.0, -0.4),
@@ -853,6 +885,14 @@ mod tests {
                     states: crate::grip::GUARDED,
                     two: false,
                     turn: 0.0,
+                }),
+                view: Some(Stance {
+                    at: Vec3::new(0.5, -0.2, 0.5),
+                    to: Vec3::X,
+                    edge: Vec3::Z,
+                    states: 0,
+                    two: true,
+                    turn: 20.0,
                 }),
                 back: Vec3::new(90.0, 0.0, -20.0),
             }],

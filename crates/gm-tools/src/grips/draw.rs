@@ -206,7 +206,9 @@ fn show(
             count::palm(body, frame, weapon.on_arm(), gm_model::hand::HAFT),
         )
     } else {
-        (60.0, Vec3::Z * 37.0)
+        // (The whole body, whatever the cell's shape.)
+        let whole = 80.0 * cell.w as f32 / cell.h as f32;
+        (whole.max(60.0), Vec3::Z * 37.0)
     };
     let tall = wide * cell.h as f32 / cell.w as f32;
     let (x, z) = (middle.dot(axes[0]), middle.dot(axes[1]));
@@ -295,4 +297,32 @@ pub fn sheet(world: &World, asked: &Sheet) -> (String, Vec<u8>) {
         }
     }
     (asked.name.clone(), out.0)
+}
+
+/// `content look`: a prop in a body's hands, a moment a cell, seven to a row: a row from the
+/// front over a row of the same from its right; RGBA of the sheets' size.
+pub fn look(world: &World, body: &Body, weapon: &Weapon, moments: &[(String, Frame)]) -> Vec<u8> {
+    const ACROSS: usize = 7;
+    const LOOKS: [usize; 2] = [0, 1];
+    let ground = [GROUND[0], GROUND[1], GROUND[2], 255];
+    let mut out = Picture(ground.repeat(WIDTH * HEIGHT));
+    let title = format!("{} in the hands of {}", weapon.key, body.key).replace('_', " ");
+    out.text(8, 3, &title, INK);
+    let rows = moments.len().div_ceil(ACROSS).max(2) * LOOKS.len();
+    let (w, h) = (WIDTH / ACROSS, (HEIGHT - HEAD) / rows);
+    for (n, (name, frame)) in moments.iter().enumerate() {
+        for (k, view) in LOOKS.into_iter().enumerate() {
+            let cell = Cell {
+                x: n % ACROSS * w,
+                y: HEAD + (n / ACROSS * LOOKS.len() + k) * h,
+                w,
+                h,
+            };
+            show(world, &mut out, &cell, (weapon, body, frame), (view, false));
+            if k == 0 {
+                out.text(cell.x + 6, cell.y + 2, name, INK);
+            }
+        }
+    }
+    out.0
 }

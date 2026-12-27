@@ -21,7 +21,8 @@
 #           (a gun's bore over the fist that holds its stock)
 #   roll    then turned about the haft: 0, the edge to the knuckles
 #   shape   what its props are for the convention: "haft" (without), "stock" (what is
-#           aimed: a prod or a lock may stand across it), "plate" (a shield, a book: a
+#           aimed: a prod or a lock may stand across it; the second hand goes beneath
+#           it), "plate" (a shield, a book: a
 #           board and no haft)
 #   two     the states of a clip in which the second hand is on the haft (idle run air
 #           dash windup swing recover guard parry cast stagger reload)
@@ -40,6 +41,10 @@
 #   guard   where the weapon is held to guard and to parry: a stance in the same terms
 #           (its states: guard, parry). Not laid while the off hand holds something: the
 #           guard is then that hand's (a shield raised, a book)
+#   view    how it is held up into the first person's view: a stance in the same terms
+#           (no states), of which only the arm's bend and the weapon's lay are read: the
+#           view itself puts the fist in the frame. Without: the haft along the look and a
+#           little up, in one hand
 # [prop.KEY]   what is one prop's own:
 #   fit      how its file is brought into the convention, where it breaks it
 #   palm     where the palm sits along the haft from the origin, units (32 a metre), or
@@ -74,6 +79,7 @@ guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
 stance = { at = [0.40, 0.18, -0.54], to = [0.52, -0.76, 0.40], edge = [0.0, 0.6, 0.8], two = true }
 guard = { at = [0.72, 0.42, -0.50], to = [0.45, -0.66, 0.60], edge = [0.0, 0.67, 0.74], two = true }
+view = { at = [0.50, 0.15, 0.60], to = [0.92, 0.05, 0.28], two = true }
 
 # A spear at the low port: the right hand at the hip, the point forward, up and across.
 # To guard, its shaft is a bar across the body, the point over the left shoulder. Its
@@ -83,6 +89,7 @@ guard = { at = [0.72, 0.42, -0.50], to = [0.45, -0.66, 0.60], edge = [0.0, 0.67,
 two = ["guard", "parry", "stagger"]
 stance = { at = [0.50, 0.30, -0.74], to = [0.72, -0.50, 0.48], two = true }
 guard = { at = [0.55, 0.38, -0.60], to = [0.25, -0.70, 0.66], two = true }
+view = { at = [0.50, 0.15, 0.60], to = [0.95, -0.06, 0.18], two = true }
 
 # A staff upright at the side in one hand; both hands on it to strike and to guard, a bar
 # across the body.
@@ -98,6 +105,7 @@ hand = "left"
 roll = 180
 stance = { at = [0.22, 0.34, -0.82], to = [0.85, 0.0, 0.52], edge = [-0.52, 0.0, 0.85] }
 guard = { at = [0.64, 0.0, -0.58], to = [0.15, -0.95, 0.2], edge = [0.0, 0.0, 1.0] }
+view = { at = [0.75, -0.20, 0.30], to = [0.10, -0.30, 1.0], edge = [-1.0, 0.0, 0.1] }
 
 # What is aimed in two hands is at the hip: the trunk turned, the stock beside the ribs, the
 # bore forward, the second hand under the fore-end; also while it is shot.
@@ -108,6 +116,7 @@ roll = 180
 two = ["reload", "stagger"]
 stance = { at = [0.62, 0.42, -0.52], to = [0.96, -0.24, 0.08], edge = [0.0, 0.0, 1.0], two = true, turn = 30, states = ["idle", "run", "air", "dash", "cast"] }
 guard = { at = [0.70, 0.40, -0.48], to = [0.30, -0.68, 0.66], edge = [0.0, 0.7, 0.7], two = true }
+view = { at = [0.45, 0.25, 0.50], to = [1.0, 0.0, 0.03], edge = [0.0, 0.0, 1.0], two = true, turn = 30 }
 
 # A pistol in one hand before the chest, level.
 [hold.pistol]
@@ -115,6 +124,7 @@ shape = "stock"
 turn = 90
 roll = 180
 stance = { at = [0.60, 0.08, -0.44], to = [1.0, 0.0, 0.02], edge = [0.0, 0.0, 1.0], states = ["idle", "run", "air", "dash", "cast"] }
+view = { at = [0.72, -0.10, 0.35], to = [1.0, 0.0, 0.03], edge = [0.0, 0.0, 1.0] }
 
 [hold.shield]
 shape = "plate"
