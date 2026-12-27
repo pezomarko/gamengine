@@ -590,6 +590,11 @@ to **6 MiB** (6,291,456: 337,251 left), inside a session that did not move (13,4
 15,728,640). Everything worn, whole (`avatars/` and `armour/`, which `check-look.sh` holds
 to `max_wear_bytes`, 16 MiB): 13,096,470 bytes as BC1, 10,818,180 as ETC2 with the patches.
 
+**The fingers (2026-12-27, MODELS.md 9.2)** moved the characters' share to 7,469,798 bytes on a
+desktop and 5,974,694 on a phone (316,762 left; no cap moved): a body has 364 bytes of finger
+pivots before compression, and the twelve that wear cut-off gloves have fingers out of them.
+The cast is 6,600 triangles, 187 to 229 KB as BC1.
+
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
 prop from 1,000 (the first-person guns and the maul). Textures and bytes did not move; what it
