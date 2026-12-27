@@ -3512,6 +3512,7 @@ party = "[Party] {who}: {text}"
 whisper_from = "[Whisper] {who}: {text}"
 whisper_to = "[To {who}] {text}"
 whisper_how = "Type /w, a name and your words to whisper."
+whisper_space = "A name with a space is written without it: /w {name} and your words."   # after "Nobody called Qa is in the game.", where a word of the text may be the rest of the name
 no_reply = "Nobody has whispered to you."
 aloud = "You speak to everybody again."   # the answer to /s after a whisper (CLIENT.md 5)
 ignoring = "You no longer hear {who}."

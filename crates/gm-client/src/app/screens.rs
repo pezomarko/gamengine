@@ -1309,11 +1309,15 @@ impl App {
         let room = ui.free_of_windows(lanes.chat, least);
         match room.filter(|_| !self.chat_folds(&lanes)) {
             Some(room) => {
-                let ignored = &mut self.settings.ignored;
-                actions.said = self
-                    .screens
-                    .chat
-                    .frame_in(ui, ignored, room, lanes.chat_top);
+                let known = match self.screens.chat.open {
+                    true => self.online.as_ref().map(Online::known_names),
+                    false => None,
+                };
+                let (ignored, known) = (&mut self.settings.ignored, known.unwrap_or_default());
+                actions.said =
+                    self.screens
+                        .chat
+                        .frame_in(ui, ignored, &known, room, lanes.chat_top);
             }
             None => self.screens.chat.plate = None,
         }

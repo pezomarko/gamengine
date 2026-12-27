@@ -1081,7 +1081,7 @@ fn the_open_log_stops_where_the_squad_begins() {
     let mut ui = Ui::begin(&mut canvas, &mut st, &input, "chat", 240.0);
     let at = crate::notice::HudLayout::of(ui.size(), ui.scale, false);
     let squad_foot = 420.0;
-    chat.frame_in(&mut ui, &mut Vec::new(), at.chat, squad_foot);
+    chat.frame_in(&mut ui, &mut Vec::new(), &[], at.chat, squad_foot);
     ui.end();
     let plate = chat.plate.expect("a log");
     assert!(plate.y >= squad_foot, "{plate:?}");
@@ -1091,51 +1091,77 @@ fn the_open_log_stops_where_the_squad_begins() {
     );
 }
 
+#[derive(Default)]
+struct Talk {
+    chat: Chat,
+    st: UiState,
+    ignored: Vec<String>,
+    known: Vec<String>,
+}
+
+impl Talk {
+    fn frame(&mut self, text: &str, keys: Vec<Key>) -> Option<Said> {
+        let input = UiInput {
+            text: text.into(),
+            keys,
+            ..Default::default()
+        };
+        let mut canvas = Recorder::new(1920.0, 1080.0);
+        let mut ui = Ui::begin(&mut canvas, &mut self.st, &input, "chat", 240.0);
+        let at = crate::notice::HudLayout::of(ui.size(), ui.scale, false);
+        let (room, top) = (at.chat, at.chat_top);
+        let sent = self
+            .chat
+            .frame_in(&mut ui, &mut self.ignored, &self.known, room, top);
+        ui.end();
+        sent
+    }
+
+    /// The chat's key, the words typed, Enter.
+    fn say(&mut self, text: &str) -> Option<Said> {
+        self.chat.open_line();
+        self.frame("", vec![]);
+        self.frame(text, vec![]);
+        self.frame("", vec![Key::Enter])
+    }
+
+    fn keys(&mut self, text: &str) -> String {
+        self.chat.open_line();
+        self.frame("", vec![]);
+        for c in text.chars() {
+            self.frame(&c.to_string(), vec![]);
+        }
+        self.frame("", vec![]);
+        self.chat.line.clone()
+    }
+
+    fn enter(&mut self) -> Option<Said> {
+        self.frame("", vec![Key::Enter])
+    }
+
+    fn answer(&self) -> &str {
+        &self.chat.log.back().expect("an answer").3
+    }
+}
+
+fn aloud(text: &str) -> Option<Said> {
+    Some(Said::Say(text.into()))
+}
+
+fn whisper(to: &str, text: &str) -> Option<Said> {
+    Some(Said::Whisper {
+        to: to.into(),
+        text: text.into(),
+    })
+}
+
 /// CLIENT.md 5 (the owner, 2026-12-26): after a whisper of one's own the line opens with
 /// `/w NAME ` on it, so the talk goes on without the name typed again; `/s` ends that, as it
 /// is typed or as a command, and what follows it is said aloud; an answer by `/r` is a
 /// whisper to go on with too.
 #[test]
 fn a_whisper_goes_on_until_s_ends_it() {
-    struct Talk {
-        chat: Chat,
-        st: UiState,
-        ignored: Vec<String>,
-    }
-    impl Talk {
-        fn frame(&mut self, text: &str, keys: Vec<Key>) -> Option<Said> {
-            let input = UiInput {
-                text: text.into(),
-                keys,
-                ..Default::default()
-            };
-            let mut canvas = Recorder::new(1920.0, 1080.0);
-            let mut ui = Ui::begin(&mut canvas, &mut self.st, &input, "chat", 240.0);
-            let sent = self.chat.frame(&mut ui, &mut self.ignored);
-            ui.end();
-            sent
-        }
-
-        /// The chat's key, the words typed, Enter.
-        fn say(&mut self, text: &str) -> Option<Said> {
-            self.chat.open_line();
-            self.frame("", vec![]);
-            self.frame(text, vec![]);
-            self.frame("", vec![Key::Enter])
-        }
-    }
-    let mut t = Talk {
-        chat: Chat::default(),
-        st: UiState::default(),
-        ignored: Vec::new(),
-    };
-    let aloud = |text: &str| Some(Said::Say(text.into()));
-    let whisper = |to: &str, text: &str| {
-        Some(Said::Whisper {
-            to: to.into(),
-            text: text.into(),
-        })
-    };
+    let mut t = Talk::default();
     // Nothing whispered yet: the line opens empty, and what is typed is for everybody.
     assert_eq!(t.say("hello all"), aloud("hello all"));
     assert_eq!(
@@ -1149,8 +1175,9 @@ fn a_whisper_goes_on_until_s_ends_it() {
     t.chat.open_line();
     t.frame("", vec![]);
     assert_eq!(t.chat.line, "/w Iva ");
-    t.chat.line.clear();
-    t.frame("/s ", vec![]);
+    t.frame("/s", vec![]);
+    assert_eq!(t.chat.line, "/w Iva /s");
+    t.frame(" ", vec![]);
     assert_eq!(
         t.chat.line, "",
         "`/s ` is taken off the line as it is typed"
@@ -1160,9 +1187,7 @@ fn a_whisper_goes_on_until_s_ends_it() {
     assert_eq!(t.say("anyone?"), aloud("anyone?"));
     // `/s` alone, as a command, is answered and says nothing.
     assert_eq!(t.say("/w Iva later"), whisper("Iva", "later"));
-    t.chat.open_line();
-    t.chat.line = "/s".into();
-    assert_eq!(t.frame("", vec![Key::Enter]), None);
+    assert_eq!(t.say("/s"), None);
     assert!(t.chat.log.iter().any(|l| l.3 == w(W::UiChatAloud)));
     assert_eq!(t.say("hello again"), aloud("hello again"));
     // An answer to somebody's whisper is a talk to go on with as well.
@@ -1173,6 +1198,131 @@ fn a_whisper_goes_on_until_s_ends_it() {
     // Another character's chat begins with nobody.
     t.chat.clear();
     assert_eq!(t.say("hello"), aloud("hello"));
+}
+
+#[test]
+fn a_command_behind_the_name_is_never_whispered() {
+    let talk = || {
+        let mut t = Talk::default();
+        assert_eq!(t.say("/w QaPavle hello"), whisper("QaPavle", "hello"));
+        t
+    };
+    let sent = [
+        ("/s", None),
+        ("/s good evening all", aloud("good evening all")),
+        ("/p at the gate", Some(Said::Party("at the gate".into()))),
+        ("/invite Qa Pavle", Some(Said::Invite("Qa Pavle".into()))),
+        ("/leave", Some(Said::Leave)),
+        ("/w Dara psst", whisper("Dara", "psst")),
+        ("/ignore Mallory", None),
+        ("/shrug", None),
+        ("/", None),
+    ];
+    for (typed, asks) in &sent {
+        let mut t = talk();
+        t.keys(typed);
+        assert_eq!(t.enter(), *asks, "{typed} a key at a time");
+        let mut t = talk();
+        t.chat.open_with(format!("/w QaPavle {typed}"));
+        assert_eq!(t.enter(), *asks, "{typed} as one line");
+    }
+
+    for (typed, line) in [
+        ("/s ", ""),
+        ("/s good", "good"),
+        ("/p ", "/p "),
+        ("/p hi", "/p hi"),
+        ("/w ", "/w "),
+        ("/w Dara ", "/w Dara "),
+        ("/invite ", "/w QaPavle /invite "),
+        ("and/or ", "/w QaPavle and/or "),
+        ("so /s ", "/w QaPavle so /s "),
+    ] {
+        assert_eq!(talk().keys(typed), line, "{typed:?}");
+    }
+    let mut t = talk();
+    let from = gm_net::control::CHANNEL_WHISPER;
+    t.chat.heard_on(from, "De Vil".into(), "psst".into(), &[]);
+    assert_eq!(t.keys("/r "), "/w DeVil ");
+
+    let mut t = talk();
+    assert_eq!(t.say("so /s is it"), whisper("QaPavle", "so /s is it"));
+    assert_eq!(t.say("/shrug"), None);
+    assert_eq!(t.answer(), w(W::UiChatHelp));
+    assert_eq!(t.say("/ignore Mallory"), None);
+    assert_eq!(t.ignored, ["Mallory"]);
+    assert_eq!(t.say("/unignore Mallory"), None);
+    assert!(t.ignored.is_empty());
+    assert_eq!(t.say("/invite Dara"), Some(Said::Invite("Dara".into())));
+    assert_eq!(t.say("still you"), whisper("QaPavle", "still you"));
+    assert_eq!(t.say("/s"), None);
+    assert_eq!(t.answer(), w(W::UiChatAloud));
+    assert_eq!(t.say("hello all"), aloud("hello all"));
+}
+
+#[test]
+fn a_name_is_taken_as_it_stands_over_the_head() {
+    let knows = |names: &[&str]| Talk {
+        known: names.iter().map(|n| n.to_string()).collect(),
+        ..Talk::default()
+    };
+    for (known, typed, to, text) in [
+        (&["Qa Pavle", "Iva"][..], "/w Qa Pavle hi", "Qa Pavle", "hi"),
+        (&["Qa Pavle"], "/w qa pavle hi", "qa pavle", "hi"),
+        (&["Qa Pavle"], "/w QaPavle hi all", "QaPavle", "hi all"),
+        (&["Qa", "Qa Pavle"], "/w Qa Pavle hi", "Qa Pavle", "hi"),
+        (&["Qa", "Qa Pavle"], "/w Qa hi", "Qa", "hi"),
+        (&["Qa Pavle"], "/w Qa Pav hi", "Qa", "Pav hi"),
+        (&["Ana od Mora"], "/w Ana od Mora hi", "Ana od Mora", "hi"),
+        (&["Ana od Mora"], "/w Ana od hi", "Ana", "od hi"),
+        (&["Ivano"], "/w Iva no way", "Iva", "no way"),
+        (&[], "/w Qa Pavle hi", "Qa", "Pavle hi"),
+    ] {
+        assert_eq!(knows(known).say(typed), whisper(to, text), "{typed}");
+    }
+    let mut t = knows(&["Qa Pavle"]);
+    assert_eq!(t.keys("/w Qa Pavle /s "), "");
+    assert_eq!(t.say("/w Qa Pavle /leave"), Some(Said::Leave));
+    let mut t = Talk::default();
+    let from = gm_net::control::CHANNEL_WHISPER;
+    t.chat.heard_on(from, "Qa Pavle".into(), "psst".into(), &[]);
+    assert_eq!(t.say("/w Qa Pavle yes?"), whisper("Qa Pavle", "yes?"));
+    assert_eq!(t.keys(""), "/w QaPavle ");
+}
+
+#[test]
+fn a_whisper_that_reached_nobody_is_no_talk_to_go_on_with() {
+    let nobody = |who: &str| say(W::SaidPartyNotInGameText, &[("who", who.into())]);
+    let how = |name: &str| say(W::UiChatWhisperSpace, &[("name", name.into())]);
+    for (typed, to, tells) in [
+        ("/w Qa Pavle are you there", "Qa", Some("QaPavle")),
+        ("/w qa pavle are you there", "qa", Some("qapavle")),
+        ("/w Qa are you there", "Qa", None),
+        ("/w Qa Pavle, are you there", "Qa", None),
+    ] {
+        let mut t = Talk::default();
+        assert!(t.say(typed).is_some());
+        t.chat.heard(None, nobody(to), &[]);
+        let said = tells.map_or_else(|| nobody(to), how);
+        assert_eq!(t.answer(), said, "{typed}");
+        assert_eq!(t.keys(""), "", "{typed}");
+    }
+
+    let whispered = gm_net::control::CHANNEL_WHISPERED;
+    let mut t = Talk::default();
+    assert!(t.say("/w Iva hello").is_some());
+    t.chat
+        .heard_on(whispered, "Iva".into(), "hello".into(), &[]);
+    t.chat.heard(None, nobody("Iva"), &[]);
+    assert_eq!(t.say("go on"), whisper("Iva", "go on"));
+    t.chat.heard(None, w(W::SaidNoAnswerText).into(), &[]);
+    assert_eq!(t.say("again"), whisper("Iva", "again"));
+    t.chat.heard(None, nobody("Iva"), &[]);
+    assert_eq!(t.say("anyone?"), aloud("anyone?"));
+
+    assert!(t.say("/w Me hello").is_some());
+    t.chat.heard(None, w(W::SaidWhisperSelfText).into(), &[]);
+    assert_eq!(t.say("anyone?"), aloud("anyone?"));
 }
 
 #[test]

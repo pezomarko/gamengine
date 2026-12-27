@@ -675,6 +675,13 @@ pub(super) fn held_by(
 }
 
 impl Online {
+    pub(super) fn known_names(&self) -> Vec<String> {
+        let people = |id: &u32| self.kinds.get(id) == Some(&BodyKind::Human);
+        let here = self.names.iter().filter(|(id, _)| people(id));
+        let here = here.map(|(_, (name, ..))| name.clone());
+        here.chain(self.social.party.iter().cloned()).collect()
+    }
+
     pub(super) fn build_name_of(
         &self,
         pack: &ContentPack,
