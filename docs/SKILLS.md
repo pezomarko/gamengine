@@ -227,7 +227,11 @@ the centre ramp would rise 48.0 units instead of 112.8, with no frame in the air
 three. The charge would rise 48.0 instead of 91.3, none in the air instead of seventeen. A
 dash onto the ramp at 30 degrees would rise 48.0 instead of 93.8 and end 530 units from
 where it ends now. The Dungeon's stairs, the flat floor and the platform's edge would be
-unchanged to the bit.
+unchanged to the bit. The arena's duels would move: in the gate's first line (gm-bot's
+`arena` test, run once with the cure forced on maps, 2026-12-27), 8 of its 12 matches end
+otherwise. The totals: ironclad against blade 61:22 to 60:19; frostweaver against ironclad
+35:25 to 39:26; blade against frostweaver 19:37 to 20:36; the blades' mirror 45:50 to 49:38.
+The line's own checks still pass. As built, the line ends to the match as before the cure.
 
 Tests: `gm-land/tests/held_move.rs`. Up a walkable slope (5 to 45 degrees), the Dash and the
 Charge rise no more than a walker in the same time, plus the ground the move puts the body
