@@ -123,6 +123,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         web: Web {
             pending_gpu: Default::default(),
             pending_fetch: Default::default(),
+            land_wait: None,
+            land_wanted: None,
             pending_title: Default::default(),
             first_frame_ms: 0.0,
             was_locked: false,
@@ -597,8 +599,8 @@ pub(super) async fn fetch_map(
     name: &str,
     wanted: Option<u64>,
 ) -> Result<(Bsp, u64), String> {
-    /// A map that has not arrived in this long is not coming (the zone waits 60 s for a
-    /// client's first input).
+    /// A map that has not arrived in this long is not coming (the zone waits 120 s for a
+    /// client's first input, `FIRST_INPUT_SECS`).
     const FETCH_MS: u32 = 45_000;
     let stamp = wanted.map_or(String::new(), |h| format!("?v={h:016x}"));
     let fetch = async {
@@ -824,9 +826,15 @@ pub async fn run_web() -> Result<(), String> {
     // page), and the land is held and drawn as near as on one natively.
     let land = match &land_name {
         Some(name) => Some(
-            crate::land::Land::open_fetched(name, None, &opts, page.flag("land-cpu"), true)
-                .await
-                .map_err(|e| e.to_string())?,
+            crate::land::Land::open_fetched(
+                name,
+                None,
+                &crate::land::LandOpts::of(&opts),
+                page.flag("land-cpu"),
+                true,
+            )
+            .await
+            .map_err(|e| e.to_string())?,
         ),
         None => None,
     };

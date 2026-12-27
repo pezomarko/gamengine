@@ -1067,6 +1067,23 @@ impl Stream {
         }
     }
 
+    /// Whether the world held holds the tiles about `body` (those within a quarter of an
+    /// arrival's distance: what `world_about` asks).
+    #[cfg(target_arch = "wasm32")]
+    pub fn holds_about(&self, body: Vec3) -> bool {
+        // (A tile failing within it is a wall of the client's alone, which the zone has
+        // not: the body waits until it comes, review RV10, finding 4.)
+        within(&self.making, body, ARRIVAL as f64 / 4.0)
+            .iter()
+            .all(|&at| {
+                self.world_holds
+                    .binary_search_by_key(&(at[1], at[0]), |h| (h[1], h[0]))
+                    .is_ok()
+                    && !self.making.land.failing(at)
+                    && !self.lacks.contains(&at)
+            })
+    }
+
     /// Whether a tile within the world's reach of `body` failed to come and waits to be
     /// asked again (the page says the land ahead is still coming).
     #[cfg(target_arch = "wasm32")]

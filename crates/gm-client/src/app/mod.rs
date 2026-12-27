@@ -477,7 +477,13 @@ struct Prefs {
 struct Web {
     /// The GPU device and a fetched map arrive here from their tasks.
     pending_gpu: PendingSlot<(wgpu::Surface<'static>, Gpu)>,
-    pending_fetch: PendingSlot<(Bsp, u64)>,
+    pending_fetch: PendingSlot<ZoneWorld>,
+    /// Since when the own body, placed by the zone, waits for the world about it (a
+    /// browser's arrival on land: it is neither predicted nor moved until then), and
+    /// whether the page was told it is taking long.
+    land_wait: Option<(Instant, bool)>,
+    /// The zone's land, waiting for the body's place before it is opened.
+    land_wanted: Option<LandWanted>,
     /// The title scene, fetched again once a zone was left (`back_to_title`).
     pending_title: std::rc::Rc<std::cell::RefCell<Option<(Bsp, u64)>>>,
     /// Milliseconds from navigation to the first frame presented (WEB.md 9).
@@ -555,6 +561,30 @@ struct App {
 /// A value a browser task delivers to the frame that waits for it.
 #[cfg(target_arch = "wasm32")]
 type PendingSlot<T> = std::rc::Rc<std::cell::RefCell<Option<Result<T, String>>>>;
+
+/// What a browser fetched for the zone it entered: the zone's map, or the land it runs on
+/// (WORLD.md 8, "The land in a browser").
+#[cfg(target_arch = "wasm32")]
+enum ZoneWorld {
+    Map(Box<Bsp>, u64),
+    Land(Box<crate::land::Land>),
+    /// No map of the name on the site, and why: it is a land's name (or nothing's), opened
+    /// once the body's place is known (`await_zone_map`).
+    NoMap(String, String),
+}
+
+/// A zone's land to open in a browser: its name, the zone's hash of it, why no map of the
+/// name was found, since when it is wanted, whether it is being opened, and whether the
+/// page was told it is taking long.
+#[cfg(target_arch = "wasm32")]
+struct LandWanted {
+    name: String,
+    hash: u64,
+    no_map: String,
+    since: Instant,
+    opened: bool,
+    told: bool,
+}
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {

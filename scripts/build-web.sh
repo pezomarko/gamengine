@@ -64,11 +64,32 @@ cp "$ROOT/assets/textures/palette.lmp" "$OUT/assets/textures/"
 # nears them. LANDS names them (space-separated; empty: none), `country` by default; one not
 # built under target/land is built there first (lands are not committed). Nothing else under
 # target/land reaches the site (review RV7, finding 10: every trial land did, 69 MB).
+# A land built before its inputs changed is not this tree's: its manifest's FNV-1a 64 is held
+# to the first line of its pin (`land <hash>`), and it is built again when they differ (review
+# RV9: a stale country was published, which a zone would refuse as another build).
+land_pin() { # name: the pin file of the land of that name
+  case "$1" in
+    pair) echo "$ROOT/assets/land/pair/pin.txt" ;;
+    first) echo "$ROOT/assets/land/valley/pin.txt" ;;
+    country) echo "$ROOT/assets/land/six/pin.txt" ;;
+    lake) echo "$ROOT/assets/land/six/pin-lake.txt" ;;
+  esac
+}
+fnv() { python3 -I -c 'import sys
+h = 0xcbf29ce484222325
+for b in open(sys.argv[1], "rb").read():
+    h = ((h ^ b) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+print("0x%016x" % h)' "$1"; }
 rm -rf "$OUT/assets/lands"
 for name in ${LANDS-country}; do
   dir="$ROOT/target/land/$name"
-  if [[ ! -f "$dir/land.gmlm" ]]; then
-    echo "web: land $name is not built; building it into target/land/$name"
+  pin="$(land_pin "$name")"
+  want="$([[ -n "$pin" && -f "$pin" ]] && sed -n 's/^land \(0x[0-9a-f]*\)$/\1/p' "$pin" | head -1)"
+  have="$([[ -f "$dir/land.gmlm" ]] && fnv "$dir/land.gmlm")"
+  if [[ -z "$have" || ( -n "$want" && "$have" != "$want" ) ]]; then
+    if [[ -n "$have" ]]; then why="is $have and its pin says $want"; else why="is not built"; fi
+    echo "web: land $name $why: building it into target/land/$name"
+    rm -rf "$dir"
     cargo run -q --release -p gm-tools --locked -- land build "$name" --out "$dir" > /dev/null
   fi
   mkdir -p "$OUT/assets/lands/$name"
