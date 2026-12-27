@@ -48,6 +48,13 @@ const ITS_FLAME: f32 = 48.0;
 const IN_HEARTH: f32 = 96.0;
 /// A bed wider than this is a forge's.
 const FORGE_SPREAD: f32 = 4.0;
+/// A brazier's, a torch's or a candle's smoke against a campfire's of its size: how high it
+/// rises, how wide its puffs grow and how thick it is (G21's review: the Dungeon's door's
+/// braziers stood in broad grey sheets across the wall behind them).
+const COALS_SMOKE: (f32, f32, f32) = (0.45, 0.45, 0.5);
+/// The smoke thins to nothing as the eye comes within this of a puff, units (10 m to 2 m),
+/// so that it never covers what stands behind it.
+const SMOKE_NEAR: (f32, f32) = (64.0, 320.0);
 
 /// The flame's colours: the outer tongues at their foot and their tip, and the heart's. None
 /// is white: an unlit colour blended over the frame never comes to more than itself, so a
@@ -73,8 +80,8 @@ pub fn flame_height(s: f32) -> f32 {
     10.5 * s * s.min(2.0)
 }
 
-/// How high its smoke rises, units: a candle's 0.9 m, a torch's 3.8 m, a campfire's 9.6 m, a
-/// beacon's 15 m.
+/// How high a campfire's smoke rises at size `s`, units (9.6 m at 1.6); a fire of coals
+/// with no campfire's bed under it (a brazier, a torch, a candle) smokes `COALS_SMOKE` of it.
 pub fn smoke_height(s: f32) -> f32 {
     120.0 * s * s.min(2.0)
 }
@@ -116,7 +123,9 @@ pub fn fires(mesh: &mut FxMesh, beds: &[Bed], t: f32, eye: Vec3) {
             .iter()
             .any(|b| b.3 == 0.0 && b.2 > FORGE_SPREAD && (b.0 - bed).length() < IN_HEARTH);
         if !hearth {
-            smoke(mesh, bed, size, t, seed, eye, fade);
+            // A campfire (its bed, or a flame on one) smokes in full, coals in a bowl little.
+            let camp = tall == 0.0 || near(ITS_FLAME, false);
+            smoke(mesh, (bed, size, camp), t, seed, eye, fade);
         }
     }
 }
@@ -218,15 +227,24 @@ fn flame(mesh: &mut FxMesh, at: Vec3, s: f32, t: f32, seed: f32, eye: Vec3, fade
 /// The smoke of a fire of size `s` on `at`: puffs on a loop up a thread that leans with the
 /// wind, each growing and thinning as it rises, coming in over its first fifth and gone at
 /// the top, so that none appears or goes at once. Past 50 m its puffs grow by up to a half,
-/// as smoke seen from afar is a broader haze, so that a thread is not lost under a pixel.
-fn smoke(mesh: &mut FxMesh, at: Vec3, s: f32, t: f32, seed: f32, eye: Vec3, fade: f32) {
+/// as smoke seen from afar is a broader haze, so that a thread is not lost under a pixel;
+/// within 10 m of the eye a puff thins out, gone at 2 m.
+fn smoke(
+    mesh: &mut FxMesh,
+    (at, s, camp): (Vec3, f32, bool),
+    t: f32,
+    seed: f32,
+    eye: Vec3,
+    fade: f32,
+) {
+    let (tall, wide, thick) = if camp { (1.0, 1.0, 1.0) } else { COALS_SMOKE };
     let h = flame_height(s);
-    let high = smoke_height(s);
+    let high = smoke_height(s) * tall;
     let count = (4.0 + 7.0 * s).round().clamp(5.0, 26.0) as usize;
     let afar = 1.0 + 0.5 * smoothstep(GLINTS_REACH, 4.0 * GLINTS_REACH, (at - eye).length());
-    let (r0, r1) = (0.3 * h * afar, (0.16 * high + 0.3 * h) * afar);
-    // Thicker as more burns: a candle's a faint wisp, a beacon's a column.
-    let strength = (0.1 + 0.3 * s).min(0.7) * s.min(1.0) * fade;
+    let (r0, r1) = (0.3 * h * afar * wide, (0.16 * high + 0.3 * h) * afar * wide);
+    // Thicker as more burns: a candle's a faint wisp, a campfire's a column.
+    let strength = (0.1 + 0.3 * s).min(0.7) * s.min(1.0) * thick * fade;
     // It rises at about a metre a second (a candle's slower), whatever its height.
     let rate = (16.0 + 12.0 * s) / high;
     let right = (eye - at).cross(Vec3::Z).normalize_or(Vec3::Y);
@@ -237,7 +255,8 @@ fn smoke(mesh: &mut FxMesh, at: Vec3, s: f32, t: f32, seed: f32, eye: Vec3, fade
         let lean = WIND * (0.4 * high * phase * phase)
             + right * (0.5 * r * (t * 0.9 + kf * 1.7 + seed).sin());
         let p = at + Vec3::Z * (0.7 * h + high * phase) + lean;
-        let a = strength * (phase * 8.0).min(1.0) * (1.0 - phase);
+        let near = smoothstep(SMOKE_NEAR.0, SMOKE_NEAR.1, (p - eye).length());
+        let a = strength * near * (phase * 8.0).min(1.0) * (1.0 - phase);
         let grey = std::array::from_fn(|c| SMOKE_LOW[c] + (SMOKE_HIGH[c] - SMOKE_LOW[c]) * phase);
         puff(mesh, p, r, eye, ink(grey, a));
     }
@@ -297,6 +316,25 @@ mod tests {
         // A candle is drawn at 30 m and not at 150 m.
         assert!(drawn(&[fire(0.5)], eye(30.0)) > 0);
         assert_eq!(drawn(&[fire(0.5)], eye(150.0)), 0);
+    }
+
+    /// The alpha a mesh lays down, all told.
+    fn ink_of(mesh: &FxMesh) -> f32 {
+        mesh.verts.iter().map(|v| v.color[3]).sum()
+    }
+
+    #[test]
+    fn a_brazier_smokes_less_than_a_campfire_and_smoke_thins_near_the_eye() {
+        let smoked = |camp: bool, eye: Vec3| {
+            let mut mesh = FxMesh::default();
+            smoke(&mut mesh, (Vec3::ZERO, 2.0, camp), 3.7, 0.0, eye, 1.0);
+            ink_of(&mesh)
+        };
+        let off = Vec3::new(640.0, 0.0, 200.0);
+        assert!(smoked(false, off) < 0.6 * smoked(true, off));
+        // From a metre beside its thread, next to nothing of it.
+        let beside = Vec3::new(32.0, 0.0, 150.0);
+        assert!(smoked(true, beside) < 0.25 * smoked(true, off));
     }
 
     #[test]

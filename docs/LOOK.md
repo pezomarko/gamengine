@@ -2142,7 +2142,12 @@ draws the same fires):
   and thins as it goes: a candle's 0.9 m and faint, a torch's 3.8 m, a campfire's 9.6 m, a
   beacon's 15 m, pale grey to near white, the puffs round and soft. Past 50 m its puffs are up
   to half again as wide, so that a thread is not lost under a pixel. A forge's flame has none
-  (its smoke goes up the chimney). By day it is what the eye finds first: from the quarry road
+  (its smoke goes up the chimney). Coals in a bowl smoke little (amended the same day, after
+  the review of V21: the Dungeon's door's braziers stood in broad grey sheets across the wall
+  behind them, cut straight where the puffs went into it): a flame with no campfire's bed
+  under it (a brazier, a torch, a candle) smokes under half as high, its puffs under half as
+  wide and half as thick; and every puff thins out as the eye comes within 10 m of it and is
+  gone at 2 m, so that smoke never covers what stands behind it. By day it is what the eye finds first: from the quarry road
   at 150 m the campfire's flame is a few pixels and its smoke a white thread over the grass.
 - **How far:** a candle's fire is drawn to 44 m, a torch's to 125 m, a campfire's to 250 m, a
   beacon's to 350 m (4000 s^1.5 units), fading out over the last quarter; the coals' glints and
