@@ -320,6 +320,14 @@ impl Front {
         }
     }
 
+    pub fn hands(&self, looks: Looks<'_>) -> [&str; 2] {
+        let Some((build, _, Some(worn))) = self.shown() else {
+            return ["", ""];
+        };
+        let off = looks.left_beside(self.pack(), build.mode, &worn[0], &worn[1]);
+        [&worn[0], off]
+    }
+
     /// A person is waiting for an answer: the buttons that would ask another are off.
     /// The list being asked for again behind the screen is nothing a person waits for: a
     /// button that went grey for the length of it would swallow the click that met it.

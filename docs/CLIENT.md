@@ -443,7 +443,9 @@ as much as the frame has room for: second lines are the first to go
 on a plate, a panel or paper: none on the scene.
 
 **The characters** (`front/roster.rs`; the screen is `characters`). The one picked stands on
-the stage with the model and the things the hub's list names (HUB.md 3.9).
+the stage with the model and the things the hub's list names (HUB.md 3.9); in First Person
+its left hand is empty beside a weapon that needs both, as in the game (LOOK.md 6.5), and so
+is the new body's of 4.3, whose words name both things all the same.
 
 - **The card**: its name (in the head face: a name is a person's, and the title faces lack
   letters), its body and control style (`Elder, Classic`), **Unbound** or **Bound** with the
