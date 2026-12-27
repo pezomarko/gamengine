@@ -189,6 +189,7 @@ fn arrival() -> HudFacts {
         at: Vec3::new(0.0, -900.0, 0.0),
         name: "Sparring Master".to_string(),
         dist: 1024.0,
+        here: false,
     });
     facts
 }
@@ -282,6 +283,7 @@ fn lesson_from_afar() -> HudFacts {
         at,
         name: "Sparring Master".to_string(),
         dist: 330.0,
+        here: false,
     });
     facts.speech.as_mut().expect("he speaks").at = at + Vec3::Z * 40.0;
     facts
@@ -1556,6 +1558,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                     at: at - Vec3::Z * 40.0,
                     name: "Sparring Master".to_string(),
                     dist: 1024.0,
+                    here: false,
                 };
                 // The way first, then the names, which keep clear of it too.
                 let (marks, edge) = match way_of(&ui, vp, &goal, &still).expect("a way") {
