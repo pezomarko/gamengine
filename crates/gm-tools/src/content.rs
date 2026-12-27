@@ -15,6 +15,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Status;
 use gm_ingest::source::Fit;
 use gm_model::atlas::{self, Atlas, Cell, Face, Glyph, Piece};
+use gm_model::hand::{self, Hands, Side};
 use gm_model::manifest::{
     AbilityEntry, AvatarEntry, BuildEntry, CreatureEntry, HELD_BACK, HELD_EITHER, HELD_LEFT,
     HELD_RIGHT, HELD_TWO, IconEntry, MANIFEST_VERSION, Manifest, MaterialEntry, OverlayEntry,
@@ -244,7 +245,10 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                 Some(name) => clip_moments(&bundle, name)?,
                 None => stances(),
             };
-            let (w, h, rgba) = fitting_room(model, left, back, &poses);
+            let mut templates = bundle.manifest.templates.iter();
+            let on_arm =
+                templates.any(|t| t.model.as_deref() == Some(key.as_str()) && t.kind == "shield");
+            let (w, h, rgba) = fitting_room(model, (left, back, on_arm), &poses);
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
@@ -1968,17 +1972,21 @@ fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
 
 /// The striker's mannequin holding `prop` in every pose given, seen from the front (top
 /// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
-/// hand; `back`: sheathed on the back (LOOK.md 6.7).
+/// hand; `back`: sheathed on the back (LOOK.md 6.7); `on_arm`: a shield's kind, which has no
+/// haft for the hand to close on.
 fn fitting_room(
     prop: &Model,
-    left: bool,
-    back: bool,
+    (left, back, on_arm): (bool, bool, bool),
     poses: &[gm_model::Pose],
 ) -> (u32, u32, Vec<u8>) {
     use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
     let frame = gm_core::vocab::ArchetypeFrame::Striker;
     let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
     let held = ModelSoup::new(prop);
+    // (As the game has it in the hand: LOOK.md 6.3.)
+    let hands = Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || mesh.weighed());
+    let side = if left { Side::Left } else { Side::Right };
+    let haft = (!on_arm).then_some(hand::HAFT);
     let (cw, ch) = (220usize, 275usize);
     let window = Window {
         x0: -44.0,
@@ -2011,10 +2019,8 @@ fn fitting_room(
             .collect();
         let attach = if back {
             gm_model::pose::prop_attach_back(&mesh.pivots, &skin)
-        } else if left {
-            gm_model::pose::prop_attach_left(&mesh.pivots, &skin)
         } else {
-            gm_model::pose::prop_attach(&mesh.pivots, &skin)
+            hands.attach(side, haft, &mesh.pivots, &skin)
         };
         let prop_at: Vec<glam::Vec3> = held
             .positions

@@ -13,6 +13,7 @@ use gm_model::Model;
 use gm_model::anim::{Act, Animator, Motion};
 use gm_model::clips::{ClipSet, hold};
 use gm_model::format::TextureFormat;
+use gm_model::hand::{self, HandShape, Shapes, Side};
 use gm_model::mannequin::{self, MANNEQUIN_TEXTURE_SIZE, MANNEQUIN_TINT, Shape};
 use gm_model::rest::{self, Fit, Ground, Rest};
 use gm_model::{ModelId, Patch, Pose, patch, rig};
@@ -20,7 +21,7 @@ use gm_model::{ModelId, Patch, Pose, patch, rig};
 use crate::cache::{CacheStats, ModelCache};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cache::{DirSource, ModelSource, default_cache_dir};
-use crate::characters::{CharacterDraw, Characters, Veil};
+use crate::characters::{CharacterDraw, Characters, ModelInfo, Veil};
 use crate::content::Content;
 use crate::render::{EntityDraw, Gpu};
 use crate::{Error, Options};
@@ -130,10 +131,67 @@ struct Track {
     /// Its way down to the ground and up again (LOOK.md 13.15), and the ground it found there.
     rest: Rest,
     ground: Option<Found>,
-    /// As it was last drawn: the frame, its model's slot, its pose, where it stands in the
-    /// world, and whether what it holds rests on its back: what the points of its pose
-    /// are read from (`points`).
-    posed: Option<(u64, usize, Pose, Mat4, bool)>,
+    /// As it was last drawn: what the points of its pose are read from (`points`).
+    posed: Option<Posed>,
+    /// How its hands are closed (MODELS.md 9.2).
+    hands: Shapes,
+}
+
+/// A body as it was drawn: in which frame, with what model, posed how and where in the world,
+/// and what is in its hands or, `on_back`, rests on its back.
+#[derive(Clone, Copy)]
+struct Posed {
+    frame: u64,
+    slot: usize,
+    pose: Pose,
+    world: Mat4,
+    on_back: bool,
+    held: [InHand; 2],
+}
+
+/// Where what a hand holds is drawn, over the pose `skin` (`hand::Hands::attach`).
+fn in_hand(info: &ModelInfo, skin: &[Mat4; rig::BONES], side: Side, held: InHand) -> Mat4 {
+    let hands = info.hands.unwrap_or_default();
+    hands.attach(side, held.radius(), &info.pivots, skin)
+}
+
+/// What each hand of a body has in it this frame, the right one's first: the haft it is closed
+/// round, by its radius, or a thing on the arm, or nothing.
+#[derive(Clone, Copy, PartialEq)]
+enum InHand {
+    Nothing,
+    Haft(f32),
+    OnArm,
+}
+
+impl InHand {
+    /// THE place that says how thick what is held is. (Every haft is the default's 2 cm until
+    /// the table of grips says each weapon's.)
+    fn of(prop: Option<usize>, on_arm: bool) -> InHand {
+        match prop {
+            None => InHand::Nothing,
+            Some(_) if on_arm => InHand::OnArm,
+            Some(_) => InHand::Haft(hand::HAFT),
+        }
+    }
+
+    /// The haft's radius (`Hands::attach`).
+    fn radius(self) -> Option<f32> {
+        match self {
+            InHand::Haft(radius) => Some(radius),
+            _ => None,
+        }
+    }
+
+    /// How the hand is held: an empty one's shape is `empty`.
+    fn shape(self, empty: HandShape) -> HandShape {
+        match self {
+            InHand::Nothing => empty,
+            InHand::Haft(radius) => HandShape::Round { radius },
+            // (By a grip or a strap behind it.)
+            InHand::OnArm => HandShape::Round { radius: hand::HAFT },
+        }
+    }
 }
 
 /// The floor under a resting body, and where it was looked for: the place, the yaw, the side.
@@ -319,6 +377,8 @@ pub struct Avatars {
     /// The props that hang flat on the back when sheathed (LOOK.md 6.7): the shields,
     /// marked by whoever puts a prop in a slot (the app, from the manifest's kind).
     pub flat: HashSet<usize>,
+    /// The hands' shapes solved so far (MODELS.md 9.2).
+    closed: hand::Solved,
     /// What stands in for each frame (CONTENT.md 3.2, `Manifest::stand_in`), once loaded:
     /// a body that names no look (a creature, a stall's keeper) wears it, and is the
     /// mannequin only until then.
@@ -531,6 +591,7 @@ impl Avatars {
             #[cfg(not(target_arch = "wasm32"))]
             crowd_sheathed: false,
             flat: HashSet::new(),
+            closed: hand::Solved::default(),
             officials: [None; 4],
             body_officials: HashMap::new(),
             bodies: Officials::default(),
@@ -623,13 +684,15 @@ impl Avatars {
         characters: &Characters,
         defs: &[(bool, Vec3)],
     ) -> Option<Vec<Vec3>> {
-        let (frame, slot, pose, world, sheathed) = self.tracks.get(&key)?.posed?;
-        let info = characters.info(slot).filter(|_| frame == self.frame)?;
-        let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
+        let posed = self.tracks.get(&key)?.posed?;
+        let info = characters.info(posed.slot);
+        let info = info.filter(|_| posed.frame == self.frame)?;
+        let (world, sheathed, held) = (posed.world, posed.on_back, posed.held);
+        let skin = gm_model::skin_matrices(&info.pivots, info.mask, &posed.pose);
         let hand = |left: bool| match (left, sheathed) {
-            (false, false) => gm_model::pose::prop_attach(&info.pivots, &skin),
+            (false, false) => in_hand(info, &skin, Side::Right, held[0]),
             (false, true) => gm_model::pose::prop_attach_back(&info.pivots, &skin),
-            (true, false) => gm_model::pose::prop_attach_left(&info.pivots, &skin),
+            (true, false) => in_hand(info, &skin, Side::Left, held[1]),
             (true, true) => gm_model::pose::prop_attach_back_left(&info.pivots, &skin),
         };
         let palm = |bone: usize| world * skin[bone] * Mat4::from_translation(info.pivots[bone]);
@@ -892,6 +955,7 @@ impl Avatars {
             rest: Rest::first(body.anim),
             ground: None,
             posed: None,
+            hands: Shapes::default(),
         });
         // A jump of more than a few metres is a respawn or a teleport, not a stride.
         let mut moved = body.origin - track.last;
@@ -977,7 +1041,31 @@ impl Avatars {
         };
         // (What it holds rests on its back while it sits, too: the hands are the pose's.)
         let on_back = body.sheathed || (sits.is_some() && track.rest.down());
-        track.posed = Some((self.frame, slot, pose, world, on_back));
+        // How its hands are closed (MODELS.md 9.2), over whatever made the pose: round what
+        // they hold; flat on the ground and the knee; a fist where an empty hand strikes.
+        let in_hands = [
+            InHand::of(body.prop.filter(|_| !on_back), false),
+            InHand::of(body.off.filter(|_| !on_back || on_arm), on_arm),
+        ];
+        let empty = match body.anim {
+            _ if on_back && sits.is_some() => HandShape::Open,
+            anim::WINDUP | anim::SWING | anim::RECOVER if motion.hold == hold::EMPTY => {
+                HandShape::Fist
+            }
+            _ => HandShape::Relaxed,
+        };
+        if let Some(hands) = characters.info(slot).and_then(|i| i.hands.as_ref()) {
+            let shapes = in_hands.map(|h| h.shape(empty));
+            (track.hands).lay(&mut self.closed, hands, shapes, dt, &mut pose);
+        }
+        track.posed = Some(Posed {
+            frame: self.frame,
+            slot,
+            pose,
+            world,
+            on_back,
+            held: in_hands,
+        });
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
@@ -998,7 +1086,7 @@ impl Avatars {
             } else if sheathed {
                 gm_model::pose::prop_attach_back(&info.pivots, &skin)
             } else {
-                gm_model::pose::prop_attach(&info.pivots, &skin)
+                in_hand(info, &skin, Side::Right, in_hands[0])
             };
             // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
             // sheathed, over the left shoulder crossing the right hand's. A shield and a
@@ -1013,7 +1101,7 @@ impl Avatars {
             } else if sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
-                gm_model::pose::prop_attach_left(&info.pivots, &skin)
+                in_hand(info, &skin, Side::Left, in_hands[1])
             };
             for (held, attach) in [(body.prop, right), (body.off, left)] {
                 let Some(held) = held else { continue };

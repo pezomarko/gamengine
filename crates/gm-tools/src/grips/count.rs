@@ -2,6 +2,7 @@
 //! trunk of its holder, and in how many a hand that should be on it is not.
 
 use glam::Vec3;
+use gm_model::hand::{HAFT, Side};
 use gm_model::raster::ModelSoup;
 use gm_model::rig::{BONES, bone};
 
@@ -232,10 +233,11 @@ impl Judged {
     }
 }
 
-/// The palm's pivot, posed.
+/// Where a haft lies on the palm (`Hands::seat`), posed.
 pub fn palm(body: &Body, frame: &Frame, left: bool) -> Vec3 {
-    let b = if left { bone::PROP_L } else { bone::PROP_R };
-    frame.skin[b].transform_point3(body.pivots[b])
+    let side = if left { Side::Left } else { Side::Right };
+    let b = side.palm();
+    frame.skin[b].transform_point3(body.pivots[b] + body.hands.seat(side, HAFT))
 }
 
 pub fn judge(world: &World, body: &Body, weapon: &Weapon, both: bool, frame: &Frame) -> Judged {

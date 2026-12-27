@@ -778,15 +778,21 @@ zone is not told what it wears. None of them is ever sheathed.
 
 A prop `.gmm` (CONTENT.md 4) has every vertex on bone 0 with weight 255. It is drawn by the
 character pipeline unchanged: one more `CharacterDraw` with a uniform block of the usual
-layout (24 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
+layout (54 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
 skinning matrix of `prop_r` times the translation to that bone's pivot times the grip**
 (MODELS.md 2: `prop_r` follows `hand_r`; `gm_model::pose::prop_attach`) and the other
-twenty-three are unused, the prop's own position
+fifty-three are unused, the prop's own position
 scale, the material `tint` of the item's core (CONTENT.md 3; white for a bare prop) and the
 wearer's light. A custom avatar that carries a `prop_r` bone places the grip where its hand is; one
 that does not gets the frame's pivot. The prop is in the model cache like any model, keyed by
 the manifest's hash for its file; a prop not yet loaded is not drawn (never a stand-in: an
 empty hand is correct for a moment).
+
+**On the palm, and the hand closed on it** (2026-12-27, MODELS.md 9.2): the pivot is inside
+the hand, so a haft is moved out of it to lie on the palm (`hand::Hands::attach`, whose `seat`
+is the one place that knows how deep the palm is), and the fingers close round it, whatever
+the body and the haft. Until then the haft ran through the flesh between four straight
+fingers.
 
 **The grip** (`gm_model::pose::grip_right`): a prop is held **in the fist, across the
 forearm**, not as the arm's continuation. Its business end (+X of hand space) points ahead

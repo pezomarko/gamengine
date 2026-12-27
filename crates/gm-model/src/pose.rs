@@ -191,7 +191,7 @@ pub fn prop_attach_back_left(pivots: &[Vec3; BONES], skin: &[Mat4; BONES]) -> Ma
 
 /// The skinning matrix of every bone: `D(bone) = D(parent) · T(pivot) · R · T(−pivot)`, with
 /// the body offset applied at the root. A bone missing from `mask` behaves as its parent.
-pub fn skin_matrices(pivots: &[Vec3; BONES], mask: u32, pose: &Pose) -> [Mat4; BONES] {
+pub fn skin_matrices(pivots: &[Vec3; BONES], mask: u64, pose: &Pose) -> [Mat4; BONES] {
     let mut out = [Mat4::IDENTITY; BONES];
     for b in 0..BONES {
         let parent = match PARENTS[b] {

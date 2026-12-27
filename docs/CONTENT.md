@@ -197,7 +197,7 @@ the pistol's also moved 0.3 m nearer the eye. `gm-client --offline --prop KEY` i
 first person shows it (`R` held: the reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
-character pipeline's uniform block (MODELS.md 9: 24 matrices, the scale, a tint, the light)
+character pipeline's uniform block (MODELS.md 9: 54 matrices, the scale, a tint, the light)
 is uploaded whole for a prop too, with the hand's matrix at index 0 and the other
 twenty-three unused; nothing about the block's layout or the shader changes.
 
@@ -564,10 +564,10 @@ counted twice (the smaller of two caps is the only one that holds).
 
 | Kind | Triangles | Texture | `.gmm` bytes | Extent | Rig |
 |---|---|---|---|---|---|
-| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 24 bones, T-pose |
-| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 24 bones |
+| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 54 bones, T-pose |
+| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 54 bones |
 | **prop** | **≤ 1,500** | **≤ 256²** | **≤ 131,072** | **≤ 96 u from the grip** (3 m) | none: every vertex on bone 0, weight 255 (LOOK.md 6) |
-| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 24 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
+| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 54 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
 | **patch** (3.3, `.gmp`) | none | the body's atlas, its blocks only | **≤ 393,216** | none | none: the official avatar it was baked for, by key (MODELS.md 5.1) |
 | **scenery** (14) | **≤ 1,500** (hero: 3,000) | **≤ 256²** (hero: 512²) | **≤ 196,608** | the format's cube, ±256 u (8 m) | none: every vertex on bone 0 (`FLAG_SCENERY`) |
 
@@ -589,6 +589,11 @@ body), so twelve of the heaviest fourteen are that heavy: the characters' share 
 to **6 MiB** (6,291,456: 337,251 left), inside a session that did not move (13,448,429 of
 15,728,640). Everything worn, whole (`avatars/` and `armour/`, which `check-look.sh` holds
 to `max_wear_bytes`, 16 MiB): 13,096,470 bytes as BC1, 10,818,180 as ETC2 with the patches.
+
+**The fingers (2026-12-27, MODELS.md 9.2)** moved the characters' share to 7,469,798 bytes on a
+desktop and 5,974,694 on a phone (316,762 left; no cap moved): a body has 364 bytes of finger
+pivots before compression, and the twelve that wear cut-off gloves have fingers out of them.
+The cast is 6,600 triangles, 187 to 229 KB as BC1.
 
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
@@ -1061,7 +1066,8 @@ sparring master, the smith, the keeper, the quartermaster, the lent Ironclad, th
 shield-bearer, the cutthroat, the venomer, the Warden. It is made by the same steps and
 differs in four things:
 
-- **It is lighter**, by `[cast]`: 6,000 triangles (every part's ratio times `parts =
+- **It is lighter**, by `[cast]`: 6,600 triangles (6,000 until 2026-12-27: the fingers out of
+  their cut-off gloves, MODELS.md 9.2) (every part's ratio times `parts =
   0.55`, so the clothes give way and the face and the hands do not) and a 512 texel atlas,
   the layout of `[atlas]` at half the scale. They are met at fighting distance and never
   on the creation screen, and the characters' share of `[art]` (4) charges a first session
