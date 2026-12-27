@@ -665,7 +665,7 @@ Built as section 3 says, with these readings:
 - **In hand** `1 2 3` (the gun, the pistol, the knife) and the actives on `4`–`7`;
   the hand is what everyone sees held (LOOK.md 6.2: the zone says a `Look` when it
   changes; the own view model reads it from the predicted mover the same frame) and
-  the view model is turned to the look by the template's `fit_view` (LOOK.md 6.4);
+  the view model is held in the own body's hands by the weapon's row (LOOK.md 6.4);
   the reload lowers and works the view model (LOOK.md 6.4);
   Ctrl crouches; the secondary mouse button toggles the scope of a firearm that has one
   (2 or 4: the field of view and the mouse divided by it, the view model hidden, a

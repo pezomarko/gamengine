@@ -822,8 +822,8 @@ stands from each bone at six places, the palm's outline across the haft. From th
   palm's depth and its own radius. Everything that draws a thing in a hand goes by
   `Hands::attach`, which is the grip (LOOK.md 6.3) moved by the seat: the world, the screens
   before it, the effects' points, `content look`. A thing on the arm (a shield, a book) has no
-  haft and stays at the pivot. The first person's view model (LOOK.md 6.4) shows no hand and is
-  placed by its own numbers.
+  haft and stays at the pivot. The first person's view model (LOOK.md 6.4) is the
+  own body's arms, seated the same way.
 - **The fingers** bend joint by joint, each until its skin touches the haft, and the first two
   let go again as far as lays the last bone's pad on it. The **thumb** goes round the other way,
   beside the forefinger on the business end's side; round a thin haft, for which it is too
@@ -841,8 +841,11 @@ closes round the haft at its own point while it is on it, and a bow is in the le
 **The gloves.** The ranger's are cut off at the first joint, and the pipeline had thrown the
 fingers out of them away as specks of bare skin: twelve bodies had stumps or shards for
 fingers. Now a finger is kept from a little inside the end of its glove; the man's gloves,
-cut for another hand (their thumb stood 24.5 mm beside his), are moved onto the fingers in them
-and weighed as they are; and the fingers are decimated by themselves, to `fingers` of
+cut for another hand (their thumb stood 24.5 mm beside his), are **made of the hand's own skin**
+(`glove_of_skin`, the evening of 2026-12-27): the skin from 3.5 cm up the sleeve to where the
+pack's glove ends on each finger, 1.5 mm out, with the pack's leather on it. (Moved onto the
+fingers and weighed by them, as they were for an afternoon, they were torn and folded at the web
+of the thumb.) So any glove more than 5 mm beside its hand fits it, and bends as it does; and the fingers are decimated by themselves, to `fingers` of
 people.toml's `[build] ratios`, so that the budget does not make shards of them. The cast's
 6,000 triangles became 6,600 for them (CONTENT.md 7.3).
 

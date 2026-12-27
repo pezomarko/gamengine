@@ -308,6 +308,11 @@ fn finish(p: &mut Pose, i: &AnimInput) {
     if i.crouched && i.state != anim::COMMAND {
         crouch(p, i);
     }
+    look(p, i);
+}
+
+/// The chest and the head follow the pitch.
+fn look(p: &mut Pose, i: &AnimInput) {
     let pitch = i.pitch.clamp(-60.0, 60.0);
     p.rot[CHEST] = ry(pitch * 0.2) * p.rot[CHEST];
     p.rot[HEAD] = ry(pitch * 0.45) * p.rot[HEAD];
@@ -1042,18 +1047,22 @@ impl Animator {
         if let (Some(set), true, anim::RUN | anim::AIR) = (set, clipped, i.state) {
             p = self.carried(set, i, motion.hold, p);
         }
-        self.led = match motion.held {
-            Some(held) => self.lay_held(&mut p, i, motion, &held),
-            None => None,
-        };
         // The squat is measured from hips that stand level over the feet: a clip's own
         // sunk or turned hips under it would put the feet through the floor and the
-        // head off the crouched hitbox.
+        // head off the crouched hitbox. (It goes before what is held is laid: over it, its arms
+        // that hang took the weapon out of the stance's hands.)
         if i.crouched && i.state != anim::COMMAND && std::mem::take(&mut clipped) {
             p.offset = Vec3::ZERO;
             p.rot[HIPS] = Quat::IDENTITY;
         }
-        finish(&mut p, i);
+        if i.crouched && i.state != anim::COMMAND {
+            crouch(&mut p, i);
+        }
+        self.led = match motion.held {
+            Some(held) => self.lay_held(&mut p, i, motion, &held),
+            None => None,
+        };
+        look(&mut p, i);
         p
     }
 

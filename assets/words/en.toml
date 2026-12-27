@@ -4350,3 +4350,5 @@ text = "The Narrows open when you are bound. Perform the Rite at the monastery's
 text = "The West Pass opens when the Captain is dead. Kill him at the Spring."
 [said.deep_water]
 text = "Deep water carried you back. You can wade to the waist and no deeper."   # zone/water.rs: set down at its dry place (WORLD.md 2.3)
+[said.no_footing]
+text = "No footing there. You were set down where you last stood."   # zone/water.rs: at rest on no floor for three seconds (WORLD.md 4)

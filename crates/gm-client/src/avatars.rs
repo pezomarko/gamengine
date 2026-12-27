@@ -29,6 +29,9 @@ use crate::render::{EntityDraw, Gpu};
 use crate::{Error, Options};
 use gm_net::control::BODY_PLACES;
 
+mod view;
+pub use view::ViewMotion;
+
 /// Key of the own body among the animators.
 /// The paperdoll's key: its own animation track.
 pub const DOLL: u32 = u32::MAX - 1;
@@ -905,15 +908,9 @@ impl Avatars {
         self.with_model = 0;
     }
 
-    /// Add one body: its character draw, and its markers to `boxes`.
-    pub fn push(
-        &mut self,
-        body: &Body,
-        dt: f32,
-        bsp: &Bsp,
-        characters: &Characters,
-        boxes: &mut Vec<EntityDraw>,
-    ) {
+    /// The model a body is drawn with this frame, and its tint: its own, else its official
+    /// look dressed in its patches, else the mannequin.
+    fn model_of(&mut self, body: &Body) -> (usize, [f32; 3]) {
         let frame = (body.frame as usize).min(3);
         let model_slot = if body.key == OWN && self.own_slot.is_some() {
             self.own_slot
@@ -923,7 +920,7 @@ impl Avatars {
                 _ => None,
             }
         };
-        let (slot, mut tint) = match model_slot {
+        match model_slot {
             Some(slot) => {
                 self.with_model += 1;
                 (slot, [1.0; 3])
@@ -934,7 +931,19 @@ impl Avatars {
                 Some(slot) => (self.dressed(slot, &body.patches), [1.0; 3]),
                 None => (self.mannequins[frame], MANNEQUIN_TINT),
             },
-        };
+        }
+    }
+
+    /// Add one body: its character draw, and its markers to `boxes`.
+    pub fn push(
+        &mut self,
+        body: &Body,
+        dt: f32,
+        bsp: &Bsp,
+        characters: &Characters,
+        boxes: &mut Vec<EntityDraw>,
+    ) {
+        let (slot, mut tint) = self.model_of(body);
         // Auras: a staggered or rooted body darkens, a hasted one brightens.
         let has = |s: Status| body.status & (1 << s.index()) != 0;
         if has(Status::Stagger) || has(Status::Root) {
@@ -1191,78 +1200,6 @@ impl Avatars {
         // The marks round a body (its aspects' ring, its name) are the frame's: the
         // effects and the HUD draw them (LOOK.md 13); nothing solid stands for them.
         let _ = (feet, boxes);
-    }
-
-    /// The view model (LOOK.md 6.4): the held prop drawn in view space, at the bottom
-    /// right of the frame, its business end along the look, bobbing with `stride` (in
-    /// strides) and kicked back by `kick` (1 at a launch, decaying to 0).
-    #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
-    pub fn view_model(
-        &mut self,
-        slot: usize,
-        fit: Mat4,
-        eye: Vec3,
-        yaw: f32,
-        pitch: f32,
-        stride: f32,
-        kick: f32,
-        swing: f32,
-        reload: f32,
-        light: [f32; 3],
-    ) {
-        let (sy, cy) = yaw.to_radians().sin_cos();
-        let (sp, cp) = pitch.to_radians().sin_cos();
-        let forward = Vec3::new(cp * cy, cp * sy, -sp);
-        let right = Vec3::new(sy, -cy, 0.0);
-        let up = right.cross(forward).normalize_or(Vec3::Z);
-        // A hand's width to the right, a little under the eye, half a metre out; the bob is
-        // a figure of eight a stride long; the kick pulls it back and tips it up.
-        let bob = Vec3::new(
-            (stride * std::f32::consts::TAU).sin() * 0.6,
-            0.0,
-            (stride * 2.0 * std::f32::consts::TAU).sin() * 0.4,
-        );
-        // A swing carries it across the view (LOOK.md 13): drawn back to the right in the
-        // windup (`swing` under 0), cut across to the left (over 0).
-        // (Twice as far out as the hand is, so that it takes a corner of the view and
-        // not half of it: a view model is seen, the fight is looked at.)
-        // The reload (MODES.md 3.2, LOOK.md 6.4): the weapon is brought down and rolled
-        // over to the left to be worked, with the off hand's bob at it, and raised again
-        // at the end; `reload` is how far along it is, 0 when none.
-        let working = if reload > 0.0 {
-            let ease = |x: f32| x * x * (3.0 - 2.0 * x);
-            ease((reload / 0.22).min(1.0)) * ease(((1.0 - reload) / 0.22).min(1.0))
-        } else {
-            0.0
-        };
-        let busy = working * (reload * 9.0 * std::f32::consts::TAU).sin();
-        let at = eye
-            + forward * (26.0 - kick * 4.0 + swing.max(0.0) * 4.0 - working * 3.0)
-            + right * (11.0 + bob.x - swing * 14.0 - working * 3.0)
-            + up * (-10.0 + bob.z + swing.abs() * 2.0 - working * 4.5 + busy * 0.6);
-        // The prop's +X along the look (its +Y to the left, +Z up), then, in its own
-        // frame, tipped up by the kick and turned a little inward.
-        let basis = Mat4::from_cols(
-            forward.extend(0.0),
-            (-right).extend(0.0),
-            up.extend(0.0),
-            at.extend(1.0),
-        );
-        let tip = Mat4::from_rotation_y((-(4.0 + kick * 14.0f32) + working * 24.0).to_radians());
-        let inward = Mat4::from_rotation_z((8.0f32 + swing * 62.0 + working * 18.0).to_radians())
-            * Mat4::from_rotation_x((swing * -35.0f32 - working * 40.0 + busy * 3.0).to_radians());
-        self.draws.push(CharacterDraw {
-            slot,
-            world: Mat4::IDENTITY,
-            pose: Pose::default(),
-            tint: [1.0; 3],
-            light,
-            attach: Some(basis * inward * tip * fit),
-            hide: 0,
-            veil: Veil::NONE,
-            ground: Vec4::ZERO,
-        });
     }
 
     /// The paperdoll (LOOK.md 5): one body's draws on their own, in model space at the
