@@ -3168,6 +3168,40 @@ a mix), so two spacings must agree along their shared edge, the fine tile's ever
 node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
 and the collider and the drawing must take the edge as the coarse one's.
 
+**The City's places, blocked out (2026-12-27, package G8).** What the game needs to run in the
+City is in the City's own tables (`entities.map.txt`, `landmarks.csv`; the outer posts in
+`six/entities.map.txt`), its names in `en.toml`; a list of every place against what the tables
+held is kept outside the repository ("The City's places", 2026-12-26). Now: **the tavern** is a
+house of its own on the Great Square's west edge, 24 by 14 m, hollow, a door 4 m wide and 3.5 m
+high facing the square, the goal `hire` inside and an area with the air `hall` (a door's band,
+192); the plan's 84 by 60 m block, which stood on lane.04 with no door, is gone. **The forge**
+(the plan's building) has its `gm_forge` 1.5 m off its south wall under the chimney's end, a
+`gm_rack` beside it (no practice there: it lends nothing, START.md 3.3) and the smith's post
+(`smith#2`). **The Arena's door** has a `gm_travel` to `arena` before its portcullis, the goal
+`to:arena`, and four arrivals keyed `from:arena` facing out; the area before it is
+`arena_gate`, and the City's `arena` area is `arena_ground` (the key `arena` is the Arena's
+zone and its words). **The Great Market's grid** is 16 by 16 tiles 10 m apart (256: a full
+zone's 200 bodies each with a stall and room over, half the 512 a land may have, a 6 m aisle
+round every stall), its east column the play stack's sellers' (a table read by people, part 3).
+**Rest places**: 22 groups of four spawns, each named (`city_square`, `city_north_gate`, ...;
+the generator makes none for the City since), so that no point of a street or lane lies more
+than 420 m from one, measured on the plan's sampled lines; every spawn faces the Bell Tower.
+**Signposts**: a second post on the square, inside and outside each gate, East, South and West
+Street at the ring, and the forks of East Street with lane.13 and of West Street with lane.11
+(14 posts of 46 arms, and the Gardens a fifth arm on North Street's at the ring; a post holds five). `market_quarter`'s box now holds the Great Market and
+the Storehouse; the City's green is **The Common** (DECISIONS 2026-12-24, 18). Measured: `land
+check` green on the pair (186 of 186 places) and the country (461 of 461); the four pins and
+the counts of every build taken again (the pair 2,701 solids, 115 spawns, 51 signs, 5 goals,
+20 areas, 115 props; the country 59 areas of 64, 125 signs, 34 goals, 262 spawns, 258 props).
+In the build `pair` alone Quarry Hills' spawns are no rest places any more (a land that names
+one names them all; the first build and the country name Quarry Hills' by the generator). The
+tavern's door is 4 m and on one row of the land's cells: at 3 m the flood, which goes from
+triangle to triangle, did not see through it. Rejected: the plan's tavern made hollow (an 84 m
+hall, on a lane); a grid at 5 m (a stall within the block cannot be reached when its neighbours
+stand); the City's rest places left to the generator (two, 1.5 km apart). The houses stay A:
+B, decided, is a rule of the generator's (it reads the houses from `world-plan.json` and builds
+one solid a part); its table is kept outside the repository for the coder.
+
 **The first build** (2026-12-25, package WV1): `gm-tools land build first` writes the pair
 and Monastery Valley as one land, from the valley's inputs beside the pair's; section 16.
 

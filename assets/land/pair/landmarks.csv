@@ -117,8 +117,14 @@ Arena,ring,box,33723,7196,926,448,42.01,964,1519,bo_curtain
 Arena,ring,box,34282,7814,876,448,54.13,982,1538,bo_curtain
 Arena,ring,box,34666,8500,836,448,67.69,1004,1560,bo_curtain
 Arena,ring,box,34863,9229,813,448,82.41,1026,1583,bo_curtain
-Tavern,walls,box,-7104,-6720,2688,1920,-10,638,984,bo_wall
-Tavern,roof,gable along len,-7104,-6720,2688,1920,-10,984,1176,bo_slate
+Tavern,north wall,box,-6592,-2124,448,24,0,721,1001,bo_wall
+Tavern,south wall,box,-6592,-2868,448,24,0,721,1001,bo_wall
+Tavern,back wall,box,-6804,-2496,24,720,0,721,1001,bo_wall
+Tavern,front wall,box,-6380,-2708,24,296,0,721,1001,bo_wall
+Tavern,front wall,box,-6380,-2284,24,296,0,721,1001,bo_wall
+Tavern,door lintel,box,-6380,-2496,24,128,0,876,1001,bo_wall
+Tavern,walls,box,-6592,-2496,768,448,90,1001,1017,bo_slate
+Tavern,roof,gable along len,-6592,-2496,768,448,90,1017,1209,bo_slate
 Forge,walls,box,-14304,6528,2688,2112,8,783,1018,bo_wall
 Forge,roof,gable along len,-14304,6528,2688,2112,8,1018,1178,bo_slate
 Forge,chimney,box,-13505,6640,96,96,8,1018,1274,bo_stone
