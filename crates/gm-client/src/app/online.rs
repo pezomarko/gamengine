@@ -1649,6 +1649,7 @@ impl App {
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
         o.hud = std::mem::take(&mut o.hud).in_another_zone();
+        self.screens.notices.in_another_zone();
         self.doors.forget();
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already
@@ -1989,6 +1990,12 @@ impl App {
         self.screens.notices.toast(id, tone, text);
     }
 
+    pub(super) fn toast_here(&mut self, id: &str, tone: Tone, text: impl AsRef<str>) {
+        let text = self.keyed(text.as_ref());
+        log::info!("{text}");
+        self.screens.notices.toast_here(id, tone, text);
+    }
+
     /// A sentence with its `{k.action}` key caps filled for the style played, on what
     /// the hands are on.
     fn keyed(&self, text: &str) -> String {
@@ -2003,7 +2010,7 @@ impl App {
     /// A refusal in a sentence, a server's own as it comes, as a toast: the same one again
     /// is counted on its line, another has a line of its own.
     pub(super) fn refused(&mut self, why: &str) {
-        self.toast(why, Tone::Bad, why);
+        self.toast_here(why, Tone::Bad, why);
     }
 
     /// Everyone in the zone, as the zone lists them at the start.
@@ -2491,7 +2498,7 @@ impl App {
             self.sound.play(crate::sound::synth::Cue::Chime);
             let who = [("who", from.as_str().into())];
             let id = format!("invited.{from}");
-            self.toast(&id, Tone::Plain, say(W::SaidPartyInvitedText, &who));
+            self.toast_here(&id, Tone::Plain, say(W::SaidPartyInvitedText, &who));
         }
     }
 
@@ -2525,7 +2532,7 @@ impl App {
             self.sound.play(crate::sound::synth::Cue::Chime);
             let who = [("who", name.as_str().into())];
             let id = format!("trade.{name}");
-            self.toast(&id, Tone::Plain, say(W::SaidTradeAsksText, &who));
+            self.toast_here(&id, Tone::Plain, say(W::SaidTradeAsksText, &who));
         }
     }
 
@@ -3063,7 +3070,7 @@ impl App {
             Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
         };
         log::info!("order: {word:?}");
-        self.toast("order", Tone::Bad, said);
+        self.toast_here("order", Tone::Bad, said);
     }
 
     /// The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;

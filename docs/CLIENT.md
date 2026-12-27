@@ -1034,6 +1034,15 @@ The rules, each held by a test of `notice/tests.rs`:
 - **A lane's clock runs only while the lane is drawn.** With a window up (the menu, the
   bag, a page) only a card is drawn; under a card, only the card; before the body is in the
   world (4.4: the first snapshot) nothing. What was not drawn has its whole time when it is.
+- **What is about the place goes with it** (2026-12-27). Whoever says a notice says whether it
+  is about the place one is in (`Notice::local`, `App::toast_here`: who killed you and when you
+  get up, a room that fills again, why a key, an order or a door did nothing here, who asks to
+  trade, the place's name) or about the player (bought, earned, what is in the hands, the way
+  to go). At the next zone's Welcome the first kind goes, up or waiting, with the line over the
+  bar (`Notices::in_another_zone`, beside `HudState::in_another_zone`); the chat log keeps it.
+  Until then "You get up in 3 s." was still read in the Town by one who stood there whole. A
+  line of the zone's own (`Notices::echo`) stays its five seconds: "You are taken to the Town."
+  is read on arrival.
 - **What happened is in the chat log too** (5), once, as the game's own line
   (`Chat::told`): a toast and a banner when they are said, a card by the line its owner
   gives it. A prompt is of the moment and is not; nor is a lesson (4.10), which is no event
