@@ -2287,6 +2287,24 @@ from the edge as far as a straight sheet down to the lower water must to clear t
 under it, a quarter, a half and three quarters down (the nearest of none, half and all the
 way to where that water was found, and 64 and 128 units past it); a weir's stays upright.
 
+**A face as wide as the water below it; a high fall broken (2026-12-27, TB-88).** A single
+face (a weir's upright one, or a fall higher than 3 m) is now as wide as the ground under
+the lower water's level holds where the face meets it, top to foot, and a low step's strips
+no wider than their foot, the first as wide as it ends: edges that run on over the bank
+beside a sill hung plates down the bank, a film over its own lowest ground (V29). A fall
+higher than a step (the Spring's) is drawn in ten bands down: at each side no other fall of
+its tile shares it narrows by 8% of its width at the lip, spreads by 6% of its height to the
+foot (2 m at most), and wanders by up to 22% of its width by a hash of its place, with a
+strand of water beside it from under the lip to partway down; the white at its foot and the
+spray follow the width it holds and the spread. Client only: no pin moved for it. Rejected:
+fading the sides in the shader (the face is opaque, drawn with the solids; a seen-through
+face sorts against the spray). **The Spring's pool** (`pool`, 20 by 18 m at 329.5 m, in the
+first build since WV1) does not show from V35 because of the eye: V35 stands in the stream's
+cut, its eye 1.4 m over the bed and so at the hollow's floor (330.0 m), 0.5 m over the pool
+36 to 54 m off; from there a flat pool is a band of under 0.3 degrees behind the floor's rim.
+From the hollow's floor 25 m off it lies at the fall's foot with the stream leaving it (the
+package's frames). Moving V35's eye is the views table's, not this package's.
+
 **Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
 that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
 instances of the land: the client grows them from the kind of ground under each cell of
@@ -3864,6 +3882,7 @@ levels hold 611 wet nodes, one every 4.5 m), so 31 reaches are in two to four pi
 reach in seven, and the tail race holds none. A weir's sill is a solid: at each of the 96
 weirs but the mill's (a row of the table) a stone sill across the channel by the mill weir's
 rule (1 m thick, 2 m into each bank, 0.1 m over the reach above).
+
 
 **Water a body walks out of** (2.3, 15's check; the architect's answer 4 of 2026-12-25, after
 TW3). The stream's, the race's and the pool's banks are the template's 1 in 1.5 (W8 2.7) and
