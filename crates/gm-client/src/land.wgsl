@@ -210,6 +210,24 @@ fn land_fog(rel: vec3<f32>) -> f32 {
     return 1.0 - thin * (1.0 - smoothstep(land.reach.x, land.reach.y, d));
 }
 
+// A lit colour under `f` of the fog (LOOK.md 15.5, "The far faces"): its colour goes to the
+// fog's as the share says, so that the far is cooler or greener as the zone's air is, and is
+// that colour at the edge of what is drawn; its lightness goes half of that way and half by
+// the ratio (the logarithms mixed), so that a face in the sun and one in the shade, or a pale
+// tower and the dark wall behind it, keep more of their difference over the kilometres.
+fn fogged(c: vec3<f32>, f: f32) -> vec3<f32> {
+    let m = mix(c, land.fog_color.rgb, f);
+    // (Within the first hundred metres or so the two ways differ by less than a level: the
+    // grown cover and the near ground, most of a frame's pixels, are spared the power.)
+    if (f < 0.02) {
+        return m;
+    }
+    let lm = max(luminance(m), 1e-5);
+    let lc = max(luminance(c), 1e-4);
+    let kept = lc * pow(max(luminance(land.fog_color.rgb), 1e-4) / lc, f);
+    return m * (mix(lm, kept, 0.5) / lm);
+}
+
 // A paint's sRGB bytes as light.
 fn paint_light(bytes: vec3<u32>) -> vec3<f32> {
     let c = vec3<f32>(bytes) / 255.0;
@@ -523,7 +541,7 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
         steep = a.steep;
     }
     albedo = laid_over(albedo, in, n, world, far, dx, dy, steep);
-    return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
+    return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
 }
 
 // The ground of a tile wholly past the tiles' reach (and all of it on an adapter that is
@@ -534,7 +552,7 @@ fn fs_ground_far(in: GroundOut) -> @location(0) vec4<f32> {
     let n = normalize(in.normal);
     let world = in.rel.xy + land.anchor.xy;
     let albedo = laid_over(in.paint, in, n, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0), in.steep);
-    return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
+    return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
 }
 
 // A corner of a face of a solid (land.rs `SolidVertex`), and the tile that draws it.
@@ -594,7 +612,7 @@ fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
             albedo = wears.means[in.layer].rgb * in.colour;
         }
     }
-    return vec4<f32>(mix(albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
+    return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
 }
 
 // A tree (land/trees.rs): a scenery model of the pack drawn in instances, one draw a
@@ -658,7 +676,7 @@ fn vs_tree(in: TreeIn) -> TreeOut {
 fn fs_tree(in: TreeOut, @builtin(front_facing) facing: bool) -> @location(0) vec4<f32> {
     let albedo = textureSample(tree_atlas, tree_sampler, in.uv);
     let light = select(in.back, in.front, facing);
-    return vec4<f32>(mix(albedo.rgb * light, land.fog_color.rgb, in.fog), 1.0);
+    return vec4<f32>(fogged(albedo.rgb * light, in.fog), 1.0);
 }
 
 // A model whose atlas is cut out (leaf cards): clear where the atlas is.
@@ -667,7 +685,7 @@ fn fs_tree_cut(in: TreeOut, @builtin(front_facing) facing: bool) -> @location(0)
     let albedo = textureSample(tree_atlas, tree_sampler, in.uv);
     if (albedo.a < 0.5) { discard; }
     let light = select(in.back, in.front, facing);
-    return vec4<f32>(mix(albedo.rgb * light, land.fog_color.rgb, in.fog), 1.0);
+    return vec4<f32>(fogged(albedo.rgb * light, in.fog), 1.0);
 }
 
 // The sky: one triangle over the whole frame at the far depth, drawn where nothing else

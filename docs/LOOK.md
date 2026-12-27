@@ -2706,6 +2706,20 @@ zone's olive) with level bands. What holds, step by step:
   buttresses of one, are not the same grey, and the near tiles wear the same variation. A
   face is darker as it steepens past 42 degrees (1.12 to 0.82 of its light by 78): ledges and
   slabs catch the light and hold scree, sheer faces do not.
+- **The air keeps contrast** (`land.wgsl` `fogged`, for the ground, the solids, the water and
+  the trees alike). The fog's share is the zone's as before, and a colour goes to the fog's
+  colour by it, so that the far is cooler (or greener, or greyer) as the zone's air is and is
+  the fog's colour at the edge of what is drawn: nothing is drawn that is not there. Its
+  lightness goes half of that way and half by the ratio (the two logarithms mixed by the
+  share), so that a lit face and a shaded one, or a pale tower and the dark wall behind it,
+  keep more of their difference over the kilometres. The monastery's tower against the north
+  wall, in CIE L* (tower against what stands behind it): from the terraces (V18) +3.2 on the
+  base, +4.3 after the steps above, +7.5 now; from the cart track (V37, the gate's tower)
+  +2.2, +4.3, +8.7. From the abbey path (V26) the tower stands behind the path's trees, before
+  and after. Rejected: the lightness wholly by the ratio (the far woods went black), a denser
+  or a bluer fog (the valley's density and every zone's colour are the light table's and stay).
+  A piece (a map, 14.8) keeps the map's fog: at 1.5 km its pale faces differ from the land's
+  by about 1 %, its darkest by up to a fifth; the map's shader is not this package's.
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
