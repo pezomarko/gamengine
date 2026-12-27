@@ -722,3 +722,52 @@ fn a_slow_worker_changes_no_tick_of_the_zone() {
         }
     }
 }
+
+#[test]
+fn on_land_a_blow_between_strangers_at_one_foe_is_answered() {
+    use gm_ai::Doing;
+    use gm_ai::director::CompanionSpec;
+    let camp = Vec2::new(2400.0, 1800.0);
+    let (mut zone, mut director) = zone_with(&[post("cutthroat", "orchard", camp, 180.0)]);
+    let [a, b] = [1650.0, 1950.0].map(|y| soldier(&mut zone, Vec2::new(1800.0, y), 0.0));
+    let [of_a, of_b] = [a, b].map(|commander| {
+        let spec = CompanionSpec {
+            name: "tank".into(),
+            build: zone.content.build("ironclad").unwrap().clone(),
+            recruit: true,
+            hire: None,
+        };
+        director
+            .add_companion(&mut zone, world(), commander, spec)
+            .expect("a slot")
+    });
+    let foe = director.creatures_of(&zone, "orchard")[0].0;
+    for id in [of_a, of_b, foe] {
+        zone.player_mut(id).unwrap().health = 20_000;
+    }
+    for (attacker, target) in [(a, foe), (b, foe), (of_a, b)] {
+        let blow = ZoneEvent::Hit {
+            kind: HitKind::Melee,
+            attacker,
+            target,
+            amount: 3,
+            absorbed: 0,
+            at: Vec3::ZERO,
+            matchup: None,
+        };
+        director.post_step(&mut zone, world(), &[blow]);
+    }
+    let fights = |director: &Director, id| {
+        let ledger = director.ledger("orchard").expect("the fight is on");
+        ledger.is_participant(id)
+    };
+    assert!(fights(&director, a) && fights(&director, b));
+    for _ in 0..RATE.ms_to_ticks(400) {
+        director.renew_tiles(&zone, world());
+        director.pre_step(&mut zone, world());
+        zone.step(world());
+        let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
+        director.post_step(&mut zone, world(), &events);
+    }
+    assert_eq!(director.squad(b)[0].mind.doing(), Doing::Fight(of_a));
+}

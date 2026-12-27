@@ -1269,6 +1269,14 @@ impl Director {
         }
     }
 
+    fn in_one_fight(&self, a: u32, b: u32) -> bool {
+        self.land.is_none()
+            && self.encounters.iter().any(|e| {
+                let on = |party: u32| e.ledger.participants().any(|(_, e)| e.party == party);
+                e.phase == Phase::Engaged && !e.quiet && on(a) && on(b)
+            })
+    }
+
     /// Before the simulation step: every mind thinks and hands its frame over.
     pub fn pre_step(&mut self, zone: &mut Zone, world: &dyn CollisionWorld) {
         // A zone without minds (a town, an arena of humans) pays nothing for having a
@@ -1277,8 +1285,14 @@ impl Director {
             return;
         }
         let now = zone.tick;
-        self.foes
-            .retain(|(_, _, until)| tick_delta(*until, now) > 0);
+        let mut foes = std::mem::take(&mut self.foes);
+        foes.retain(|(party, foe, until)| {
+            tick_delta(*until, now) > 0
+                && !self
+                    .who(zone, *foe)
+                    .is_some_and(|foe| self.in_one_fight(*party, foe.party))
+        });
+        self.foes = foes;
         {
             let (ids, creatures) = (&self.creature_ids, &self.creatures);
             self.view
@@ -1790,6 +1804,9 @@ impl Director {
                                 continue;
                             };
                             if a.party != t.party {
+                                if self.in_one_fight(a.party, t.party) {
+                                    continue;
+                                }
                                 let until = now.wrapping_add(ticks(GRIEVANCE_MS));
                                 self.foes
                                     .retain(|(p, f, _)| !(*p == t.party && *f == attacker));

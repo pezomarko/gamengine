@@ -62,7 +62,8 @@ waits for the acting director's word, because it changes the dungeon's balance.
 - **Bodies**: every living body within its sight radius (companions 1,400 u; creatures per
   definition) whose capsule centre has a clear point trace from the mind's eyes, and that is
   not stealthed beyond its Stealth radius (MATRIX.md 8). A body that damaged one of a party is
-  that party's foe for 10 s wherever it stands (it was felt, not seen). The trace is run lazily: candidates are
+  that party's foe for 10 s wherever it stands (it was felt, not seen), unless the two parties
+  are in one fight in the Dungeon (section 9). The trace is run lazily: candidates are
   ranked by what the mind wants (nearest, most hurt, highest threat) and tested in that order
   until one is seen, so a decision costs a few traces, not one per body in range.
 - Per body: position, velocity, facing, animation state, frame, aspects (the armour class until 2026-10-17), the
@@ -598,6 +599,22 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   dead are released to respawn. This is PLAN.md 5.2's stasis, per party: nobody finishes a
   boss another party softened, and a party that throws itself away undoes only its own work,
   never anyone else's. A released party that comes back starts from nothing.
+- **In the Dungeon strangers at one foe are one side** (2026-12-27; START.md 5: "strangers
+  inside are one raid"). Between two parties that are both on the ledger of the same engaged
+  encounter no blow makes a foe, whoever struck it, a person or a companion, and whomever it
+  met; what the one had against the other from before ends there, and nothing of it is
+  remembered after. One stray blow made the two squads fight each other beside the boss, and
+  every answer was a new grievance: 180 raids of two strangers cost 1,877 deaths, the same two
+  as one party 80, and with this rule 101 (104 with other seeds). About 10 meant blows a raid
+  are left, and are no fault: a stray one as a fight opens, before both are on its ledger, or
+  between two rooms, is a grievance as in 2.2, for 10 s or until the next common fight. A
+  party that only walks by is on no ledger, a fight with dummies is none, and out of a common
+  fight all is as in 2.2. The director asks it on a map, and **not on the open land**, where
+  2.2 holds beside a creature as anywhere: bound players may be at war there (WORLD.md 16),
+  and one blow at a creature must not buy a fight in which the other's squad looks on. A
+  commander's own `Attack` order on a stranger is still obeyed, and in a common fight the
+  stranger's squad does not answer it: it fights on against the creature, and he has his own
+  weapons and his own order.
 - **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was already
   fighting the squad in the Antechamber when the player got there. A boss does not notice a
   companion by sight, and the companion does not go for the boss, until its party faces him: its
