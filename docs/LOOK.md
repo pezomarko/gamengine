@@ -2983,6 +2983,20 @@ no reflection, no colour by depth"). A valley body's outline is its level's cont
   two colours and its haze by the ripple's slope, and the sun in glints off the ripple; the
   ripple and the threads fade where a pixel covers more than 20 cm of the surface, where
   they would only shimmer. No reflection pass, no second draw of the world.
+- **The stream's steps follow the bed.** A weir's foot stands out as far as a straight
+  sheet must to clear the bed's ramp (15.8; WORLD.md 8, K8), so a 1 to 2 m step of the stream
+  hung a sheet up to 20 m long, nearly level, opaque, over the reach below it and its banks:
+  the long flat facets by which the stream stepped down. A step no higher than 3 m whose
+  foot stands out is now drawn in strips of at most 1.5 m out from the edge (at most 16):
+  each strip's water a 19 cm film over the lowest ground across it, between the two levels
+  and never rising, so the water runs down the ramp and the banks, higher than the film,
+  hide its sides. A strip gentler than 14 degrees is running water (seen through, running
+  out from the edge at 1.5 m a second, 15.9 above); a steeper one falls, its streaks running
+  on from strip to strip; the white at the foot is as it was. A higher fall (the Spring's)
+  and an upright weir are one face as before. Falling water's glassy part between the
+  streaks gives back four tenths of the pale sky (an opaque dark plate among the new water
+  read as a board). Nothing was added to the land's files: the client already asks the
+  ground about every fall (`falls_in`).
 - Rejected: the threads by a noise turned to the flow (read 100 km from the land's origin,
   a turn of the way by a hair moved it a cell: pixel noise); the speed carried along without
   phases (the lines sheared into knots within a minute where the speed changes); a white

@@ -300,7 +300,20 @@ pub struct Fall {
     /// How far round its body's outline its first corner lies, units, wrapped at
     /// `ALONG_WRAP`: the streaks down two falls side by side run on from one to the next.
     pub along: f32,
+    /// The face in `rows` strips from its lip to its foot, evenly out along `out`: the
+    /// water's height at the start of each and at the foot (LOOK.md 15.9). A low step's
+    /// water follows the bed down (the lowest of the ground across it and a film, never
+    /// rising); a fall higher than `STEP_MOST`, or one that stands upright, is one strip.
+    pub rows: u8,
+    pub heights: [f32; ROWS_MOST + 1],
 }
+
+/// The most strips a face is drawn in, and how long one is at least, units (1.5 m).
+pub const ROWS_MOST: usize = 16;
+const ROW_LENGTH: f32 = 48.0;
+/// A step no higher than this follows the bed, units (3 m); the water over the bed, units.
+const STEP_MOST: f32 = 96.0;
+const FILM: f32 = 6.0;
 
 /// Where a fall's distance round its outline wraps, units: the shader's streaks repeat
 /// there (its noise repeats every 256 cells of 20 units).
@@ -609,6 +622,32 @@ impl Wet {
                 .into_iter()
                 .find(|&o| clears(o))
                 .unwrap_or(d + 128.0);
+            // A low step's water down the bed: the lowest ground across each strip's start,
+            // a film over it, between the two levels and never rising.
+            let mut heights = [0.0; ROWS_MOST + 1];
+            let rows = if level - foot <= STEP_MOST && o > 0.0 {
+                ((o as f32 / ROW_LENGTH).ceil() as usize).clamp(1, ROWS_MOST)
+            } else {
+                1
+            };
+            heights[0] = level;
+            for (i, h) in heights.iter_mut().enumerate().take(rows).skip(1) {
+                let s = o * i as f64 / rows as f64;
+                let lowest = [0.1, 0.3, 0.5, 0.7, 0.9]
+                    .iter()
+                    .filter_map(|&u| {
+                        let x = p[0] as f64 + dx * u + dy / length * s;
+                        let y = p[1] as f64 + dy * u - dx / length * s;
+                        ground(x, y)
+                    })
+                    .reduce(f32::min)
+                    .unwrap_or(foot);
+                *h = (lowest + FILM).clamp(foot, level);
+            }
+            for i in 1..rows {
+                heights[i] = heights[i].min(heights[i - 1]);
+            }
+            heights[rows] = foot;
             falls.push(Fall {
                 a: [p[0] as f32, p[1] as f32],
                 b: [q[0] as f32, q[1] as f32],
@@ -618,6 +657,8 @@ impl Wet {
                 paint: bodies[k].paint,
                 foot_paint,
                 along: (self.lengths[k][e] % ALONG_WRAP) as f32,
+                rows: rows as u8,
+                heights,
             });
         }
         falls
@@ -792,6 +833,44 @@ mod tests {
         assert!(Shores::of(Vec::new(), 8192.0).is_empty());
     }
 
+    /// LOOK.md 15.9: a low step's face follows the bed down in strips, a film over the
+    /// lowest ground across each, never rising, from the upper level to the lower.
+    #[test]
+    fn a_low_steps_face_follows_the_bed_down() {
+        // A channel along x: the upper reach's bed at 79 to x = 1000, a ramp down to 15 at
+        // x = 1400, the lower reach (level 16) from there; banks at 100 beside it.
+        let upper = water(
+            "stream.00",
+            80 * 4,
+            &[[0, 0], [1000, 0], [1000, 400], [0, 400]],
+        );
+        let lower = water(
+            "stream.01",
+            16 * 4,
+            &[[1400, 0], [2000, 0], [2000, 400], [1400, 400]],
+        );
+        let ground = |x: f64, y: f64| -> Option<f32> {
+            Some(if !(0.0..=400.0).contains(&y) {
+                100.0
+            } else if x < 1000.0 {
+                79.0
+            } else {
+                (79.0 - (x - 1000.0) * 0.16).max(15.0) as f32
+            })
+        };
+        let wet = Wet::of(&[upper, lower], &[], 8192, ground);
+        let falls: Vec<&Fall> = wet.falls.values().flatten().collect();
+        assert_eq!(falls.len(), 1, "{falls:?}");
+        let f = falls[0];
+        // Its foot 512 units out, in 11 strips of at most 1.5 m.
+        assert_eq!((f.out, f.rows), ([512.0, 0.0], 11));
+        let h = &f.heights[..=11];
+        assert_eq!((h[0], h[11]), (80.0, 16.0));
+        assert!(h.windows(2).all(|w| w[1] <= w[0]), "{h:?}");
+        // The first strip's end: the ramp 46.5 units out (71.6) and the film.
+        assert!((h[1] - 77.6).abs() < 0.2, "{h:?}");
+    }
+
     /// LOOK.md 15.9: a running body flows along its banks towards the lower body that takes
     /// it, faster where it falls more; still water has no flow.
     #[test]
@@ -900,6 +979,12 @@ mod tests {
                 paint: [64, 104, 132],
                 foot_paint: [64, 104, 132],
                 along: 1000.0,
+                rows: 1,
+                heights: {
+                    let mut h = [0.0; ROWS_MOST + 1];
+                    (h[0], h[1]) = (80.0, 30.0);
+                    h
+                },
             }
         );
         assert!(wet.falls.contains_key(&[0, 0]));

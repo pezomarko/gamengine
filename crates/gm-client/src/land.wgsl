@@ -732,7 +732,10 @@ fn falling(in: SolidOut) -> vec3<f32> {
     let streak = clamp(0.5 + 2.2 * (0.65 * s1 + 0.35 * s2 - 0.5), 0.0, 1.0);
     let w = smoothstep(0.0, min(320.0, 0.8 * in.fallen.y), down);
     let white = smoothstep(0.75 - 0.45 * w, 1.0 - 0.3 * w, streak) * mix(0.25, 1.0, smoothstep(0.03, 0.5, in.fallen.x));
-    let glassy = water * (0.8 + 0.4 * s1);
+    // (The glassy water between the streaks gives back some of the pale sky, as running
+    // water on the flat does, LOOK.md 15.9: an opaque dark plate among it read as a board.)
+    let horizon = land.sky_horizon.rgb * land.sky_horizon.rgb;
+    let glassy = mix(water * (0.8 + 0.4 * s1), horizon, 0.4);
     return mix(glassy, WHITE_WATER * mix(in.light, rough, 0.6), white);
 }
 

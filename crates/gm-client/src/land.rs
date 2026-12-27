@@ -538,6 +538,11 @@ const FOAM_MAX: f32 = 224.0;
 const FOAM_LIFT: f32 = 1.0;
 /// A fall lower than this throws no spray, units (a metre).
 const SPRAY_FROM: f32 = 32.0;
+/// A strip of a low step's face whose normal is at least this upright is running water,
+/// not a fall (land.wgsl `vs_solid`: falling water is steeper than 14 degrees); how fast
+/// it runs out from the edge, units a second (1.5 m).
+const RUNS_FROM: f32 = 0.97;
+const RAPID_SPEED: f32 = 48.0;
 /// The spray is drawn this near the eye, units (1 km).
 const SPRAY_REACH: f64 = 32000.0;
 
@@ -2427,15 +2432,69 @@ impl TileMesh {
             let at = |p: Vec3, z: f32| [p.x, p.y, z];
             // Down its face: how far round the outline (the streaks run on from one fall to
             // the next) and how far down from the lip, units.
-            let (u0, u1, slant) = (fall.along, fall.along + length, down.length());
-            flat(
-                &[at(a + o, foot), at(b + o, foot), at(b, top), at(a, top)],
-                &[[u0, slant], [u1, slant], [u1, 0.0], [u0, 0.0]],
-                normal,
-                fall.paint,
-                (slant / 16.0).round().clamp(1.0, 254.0) as u8,
-                false,
-            );
+            // A low step's face follows the bed down in strips (LOOK.md 15.9): a strip as
+            // gentle as running water is running water, seen through and flowing out from
+            // the edge; a steeper one falls, its streaks running on down the strips.
+            let rows = usize::from(fall.rows).clamp(1, water::ROWS_MOST);
+            let strip = |i: usize| {
+                let (s0, s1) = (i as f32 / rows as f32, (i + 1) as f32 / rows as f32);
+                let (z0, z1) = (fall.heights[i], fall.heights[i + 1]);
+                let piece = o * (s1 - s0) - Vec3::Z * (z0 - z1);
+                (o * s0, o * s1, z0, z1, piece)
+            };
+            let slant: f32 = if rows == 1 {
+                down.length()
+            } else {
+                (0..rows).map(|i| strip(i).4.length()).sum()
+            };
+            let (u0, u1) = (fall.along, fall.along + length);
+            let mut went = 0.0;
+            for i in 0..rows {
+                let (o0, o1, z0, z1, piece) = if rows == 1 {
+                    (Vec3::ZERO, o, top, foot, down)
+                } else {
+                    strip(i)
+                };
+                let corners = [
+                    at(a + o1, z1),
+                    at(b + o1, z1),
+                    at(b + o0, z0),
+                    at(a + o0, z0),
+                ];
+                let n_here = piece.cross(along).normalize_or(out);
+                if rows > 1 && n_here.z >= RUNS_FROM {
+                    let flow = [out.x * RAPID_SPEED, out.y * RAPID_SPEED];
+                    flat(
+                        &corners,
+                        &[flow; 4],
+                        [0, 0, 127, WATER],
+                        fall.paint,
+                        wear::NO_LAYER,
+                        true,
+                    );
+                } else {
+                    let normal = if rows == 1 {
+                        normal
+                    } else {
+                        [
+                            (n_here.x * 127.0).round() as i8,
+                            (n_here.y * 127.0).round() as i8,
+                            (n_here.z * 127.0).round() as i8,
+                            WATER,
+                        ]
+                    };
+                    let next = went + piece.length();
+                    flat(
+                        &corners,
+                        &[[u0, next], [u1, next], [u1, went], [u0, went]],
+                        normal,
+                        fall.paint,
+                        (slant / 16.0).round().clamp(1.0, 254.0) as u8,
+                        false,
+                    );
+                }
+                went += piece.length();
+            }
             // The pool broken white at its foot: a band of the lower water's surface out
             // from the foot, a little over it, and a wing either end a little lower that
             // fades to nothing (a neighbour fall's band covers it where the two meet). Its
