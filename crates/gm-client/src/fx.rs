@@ -18,6 +18,7 @@ use gm_core::vocab::DamageType;
 use gm_model::fx::{Beat, Row, Subject};
 
 pub mod fire;
+mod particles;
 pub mod recipes;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
@@ -1696,13 +1697,17 @@ impl Effects {
     /// An area on the floor, of the ability `of`: what its `stands` draws while it is
     /// there (the area's own: a disc with a rim and a ring running outward), and the frame
     /// it is first seen the moment it landed (a spell's `release`; made by a bolt, that
-    /// bolt's `impact`: a burst).
+    /// bolt's `impact`: a burst). `lies` is where it lies and the way it was cast (a
+    /// cone's own way, as the zone says it: a recipe's `arc = "row"` is about it), `arc`
+    /// its cone's whole angle where the caller knows it; else what the book knows of the
+    /// ability's row (all round for a disc, and for a row it does not know).
     #[allow(clippy::too_many_arguments)]
     pub fn area(
         &mut self,
         id: u32,
-        pos: Vec3,
+        lies: (Vec3, f32),
         radius: f32,
+        arc: Option<f32>,
         harmful: bool,
         of: Of,
         mesh: &mut FxMesh,
@@ -1710,11 +1715,15 @@ impl Effects {
         let frame = self.frame;
         let fresh = self.areas.get(&id).is_none_or(|(_, last)| last + 1 < frame);
         let place = Place {
-            at: pos,
+            at: lies.0,
+            // (`off` and the row's arc are about the way it was cast.)
+            yaw: lies.1,
             ..Place::default()
         };
         let row = Row {
             radius,
+            reach: radius,
+            arc_deg: arc.unwrap_or_else(|| self.book.arc(of)),
             ..Row::default()
         };
         let ctx = Ctx {
@@ -2208,6 +2217,9 @@ pub mod crowd {
     pub const CAST: f32 = 0.2;
     const BOLT_SPEED: f32 = 1200.0;
     const AREA_RADIUS: f32 = 128.0;
+    /// The whole angle of the crowd's area for a recipe that draws inside its row's arc (a
+    /// cone's, cast the way the member faces): the staff's cones' 70 degrees.
+    const AREA_ARC: f32 = 70.0;
 
     /// A member of the offline crowd as its fight needs it: its key (its index in the crowd),
     /// where its feet are, which way it faces, and its elements.
@@ -2379,7 +2391,8 @@ pub mod crowd {
                     fx.projectile(id, from + vel * age, vel, 3.0, by, eye, mesh);
                 }
                 if has(Kind::Area) && STANDING_IN.contains(&q) {
-                    fx.area(id, m.feet, AREA_RADIUS, !friend, area, mesh);
+                    let (lies, arc) = ((m.feet, m.yaw), Some(AREA_ARC));
+                    fx.area(id, lies, AREA_RADIUS, arc, !friend, area, mesh);
                 }
             }
             fx.draw(eye, mesh);
@@ -2887,8 +2900,9 @@ mod tests {
             fx.begin(0.016);
             fx.area(
                 3,
-                Vec3::new(0.0, 0.0, 10.0),
+                (Vec3::new(0.0, 0.0, 10.0), 0.0),
                 64.0,
+                None,
                 true,
                 Of::Unknown,
                 &mut mesh,
@@ -2904,7 +2918,15 @@ mod tests {
         fx.begin(0.016);
         fx.end();
         fx.begin(0.016);
-        fx.area(3, Vec3::ZERO, 64.0, true, Of::Unknown, &mut mesh);
+        fx.area(
+            3,
+            (Vec3::ZERO, 0.0),
+            64.0,
+            None,
+            true,
+            Of::Unknown,
+            &mut mesh,
+        );
         assert_eq!(fx.moments[2].len(), 2);
     }
 
@@ -3411,8 +3433,9 @@ mod tests {
             if (20..51).contains(&n) {
                 fx.area(
                     60,
-                    Vec3::new(80.0, 160.0, 0.0),
+                    (Vec3::new(80.0, 160.0, 0.0), 0.0),
                     128.0,
+                    None,
                     true,
                     Of::Unknown,
                     &mut mesh,
@@ -3421,8 +3444,9 @@ mod tests {
             if (45..60).contains(&n) {
                 fx.area(
                     61,
-                    Vec3::new(-90.0, 40.0, 0.0),
+                    (Vec3::new(-90.0, 40.0, 0.0), 0.0),
                     64.0,
+                    None,
                     false,
                     Of::Unknown,
                     &mut mesh,
