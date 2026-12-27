@@ -2,9 +2,9 @@ use std::path::Path;
 
 use glam::Vec3;
 use gm_core::build::{Build, ContentPack, Sheet, Slot, script_duration};
-use gm_core::collide::BoxWorld;
+use gm_core::collide::{Aabb, BoxWorld, Composite};
 use gm_core::matrix::Aspects;
-use gm_core::sim::{Driver, Input, Zone, yaw_toward};
+use gm_core::sim::{Company, Driver, Input, Mover, Nearby, Zone, step_mover, yaw_toward};
 use gm_core::tick::TickRate;
 use gm_core::trace::CollisionWorld;
 use gm_core::vocab::{Ability, Mode};
@@ -28,6 +28,7 @@ pub(super) struct Alone<'w> {
     words: Vec<Word>,
     tick: u32,
     yaw: f32,
+    pub astray: f32,
 }
 
 fn content(rate: TickRate) -> ContentPack {
@@ -55,7 +56,7 @@ fn soldier(pack: &ContentPack, skill: &str, team: u8) -> Sheet {
 }
 
 impl<'w> Alone<'w> {
-    fn new(world: &'w dyn CollisionWorld, skill: &str) -> Alone<'w> {
+    pub fn new(world: &'w dyn CollisionWorld, skill: &str) -> Alone<'w> {
         Alone::standing(world, skill, Vec3::new(0.0, 0.0, 24.0))
     }
 
@@ -83,6 +84,7 @@ impl<'w> Alone<'w> {
             words: Vec::new(),
             tick: 0,
             yaw: CAMERA,
+            astray: 0.0,
         };
         a.fill();
         a
@@ -128,8 +130,42 @@ impl<'w> Alone<'w> {
         self.zone.player(self.me).unwrap().mover.mv.origin
     }
 
-    fn begun(&self) -> bool {
+    pub fn begun(&self) -> bool {
         self.zone.player(self.me).unwrap().mover.script.is_some()
+    }
+
+    fn foreseen(&self, mut mover: Mover, sheet: &Sheet, input: &Input) -> Vec3 {
+        let others = || self.zone.players().filter(|p| p.alive && p.id != self.me);
+        let nearby: Vec<Nearby> = others()
+            .map(|p| Nearby {
+                id: p.id,
+                centre: p.capsule().center(),
+                bounds: p.mover.aabb(),
+                velocity: Vec3::ZERO,
+                team: p.team(),
+                party: 0,
+                unhurt: p.unhurt,
+            })
+            .collect();
+        let solids: Vec<Aabb> = nearby.iter().map(|b| b.bounds).collect();
+        let world = Composite {
+            world: self.world,
+            solids: &solids,
+            own: Some(mover.aabb()),
+            wards: &[],
+        };
+        let company = Company {
+            bodies: &nearby,
+            team: sheet.team,
+            party: 0,
+            camera_frames: true,
+        };
+        let (now, dt) = (self.zone.tick + 1, self.zone.rate.dt());
+        let mut done = Vec::new();
+        step_mover(
+            &world, sheet, &mut mover, input, now, dt, company, &mut done,
+        );
+        mover.mv.origin
     }
 
     pub fn step(&mut self) -> RpgFrame {
@@ -156,8 +192,10 @@ impl<'w> Alone<'w> {
             target: f.target,
             ..Input::default()
         };
+        let foreseen = self.foreseen(mover, &sheet, &input);
         self.zone.drive(self.me, input);
         self.zone.step(self.world);
+        self.astray = self.astray.max((self.at() - foreseen).length());
         f
     }
 

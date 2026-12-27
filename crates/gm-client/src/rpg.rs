@@ -158,6 +158,7 @@ pub struct Rpg {
     pub sides: Sides,
     /// The target is fought: the weapon's first move again and again.
     fight: bool,
+    blow_asked: bool,
     /// The body the last bolt was let go at.
     shot: Option<u32>,
     /// An item's key and the guard's, pressed during a blow of the fight: done as it ends.
@@ -501,6 +502,7 @@ impl Rpg {
         self.visit = None;
         if act == Act::Primary && self.keeps_on {
             self.begin_fight();
+            self.blow_asked = true;
         } else {
             self.act = Some((act, t));
         }
@@ -540,9 +542,9 @@ impl Rpg {
         }
     }
 
-    /// The input of one tick (MODES.md 5.3): WASD as pressed, else the action waiting for
-    /// its range, a cast placed on the ground, the walk to where a click was. `yaw` is the
-    /// camera's, what the axes are about; `tick` the last one the mover ran.
+    /// The input of one tick (MODES.md 5.3): WASD as pressed, and with it an action asked at a
+    /// target within reach; else the action waiting for its range, a cast placed on the ground,
+    /// the walk to where a click was. `yaw` is the frame's; `tick` the last one the mover ran.
     #[allow(clippy::too_many_arguments)]
     pub fn frame(
         &mut self,
@@ -573,8 +575,15 @@ impl Rpg {
         if self.at_once(&f, hands, &mut out) {
             return out;
         }
+        let blow = std::mem::take(&mut self.blow_asked).then_some(Act::Primary);
         if hands.walks() {
+            let asked = self.act.or(blow.zip(self.target));
             self.moved_by_hand();
+            self.act = asked;
+            let reaches = self.asked(&f, &mut out) == Some(None);
+            if !reaches || mover.script.is_none() {
+                self.act = None;
+            }
             if mover.script.is_none() {
                 self.aim = None;
             }
@@ -748,6 +757,8 @@ mod fight_tests;
 mod place_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod reach_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod run_tests;
 
 #[cfg(test)]
 mod tests {
