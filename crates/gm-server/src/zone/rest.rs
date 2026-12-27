@@ -237,7 +237,7 @@ impl Run {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::{ZoneConfig, ZoneWorld};
     use gm_core::sim::{HitKind, RESPAWN_MS, Spawn, ZoneEvent};
@@ -289,7 +289,7 @@ mod tests {
     }
 
     /// [`land_of`] with the zones `zones`.
-    fn land_with_zones(
+    pub(in crate::zone) fn land_with_zones(
         name: &str,
         zones: Vec<gm_land::regions::Zone>,
         places: impl Fn(&dyn Fn([i32; 2], i32, &str) -> String) -> String,
@@ -323,14 +323,14 @@ mod tests {
     }
 
     /// A body of a preset at `at`, facing east.
-    fn a_body(run: &mut Run, at: Vec3) -> EntityId {
+    pub(in crate::zone) fn a_body(run: &mut Run, at: Vec3) -> EntityId {
         let build = run.zone.content.build("blade").unwrap().clone();
         run.zone.add_player_at(build, 1, at, 0.0)
     }
 
     /// The body falls where it stands, as a blow that kills it would leave it (gm-core's
     /// own bookkeeping of a death, and the event the zone reads).
-    fn kill(run: &mut Run, id: EntityId) {
+    pub(in crate::zone) fn kill(run: &mut Run, id: EntityId) {
         let wait = run.zone.rate.ms_to_ticks(RESPAWN_MS);
         let now = run.zone.tick;
         let p = run.zone.player_mut(id).unwrap();
@@ -348,7 +348,7 @@ mod tests {
 
     /// The tick's stages until the body is up: where gm-core's respawn put it, and where
     /// and facing which way it stands once the zone has read the respawn.
-    fn rise(run: &mut Run, id: EntityId) -> (Vec3, Vec3, f32) {
+    pub(in crate::zone) fn rise(run: &mut Run, id: EntityId) -> (Vec3, Vec3, f32) {
         for _ in 0..run.zone.rate.ms_to_ticks(RESPAWN_MS) + 8 {
             run.simulate();
             let events: Vec<ZoneEvent> = run.zone.events.drain(..).collect();

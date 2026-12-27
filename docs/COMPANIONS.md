@@ -142,6 +142,68 @@ disconnects takes the squad along: nothing fights on for an absent player.
 - A companion never receives loot or coin from a zone (section 10). Its owner was paid at the
   hire.
 
+### 3.4 Lent in the valley, on land (2026-12-27, package K15)
+
+The valley's three fights are a commander's with the squad the valley lends (section 11, "The
+valley's fights, measured"). On land the recruits are lent **only while the character stands
+in Monastery Valley's zone of the land, and let go when it leaves** (the architect's rule (b)
+of 2026-12-27). A zone on land lends its `--recruits` only inside the zones of the land named
+by `--lend-in` (the journey's stack: `--lend-in monastery_valley`); `--recruits` on land
+without it is refused at the start. A map lends as before, everywhere in it.
+
+- **Who** (the architect, 2026-12-27). **A bound character**: the journey's stack starts the
+  zone with `--lend-after rite`, and the zone lends to a commander whose journey (the hub's
+  reading) has passed every trial `--lend-after` names; one it has no reading of (no hub) is
+  lent. The hub's `bound` is the journey's `rite` passed, so the switch asks what the zone
+  knows. How many: the Dungeon's rule, kept: the `--recruits` in their order, into the slots a
+  commander's hires left empty (3.2: three slots, up to five with a squad bonus; one with three
+  hires is lent none). Why bound: the valley's three fights are stages for after the Rite (W6
+  4); before it the journey's only fight is the Dungeon, which lends its own squad inside; a
+  newcomer's first minutes on the Green (the smith, the market, the road) stay solo, and the
+  Green stays free of three more bodies a newcomer, the cost rule (b) was chosen for; and an
+  unbound character is at peace, a squad beside it is not what peace shows. Rejected: after the
+  Yard (the Dungeon's door read literally, `--lend-after yard`, which the switch still allows:
+  four bodies a newcomer on the Green from the second stage on); every commander from the
+  Gateway (the Yard's lesson and the practice ground were never played beside a squad).
+- **When.** The zone asks at an arrival and then once a second where each commander's body
+  stands (`LandWorld`'s zones, the outline that holds the point). Inside a lending zone with no
+  recruit in its squad, it is lent: on arrival there (the Gateway, a rest place, back from the
+  Dungeon at the quarry's door, a saved place), on getting up at a rest place in the valley,
+  and on walking in from Lake Country or Quarry Hills. A body that is down is not asked until
+  it is up. A recruit that is down is still lent: nobody is lent twice.
+- **When they go.** At the first check that finds the body outside every lending zone
+  **farther than 1,024 units (32 m) from its line**: three seconds and more of a run (306 units
+  a second), three checks, so a walker along the line, whose step between two checks is at most
+  a second's run, never loses and regains its squad unless it walks away; and short enough
+  that a squad is not walked into the neighbour's ground. Rejected: no margin (on a road along
+  the line three bodies would vanish and appear beside a walker every few seconds); a delay in
+  time (re-armed at every crossing; the distance is what a player sees, the line and a few
+  strides past it).
+- **A fight under way at the line: they finish it.** While the commander or one of its
+  companions is on the ledger of an engaged encounter (`Director::engaged`), nothing is let go;
+  the first check past the margin after that encounter is cleared or reset lets them go. It is
+  3.3's rule for a hire (no companion vanishes in the middle of a fight), and the creatures are
+  leashed, so a fight is not carried far. Rejected: at once (a commander a camp chases over the
+  line would lose three of its four bodies in the fight, and the ledger its participants).
+- **What stays.** Hires are never let go by this (`Director::dismiss_recruits` takes the
+  recruits alone); on land they come along wherever the zone allows squads, as on a map. A
+  session that ends, a travel or a logout takes the whole squad, as before (3.2).
+- **Peace.** A companion follows its commander's peace in who hurts whom (docs/WORLD.md 16,
+  2026-12-27). A lent squad's commander is bound, so it is at war as he is; an unbound
+  character's hires (and a lent squad of a zone told `--lend-after yard`) neither hurt nor are
+  hurt by players' bodies or their companions, and creatures fight them as always. In who walks
+  through whom it does not: a companion collides with every body but its own commander (review
+  RV12, finding 4), so a lent squad stands as four bodies.
+- **The cost.** In the valley a bound character is four bodies and three minds; nowhere else on
+  land does a character bring lent bodies. At 16 bound players in the valley 64 bodies and 48 minds (16 and
+  none outside it), at 64 players 256 and 192; and each commander with a squad holds the tiles
+  round it as far as a `MoveTo` reaches (4,096 units: up to four tiles of the land), inside the
+  one budget of `MIND_EXPANSIONS` (4,096 nodes a tick) all minds share. Measured with sixteen
+  commanders: section 14, "Sixteen lent squads in the valley".
+- **Orders on land.** A `MoveTo` is checked and snapped on the land's held tiles (docs/WORLD.md
+  7, "Orders on land"), where until now it was asked of the map's grid, empty on land, and
+  every one was refused.
+
 ## 4. Roles
 
 A companion's role is read from its build, so a hirer sees it in the tavern list and a
@@ -1202,7 +1264,21 @@ the measure: with three bandages no make-up of existing rows gets every body to 
 of one leader (the Whelp and the Thief still pass none); the valley's men made weaker (no number
 of an existing row changes); W6's line for the Captain alone, "3 to 6 of 8": a boss one body
 fells alone is no boss for four. The squad on land is not built yet (the land's zone refuses
-`--squads`): the switch-over needs it.
+`--squads`): the switch-over needs it. 2026-12-27 (package K15): built, lent in the valley only
+(3.4). The measure asserts now: `cargo test -p gm-ai --test valley` runs one short test in the
+suite (below, "The Captain with the lent squad, in the suite"); the sweep above stays ignored.
+
+**The Captain with the lent squad, in the suite** (2026-12-27, package K15). The suite has no
+first build (it is built, not committed), so the test plays the Captain's fight on a level ground
+of two by two tiles that stands for his hollow (level, about 60 m across), with the Spring's goal
+where the first build has it from his post (992 and 864 units off): the Soldier, the gate's body,
+with the lent squad and no bandages, against the Captain as the content has him, seeds 1 to 6. It
+asserts that the fight is won at its first go inside the Warden's line (45 to 300 s) in at least
+4 of the 6. Measured on that ground (debug and release give the same fights): 5 of 6 (120, 158,
+122, -, 140, 150 s; seed 4 lost with 5 deaths), 11 of the first 12 seeds (98 to 166 s), against
+8 of 8 on the first build (132 to 185 s). With the Captain at 1,500, 2.0, 400 it fails: 0 of 6.
+The six fights take about 35 s of the suite in a debug build. Rejected: four seeds and three won
+(the ground's 3 of 4 is no margin); the first build in the suite (a land build in a test).
 
 ## 12. The tutorial dungeon
 
@@ -1415,6 +1491,33 @@ all green:
    on one, the rest on the other), the gate cleared in 14 s. The HUD showed the squad, the
    orders, the sentinel's bar, the mender's sanctuary in green and the reset and clear
    messages.
+
+### Sixteen lent squads in the valley (2026-12-27, package K15)
+
+`crates/gm-ai/tests/land_minds_cost.rs`, `sixteen_lent_squads_in_the_valley` (ignored; `GM_LAND`
+the first build): sixteen bound Soldiers with the Dungeon's three, six at Orchard Wood's goal,
+five at Ridge Wood's, five at the Spring's, each played by the raider brain, against every post
+of the valley's zone: 23 posts, 71 minds, 87 bodies. Counted a tick: the director (its tiles'
+renewal, the minds' pre- and post-step) and the zone's step; 120 s, release, a machine of 32
+threads at load 12 to 17 (not the `mind_machine`). The posts' tiles: 5 (5.7 MB), 1.3 to 1.7 s at
+the start; held at the end 17 tiles, 18.1 MB. The three fights were cleared in 8 to 37 s.
+
+| A tick | Mean | p99 | Most | A mind, mean / the worst 5 s |
+|---|---|---|---|---|
+| the director, all ticks | 612 to 614 us | 3,183 to 3,194 | 300 to 388 ms | 8.6 / 68 to 84 us |
+| the director, the 12 ticks that built a tile left out | 199 us | 2,499 | 5.1 ms | 2.8 / 9.6 us |
+| the zone's step | 138 to 153 us | 310 to 335 | 0.5 to 4.3 ms | |
+| both | 750 to 767 us | 3,290 to 3,357 | 300 to 388 ms | |
+
+**Over its line: `max_mind_us` (25 a mind, the worst five seconds)**, by the tiles the
+commanders' holds build at the renewals inside the tick (round each commander as far as a
+`MoveTo` reaches; one tile a renewal, 158 to 388 ms each, twelve in the run). Without them the
+minds are a third of the line. `max_tick_p99_us` (4,000) holds, the most does not: a tick of
+158 to 388 ms is a stall for every player of the zone. Told to the architect before anything
+changed; decided the same day: WORLD.md 7's proposal (3), tiles built off the tick's thread, is
+the next package, and the switch-over waits for it (until then no land on `main` lends).
+Rejected: holding the valley's tiles from the start (about 120 tiles, 250 MB); a smaller hold
+alone (fewer builds, each still a stall).
 
 ## 15. Deliberately absent
 
