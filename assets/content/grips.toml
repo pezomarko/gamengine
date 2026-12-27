@@ -44,6 +44,12 @@
 #           (no states), of which only the arm's bend and the weapon's lay are read: the
 #           view itself puts the fist in the frame. Without: the haft along the look and a
 #           little up, in one hand
+#   back    how it lies when it is put away (LOOK.md 6.7), the same words on every body: `way`,
+#           "down": slung, the grip over the shoulder and the business end down to the other
+#           hip (without); "up": slung, the business end up over the shoulder; "flat": on the
+#           middle of the back, its top up and its face out; `lean`: from the upright, degrees
+#           (32 without; more on a body that sits, as far as the ground asks); `roll`: about
+#           its own haft, degrees (0: its flat on the back)
 #   second  the second hand's way with a long haft (EQUIPMENT.md 3); without it the
 #           second hand is at its prop's point as that arm reaches it nearest (a hilt):
 #           `apart`  how far up the haft from the first hand it is carried, in breadths
@@ -69,8 +75,7 @@
 #            may hold: below the head
 #   radius2  the haft's radius there (the palm's without)
 #   turn, roll  beside its hold's, degrees (a musket's stock is held through the fist)
-#   back     how it is turned on the back beside the sheath's own lay (LOOK.md 6.7), degrees
-#            about its own X, then Y, then Z
+#   back     how it lies on the back, in place of its hold's
 # Every prop of a hold has a row; a body has none (everything is measured from its own
 # palms and shoulders).
 
@@ -120,6 +125,7 @@ second = { apart = 1.0, palm = "under", slide = 0.6 }
 stance = { at = [0.50, 0.30, -0.74], to = [0.72, -0.50, 0.48], two = true }
 guard = { at = [0.55, 0.38, -0.60], to = [0.25, -0.70, 0.66], two = true }
 view = { at = [0.40, 0.0, 0.60], to = [0.95, -0.06, 0.18], two = true, turn = 40 }
+back = { way = "up" }
 
 # A staff upright at the side in one hand; both hands on it to strike and to guard, a bar
 # across the body.
@@ -128,6 +134,7 @@ two = ["windup", "swing", "recover", "guard", "parry"]
 second = { apart = 1.0, palm = "under", slide = 0.6 }
 stance = { at = [0.38, 0.38, -0.58], to = [0.04, 0.16, 1.0] }
 guard = { at = [0.64, 0.38, -0.55], to = [0.24, -0.60, 0.76], two = true }
+back = { way = "up" }
 
 # The bow is the left hand's: low at the side, its limbs fore and aft, its string up and
 # turned in, so that it runs between the arm and the body and its belly faces out (the
@@ -140,6 +147,7 @@ roll = 180
 stance = { at = [0.22, 0.40, -0.82], to = [0.85, 0.0, 0.52], edge = [-0.3, -0.40, 0.87] }
 guard = { at = [0.64, 0.0, -0.58], to = [0.15, -0.95, 0.2], edge = [0.0, 0.0, 1.0] }
 view = { at = [0.80, -0.10, 0.40], to = [0.10, -0.30, 1.0], edge = [-0.8, -0.7, 0.1] }
+back = { way = "up" }
 
 # What is aimed in two hands is at the hip: the trunk turned, the stock beside the ribs, the
 # bore forward, the second hand under the fore-end; also while it is shot.
@@ -165,11 +173,13 @@ view = { at = [0.72, -0.10, 0.35], to = [1.0, 0.0, 0.03], edge = [0.0, 0.0, 1.0]
 shape = "plate"
 stance = { at = [0.54, 0.06, -0.86], to = [0.20, 0.28, 1.0], edge = [0.75, -0.55, 0.25] }
 guard = { at = [0.64, -0.08, -0.52], to = [0.16, 0.22, 1.0], edge = [0.75, -0.55, 0.25] }
+back = { way = "flat" }
 
 # A book is carried before the hip on the move (standing, its bearer's own idle has it).
 [hold.focus]
 shape = "plate"
 stance = { at = [0.40, 0.10, -0.75], to = [0.3, 0.2, 1.0], states = ["run", "air", "dash"] }
+back = { way = "flat" }
 
 # ---- blades ----
 [prop.sword]
@@ -231,6 +241,7 @@ radius2 = 1.05
 radius = 1.05
 second = 13.0
 radius2 = 0.8
+back = { way = "up" }   # its blade over the shoulder
 
 [prop.maul]
 fit = { turn = [-11.6, 0, 90] }   # as generated its haft lay 11.6 degrees off, its faces across Z
@@ -252,14 +263,12 @@ fit = { move = [0.0, 0.0, 0.2025], turn = [90, 0, 0], scale = 0.6 }
 radius = 1.05
 second = 15.0
 radius2 = 1.5
-back = [0, 0, -20]   # on the back as it lay before 2026-12-27: its head stood off the hip
 
 [prop.thorn_staff]
 fit = { turn = [0, 20.4, 0] }   # as generated it stood as the staff's old hold did, 20 degrees off
 radius = 1.05
 second = 8.0
 radius2 = 1.3
-back = [0, 0, -20.4]
 
 [prop.bow]
 radius = 0.7
@@ -271,7 +280,7 @@ palm = [0.0, -2.0]
 radius = 1.4
 second = [7.0, 0.8]
 radius2 = 2.3
-back = [180, 0, 92.6]   # on the back as it lay before 2026-12-27: across the shoulders, its prod down the back
+back = { roll = 90 }   # its prod along the back
 
 # Its stock has no handle: the fist is round the stock's wrist behind the lock.
 [prop.musket]

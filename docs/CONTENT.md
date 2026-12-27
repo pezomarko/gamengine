@@ -206,7 +206,7 @@ sword --out x.png` (9) shows the result on a body.
 
 In the first person the same row holds it, in the own body's hands (LOOK.md 6.4); the
 `fit_view` an item's row had for it until 2026-12-27 is gone (manifest format 13, clip format
-6). `gm-client --offline --prop KEY [--avatar FILE.gmm]` in the first person shows it (`R`
+7). `gm-client --offline --prop KEY [--avatar FILE.gmm]` in the first person shows it (`R`
 held: the reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
@@ -738,10 +738,12 @@ gm-tools content look KEY [--dir DIR] --out FILE.png
     game has it held, through the client's own player: standing, the guard, its first blow in
     three moments, running, at rest, the parry, a cast, a dash, crouched and creeping, from
     the front and from its right; `--back` on the back, `--clip NAME` twelve moments of a clip
-gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back] [--count-only]
+gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back | --rest] [--count-only]
     every weapon of the built bundle in the hands of every body, in each stance, from three
     sides, and in counts.tsv the frames in which it goes through its holder or a hand is off
-    it (LOOK.md 6.3, 2026-12-27); run `content build` first
+    it (LOOK.md 6.3, 2026-12-27); `--back`: put away, standing and running; `--rest`: at rest on
+    the ground from four sides and on the way down to it (6.7, 13.15), of one body alone its
+    two hands there too; run `content build` first
 ```
 
 Still to come (Phase 15, the editor, carries them): `new` (a row written for you), `import csv`

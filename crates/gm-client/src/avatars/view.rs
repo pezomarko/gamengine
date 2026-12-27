@@ -3,7 +3,7 @@
 //! seat on the palm, the same closed fingers and the same skin, sleeve and glove as the
 //! others see. The view says only where the fist is in the frame and what moves it there.
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 use gm_model::Pose;
 use gm_model::grip::{in_view, in_view_at};
 use gm_model::hand::{HandShape, shaped_with};
@@ -160,6 +160,7 @@ impl Avatars {
                 attach,
                 hide,
                 veil: Veil::NONE,
+                ground: Vec4::ZERO,
             }
         };
         self.draws

@@ -103,7 +103,7 @@ pub enum ContentCmd {
         /// So many moments of the way down, from the right, in place of the four sides.
         #[arg(long)]
         moments: Option<usize>,
-        /// The other way round (a shield on the left arm).
+        /// The other way round: leaning on the left hand, the right one on the left knee.
         #[arg(long)]
         mirrored: bool,
         /// A prop on the back.
@@ -137,6 +137,10 @@ pub enum ContentCmd {
         /// On the back, standing and running, in place of in the hand.
         #[arg(long, conflicts_with = "close")]
         back: bool,
+        /// At rest on the ground from its four sides, and the way down to it; of one body
+        /// alone its two hands there too.
+        #[arg(long, conflicts_with_all = ["close", "back"])]
+        rest: bool,
         /// No sheets.
         #[arg(long)]
         count_only: bool,
@@ -295,6 +299,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             bodies,
             close,
             back,
+            rest,
             count_only,
         } => crate::grips::run(&crate::grips::Asked {
             content: &dir,
@@ -304,6 +309,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             bodies: &bodies,
             close,
             back,
+            rest,
             count_only,
         }),
         ContentCmd::Faces { built, out } => faces(&built, &out),
