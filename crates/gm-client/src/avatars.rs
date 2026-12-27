@@ -914,11 +914,11 @@ impl Avatars {
         // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
         // and what it holds, and its shadow.
         let size = self.scales.get(&body.key).copied().unwrap_or(1.0);
-        // A shield stays on the left arm (below): that arm lies on the knee, and the body
-        // leans on the other.
+        // A shield stays on the left arm (below): that arm lies on the knee, as everybody's
+        // does, and the free right hand is the one leaned on (what it held is on the back).
         let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
         let sits = fit.map(|fit| {
-            let at = (feet, body.yaw, on_arm);
+            let at = (feet, body.yaw, false);
             let found = track.ground.filter(|f| {
                 let turned = (f.at.1 - at.1 + 180.0).rem_euclid(360.0) - 180.0;
                 (f.at.0 - at.0).length() < 0.5 && turned.abs() < 1.0 && f.at.2 == at.2
@@ -933,7 +933,8 @@ impl Avatars {
             let nod =
                 glam::Quat::from_rotation_y((body.pitch * 0.3).clamp(-15.0, 15.0).to_radians());
             track.rest.lay(body.anim, dt, &mut pose, |u, t| {
-                let mut p = fit.resting(u, t, seed, on_arm, &found.ground);
+                let way = rest::Way::with_shield(on_arm);
+                let mut p = fit.resting(u, t, seed, way, &found.ground);
                 p.rot[rig::bone::HEAD] = nod * p.rot[rig::bone::HEAD];
                 p
             });
