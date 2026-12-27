@@ -574,14 +574,16 @@ enum ZoneWorld {
 }
 
 /// A zone's land to open in a browser: its name, the zone's hash of it, why no map of the
-/// name was found, since when it waits for the body's place, and the place once a snapshot
-/// gave it.
+/// name was found, since when it is wanted, whether it is being opened, and whether the
+/// page was told it is taking long.
 #[cfg(target_arch = "wasm32")]
 struct LandWanted {
     name: String,
     hash: u64,
     no_map: String,
     since: Instant,
+    opened: bool,
+    told: bool,
 }
 
 impl ApplicationHandler for App {

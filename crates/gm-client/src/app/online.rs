@@ -1633,7 +1633,16 @@ impl App {
                 // waits once (review RV10: it was opened about the land's first spawn, and
                 // the body stood twice as long, solid and hurt, before its first tick).
                 const PLACE_SECS: f32 = 2.0;
-                if let Some(want) = &self.web.land_wanted {
+                // After this long the page says the land is taking long (review RV10,
+                // finding 5: two minutes of "Loading", then the zone's kick).
+                const LONG_SECS: f32 = 30.0;
+                if let Some(want) = self.web.land_wanted.as_mut().filter(|w| w.opened) {
+                    if !want.told && want.since.elapsed().as_secs_f32() > LONG_SECS {
+                        want.told = true;
+                        log::warn!("the zone's land is not opened in {LONG_SECS} s");
+                        crate::web::tell_page("status", w(W::UiWebLandComing));
+                    }
+                } else if let Some(want) = &self.web.land_wanted {
                     let own = o.welcome.map(|(entity, _)| entity);
                     let placed = o.backlog.iter().find_map(|e| match (e, own) {
                         (NetEvent::Snapshot(bytes), Some(own)) => {
@@ -1644,21 +1653,20 @@ impl App {
                         _ => None,
                     });
                     if placed.is_some() || want.since.elapsed().as_secs_f32() > PLACE_SECS {
-                        let want = self.web.land_wanted.take().expect("looked at above");
+                        let (name, hash, no_map) =
+                            (want.name.clone(), want.hash, want.no_map.clone());
                         let at = placed.map(|p| {
                             [p[0] as f32 / 4.0, p[1] as f32 / 4.0, p[2] as f32 / 4.0, 0.0]
                         });
                         match at {
                             Some(a) => log::info!(
-                                "the zone's land {} opened about the body, {:.0},{:.0}",
-                                want.name,
+                                "the zone's land {name} opened about the body, {:.0},{:.0}",
                                 a[0],
                                 a[1]
                             ),
-                            None => log::info!(
-                                "the zone's land {} opened about its first spawn",
-                                want.name
-                            ),
+                            None => {
+                                log::info!("the zone's land {name} opened about its first spawn")
+                            }
                         }
                         let mut land_opts = crate::land::LandOpts::of(&self.opts);
                         land_opts.start = at;
@@ -1669,8 +1677,8 @@ impl App {
                         let slot = self.web.pending_fetch.clone();
                         wasm_bindgen_futures::spawn_local(async move {
                             let opened = crate::land::Land::open_fetched(
-                                &want.name,
-                                Some(want.hash),
+                                &name,
+                                Some(hash),
                                 &land_opts,
                                 cpu,
                                 false,
@@ -1678,9 +1686,12 @@ impl App {
                             .await;
                             *slot.borrow_mut() = Some(match opened {
                                 Ok(land) => Ok(ZoneWorld::Land(Box::new(land))),
-                                Err(e) => Err(format!("{}; as a land: {e}", want.no_map)),
+                                Err(e) => Err(format!("{no_map}; as a land: {e}")),
                             });
                         });
+                        if let Some(want) = &mut self.web.land_wanted {
+                            want.opened = true;
+                        }
                     }
                 }
                 if let Some(o) = self.online.as_mut() {
@@ -1694,6 +1705,8 @@ impl App {
                     hash: wanted,
                     no_map,
                     since: Instant::now(),
+                    opened: false,
+                    told: false,
                 });
                 Err(Cut::Here)
             }
@@ -1710,6 +1723,7 @@ impl App {
             // The land the zone runs on (WORLD.md 8): taken as a native client takes its
             // land at a welcome, at the start of the next frame (`switch_land`).
             Some(Ok(ZoneWorld::Land(land))) if land.hash == wanted => {
+                self.web.land_wanted = None;
                 o.awaiting_map = None;
                 o.map_hash = land.hash;
                 crate::marks::mark("zone_map");
@@ -1718,6 +1732,7 @@ impl App {
                 Err(Cut::Here)
             }
             Some(result) => {
+                self.web.land_wanted = None;
                 let (why, told) = match result {
                     Err(e) => (e, W::UiWebDownloadFailed),
                     Ok(_) => (
@@ -1758,8 +1773,20 @@ impl App {
             Ended::Lost(_) if cfg!(target_arch = "wasm32") && !self.returns_to_screens() => {
                 w(W::UiWebDisconnected)
             }
+            // A zone that put the body out while its page still loaded the land (no tick
+            // sent: review RV10, finding 5) is told as a load that did not finish, which a
+            // reload may cure, not as a player away too long.
+            #[cfg(target_arch = "wasm32")]
+            Ended::Said(_) if self.web.land_wanted.is_some() || self.web.land_wait.is_some() => {
+                w(W::UiWebDownloadFailed)
+            }
             ended => ended.told(entered),
         };
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.web.land_wanted = None;
+            self.web.land_wait = None;
+        }
         self.zone_over(&why, told, event_loop)
     }
 

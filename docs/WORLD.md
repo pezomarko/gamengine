@@ -2223,7 +2223,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
   page's line is the land's alone to say (the wait's end wiped it); after 30 s the page says the land is still coming (the zone waits two minutes
-  for a first tick, `FIRST_INPUT_SECS`). Until its first tick the body is solid in the zone
+  for a first tick, `FIRST_INPUT_SECS`); the land's open says the same after 30 s, and a
+  zone that puts out a body whose page still loads its land is told as a load that did
+  not finish ("Reload the page."), not as a player away too long (review RV10: two
+  minutes of "Loading", then "You were away too long"). Until its first tick the body is solid in the zone
   and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
   about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
   the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,

@@ -599,8 +599,8 @@ pub(super) async fn fetch_map(
     name: &str,
     wanted: Option<u64>,
 ) -> Result<(Bsp, u64), String> {
-    /// A map that has not arrived in this long is not coming (the zone waits 60 s for a
-    /// client's first input).
+    /// A map that has not arrived in this long is not coming (the zone waits 120 s for a
+    /// client's first input, `FIRST_INPUT_SECS`).
     const FETCH_MS: u32 = 45_000;
     let stamp = wanted.map_or(String::new(), |h| format!("?v={h:016x}"));
     let fetch = async {
