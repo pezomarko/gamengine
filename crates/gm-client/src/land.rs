@@ -754,9 +754,16 @@ impl Land {
 
     /// Whether the world a body walks on holds the tiles about `body` (in a browser it is
     /// made behind the frames: a body the zone placed far off waits for it).
+    /// And the pieces whose inner bounds lie as near (a body on a piece's floor stood over
+    /// the hole until its piece came: review RV10, 311 corrections in 10 s), each in the
+    /// world or failed to come (a wall, asked again).
     #[cfg(target_arch = "wasm32")]
     pub fn holds_about(&self, body: Vec3) -> bool {
         self.stream.holds_about(body)
+            && pieces_held(&self.stream.making().land.manifest.pieces, body, |name| {
+                self.world.pieces().iter().any(|w| w.name == name)
+                    || self.coming.failed.contains(name)
+            })
     }
 
     /// A frame's share of holding the land about the eye (WORLD.md 8; `stream::Stream::tend`):
@@ -1448,8 +1455,24 @@ fn pieces_of(land: &LandDir, dir: &Path) -> Result<Vec<gm_land::Piece>, Error> {
         .map_err(|e| format!("--land {}: {e}", dir.display()).into())
 }
 
+/// Whether every piece whose inner bounds lie within the arrival's reach of `body` is
+/// `held` (in the world, or failed to come: a wall, asked again): a body set down on a
+/// piece's floor waits for its piece (review RV10).
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn pieces_held(
+    pieces: &[gm_land::land::PieceEntry],
+    body: Vec3,
+    held: impl Fn(&str) -> bool,
+) -> bool {
+    let near = stream::ARRIVAL as f64 / 4.0;
+    pieces
+        .iter()
+        .filter(|p| piece_gap(p, body) <= near)
+        .all(|p| held(&p.name))
+}
+
 /// How far the square under a piece's inner bounds is from `p`, level, units.
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn piece_gap(piece: &gm_land::land::PieceEntry, p: Vec3) -> f64 {
     let along = |a: usize, v: f32| {
         let low = (piece.offset[a] + piece.mins[a]) as f64;
@@ -3726,6 +3749,34 @@ mod tests {
     use gm_core::trace::{CollisionWorld, Hull};
     use gm_land::land::Paint;
     use gm_land::regions::Zone;
+
+    /// Review RV10, finding 3: a body set down on a piece's floor (the church) is not
+    /// predicted until the piece is in the world or has failed to come; a piece farther
+    /// than the arrival's reach is not waited for.
+    #[test]
+    fn a_body_on_a_piece_waits_for_the_piece() {
+        use gm_land::land::{FileEntry, PieceEntry};
+        let piece = |name: &str, x: i32| PieceEntry {
+            name: name.into(),
+            offset: [x, 0, 0],
+            mins: [-512, -512, 0],
+            maxs: [512, 512, 256],
+            bsp: FileEntry::default(),
+            lit: None,
+        };
+        let pieces = [piece("church", 0), piece("far", 200_000)];
+        let body = Vec3::new(100.0, 0.0, 64.0);
+        assert!(!pieces_held(&pieces, body, |_| false));
+        assert!(pieces_held(&pieces, body, |n| n == "church"));
+        // At the edge of the reach the church is still waited for; past it, not.
+        let edge = 512.0 + stream::ARRIVAL / 4.0;
+        assert!(!pieces_held(&pieces, Vec3::new(edge, 0.0, 0.0), |_| false));
+        assert!(pieces_held(
+            &pieces,
+            Vec3::new(edge + 1.0, 0.0, 0.0),
+            |_| false
+        ));
+    }
 
     /// The pair's air (W5 8): the one sun's keys with Quarry Hills' sky and fog.
     fn air(fog: &str) -> Vec<(String, String)> {

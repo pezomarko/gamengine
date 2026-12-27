@@ -2216,7 +2216,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   made yet (an arrival far from the first spawn: a returning character at its rest place),
   the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
   the page says the game is loading, until the world of its window is made, behind the
-  frames; after 30 s the page says the land is still coming (the zone waits two minutes
+  frames, with every piece whose inner bounds lie within the window (in it, or failed to
+  come: review RV10, a body on the church's floor was predicted over the hole until its
+  piece came, 311 corrections in 10 s; with the church 5 s late it waited 11.3 s, none); after 30 s the page says the land is still coming (the zone waits two minutes
   for a first tick, `FIRST_INPUT_SECS`). Until its first tick the body is solid in the zone
   and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
   about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
