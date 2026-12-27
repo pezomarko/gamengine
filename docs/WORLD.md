@@ -2561,6 +2561,18 @@ Rejected: stretches let off the stall's rule at the gates and stairs (none is sl
 start), a bound on corrections from the acceptance network's loss (`test_loss`: no network loss
 on loopback).
 
+*The walk captured* (`CAPTURE=DIR`, the same day): the release client, offline on the country,
+headless and muted, walked the eight legs (`--walk`, four at a time on the integrated GPU, 1920
+by 1080): 218 pictures, a picture every 250 m of the loop and three at each of the 16 crossings,
+none missing, no leg stuck, the client's peak 250 to 280 MB; the pictures, eight contact sheets
+and the table of frames (frame, metre, zone, what, where the eye stood) are kept outside the
+repository as "K17 walk". Seen: the land ahead is drawn before each line (the City's roofs
+through the East Gate's arch at 30 m before it, the valley through the West Pass), the zones'
+grounds and woods change where the loop says. Its frames are no measure (four clients at once,
+legs 5 to 8 while a whole check of the repository built beside them: frames of 135 to 272 ms
+there, none over 34 ms in legs 1 to 4): the crossings are measured alone (below). The client's walk file
+takes a line `frames FILE` for it: every frame's clock, time and eye.
+
 **Why the software GPU holds the country over 320 MiB (2026-12-27, K17; one view taken apart,
 no cure).** At North Street (`--start -352,31537,-20000,270.6`, G16's T01), release client,
 headless, offline, 120 turning frames, `--software` at 1280x720 (llvmpipe) against the

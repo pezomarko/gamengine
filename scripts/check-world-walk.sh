@@ -7,6 +7,9 @@
 #
 #   scripts/check-world-walk.sh            the loop in LEGS legs walked at once (about 12 minutes)
 #   WHOLE=1 scripts/check-world-walk.sh    the loop walked by one bot (about 75 minutes)
+#   CAPTURE=DIR scripts/check-world-walk.sh   the same legs as 1920x1080 frames of the release
+#                                          client (about 25 minutes)
+#   CROSSINGS=1 scripts/check-world-walk.sh   the longest frame by six crossings (about 10 minutes)
 #
 # A leg is the loop from one cut to the next: each starts where the one before ends, its bot's
 # character set down there by the stack (`land-stack.sh place`), facing along the loop, and the
@@ -30,9 +33,23 @@
 # second of each crossing, the least ground covered in 5 s and the longest time between two
 # snapshots it received (ms; 15.6 is none missed at 64 Hz).
 #
+# The capture and the crossings run no stack: the release client offline on the country,
+# headless and muted (a settings file of its own), walking the loop at a run (`--walk`). The
+# capture: each leg (CAPTURE_JOBS at a time, 4) on the integrated GPU at 1920x1080, a picture
+# every 250 m of the loop and three at each crossing (30 m before the line, on it, 30 m after),
+# looking along the walk, into DIR/leg-N/ as PNG, a contact sheet a leg (DIR/sheet-leg-N.png,
+# scripts/dev/stage.sh sheet) and DIR/frames.tsv (frame, metre, zone, what, where the eye
+# stood); it fails on a picture missing. The crossings: the four City gates inward, into
+# Monastery Valley and into the Old Forest, each walked alone from 300 m before the line to 100
+# m after it, on the integrated GPU at 1920x1080 and the software GPU at 1280x720; the longest
+# frame within 2 s of the moment the eye is nearest the line, against the owner's 50 ms (the
+# integrated GPU's fails the run, the software GPU's is printed beside it). Both want a quiet
+# machine for their frames, the crossings above all.
+#
 # Environment: LEGS (8), WHOLE=1 (one leg, the whole loop), LAND (target/land/country, built
 # when missing or not this tree's), PORT (26440: the first of slot 22's twenty ports; its
-# Postgres on PORT+19), OUT (a directory to keep the logs in), SKIP_BUILD=1.
+# Postgres on PORT+19), OUT (a directory to keep the logs in), SKIP_BUILD=1, CAPTURE=DIR,
+# CAPTURE_JOBS (4), CROSSINGS=1.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -128,6 +145,157 @@ for k in range(n):
     name = names[k] if k < len(names) else f'Walker{k + 1}'
     print(f'{k + 1}\t{P[a][0]:.1f}\t{P[b][0]:.1f}\t{P[a][1]:.0f},{P[a][2]:.0f},{P[a][3] + 40:.0f}\t{yaw:.1f}\t{",".join(zones)}\t{name}')
 EOF
+
+# The capture (CAPTURE=DIR) and the crossings' frames (CROSSINGS=1): the release client,
+# offline on the country, headless, muted, walking the loop at a run (`--walk`, a frame a
+# sixtieth of a second, the land held about the eye as it goes).
+if [[ -n "${CAPTURE:-}" || "${CROSSINGS:-}" == 1 ]]; then
+  [[ "${SKIP_BUILD:-}" == 1 ]] || cargo build --release -p gm-client --locked -q
+  printf 'mute = true\n' >"$tmp/muted.toml"
+  # The walks: a capture's legs, each the loop between two cuts with a picture every 250 m of
+  # the loop and three at every crossing (30 m before the line, on it, 30 m after), looking
+  # along the walk; and the crossings' walks, from 300 m before the line to 100 m after it,
+  # through the four City gates inward, into Monastery Valley and into the Old Forest.
+  python3 -I - "$LOOP" "$OUT/legs.tsv" "$tmp" <<'EOF'
+import csv, math, sys
+src, legs, out = sys.argv[1:4]
+KEYS = {'city': 'city', 'qh': 'quarry_hills', 'mv': 'monastery_valley', 'lc': 'lake_country',
+        'sc': 'sea_cliffs', 'rm': 'river_mouth', 'sm': 'salt_marsh', 'of': 'old_forest',
+        'hm': 'high_moor'}
+P = [(float(r['distance_m']), float(r['x_u']), float(r['y_u']), float(r['feet_z_u']), KEYS[r['zone']])
+     for r in csv.DictReader(open(src))]
+L = P[-1][0]
+def at(m):  # x, y, feet z and the yaw along the loop at metre m
+    i = next((i for i in range(1, len(P)) if P[i][0] >= m), len(P) - 1)
+    a, b = P[i - 1], P[i]
+    t = min(max((m - a[0]) / max(b[0] - a[0], 1e-9), 0.0), 1.0)
+    return (a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t,
+            math.degrees(math.atan2(b[2] - a[2], b[1] - a[1])) % 360)
+def zone(m):
+    return min(P, key=lambda p: abs(p[0] - m))[4]
+crossings = [((P[i][0] + P[i + 1][0]) / 2, P[i][4], P[i + 1][4])
+             for i in range(len(P) - 1) if P[i][4] != P[i + 1][4]]
+def named(c, was, now):
+    if 'city' in (was, now):
+        x, y = at(c)[:2]
+        side = ('North' if y > 0 else 'South') if abs(y) > abs(x) else ('East' if x > 0 else 'West')
+        return f"the {side} Gate, {'in' if now == 'city' else 'out'}"
+    return f'the border {was} > {now}'
+def walk(path, a, b, shots, frames=None):  # the loop from metre a to b, the shots inserted
+    shots = sorted(shots)
+    with open(path, 'w') as f:
+        if frames:
+            f.write(f'frames {frames}\n')
+        for p in P:
+            if not a < p[0] <= b:
+                continue
+            while shots and shots[0][0] <= p[0]:
+                m, name = shots.pop(0)
+                x, y, _, yaw = at(m)
+                f.write(f'{x:.0f} {y:.0f}\nshot shots/{name}.ppm {yaw:.1f} 0\n')
+            f.write(f'{p[1]:.0f} {p[2]:.0f}\n')
+        for m, name in shots:
+            x, y, _, yaw = at(m)
+            f.write(f'{x:.0f} {y:.0f}\nshot shots/{name}.ppm {yaw:.1f} 0\n')
+rows = []
+for line in open(legs):
+    k, a, b = line.split('\t')[:3]
+    a, b = float(a), float(b)
+    shots = [(m, f'm{m:05d}') for m in range(0, int(L) + 1, 250) if a <= m < b]
+    for m in shots:
+        rows.append((m[1], m[0], zone(m[0]), 'every 250 m', k))
+    for c, was, now in crossings:
+        if a < c < b:
+            for d, rel in ((-30, '30 m before'), (0, 'on the line of'), (30, '30 m after')):
+                name = f"m{round(c + d):05d}-{('before', 'on', 'after')[(d + 30) // 30]}-{now}"
+                shots.append((c + d, name))
+                rows.append((name, c + d, zone(c + d) if d else f'{was} > {now}', f'{rel} {named(c, was, now)}', k))
+    walk(f'{out}/cap-{k}.walk', a, b, shots)
+with open(f'{out}/frames.tsv', 'w') as f:
+    f.write('frame\tmetre\tzone\twhat\tleg\n')
+    for name, m, z, what, k in sorted(rows, key=lambda r: r[1]):
+        f.write(f'{name}\t{m:.1f}\t{z}\t{what}\t{k}\n')
+picked = [c for c in crossings if c[2] == 'city'] + [c for c in crossings if (c[1], c[2]) in
+          (('quarry_hills', 'monastery_valley'), ('salt_marsh', 'old_forest'))]
+with open(f'{out}/crossings.tsv', 'w') as f:
+    for n, (c, was, now) in enumerate(picked, 1):
+        x0, y0, z0, yaw0 = at(c - 300)
+        x, y = at(c)[:2]
+        walk(f'{out}/x-{n}.walk', c - 300, c + 100, [], frames=f'x-{n}.frames')
+        f.write(f'{n}\t{named(c, was, now)}\t{c:.1f}\t{x:.0f}\t{y:.0f}\t{x0:.0f},{y0:.0f},{z0 + 40:.0f},{yaw0:.1f}\n')
+EOF
+  client() { # LOG START WALK [CLIENT ARGS...]: one walk of the release client, muted
+    local log=$1 start=$2 walk=$3; shift 3
+    target/release/gm-client --offline --headless --land "$LAND" --start "$start" --walk "$walk" \
+      --settings "$tmp/muted.toml" --cache-dir "$tmp/cache" "$@" >"$log" 2>&1
+  }
+  status=0
+  if [[ -n "${CAPTURE:-}" ]]; then
+    mkdir -p "$CAPTURE" "$tmp/shots"
+    CAPTURE="$(cd "$CAPTURE" && pwd)"
+    # The legs CAPTURE_JOBS at a time (4) on the integrated GPU, 1920 by 1080.
+    running=0
+    while IFS=$'\t' read -r k _ _ at yaw _ _; do
+      if (( running >= ${CAPTURE_JOBS:-4} )); then wait -n || status=1; running=$((running - 1)); fi
+      WGPU_POWER_PREF=low client "$OUT/capture-$k.log" "$at,$yaw" "$tmp/cap-$k.walk" --size 1920x1080 &
+      running=$((running + 1))
+    done <"$OUT/legs.tsv"
+    while (( running > 0 )); do wait -n || status=1; running=$((running - 1)); done
+    # The pictures packed, a directory and a contact sheet a leg; the table with where each eye
+    # stood (the client's word).
+    cat "$OUT"/capture-*.log | sed -n 's/^bench: walk shot .*\/\(m[^/]*\)\.ppm at=\([^ ]*\) .*/\1\t\2/p' | sort >"$tmp/eyes.tsv"
+    python3 -I - "$tmp/shots" "$tmp/frames.tsv" "$tmp/eyes.tsv" "$CAPTURE" <<'EOF'
+import os, sys
+from PIL import Image
+shots, table, eyes, out = sys.argv[1:5]
+eye = dict(l.rstrip('\n').split('\t') for l in open(eyes))
+rows = [l.rstrip('\n').split('\t') for l in open(table)]
+with open(f'{out}/frames.tsv', 'w') as f:
+    f.write('\t'.join(rows[0][:4] + ['eye']) + '\n')
+    for name, m, z, what, k in rows[1:]:
+        ppm = f'{shots}/{name}.ppm'
+        if os.path.exists(ppm):
+            os.makedirs(f'{out}/leg-{k}', exist_ok=True)
+            Image.open(ppm).save(f'{out}/leg-{k}/{name}.png')
+        f.write('\t'.join([name, m, z, what, eye.get(name, 'missing')]) + '\n')
+EOF
+    for d in "$CAPTURE"/leg-*/; do
+      scripts/dev/stage.sh sheet "$d" --out "$CAPTURE/sheet-$(basename "$d").png" --cols 4 >/dev/null
+    done
+    frames="$(tail -n +2 "$CAPTURE/frames.tsv" | wc -l)"
+    missing="$(awk -F'\t' 'NR > 1 && $5 == "missing"' "$CAPTURE/frames.tsv" | wc -l)"
+    stuck="$(cat "$OUT"/capture-*.log | sed -n 's/^bench: walk .* stuck=\([0-9]*\) .*/\1/p' | awk '{ s += $1 } END { print s + 0 }')"
+    echo "world-walk capture: $frames frames in $CAPTURE (sheets sheet-leg-*.png, the table frames.tsv), $missing missing, stuck $stuck times"
+    [[ "$missing" == 0 && "$status" == 0 ]] || status=1
+  fi
+  if [[ "${CROSSINGS:-}" == 1 ]]; then
+    # Each crossing walked alone on the integrated GPU at 1920 by 1080, then on the software
+    # GPU at 1280 by 720 (the contract's two tiers, WORLD.md 8): the longest frame within 2 s
+    # of the moment the eye was nearest the line, against the owner's 50 ms.
+    echo "crossing                          line_m  gpu        longest_2s_ms  over_50ms_2s  walk_longest_ms  adapter"
+    while IFS=$'\t' read -r n name c x y start; do
+      for gpu in igpu soft; do
+        rm -f "$tmp/x-$n.frames"
+        if [[ "$gpu" == igpu ]]; then
+          WGPU_POWER_PREF=low client "$OUT/x-$n-$gpu.log" "$start" "$tmp/x-$n.walk" --size 1920x1080 || status=1
+        else
+          client "$OUT/x-$n-$gpu.log" "$start" "$tmp/x-$n.walk" --size 1280x720 --software || status=1
+        fi
+        cp "$tmp/x-$n.frames" "$OUT/x-$n-$gpu.frames" 2>/dev/null || { echo "FAIL: $name on $gpu wrote no frames"; status=1; continue; }
+        read -r worst over <<<"$(awk -v x="$x" -v y="$y" '
+          { t[NR] = $1; ms[NR] = $2; d = ($3 - x)^2 + ($4 - y)^2; if (NR == 1 || d < best) { best = d; k = NR } }
+          END { for (i = 1; i <= NR; i++) if (t[i] >= t[k] - 2 && t[i] <= t[k] + 2) { if (ms[i] > w) w = ms[i]; if (ms[i] > 50) o++ }
+                printf "%.1f %d", w, o }' "$OUT/x-$n-$gpu.frames")"
+        longest="$(sed -n 's/^bench: walk .* longest_ms=\([0-9.]*\) .*/\1/p' "$OUT/x-$n-$gpu.log")"
+        adapter="$(sed -n 's/^bench: walk .* adapter="\([^"]*\)".*/\1/p' "$OUT/x-$n-$gpu.log")"
+        printf '%-33s %7s  %-9s  %13s  %12s  %15s  %s\n' "$name" "$c" "$gpu" "$worst" "$over" "$longest" "$adapter"
+        [[ "$gpu" == soft ]] || awk -v w="$worst" 'BEGIN{exit !(w <= 50)}' || status=1
+      done
+    done <"$tmp/crossings.tsv"
+    echo "load $(cut -d' ' -f1-3 /proc/loadavg)"
+  fi
+  exit $status
+fi
 
 "$STACK" start --land "$LAND" --fresh --people 0 >"$OUT/start.log" 2>&1 \
   || { cat "$OUT/start.log"; echo "FAIL: the country's stack did not start"; exit 1; }

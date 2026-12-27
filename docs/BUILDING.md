@@ -1895,9 +1895,17 @@ correction a minute, the hub's record off where a bot stood, the zones a bot is 
 the loop in order, the zone's tick over `budgets.toml`, a leg not walked to its end; it prints a
 row a leg (metres, seconds, corrections, each zone crossed with its second).
 
+The same script captures the walk: `CAPTURE=DIR` walks the same legs with the release client
+(offline, headless, muted, `--walk`) on the integrated GPU at 1920x1080, a picture every 250 m
+and three at each crossing, a contact sheet a leg and a table of the frames; `CROSSINGS=1` walks
+the four City gates and two outdoor borders alone, on the integrated and the software GPU, and
+prints the longest frame within 2 s of each line against 50 ms. Both want a quiet machine.
+
 ```sh
 scripts/check-world-walk.sh                 # about 12 minutes
 WHOLE=1 scripts/check-world-walk.sh         # about 75 minutes
+CAPTURE=DIR scripts/check-world-walk.sh     # 218 pictures, about 25 minutes
+CROSSINGS=1 scripts/check-world-walk.sh     # about 10 minutes
 ```
 
 Creatures on land (WORLD.md 7, "Minds on land", 2026-12-25) stand at the land's posts, its
