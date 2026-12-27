@@ -326,10 +326,11 @@ impl Run {
             if p.sheet.kit.mode != gm_core::vocab::Mode::Fps {
                 continue;
             }
-            let held = p.mover.held;
+            let held = p.mover.in_hand(&p.sheet.kit);
             if self.hands_seen.insert(s.id, held) != Some(held) {
                 let look = look_of(
                     &self.cfg.looks,
+                    &self.pack,
                     &self.zone,
                     &self.hub_slots,
                     &self.sheaths,
@@ -363,6 +364,7 @@ impl Run {
             if self.sheaths.insert(s.id, now) != Some(now) {
                 let look = look_of(
                     &self.cfg.looks,
+                    &self.pack,
                     &self.zone,
                     &self.hub_slots,
                     &self.sheaths,

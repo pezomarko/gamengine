@@ -49,6 +49,32 @@ pub fn essence_of(
     }
 }
 
+pub fn left_beside(looks: &Looks, pack: &ContentPack, in_hand: Option<u16>, left: &str) -> u16 {
+    let taken = in_hand.is_some_and(|i| {
+        let (Some(look), Some(def)) = (
+            looks.abilities.get(i as usize),
+            pack.abilities.get(i as usize),
+        ) else {
+            return false;
+        };
+        let long_gun = def.ability.firearm.is_some() && def.slot == Slot::Primary;
+        let of_two_hands = looks
+            .templates
+            .iter()
+            .any(|t| t.held == "two" && t.model.is_some() && t.model == look.prop);
+        let from_the_left = looks
+            .templates
+            .iter()
+            .any(|t| t.key == left && t.secondary.as_ref() == Some(&look.key));
+        long_gun || of_two_hands || (from_the_left && look.prop.is_some())
+    });
+    if taken {
+        crate::looks::NONE
+    } else {
+        looks.off(Some(left))
+    }
+}
+
 /// The form the Essence takes in a weapon of `model` (SKILLS.md 4), if any.
 pub fn form_for<'a>(looks: &'a Looks, model: &str) -> Option<&'a str> {
     looks
