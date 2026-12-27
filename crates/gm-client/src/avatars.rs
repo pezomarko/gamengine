@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 use gm_bsp::Bsp;
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
@@ -17,6 +17,7 @@ use gm_model::grip::{Grip, Rig};
 use gm_model::hand::{self, HandShape, Shapes};
 use gm_model::mannequin::{self, MANNEQUIN_TEXTURE_SIZE, MANNEQUIN_TINT, Shape};
 use gm_model::rest::{self, Fit, Ground, Rest};
+use gm_model::stow::Back;
 use gm_model::{ModelId, Patch, Pose, patch, rig};
 
 use crate::cache::{CacheStats, ModelCache};
@@ -139,16 +140,14 @@ struct Track {
 }
 
 /// A body as it was drawn: in which frame, with what model, posed how and where in the world,
-/// the grips' rows of what its right hand and its off hand hold, and whether that rests on
-/// its back (`on_back`).
+/// and where what its right hand and its off hand hold is drawn, in the body's own space.
 #[derive(Clone, Copy)]
 struct Posed {
     frame: u64,
     slot: usize,
     pose: Pose,
     world: Mat4,
-    on_back: bool,
-    grips: [Option<Grip>; 2],
+    held: [Mat4; 2],
 }
 
 /// A body as the grips are solved on it (LOOK.md 6.3): its own joints, hull and hands.
@@ -167,11 +166,6 @@ fn rig_of(info: &ModelInfo) -> Rig<'_> {
 fn in_hand(info: &ModelInfo, skin: &[Mat4; rig::BONES], grip: Option<Grip>, off: bool) -> Mat4 {
     let grip = grip.unwrap_or_default();
     grip.attach(grip.hand(off), &rig_of(info), skin)
-}
-
-/// A sheathed prop's own turn on the back (LOOK.md 6.7): nothing without a row.
-fn back_turn(grip: Option<Grip>) -> Mat4 {
-    grip.map_or(Mat4::IDENTITY, |g| g.on_back())
 }
 
 /// What each hand of a body has in it this frame, the right one's first: the haft it is closed
@@ -714,19 +708,10 @@ impl Avatars {
         let posed = self.tracks.get(&key)?.posed?;
         let info = characters.info(posed.slot);
         let info = info.filter(|_| posed.frame == self.frame)?;
-        let (world, sheathed, grips) = (posed.world, posed.on_back, posed.grips);
+        let world = posed.world;
         let skin = gm_model::skin_matrices(&info.pivots, info.mask, &posed.pose);
-        let hand = |left: bool| match (left, sheathed) {
-            (left, false) => in_hand(info, &skin, grips[left as usize], left),
-            (false, true) => {
-                gm_model::pose::prop_attach_back(&info.pivots, &skin) * back_turn(grips[0])
-            }
-            (true, true) => {
-                gm_model::pose::prop_attach_back_left(&info.pivots, &skin) * back_turn(grips[1])
-            }
-        };
         let palm = |bone: usize| world * skin[bone] * Mat4::from_translation(info.pivots[bone]);
-        let (right, left) = (world * hand(false), world * hand(true));
+        let [right, left] = posed.held.map(|m| world * m);
         let points = defs.iter().enumerate().map(|(i, (of_left, at))| match i {
             0 => palm(rig::bone::PROP_L).transform_point3(Vec3::ZERO),
             1 => palm(rig::bone::PROP_R).transform_point3(Vec3::ZERO),
@@ -1019,9 +1004,9 @@ impl Avatars {
             .filter(|_| track.rest.drawn(body.anim) && !motion.rigid)
             .filter(|_| clip.is_none());
         let stance = fit.map_or(body.anim, |_| Rest::under(body.anim));
-        // (On the ground the hands are the resting pose's, and what they held is on the back;
-        // out of a fight it is there too.)
-        motion.held = motion.held.filter(|_| fit.is_none() && !body.sheathed);
+        // (Out of a fight what the hands held is on the back. On the ground too, but the body
+        // under the rest stands with it in its hands: from there it is put away.)
+        motion.held = motion.held.filter(|_| !body.sheathed);
         let mut pose = track.animator.advance_motion(
             stance,
             body.crouched && !anim::sits(body.anim),
@@ -1037,9 +1022,9 @@ impl Avatars {
         // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
         // and what it holds, and its shadow.
         let size = self.scales.get(&body.key).copied().unwrap_or(1.0);
-        // A shield stays on the left arm (below): that arm lies on the knee, as everybody's
-        // does, and the free right hand is the one leaned on (what it held is on the back).
+        // A shield stays on the left arm of a body that stands, sheathed or not (LOOK.md 6.7).
         let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
+        let under = pose;
         let sits = fit.map(|fit| {
             let at = (feet, body.yaw, false);
             let found = track.ground.filter(|f| {
@@ -1056,13 +1041,13 @@ impl Avatars {
             let nod =
                 glam::Quat::from_rotation_y((body.pitch * 0.3).clamp(-15.0, 15.0).to_radians());
             track.rest.lay(body.anim, dt, &mut pose, |u, t| {
-                let way = rest::Way::with_shield(on_arm);
-                let mut p = fit.resting(u, t, seed, way, &found.ground);
+                let mut p = fit.resting(u, t, seed, false, &found.ground);
                 p.rot[rig::bone::HEAD] = nod * p.rot[rig::bone::HEAD];
                 p
             });
             found.ground
         });
+        let ground = sits;
         // (The kneel holds its weapon as a standing body does.)
         let sits = sits.filter(|_| body.anim != anim::KNEEL);
         let world = Mat4::from_translation(feet)
@@ -1086,80 +1071,76 @@ impl Avatars {
             },
             None => veil,
         };
-        // (What it holds rests on its back while it sits, too: the hands are the pose's.)
-        let on_back = body.sheathed || (sits.is_some() && track.rest.down());
+        // What it holds is put away out of a fight and while it sits (LOOK.md 6.7), and a body
+        // that sits down with it in its hands puts it there: where each lies, and the arms with it.
+        let model = characters.info(slot);
+        let put = [(body.prop, false), (body.off, true)].map(|(held, off)| {
+            let outline = &characters.info(held?)?.outline;
+            Some(rest::Held {
+                grip: grips[usize::from(off)].unwrap_or_default(),
+                outline,
+                off,
+                in_hand: !body.sheathed || (off && on_arm),
+            })
+        });
+        let stowed = model
+            .filter(|_| body.sheathed || sits.is_some())
+            .map(|info| {
+                // (What it wears is drawn over its back, a cape and a pauldron too.)
+                let worn = body.worn.iter().flatten();
+                let worn = worn.filter_map(|w| characters.info(*w)).map(|i| &*i.back);
+                let backs: Vec<&Back> = std::iter::once(&*info.back).chain(worn).collect();
+                let at = (&rig_of(info), &backs[..]);
+                let ground = sits.unwrap_or(Ground::LEVEL);
+                (track.rest).put_away(&mut pose, &under, at, &ground, put)
+            });
+        // (On the ground a hand that has let go of what it put away is the resting pose's.)
+        let away = put.map(|p| {
+            let station = p.map(|p| p.grip.back.station).unwrap_or_default();
+            let sheathed = p.is_some_and(|p| !p.in_hand);
+            sheathed || (sits.is_some() && track.rest.freed(station))
+        });
         // How its hands are closed (MODELS.md 9.2), over whatever made the pose: round what
         // they hold; flat on the ground and the knee; a fist where an empty hand strikes.
         let in_hands = [
-            InHand::of(body.prop.filter(|_| !on_back), false, grips[0]),
-            InHand::of(body.off.filter(|_| !on_back || on_arm), on_arm, grips[1]),
+            InHand::of(body.prop.filter(|_| !away[0]), false, grips[0]),
+            InHand::of(body.off.filter(|_| !away[1]), on_arm, grips[1]),
         ];
-        let second = motion.held.is_some() && track.animator.second_on();
+        let second = motion.held.is_some() && sits.is_none() && track.animator.second_on();
         let in_hands = InHand::both(in_hands, grips[0], second);
         let empty = match body.anim {
-            _ if on_back && sits.is_some() => HandShape::Open,
+            _ if sits.is_some() => track.rest.hands(),
             anim::WINDUP | anim::SWING | anim::RECOVER if motion.hold == hold::EMPTY => {
-                HandShape::Fist
+                [HandShape::Fist; 2]
             }
-            _ => HandShape::Relaxed,
+            _ => [HandShape::Relaxed; 2],
         };
         if let Some(hands) = characters.info(slot).and_then(|i| i.hands.as_ref()) {
-            let shapes = in_hands.map(|h| h.shape(empty));
+            let shapes = [0, 1].map(|k| in_hands[k].shape(empty[k]));
             (track.hands).lay(&mut self.closed, hands, shapes, dt, &mut pose);
         }
+        // Where what it holds is drawn, by the wearer's skinning matrices: in its hands (LOOK.md
+        // 6.3, 6.5), or put away (6.7).
+        let held = stowed.or_else(|| {
+            let info = model?;
+            let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
+            Some([false, true].map(|off| in_hand(info, &skin, grips[usize::from(off)], off)))
+        });
         track.posed = Some(Posed {
             frame: self.frame,
             slot,
             pose,
             world,
-            on_back,
-            grips,
+            held: held.unwrap_or_default(),
         });
         self.shadows.push((feet, size));
-        // What it holds, in its right hand: the prop's own draw, placed by the wearer's
-        // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
-        // on its back, at `prop_back` with the sheath's grip (LOOK.md 6.7).
-        if let Some(info) = characters.info(slot)
-            && (body.prop.is_some() || body.off.is_some())
-        {
-            let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
-            let reach = |slot: Option<usize>| {
-                let held = slot.and_then(|s| characters.info(s));
-                held.map_or((Vec3::ZERO, Vec3::ZERO), |i| i.reach)
-            };
-            // (A gunman's is never sheathed, a fighter's not for ten seconds: on the ground
-            // the hands are the pose's.)
-            let sheathed = body.sheathed || (sits.is_some() && track.rest.down());
-            let right = if sheathed && let Some(ground) = &sits {
-                rest::attach_back(&info.pivots, &skin, reach(body.prop), false, ground)
-            } else if sheathed {
-                gm_model::pose::prop_attach_back(&info.pivots, &skin)
-            } else {
-                in_hand(info, &skin, grips[0], false)
-            };
-            let right = match sheathed {
-                true => right * back_turn(grips[0]),
-                false => right,
-            };
-            // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
-            // sheathed, over the left shoulder crossing the right hand's. A shield and a
-            // focus (`flat`) stay on the arm, which hangs at the side out of a fight
-            // (LOOK.md 6.7, 2026-12-24: flat on the back a shield was all the camera
-            // behind a Soldier saw of him).
-            let left = if sheathed
-                && !on_arm
-                && let Some(ground) = &sits
-            {
-                rest::attach_back(&info.pivots, &skin, reach(body.off), true, ground)
-            } else if sheathed && !on_arm {
-                gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
-            } else {
-                in_hand(info, &skin, grips[1], true)
-            };
-            let left = match sheathed && !on_arm {
-                true => left * back_turn(grips[1]),
-                false => left,
-            };
+        // The ground its cloth lies on (LOOK.md 13.15), as the world has it.
+        let ground = ground.map_or(Vec4::ZERO, |g| {
+            let normal = world.transform_vector3(g.normal).normalize();
+            let on = world.transform_point3(Vec3::Z * g.over[0]);
+            normal.extend(normal.dot(on))
+        });
+        if let Some([right, left]) = held {
             for (held, attach) in [(body.prop, right), (body.off, left)] {
                 let Some(held) = held else { continue };
                 self.draws.push(CharacterDraw {
@@ -1171,6 +1152,7 @@ impl Avatars {
                     attach: Some(attach),
                     hide: 0,
                     veil,
+                    ground: Vec4::ZERO,
                 });
             }
         }
@@ -1189,6 +1171,7 @@ impl Avatars {
             attach: None,
             hide: if any { body.hide } else { 0 },
             veil,
+            ground,
         });
         if dressed {
             for overlay in body.worn.iter().flatten() {
@@ -1201,6 +1184,7 @@ impl Avatars {
                     attach: None,
                     hide: 0,
                     veil,
+                    ground,
                 });
             }
         }
@@ -1277,6 +1261,7 @@ impl Avatars {
             attach: Some(basis * inward * tip * fit),
             hide: 0,
             veil: Veil::NONE,
+            ground: Vec4::ZERO,
         });
     }
 
