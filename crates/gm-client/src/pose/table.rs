@@ -201,6 +201,7 @@ fn hold(s: &Section) -> Result<HoldRow, String> {
         two: s.get("two").map(Item::texts).unwrap_or_default(),
         stance: s.get("stance").map(stance).transpose()?,
         guard: s.get("guard").map(stance).transpose()?,
+        view: s.get("view").map(stance).transpose()?,
         kick: s.get("kick").map(|k| KickRow {
             back: number(k.get("back")),
             up: number(k.get("up")),
