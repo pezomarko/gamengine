@@ -653,6 +653,38 @@ pub fn in_view(rig: &Rig, grip: &Grip) -> InView {
     }
 }
 
+/// The same hold with the weapon carried to `prop` (in the space of the body at rest): the arm
+/// bent after it with its shoulder where it was, or drawn after it by as much as it is out of
+/// reach, and the second hand brought along. So a blow across the view moves an arm, and does
+/// not swing the elbow through the frame. Returns the pose and the prop in the posed body's own
+/// space, by which the body is to be placed.
+pub fn in_view_at(rig: &Rig, grip: &Grip, rest: &InView, prop: Mat4) -> (Pose, Mat4) {
+    let rig = Rig {
+        hull: Hull::default(),
+        ..*rig
+    };
+    let limb = Limb::of(&rig, &rest.pose, grip.left);
+    let fist = prop * grip.in_hand(grip.left).inverse();
+    let hand = turn_of(&fist);
+    let out = limb.palm + rig.seat(grip.left, grip.radius);
+    let wrist = fist.transform_point3(Vec3::ZERO) - hand * out;
+    let reach = wrist - limb.shoulder;
+    let short = (reach.length() - limb.span().1).max(0.0);
+    let mut pose = rest.pose;
+    limb.bend(
+        &rig,
+        &mut pose,
+        wrist - reach.normalize_or_zero() * short,
+        hand,
+        1.0,
+    );
+    if rest.arms == [true; 2] {
+        second_hand(&mut pose, &rig, grip, grip.left, 1.0);
+    }
+    let skin = skin_matrices(rig.pivots, rig.mask, &pose);
+    (pose, grip.attach(grip.left, &rig, &skin))
+}
+
 /// How far the second hand's palm is from the haft in a pose, units: from the stretch of
 /// the haft it may hold (its row's point, or nearer the first hand down to `SLIDE_LEAST`
 /// of the way). What [`second_hand`] brings to nothing. None for a weapon held in one hand.

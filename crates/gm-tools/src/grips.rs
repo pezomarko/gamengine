@@ -834,7 +834,7 @@ mod ceilings {
         ("musket", [0, 6, 0, 0]),
         ("pistol", [0, 5, 0, 0]),
         ("greatsword", [112, 1161, 0, 0]),
-        ("claymore", [59, 219, 0, 0]),
+        ("claymore", [59, 226, 0, 0]),
         ("greataxe", [380, 862, 0, 0]),
         ("warhammer", [11, 65, 0, 0]),
         ("scythe", [15, 49, 0, 0]),
