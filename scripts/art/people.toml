@@ -711,6 +711,87 @@ ratios = {}
 armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
 holds = ""
 
+# The men of the four bodies that were women only (BODIES.md 6.10, 2026-12-27): the same
+# body (bodies.toml `man_of`), so the same frame, the same colours and the same marker as
+# the woman's row above, on the man's base. Each is as tall as hers where the man's base
+# lets it be (his head pivot is at 1.60 m, hers at 1.55).
+
+[[person]]
+key = "hunter"            # the huntress's man: lean, auburn hair and beard, forest green, bracers, a quiver on his back
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_SimpleParted"    # (the pack's long hair is cut for the woman's head: on the man's his crown stands bare over it)
+beard = true
+hair_tint = [0.45, 0.20, 0.10]
+scale = [0.93, 0.97, 0.93]
+clothes = ["shirt", "long_sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.60, 0.85, 0.55]
+markers = ["bracers", "quiver"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "sorcerer"          # the sorceress's man: tall and thin, dark skin, black hair and beard, violet, a mantle to the knee, shoes
+frame = "caster"
+base = "man"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_SimpleParted"
+beard = true
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.92, 0.99, 0.92]
+clothes = ["shirt", "sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [0.88, 0.70, 1.80]     # (hers is [0.62, 0.50, 1.0]: the man's shirt is the dark of the colourway, hers the light)
+markers = ["mantle"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "elderman"         # the elder's man: a small old man, white hair cropped close and a white beard, dun wool, a shawl
+frame = "caster"
+base = "man"
+skin = "light"
+skin_grey = 0.25
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.82, 0.82, 0.80]
+scale = [0.88, 0.90, 0.88]
+clothes = ["shirt", "sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [1.28, 1.26, 1.14]     # (hers is [0.85, 0.80, 0.75], for the same reason)
+markers = ["shawl"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "thiefman"         # the thief's man: a small quick young man, dark skin, buzzed black hair, charcoal, two belts for knives
+frame = "infiltrator"
+base = "man"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Buzzed"
+beard = false
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.88, 0.90, 0.88]
+clothes = ["shirt", "long_sleeves", "legs", "boots"]
+cloth = "P2"
+cloth_tint = [0.45, 0.45, 0.55]
+markers = ["belts"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
 # ---------------------------------------------------------------------------------------
 # The cast (CONTENT.md 3.2; START.md 6). The Warden's people hide their faces and wear
 # black iron and rust; friends show theirs.

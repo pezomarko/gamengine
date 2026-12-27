@@ -13,7 +13,7 @@ const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/built/co
 const W: usize = 96;
 const H: usize = 54;
 
-const BODIES: [(&str, ArchetypeFrame, &str); 8] = [
+const BODIES: [(&str, ArchetypeFrame, &str); 12] = [
     ("brute", ArchetypeFrame::Colossus, "greataxe"),
     ("veteran", ArchetypeFrame::Colossus, "crossbow"),
     // The soldier.
@@ -23,6 +23,11 @@ const BODIES: [(&str, ArchetypeFrame, &str); 8] = [
     ("elder", ArchetypeFrame::Caster, "wand"),
     ("whelp", ArchetypeFrame::Infiltrator, "spear"),
     ("thief", ArchetypeFrame::Infiltrator, "dagger"),
+    // The men of four (BODIES.md 6.10).
+    ("hunter", ArchetypeFrame::Striker, "bow"),
+    ("sorcerer", ArchetypeFrame::Caster, "staff"),
+    ("elderman", ArchetypeFrame::Caster, "wand"),
+    ("thiefman", ArchetypeFrame::Infiltrator, "dagger"),
 ];
 
 /// Points in model space, and three of them a triangle.

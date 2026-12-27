@@ -15,8 +15,11 @@ sleep 2.5
 say shot phone-10-create-body
 sleep 1
 say finger tap
-where #create.body.{BODY}
-expect #create.body.{BODY} picked
+where #create.body.{FACE}
+@man say finger tap
+@man where #create.form.man
+@man expect #create.form.man picked
+expect #create.body.{FACE} picked
 expect "{BODY_NAME}"
 sleep 1
 say shot phone-11-create-body-picked

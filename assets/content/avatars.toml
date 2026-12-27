@@ -63,6 +63,29 @@ frame = "infiltrator"
 body = "thief"
 model = "thief"          # the woman, dark skin, buzzed black hair, in charcoal with two belts, 7% shorter and thinner
 
+# The men of the four bodies that were women only (BODIES.md 6.10, 2026-12-27; bodies.toml
+# `man_of`): the same body, so the same frame, colours and marker as hers, on the man's
+# base. Rows of scripts/art/people.toml like the eight above, with their own cuts.
+[[avatar]]
+frame = "striker"
+body = "hunter"
+model = "hunter"         # the man, auburn hair and beard, in green with a quiver, 7% thinner and 3% shorter
+
+[[avatar]]
+frame = "caster"
+body = "sorcerer"
+model = "sorcerer"       # the man, dark skin, black hair and beard, in violet with a mantle, 8% thinner
+
+[[avatar]]
+frame = "caster"
+body = "elderman"
+model = "elderman"      # the man, white hair cropped close and a white beard, in dun with a shawl, a tenth shorter
+
+[[avatar]]
+frame = "infiltrator"
+body = "thiefman"
+model = "thiefman"      # the man, dark skin, buzzed black hair, in charcoal with two belts, a tenth shorter
+
 # The traders' looks (CONTENT.md 3.2, 2026-12-24): a `[[look]]` is an official look that no
 # creature's and no preset's row names, `models/creatures/<model>.glb` ingested for `frame`
 # like theirs. A trader is a character with a player's body, so nothing in the content

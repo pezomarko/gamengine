@@ -303,6 +303,9 @@ pub struct Rows<'a> {
     pub fields: &'a [&'a str],
     /// No two rows of the family may carry one name.
     pub unique_names: bool,
+    /// But these may: pairs of keys that are one thing to a player in two forms (a
+    /// body's woman and her man, BODIES.md 6.10: the Elder and the Elder).
+    pub same: Vec<(String, String)>,
     /// Words of the family for a key that is no row are a breach (off for a family another
     /// table adds rows to).
     pub closed: bool,
@@ -349,7 +352,13 @@ pub fn table(entries: &[(String, String)], lists: &Lists, rows: &[Rows<'_>]) -> 
                     what: format!("the content has no {} {row:?}", family.family),
                 });
             } else if family.unique_names && key.ends_with(".name") {
-                if let Some((other, _)) = names.iter().find(|(_, name)| *name == text.as_str()) {
+                let pair = |other: &str| {
+                    let other = other[prefix.len()..].split('.').next().unwrap_or("");
+                    let is = |a: &str, b: &str| a == row && b == other;
+                    family.same.iter().any(|(a, b)| is(a, b) || is(b, a))
+                };
+                let twice = |(other, name): &&(&str, &str)| *name == text.as_str() && !pair(other);
+                if let Some((other, _)) = names.iter().find(twice) {
                     out.push(Finding {
                         key: key.clone(),
                         rule: Rule::Duplicate,
@@ -489,6 +498,7 @@ mod tests {
             keys: keys.iter().map(|k| k.to_string()).collect(),
             fields: &["name", "line"],
             unique_names: true,
+            same: Vec::new(),
             closed: true,
         };
         let found = table(&entries, &shipped(), &[rows(&["kick", "parry"])]);
@@ -507,6 +517,12 @@ mod tests {
         assert_eq!(found.len(), 4);
         let twice = table(&entries, &shipped(), &[rows(&["kick", "gone"])]);
         assert_eq!(rules(&twice), [Rule::Duplicate]);
+        // Two that are one thing in two forms may carry one name.
+        let pair = Rows {
+            same: vec![("gone".into(), "kick".into())],
+            ..rows(&["kick", "gone"])
+        };
+        assert!(table(&entries, &shipped(), &[pair]).is_empty());
     }
 
     #[test]

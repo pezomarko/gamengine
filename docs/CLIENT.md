@@ -527,6 +527,15 @@ is that ends the changing of the rest (nothing above it on the step names the Ri
 people read "until the Rite" four times before a word said what it was, 2026-12-25). The button at the
 left is **Back** to the characters, or **Log out** for an account that has none.
 
+**A woman or a man** (2026-12-27; BODIES.md 6.10). Four of the eight have a man, who is a
+body of his own to everything behind this screen. Over the body on the stage of those
+four is a switch (`create.form.woman`, `create.form.man`), the woman first; the others
+have none. The row keeps its eight faces: the cell of such a body (`create.body.<her
+key>` whoever is picked) shows the face and the name of the one picked, and is as wide as
+the wider of the two names, so the row does not move when the switch is pressed. Another
+face is that body's woman, and the arrows go from face to face. (The switch is drawn after
+the body, which takes a press to be turned: a press on the switch is the switch's.)
+
 **2. How do you play?** (`front/style.rs`.) One choice of three (`create.style.action`,
 `.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
 gold; the body's own style is picked as the step opens and its card says "Suggested for
