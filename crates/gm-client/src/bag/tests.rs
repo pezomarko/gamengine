@@ -2117,6 +2117,66 @@ fn a_line_of_the_list_lights_its_place_beside_the_body() {
 }
 
 #[test]
+fn the_place_that_shows_the_two_hander_again_is_the_two_hander() {
+    let weapon = BagAction::TakeOff { item: 10 };
+    for way in ["pointer", "finger", "keys"] {
+        for grid in [false, true] {
+            let hub = dressed();
+            let index = |place| PLACE_NAMES.iter().position(|p| *p == place).unwrap();
+            hub.0.borrow_mut().items[index("weapon")].both_hands = true;
+            hub.0.borrow_mut().items[index("off")].worn = false;
+            let mut run = Run::beside(Tab::Gear);
+            if way == "finger" {
+                run.hands.platform = Platform::Touch;
+            }
+            let mut bag = Bag::inventory(&hub, S, ME, run.t);
+            bag.show_grid = grid;
+            let case = format!("{way}, beside the grid: {grid}");
+            let press = |run: &mut Run, bag: &mut Bag, id: &str| match way {
+                "keys" => {
+                    tab_to(run, bag, id, &hub);
+                    run.key(bag, Key::Enter, &hub)
+                }
+                _ => run.click(bag, &format!("#{id}"), &hub),
+            };
+            press(&mut run, &mut bag, "sheet.place.armour");
+            run.look(&mut bag, &hub);
+            assert_eq!(lit(&run), ["armour"], "{case}");
+            press(&mut run, &mut bag, "sheet.place.off");
+            run.look(&mut bag, &hub);
+            assert_eq!(lit(&run), ["weapon", "off"], "{case}");
+            assert!(!run.shows("tooltip: "), "{case}");
+            let off = if grid { "bag.wear" } else { "sheet.take_off" };
+            assert_eq!(press(&mut run, &mut bag, off), weapon, "{case}");
+        }
+    }
+    let hub = dressed();
+    hub.0.borrow_mut().items[0].both_hands = true;
+    hub.0.borrow_mut().items.retain(|i| i.id != 11);
+    let mut run = Run::beside(Tab::Gear);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    let out = run.drag(&mut bag, "#sheet.place.off", "#bag.item.cuirass", &hub);
+    assert_eq!(out, weapon, "dragged into the grid");
+}
+
+#[test]
+fn the_empty_off_hand_beside_a_two_hander_is_still_a_line_of_the_list() {
+    let hub = dressed();
+    hub.0.borrow_mut().items[0].both_hands = true;
+    let off = PLACE_NAMES.iter().position(|p| *p == "off").unwrap();
+    hub.0.borrow_mut().items[off].worn = false;
+    let mut run = Run::beside(Tab::Gear);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    bag.show_grid = false;
+    run.look(&mut bag, &hub);
+    assert_eq!(lit(&run), ["weapon", "off"]);
+    run.click(&mut bag, "#sheet.worn.1", &hub);
+    run.look(&mut bag, &hub);
+    assert_eq!(lit(&run), ["off"]);
+    assert!(run.off("sheet.take_off"));
+}
+
+#[test]
 fn the_words_of_a_place_give_way_to_what_the_pick_is_called() {
     for size in [(1280.0, 720.0), (1920.0, 1080.0), (2238.0, 1087.0)] {
         for place in PLACE_NAMES {

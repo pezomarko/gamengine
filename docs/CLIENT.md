@@ -757,9 +757,12 @@ brings to the bar with its locks. **There is one pick**: a press on a place (a c
 finger, Enter with the keyboard on it) picks its line and hands the list the keyboard, as a
 press on the line does, and the picked line's place is lit; the place's own words, open
 beside it, close with the press until the pointer comes back, for they lie over the name of
-what is picked. (Until 2026-12-27 the pick was the list's alone, and Take off took the sword
-of who had pressed the shield.) Take off (`sheet.take_off`) and the inventory's button with
-its key in it (`sheet.inventory`, the kit's `button_key`). What is carried and worn is the inventory's (`bag`): it exists,
+what is picked. With a two-hander in the main hand the off hand's place shows it again, dim
+("Both hands"), and is the main hand's: a press on it picks the two-hander, and both places are
+lit; the off hand's own line stays, empty. (Until 2026-12-27 the pick was the list's alone, and
+Take off took the sword of who had pressed the shield.) Take off (`sheet.take_off`) and the
+inventory's button with its key in it (`sheet.inventory`, the kit's `button_key`). What is
+carried and worn is the inventory's (`bag`): it exists,
 unseen, whenever the window is up, asks the hub, and every Wear and TakeOff goes through
 it (`Bag::frame_with`'s `beside`: the inventory draws its own window, then hands the
 window beside it `GearFacts` and takes back `GearEvents`; a wear or a take-off waits its

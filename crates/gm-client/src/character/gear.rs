@@ -146,7 +146,8 @@ fn inventory_button<C: Canvas>(ui: &mut Ui<'_, C>, row: &mut Row, v: &SheetView<
 
 /// The well: the body in the open between two columns of places, each a slot that takes
 /// a drop and lets what is in it be dragged away, with its name under it; the picked one
-/// (`on`) is lit. Returns the place that was pressed and what was dropped on each.
+/// (`on`) is lit, and with a two-hander the off hand's that shows it too: a press on that one
+/// is a press on the main hand's. Returns the place pressed and what was dropped on each.
 fn places<C: Canvas>(
     ui: &mut Ui<'_, C>,
     well: Rect,
@@ -219,6 +220,10 @@ fn places<C: Canvas>(
                 .find(|(place, _)| *place == code)
                 .and_then(|(_, id)| items.iter().find(|i| i.id == *id));
             let thing = coming.map(|i| v.gear.looks.slot(i)).or(thing);
+            let of = match (ghost, coming) {
+                (true, None) => PLACE_WEAPON,
+                _ => code,
+            };
             let moving = coming.or(worn_in(items, code)).and_then(|i| {
                 let busy = v.gear.busy.iter().find(|(id, _)| *id == i.id);
                 busy.map(|(_, words)| *words)
@@ -229,11 +234,11 @@ fn places<C: Canvas>(
                 r,
                 place_name(code),
                 thing.as_ref(),
-                on == Some(code),
+                on == Some(code) || on == Some(of),
                 &tips,
             );
             if press {
-                pressed = Some(code);
+                pressed = Some(of);
             }
             dropped.push((code, got));
             let name = match (moving, ghost) {
