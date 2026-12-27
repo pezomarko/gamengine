@@ -99,7 +99,7 @@ pub enum ContentCmd {
         /// So many moments of the way down, from the right, in place of the four sides.
         #[arg(long)]
         moments: Option<usize>,
-        /// The other way round (a shield on the left arm).
+        /// The other way round: leaning on the left hand, the right one on the left knee.
         #[arg(long)]
         mirrored: bool,
         /// A prop on the back.
@@ -133,6 +133,10 @@ pub enum ContentCmd {
         /// On the back, standing and running, in place of in the hand.
         #[arg(long, conflicts_with = "close")]
         back: bool,
+        /// At rest on the ground from its four sides, and the way down to it; of one body
+        /// alone its two hands there too.
+        #[arg(long, conflicts_with_all = ["close", "back"])]
+        rest: bool,
         /// No sheets.
         #[arg(long)]
         count_only: bool,
@@ -289,6 +293,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             bodies,
             close,
             back,
+            rest,
             count_only,
         } => crate::grips::run(&crate::grips::Asked {
             content: &dir,
@@ -298,6 +303,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             bodies: &bodies,
             close,
             back,
+            rest,
             count_only,
         }),
         ContentCmd::Faces { built, out } => faces(&built, &out),
@@ -1701,13 +1707,16 @@ pub fn build(dir: &Path) -> Result<Bundle> {
 
     // The clips of the shared animation set (MODELS.md 9.1): `anims.toml` and the files
     // scripts/art/clips.py wrote, packed below as one file the manifest names.
-    let clip_set = {
+    let mut clip_set = {
         let props: Vec<&String> = props.keys().collect();
         let abilities: Vec<&str> = pack.abilities.iter().map(|a| a.key.as_str()).collect();
         let models = crate::clips::look_keys(&looks);
         let models: Vec<&str> = models.iter().map(String::as_str).collect();
         crate::clips::build(dir, &props, &abilities, &models, &mut problems)?
     };
+    if let Some(built) = &mut clip_set {
+        built.outline(&props);
+    }
     // Each prop of a hold against the convention and its row (LOOK.md 6.3).
     for (key, grip) in clip_set
         .iter()
@@ -1997,6 +2006,10 @@ fn fitting_room(
         hull: Default::default(),
         hands: Some(hands),
     };
+    // (And on the back: 6.7.)
+    use gm_model::stow;
+    let spine = stow::Back::of_generated(&mesh);
+    let outline = stow::Outline::of_model(prop);
     let (cw, ch) = (220usize, 275usize);
     let window = Window {
         x0: -44.0,
@@ -2028,7 +2041,19 @@ fn fitting_room(
             .map(|i| skin[mesh.joints[i][0] as usize].transform_vector3(mesh.normals[i]))
             .collect();
         let attach = if back {
-            gm_model::pose::prop_attach_back(&mesh.pivots, &skin)
+            let on = stow::Bearer {
+                pivots: &mesh.pivots,
+                skin: &skin,
+                backs: &[&spine],
+                ground: &gm_model::rest::Ground::LEVEL,
+                down: 0.0,
+            };
+            let thing = stow::Thing {
+                lay: grip.unwrap_or_default().back,
+                outline: &outline,
+                left,
+            };
+            stow::stations(&on, [Some(thing), None])[0]
         } else {
             let grip = grip.unwrap_or_default();
             grip.attach(grip.hand(left), &rig, &skin)
