@@ -40,21 +40,25 @@ impl MyCharacter {
         let stages = &v.pack.stages;
         let walk = v.walk();
         let now = walk.now();
-        let mut col = Column::new(inner, 0.0);
-        head(ui, col.take(ui.line_of(Style::Text) + 5.0 * s), v);
-        let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
-        let list = col.rest();
         let mut picked = self
             .stage
             .or(now)
             .unwrap_or(0)
             .min(stages.len().saturating_sub(1));
+        let mut col = Column::new(inner, 0.0);
+        head(ui, col.take(ui.line_of(Style::Text) + 5.0 * s), v, picked);
+        let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
+        let list = col.rest();
         let id = id!("sheet.stage");
         let (rows, event) = ui.rows(&id, list, stages.len(), ROW * s, &mut picked);
         if event != ListEvent::None {
             self.stage = Some(picked);
         }
         for (i, at) in rows {
+            // A rule where a part begins (START.md 5, "Stages in parts").
+            if i > 0 && stages[i].part != stages[i - 1].part {
+                ui.rule(Rect::new(at.x, at.y, at.w, s));
+            }
             row(ui, at, &stages[i], walk.state(i), v);
         }
         match stages.get(picked) {
@@ -144,24 +148,33 @@ impl MyCharacter {
     }
 }
 
-/// The tab's head: its name, and how many of the stages are done, in a number and a bar.
-fn head<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
+/// The tab's head: the name of the picked stage's part (the journey's, or another's:
+/// START.md 5, "Stages in parts"), and how many of its stages are done, in a number and a
+/// bar.
+fn head<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>, picked: usize) {
     let s = ui.scale;
-    ui.text(Style::Text, Ink::Gold, at.x, at.y, w(W::JourneyTitle));
     let stages = &v.pack.stages;
-    if stages.is_empty() {
+    let part = stages.get(picked).map_or("", |st| st.part.as_str());
+    let title = match part {
+        "" => W::JourneyTitle,
+        _ => W::JourneyPartValley,
+    };
+    ui.text(Style::Text, Ink::Gold, at.x, at.y, w(title));
+    let walk = v.walk();
+    let of_it: Vec<&StageDef> = stages.iter().filter(|st| st.part == part).collect();
+    if of_it.is_empty() {
         return;
     }
-    let done = v.walk().done();
+    let done = of_it.iter().filter(|st| walk.passed(st)).count();
     let said = say(
         W::UiMeJourneyDone,
         &[
             ("n", Arg::Int(done as i64)),
-            ("max", Arg::Int(stages.len() as i64)),
+            ("max", Arg::Int(of_it.len() as i64)),
         ],
     );
     let bar = Rect::new(at.x + at.w - 110.0 * s, at.y + s, 110.0 * s, 12.0 * s);
-    let part = done as f32 / stages.len() as f32;
+    let part = done as f32 / of_it.len() as f32;
     ui.meter(bar, "", part, "", ui::palette::GOOD, None);
     let x = bar.x - 8.0 * s - ui.measure(Style::Text, &said);
     ui.text(Style::Text, Ink::Bone, x, at.y, &said);

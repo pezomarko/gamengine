@@ -2235,11 +2235,23 @@ Both browser builds draw and walk a land; the native client does what it did.
   a tile of the window that failed to come keeps the wait until it comes, for a failed
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
-  page's line is the land's alone to say (the wait's end wiped it); after 30 s the page says the land is still coming (the zone waits two minutes
-  for a first tick, `FIRST_INPUT_SECS`); the land's open says the same after 30 s, and a
-  zone that puts out a body whose page still loads its land is told as a load that did
-  not finish ("Reload the page."), not as a player away too long (review RV10: two
-  minutes of "Loading", then "You were away too long"). Until its first tick the body is solid in the zone
+  page's line is the land's alone to say (the wait's end wiped it). **The wait is a
+  placement's alone and ends** (2026-12-27, K12; review RV11, finding 3): it begins when the
+  zone puts the body down (the first snapshot, a respawn, a move further than a quarter of
+  an arrival's reach between two frames), never because a walking body comes within 32 m of
+  a tile that fails (it froze there and was hit, and a tile that failed for good kept a
+  character from every browser); and after 30 s the body plays on what is held: a missing
+  tile is a wall to its prediction alone (`LandWorld::with_listed`), and where the missing
+  tile is the one under it, its prediction starts in solid and it moves by the zone's
+  corrections, as it did before the wait; the page's line ("the land ahead is still coming")
+  stays up while a tile within the world's reach keeps failing. Rejected: waiting until the
+  zone's two minutes (the reload then does the same). The land's open says the same after 30 s, and a
+  zone that puts out for no tick a body whose page still loads its land is told as a load
+  that did not finish ("Reload the page."), not as a player away too long (review RV10: two
+  minutes of "Loading", then "You were away too long"); since 2026-12-27 (K12, review RV11,
+  finding 8) only that kick's sentence is, any other the zone says ("taken elsewhere", "the
+  place is full") is its own, and a land's open that was given up (the player went back, or
+  the zone was a map's) is forgotten. Until its first tick the body is solid in the zone
   and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
   about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
   the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,
@@ -4289,6 +4301,29 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   after which the session ends as before; holding the first frame back gains nothing, the body
   cannot act either. The client is told as it is of a body at peace (PROTOCOL.md 7.5). Rejected: the client sending a frame
   before it has the world (it would then stand in a world it cannot see, the fault itself).
+- **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
+  land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
+  the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
+  bound). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
+  body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
+  journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
+  from the journey the zone told (`keep_gates`, every frame, as its prediction's wards), so the
+  two agree to the bit (`gm-land/tests/gates.rs`; the zone's hold in gm-core's
+  `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
+  names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
+  shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
+  open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
+  sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
+  finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
+  **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
+  leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
+  for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
+  answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
+  is not one); a solid of the land per character (the land's world is one for every body);
+  the open leaves hidden per character among the tiles' instances (the trees' draw knows no
+  character).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the

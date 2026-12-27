@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use glam::Vec3;
 
 use crate::build::{Build, BuildError, ContentPack, Kit, Sheet, Worn};
-use crate::collide::{Aabb, BodyGrid, EntityWorld, WARD_SKIN};
+use crate::collide::{Aabb, BodyGrid, Composite, EntityWorld, WARD_SKIN};
 use crate::geom::{Capsule, ray_capsule, sweep_sphere_capsule};
 use crate::matrix::{
     Aspects, AttackerStats, DOT_PULSES_PER_S, DefenderStats, Gear, STAGGER_DECAY_PER_S,
@@ -189,6 +189,9 @@ pub struct Player {
     /// that are shut to it, walls to it alone (`collide::sweep_ward`). A companion has its
     /// commander's, a creature those of whoever it fights (COMPANIONS.md 9.3).
     pub wards: Vec<Aabb>,
+    /// The bars of a land's gates that are shut to it (docs/WORLD.md, "A gate that opens by
+    /// the journey"): walls to it alone, as the client's prediction meets them.
+    pub gates: Vec<Aabb>,
     /// The same rooms as bits, and the room a creature is posted in as its bit (0: none):
     /// a creature and somebody its room is shut to are nothing to each other
     /// ([`Player::apart`]).
@@ -205,6 +208,20 @@ pub struct Player {
     /// What one of each item cell's stack heals (MODES.md 11.3), from the zone's reading
     /// of the inventory and the bar; 0 until told, and for a cell that heals nothing.
     pub bar_heals: [i32; crate::sim::BAR_CELLS],
+}
+
+/// The world a body walks in: `world`, and the bars of the gates shut to it as walls to it
+/// alone (docs/WORLD.md, "A gate that opens by the journey").
+fn gated<'a>(
+    world: &'a dyn CollisionWorld,
+    gates: &'a [Aabb],
+) -> Composite<'a, dyn CollisionWorld + 'a> {
+    Composite {
+        world,
+        solids: &[],
+        own: None,
+        wards: gates,
+    }
 }
 
 impl Player {
@@ -836,6 +853,7 @@ impl Zone {
             unhurt: false,
             sparring: None,
             wards: Vec::new(),
+            gates: Vec::new(),
             shut: 0,
             room: 0,
             next: None,
@@ -1085,6 +1103,14 @@ impl Zone {
         if let Some(p) = self.players.get_mut(&id) {
             p.shut = shut;
             p.wards = wards;
+        }
+    }
+
+    /// The bars of the gates shut to a body (docs/WORLD.md, "A gate that opens by the
+    /// journey").
+    pub fn set_gates(&mut self, id: EntityId, gates: Vec<Aabb>) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.gates = gates;
         }
     }
 
@@ -1616,8 +1642,9 @@ impl Zone {
                     executed = 1;
                     if p.alive && !held {
                         let sheet = &p.sheet;
+                        let gated = gated(world, &p.gates);
                         let composite = EntityWorld {
-                            world,
+                            world: &gated,
                             solids: &solids,
                             ignore: id,
                             passes,
@@ -1663,8 +1690,9 @@ impl Zone {
                     p.mover.buttons_prev = input.buttons;
                 } else if p.alive && !p.ghost {
                     let sheet = &p.sheet;
+                    let gated = gated(world, &p.gates);
                     let composite = EntityWorld {
-                        world,
+                        world: &gated,
                         solids: &solids,
                         ignore: id,
                         passes,
