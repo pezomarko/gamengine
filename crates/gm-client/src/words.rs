@@ -50,15 +50,17 @@ pub fn install_from_page() -> Result<(), String> {
     Ok(())
 }
 
-/// What a control style is like, in a sentence: under fingers its own where it has one
-/// (nobody aims a phone with a mouse).
-pub fn style_line(style: Mode, touch: bool) -> &'static str {
+/// What a control style is like, in a sentence: under fingers and with the keyboard alone its
+/// own where it has one (nobody aims a phone with a mouse).
+pub fn style_line(style: Mode, touch: bool) -> String {
     let key = style.name();
-    touch
-        .then(|| find("style", key, "line_touch"))
-        .flatten()
-        .or_else(|| find("style", key, "line"))
-        .unwrap_or("")
+    let (form, platform) = match (touch, keys::keyboard_only()) {
+        (true, _) => ("line_touch", Platform::Touch),
+        (_, true) => ("line_keys", Platform::HERE),
+        _ => ("line", Platform::HERE),
+    };
+    let line = find("style", key, form).or_else(|| find("style", key, "line"));
+    caps(line.unwrap_or(""), style, platform)
 }
 
 /// The cap of a `{k.NAME}` token for a control style on a platform: an action's own

@@ -531,8 +531,9 @@ left is **Back** to the characters, or **Log out** for an account that has none.
 `.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
 gold; the body's own style is picked as the step opens and its card says "Suggested for
 this body". Each card: one sentence (`style.<mode>.line`; under fingers `line_touch` where the style has
-one, because nobody aims a phone with a mouse), four rows of what the hands of **this body** do,
-each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
+one, because nobody aims a phone with a mouse, and `line_keys` with the keyboard alone, MODES.md
+13.1), four rows of what the hands of **this body** do,
+each with its keys as key caps from the action map (`keys::inputs`: a browser's Ctrl and Shift
 show by themselves, and nothing here writes a key's name): how to walk, a dash on Space for
 the body that has one, its own skill by name, the weapon in its hand on First Person's `1` and
 a scope where that has one. The words of a card's rows stand in one column beside the keys,
