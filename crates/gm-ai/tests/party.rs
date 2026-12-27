@@ -63,6 +63,8 @@ fn run(together: bool, seed: u64) -> Outcome {
         shrines: Vec::new(),
         silent: false,
         late_ms: 0,
+        land: None,
+        bound: false,
     })
 }
 

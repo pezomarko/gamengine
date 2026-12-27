@@ -1421,6 +1421,12 @@ a = "a sentinel"
 line = "A sentry with a sword and a crossbow. It parries."
 tip = "It parries what it sees coming. Strike after its swing, not during."
 
+[creature.captain]
+name = "The Captain"
+a = "the Captain"
+line = "A head taller than his men, behind a tower shield. He shoots those who hang back."
+tip = "His shield faces you. Go round it, or open it with your Second move."
+
 # ---------- townspeople ----------
 # creatures.toml has one non-player today (smith); the sellers are bots with stalls. The names
 # below are trades, not people: the story pass gives them first names in this one file.

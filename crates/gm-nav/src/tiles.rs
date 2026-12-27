@@ -30,7 +30,8 @@ use glam::{Vec2, Vec3};
 use gm_core::trace::{CollisionWorld, Hull};
 
 use crate::{
-    CELL, DIRS, LAYER, MAX_EXPANSIONS, NONE, Search, cell_of, centre, lift, seed_node, step_to,
+    CELL, DIRS, LAYER, MAX_EXPANSIONS, NONE, Search, cell_of, centre, estimate, lift, seed_node,
+    step_to,
 };
 
 /// A link's target among the floors of the neighbouring cell (in rising order), or none, or
@@ -1027,11 +1028,7 @@ impl<'a> TiledNav<'a> {
         // so that it never says more than a way along roads would cost.
         let roads = self.land.roads.is_some();
         let scale = if roads { ROAD_COST } else { 1.0 };
-        let h = |p: Vec3| {
-            let d = (p - goal).abs();
-            let (lo, hi) = (d.x.min(d.y), d.x.max(d.y));
-            (hi + lo * 0.41421354 + d.z) * scale
-        };
+        let h = |p: Vec3| estimate(p - goal) * scale;
         let mut cost: HashMap<Node, (f32, Option<Node>)> = HashMap::new();
         let mut open = BinaryHeap::new();
         cost.insert(from, (0.0, None));

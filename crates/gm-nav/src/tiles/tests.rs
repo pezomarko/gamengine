@@ -384,3 +384,73 @@ fn held_tiles_do_not_count_against_the_unheld_kept() {
             .all(|at| tiles.held(at).is_some())
     );
 }
+
+/// Every node a walk reaches from `from` by the links.
+fn region(nav: &TiledNav, from: Node) -> std::collections::HashSet<Node> {
+    let mut seen = nav.seen();
+    let mut out: std::collections::HashSet<Node> = [from].into();
+    let mut queue = vec![from];
+    while let Some(n) = queue.pop() {
+        for d in 0..8 {
+            if let Some((m, _)) = seen.next(n, d)
+                && out.insert(m)
+            {
+                queue.push(m);
+            }
+        }
+    }
+    out
+}
+
+/// A search from the hills to the plateau in the north-west (its cliff too steep to stand on,
+/// no way up it) finds no way after looking at each node it reaches about once, at a land's
+/// cost of an edge or without, and on a land whose every step is a road's (half its length, the
+/// estimate at half) or with none: its estimate never drops by more than a step costs
+/// (COMPANIONS.md 7, 2026-12-27). With the height added to the distance across, as before,
+/// the first of these looked at 8,880 nodes of the 8,675 it could reach (8,874 on the land of
+/// roads), and on the valley's hills the way from the Gateway to the church gave up after
+/// 60,000,000.
+#[test]
+fn a_search_that_finds_no_way_on_the_hills_looks_at_each_node_once() {
+    let road = |_: f32, _: f32| true;
+    let on = |x: f32, y: f32| Vec3::new(x, y, ground_of(x, y).unwrap() + STAND);
+    for roads in [None, Some(&road as &dyn Fn(f32, f32) -> bool)] {
+        // (A tile marks its road nodes when it is built: a store of its own for each land.)
+        let tiles = Tiles::new(SIDE).unwrap();
+        for edges in [0.0, EDGE_COST] {
+            let nav = TiledNav {
+                tiles: &tiles,
+                land: Land { roads, ..land() },
+                edges,
+            };
+            for (low, high) in [
+                ((2000.0, 1900.0), (300.0, 2800.0)),
+                ((2900.0, 200.0), (200.0, 3000.0)),
+                ((100.0, 100.0), (500.0, 2700.0)),
+            ] {
+                let a = nav.nearest(on(low.0, low.1)).unwrap();
+                let b = nav.nearest(on(high.0, high.1)).unwrap();
+                assert_eq!(
+                    nav.seen().is_road(a),
+                    roads.is_some(),
+                    "a road under the way"
+                );
+                let reached = region(&nav, a).len();
+                let (found, looked) = nav.search_counted(a, b, 10 * reached);
+                assert_eq!(found, Search::NoWay, "{low:?} to {high:?}");
+                println!(
+                    "roads {} edges {edges}: {looked} of {reached}",
+                    roads.is_some()
+                );
+                // (A few more than the region: two ways of one length summed in another order
+                // differ by more than the search's thousandth of a unit.)
+                assert!(
+                    looked <= reached + reached / 100,
+                    "{low:?} to {high:?}, roads {}, edges {edges}: {looked} looked at, {reached} \
+                     reached",
+                    roads.is_some()
+                );
+            }
+        }
+    }
+}
