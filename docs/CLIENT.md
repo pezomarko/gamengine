@@ -1472,8 +1472,9 @@ stepped clock.
   does nothing: the finger that pressed `E` does not throw the scene away. Leaving is the
   client's at once (the eye from behind the body as the scene has turned it, the HUD and
   the windows back) and is told to the zone (`FromClient::SceneLeave`); the body keeps its
-  mark, the frames stay neutral, and a line says why he does not walk ("Your party is
-  still watching.") until the zone's `SceneEnd`. What waited for the scene's gift (the
+  mark and the frames stay neutral until the zone's `SceneEnd`, and where that has not come a
+  second after he left, a line says why he does not walk ("Your party is still watching."):
+  alone it comes at once, and nothing is said. What waited for the scene's gift (the
   rite's banner, 4.8) is told to him then.
 - **The end.** `SceneEnd { Done }` comes about a tenth of a second before the picture has
   run out (the world is shown that far behind): it frees the keys, and the picture closes

@@ -8,6 +8,8 @@ use crate::scene::{Picture, Playing, draw, own_light};
 use gm_core::scene::{Ending, Start};
 use gm_net::control::{BodyKind, FromClient};
 
+const ANSWERED_WITHIN: f32 = 1.0;
+
 /// The scene the zone plays to this client.
 pub(in crate::app) struct Watched {
     playing: Playing,
@@ -26,6 +28,7 @@ pub(in crate::app) struct Watched {
     /// The zone has said that it is over, in its own time: the keys are his, and the
     /// picture runs out by its own clock.
     freed: bool,
+    waits: Option<f32>,
     /// Where the way out was drawn: a press there leaves the watching.
     hint: Option<ui::Rect>,
     /// The camera he had as the scene was called: the lead's.
@@ -60,6 +63,26 @@ impl Moments {
     /// after it. (The frames sent meanwhile are neutral by the prediction's own hold.)
     pub(in crate::app) fn staged(&self) -> bool {
         self.scene.as_ref().is_some_and(|w| !w.freed)
+    }
+
+    fn look_away(&mut self, now: f32) -> Option<u16> {
+        let w = self.scene.as_mut().filter(|w| w.may_leave())?;
+        w.left = true;
+        w.waits = (!w.freed).then_some(now);
+        Some(w.playing.start.id)
+    }
+
+    fn let_go(&mut self, id: u16, why: Ending) -> Option<bool> {
+        let w = self.scene.as_mut().filter(|w| w.playing.start.id == id)?;
+        log::info!("scene {id} is over: {why:?} at {:.2}", w.t);
+        w.freed = true;
+        w.waits = None;
+        Some(why != Ending::Done || w.left)
+    }
+
+    fn still_held(&mut self, now: f32) -> bool {
+        let waits = self.scene.as_mut().map(|w| &mut w.waits);
+        waits.is_some_and(|at| at.take_if(|at| now - *at >= ANSWERED_WITHIN).is_some())
     }
 }
 
@@ -128,6 +151,7 @@ impl App {
             t,
             left: false,
             freed: false,
+            waits: None,
             hint: None,
             lead_view: None,
             cut_in: false,
@@ -163,18 +187,13 @@ impl App {
     /// is shown, and would cut the closing dark in half); ended by anything else, the
     /// picture ends with it.
     pub(in crate::app) fn scene_over(&mut self, id: u16, why: Ending) {
-        let Some(w) = &mut self.screens.moments.scene else {
+        let Some(ends) = self.screens.moments.let_go(id, why) else {
             return;
         };
-        if w.playing.start.id != id {
-            return;
-        }
-        log::info!("scene {id} is over: {why:?} at {:.2}", w.t);
-        w.freed = true;
         if let Some(c) = self.online.as_mut().and_then(|o| o.client.as_mut()) {
             c.hold(false);
         }
-        if why != Ending::Done || w.left {
+        if ends {
             self.scene_ends();
         }
     }
@@ -213,24 +232,17 @@ impl App {
     /// until the scene ends. Nothing before the row's `leave_from`: the finger that
     /// pressed `E` at the chest does not throw the scene away.
     pub(in crate::app) fn scene_leave(&mut self) {
-        let Some(w) = &mut self.screens.moments.scene else {
+        let now = self.seconds();
+        let Some(id) = self.screens.moments.look_away(now) else {
             return;
         };
-        if !w.may_leave() {
-            return;
-        }
-        w.left = true;
-        let id = w.playing.start.id;
-        let freed = w.freed;
         if let Some(o) = &mut self.online {
             o.net.send_control(FromClient::SceneLeave { id });
         }
         log::info!("scene {id}: left the watching");
-        if freed {
+        if !self.screens.moments.staged() {
             return self.scene_ends();
         }
-        // Why he does not walk yet: his body keeps its mark until the scene is over.
-        self.toast_here("scene.held", Tone::Plain, gm_words::w(W::SceneHeld));
         let mut w = self.screens.moments.scene.take().expect("the scene");
         self.scene_eye_back(&w);
         self.scene_tells(&mut w);
@@ -240,6 +252,11 @@ impl App {
     /// The frame's world is shown at server tick `shown`: the scene's time, its eyes
     /// chosen and its picture made; one whose time is up is watched no more.
     pub(in crate::app) fn scene_now(&mut self, shown: f64) {
+        // Why he does not walk yet: his body keeps its mark until the scene is over.
+        let now = self.seconds();
+        if self.screens.moments.still_held(now) {
+            self.toast_here("scene.held", Tone::Plain, gm_words::w(W::SceneHeld));
+        }
         let Some(mut w) = self.screens.moments.scene.take() else {
             return;
         };
@@ -444,4 +461,86 @@ fn scene_others(o: &Online, playing: &Playing, shown: f64) -> Vec<Vec3> {
         .filter(|e| playing.seat(e.id).is_none() && playing.shows(e.id, true, creature(e.id)))
         .map(|e| e.pos)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_core::scene::SceneDef;
+
+    fn watched() -> Moments {
+        let row = SceneDef {
+            lead: 0.5,
+            leave_from: 0.6,
+            lasts: 6.0,
+            ..SceneDef::default()
+        };
+        let start = Start {
+            id: 7,
+            ..Start::default()
+        };
+        let playing = Playing::new(&row, start, &|_| None, &[]);
+        let scene = Watched {
+            now: playing.picture(1.0),
+            playing,
+            own: 1,
+            stood: (Vec3::ZERO, 0.0),
+            t: 1.0,
+            left: false,
+            freed: false,
+            waits: None,
+            hint: None,
+            lead_view: None,
+            cut_in: true,
+            cut_out: false,
+            after: None,
+        };
+        Moments {
+            scene: Some(scene),
+            ..Moments::default()
+        }
+    }
+
+    fn lines(m: &mut Moments, from: f32, ends: Option<(f32, Ending)>) -> Vec<f32> {
+        let mut said = Vec::new();
+        for frame in 0..300 {
+            let now = from + frame as f32 / 60.0;
+            if let Some((at, why)) = ends
+                && now >= at
+                && m.let_go(7, why) == Some(true)
+            {
+                m.scene = None;
+            }
+            if m.still_held(now) {
+                said.push(now - from);
+            }
+        }
+        said
+    }
+
+    #[test]
+    fn looking_away_tells_of_the_others_only_while_they_hold_the_body() {
+        for (ends, case) in [
+            (Some((20.05, Ending::AllLeft)), "alone"),
+            (Some((20.8, Ending::AllLeft)), "the other one leaves too"),
+            (Some((20.8, Ending::Done)), "it is over by itself"),
+        ] {
+            let mut m = watched();
+            assert_eq!(m.look_away(20.0), Some(7));
+            assert!(m.staged(), "{case}: held until the zone says");
+            assert!(lines(&mut m, 20.0, ends).is_empty(), "{case}");
+        }
+        for ends in [None, Some((23.0, Ending::AllLeft))] {
+            let mut m = watched();
+            assert_eq!(m.look_away(20.0), Some(7));
+            let said = lines(&mut m, 20.0, ends);
+            assert!(matches!(said[..], [at] if (1.0..1.1).contains(&at)));
+        }
+        let mut m = watched();
+        assert!(lines(&mut m, 20.0, None).is_empty(), "still watching");
+        let mut m = watched();
+        assert_eq!(m.let_go(7, Ending::Done), Some(false));
+        assert_eq!(m.look_away(20.0), Some(7));
+        assert!(lines(&mut m, 20.0, None).is_empty(), "free already");
+    }
 }
