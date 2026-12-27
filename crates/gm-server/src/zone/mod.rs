@@ -972,6 +972,7 @@ pub async fn run_with_web(
     });
     info!(
         hz = run.rate.hz(),
+        pace = run.tuning.pace,
         map = %run.world.name,
         spawns = run.world.spawns.len(),
         "zone running"

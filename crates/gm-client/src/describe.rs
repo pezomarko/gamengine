@@ -33,8 +33,8 @@ pub fn cooldown(def: &AbilityDef, rate: TickRate) -> Option<String> {
 }
 
 /// The speed every signed percent of "Speed" is against: 10 Agility on a medium build
-/// (`(280 + 2 * 10) * 1.0`, MATRIX.md 6).
-pub const BASE_SPEED: f32 = 300.0;
+/// (`(258 + 4 * 10) * 1.0`, MATRIX.md 6).
+pub const BASE_SPEED: f32 = 298.0;
 
 fn kind(dtype: DamageType) -> &'static str {
     w(match dtype {
@@ -741,7 +741,7 @@ mod tests {
         assert_eq!(value("Weapon defence"), "13%"); // was "DEF 13%"
         assert_eq!(value("Spell defence"), "50%"); // was "ward 50%"
         assert_eq!(value("Dodge"), "9%"); // was "evasion 9%"
-        assert_eq!(value("Speed"), "\u{2212}7%"); // was "speed 280 u/s"
+        assert_eq!(value("Speed"), "\u{2212}9%"); // was "speed 271 u/s"
         assert_eq!(value("Health while resting"), "+1.4/s"); // was "rest HP +1.4/s"
         assert_eq!(value("Poise"), "67"); // was "stagger at 67"
         assert_eq!(value("Harmful effects on you"), "\u{2212}30% time"); // was "status time x0.70"

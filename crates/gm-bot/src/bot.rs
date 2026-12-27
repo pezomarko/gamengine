@@ -9,6 +9,7 @@ use bytes::Bytes;
 use gm_core::build::Sheet;
 use gm_core::sim::Input;
 use gm_core::tick::TickRate;
+use gm_core::tuning::pace_of;
 use gm_core::vocab::EntityId;
 use gm_net::PROTOCOL_VERSION;
 use gm_net::client::{ClientState, ClientStats, RenderEntity};
@@ -400,6 +401,7 @@ struct BotRun {
     next_pick: u32,
     report: BotReport,
     start: Instant,
+    /// What a tick takes by the wall clock at the zone's pace, and when the next is due.
     period: Duration,
     next: Instant,
     ticks: u32,
@@ -471,14 +473,15 @@ impl BotRun {
             .recv()
             .await?
             .ok_or_else(|| anyhow::anyhow!("server closed before Content"))?;
-        let (pack, own, team, worn) = match content {
+        let (pack, own, team, worn, pace) = match content {
             FromZone::Content {
                 pack,
                 own,
                 team,
                 worn,
+                pace,
                 ..
-            } => (pack, own, team, worn),
+            } => (pack, own, team, worn, pace),
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
@@ -501,7 +504,7 @@ impl BotRun {
             n.report.left_as.clone_from(&n.report.came_as);
             n
         });
-        info!(name = %cfg.name, entity, hz, team, "bot joined");
+        info!(name = %cfg.name, entity, hz, pace, team, "bot joined");
         let say = cfg
             .say
             .as_ref()
@@ -632,7 +635,7 @@ impl BotRun {
             next_pick: COUNTER_PICK_PERIOD_S * rate.hz(),
             report,
             start,
-            period: rate.period(),
+            period: period_at(rate, pace),
             next: start,
             ticks: 0,
             cfg,
@@ -1047,6 +1050,16 @@ impl BotRun {
         }
     }
 
+    /// The zone's pace as it was just told (GM.md 2, `Pace`). As the zone does, the tick
+    /// under way stays due when it was and the next is one new period after it.
+    fn keep_pace(&mut self, pace: f32) {
+        let period = period_at(self.rate, pace);
+        if period != self.period {
+            info!(name = %self.cfg.name, pace, "the zone's pace");
+            self.period = period;
+        }
+    }
+
     /// The raid it leads: its own, or the newcomer's.
     fn raid_mut(&mut self) -> Option<&mut Raid> {
         match self.newcomer.as_mut() {
@@ -1193,8 +1206,13 @@ impl BotRun {
             // Content tuned under the zone (GM.md 3): the same build on the new numbers;
             // the prediction goes on.
             FromZone::Content {
-                pack, own, worn, ..
+                pack,
+                own,
+                worn,
+                pace,
+                ..
             } => {
+                self.keep_pace(pace);
                 self.pack = pack;
                 self.worn = worn;
                 self.current_build = build_name(&self.pack, &own);
@@ -1574,6 +1592,12 @@ impl BotRun {
         tokio::time::sleep(Duration::from_millis(20)).await;
         (self.report, self.exit, self.map_name)
     }
+}
+
+/// What a tick takes by the wall clock in a zone at `pace`, to the nanosecond what the
+/// zone's `TickScheduler` waits: a bot sends one frame for every tick the zone makes.
+fn period_at(rate: TickRate, pace: f32) -> Duration {
+    rate.period().div_f64(pace_of(pace) as f64)
 }
 
 /// The name of a preset build, or "custom".

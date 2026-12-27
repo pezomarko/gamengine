@@ -2,23 +2,33 @@
 
 use std::time::Duration;
 
-use gm_core::tick::TickRate;
+use gm_core::tick::{Tick, TickRate};
+use gm_core::tuning::pace_of;
 use tokio::time::Instant;
 
-/// Absolute-timeline scheduler: tick `n` is due at `start + n * period`.
+/// Absolute-timeline scheduler: tick `n` is due at `start + (n - first) * period`, the
+/// period being the rate's by the wall clock, longer the slower the zone's pace (GM.md 2).
 pub struct TickScheduler {
+    rate: TickRate,
+    pace: f32,
     period: Duration,
     start: Instant,
+    /// The tick that was due at `start`: 0 until the timeline is begun again.
+    first: u64,
     tick: u64,
     /// Falling further behind than this resets the timeline instead of catching up.
     resync_after: Duration,
 }
 
 impl TickScheduler {
-    pub fn new(rate: TickRate, start: Instant) -> Self {
+    pub fn new(rate: TickRate, pace: f32, start: Instant) -> Self {
+        let pace = pace_of(pace);
         TickScheduler {
-            period: rate.period(),
+            rate,
+            pace,
+            period: rate.period().div_f64(pace as f64),
             start,
+            first: 0,
             tick: 0,
             resync_after: Duration::from_secs(1),
         }
@@ -28,12 +38,42 @@ impl TickScheduler {
         self.tick
     }
 
+    /// What a tick takes by the wall clock.
     pub fn period(&self) -> Duration {
         self.period
     }
 
     pub fn next_deadline(&self) -> Instant {
-        self.start + self.period * (self.tick as u32)
+        self.start + self.period * ((self.tick - self.first) as u32)
+    }
+
+    /// Another pace from the current tick on: that one stays due when it was, and the next
+    /// is due one new period after it, so nothing is skipped and nothing caught up on.
+    pub fn set_pace(&mut self, pace: f32) {
+        let pace = pace_of(pace);
+        if pace == self.pace {
+            return;
+        }
+        self.start = self.next_deadline();
+        self.first = self.tick;
+        self.pace = pace;
+        self.period = self.rate.period().div_f64(pace as f64);
+    }
+
+    /// The ticks that go by in `wall`, a begun one counted whole.
+    pub fn ticks_in(&self, wall: Duration) -> Tick {
+        (wall.as_secs_f64() / self.period.as_secs_f64()).ceil() as Tick
+    }
+
+    /// The milliseconds of the wall clock `ticks` take.
+    pub fn wall_ms(&self, ticks: Tick) -> u32 {
+        (self.rate.ticks_to_ms(ticks) as f64 / self.pace as f64).round() as u32
+    }
+
+    /// The seconds of the wall clock `secs` seconds of the game take, a begun one whole.
+    pub fn wall_secs(&self, secs: u32) -> u32 {
+        self.wall_ms(secs.saturating_mul(self.rate.hz()))
+            .div_ceil(1000)
     }
 
     pub fn advance(&mut self) {
@@ -46,7 +86,8 @@ impl TickScheduler {
         let deadline = self.next_deadline();
         let behind = now.saturating_duration_since(deadline);
         if behind > self.resync_after {
-            self.start = now - self.period * (self.tick as u32);
+            self.start = now;
+            self.first = self.tick;
             Some(behind)
         } else {
             None
@@ -119,6 +160,11 @@ impl TickMetrics {
             total_late_max_us: 0,
             total_overruns: 0,
         }
+    }
+
+    /// What a tick may take, from here on.
+    pub fn set_period(&mut self, period: Duration) {
+        self.period = period;
     }
 
     /// One tick: how late it began, how long it took by the wall, and of its own thread.
@@ -198,7 +244,7 @@ mod tests {
     #[test]
     fn deadlines_follow_an_absolute_timeline() {
         let start = Instant::now();
-        let mut s = TickScheduler::new(TickRate::COMBAT, start);
+        let mut s = TickScheduler::new(TickRate::COMBAT, 1.0, start);
         assert_eq!(s.next_deadline(), start);
         s.advance();
         s.advance();
@@ -209,12 +255,102 @@ mod tests {
     #[test]
     fn resync_only_when_far_behind() {
         let start = Instant::now();
-        let mut s = TickScheduler::new(TickRate::TOWN, start);
+        let mut s = TickScheduler::new(TickRate::TOWN, 1.0, start);
         assert_eq!(s.resync_if_behind(start + Duration::from_millis(500)), None);
         let late = start + Duration::from_millis(1500);
         let behind = s.resync_if_behind(late).expect("should resync");
         assert_eq!(behind, Duration::from_millis(1500));
         assert_eq!(s.next_deadline(), late);
+    }
+
+    /// The ticks due in the `secs` seconds after `from`, and the longest and shortest time
+    /// between two of them.
+    fn run(s: &mut TickScheduler, from: Instant, secs: u64) -> (u32, Duration, Duration) {
+        let end = from + Duration::from_secs(secs);
+        let (mut n, mut most, mut least) = (0, Duration::ZERO, Duration::MAX);
+        while s.next_deadline() < end {
+            let due = s.next_deadline();
+            s.advance();
+            n += 1;
+            let gap = s.next_deadline() - due;
+            (most, least) = (most.max(gap), least.min(gap));
+        }
+        (n, most, least)
+    }
+
+    #[test]
+    fn the_pace_is_ticks_a_wall_second() {
+        let start = Instant::now();
+        for (rate, pace, in_ten) in [
+            (TickRate::COMBAT, 1.0, 640),
+            (TickRate::COMBAT, 0.7, 448),
+            (TickRate::TOWN, 0.7, 140),
+            (TickRate::TOWN, 0.5, 100),
+        ] {
+            let mut s = TickScheduler::new(rate, pace, start);
+            assert_eq!(run(&mut s, start, 10).0, in_ten, "{rate:?} at {pace}");
+        }
+        // Whatever is asked, a period is a time.
+        for (asked, runs_at) in [(0.0, 0.5), (f32::NAN, 1.0), (100.0, 1.5)] {
+            let s = TickScheduler::new(TickRate::TOWN, asked, start);
+            assert_eq!(s.period(), Duration::from_millis(50).div_f64(runs_at));
+        }
+    }
+
+    #[test]
+    fn a_change_of_pace_neither_jumps_nor_bursts() {
+        let start = Instant::now();
+        let mut s = TickScheduler::new(TickRate::COMBAT, 1.0, start);
+        let (quick, slow) = (s.period(), s.period().div_f64(0.7f32 as f64));
+        // An hour in, where a timeline counted from tick 0 would be off by many minutes.
+        let mut now = start;
+        for _ in 0..3600 * 64 {
+            s.advance();
+        }
+        for pace in [0.7, 1.0, 0.7, 1.0] {
+            let (tick, due) = (s.tick(), s.next_deadline());
+            s.set_pace(pace);
+            let period = if pace == 1.0 { quick } else { slow };
+            assert_eq!((s.tick(), s.next_deadline()), (tick, due), "to {pace}");
+            assert_eq!(s.resync_if_behind(due), None);
+            now = due + Duration::from_secs(10);
+            let (n, most, least) = run(&mut s, due, 10);
+            assert_eq!((most, least), (period, period), "to {pace}");
+            assert_eq!(n, if pace == 1.0 { 640 } else { 448 });
+        }
+        assert!(s.next_deadline() >= now);
+        // The same pace again is no change, and a zone far behind still begins anew.
+        let due = s.next_deadline();
+        s.set_pace(1.0);
+        assert_eq!(s.next_deadline(), due);
+        let late = due + Duration::from_secs(2);
+        assert_eq!(s.resync_if_behind(late), Some(Duration::from_secs(2)));
+        assert_eq!(s.next_deadline(), late);
+    }
+
+    #[test]
+    fn wall_time_is_the_same_at_any_pace() {
+        let start = Instant::now();
+        let at = |pace| TickScheduler::new(TickRate::COMBAT, pace, start);
+        let (quick, slow) = (at(1.0), at(0.7));
+        // A way of 156.25 ms is ten ticks, or seven longer ones.
+        let way = Duration::from_micros(156_250);
+        assert_eq!((quick.ticks_in(way), slow.ticks_in(way)), (10, 7));
+        // Any other is the same time to within the tick it is rounded up to.
+        for ms in [0, 1, 20, 75, 150, 400] {
+            let way = Duration::from_millis(ms);
+            for s in [&quick, &slow] {
+                let is = s.period() * s.ticks_in(way);
+                assert!(is >= way && is < way + s.period(), "{ms} ms: {is:?}");
+            }
+        }
+        // What is left of a wait, as the wall counts it down.
+        assert_eq!((quick.wall_ms(640), slow.wall_ms(448)), (10_000, 10_000));
+        assert_eq!([0, 1, 7, 30].map(|s| quick.wall_secs(s)), [0, 1, 7, 30]);
+        assert_eq!([0, 1, 7, 30].map(|s| slow.wall_secs(s)), [0, 2, 10, 43]);
+        for ticks in [0, 1, 7, 64, 1000, 99_999] {
+            assert_eq!(quick.wall_ms(ticks), TickRate::COMBAT.ticks_to_ms(ticks));
+        }
     }
 
     #[test]

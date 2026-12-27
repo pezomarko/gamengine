@@ -300,8 +300,10 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             }
         }
         avatars.begin_frame();
+        // (A replay's bodies move by the game's seconds, at the pace it ran at: GM.md 2.)
+        let pace = playback.as_ref().map_or(1.0, |p| p.replay.header.pace);
         for body in &bodies {
-            avatars.push(body, dt, &bsp, &renderer.characters, &mut boxes);
+            avatars.push(body, dt * pace, &bsp, &renderer.characters, &mut boxes);
         }
         let n = counted as u64;
         avatars.push_crowd(time, n, dt, camera, &bsp, &renderer.characters, &mut boxes);

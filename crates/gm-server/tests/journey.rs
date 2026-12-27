@@ -1065,6 +1065,7 @@ fn the_shipped_content_fits_one_message() {
         team: 1,
         props: Vec::new(),
         worn: Worn::NONE,
+        pace: 1.0,
     };
     let bytes = control::encode_framed(&msg).unwrap();
     println!("the shipped content on the wire: {} bytes", bytes.len());

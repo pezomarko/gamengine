@@ -1419,7 +1419,10 @@ mod tests {
             ("round corners", 2, |s| {
                 ((s / 2.0) as u32 as f32 * 90.0 % 360.0, 1.0)
             }),
-            ("round a small box", 4, |s| {
+            // (4 till 2026-12-27, when a blade ran 306 units a second; it runs 310 since
+            // (MATRIX.md 6). His legs are as long as he is fast, and what the third of them
+            // makes of this box turns on that: 0 to 4 twitches under 310, 5 to 11 from it.)
+            ("round a small box", 11, |s| {
                 ((s / 0.7) as u32 as f32 * 90.0 % 360.0, 1.0)
             }),
             ("a look aside on the way", 4, |s| {

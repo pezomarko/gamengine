@@ -37,10 +37,11 @@ pub fn run(cmd: ReplayCmd) -> Result<()> {
                 .map(|f| f.snapshot.entities.len())
                 .sum();
             println!(
-                "replay: zone={} map={} hz={} reason={:?} teams={} started_unix={} first_tick={} frames={} seconds={:.1} bytes={} bytes_per_minute={:.0} entity_records={}",
+                "replay: zone={} map={} hz={} pace={} reason={:?} teams={} started_unix={} first_tick={} frames={} seconds={:.1} bytes={} bytes_per_minute={:.0} entity_records={}",
                 h.zone,
                 h.map,
                 h.hz,
+                h.pace,
                 h.reason,
                 h.teams,
                 h.started_unix,

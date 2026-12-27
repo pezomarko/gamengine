@@ -57,7 +57,7 @@ each = "Each point: spell defence +2%, harmful effects 3% shorter."
 #   format  how the value is written (voice.md 5); {pct} is a signed percent against the baseline
 #   line    the tooltip: what it means, and what 0% is
 # Baseline for every signed percent: a body with 10 in the attribute (the formulas of
-# MATRIX.md 6 give x1.00 there; speed 300 = 10 Agility on a medium build).
+# MATRIX.md 6 give x1.00 there; speed 298 = 10 Agility on a medium build).
 [stat.health]
 name = "Health"
 format = "{n}"
@@ -3468,10 +3468,13 @@ close = "Close"
 asked = "Asked."
 retuned = "The numbers have changed."
 as_written = "All as written."
+paced = "Pace {pct}, all else as written."
 changed = { one = "Tempo {pct} · {n} skill changed", other = "Tempo {pct} · {n} skills changed" }
 refused = "Not changed: {why}"
 tempo = "How long every move takes"
 set_tempo = "Set tempo"
+pace = "How fast the game runs"
+set_pace = "Set pace"
 reset_all = "Reset all tuning"
 skill = "Skill"
 cast = "Cast"
