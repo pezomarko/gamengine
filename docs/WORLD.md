@@ -2546,6 +2546,96 @@ script writes it), at b0d8f0f2, load 21.6 to 25.0: all four at the walk's end af
 124 to 172; the slowest half second 210 to 298 u/s; 0 corrections, none unexplained (the
 package's log, `14-walk4-final/`).
 
+**The world walk (2026-12-27, package K17; the owner's proof of the country).**
+`scripts/check-world-walk.sh` (BUILDING.md): the country's stack fresh, one zone process, and
+bots that log in at the hub as players walk the designer's loop (`assets/land/six/walk-loop.csv`,
+42,290 m: the nine zones, each of the City's four gates in and out, 16 crossings) over real UDP.
+The standard form walks it in 8 legs at once, each set down where the one before ends (the hub's
+record, `land-stack.sh place`, facing along the loop), every cut 300 m or more from a border and
+off the stretches the loop walks twice, so each crossing is walked inside a leg; `WHOLE=1` walks
+it with one bot. Its rules: *no travel card or handoff*: one session in one zone process, and
+nothing the zone hands or asks (a ticket, a refusal, a scene, a kick); *no stall*: in every 5 s at
+least half of what its running covers (the body's own steps; the line is the walker's own
+speed since K22, below), no stretch let off (a gate's turn and a stair included); *no loss of
+position*: at most one correction a minute (`budgets.toml [net] max_walk_corrections_per_min`,
+a new line approved by the orchestrator on 2026-12-27 on this run's 0 on every leg; no cap
+moved), the hub's record within a unit of where the bot stood and facing as it faced, the body set down
+within 64 units of its leg's start; *each zone named as it is entered*: the zones the bot is told
+it is in by the client's rule (`zone_said`, 4 m inside a line; gm-bot reads it as the client
+does) are those of the loop's column, in its order; the zone's tick within `[server]` in every
+report window. Measured (release, the branch `world/walk-gate`, Ryzen 9 9950X, load 3.2 to 2.8):
+green; the legs 4,884 to 5,282 m walked in 510.9 to 552.4 s, 0 corrections, the least ground in
+5 s 1,456 to 1,471 units, each leg's first 5 s from standing (no stretch on the way, a gate's turn
+included, is slower), no snapshot missed, every crossing told in the loop's order (Quarry Hills
+135.5 s into the first leg, Monastery Valley 426.8 s, ...), the zone's worst window 0.46 ms at
+the mean and 6.4 ms at the p99. A second run (merged with main 7db2c9fa, load 4.6 to 6.8) gave the
+same table to the tenth of a second (the walk is deterministic) and the worst window 0.71 and
+9.1 ms: with eight bodies the p99 is the machine's load on a zone at nice 10, not the walk.
+Rejected: stretches let off the stall's rule at the gates and stairs (none is slower than a
+start), a bound on corrections from the acceptance network's loss (`test_loss`: no network loss
+on loopback).
+2026-12-27, K22: a stall is a 5 s stretch under half of the walker's own running, its sheet's
+speed ((280 + 2 agility) times its frame's mobility and what it wears: the legs' bodies run 306
+units a second, the line 765), no more 800 written by hand. On main a4d26e88 (the zone's pace
+taken back, 4ed19c72) the gate ran once green with the same table to the tenth of a second
+(load 2.9 to 8.2). Rejected: the walk at the zone's pace of 0.7 (the pace left main).
+
+*The walk captured* (`CAPTURE=DIR`, the same day): the release client, offline on the country,
+headless and muted, walked the eight legs (`--walk`, four at a time on the integrated GPU, 1920
+by 1080): 218 pictures, a picture every 250 m of the loop and three at each of the 16 crossings,
+none missing, no leg stuck, the client's peak 250 to 280 MB; the pictures, eight contact sheets
+and the table of frames (frame, metre, zone, what, where the eye stood) are kept outside the
+repository as "K17 walk". Seen: the land ahead is drawn before each line (the City's roofs
+through the East Gate's arch at 30 m before it, the valley through the West Pass), the zones'
+grounds and woods change where the loop says. Its frames are no measure (four clients at once,
+legs 5 to 8 while a whole check of the repository built beside them: frames of 135 to 272 ms
+there, none over 34 ms in legs 1 to 4): the crossings are measured alone (below). The client's walk file
+takes a line `frames FILE` for it: every frame's clock, time and eye.
+
+**Why the software GPU holds the country over 320 MiB (2026-12-27, K17; one view taken apart,
+no cure).** At North Street (`--start -352,31537,-20000,270.6`, G16's T01), release client,
+headless, offline, 120 turning frames, `--software` at 1280x720 (llvmpipe) against the
+integrated GPU (RADV) at 1920x1080, the peak RSS (`bench: peak_rss_bytes`), load 7 to 9:
+
+| What | Software GPU | Integrated GPU |
+|---|---|---|
+| The client on a map, before any land (the test room) | 176 MiB | 130 MiB |
+| The pair to the adapter's range (3 km; 558 tiles, 122 at every step, 2,605 solids) | 315 MiB | 209 MiB (1080 lines, 5 km and the ring) |
+| The pair to 750 m (`--land-far 24000`: 62 tiles, 455 solids) | 263 MiB | |
+| The country to 750 m (62 tiles, 2,341 solids, 7 pieces, 72 tree models) | 359 MiB (329 without the scenery) | 175 MiB |
+| The country to 1.5 km (`--land-far 48000`: 173 tiles, 5,883 solids) | 384 MiB | |
+| The country to the adapter's range (3 km: 558 tiles, 9,972 solids, 48,852 trees) | 445 MiB (418 without the scenery) | 245 MiB |
+
+So the horizon is not what puts the software GPU over: held to 750 m the country is still 359
+MiB. Of its 445 MiB, 176 are the client before any land (55% of the line: on a CPU adapter the
+textures, the atlases and the buffers a GPU keeps in its own memory are the process's); the
+pair's land to 3 km adds 139 more; the country over the pair 130 (96 of it already at 750 m,
+where the two hold the same 62 tiles; what differs there, not taken apart further: its six
+more pieces, held whole wherever the eye is, the valley's 72 tree and dressing models, the
+City's row houses among the solids, and the scenery, 30 MiB by `--no-scenery`), and
+from 750 m to 3 km 86 (496 tiles at their coarsest step, 7,600 solids, 47,000 trees). What it
+would take to come under 320 MiB on this view: the land's whole share cut to 144 MiB from 269,
+which no one change does. A second view held to 750 m, High Moor's arrival (H02: 67 tiles, 12
+solids, no tree), holds 385 MiB, more than North Street's 359 with its 2,341 solids: what the
+country holds beyond its tiles is mostly held whole, wherever the eye is.
+
+*Decided* (2026-12-27, the architect through the orchestrator): `[art] max_rss_bytes_desktop`
+(320 MiB) is the line of a desktop with a GPU, where the country measures 245 MiB to its range,
+and holds; the software adapter is the gates' tool, not a player's machine, and its process
+holds what a GPU would hold in its own memory: its numbers are written beside the line as
+measured (the table above), with no line of their own, and the line's old word that its 3 km
+horizon keeps it inside is amended (it no longer does: at 750 m it is over too). Rejected: a
+second line for the software tier (a line nobody's machine is held to); raising 320.
+
+*Open, for a real machine's memory and the browser's 64 MiB* (a package when the wasm memory at
+the Great Square asks for it, below): (1) the pieces held by the eye's place as the tiles are
+(today all seven are held whole wherever the eye is: the church and the cloister 3 km from
+North Street; not measured alone: at most the 66 MiB the country holds over the pair at 750 m
+without the scenery); (2) the solids held by the eye's place (little on this evidence: High
+Moor's 12 solids hold more than North Street's 2,341); (3) the range: on the software GPU 3 km
+to 1.5 km gives 61 MiB and to 750 m 86; on the integrated GPU its range to 750 m gives 70 MiB
+(245 to 175).
+
 ## 12. The world plan
 
 (Comes with the plan's package: nine zones, the City and its four gates, the starting
