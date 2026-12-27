@@ -552,6 +552,12 @@ pub struct Stream {
     /// neighbours are meshed again.
     #[cfg(target_arch = "wasm32")]
     recovered: Vec<[i32; 2]>,
+    /// In a browser: the tiles the world held was made without, as walls (they failed to
+    /// come); when one has come the world is made again with it.
+    #[cfg(target_arch = "wasm32")]
+    lacks: Vec<[i32; 2]>,
+    /// The tiles said to be left out as walls, said once each until they are taken in.
+    walls_said: HashSet<[i32; 2]>,
     /// What is held, at what level; what is asked and not come; what could not be read.
     held: HashMap<[i32; 2], Level>,
     asked: HashMap<[i32; 2], Level>,
@@ -559,6 +565,10 @@ pub struct Stream {
     /// The tiles the world holds, in the land's order, and whether a new one is asked.
     world_holds: Vec<[i32; 2]>,
     world_asked: bool,
+    /// The window of tiles a world could not be made of (its parts refused), not asked
+    /// again nor said again until the body's window is another (review RV6, finding 10:
+    /// tried and said twice a frame).
+    world_refused: Option<Vec<[i32; 2]>>,
     /// The body's place last frame, its speed and heading (smoothed), and where the last
     /// plan was made from.
     last: Option<Vec3>,
@@ -618,11 +628,15 @@ impl Stream {
             prepared: HashMap::new(),
             #[cfg(target_arch = "wasm32")]
             recovered: Vec::new(),
+            #[cfg(target_arch = "wasm32")]
+            lacks: Vec::new(),
+            walls_said: HashSet::new(),
             held: HashMap::new(),
             asked: HashMap::new(),
             failed: HashSet::new(),
             world_holds: Vec::new(),
             world_asked: false,
+            world_refused: None,
             last: None,
             velocity: Vec3::ZERO,
             planned: None,
@@ -797,11 +811,21 @@ impl Stream {
                 });
                 if self.failed.len() < before {
                     self.planned = None;
-                    // A world made without it holds it no longer: one is asked again,
-                    // and made when it has come.
-                    self.world_holds.retain(|h| !retried.contains(h));
                     self.recovered.extend(retried);
                 }
+            }
+            // A tile a world was made without as a wall has come: that world holds it no
+            // longer, and one is made with it (the recheck of review RV7: dropped at every
+            // retry, a world was made at every retry for as long as the tile failed).
+            let files = &self.making.land;
+            let raw = &self.raw;
+            if let Some(k) = self
+                .lacks
+                .iter()
+                .position(|&at| raw.holds(at) || files.came(at))
+            {
+                let at = self.lacks.swap_remove(k);
+                self.world_holds.retain(|h| *h != at);
             }
         }
         if let Some(fine) = shown.fine_to() {
@@ -822,10 +846,12 @@ impl Stream {
         }) && !self.world_asked
         {
             let window = within(&self.making, body, self.reach.collider + self.reach.margin);
-            let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
-            jobs.0.push_front(Job::World(window));
-            self.queue.ready.notify_one();
-            self.world_asked = true;
+            if self.world_refused.as_ref() != Some(&window) {
+                let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
+                jobs.0.push_front(Job::World(window));
+                self.queue.ready.notify_one();
+                self.world_asked = true;
+            }
         }
 
         // An arrival shows what its first frame needs: everything within reach, now. (In a
@@ -896,6 +922,7 @@ impl Stream {
                         shown.take_in(mesh);
                         self.held.insert(at, level);
                         self.counts.taken += 1;
+                        self.walls_said.remove(&at);
                         // A tile that had failed has come: its neighbours were meshed with
                         // the land's edge on its side, and are meshed again (review RV7,
                         // finding 7: the edge stayed until they were let go).
@@ -942,9 +969,12 @@ impl Stream {
                         world = Some(w);
                     }
                 }
-                Done::World(_, Err(e)) => {
+                Done::World(window, Err(e)) => {
                     self.world_asked = false;
-                    log::warn!("{e}");
+                    if self.world_refused.as_ref() != Some(&window) {
+                        log::warn!("{e}");
+                        self.world_refused = Some(window);
+                    }
                 }
                 #[cfg(target_arch = "wasm32")]
                 Done::Prepared => {}
@@ -1037,6 +1067,16 @@ impl Stream {
         }
     }
 
+    /// Whether a tile within the world's reach of `body` failed to come and waits to be
+    /// asked again (the page says the land ahead is still coming).
+    #[cfg(target_arch = "wasm32")]
+    pub fn failing_near(&self, body: Vec3) -> bool {
+        // (Failing, or asked again and not come: a wall the world was made with.)
+        within(&self.making, body, self.reach.collider)
+            .iter()
+            .any(|&at| self.making.land.failing(at) || self.lacks.contains(&at))
+    }
+
     /// The jobs asked for and not done.
     #[cfg(target_arch = "wasm32")]
     pub fn waiting(&self) -> usize {
@@ -1068,6 +1108,12 @@ impl Stream {
         }
         let (walls, coming) = split_unread(unread, walls);
         window.retain(|at| !coming.contains(at));
+        #[cfg(target_arch = "wasm32")]
+        for (at, _) in &walls {
+            if !self.lacks.contains(at) {
+                self.lacks.push(*at);
+            }
+        }
         self.unread(walls);
         window
     }
@@ -1075,7 +1121,8 @@ impl Stream {
     /// Tiles a world was made without, said once each; not asked to be meshed again.
     fn unread(&mut self, unread: Vec<([i32; 2], String)>) {
         for (at, e) in unread {
-            if self.failed.insert(at) {
+            self.failed.insert(at);
+            if self.walls_said.insert(at) {
                 log::warn!("{e}; the tile {at:?} is left out, a wall where it lies");
             }
         }
@@ -1095,25 +1142,33 @@ impl Stream {
         if near.iter().all(holds) {
             return None;
         }
-        // In a browser the world is made now only of tiles that have come; else it is
-        // asked for before every other job and made when they have.
+        // In a browser the world is never made whole on the frame (9 to 29 ms): it is
+        // asked for before every other job and made of solids prepared a tile a job (the
+        // recheck of review RV7: a tile that came beside the body made it at once).
         #[cfg(target_arch = "wasm32")]
         {
             let window = within(&self.making, body, self.reach.collider + self.reach.margin);
-            if !window.iter().all(|&t| has(&self.making, &self.raw, t)) {
-                if !self.world_asked {
-                    let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
-                    jobs.0.push_front(Job::World(window));
-                    self.world_asked = true;
-                }
+            if !self.world_asked && self.world_refused.as_ref() != Some(&window) {
+                let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
+                jobs.0.push_front(Job::World(window));
+                self.world_asked = true;
+            }
+            None
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            // A window refused once is not tried again until the body's is another.
+            let window = within(&self.making, body, self.reach.collider + self.reach.margin);
+            if self.world_refused.as_ref() == Some(&window) {
                 return None;
             }
-        }
-        match self.collider_about(body) {
-            Ok(w) => Some(w),
-            Err(e) => {
-                log::warn!("{e}");
-                None
+            match self.collider_about(body) {
+                Ok(w) => Some(w),
+                Err(e) => {
+                    log::warn!("{e}");
+                    self.world_refused = Some(window);
+                    None
+                }
             }
         }
     }
@@ -1180,6 +1235,13 @@ impl Stream {
             kept.push_back(Job::Mesh(at, want));
         }
         jobs.0 = kept;
+        // In a browser the bytes of tiles no job reads any longer are let go.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let read: HashSet<[i32; 2]> =
+                jobs.0.iter().flat_map(|j| needs(&self.making, j)).collect();
+            self.making.land.keep_came(|at| read.contains(&at));
+        }
         drop(jobs);
         self.queue.ready.notify_all();
         done
@@ -1299,5 +1361,29 @@ mod tests {
         // Natively a tile that cannot be read is a damaged file: a wall, held.
         assert_eq!(held, vec![[0, 0], [1, 0], [2, 0], [3, 0]]);
         assert!(land.stream.failed.contains(&[1, 0]));
+    }
+
+    /// Review RV6, finding 10: a world that cannot be made of a window (its parts refused:
+    /// here a piece given twice) is tried and said once, not at every frame, until the
+    /// body's window is another.
+    #[test]
+    fn a_world_refused_is_tried_once_until_the_window_is_another() {
+        let (dir, mut land) = super::super::tests::land_with_the_gate("rv6-refused");
+        {
+            let mut pieces = land.stream.making.pieces.lock().unwrap();
+            let again = pieces[0].clone();
+            pieces.push(again);
+        }
+        land.stream.world_holds.clear();
+        let body = Vec3::new(4096.0, 4096.0, 1200.0);
+        let worlds = land.stream.counts.worlds;
+        assert!(land.stream.world_about(body).is_none());
+        let refused = land.stream.world_refused.clone();
+        assert!(refused.is_some(), "the refused window is remembered");
+        // Asked again for the same window: not tried (nothing changes, nothing said).
+        assert!(land.stream.world_about(body).is_none());
+        assert_eq!(land.stream.world_refused, refused);
+        assert_eq!(land.stream.counts.worlds, worlds);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

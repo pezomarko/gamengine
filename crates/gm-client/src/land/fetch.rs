@@ -58,15 +58,22 @@ impl Files {
     /// the hash a zone told: a manifest of another hash is refused with a sentence.
     pub async fn open(assets: &str, name: &str, wanted: Option<u64>) -> Result<Files, String> {
         let base = base(assets, name);
-        // The manifest's own address carries the hash a zone told, else the time: a page
-        // never reads a manifest of another build out of its cache.
-        let stamp = match wanted {
-            Some(h) => format!("{h:016x}"),
-            None => format!("{:x}", js_sys::Date::now() as u64),
+        // The manifest's own address carries the hash a zone told (its file is that hash's
+        // for good); offline the cache is asked to check it with the site (one entry, not
+        // one a visit as an address with the time made: review RV7, finding 9).
+        let url = match wanted {
+            Some(h) => format!("{base}/{MANIFEST}?h={h:016x}"),
+            None => format!("{base}/{MANIFEST}"),
         };
-        let url = format!("{base}/{MANIFEST}?h={stamp}");
         // Not for ever (review RV7, finding 5): a map's fetch waits 45 s, the manifest so.
-        let bytes = crate::web::timeout_ms(45_000, crate::web::fetch_bytes(&url))
+        let fetching = async {
+            if wanted.is_some() {
+                crate::web::fetch_bytes(&url).await
+            } else {
+                crate::web::fetch_checked(&url).await
+            }
+        };
+        let bytes = crate::web::timeout_ms(45_000, fetching)
             .await
             .unwrap_or_else(|| Err(format!("{url}: no answer in 45 s")))?
             .ok_or_else(|| format!("{url}: no such land on this site"))?;
@@ -130,6 +137,24 @@ impl Files {
                 error: "it has not come yet".into(),
             }),
         }
+    }
+
+    /// The bytes that came and are not read let go, but for the tiles `keep` names (a plan
+    /// that dropped a job leaves its tiles' bytes in the module's memory for nothing:
+    /// review RV7, finding 9; the browser's cache keeps them).
+    pub fn keep_came(&self, keep: impl Fn([i32; 2]) -> bool) {
+        self.came
+            .lock()
+            .expect("the tiles that came")
+            .retain(|at, _| keep(*at));
+    }
+
+    /// Whether the bytes of the tile at `at` have come and are not read yet.
+    pub fn came(&self, at: [i32; 2]) -> bool {
+        self.came
+            .lock()
+            .expect("the tiles that came")
+            .contains_key(&at)
     }
 
     /// Whether the tile at `at` has come (and is not read yet) or failed to come.
@@ -257,7 +282,16 @@ pub fn fetched() -> Fetched {
 /// cache answers without asking the site when it has them (`force-cache`). With the bytes
 /// that came over the network for them, from the page's resource timing (0 from the cache).
 pub async fn immutable(url: &str, reload: bool) -> Result<(Vec<u8>, u64), String> {
-    let got = crate::web::fetch_cached(url, reload).await;
+    let mut got = crate::web::fetch_cached(url, reload).await;
+    // A connection that failed (no answer of the site's: no status, no time limit) is
+    // asked once more at once: a page server's connection reset is not a failed file.
+    if let Err(e) = &got
+        && !e.contains(": HTTP ")
+        && !e.contains("no answer in")
+    {
+        crate::web::sleep_ms(250).await;
+        got = crate::web::fetch_cached(url, true).await;
+    }
     FETCHED.with(|f| {
         let mut f = f.borrow_mut();
         match &got {

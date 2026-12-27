@@ -2070,7 +2070,9 @@ Fixed forward after review RV6 (2026-12-26, package K10): what a start or an arr
 on every thread leaves an unreadable tile out in the same way (said once, a wall where it
 lies, a neighbour meshed beside it as at the land's edge); one damaged tile within the drawn
 reach failed the whole load, so a start there did not open the land and an arrival there
-was shown none of the tiles about the body.
+was shown none of the tiles about the body. A window of tiles whose world cannot be made
+(its parts refused) is tried and said once, not again until the body's window is another
+(review RV6, finding 10: twice a frame).
 
 **A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
 from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
@@ -2123,6 +2125,11 @@ The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the ne
 once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
 in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
 change keeps the last frame's things (it made about 130 runs anew).
+On an adapter that is a CPU nothing grows past 24 m (768 units, the band a tree is drawn
+as its model there), the things near that end rising from the ground (2026-12-27): at the
+stream's meadow (90,400, 76,800 units, yaw 10) on llvmpipe at 1280x720, 120 frames, load
+3.2, 24.2 ms a frame with the table's 60 m (p99 31.5; 1,241 things drawn) and 14.0 ms with
+24 m (p99 15.7; 503 drawn), against 12.1 ms without the cover (the designer's, G9).
 
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
@@ -2159,7 +2166,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
   where it lies and is asked again four seconds later (one that fails again twice as long
-  after, up to a minute: review RV7, finding 6), of the site and not of the cache
+  after, up to a minute: review RV7, finding 6; while one within the world's reach of the
+  body is failing the page's status line says "The land ahead is still coming.", gone when
+  it has come), of the site and not of the cache
   (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
   `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
   not the manifest's, and a piece that fails (once more at the start, then every four
@@ -2174,9 +2183,17 @@ Both browser builds draw and walk a land; the native client does what it did.
   A tile that failed to come is not prepared for a world: it is a wall in it until it has
   come, its solids read from it then (an empty list prepared for it stood for its solids in
   every later world, review RV7, finding 3), and bytes that are not the manifest's make a
-  tile one that failed, asked again after the pause. When a tile that had failed comes, the
+  tile one that failed, asked again after the pause. A world made without a tile as a wall
+  is made again when the tile comes, not at each ask (the recheck of review RV7: a world at
+  every retry), the wall said once a tile; and in a browser a world is never made whole on
+  the frame, even when the body stands beside a tile that has come. When a tile that had failed comes, the
   tiles held beside it are meshed again: they were meshed with the land's edge on its side
-  (review RV7, finding 7).
+  (review RV7, finding 7). What a long walk would grow is not kept (finding 9): the bytes of
+  tiles that came and that no job reads any longer are let go at the next plan (the
+  browser's cache keeps them); a page reads the resource timings (`land_net_bytes`) only
+  with `report`; offline the manifest is asked at its own address and checked with the site
+  (`no-cache`), one entry in the cache and not one a visit. A connection that failed with no
+  answer at all is asked once more at once (a page server's reset is not a failed file).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,
@@ -2191,8 +2208,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
   until one has come its ground is open where it stands. The trees' models (3.7 MB for the
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
-  (the site lists the scenery's files, `files.txt`); a model that fails is asked again after
-  4 s, three times at the most (review RV7, finding 4: it was never asked again).
+  (the site lists the scenery's files, `files.txt`); a model or its crown that fails is
+  asked again after 4 s, waiting in the queue and not in a worker, three times at the most,
+  the last time drawn without the crown (review RV7, finding 4 and its recheck).
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every

@@ -2939,6 +2939,7 @@ turn_later = "You play with the phone on its side."                   # the same
 download_failed = "The game did not finish loading. Reload the page."
 stopped = "The game stopped. Reload the page to play again."
 disconnected = "The connection to the game was lost. Reload the page to play again."
+land_coming = "The land ahead is still coming."                      # a tile near the body keeps failing to come (WORLD.md 8)
 
 # ---------- characters (front.rs:799-849) ----------
 [ui.characters]
