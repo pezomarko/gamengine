@@ -154,6 +154,15 @@ side_rise_per_run = 3.0                       # the sides and the end face behin
 door_sill_m = 252.0
 floor_past_door_m = 4.0                       # the floor runs on 4 m (a cell) past the door's plane, under the door's front (W10 5.6), so the cell before the door is level: a 3 in 1 face from the door's plane would leave the last 4 m cell too steep to stand on, 3 to 4 m short of the door
 
+[door_way]                                    # G19 (2026-12-27): the door seen from its road and the road from its door. The Dungeon Road climbed from 252.0 m at the quarry's mouth to a crest of 255.5 m where the cutting begins and went down 3.5 m to the door: from the road the crest hid the door's front but its top, and from the door (the eye at 254.2 m) it hid the way out and the valley. Cut only, after the cutting (docs/WORLD.md 16)
+hold_m = 252.5                                # the floor of the road and the cutting at most this: the crest cut away; the floor at the door's spawns (252.0 to 252.5) is under it and stays
+fade_s_m = [910, 950]                         # along path.dungeon: the rule grows from nothing to full (the road's profile passes 252.5 m at s 943.7)
+splay = { from_m = 15, to_m = 60 }            # from the door along the axis: the cutting as it was within 15 m (its front and the spawns), splayed by 60 m (smoothstep)
+half_width_m = { door = 6.0, head = 14.0 }    # the floor: the cutting's 6 m at the door, 14 m from 60 m out to the mouth (S4 and the two standards stand on it)
+rise_per_run = { door = 3.0, head = 1.0 }     # the sides: the cutting's 3 in 1 at the door, laid back to 1 in 1: the cutting opens towards the road and the slot a character at the door sees out through is twice as wide
+reach_m = 30.0
+cart_track = { grade = 0.08, note = "the cart track left the road at 255.2 m on the crest's ramp; it leaves the new floor at 252.5 m and climbs at 8% to its own profile (55 m on), W5's cut banks (1 in 1.5) beside it" }
+
 [ridge_shelf]                                 # Ridge Wood's camp: a rock shelf 3 m up at the clearing's back, its edge facing east, a ramp at its side (W6 4.2)
 rect_m = [1938, 2061, 1956, 2079]
 over_ground_m = 3.0                           # over the natural ground at its middle (221.2 m): 224.2 m

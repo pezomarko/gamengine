@@ -8,15 +8,19 @@
 //!   quarry cut steep from where W5's toe ended (the toe cut away, so a face is one steep cell
 //!   on the 4 m sheet and wears the quarry's pale rock all the way up), the back wall in two
 //!   lifts with a bench between, and the top of every face wearing the quarry too.
+//! - `[door_way]`: the Dungeon's door seen from its road and the road from its door. The
+//!   crest at the door's cutting's head (0.6 m over the eye of a character at the door) cut
+//!   down to a level floor, the cutting's sides laid back towards the road, and the cart track
+//!   brought down to the new floor where it leaves the road (after the cutting's cut).
 
 use anyhow::{Result, anyhow};
 
-use super::super::geom::{Indexed, P, SegIndex, in_poly};
+use super::super::geom::{Indexed, P, SegIndex, arcs, dist, in_poly};
 use super::super::ground::Ground;
 use super::super::inputs::Inputs;
 use super::Valley;
-use super::ground::tag;
-use super::lines::{bbox, closed};
+use super::ground::{ValleyGround, tag};
+use super::lines::{bbox, closed, nearest_s, pt_at};
 
 /// The table of the quarry's shape, as `params.toml`'s `[quarry_shape]` gives it.
 struct QuarryShape {
@@ -222,6 +226,144 @@ pub fn quarry_faces(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8) -> Result<
     }
     for n in lip {
         g.tag[n] = tag::QUARRY;
+    }
+    Ok(())
+}
+
+fn smooth(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The Dungeon's door's way (`[door_way]`, after the door's cutting is cut): cut only.
+///
+/// Along the Dungeon Road and on to the door (the cutting's axis), the floor is at most
+/// `hold_m` within the half width of the axis, and the sides rise from it: the cutting's 6 m
+/// and 3 in 1 within `splay.from_m` of the door, splayed to `half_width_m.head` and
+/// `rise_per_run.head` by `splay.to_m` from it (smoothstep). The rule grows from nothing to full over `fade_s_m` along the
+/// road (so it meets the road's own banks without a step). Nothing beyond the door's plane
+/// moves, and where the floor was under `hold_m` (the door's spawns) neither does it. A
+/// node it lowers off a way's formation is the cutting's. The cart track then leaves the road
+/// at `hold_m` and climbs at `cart_track.grade` to its own profile, W5's cut banks beside it
+/// (cut only).
+pub fn door_way(g: &mut Ground, v: &Valley, vg: &ValleyGround) -> Result<()> {
+    if !v.params.contains_key("door_way") {
+        return Ok(());
+    }
+    let f = |k: &[&str]| {
+        let mut p = vec!["door_way"];
+        p.extend_from_slice(k);
+        v.f64(&p)
+    };
+    let hold = f(&["hold_m"])?;
+    let fade = v.f64s(&["door_way", "fade_s_m"])?;
+    let (h_door, h_head) = (f(&["half_width_m", "door"])?, f(&["half_width_m", "head"])?);
+    let (r_door, r_head) = (f(&["rise_per_run", "door"])?, f(&["rise_per_run", "head"])?);
+    let (sp_from, sp_to) = (f(&["splay", "from_m"])?, f(&["splay", "to_m"])?);
+    let grade = f(&["cart_track", "grade"])?;
+    let reach = f(&["reach_m"])?;
+    let way = |id: &str| {
+        vg.ways
+            .iter()
+            .find(|w| w.id == id)
+            .ok_or_else(|| anyhow!("the valley has no way {id}"))
+    };
+    let road = way("path.dungeon")?;
+    let door = v.pt(&["door_cutting", "door_m"])?;
+    let cut_from = v.f64(&["door_cutting", "from_s_m"])?;
+    let floor = v.f64s(&["door_cutting", "floor_m"])?;
+    // The axis: the road from where the rule begins, then on to the door.
+    let first = road
+        .s
+        .iter()
+        .position(|&s| s >= fade[0])
+        .ok_or_else(|| anyhow!("[door_way] fade_s_m begins past the road's end"))?;
+    let s_first = road.s[first];
+    let mut ax: Vec<P> = road.pts[first..].to_vec();
+    ax.push(door);
+    let axs = arcs(&ax);
+    let l = axs[axs.len() - 1];
+    let end = ax[ax.len() - 1];
+    let prev = ax[ax.len() - 2];
+    let de = dist(end, prev);
+    let ed = [(end[0] - prev[0]) / de, (end[1] - prev[1]) / de];
+    let c = &vg.cutting;
+    // The floor as the cutting and the road left it, at a station of the axis.
+    let old_floor = |sa: f64| {
+        let sp = s_first + sa;
+        if sp <= cut_from {
+            return road.height(sp);
+        }
+        let sc = nearest_s(&c.ax, &c.s, pt_at(&ax, &axs, sa));
+        if sc <= c.s0 {
+            floor[0]
+        } else {
+            floor[0] + (floor[1] - floor[0]) * ((sc - c.s0) / (c.length - c.s0)).min(1.0)
+        }
+    };
+    let idx = SegIndex::new(vec![Indexed::new(ax.clone(), reach)]);
+    let b = bbox(&ax);
+    let bb = [b[0] - reach, b[1] + reach, b[2] - reach, b[3] + reach];
+    for (n, x, y) in nodes_in(g, vg.mv, bb) {
+        let Some(near) = idx.one(x, y) else {
+            continue;
+        };
+        // Nothing at or beyond the door's plane (its front, the end face behind it).
+        if (x - end[0]) * ed[0] + (y - end[1]) * ed[1] >= 0.0 {
+            continue;
+        }
+        let w = smooth((s_first + near.s - fade[0]) / (fade[1] - fade[0]));
+        if w <= 0.0 {
+            continue;
+        }
+        let t = smooth((l - near.s - sp_from) / (sp_to - sp_from));
+        let half = h_door + (h_head - h_door) * t;
+        let rise = r_door + (r_head - r_door) * t;
+        let target = old_floor(near.s).min(hold) + rise * (near.d - half).max(0.0);
+        if target >= g.z[n] {
+            continue;
+        }
+        g.z[n] += w * (target - g.z[n]);
+        let formation = g.tag[n] == tag::ROAD && !vg.road_at[n].is_nan();
+        if !formation {
+            g.tag[n] = tag::CUTTING;
+        }
+    }
+    // The cart track down to the new floor where it leaves the road.
+    let ct = way("cart_track")?;
+    let mut ramp = 0.0;
+    for k in 0..2000 {
+        let s = f64::from(k) * 0.5;
+        if hold + grade * s >= ct.height(s) {
+            ramp = s;
+            break;
+        }
+    }
+    let bank_run = 1.5;
+    let creach = ct.a + 20.0 * bank_run;
+    let cidx = SegIndex::new(vec![Indexed::new(ct.pts.clone(), creach)]);
+    let cb = bbox(&ct.pts);
+    let cbb = [
+        cb[0] - creach,
+        cb[1] + creach,
+        cb[2] - creach,
+        cb[3] + creach,
+    ];
+    for (n, x, y) in nodes_in(g, vg.mv, cbb) {
+        let Some(near) = cidx.one(x, y) else {
+            continue;
+        };
+        if near.s > ramp {
+            continue;
+        }
+        let h = ct.height(near.s).min(hold + grade * near.s);
+        let target = h + (near.d - ct.a).max(0.0) / bank_run;
+        if target < g.z[n] {
+            g.z[n] = target;
+            if g.tag[n] == 0 {
+                g.tag[n] = tag::ROAD;
+            }
+        }
     }
     Ok(())
 }

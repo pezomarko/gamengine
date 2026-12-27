@@ -4340,6 +4340,30 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     Rejected: deepening the pit (from the road the meadow before it hides a deeper pit as
     much); a new ground tile (the land wears 31 of its 32); one face of 28 m (a cliff, not a
     quarry's benches).
+  - **The Dungeon's door reads from the quarry's mouth, and the way out from the door**
+    (`[door_way]`, after the cutting's cut, cut only). The Dungeon Road climbed from 252.0 m at
+    the quarry's mouth to a crest of 255.5 m where the cutting began and went down 3.5 m to the
+    door's sill: from the road the crest hid the door's front but its top (from the mouth,
+    137 m off, the top 3 m of its 9), and from the door (a character's eye at 254.2 m) it hid
+    the way out and the valley. The crest is cut away: the floor of the road and the cutting is
+    at most 252.5 m (at the door's spawns it was under that and stays), and the cutting opens
+    towards the road: as it was within 15 m of the door (6 m either side of the axis, sides 3
+    in 1, its front and spawns untouched), its floor widening to 14 m either side and its sides
+    laying back to 1 in 1 by 60 m from the door. The cart track leaves the new floor at 252.5 m
+    and climbs at 8% to its own profile (55 m on), W5's cut banks beside it. The door's whole
+    front now stands at the end of the cutting from S4 and from the mouth; from the door the
+    level floor runs out to the standards, and the slot over it, twice as wide (about 11
+    degrees), shows the valley's far side and its mountains. The near valley floor stays
+    under the floor's edge (500 m off it lies 20 m and more below the eye): seeing it would
+    need the road's profile lowered by about 10 m for 300 m, rejected. Rejected too: raising
+    the door's front (it does nothing for the view out of the door); a narrow head (6 m
+    either side keeps S4 and the standards where they stood, but leaves a slot of 6 degrees).
+    What moved: 356 nodes lowered (up to 6.4 m on the splayed east bank), none raised, all
+    within x 2,256 to 2,348 and y 3,280 to 3,436 m; 230 cells of another kind; the land 61
+    bytes larger; S4 (its post and three arms) and the two standards down with the ground to
+    the floor (84 and 100 units), x and y as they were; a rock of the meadows fewer. The
+    cutting's fixed point is 252.5 m, twenty check heights of the road into the cutting are
+    the land's.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

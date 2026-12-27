@@ -769,6 +769,7 @@ pub fn apply_with(
     super::shapes::quarry_faces(g, inp, v, mv).context("the quarry's faces")?;
     roads(g, inp, &mut vg, None, None)?;
     level_areas(g, inp, v, &mut vg)?;
+    super::shapes::door_way(g, v, &vg).context("the door's way")?;
     channel(g, v, &vg)?;
     before_fill(g)?;
     fill(g, v, &mut vg)?;
