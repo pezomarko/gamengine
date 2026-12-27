@@ -737,7 +737,7 @@ line = "A burst of fire in front of you that sets enemies burning."
 
 [ability.chill_wave]
 name = "Frost Breath"
-line = "You turn to your target and breathe a cone of frost. It hurts and chills everything in front of you."
+line = "A cone of frost in front of you. It hurts and chills everyone it reaches."
 
 [ability.briar_burst]
 name = "Thorn Ring"
