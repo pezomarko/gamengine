@@ -2554,6 +2554,17 @@ Lighthouse wears the pale plaster at the most tint the drawing holds (2), not th
 plaster at 1.25 to 1.38, which came out beige beside the flat white it replaced; the warm
 plaster cannot reach white under that cap. The country wears 29 tiles of 32, the six zones 25.
 
+### 15.7 The Warden's people's colours (2026-12-27, G11)
+
+What their camps wear (START.md 9: black iron and rust): their standard is a rust cloth with
+black edges and black tails on a sooted pole, its spike and bar black iron, and their fires burn
+in black-iron braziers (WORLD.md 16, "The fighting places dressed"). Rust is the cloth because it
+carries: against the woods' greens and trunks a rust field shows at 50 m between the trees and as
+a mark at 100 m on open ground, where a black field (the first trial, 1.1 m wide) vanished at
+both; at 20 m the camp is black iron and rust either way. The tents stay the kit's canvas.
+Rejected: a black field (above); a dyed tent (the tent is the camps' alone, but a new canvas is a
+model changed for what the standards already say).
+
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
 The maps have stood their props since the town and the dungeon were built to their plans

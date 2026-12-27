@@ -78,16 +78,18 @@ pub const PAIR: Counts = Counts {
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
-    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,140 of its
-    // table's 1,170 rows (a roof on its walls' footprint one solid with them) less the 39
-    // its dressing replaces (the Narrows' shut gate among them, which stays as its leaves'
-    // collider, unseen), and its 96 weirs' sills.
-    solids: 3879,
+    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,368 of its
+    // table's 1,398 rows (a roof on its walls' footprint one solid with them; the passes'
+    // climbing stretches in pieces since 2026-12-27) less the 53 its dressing replaces (the
+    // Narrows' shut gate and 14 stretches on the walls' unwalkable ends among them, which
+    // stay as colliders, unseen), and its 96 weirs' sills.
+    solids: 4093,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
-    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
-    // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
+    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
+    // and the 14 wall stretches under the crags,
+    // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body.
-    unseen: 37_932,
+    unseen: 37_990,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -137,10 +139,10 @@ pub const LAKE: Counts = Counts {
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 3891,
+    solids: 4105,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_304,
+    unseen: 46_362,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
@@ -171,8 +173,8 @@ pub const COUNTRY: Counts = Counts {
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces.
-    solids: 3961,
-    unseen: 101_776,
+    solids: 4175,
+    unseen: 101_834,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
         13_433, 64_479, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,

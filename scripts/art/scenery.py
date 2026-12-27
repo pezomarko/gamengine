@@ -965,6 +965,34 @@ def palisade():
     return p
 
 
+# The Warden's people's colours (START.md 9: black iron and rust): a sooted black cloth and a
+# rust red, flat paints as the blocked-out world's.
+CAMP_BLACK, CAMP_RUST = flat(30, 28, 28), flat(138, 60, 34)
+
+
+def war_banner():
+    """A camp's standard (2026-12-27, G11): what marks the Warden's people's camps over their
+    tents and at the edge of their wood. A pole 4.8 m high, sooted, held in a cairn of three
+    stones, a black-iron spike on it and a black-iron bar across at 4.5 m; from the bar a rust
+    cloth 1.4 m wide with black edges down its sides and a black band at its foot, ending in two
+    black tails at 1.5 m (rust carries against the woods' greens; at a few paces it is black iron
+    and rust). The cloth hangs across the model's Y, seen from the front (+X) and the back."""
+    w, e, top, foot, tail = 0.7, 0.12, 4.45, 2.1, 1.5
+    p = [cylinder(0.06, 0.0, 4.8, WOOD_DARK, n=6, tint=(0.45, 0.42, 0.4)),
+         hull([ring(0.08, 4.8, n=6)], IRON, apex=(0.0, 0.0, 5.08), tint=IRON_DARK),
+         box((-w - 0.06, -0.035, top), (w + 0.06, 0.035, top + 0.08), IRON, tint=IRON_DARK)]
+    for x0, x1 in ((-w, -w + e), (w - e, w)):
+        p.append(panel([(x0, 0.0, foot), (x1, 0.0, foot), (x1, 0.0, top), (x0, 0.0, top)], WHITE, 0, 2, tint=CAMP_BLACK))
+    p.append(panel([(-w + e, 0.0, foot + 0.18), (w - e, 0.0, foot + 0.18), (w - e, 0.0, top), (-w + e, 0.0, top)], WHITE, 0, 2, tint=CAMP_RUST))
+    p.append(panel([(-w + e, 0.0, foot), (w - e, 0.0, foot), (w - e, 0.0, foot + 0.18), (-w + e, 0.0, foot + 0.18)], WHITE, 0, 2, tint=CAMP_BLACK))
+    p.append(panel([(-w, 0.0, tail), (-0.02, 0.0, foot), (-w, 0.0, foot)], WHITE, 0, 2, tint=CAMP_BLACK))
+    p.append(panel([(w, 0.0, tail), (w, 0.0, foot), (0.02, 0.0, foot)], WHITE, 0, 2, tint=CAMP_BLACK))
+    p += [kit('sn:Pebble_Round_1', centre=True, scale=1.1, move=(0.16, 0.08, 0.0)),
+          kit('sn:Pebble_Square_2', centre=True, scale=0.9, turn=(0, 0, 50), move=(-0.15, 0.12, 0.0)),
+          kit('sn:Pebble_Round_4', centre=True, scale=1.0, turn=(0, 0, 120), move=(0.0, -0.17, 0.0))]
+    return p
+
+
 def rock(file, scale, tint=None, turn=0):
     return kit(file, centre=True, scale=scale, turn=(0, 0, turn), **({'tint': tint} if tint else {}))
 
@@ -1006,6 +1034,7 @@ def valley_things(model):
     # The camps.
     model('tent', tent(), foot=(0.0, 0.0), **near)
     model('palisade', palisade(), foot=(0.0, 0.0), texture=128, **near)
+    model('war_banner', war_banner(), foot=(0.0, 0.0), texture=128, **near)
     # Rocks in four sizes, from the kit's three (rock_a is the first's at half).
     model('rock_small', rock('sn:Rock_Medium_2', 0.2, turn=40), texture=128, **near)
     model('rock_b', rock('sn:Rock_Medium_3', 0.42, turn=-25), **near)

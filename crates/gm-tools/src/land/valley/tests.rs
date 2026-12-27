@@ -638,7 +638,7 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
         .filter(|o| !by_rounding.contains(&o.as_str()))
         .collect();
     assert!(left.is_empty(), "{left:?}");
-    assert_eq!(drawn40, 4265);
+    assert_eq!(drawn40, 4264);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
@@ -902,15 +902,17 @@ fn the_first_build_passes_its_own_checks() {
 #[test]
 fn the_dressing_stands_where_its_table_says() {
     // W14's table (docs/WORLD.md 16): every row an instance of its model at its place, yaw and
-    // scale; every solid it replaces gone, but the Narrows' shut gate, which closes the valley
-    // and stays as its four leaves' collider, unseen; every prop it replaces gone; the
+    // scale; every solid it replaces gone, but the Narrows' shut gate and the passes' wall
+    // stretches under the crags of their unwalkable ends (2026-12-27), which close the valley
+    // and stay as the things' colliders, unseen; every prop it replaces gone; the
     // shrines' and the beacons' flames and lights moved to the candles' wicks and the baskets'
     // tops, the lights as far over the flames as before.
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let rows = super::dressing::rows(v).unwrap();
-    // W14's 83, and the 231 tufts and stones at the yards' wall feet (G10, 2026-12-27).
-    assert_eq!(rows.len(), 314);
+    // W14's 83, the 231 tufts and stones at the yards' wall feet (G10, 2026-12-27) and the
+    // 56 things of the camps, the Spring and the passes' walls (G11, the same day).
+    assert_eq!(rows.len(), 370);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {
@@ -929,7 +931,7 @@ fn the_dressing_stands_where_its_table_says() {
         .filter(|(_, r)| **r)
         .map(|(m, _)| &m.0)
         .collect();
-    assert_eq!(gone.len(), 39);
+    assert_eq!(gone.len(), 53);
     let unseen = b
         .source
         .palette
@@ -939,7 +941,11 @@ fn the_dressing_stands_where_its_table_says() {
     // A replaced solid is not drawn: no solid of its corners and foot is drawn where it
     // stood.
     let kept: Vec<_> = gone.iter().filter(|m| m.closing).collect();
-    assert_eq!(kept.len(), 1, "the Narrows' shut gate");
+    assert_eq!(
+        kept.len(),
+        15,
+        "the Narrows' shut gate and 14 stretches on the walls' unwalkable ends"
+    );
     for m in &gone {
         let c = super::things::Stand::of(&m.solid).fp.c;
         let here: Vec<_> = b
