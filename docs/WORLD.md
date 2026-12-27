@@ -2532,6 +2532,31 @@ script writes it), at b0d8f0f2, load 21.6 to 25.0: all four at the walk's end af
 124 to 172; the slowest half second 210 to 298 u/s; 0 corrections, none unexplained (the
 package's log, `14-walk4-final/`).
 
+**The world walk (2026-12-27, package K17; the owner's proof of the country).**
+`scripts/check-world-walk.sh` (BUILDING.md): the country's stack fresh, one zone process, and
+bots that log in at the hub as players walk the designer's loop (`assets/land/six/walk-loop.csv`,
+42,290 m: the nine zones, each of the City's four gates in and out, 16 crossings) over real UDP.
+The standard form walks it in 8 legs at once, each set down where the one before ends (the hub's
+record, `land-stack.sh place`, facing along the loop), every cut 300 m or more from a border and
+off the stretches the loop walks twice, so each crossing is walked inside a leg; `WHOLE=1` walks
+it with one bot. Its rules: *no travel card or handoff*: one session in one zone process, and
+nothing the zone hands or asks (a ticket, a refusal, a scene, a kick); *no stall*: in every 5 s at
+least half of what running covers (800 of 1,600 units, the body's own steps), no stretch let off
+(a gate's turn and a stair included); *no loss of position*: at most one
+correction a minute (proposed: `budgets.toml [net]` counts none, and a lone walker has 0), the
+hub's record within a unit of where the bot stood and facing as it faced, the body set down
+within 64 units of its leg's start; *each zone named as it is entered*: the zones the bot is told
+it is in by the client's rule (`zone_said`, 4 m inside a line; gm-bot reads it as the client
+does) are those of the loop's column, in its order; the zone's tick within `[server]` in every
+report window. Measured (release, the branch `world/walk-gate`, Ryzen 9 9950X, load 3.2 to 2.8):
+green; the legs 4,884 to 5,282 m walked in 510.9 to 552.4 s, 0 corrections, the least ground in
+5 s 1,456 to 1,471 units, each leg's first 5 s from standing (no stretch on the way, a gate's turn
+included, is slower), no snapshot missed, every crossing told in the loop's order (Quarry Hills
+135.5 s into the first leg, Monastery Valley 426.8 s, ...), the zone's worst window 0.46 ms at
+the mean and 6.4 ms at the p99. Rejected: stretches let off the stall's rule at the gates and
+stairs (none is slower than a start), a bound on corrections from the acceptance network's loss
+(`test_loss`: no network loss on loopback).
+
 ## 12. The world plan
 
 (Comes with the plan's package: nine zones, the City and its four gates, the starting

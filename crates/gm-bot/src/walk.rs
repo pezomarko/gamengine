@@ -13,6 +13,34 @@ use glam::{Vec2, Vec3};
 use gm_core::rng::Rng;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_land::LandWorld;
+use gm_land::regions::Zone;
+
+/// How far inside a zone's line a body stands before it is in that zone for what the game
+/// says, units: the client's `land::ZONE_EDGE` (four metres).
+pub const ZONE_EDGE: f64 = 128.0;
+
+/// The zone a body at `(x, y)` is in for what the game says of it (WORLD.md 2.4: its name in
+/// a banner on entering), as the client's `land::zone_said` reads it: the key of the zone
+/// that holds the point once the point is `ZONE_EDGE` inside that zone's line; nearer a line
+/// than that, or outside every zone, the zone it was in (`was`), and with none, the zone
+/// that holds the point. A bot that walks reads it so, to say what a player would be told
+/// (scripts/check-world-walk.sh).
+pub fn zone_said<'a>(zones: &'a [Zone], x: f32, y: f32, was: &str) -> Option<&'a str> {
+    let was = zones.iter().find(|z| z.key == was);
+    match gm_land::regions::zone_at(zones, x, y) {
+        Some(at) if at.distance >= ZONE_EDGE || was.is_none() => Some(&zones[at.zone].key),
+        _ => was.map(|z| z.key.as_str()),
+    }
+}
+
+/// Of a trail of ground covered (its running sum at each tick), the least covered in any
+/// `n` ticks on end, and the tick that stretch begins at; `None` for a trail of `n` ticks
+/// or fewer.
+pub fn slowest_window(trail: &[f32], n: usize) -> Option<(f32, usize)> {
+    (n.max(1)..trail.len())
+        .map(|j| (trail[j] - trail[j - n.max(1)], j - n.max(1)))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+}
 
 /// How far ahead along the way a walker aims (gm-tools' walk test: 4 m).
 const AHEAD: f32 = 128.0;
@@ -152,6 +180,12 @@ impl Walker {
             off: 0.0,
             facing: 0.0,
         }
+    }
+
+    /// It walks the way from its first point, whatever point of it is nearest (a way that
+    /// passes the same street twice: a leg of the world walk, set down at its first point).
+    pub fn from_its_start(&mut self) {
+        (self.progress, self.k, self.mark) = (0.0, 1, 0.0);
     }
 
     /// How far it has come along the way, and how long the way is.
@@ -404,6 +438,41 @@ mod tests {
         let back = way.reversed();
         assert_eq!(back.at(0.0), Vec2::new(300.0, 400.0));
         assert!(Way::new(&[Vec2::ZERO, Vec2::ZERO]).is_none());
+    }
+
+    #[test]
+    fn a_zone_is_said_four_metres_inside_its_line_as_the_client_says_it() {
+        let zone = |key: &str, x0: i32, x1: i32| Zone {
+            key: key.into(),
+            outline: vec![[x0, 0], [x1, 0], [x1, 1000], [x0, 1000]],
+            air: Vec::new(),
+        };
+        let zones = [zone("west", 0, 1000), zone("east", 1000, 2000)];
+        // With nothing said yet, the zone that holds the point, however near its line.
+        assert_eq!(zone_said(&zones, 990.0, 500.0, ""), Some("west"));
+        assert_eq!(zone_said(&zones, 1010.0, 500.0, ""), Some("east"));
+        // Across the line, the old zone until the body is 128 units inside the new one.
+        assert_eq!(zone_said(&zones, 1100.0, 500.0, "west"), Some("west"));
+        assert_eq!(zone_said(&zones, 1128.0, 500.0, "west"), Some("east"));
+        // Outside every zone it is where it was.
+        assert_eq!(zone_said(&zones, 5000.0, 500.0, "east"), Some("east"));
+        assert_eq!(zone_said(&zones, 5000.0, 500.0, ""), None);
+    }
+
+    #[test]
+    fn the_slowest_stretch_of_a_trail_is_found_with_its_start() {
+        // 10 units a tick, then 4 ticks of 1, then 10 again.
+        let mut trail = vec![0.0f32];
+        for step in [10.0, 10.0, 1.0, 1.0, 1.0, 1.0, 10.0, 10.0] {
+            trail.push(trail.last().unwrap() + step);
+        }
+        assert_eq!(slowest_window(&trail, 4), Some((4.0, 2)));
+        assert_eq!(
+            slowest_window(&trail, 2),
+            Some((2.0, 2)),
+            "the first of equals"
+        );
+        assert_eq!(slowest_window(&trail[..3], 4), None);
     }
 
     #[test]

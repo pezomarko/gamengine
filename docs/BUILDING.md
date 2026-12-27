@@ -1884,6 +1884,22 @@ scripts/check-land-stack.sh
 GM_TEST_LAND=$PWD/target/land/pair cargo test -p gm-server --lib on_the_pair -- --ignored --nocapture
 ```
 
+`scripts/check-world-walk.sh` is the world walk, the owner's proof of the country (WORLD.md 11,
+"The world walk", 2026-12-27): the country's stack fresh (`land-stack.sh start --country`; its
+own Postgres, `PORT` 26440 and the nineteen after it), and bots that log in at the hub as players
+do walk the designer's loop through the nine zones (42 km, `assets/land/six/walk-loop.csv`) over
+real UDP, in `LEGS` legs at once (8), each set down where the one before ends
+(`land-stack.sh place`), or in one with `WHOLE=1`. It fails on a second zone process or anything
+the zone hands or asks (a ticket, a scene), a stall (under 800 units in 5 s), more than one
+correction a minute, the hub's record off where a bot stood, the zones a bot is told not those of
+the loop in order, the zone's tick over `budgets.toml`, a leg not walked to its end; it prints a
+row a leg (metres, seconds, corrections, each zone crossed with its second).
+
+```sh
+scripts/check-world-walk.sh                 # about 12 minutes
+WHOLE=1 scripts/check-world-walk.sh         # about 75 minutes
+```
+
 Creatures on land (WORLD.md 7, "Minds on land", 2026-12-25) stand at the land's posts, its
 `gm_creature` places, with `--wild`. The pair has none; `--posts FILE` adds development posts,
 an entities file of `gm_creature`s alone, each stood on the land's ground under its x and y:
