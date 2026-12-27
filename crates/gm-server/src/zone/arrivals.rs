@@ -40,6 +40,10 @@ impl Run {
                 return;
             }
         };
+        // Its player sees the world only once the client has it (seconds in a browser on
+        // land): until its first frame the body is not hurt, not seen and passed through
+        // (docs/WORLD.md 16, "Not yet in"); `session::FIRST_INPUT_SECS` bounds the wait.
+        self.zone.set_waits(id, true);
         self.revoked.retain(|(_, at)| at.elapsed() < REVOKED_MEMORY);
         let model = hub
             .as_ref()

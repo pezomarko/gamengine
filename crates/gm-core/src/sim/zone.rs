@@ -85,6 +85,10 @@ pub struct Player {
     /// another player's body lands on it, and nothing harmful of its lands on one, as if
     /// both spared the other ([`Zone::spared`]); a creature's (party 0) lands as always.
     pub peaceful: bool,
+    /// Its player is shown the world only after the arrival ([`Player::waiting`]): the
+    /// zone's keeper says it of a session's body ([`Zone::set_waits`]); unsaid, a body is
+    /// in from the start, as a test's or an offline game's is.
+    pub waits: bool,
     /// The weapon's homing upgrade (MODES.md 17): the bolts of the body's first move follow
     /// whom they were let go at. The zone's keeper says it ([`Zone::set_homing`]).
     pub homing: bool,
@@ -229,6 +233,14 @@ impl Player {
 
     pub fn queued_frames(&self) -> usize {
         self.queue.len()
+    }
+
+    /// A client's body that has run no frame yet (docs/WORLD.md 16, "Not yet in"): its
+    /// player has not seen the world (a browser on land fetches it first, seconds long).
+    /// Until its first frame nothing hurts it or lays a bane on it, no mind sees it and
+    /// every body passes through it; the session's first-input limit bounds the wait.
+    pub fn waiting(&self) -> bool {
+        self.waits && self.driver == Driver::Client && self.executed_frames == 0
     }
 
     /// Whether the room one of the two is posted in is shut to the other, or a line that is
@@ -769,6 +781,7 @@ impl Zone {
             pvp_at: None,
             spares: false,
             peaceful: false,
+            waits: false,
             homing: false,
             executed_frames: 0,
             dropped_frames: 0,
@@ -930,6 +943,13 @@ impl Zone {
     pub fn set_party(&mut self, id: EntityId, party: u32) {
         if let Some(p) = self.players.get_mut(&id) {
             p.party = party;
+        }
+    }
+
+    /// `id`'s player sees the world only once its client has it ([`Player::waits`]).
+    pub fn set_waits(&mut self, id: EntityId, waits: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.waits = waits;
         }
     }
 
@@ -1338,10 +1358,11 @@ impl Zone {
         // tick; each mover ignores its own entry.
         let mut fires: Vec<(EntityId, u8, u8, u32, Tick, Shot)> = Vec::new();
         let mut area_spawns: Vec<(EntityId, u8, u8, u32)> = Vec::new();
+        // (A body not yet in is passed through: `Player::waiting`.)
         let mut solids: Vec<(EntityId, Aabb)> = self
             .players
             .values()
-            .filter(|o| o.alive)
+            .filter(|o| o.alive && !o.waiting())
             .map(|o| (o.id, o.aabb()))
             .collect();
         // Who walks through whom: a commander and each of its companions, both ways.
@@ -2547,6 +2568,11 @@ impl Zone {
         // A body a scene holds takes no bane: not a root, a chill, a taunt or a launch
         // laid by an area that does no damage. It is told, as a blow is.
         let bane = !s.status.is_boon() && s.status != Status::Cleanse;
+        // Nor does a body not yet in (`Player::waiting`), and nobody is told; what the zone
+        // itself puts back on it (source 0: a bane it carried out of its last body) lands.
+        if bane && source != 0 && self.players.get(&target).is_some_and(Player::waiting) {
+            return;
+        }
         if bane
             && self
                 .players
@@ -2731,7 +2757,8 @@ impl Zone {
         let Some(t) = self.players.get_mut(&target) else {
             return false;
         };
-        if !t.alive || t.unhurt {
+        // (Nor on a body not yet in: `Player::waiting`.)
+        if !t.alive || t.unhurt || t.waiting() {
             return false;
         }
         let frame_now = t.last_input_tick;
@@ -3401,6 +3428,61 @@ mod peace_tests {
                 (peace, peace),
                 "at peace {peace}"
             );
+        }
+    }
+
+    /// A session's body that has run no frame yet (RV10's finding 1, WORLD.md 16): a blow
+    /// and an area's slow land nothing on it, a body walks through it; from its first frame
+    /// on it is a body like any other. (Unsaid, `waits` is off: every other test.)
+    #[test]
+    fn a_body_not_yet_in_is_not_hurt_nor_slowed_and_is_walked_through() {
+        let pack = test_content::pack(RATE);
+        let mut stomp = pack.build("ironclad").unwrap().clone();
+        stomp.secondary = pack.find("stomp").unwrap();
+        for in_yet in [false, true] {
+            // A blow and a stomp from 48 units.
+            for (build, button) in [
+                (phase2_build(&pack), buttons::PRIMARY),
+                (stomp.clone(), buttons::SECONDARY),
+            ] {
+                let (mut zone, ids) = zone_of(vec![
+                    (build, Vec3::new(0.0, 0.0, Z), 0.0),
+                    (phase2_build(&pack), Vec3::new(48.0, 0.0, Z), 180.0),
+                ]);
+                let (a, b) = (ids[0], ids[1]);
+                zone.set_waits(b, true);
+                if in_yet {
+                    let idle = [(b, press(180.0, 0))];
+                    play(&mut zone, &idle, &idle, 10);
+                }
+                assert_eq!(zone.player(b).unwrap().waiting(), !in_yet);
+                let idle = [(a, press(0.0, 0))];
+                play(&mut zone, &[(a, press(0.0, button))], &idle, 20);
+                let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
+                let touched = hurt(&zone, b) > 0 || slowed;
+                assert_eq!(touched, in_yet, "in yet {in_yet}, button {button}");
+            }
+            // A walk forward from 64 units behind it.
+            let (mut zone, ids) = zone_of(vec![
+                (phase2_build(&pack), Vec3::new(-64.0, 0.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(48.0, 0.0, Z), 180.0),
+            ]);
+            let (a, b) = (ids[0], ids[1]);
+            zone.set_waits(b, true);
+            if in_yet {
+                let idle = [(b, press(180.0, 0))];
+                play(&mut zone, &idle, &idle, 10);
+            }
+            let walk = [(
+                a,
+                Input {
+                    forward: 1.0,
+                    ..press(0.0, 0)
+                },
+            )];
+            play(&mut zone, &walk, &walk, 60);
+            let x = zone.player(a).unwrap().mover.mv.origin.x;
+            assert_eq!(x > 48.0, !in_yet, "in yet {in_yet}: walked to x {x}");
         }
     }
 }
