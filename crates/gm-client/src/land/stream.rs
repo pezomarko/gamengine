@@ -565,6 +565,10 @@ pub struct Stream {
     /// The tiles the world holds, in the land's order, and whether a new one is asked.
     world_holds: Vec<[i32; 2]>,
     world_asked: bool,
+    /// The window of tiles a world could not be made of (its parts refused), not asked
+    /// again nor said again until the body's window is another (review RV6, finding 10:
+    /// tried and said twice a frame).
+    world_refused: Option<Vec<[i32; 2]>>,
     /// The body's place last frame, its speed and heading (smoothed), and where the last
     /// plan was made from.
     last: Option<Vec3>,
@@ -632,6 +636,7 @@ impl Stream {
             failed: HashSet::new(),
             world_holds: Vec::new(),
             world_asked: false,
+            world_refused: None,
             last: None,
             velocity: Vec3::ZERO,
             planned: None,
@@ -841,10 +846,12 @@ impl Stream {
         }) && !self.world_asked
         {
             let window = within(&self.making, body, self.reach.collider + self.reach.margin);
-            let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
-            jobs.0.push_front(Job::World(window));
-            self.queue.ready.notify_one();
-            self.world_asked = true;
+            if self.world_refused.as_ref() != Some(&window) {
+                let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
+                jobs.0.push_front(Job::World(window));
+                self.queue.ready.notify_one();
+                self.world_asked = true;
+            }
         }
 
         // An arrival shows what its first frame needs: everything within reach, now. (In a
@@ -962,9 +969,12 @@ impl Stream {
                         world = Some(w);
                     }
                 }
-                Done::World(_, Err(e)) => {
+                Done::World(window, Err(e)) => {
                     self.world_asked = false;
-                    log::warn!("{e}");
+                    if self.world_refused.as_ref() != Some(&window) {
+                        log::warn!("{e}");
+                        self.world_refused = Some(window);
+                    }
                 }
                 #[cfg(target_arch = "wasm32")]
                 Done::Prepared => {}
@@ -1137,8 +1147,8 @@ impl Stream {
         // recheck of review RV7: a tile that came beside the body made it at once).
         #[cfg(target_arch = "wasm32")]
         {
-            if !self.world_asked {
-                let window = within(&self.making, body, self.reach.collider + self.reach.margin);
+            let window = within(&self.making, body, self.reach.collider + self.reach.margin);
+            if !self.world_asked && self.world_refused.as_ref() != Some(&window) {
                 let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
                 jobs.0.push_front(Job::World(window));
                 self.world_asked = true;
@@ -1146,11 +1156,19 @@ impl Stream {
             None
         }
         #[cfg(not(target_arch = "wasm32"))]
-        match self.collider_about(body) {
-            Ok(w) => Some(w),
-            Err(e) => {
-                log::warn!("{e}");
-                None
+        {
+            // A window refused once is not tried again until the body's is another.
+            let window = within(&self.making, body, self.reach.collider + self.reach.margin);
+            if self.world_refused.as_ref() == Some(&window) {
+                return None;
+            }
+            match self.collider_about(body) {
+                Ok(w) => Some(w),
+                Err(e) => {
+                    log::warn!("{e}");
+                    self.world_refused = Some(window);
+                    None
+                }
             }
         }
     }
@@ -1343,5 +1361,29 @@ mod tests {
         // Natively a tile that cannot be read is a damaged file: a wall, held.
         assert_eq!(held, vec![[0, 0], [1, 0], [2, 0], [3, 0]]);
         assert!(land.stream.failed.contains(&[1, 0]));
+    }
+
+    /// Review RV6, finding 10: a world that cannot be made of a window (its parts refused:
+    /// here a piece given twice) is tried and said once, not at every frame, until the
+    /// body's window is another.
+    #[test]
+    fn a_world_refused_is_tried_once_until_the_window_is_another() {
+        let (dir, mut land) = super::super::tests::land_with_the_gate("rv6-refused");
+        {
+            let mut pieces = land.stream.making.pieces.lock().unwrap();
+            let again = pieces[0].clone();
+            pieces.push(again);
+        }
+        land.stream.world_holds.clear();
+        let body = Vec3::new(4096.0, 4096.0, 1200.0);
+        let worlds = land.stream.counts.worlds;
+        assert!(land.stream.world_about(body).is_none());
+        let refused = land.stream.world_refused.clone();
+        assert!(refused.is_some(), "the refused window is remembered");
+        // Asked again for the same window: not tried (nothing changes, nothing said).
+        assert!(land.stream.world_about(body).is_none());
+        assert_eq!(land.stream.world_refused, refused);
+        assert_eq!(land.stream.counts.worlds, worlds);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

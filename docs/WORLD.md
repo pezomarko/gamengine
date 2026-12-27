@@ -2040,7 +2040,9 @@ Fixed forward after review RV6 (2026-12-26, package K10): what a start or an arr
 on every thread leaves an unreadable tile out in the same way (said once, a wall where it
 lies, a neighbour meshed beside it as at the land's edge); one damaged tile within the drawn
 reach failed the whole load, so a start there did not open the land and an arrival there
-was shown none of the tiles about the body.
+was shown none of the tiles about the body. A window of tiles whose world cannot be made
+(its parts refused) is tried and said once, not again until the body's window is another
+(review RV6, finding 10: twice a frame).
 
 **A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
 from its edge, so over a cliff that slopes out under the lip it stood inside the rock and

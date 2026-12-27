@@ -4490,7 +4490,7 @@ mod tests {
     }
 
     /// One level tile with the North Gate's own map standing on it as a piece.
-    fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
+    pub(super) fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
         let maps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/maps/built");
         let tile = Tile::flat([0, 0], 8192, 128, 1088 * 4).unwrap();
         let source = gm_land::Source {
