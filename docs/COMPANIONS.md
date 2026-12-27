@@ -185,6 +185,19 @@ without it is refused at the start. A map lends as before, everywhere in it.
   3.3's rule for a hire (no companion vanishes in the middle of a fight), and the creatures are
   leashed, so a fight is not carried far. Rejected: at once (a commander a camp chases over the
   line would lose three of its four bodies in the fight, and the ledger its participants).
+- **How many at once** (the architect, 2026-12-27, on package K16's measure). A zone lends at
+  most `--lend-most N` squads at once (no switch: no bound, as before); the journey's stack
+  gives **32**, about 150 bodies with their commanders and the valley's posts. A bound
+  character who comes into a lending zone while N are out is lent nothing and told so once in
+  the zone's line ("Every recruit here is out with a squad. Yours join you when one comes
+  back."); it waits, and when a squad frees (its commander walked out, or left) the first who
+  came and still stands in the zone is lent, at the next check. One who walks out while it
+  waits leaves the line, and is told again if it comes back to a full valley. Why: the order
+  asks that the valley holds with 64 bodies inside its lines, and sixty-four bound commanders
+  with their squads, 279 bodies, put the tick's p99 over `max_tick_p99_us` with or without the
+  tiles (section 14); sixty-four bound players in the starting valley at once is not the
+  valley's case, and a number in the stack moves when a measure says so. Rejected: no bound
+  (the tick's line crossed by a crowd of the bound); moving `max_tick_p99_us`.
 - **What stays.** Hires are never let go by this (`Director::dismiss_recruits` takes the
   recruits alone); on land they come along wherever the zone allows squads, as on a map. A
   session that ends, a travel or a logout takes the whole squad, as before (3.2).
@@ -470,6 +483,12 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
   20,000 a search: the tiles have no table to say at once that there is no way), and a tile nobody holds is, to a mind, a tile without a floor
   (none is built inside a tick). Posts, leashes, encounters and pull one, fight all are this
   document's, unchanged.
+  2026-12-27 (package K16): the tiles a renewal picks are built off the tick's thread and come
+  into use at the next renewal, a second later, whatever the thread's speed (docs/WORLD.md 7,
+  "As built: tiles built off the tick's thread"). Until then such a tile is unheld to the
+  minds, as a tile beyond a renewal's one build always was: no floor there, a search towards it
+  finds no way, and the navigator walks straight at the goal (no mind does more with a blocked
+  way). Creatures, companions and their numbers are unchanged.
 
 ## 8. Creatures
 
@@ -545,6 +564,10 @@ not there.
   at the edge it stops chasing and uses what reaches. Whether a fight is over is the encounter's call
   (section 9), and a reset puts the creature back on its post at once: there is no walking
   home to be exploited.
+- **On land** (2026-12-27, package K16): a creature walks the tiles held round its post and
+  round the bodies it is near (section 7). A body's tile that is still being built (off the
+  tick's thread, taken in at the next renewal) is no floor to it until then: it walks straight
+  at the body, leashed as ever, as it did where a renewal had not yet built the tile.
 
 ## 9. Encounters
 
@@ -1533,7 +1556,45 @@ minds are a third of the line. `max_tick_p99_us` (4,000) holds, the most does no
 changed; decided the same day: WORLD.md 7's proposal (3), tiles built off the tick's thread, is
 the next package, and the switch-over waits for it (until then no land on `main` lends).
 Rejected: holding the valley's tiles from the start (about 120 tiles, 250 MB); a smaller hold
-alone (fewer builds, each still a stall).
+alone (fewer builds, each still a stall). 2026-12-27 (package K16): built; the measure again,
+with sixteen commanders and with sixty-four, and how often a renewal waits for its build: the
+next part.
+
+### The tiles off the tick's thread, measured (2026-12-27, package K16)
+
+The same measure (`land_minds_cost.rs`, `sixteen_lent_squads_in_the_valley`, and beside it
+`sixty_four_lent_squads_in_the_valley`: 22, 21 and 21 commanders at the three goals, eight to a
+ring), now **at a zone's pace**, a tick every 1/64 s; K15's ran its ticks back to back, and
+then a second of the zone is some 60 ms of the clock, shorter than a tile's build, so that every
+renewal waited for the worker (12 of 12 with sixteen, up to 201 ms; `GM_PACE=0`). Before: the
+same tree with the renewals' tiles built on the tick's thread (`GM_TILES_INLINE=1`: the same
+twelve tiles, each a renewal later than before K16, at the same cost). 120 s each, release, a
+Ryzen 9 9950X of 32 threads at load 15 falling to 4; one run a side.
+
+| A tick, 120 s | 16, before | 16, after | 64, before | 64, after |
+|---|---|---|---|---|
+| the director, mean / p99 | 699 / 3,318 us | 348 / 3,211 us | 1,748 / 4,252 us | 1,408 / 3,905 us |
+| a mind, the worst 5 s (`max_mind_us` 25) | 66.6 us | **11.9 us** | 25.0 us | 9.6 us |
+| director + step, p99 (`max_tick_p99_us` 4,000) | 3,492 us | 3,392 us | 5,149 us | 4,705 us |
+| the worst single tick | 429 ms | 9.3 ms | 244 ms | 7.0 ms |
+| the renewals' ticks: the most, and those over 5 ms | 428 ms, 13 | 2.7 ms, 0 | 243 ms, 12 | 3.2 ms, 0 |
+| renewals that waited for the worker | | 0 of 120 | | 0 of 120 |
+
+Sixteen: 71 minds, 87 bodies; sixty-four: 215 minds, 279 bodies; both build the same 12 tiles
+in 120 s (the commanders stand at the same three goals), 17 held at the end (18.1 MB).
+**`max_mind_us` holds with sixteen** (11.9 of 25; the tiles took it to 66.6). The worst tick of
+sixteen after (9.3 ms) is not a renewal's: no renewal tick passed 2.7 ms. **No renewal waited**
+at a zone's pace with either: a wait needs a job of more than a second on the worker, a tile and
+four rebuilds or more (a tile is 0.14 to 0.23 s here), or a machine that gives the worker less
+than a fifth of a core; the back-to-back run shows what a wait then costs (the build less the
+time to the next renewal). So the next cure (two renewals, a build in steps) is not proposed.
+**Sixty-four commanders pass `max_tick_p99_us`** with or without the tiles (4,705 and 5,149 us):
+279 bodies are more than the line's 16 humans and 48 companions, the zone's step alone 1,353 at
+its p99. The architect, the same day: the valley lends at most 32 squads at once on the
+journey's stack (`--lend-most`, 3.4). **Thirty-two** (`thirty_two_lent_squads_in_the_valley`:
+11, 11 and 10 commanders; 119 minds, 151 bodies), after, at load 12 falling to 4: the director
+a tick 719 us mean and 3,303 at its p99, a mind 9.9 us the worst 5 s, director + step 3,660 us
+at the p99 (under 4,000), the worst tick 8.2 ms, no renewal tick over 1.9 ms, no wait.
 
 ## 15. Deliberately absent
 
