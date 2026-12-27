@@ -248,6 +248,43 @@ impl LandGrid {
             .max(started.elapsed().as_secs_f64() * 1000.0);
     }
 
+    /// Where a `MoveTo` to `point` goes, for companions standing at `from` (docs/WORLD.md 7,
+    /// "Orders on land"), asked of the held tiles with the store's builds off, as the minds'
+    /// searches are: the floor nearest the point within [`super::MOVE_TO_SNAP`] on the
+    /// ground's plane, refused when none is held there; and refused when the way from where
+    /// one of them stands is searched to [`MIND_EXPANSIONS`] and none is found (one that runs
+    /// out of nodes is taken: the minds' own searches walk it under the tick's budget).
+    pub(super) fn move_to(
+        &self,
+        world: &dyn CollisionWorld,
+        point: Vec3,
+        from: &[Vec3],
+    ) -> Result<Vec3, String> {
+        self.tiles.set_builds(false);
+        let nav = TiledNav {
+            tiles: &self.tiles,
+            land: self.land(world),
+            edges: EDGE_COST,
+        };
+        let asked = (|| {
+            let node = nav
+                .nearest(point)
+                .filter(|&n| (nav.pos(n) - point).truncate().length() <= super::MOVE_TO_SNAP)
+                .ok_or("nobody can stand there")?;
+            for &at in from {
+                let way = nav
+                    .nearest(at)
+                    .map(|a| nav.search_capped(a, node, MIND_EXPANSIONS));
+                if matches!(way, None | Some(Search::NoWay)) {
+                    return Err("there is no way there");
+                }
+            }
+            Ok(nav.pos(node))
+        })();
+        self.tiles.set_builds(true);
+        asked.map_err(str::to_string)
+    }
+
     /// The minds think now: the store builds nothing until [`LandGrid::thought`].
     pub(super) fn thinking(&self) -> usize {
         self.tiles.set_builds(false);

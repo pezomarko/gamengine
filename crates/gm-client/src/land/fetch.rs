@@ -21,9 +21,11 @@ use gm_land::land::{LandError, MANIFEST, Manifest, fnv1a64, piece_files, tile_fi
 pub const IN_FLIGHT: usize = 6;
 /// A tile that failed to come is asked for again after this many seconds; until then it
 /// is a wall where it lies. One that fails again waits twice as long, up to
-/// `RETRY_MOST_SECS` (review RV7, finding 6: every 4 s for ever).
+/// `RETRY_MOST_SECS` (review RV7, finding 6: every 4 s for ever), well inside a placed body's
+/// 30 s wait (review RV11, finding 10: at 60 s a site back after 61 s was asked at 120 s,
+/// as the zone's kick came).
 pub const RETRY_SECS: f64 = 4.0;
-pub const RETRY_MOST_SECS: f64 = 60.0;
+pub const RETRY_MOST_SECS: f64 = 16.0;
 
 /// Where the page keeps a land's files: `<assets>/lands/<name>`.
 pub fn base(assets: &str, name: &str) -> String {

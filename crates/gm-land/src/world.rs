@@ -238,6 +238,12 @@ impl LandWorld {
         self.zones = zones;
         self.waters = waters;
         self.gates = gates_in(&places);
+        for g in self.gates.iter_mut().filter(|g| g.inside.is_empty()) {
+            let mid = (g.bar.mins + g.bar.maxs) * 0.5;
+            if let Some(at) = zone_at(&self.zones, mid.x, mid.y) {
+                g.inside = self.zones[at.zone].key.clone();
+            }
+        }
         self.places = places;
         self
     }

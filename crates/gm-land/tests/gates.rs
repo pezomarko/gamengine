@@ -15,13 +15,19 @@ use gm_land::{LandWorld, Parts, Tile};
 
 /// Level ground about the origin, and a gate across the way east, 300 units off: a bar 16
 /// deep and 512 wide, standing on the ground; it opens to the bound that passed `spring`.
+/// Its leaves are props of the places, shut across the way and open beside it: a land's
+/// world makes no solid of a place (the land's build makes none of a gate's leaves either,
+/// gm-tools' `Builder::props`, review RV13), so only the bar stops a body.
 fn land() -> LandWorld {
     let tiles = (-1..=0)
         .flat_map(|x| (-1..=0).map(move |y| [x, y]))
         .map(|at| (Tile::flat(at, 8192, 128, 0).unwrap(), TileData::default()))
         .collect();
     let places = parse_entities(
-        r#"{ "classname" "gm_gate" "key" "pass" "needs" "spring" "origin" "300 0 72" "size" "16 512 144" }"#,
+        r#"{ "classname" "gm_gate" "key" "pass" "needs" "spring" "origin" "300 0 72" "size" "16 512 144" }
+        { "classname" "gm_prop" "model" "gate_leaf" "origin" "300 -32 0" "angle" "90" "when" "locked:pass" }
+        { "classname" "gm_prop" "model" "gate_leaf" "origin" "300 32 0" "angle" "90" "when" "locked:pass" }
+        { "classname" "gm_prop" "model" "gate_leaf" "origin" "364 -256 0" "angle" "0" "when" "open:pass" }"#,
     )
     .unwrap();
     LandWorld::from_parts(Parts {

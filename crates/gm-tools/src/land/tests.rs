@@ -1486,3 +1486,47 @@ fn land_nav_walks_the_pair_s_301_tiles_and_w5_s_route() {
     let metres: f64 = route.windows(2).map(|w| geom::dist(w[0], w[1])).sum();
     assert!((metres - 4254.0).abs() < 1.0, "{metres} m");
 }
+
+/// docs/WORLD.md 16, "A gate that opens by the journey" (review RV13): the land check faults
+/// a solid of the land that stands in a gate's bar, which would shut the road to everybody,
+/// and passes a bar the land leaves clear.
+#[test]
+fn a_solid_in_a_gate_s_bar_is_a_fault_of_the_land() {
+    let places = gm_bsp::entity::parse_entities(
+        r#"{ "classname" "gm_gate" "key" "pass" "origin" "300 0 72" "size" "16 512 144" }"#,
+    )
+    .unwrap();
+    let land = |solids: Vec<gm_land::Solid>| {
+        let tiles = (-1..=0)
+            .flat_map(|x| (-1..=0).map(move |y| [x, y]))
+            .map(|at| {
+                let data = gm_land::file::TileData {
+                    solids: if at == [0, -1] {
+                        solids.clone()
+                    } else {
+                        Vec::new()
+                    },
+                    ..Default::default()
+                };
+                (gm_land::Tile::flat(at, 8192, 128, 0).unwrap(), data)
+            })
+            .collect();
+        let parts = gm_land::Parts {
+            tiles,
+            places: places.clone(),
+            ..Default::default()
+        };
+        gm_land::LandWorld::from_parts(parts).unwrap()
+    };
+    let leaf = gm_land::make::block([300.0, -100.0], [4.0, 64.0], 0.0, 0.0, 144.0).unwrap();
+    let mut shut = check::Report::default();
+    check::gate_bars(&land(vec![leaf]), &mut shut);
+    assert!(
+        shut.faults.iter().any(|f| f.contains("gate pass")),
+        "{:?}",
+        shut.faults
+    );
+    let mut clear = check::Report::default();
+    check::gate_bars(&land(Vec::new()), &mut clear);
+    assert!(clear.faults.is_empty(), "{:?}", clear.faults);
+}

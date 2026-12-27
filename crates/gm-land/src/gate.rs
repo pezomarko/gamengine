@@ -12,13 +12,16 @@ use gm_core::collide::Aabb;
 pub const MAX_GATES: usize = 16;
 
 /// A `gm_gate`: its key (what its leaves' `when` and its sentence, `said.gate_<key>`, name),
-/// its bar (a box about its `origin` of its `size`: the road closed while it is shut), and the
-/// trial whose pass opens it to a bound character (`needs`; none: being bound is enough).
+/// its bar (a box about its `origin` of its `size`: the road closed while it is shut), the
+/// trial whose pass opens it to a bound character (`needs`; none: being bound is enough), and
+/// the land's zone it closes (`inside`; none: the one its bar's middle stands in, which the
+/// land's world fills in): one whose every gate is shut to a body keeps that body.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Gate {
     pub key: String,
     pub bar: Aabb,
     pub needs: String,
+    pub inside: String,
 }
 
 impl Gate {
@@ -42,10 +45,24 @@ pub fn gates_in(places: &[Entity]) -> Vec<Gate> {
                 key: e.get("key").filter(|k| !k.is_empty())?.to_string(),
                 bar: Aabb::new(at - half, at + half),
                 needs: e.get("needs").unwrap_or("").to_string(),
+                inside: e.get("inside").unwrap_or("").to_string(),
             })
         })
         .take(MAX_GATES)
         .collect()
+}
+
+/// The land's zones that keep a character in (docs/WORLD.md 16, "A gate that opens by the
+/// journey"): those every gate of which is shut to it, each once.
+pub fn keeping<'a>(gates: &'a [Gate], passed: &[String], bound: bool) -> Vec<&'a str> {
+    let mut zones: Vec<&str> = Vec::new();
+    for g in gates {
+        let of_it = || gates.iter().filter(|o| o.inside == g.inside);
+        if !zones.contains(&g.inside.as_str()) && of_it().all(|o| o.shut_to(passed, bound)) {
+            zones.push(&g.inside);
+        }
+    }
+    zones
 }
 
 /// The bars of the gates shut to a character: the walls its body meets.
@@ -65,8 +82,8 @@ mod tests {
     #[test]
     fn a_gate_opens_to_the_bound_that_have_its_trial() {
         let places = parse_entities(
-            r#"{ "classname" "gm_gate" "key" "narrows" "origin" "100 0 10" "size" "256 40 144" }
-            { "classname" "gm_gate" "key" "pass" "needs" "spring" "origin" "0 500 0" "size" "30 256 144" }
+            r#"{ "classname" "gm_gate" "key" "narrows" "inside" "mv" "origin" "100 0 10" "size" "256 40 144" }
+            { "classname" "gm_gate" "key" "pass" "inside" "mv" "needs" "spring" "origin" "0 500 0" "size" "30 256 144" }
             { "classname" "gm_gate" "origin" "0 0 0" "size" "8 8 8" }
             { "classname" "gm_gate" "key" "flat" "origin" "0 0 0" "size" "8 0 8" }"#,
         )
@@ -84,5 +101,9 @@ mod tests {
         assert_eq!(shut(&passed(&["rite"]), true), ["pass"]);
         assert!(shut(&passed(&["rite", "spring"]), true).is_empty());
         assert_eq!(shut_bars(&gates, &passed(&["rite"]), true), [gates[1].bar]);
+        // The valley keeps whom every gate of it is shut to: the unbound, not the bound
+        // without the Spring (the Narrows are open to it, and the way round with them).
+        assert_eq!(keeping(&gates, &passed(&["spring"]), false), ["mv"]);
+        assert!(keeping(&gates, &passed(&["rite"]), true).is_empty());
     }
 }

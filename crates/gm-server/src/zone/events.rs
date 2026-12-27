@@ -173,9 +173,11 @@ impl Run {
             return;
         };
         let visible = |target: EntityId| session.sees(target);
+        // (On land a `MoveTo` is asked of the held tiles: docs/WORLD.md 7, "Orders on land".)
+        let world = fixtures::walled(&self.world, &self.fixed);
         match self
             .director
-            .order(&self.zone, id, slots, ai_order(order), &visible)
+            .order_on(&self.zone, &world, id, slots, ai_order(order), &visible)
         {
             Ok(()) => self.report.orders += 1,
             Err(why) => {

@@ -1328,8 +1328,20 @@ impl Builder<'_> {
     /// The colliders of the places' props (docs/BUILDING.md "Props"): each box of the model's
     /// row that stops a body, scaled, turned and stood as the prop is (as `Map::collider`),
     /// a land solid, clip where the box is clip; painted unseen, the model is what is drawn.
+    /// A gate's leaves (a `when` that names a `gm_gate`) make none: they are drawn open or
+    /// shut for the character who looks, and the gate's bar is the collider for whom it is
+    /// shut (docs/WORLD.md 16, "A gate that opens by the journey"; review RV13).
     pub fn props(&mut self, places: &[Entity], table: &scenery::Table) -> Result<()> {
-        for e in places.iter().filter(|e| e.classname() == "gm_prop") {
+        let gates = gm_land::gate::gates_in(places);
+        let of_a_gate = |e: &&Entity| {
+            let when = e.get("when").and_then(gm_bsp::When::parse);
+            let Some(gm_bsp::When::Open(key) | gm_bsp::When::Locked(key)) = when else {
+                return false;
+            };
+            gates.iter().any(|g| g.key == key)
+        };
+        let props = places.iter().filter(|e| e.classname() == "gm_prop");
+        for e in props.filter(|e| !of_a_gate(e)) {
             let model = e
                 .get("model")
                 .ok_or_else(|| anyhow!("a gm_prop without a model"))?;

@@ -1661,43 +1661,43 @@
 {
 "classname" "gm_prop"
 "model" "sign_post"
-"origin" "73280 107072 8164"
+"origin" "73280 107072 8080"
 "angle" "0"
 }
 {
 "classname" "gm_prop"
 "model" "sign_arm"
-"origin" "73280 107072 8204"
+"origin" "73280 107072 8120"
 "angle" "1.5"
 }
 {
 "classname" "gm_sign"
 "text" "place.monastery.name"
-"origin" "73280 107072 8204"
+"origin" "73280 107072 8120"
 "angle" "1.5"
 }
 {
 "classname" "gm_prop"
 "model" "sign_arm"
-"origin" "73280 107072 8216"
+"origin" "73280 107072 8132"
 "angle" "289"
 }
 {
 "classname" "gm_sign"
 "text" "place.green.name"
-"origin" "73280 107072 8216"
+"origin" "73280 107072 8132"
 "angle" "289"
 }
 {
 "classname" "gm_prop"
 "model" "sign_arm"
-"origin" "73280 107072 8228"
+"origin" "73280 107072 8144"
 "angle" "110.1"
 }
 {
 "classname" "gm_sign"
 "text" "place.old_quarry.name"
-"origin" "73280 107072 8228"
+"origin" "73280 107072 8144"
 "angle" "110.1"
 }
 {
