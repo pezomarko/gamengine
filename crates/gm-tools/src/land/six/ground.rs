@@ -9,7 +9,7 @@
 //! is W8's reference (`six.mjs`, as corrected by W13) rule for rule: f64 `+ - * /` and `sqrt`
 //! in its order, so that the generator's nodes are the reference's to the quarter unit.
 
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, bail};
 
 use super::super::geom::{Indexed, P, SegIndex, arcs, bounds, dist, in_poly};
 use super::super::ground::{Ground, bicubic};
@@ -2159,6 +2159,9 @@ pub fn mountains(
         }
         let now = super::super::heights::round(g)?.half;
         let mut more = false;
+        // The holding tiles that still turn their step though their cure is in place (review
+        // RV13 finding 6): an error of the build when no cure is left to try.
+        let mut stuck = Vec::new();
         for at in now.symmetric_difference(&was) {
             let (i0, j0) = super::super::heights::tile_nodes(&g.sheet, *at);
             let nodes: Vec<usize> = (j0..=j0 + per)
@@ -2182,14 +2185,24 @@ pub fn mountains(
                 if !peaks.contains(&top) {
                     peaks.push(top);
                     more = true;
+                } else {
+                    stuck.push(*at);
                 }
             } else if !capped.iter().any(|c| c.0 == rect) {
                 let lo = nodes.iter().map(|&n| base[n]).fold(f64::INFINITY, f64::min);
                 capped.push((rect, lo));
                 more = true;
+            } else {
+                stuck.push(*at);
             }
         }
         if !more {
+            if !stuck.is_empty() {
+                bail!(
+                    "[mountains] {} tiles holding a zone's ground still turn their height step                      after their cure (columns and rows): {stuck:?}",
+                    stuck.len()
+                );
+            }
             return Ok(out);
         }
     }
