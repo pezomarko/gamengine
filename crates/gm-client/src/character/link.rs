@@ -99,8 +99,6 @@ pub struct BuildLink {
     fought: Option<Instant>,
     /// The zone refused for a fight this client did not see: the controls rest until then.
     held: Option<Instant>,
-    /// How long `FIGHT` is by the wall at the zone's pace (GM.md 2; `None`: as it says).
-    fight: Option<Duration>,
 }
 
 impl BuildLink {
@@ -201,17 +199,6 @@ impl BuildLink {
         self.fought = Some(now);
     }
 
-    /// The zone runs at `pace` from now on: its fifteen seconds are its own, so what is left
-    /// of them lasts as much longer by the wall as the zone is slower.
-    pub fn at_pace(&mut self, pace: f32, now: Instant) {
-        let (was, is) = (self.fight.unwrap_or(FIGHT), FIGHT.div_f32(pace));
-        self.fight = Some(is);
-        self.fought = self.fought.and_then(|at| {
-            let gone = now.saturating_duration_since(at);
-            now.checked_sub(gone.mul_f32(is.as_secs_f32() / was.as_secs_f32()))
-        });
-    }
-
     /// Once a frame: an ask nobody answered is given up, and said.
     pub fn tick(&mut self, now: Instant) {
         let since = |at: Option<Instant>| at.map(|at| now.saturating_duration_since(at));
@@ -237,7 +224,7 @@ impl BuildLink {
         }
         let fighting = self
             .fought
-            .is_some_and(|at| now.saturating_duration_since(at) < self.fight.unwrap_or(FIGHT))
+            .is_some_and(|at| now.saturating_duration_since(at) < FIGHT)
             || self.held.is_some_and(|until| now < until);
         fighting.then(|| w(W::BuildInFight))
     }
@@ -402,21 +389,5 @@ mod tests {
         link.tick(t0 + Duration::from_secs(36));
         assert_eq!(link.said(), Some((w(W::SaidNoAnswerText), true)));
         assert_eq!(link.shown(&zone), Choice::of(&zone));
-    }
-
-    /// GM.md 2: the zone's fifteen seconds are its own. At 0.7 they are over 21.4 s of the
-    /// wall after the blow, and what is left of them at a change goes on at the new pace.
-    #[test]
-    fn a_fight_lasts_as_long_as_the_zone_s_at_its_pace() {
-        let t0 = Instant::now();
-        let secs = |s: f32| t0 + Duration::from_secs_f32(s);
-        let over = |link: &BuildLink, s: f32| link.why_off(secs(s)).is_none();
-        let mut link = BuildLink::default();
-        link.at_pace(0.7, t0);
-        link.fought(t0);
-        assert!(!over(&link, 21.3) && over(&link, 21.5));
-        // Seven seconds of the game in: eight are left, whole ones again.
-        link.at_pace(1.0, secs(10.0));
-        assert!(!over(&link, 17.9) && over(&link, 18.1));
     }
 }

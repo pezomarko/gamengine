@@ -17,9 +17,8 @@ use gm_net::snapshot::Snapshot;
 
 pub const MAGIC: &[u8; 4] = b"GMR1";
 /// Version of the header and frame layout.
-/// 2 since 2026-10-07: the roster carries each body's mode (MODES.md); 3 since 2026-12-27:
-/// the zone's pace (GM.md 2).
-pub const REPLAY_VERSION: u16 = 3;
+/// 2 since 2026-10-07: the roster carries each body's mode (MODES.md).
+pub const REPLAY_VERSION: u16 = 2;
 /// Version of the snapshot records inside the frames (PROTOCOL.md 2 and 5). It is the
 /// replay's own number and not the protocol's: a new control message bumps the protocol and
 /// leaves every recorded fight readable.
@@ -156,9 +155,6 @@ pub struct Header {
     pub map: String,
     pub map_hash: u64,
     pub hz: u16,
-    /// How fast the zone ran by the wall clock as the file was closed (GM.md 2): a second of
-    /// the replay was `1 / pace` seconds for who was in it.
-    pub pace: f32,
     pub first_tick: u32,
     /// Wall clock at the first frame, unix seconds.
     pub started_unix: u64,
@@ -285,7 +281,7 @@ impl Replay {
         Ok(Replay { header, frames })
     }
 
-    /// Seconds from the first frame to the last, the game's own.
+    /// Seconds from the first frame to the last.
     pub fn seconds(&self) -> f32 {
         match (self.frames.first(), self.frames.last()) {
             (Some(a), Some(b)) => b.tick.wrapping_sub(a.tick) as f32 / self.header.hz.max(1) as f32,

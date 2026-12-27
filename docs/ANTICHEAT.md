@@ -86,16 +86,11 @@ open is written as it stands.
 "GMR1"            magic
 u32 LE            length of the header
 header            bitcode: version, snapshot codec, content hash, teams or not, zone id,
-                  map name and hash, tick rate, pace, first tick, wall-clock start (unix seconds),
+                  map name and hash, tick rate, first tick, wall-clock start (unix seconds),
                   why it was written (fight | report), the hub's reports it was written
                   for, the roster at the first frame
 zlib stream       frames: bitcode Vec<Frame { tick, snapshot bytes, events }>
 ```
-
-The **pace** (version 3 of the file, 2026-12-27; a file of version 2 is refused) is how fast the
-zone ran by the wall clock as the file was closed (GM.md 2): the viewer plays the fight at it,
-so that a reviewer sees it as fast as those who were in it did. Times in a replay are the
-game's seconds.
 
 The snapshot bytes are stored without the datagram header, and the file names its own
 **snapshot codec** version, not the protocol's: a new control message bumps the protocol
@@ -233,12 +228,6 @@ the interpolation delay the protocol's client draws with (six ticks at 64 Hz, PR
 that draws with less delay really does see the world sooner; its reactions are then measured
 up to 94 ms too short, which a person's reaction still clears by far.) A value near zero or
 below it means the view was on its way before the client could have seen the body.
-
-Every time here is the wall clock's, whatever the zone's pace (GM.md 2; 2026-12-27): a person
-reacts no slower because the game does. At 0.7 a tick is 22.3 ms and not 15.6, and the
-reaction, the quarter second hidden and the second and a half are counted so. The aim
-statistics of 4.1 are counted in ticks and are **not** adjusted: at a lower pace a hand turns
-further in a tick, so their bars (`SNAP_TICKS`) mean more time than they did.
 
 Half the viewers are swept each tick, each over the **four nearest** hostile bodies on its
 screen (a sample: the cost must not grow with the square of the zone, 12.3); a visible

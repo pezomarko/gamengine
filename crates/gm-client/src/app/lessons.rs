@@ -188,18 +188,18 @@ impl App {
     /// was swung at the body, a moment ago; an encounter the body is in goes on; its squad
     /// fights. (Until 2026-12-25 the blows traded alone were it, and in the pause of one the
     /// lesson about the build came up under a mace.)
-    fn in_a_fight(&self, o: &Online, pack: &ContentPack) -> bool {
+    fn in_a_fight(&self, o: &Online, pack: &ContentPack, now: f32) -> bool {
         let still = |id: &u32| {
             matches!(o.kinds.get(id), Some(BodyKind::Creature { def })
                 if pack.creatures.get(*def as usize).is_some_and(|d| d.still))
         };
-        let traded = o.hud.fought.is_some_and(|(id, at)| {
-            // (Seconds of the game: at a slower pace the blows lie further apart.)
-            !still(&id) && at.elapsed().as_secs_f32() * o.pace < FIGHT_SECS
-        });
+        let traded = o
+            .hud
+            .fought
+            .is_some_and(|(id, at)| !still(&id) && at.elapsed().as_secs_f32() < FIGHT_SECS);
         let moments = &self.screens.moments;
         let swung = moments
-            .since_swung(self.clock.game.secs())
+            .since_swung(now)
             .is_some_and(|secs| secs < FIGHT_SECS);
         let doing = |m: &gm_net::control::SquadEntry| matches!(m.doing, Doing::Fight(_));
         traded || swung || moments.fight_on() || o.squad.iter().any(doing)
@@ -255,7 +255,7 @@ impl App {
             foe: near.foe,
             foes: near.foes,
             swing: near.swing,
-            fighting: near.swing || self.in_a_fight(o, pack),
+            fighting: near.swing || self.in_a_fight(o, pack, time),
             health: part(c.own_health.max(0) as f32, d.health as f32),
             stamina: part(c.mover.stamina, d.stamina),
             mana: part(c.mover.focus, d.focus),
@@ -361,7 +361,7 @@ impl App {
             return;
         };
         if facts.swing {
-            self.screens.moments.swung(self.clock.game.secs());
+            self.screens.moments.swung(facts.time);
         }
         let (lessons, notices) = (&mut self.screens.lessons, &mut self.screens.notices);
         lessons.frame(who, &facts, &mut self.settings.taught, notices);

@@ -66,7 +66,6 @@ impl Run {
             team,
             worn,
             pack: self.pack.clone(),
-            pace: self.tuning.pace,
         }));
         let session = Session::new(id, name, conn, control);
         self.admit(session, team, model, hub_gm);

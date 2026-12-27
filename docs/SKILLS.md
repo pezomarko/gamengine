@@ -167,6 +167,81 @@ Content (keys and row order stay; new rows are appended):
 
 Tests: Fury, Cleanse, Dispel, the share costs, retired rows; the arena legs re-measured.
 
+### 3.1 A held move follows the ground, on a land (2026-12-27, package K18)
+
+Found on the country's slopes (a cold review and a wall's designer, 2026-12-27): a held move
+(a `MoveSelf` that sets the body's horizontal speed every frame: the Dash, and the Charge,
+which is the Bull Rush) was turned into height by gm-core's slide. Every frame's clip against
+the ground's plane added vertical speed, which converges to the move's speed times the
+slope's tangent; once it passed 180 u/s the body left the ground, and on a face too steep to
+stand on it climbed. A newcomer Whelp dashed up the 37 degree slope beside the Narrows' wall
+and came down beyond it. Measured by the zone's mover (a land level, then a slope; a body 80
+units before its foot, the move pressed with forward held, two seconds), rise over the start:
+
+| slope | a walker | the Dash before | the Dash now | the Charge before | the Charge now |
+|---|---|---|---|---|---|
+| 20 degrees | 188 | 454 | 239 | 338 | 259 |
+| 45 degrees | 517 | 1,003 | 657 | 848 | 713 |
+| 60 degrees (a face) | 36 | 1,363 | 27 | 96 | 28 |
+
+**The rule, on a land.** The skills' numbers do not change (START.md 1).
+
+- **While a held move lasts**, no clip gives the body vertical speed beyond what the frame
+  gives without one (gravity). On a floor it stays on the ground and follows it, as a
+  walking body does, at the move's speed. A face steeper than a floor (its normal's z under
+  0.7) that the move runs into, and that would turn it upward, is a wall to it: the body
+  slides along it and does not climb it (at most 6.3 units, from 50 to 80 degrees). Off an
+  edge or over a crest it flies on level and falls.
+- **The momentum at the move's end** is the velocity the move left: the move's speed along
+  its way, and nothing upward from the ground. On level ground it carries as before: a dash
+  slides on under friction, and a jump at its end takes the jump's 270 u/s with the dash's
+  900 across. Off a ledge it flies as before. Both are pinned to the bit on level land.
+- **Speed a body cannot run never turns into height.** A body faster than 360 u/s across
+  the ground (`LIFT_SPEED`) gains no vertical speed from a clip either, on the ground or
+  landing on rising ground. 360 u/s is the speed at which the clip on the steepest floor
+  (45 degrees) reaches the 180 u/s at which gm-core lets a body leave the ground. No body
+  runs that fast: a walker at 330 u/s reaches 348 while turning. So what a held move leaves
+  is spent along the ground, not up it. The rule holds for any body that fast: a Leap that
+  lands on rising ground, and a body under Haste beyond 360. The Leap measured: the same at
+  20 and 30 degrees, 3% higher at 45 (565 against 548: on the ground no slope slows a body,
+  in the air gravity did), a quarter lower up faces (97 against 132 at 60 degrees).
+- **Where.** On a land only: the mover takes the cure where its world says it is a land's
+  (`CollisionWorld::slide_steps_off`, which `LandWorld` answers and every wrapper passes
+  on: the zone's world and the client's prediction take the same branch, as a test shows).
+  On a map (a BSP: the Arena, the Dungeon, the Town) every move is what it was, to the bit.
+  The architect, 2026-12-27: the arena's pinned duels are the game's balance record, and the
+  land is where the order needs it closed.
+
+Rejected, by the same runs: (a) holding the velocity down on the ground alone. In the air
+the face is still climbed (1,068 to 1,178 units up 50 to 65 degrees), and what the dash
+leaves still skis up a floor (497 units at 45 degrees with nothing pressed after it, against
+170 now). (b) A step down onto the ground while the move holds (the walking body's step
+with a step down): it holds a dash down a slope to it (725 units in a second against 820,
+never in the air), so a dash down a slope or a stair is no longer what it was. It cures
+nothing more than (a) with the face rule. Cutting the speed at the move's end to the run
+speed: the dash on level ground and the dash-jump would change.
+
+**The same on maps (a proposal for Josip, not built).** Everywhere, the cure would change
+the arena's 20.6 degree ramps (the centre platform's two and the ledges' four). A dash up
+the centre ramp would rise 48.0 units instead of 112.8, with no frame in the air instead of
+three. The charge would rise 48.0 instead of 91.3, none in the air instead of seventeen. A
+dash onto the ramp at 30 degrees would rise 48.0 instead of 93.8 and end 530 units from
+where it ends now. The Dungeon's stairs, the flat floor and the platform's edge would be
+unchanged to the bit. The arena's duels would move: in the gate's first line (gm-bot's
+`arena` test, run once with the cure forced on maps, 2026-12-27), 8 of its 12 matches end
+otherwise. The totals: ironclad against blade 61:22 to 60:19; frostweaver against ironclad
+35:25 to 39:26; blade against frostweaver 19:37 to 20:36; the blades' mirror 45:50 to 49:38.
+The line's own checks still pass. As built, the line ends to the match as before the cure.
+
+Tests: `gm-land/tests/held_move.rs`. Up a walkable slope (5 to 45 degrees), the Dash and the
+Charge rise no more than a walker in the same time, plus the ground the move puts the body
+ahead times the slope, plus a step; with nothing after them, no more than their reach on
+level ground times the slope, plus a step. Up a face (50 to 80 degrees), no more than a
+step, and a move at an angle slides along it. Over a crest, no higher than the crest and a
+step. On level land, and on the arena and the Dungeon, every position recorded before the
+change is pinned to the bit. The zone and the prediction agree, frame by frame, on a land
+and on the arena.
+
 ## 4. The Essence
 
 As rebuilt on 2026-12-24 (START.md 3.2 is the contract; package J5). Until then the

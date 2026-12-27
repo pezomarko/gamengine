@@ -857,6 +857,17 @@ land's collider (27 MB for the pair, four and a half times that for nine zones);
 that takes tiles in and lets them go one by one (gm-land's world is made whole and sorted,
 and a second way to make it is a second way to differ from the zone's).
 
+**A held move follows the ground (2026-12-27, package K18).** On a land, gm-core's mover
+takes a rule that maps do not (docs/SKILLS.md 3.1). While a Dash or a Charge lasts, and for
+any body faster than 360 u/s, no clip gives the body vertical speed beyond the frame's own.
+A face steeper than a floor is a wall to the held move. Until then a dash turned a slope into
+height: 1,003 units up a 45 degree slope in two seconds (a walker: 517) and 1,363 up a 60
+degree face. Now: 657 and 27. The mover knows a land by the same answer the slide's step
+asks for (`slide_steps_off`), so the zone and the client's prediction take the same branch,
+and every map moves as before, to the bit. Mountains and walls by the gates are now judged
+against a dash that cannot climb them. A jump is as before. The Leap is within 3% of
+before on walkable ground and climbs a face a quarter less.
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process
@@ -3971,7 +3982,8 @@ design to come; the content is not touched for it. The first build's pin 0xeefab
 **The check** (`land check`) knows the first build by its zones and reads the valley's inputs
 beside the pair's: its counts, and its open gateways (from `boxes.csv`: the West Pass's) where
 a body crosses from one zone into another by design, as through the North Gate's piece (within
-40 m of the gateway, the three seconds a shot walks on). Measured (release, load 17 to 32):
+40 m of the gateway, the three seconds a shot walks on; 45 m since the shots run at
+379 u/s). Measured (release, load 17 to 32):
 it passes in 7.6 s; 2,567,761 triangles reached in the three zones, none outside them but the
 tunnel's notch (62) and by the zones' lines (50); 234 of 234 places where a body walks, the same
 from the valley's first spawns; 1,504 sides of 640 solids close a zone, 37,724 shots at 64
@@ -4732,7 +4744,9 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     and 400 u, standing and tucked, square and 20 degrees off) at every side that faces the
     valley; the probe's Leap is held to the content's by a test. Before: 112 faults on first,
     102 on lake and on country (1,227, 886 and 886 shots over a wall). After: none on any of
-    the three. The bar of each gate must now cover the opening up to the piers' tops (the
+    the three. Since 2026-12-27 the shots run at the fastest bodies' speeds by gm-core's own
+    formula (MATRIX.md 6), 379 u/s and with the Leap 356; until then at 330, which is only
+    agility 25. The rule above and the walls are as they were, and still no shot crosses. The bar of each gate must now cover the opening up to the piers' tops (the
     switch-over's data). Rejected:
     - counting the floors up to 40 m: on the climbing parts it asked 15 to 33 m (a Leap from
       beside an upper stretch onto a lower one's top), where 17 m and the margin hold the

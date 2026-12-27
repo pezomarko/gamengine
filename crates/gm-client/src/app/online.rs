@@ -59,8 +59,6 @@ pub(crate) struct Online {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) tuning: gm_core::tuning::Tuning,
     pub(super) gm_note: String,
-    /// How fast the zone runs by the wall clock, as it last told (GM.md 2); 1 = as authored.
-    pub(super) pace: f32,
     /// The party as the hub has it, and who asked what (PARTY.md 4).
     pub(super) social: Social,
     pub(super) kills: u32,
@@ -679,11 +677,6 @@ pub(super) fn held_by(
 }
 
 impl Online {
-    /// How long a tick of the zone's lasts by the wall, at its pace.
-    fn tick_secs(&self) -> f32 {
-        pace::tick_secs(self.rate, self.pace)
-    }
-
     pub(super) fn known_names(&self) -> Vec<String> {
         let people = |id: &u32| self.kinds.get(id) == Some(&BodyKind::Human);
         let here = self.names.iter().filter(|(id, _)| people(id));
@@ -882,8 +875,8 @@ impl OwnSpot {
 
 /// The zone's tick as this client reckons it `since` seconds after the snapshot of tick
 /// `newest` came (FEEL.md 3 rule 5, since 2026-12-25, AP6b): that tick and the whole ticks
-/// of `dt` seconds of the wall (`Online::tick_secs`) since. What a word of the zone's is
-/// stamped with as it comes: the newest snapshot's tick alone was early by however far the snapshots lagged the reliable stream
+/// of `dt` since. What a word of the zone's is stamped with as it comes: the newest
+/// snapshot's tick alone was early by however far the snapshots lagged the reliable stream
 /// (a snapshot lost or late), the tick its sound is spaced by too.
 fn reckoned_tick(newest: u32, since: f32, dt: f32) -> u32 {
     newest.wrapping_add((since / dt.max(1e-4)).floor().max(0.0) as u32)
@@ -1088,7 +1081,6 @@ pub(super) fn online(
         #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
         gm_note: String::new(),
-        pace: 1.0,
         kills: 0,
         deaths: 0,
         told: Default::default(),
@@ -1396,10 +1388,7 @@ impl App {
             return Some(self.here());
         }
         self.keep_gates();
-        // What the zone runs goes on by the game's seconds of this frame, at the zone's pace
-        // (GM.md 2); the hand, the camera and the eye by the wall's (`frame_dt`).
-        let game_dt = self.clock.game.dt();
-        let Some(predicted) = self.predict(game_dt) else {
+        let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());
         };
         self.settle_doors();
@@ -1411,7 +1400,7 @@ impl App {
         self.script_target(&predicted, &seen);
         self.scene.falls_short = self.sight_falls_short(&seen);
         self.hud_views(&seen);
-        self.others_in_sight(game_dt, &predicted, &seen);
+        self.others_in_sight(frame_dt, &predicted, &seen);
         self.hear(frame_dt, &predicted, &seen);
         self.stalls_in_sight(&seen);
         let own_anim = self.own_stance(&predicted, &seen);
@@ -1422,7 +1411,7 @@ impl App {
         self.draw_doors(seen.at, seen.camera);
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
-        let own = self.own_view(game_dt, &predicted, &seen, own_anim);
+        let own = self.own_view(frame_dt, &predicted, &seen, own_anim);
         Some(self.scene_view(own, &seen.others))
     }
 
@@ -1998,8 +1987,7 @@ impl App {
                 team,
                 props,
                 worn,
-                pace,
-            } => self.on_content(pack, own, team, props, worn, pace),
+            } => self.on_content(pack, own, team, props, worn),
             #[cfg(not(target_arch = "wasm32"))]
             FromZone::Gm(news) => self.on_gm_news(news),
             // A browser has no game master's page (GM.md 4) and says nothing of one.
@@ -2142,7 +2130,7 @@ impl App {
                     && let Some(c) = o.client.as_ref()
                     && target != c.my_id
                 {
-                    let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.tick_secs());
+                    let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.rate.dt());
                     o.told.push(crate::fx::Word {
                         stamp,
                         by: source,
@@ -2161,7 +2149,7 @@ impl App {
                 if let Some(o) = self.online.as_mut()
                     && let Some(c) = o.client.as_ref()
                 {
-                    let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.tick_secs());
+                    let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.rate.dt());
                     let word = crate::fx::Word {
                         stamp,
                         by: other,
@@ -2408,7 +2396,6 @@ impl App {
         team: u8,
         props: Vec<String>,
         worn: gm_core::build::Worn,
-        pace: f32,
     ) {
         let Some(o) = self.online.as_mut() else {
             return;
@@ -2420,12 +2407,6 @@ impl App {
         o.team = team;
         o.props = props;
         o.worn = worn;
-        let pace = gm_core::tuning::pace_of(pace);
-        if pace != o.pace {
-            log::info!("the zone's pace: {pace} (it was {})", o.pace);
-            o.pace = pace;
-            o.build_link.at_pace(pace, Instant::now());
-        }
         o.build_name = o.build_name_of(&pack, &own);
         match &mut o.client {
             // Content tuned under the zone (GM.md 3): the same body on the new numbers;
@@ -2479,9 +2460,6 @@ impl App {
             GmNews::Tuning(t) => {
                 o.gm_note = if t.is_default() {
                     w(W::UiGmAsWritten).into()
-                } else if t.leaves_content() {
-                    let pace = gm_words::num::pct(t.pace);
-                    say(W::UiGmPaced, &[("pct", pace.as_str().into())])
                 } else {
                     let tempo = gm_words::num::signed_pct(t.tempo);
                     let set = t.abilities.len() as i64;
@@ -2866,7 +2844,7 @@ impl App {
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
         {
-            let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.tick_secs());
+            let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.rate.dt());
             let word = crate::fx::Word {
                 stamp,
                 by: attacker,
@@ -3047,7 +3025,7 @@ impl App {
     /// The prediction's ticks for this frame: the own inputs sent, the own actions and
     /// the ground covered kept for the sound and the view model. `None` without a zone;
     /// not called before the body is in it (`in_zone`).
-    fn predict(&mut self, game_dt: f32) -> Option<Predicted> {
+    fn predict(&mut self, frame_dt: f32) -> Option<Predicted> {
         let viewport = self.view.viewport;
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
@@ -3091,7 +3069,7 @@ impl App {
         }
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();
-        o.accumulator += game_dt.min(0.25);
+        o.accumulator += frame_dt.min(0.25);
         let mut steps = 0;
         let bodies = c.aimed_boxes();
         // What the own body did this frame, for the sound: its predicted actions and
@@ -3415,13 +3393,13 @@ impl App {
         let (scope, closer) = (self.gun_scope(), self.looks_closer());
         let lens = self.lens();
         let viewport = self.view.viewport;
-        let game_dt = self.clock.game.dt();
         let o = self.online.as_mut().expect("predicted");
-        let extra = o.last_snapshot.elapsed().as_secs_f32() / o.tick_secs();
         let c = o.client.as_mut().expect("predicted");
+        let dt = predicted.dt;
+        let extra = o.last_snapshot.elapsed().as_secs_f32() / dt;
         let t = o
             .shown
-            .after(game_dt, c.wanted_tick(extra), c.newest_tick, o.rate);
+            .after(frame_dt, c.wanted_tick(extra), c.newest_tick, o.rate);
         crate::trace::frame(frame_dt, t);
         self.scene_now(t);
         let o = self.online.as_mut().expect("predicted");
@@ -3429,7 +3407,7 @@ impl App {
         self.scene.entities.clear();
         self.scene.bodies.clear();
         self.scene.tags.clear();
-        self.scene.effects.begin(game_dt);
+        self.scene.effects.begin(frame_dt);
         // The eye over the origin (MODES.md 3.4, 3.5): the predicted mover's, which sinks
         // over a crouch under way, or a seat's, `SIT_DROP` under the standing eye (SKILLS.md 2);
         // eased over about a tenth of a second so getting up does not jump; a crouch's lift
@@ -3547,12 +3525,10 @@ impl App {
             })
             .map(|e| (e.id, e.pos));
         let now = Instant::now();
-        // (Units a second of the game, as the zone's bolts fly.)
-        let pace = self.online.as_ref().map_or(1.0, |o| o.pace);
         self.scene.script_target = nearest.map(|(id, at)| {
             let velocity = match self.scene.script_target {
                 Some((was, before, _, then)) if was == id => {
-                    let dt = (now - then).as_secs_f32() * pace;
+                    let dt = (now - then).as_secs_f32();
                     if dt > 1.0e-3 {
                         ((at - before) / dt).clamp_length_max(600.0)
                     } else {
@@ -3720,7 +3696,7 @@ impl App {
                 a.avatars.flinch(key, heavy);
                 Self::feel_line(frame, format_args!("flinch {key} heavy {heavy}"));
             }
-            self.scene.combo = combo_counted(self.scene.combo, &w, me, self.clock.game.now());
+            self.scene.combo = combo_counted(self.scene.combo, &w, me, Instant::now());
             match w.said {
                 crate::fx::Said::Hit { .. } => {
                     if let Some(s) = show_hit(w, me, own, &seen.others, effects, o.rate) {
@@ -3752,16 +3728,16 @@ impl App {
 
     /// Every other entity at the interpolation time: the bodies with their looks and
     /// their names over them, the bolts and the areas as effects.
-    fn others_in_sight(&mut self, game_dt: f32, predicted: &Predicted, seen: &Seen) {
+    fn others_in_sight(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
         let first = self.scene.bodies.len();
         for e in seen.others.iter().copied() {
             match e.kind {
-                EntityKind::Player => self.other_body(e, game_dt, predicted, seen),
+                EntityKind::Player => self.other_body(e, frame_dt, predicted, seen),
                 EntityKind::Projectile => self.other_projectile(e, seen),
                 EntityKind::Area => self.other_area(e),
             }
         }
-        self.edge_of_the_rule(game_dt, seen, first);
+        self.edge_of_the_rule(frame_dt, seen, first);
     }
 
     /// On land (WORLD.md 6 and 8): the bodies staged from `first` on are those the zone
@@ -3769,7 +3745,7 @@ impl App {
     /// and is no more is drawn on for a quarter of a second, going on its last way and
     /// dissolving out (`land::Edge`). On a map nothing of this is done: what is in sight
     /// there is the map's rooms'.
-    fn edge_of_the_rule(&mut self, game_dt: f32, seen: &Seen, first: usize) {
+    fn edge_of_the_rule(&mut self, frame_dt: f32, seen: &Seen, first: usize) {
         let Some(a) = self.active.as_mut() else {
             return;
         };
@@ -3782,12 +3758,12 @@ impl App {
         for body in &self.scene.bodies[first..] {
             let way = seen.others.iter().find(|e| e.id == body.key);
             let way = way.map_or(Vec3::ZERO, |e| e.vel);
-            let share = self.view.edge.sent(body.key, (*body, way), game_dt);
+            let share = self.view.edge.sent(body.key, (*body, way), frame_dt);
             if share < 1.0 {
                 a.avatars.shown.insert(body.key, share);
             }
         }
-        for (key, (mut body, way), secs, share) in self.view.edge.gone(game_dt) {
+        for (key, (mut body, way), secs, share) in self.view.edge.gone(frame_dt) {
             body.origin += way * secs;
             a.avatars.shown.insert(key, share);
             self.scene.bodies.push(body);
@@ -3801,7 +3777,7 @@ impl App {
     fn other_body(
         &mut self,
         e: gm_net::client::RenderEntity,
-        game_dt: f32,
+        frame_dt: f32,
         predicted: &Predicted,
         seen: &Seen,
     ) {
@@ -3814,7 +3790,7 @@ impl App {
             return;
         };
         let world = solid!(self);
-        let clock_now = self.clock.game.secs();
+        let clock_now = self.clock.started.elapsed().as_secs_f32();
         let Some(o) = self.online.as_mut() else {
             return;
         };
@@ -3909,8 +3885,8 @@ impl App {
             .facings
             .entry(e.id)
             .or_insert_with(|| Facing::first(look, travel, e.anim, free));
-        let stance = facing.stance(e.anim, travel, game_dt);
-        let yaw = facing.turn(look, travel, stance, free, game_dt);
+        let stance = facing.stance(e.anim, travel, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
@@ -4122,7 +4098,12 @@ impl App {
             // The own casts' first ticks and cuts, then what was let go (SOUND.md 3).
             self.sound.own_casts(&predicted.own_casts);
             self.sound.own_status(c.mover.statuses.mask());
-            self.sound.own(self.clock.game.secs(), me, &anims, &actions);
+            self.sound.own(
+                self.clock.started.elapsed().as_secs_f32(),
+                me,
+                &anims,
+                &actions,
+            );
             // The own blows at their strike: the predicted tick the own stance is drawn
             // at (`own_anim_of`), so its swing is heard on the frame it is drawn.
             self.sound
@@ -4140,8 +4121,7 @@ impl App {
         };
         // The music: the holy places by the eye, the fight by the HUD's lock (MUSIC.md 11).
         self.sound.music.frame(seen.eye, fighting, c.own_alive);
-        self.sound
-            .end_frame_paced(frame_dt, self.clock.game.dt(), listener);
+        self.sound.end_frame(frame_dt, listener);
         c.prune(seen.at);
     }
 
@@ -4406,9 +4386,9 @@ impl App {
     }
 
     /// The fires of the map: in every forge (ITEMS.md 6.6), on every campfire (SKILLS.md
-    /// 5) and at every `gm_flame`, the coals' glow, flickering, and embers rising and dying
-    /// as they go; drawn every frame like the rest of the effects (LOOK.md 13.1: nothing
-    /// is kept).
+    /// 5) and at every `gm_flame`, drawn every frame like the rest of the effects (LOOK.md
+    /// 13.1: nothing is kept) by `fx::fire`: the coals' glow and embers, the flame and its
+    /// smoke (LOOK.md 13.16).
     pub(super) fn fires(&mut self, eye: Vec3) {
         let t = self.clock.started.elapsed().as_secs_f32();
         // A forge's bed of coals lies behind the mouth, a hand above the hearth's floor, as
@@ -4426,57 +4406,8 @@ impl App {
         // a third of a campfire's across, and a tongue where theirs are beds of coals.
         let flames = self.bsp.flames();
         let flames = flames.iter().map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
-        let beds: Vec<(Vec3, f32, f32, f32)> = forges.chain(camps).chain(flames).collect();
-        for (n, (bed, yaw, spread, tall)) in beds.into_iter().enumerate() {
-            // A fire smaller than a campfire has smaller glints and embers that rise less,
-            // by its size all the way down: a candle's flame (0.5) is a sixth of a
-            // campfire's (until 2026-12-26 nothing went under a third, and a candle's flame
-            // and its embers stood bigger than the candle, G4's report).
-            let small = (spread / 3.0).clamp(0.05, 1.0);
-            let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
-            let across = Vec3::new(-yaw.sin(), yaw.cos(), 0.0);
-            if (bed - eye).length() > 1600.0 {
-                continue;
-            }
-            let seed = n as f32 * 7.3;
-            for k in 0..7 {
-                let kf = k as f32;
-                let flicker = 0.6 + 0.4 * (t * (5.0 + kf * 0.7) + kf * 1.9 + seed).sin();
-                let at = bed
-                    + across * ((kf - 3.0) * spread)
-                    + facing * (((kf * 2.1 + seed).sin()) * spread * 1.3)
-                    + Vec3::Z * (tall * (3.0 - (kf - 3.0).abs()));
-                self.scene.fx.glint(
-                    at,
-                    (7.0 + 5.0 * flicker) * small,
-                    eye,
-                    [1.0, 0.55 + 0.25 * flicker, 0.12, 0.55 * flicker],
-                );
-            }
-            // Embers: each on its own loop up out of the mouth, drifting as it rises; a
-            // flame smaller than a torch's throws none.
-            for k in 0..if small < 0.3 { 0 } else { 6 } {
-                let kf = k as f32;
-                let phase = (t * 0.55 + kf * 0.17 + seed * 0.1).fract();
-                let rise = 70.0 * phase * small;
-                let sway = 6.0 * small * (t * 2.3 + kf * 2.7 + seed).sin();
-                let at = bed
-                    + across * ((kf - 2.5) * spread * 0.8 + sway)
-                    + facing * (spread + 14.0 * phase)
-                    + Vec3::Z * (6.0 + rise);
-                let life = (1.0 - phase).powi(2);
-                // A glow round a hotter middle, both fading to nothing at their edges.
-                // (Until 2026-12-25 a streak four units long and four across: a ribbon
-                // ends square, and a short wide one is a pale tile in the air, C-4.)
-                let r = (1.4 + 1.8 * life) * small.max(0.6);
-                for (r, ink) in [
-                    (r * 1.8, [1.0, 0.45, 0.08, 0.5 * life]),
-                    (r * 0.8, [1.0, 0.85, 0.45, 0.95 * life]),
-                ] {
-                    self.scene.fx.glint(at, r, eye, ink);
-                }
-            }
-        }
+        let beds: Vec<crate::fx::fire::Bed> = forges.chain(camps).chain(flames).collect();
+        crate::fx::fire::fires(&mut self.scene.fx, &beds, t, eye);
     }
 
     /// The own body's times of what it acts (MODELS.md 9.1): the running script's, as the
@@ -4648,7 +4579,7 @@ impl App {
     /// posed by the server's animation state. Returns the camera.
     fn own_view(
         &mut self,
-        game_dt: f32,
+        frame_dt: f32,
         predicted: &Predicted,
         seen: &Seen,
         own_anim: u8,
@@ -4658,7 +4589,7 @@ impl App {
         let moving = self
             .online
             .as_mut()
-            .map_or(game_dt, |o| o.view_hold.eat(game_dt, own_anim));
+            .map_or(frame_dt, |o| o.view_hold.eat(frame_dt, own_anim));
         // The camera's jolt (FEEL.md 3.6): a knockdown's on its first frame drawn, then all
         // that is made by now, as angles turned after the camera's place is made; the frames
         // sent carry the aim made before it (`App::predict`).
@@ -4679,9 +4610,9 @@ impl App {
         }
         match seen.viewport {
             Viewport::First => {
-                self.own_view_model(game_dt, moving, jolt, predicted, seen, own_anim)
+                self.own_view_model(frame_dt, moving, jolt, predicted, seen, own_anim)
             }
-            _ => self.own_body(game_dt, jolt, seen, own_anim),
+            _ => self.own_body(frame_dt, jolt, seen, own_anim),
         }
     }
 
@@ -4691,7 +4622,7 @@ impl App {
     /// Returns the camera with the recoil's punch (MODES.md 3.3).
     fn own_view_model(
         &mut self,
-        game_dt: f32,
+        frame_dt: f32,
         moving: f32,
         jolt: (f32, f32),
         predicted: &Predicted,
@@ -4714,7 +4645,7 @@ impl App {
         if fired {
             self.view.kick = 1.0;
         }
-        self.view.kick = (self.view.kick - game_dt * 6.0).max(0.0);
+        self.view.kick = (self.view.kick - frame_dt * 6.0).max(0.0);
         self.view.stride += predicted.own_travel / 64.0;
         // The hand is lit as the body is: by the map under the eye, or on land by the
         // sun on level ground and within a piece by the piece's own light (WORLD.md 8).
@@ -4779,7 +4710,7 @@ impl App {
     /// turned, where until 2026-10-08 it swung round with the orbit (the director).
     fn own_body(
         &mut self,
-        game_dt: f32,
+        frame_dt: f32,
         jolt: (f32, f32),
         seen: &Seen,
         own_anim: u8,
@@ -4809,14 +4740,14 @@ impl App {
             Vec3::ZERO
         };
         let velocity = c.mover.mv.velocity;
-        let travel = self.view.course.travel(wish, velocity, game_dt);
+        let travel = self.view.course.travel(wish, velocity, frame_dt);
         let facing = self
             .view
             .facings
             .entry(OWN)
             .or_insert_with(|| Facing::first(look, travel, own_anim, free));
-        let stance = facing.stance(own_anim, travel, game_dt);
-        let yaw = facing.turn(look, travel, stance, free, game_dt);
+        let stance = facing.stance(own_anim, travel, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
         let worn = worn_overlay(
             &mut self.content,
