@@ -3,9 +3,11 @@
 //! each with its crown where the pack has one; the trees of a model are drawn from the
 //! frame after it came (`trees::Trees::came`). The site lists the scenery's files
 //! (`files.txt`, written by `scripts/build-web.sh`), so a model without a crown, or one
-//! the pack lacks, is never asked for. A model that fails to come is asked again after a
-//! pause, of the site, three times at the most (review RV7, finding 4: never again, and
-//! every tree of its kind stayed undrawn).
+//! the pack lacks, is never asked for. The list and the models are fetched as a land's
+//! files are (`fetch::immutable`: a time limit, of the site after a failure, the site's
+//! pause), and what fails is asked again after a wait that doubles to a minute, for as long
+//! as it fails (review RV7, finding 4, and RV9, finding 2: the list was asked once, a model
+//! three times in 9 s).
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -13,15 +15,31 @@ use std::rc::Rc;
 
 /// Models fetched at once: the tiles' fetches keep the rest of the browser's six.
 const AT_ONCE: usize = 2;
-/// How many times a model is asked for at the most.
-const TRIES: u32 = 3;
 
 /// A model that came: its key, its file's bytes, its crown's.
 pub type Came = (String, Vec<u8>, Option<Vec<u8>>);
 
-/// A model to fetch: its key, its file, its crown's file, how many times it was asked
-/// for, and when it may be asked again.
-type Wanted = (String, String, Option<String>, u32, f64);
+/// A model to fetch: its key, its file, its crown's file, its wait after its last failure
+/// (seconds, 0 before one), and when it may be asked again.
+type Wanted = (String, String, Option<String>, f64, f64);
+
+/// The wait after a failure that followed one of `wait` seconds.
+fn longer(wait: f64) -> f64 {
+    use super::fetch::{RETRY_MOST_SECS, RETRY_SECS};
+    if wait == 0.0 {
+        RETRY_SECS
+    } else {
+        (wait * 2.0).min(RETRY_MOST_SECS)
+    }
+}
+
+/// A file of the scenery's, as a land's file is fetched (`fetch::immutable`).
+async fn scenery_file(url: &str, reload: bool) -> Option<Vec<u8>> {
+    super::fetch::immutable(url, reload)
+        .await
+        .ok()
+        .map(|(b, _)| b)
+}
 
 #[derive(Default)]
 pub struct Models {
@@ -35,22 +53,25 @@ impl Models {
         let inbox: Rc<RefCell<Vec<Came>>> = Rc::default();
         let (to, base) = (inbox.clone(), base.to_string());
         wasm_bindgen_futures::spawn_local(async move {
-            let listed: HashSet<String> = match crate::web::fetch_bytes(&crate::web::stamped(
-                &format!("{base}/files.txt"),
-            ))
-            .await
-            {
-                Ok(Some(text)) => String::from_utf8_lossy(&text)
-                    .lines()
-                    .map(|l| l.trim().to_string())
-                    .collect(),
-                _ => {
-                    log::warn!(
-                        "{base}/files.txt: no list of the scenery's files; the land's trees are not drawn"
-                    );
-                    return;
+            // The list, asked again as a tile is until it comes.
+            let list = crate::web::stamped(&format!("{base}/files.txt"));
+            let mut wait = 0.0;
+            let text = loop {
+                if super::fetch::site_ready(0)
+                    && let Some(text) = scenery_file(&list, wait > 0.0).await
+                {
+                    break text;
                 }
+                wait = longer(wait);
+                log::warn!(
+                    "{list}: no list of the scenery's files yet; asked again in {wait:.0} s"
+                );
+                crate::web::sleep_ms((wait * 1000.0) as u32).await;
             };
+            let listed: HashSet<String> = String::from_utf8_lossy(&text)
+                .lines()
+                .map(|l| l.trim().to_string())
+                .collect();
             let file = |key: &str| {
                 let etc_file = format!("{key}.etc.gmm");
                 if etc && listed.contains(&etc_file) {
@@ -65,7 +86,7 @@ impl Models {
                 .iter()
                 .filter_map(|key| {
                     let tree = file(key)?;
-                    Some((key.clone(), tree, file(&format!("{key}_crown")), 0, 0.0))
+                    Some((key.clone(), tree, file(&format!("{key}_crown")), 0.0, 0.0))
                 })
                 .collect();
             let left = Rc::new(RefCell::new(std::collections::VecDeque::from(wanted)));
@@ -81,45 +102,37 @@ impl Models {
                                 return;
                             }
                             let now = super::fetch::now();
-                            left.iter()
-                                .position(|w| w.4 <= now)
-                                .and_then(|k| left.remove(k))
+                            // (Not while the site rests.)
+                            if super::fetch::site_ready(0) {
+                                left.iter()
+                                    .position(|w| w.4 <= now)
+                                    .and_then(|k| left.remove(k))
+                            } else {
+                                None
+                            }
                         };
-                        let Some((key, tree, crown, tries, _)) = next else {
+                        let Some((key, tree, crown, wait, _)) = next else {
                             crate::web::sleep_ms(250).await;
                             continue;
                         };
                         let get = |name: &str| crate::web::stamped(&format!("{base}/{name}"));
-                        let bytes = crate::web::fetch_bytes(&get(&tree)).await.ok().flatten();
+                        let again = wait > 0.0;
+                        let bytes = scenery_file(&get(&tree), again).await;
                         // A crown the site lists that did not come is asked again with its
-                        // model; the last time the model is drawn without it.
+                        // model.
                         let crowned = match &crown {
-                            Some(c) => crate::web::fetch_bytes(&get(c))
-                                .await
-                                .ok()
-                                .flatten()
-                                .map(Some),
+                            Some(c) => scenery_file(&get(c), again).await.map(Some),
                             None => Some(None),
                         };
-                        let last = tries + 1 >= TRIES;
                         match (bytes, crowned) {
                             (Some(bytes), Some(crown)) => to.borrow_mut().push((key, bytes, crown)),
-                            (Some(bytes), None) if last => {
-                                log::warn!(
-                                    "land tree `{key}`: its crown did not come; drawn without it"
-                                );
-                                to.borrow_mut().push((key, bytes, None));
-                            }
-                            (None, _) if last => log::warn!(
-                                "land tree `{key}`: its model did not come; its trees are not drawn"
-                            ),
                             _ => {
+                                let wait = longer(wait);
                                 log::warn!(
-                                    "land tree `{key}`: its model or crown did not come; asked again"
+                                    "land tree `{key}`: its model or crown did not come; asked again in {wait:.0} s"
                                 );
-                                let again = super::fetch::now() + super::fetch::RETRY_SECS;
-                                left.borrow_mut()
-                                    .push_back((key, tree, crown, tries + 1, again));
+                                let at = super::fetch::now() + wait;
+                                left.borrow_mut().push_back((key, tree, crown, wait, at));
                             }
                         }
                     }
