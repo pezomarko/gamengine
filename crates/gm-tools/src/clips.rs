@@ -103,6 +103,8 @@ struct PlayToml {
     /// On an idle row: the arms keep this clip's hold on the move.
     #[serde(default)]
     carry: bool,
+    /// The path the weapon takes while the row plays: a `[blow.NAME]` of grips.toml.
+    path: Option<String>,
 }
 
 fn any() -> String {
@@ -120,6 +122,20 @@ pub fn state_name(state: u8) -> &'static str {
 pub struct Built {
     pub set: ClipSet,
     pub holds: Vec<String>,
+    /// The names of the set's paths, in its `blows`' order.
+    pub paths: Vec<String>,
+}
+
+impl Built {
+    /// Each prop's outline measured from its built model (LOOK.md 6.8): what a held thing
+    /// keeps out of its holder by. A row of grips.toml does not write it.
+    pub fn outline(&mut self, props: &std::collections::BTreeMap<String, gm_model::Model>) {
+        for ((key, _), grip) in self.set.holds.iter().zip(&mut self.set.grips) {
+            if let Some(model) = props.get(key) {
+                grip.outline = gm_model::blow::Outline::of_model(model);
+            }
+        }
+    }
 }
 
 impl Built {
@@ -279,6 +295,13 @@ fn play_of(
     }
     let flags = if row.over { clips::play::OVER } else { 0 }
         | if row.carry { clips::play::CARRY } else { 0 };
+    let path = match &row.path {
+        Some(name) => {
+            let at = built.paths.iter().position(|p| p == name);
+            at.ok_or(format!("no path `{name}` ([blow.{name}] of grips.toml)"))? as u8
+        }
+        None => clips::NO_PATH,
+    };
     let play = |state: &u8| Play {
         state: *state,
         hold: held,
@@ -288,6 +311,7 @@ fn play_of(
         ability,
         model,
         flags,
+        path,
     };
     Ok(states.iter().map(play).collect())
 }
@@ -330,6 +354,7 @@ pub fn build(
             ..Default::default()
         },
         holds: Vec::new(),
+        paths: Vec::new(),
     };
     holds_of(&table, props, &mut built, problems);
     // Each prop's grip (LOOK.md 6.3): its row of grips.toml on its hold's, in the holds'
@@ -346,6 +371,8 @@ pub fn build(
     } else if grips.problems().is_empty() {
         problems.push("grips.toml: a prop of a hold has no grip".to_string());
     }
+    // The blows' paths (LOOK.md 6.8), which a row names by `path`.
+    (built.paths, built.set.blows) = grips.paths().into_iter().unzip();
     for row in &table.play {
         match play_of(row, &mut built, abilities, models) {
             Ok(plays) => built.set.plays.extend(plays),
@@ -700,7 +727,10 @@ mod tests {
             (Some("wand"), "briar", "field_plant"),
             (Some("wand"), "sanctuary", "field_raise"),
             (None, "grass_blow", "flick_focus"),
-            (Some("spear"), "spear", "thrust"),
+            // (The spear's thrust is its weapon's path, on the side cut's lunging legs.)
+            (Some("spear"), "spear", "slash"),
+            (Some("scythe"), "scythe", "slash"),
+            (Some("warhammer"), "slam", "smash"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
             (Some("dagger"), "throwing_knife", "throw"),

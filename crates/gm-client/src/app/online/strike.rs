@@ -103,6 +103,7 @@ fn made_up_set() -> ClipSet {
         abilities: Vec::new(),
         models: Vec::new(),
         grips: Vec::new(),
+        blows: Vec::new(),
     }
 }
 

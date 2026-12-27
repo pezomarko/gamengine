@@ -590,7 +590,7 @@ now, as the bolt and the blast already were, and nothing is learned.
   shard + potential status effect"): 8 water (a shard is 5) and the shard's own Chill on
   everybody in the cone (6 s, the third stack freezes), let go 400 ms after the press so that
   the pose is seen. The cone (200 units, 35 degrees to each side), 4 s and 2 MP are as they
-  were. The numbers are Claude's proposal. Content 87.
+  were. The numbers are Claude's proposal. Content 88.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 
