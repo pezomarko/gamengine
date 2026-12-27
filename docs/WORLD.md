@@ -4087,6 +4087,12 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
   does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
   the first body's feet as before.
+- **Peace in the Dungeon, behind a switch** (2026-12-27, package K13; review RV8, finding 5). A
+  wild zone that is a map keeps peace for the unbound too when it is started with
+  `--peace-for-unbound`: the Dungeon on the land's journey stack (`land-stack.sh --journey`) is,
+  so a bound player who passed the Yard cannot kill newcomers at its threshold. Today's Town stack
+  (`play.sh`) starts its Dungeon without it until the switch-over. The gates that keep the unbound
+  in the valley (W6 4.4) are still the switch-over's.
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed

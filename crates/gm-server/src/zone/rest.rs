@@ -751,6 +751,25 @@ mod tests {
         assert!(!teams.zone.player(id).unwrap().peaceful, "a zone of teams");
     }
 
+    /// A wild zone that is a map keeps peace for the unbound only when it was started with
+    /// `--peace-for-unbound` (the Dungeon on the land's journey stack, WORLD.md 16).
+    #[tokio::test]
+    async fn on_a_wild_map_the_unbound_are_at_peace_behind_the_switch() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/built/vocab.bsp"
+        );
+        for switch in [false, true] {
+            let mut run = a_run(ZoneWorld::load(Path::new(path)).unwrap());
+            run.cfg.peace_for_unbound = switch;
+            let id = a_body(&mut run, Vec3::new(0.0, 0.0, 40.0));
+            run.keep_the_peace(id, false);
+            assert_eq!(run.zone.player(id).unwrap().peaceful, switch, "unbound");
+            run.keep_the_peace(id, true);
+            assert!(!run.zone.player(id).unwrap().peaceful, "bound");
+        }
+    }
+
     /// A map zone given a claim that names another zone and a position there places the body at
     /// a spawn of its own, as before the hub named it (HUB.md 3.2, 2026-12-27).
     #[tokio::test]
