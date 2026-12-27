@@ -76,7 +76,7 @@ fn fault_said(why: TradeFault) -> &'static str {
     match why {
         TradeFault::Coin => "One of you has less coin than was offered. Look at the offer again.",
         TradeFault::Room => {
-            "One of you has no room for what was offered. If that is you, make room and accept again."
+            "One of you has no room for what was offered. Offer something back, or cancel and make room."
         }
         TradeFault::Gone => "Something in the offer is no longer there. Look at it again.",
         TradeFault::Limit => {

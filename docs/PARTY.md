@@ -240,7 +240,7 @@ New in v7:
 | the hub would not open the trade | The trade did not open. WHY |
 | an accept of an offer that has changed | The offer just changed. Look at it first. |
 | an accept when the other has gone elsewhere | They are not here any more. The trade was called off. |
-| the coin or the room is not there, or the limit of a stack is passed, when both accepted (whoever it is of: the one who is told may be the other) | One of you has less coin than was offered. Look at the offer again.; One of you has no room for what was offered. If that is you, make room and accept again.; One of you cannot carry that many of one thing. Look at the offer again. |
+| the coin or the room is not there, or the limit of a stack is passed, when both accepted (whoever it is of: the one who is told may be the other) | One of you has less coin than was offered. Look at the offer again.; One of you has no room for what was offered. Offer something back, or cancel and make room.; One of you cannot carry that many of one thing. Look at the offer again. |
 | the party is in a fight here, the joiner is not | Your party is in a fight. You join it when the fight is over. |
 | removed, or leaving, in the middle of a fight | Your party changes when this fight is over. |
 | entering a zone whose fight one left | The fight you left here is not over. Come back when it is. |
