@@ -97,8 +97,8 @@ request 424, E6 and E7 with 427 (`docs/WORLD.md` 16).
 | 38 | `check-sound.sh`: the offline walk on the Green; the windows re-read | ready | PEOPLE 3 (the start); the thresholds: measure. `LAND=1` on the branch, never run |
 | 39 | `check-journey.sh`: `map=town` [id]; `town_limit_s`; the altar part | measure | the id unchanged; the limit measured again with the walks to the door and the church |
 | 40 | `creation-steps.sh`: `wait screen game` with the land streaming in | measure | one run at the switch-over |
-| 41 | gm-server tests `items.rs`, `journey.rs`, `party.rs` on the land | code | not started (only the arrival form of `land_stack.rs` exists). World 6 |
-| 42 | gm-ai `tests/maps.rs`: the Town's two tests become the valley's | code | not started. World 6 |
+| 41 | gm-server tests `items.rs`, `journey.rs`, `party.rs` on the land | on main | 2026-12-27, package K25, with the commit that carries this row. Every test that stands at a place of the Town has a second form, `on_the_land_*`, with the same body: the zone `town` on the court (`gm_bot::court`, read from a directory called `town`), the Town's form beside it unchanged in what it asserts. items 7 (the stall: weapon, kit, kit once offered; before a Yard dummy: no build in a fight, the squad's fight, the musket's two), journey 6 (the joiner, the Yard by a bot twice, the Rite twice, the newborn bot), party 1 (its town half; the Dungeon's half is a map's under either). All 14 green on the court; none is ignored. Two things a land form states of its own, both the land's written rules (`docs/WORLD.md` 16): one with no place of its own arrives at the `first` spawns (the Town: at an ordinary spawn), and the one who goes on into the Dungeon stands at its door. Not run on the first build: these forms need only the court |
+| 42 | gm-ai `tests/maps.rs`: the Town's two tests become the valley's | on main | 2026-12-27, package K25, the same commit. The Town's two stay; beside them `the_court_floods_too` and `the_court_is_walkable_from_the_gateway_to_everything_in_it` (always), and `the_valley_*` of the same bodies on the first build (ignored; `GM_TEST_LAND`): from the Gateway's first spawn a way on the land's tiles, as its minds walk them, to the first dummy, the Yard, the rack, the market, the smith, the well, the Rite's goal and the Dungeon's door, and room at every tile of the Green's market. Run once on a first build of that day: all eight ways, the longest to the altar 61,891 units (1,028,946 nodes looked at). No form for the Town's shut gates (the land's `gm_gate` rows are row 53's) nor for the sound gate's walk (row 38) |
 
 ## D. The checklist: outside HANDOVER.md 1.4's list
 
@@ -126,7 +126,8 @@ request 424, E6 and E7 with 427 (`docs/WORLD.md` 16).
 
 ## Counts
 
-56 lines, at the wrap-up of 2026-12-27:
+56 lines, at the wrap-up of 2026-12-27 (after it, the same evening, rows 41 and 42 went from
+"code" to "on main" with package K25: 40 done or ready, on main 12, code not started 1, row 44):
 
 - **38 done or ready to apply**: ready 19 (1, 2, 4, 6, 11, 12, 17, 18, 20, 21, 22, 25, 27,
   28, 29, 33, 35, 38, 53), on main 10 (8, 9, 10, 13, 14, 15, 16, 19, 51, 54), unchanged 6
@@ -183,6 +184,8 @@ From the report of K19 (the package "what the switch-over needs ahead of it", en
   run (item 6). 41, 42: not done (item 4).
 - 48, 52, 56: decided by the architect in the owner's place on 2026-12-27; 52 and 56 are
   on main.
+- 41, 42: done the same evening (package K25): the land forms of the server's tests and the
+  valley's forms of the minds' two, on the tests' court; the rows say what holds.
 - Not run on the branch, by K19's own word: the full `cargo test -p gm-bot -p gm-server -p
   gm-hub -p gm-ai` (gm-bot and gm-hub whole, three gm-server tests, no gm-ai), and every
   `LAND=1` gate. The Town's forms of the six gates are textually unchanged and were not
