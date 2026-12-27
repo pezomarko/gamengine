@@ -245,7 +245,7 @@ Since 2026-10-22 Ctrl crouches in every mode and the action mode's guard is `X` 
 > 20, the legs 5, the head 3, the accessory half. The rest of this section stands as the
 > proposal it was.
 
-Grounded in: the rig (MODELS.md 2: 24 bones, `covers` masks name them), the overlay
+Grounded in: the rig (MODELS.md 2: the body's 24 bones, `covers` masks name them; a finger goes with its hand), the overlay
 budgets (CONTENT.md 4: 1,500 triangles, 2,500 since 2026-12-23, 512², 262,144 bytes **per overlay per frame**),
 the gear term (ITEMS.md 3.1: one cap of 250 per damage type over every place), and the
 models we have or can have (7). Twelve places, in three groups; the director picks the

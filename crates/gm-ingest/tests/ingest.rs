@@ -821,7 +821,7 @@ fn verify_judges_every_container_the_strict_reader_accepts() {
     };
     let mut refused = 0;
     for case in 0..200 {
-        let optional = (next() as u32) & rig::ALL_BONES;
+        let optional = next() & rig::ALL_BONES;
         let bone_mask = rig::REQUIRED | optional;
         let bones: Vec<u8> = (0..BONES as u8)
             .filter(|b| bone_mask & (1 << b) != 0)

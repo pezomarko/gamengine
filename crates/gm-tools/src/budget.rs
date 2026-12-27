@@ -397,7 +397,7 @@ pub fn check_overlay(path: &Path) -> Result<Report> {
 /// `<body>.glb` (CONTENT.md 3.2), judged as `gm-tools content build` will ingest it (the avatar rules: the envelope, the pose, the budgets, the
 /// standard rig's bones). Since 2026-10-15 the file keeps the pack's whole armature, as the
 /// armour sources do: the bake of a cloth patch (CONTENT.md 3.3) wants the body exactly as
-/// the cuts were made on it, and the ingestion keeps the 24 bones it knows.
+/// the cuts were made on it, and the ingestion keeps the bones it knows.
 pub fn check_avatar(path: &Path) -> Result<Report> {
     let stem = path
         .file_stem()
@@ -693,7 +693,13 @@ mod tests {
                 "{key}: {:?}",
                 report.violations
             );
-            assert!(report.summary.contains("bones=24"), "{}", report.summary);
+            // (The straw dummy's hands are its post's: no finger of it moves a vertex.)
+            let bones = if key == "dummy" {
+                "bones=24"
+            } else {
+                "bones=54"
+            };
+            assert!(report.summary.contains(bones), "{}", report.summary);
             assert!(
                 !report.summary.contains("no row names it"),
                 "{}",

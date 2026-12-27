@@ -10,7 +10,7 @@
 # 1,297,382 and 2,974,904 bytes, and 90 of 100 fitted the client's 256 MiB, so the atlas stays.
 # An overlay's ceiling (2,500, from 1,500) is a constant of gm-model's limits alone (CONTENT.md 4).
 max_triangles = 9000        # PLAN 2.6. The floor is an art guideline, not a gate.
-max_bones = 32
+max_bones = 54              # the rig's 24 of the body and 30 of the fingers (2026-12-27, MODELS.md 2; 32 until then, and 24 bones): 3,456 bytes of matrices a body a frame
 max_texture_size = 1024     # per axis
 max_textures = 1            # one atlas, one draw call
 max_payload_bytes = 1572864 # 1.5 MiB ceiling for the whole .glb
