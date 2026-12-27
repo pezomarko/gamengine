@@ -2218,6 +2218,21 @@ Both browser builds draw and walk a land; the native client does what it did.
   native client's it differs by 2.0 grey on average (2.2% of pixels by more than 16), the
   framing alone (the page's frame is a little wider).
 
+- **Online (2026-12-27).** A zone's Welcome that names a land the page has no map of has
+  the page open the land by that name with the zone's hash (its manifest at
+  `land.gmlm?h=HASH`, another build refused with a sentence), about the land's first spawn,
+  taken as a native client takes its land (`switch_land`: the renderer's pipelines made
+  again for the land's depth). The zone places the body: where the world about it is not
+  made yet (an arrival far from the first spawn: a returning character at its rest place),
+  the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
+  the page says the game is loading, until the world of its window is made, behind the
+  frames; after 30 s the page says the land is still coming (the zone waits a minute for a
+  first tick). Run through `scripts/dev/land-stack.sh` on a stage slot, both builds: a
+  character at the Gateway ran 200 m south, the client's last place and the hub's record
+  of it the same to the unit (77,760.5, 62,076.0), no correction in 2,537 snapshots; a
+  character placed 2.3 km from the first spawn waited 246 ms for its world (1,229 ms with
+  every tile 100 ms late), its height the zone's from the first report, no correction.
+
 Measured (2026-12-26, the integrated GPU (RADV) through headless Chrome, muted, loopback,
 the country land of nine zones, one run each, load 2 to 13): the first frame at the Gateway
 with the land under the body 672 ms (WebGPU) and 827 ms (WebGL2); 1,731,945 bytes of land
@@ -3879,7 +3894,7 @@ two the first build's by design (the Narrows shut, Lake Country bare).
 **The Yard dressed as a place people train** (2026-12-27, package G12; the first minute looked at
 from the arrival, a list kept outside the repository). From the arrival nothing stood nearer than
 60 m, and the rack had no model: its `gm_rack` lent, but a newcomer sent to it saw bare earth.
-`dressing.csv` (125 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
+`dressing.csv` (119 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
 `boxes.csv`) and eight fires with their lights (`entities.map.txt`, each over its brazier's bowl or
 at its torch's cup) dress it; no post, goal, spawn, rest place or signpost moved, and nothing stands
 within 6 m of the line from the arrival to the arch.
@@ -3895,6 +3910,14 @@ within 6 m of the line from the arrival to the arch.
   west ring.
 - *The arch*: a `banner_yard` on each pier's outer face (broadside to the Yard and the Green), a torch
   on each pier's south and north faces.
+- *The arrival framed* (the same day, judged on V01's picture: what stood in its near third was 30 to
+  70 px high, the Yard read as a plain; 19 rows, six of them moved from the Yard's): within 10 to
+  18 m of the arrival a lamp post either side (280 and 303 px high in V01), a stack of crates two
+  high on the left and a loaded cart on the right (about 150 and 140 px), then a lesser group at 20
+  to 31 m either side (stores stacked two high; a
+  bench, water and straw), all 3 m off the lines from the arrival to the first dummy and to the rack,
+  6 m off the line to the arch and 3 m off the arrival's spawns. The first dummy stands 18 degrees
+  inside V01's left edge, so on that side only a thin thing (the lamp) fits within 12 m.
 - Rejected: weapon racks along the walls (a dressing row is no `gm_prop`, so it would not lend:
   a rack that answers nobody was the fault cured on 2026-12-25); banners on the Yard's wall (a
   `banner_yard` is 2.4 m tall, the wall 1.5). `land check` on the first build, the lake and the
@@ -3956,6 +3979,82 @@ zone's line keep their heights.
 - Rejected: the noise in a frame along the line (fans of stripes beyond its bends); ridges
   with knife tops (the far ring's coarse cells drew them as teeth on the skyline). The first,
   lake and country pins move.
+- *The faces' relief* (the same day, second part): on the skyline's ground, a buttress and
+  its gully across the fall line every 200 m (warped by the noise drawn out three times down
+  the face, so 100 to 300 m apart): a rounded buttress up to 80 m proud, a gully as deep with
+  a V floor, the depth varied by 30 %; counted along x on the faces that look north or south
+  and along y on those that look east or west, mixed by the bearing, so a gully runs down the
+  fall line. It grows over the first 350 m of height over the foot (the nearest kept ground,
+  blurred over 64 m), so that a gully's floor keeps at least two thirds of the face's slope:
+  no gully is a way up. It fades to nothing where the face rolls over into the crest (the
+  slope from 52 down to 32 degrees) and from 260 to 380 m beyond the line (the ridges behind
+  the crest keep their skyline). Measured on the first build: 275,319 nodes of the sheet moved,
+  none kept, the flood the same; 6,211 cells of the ring's box gentler than the mover's floor
+  (snow-holding gully floors and ledges), none reached from a zone's ground; two tiles of the
+  east wall's face to half units (37 on the first build). `land check` on the three builds: no
+  fault, the same reach and shots. The tiles over the base: the first build 59,799 bytes more
+  packed (the bare land's 3,124,829, the pair's 2,922,530), the country 60,092 more
+  (7,790,429, 0.8 %), raw the same. Two check heights on the east wall's face, 16 and 20 m
+  beyond the hollow fill under it, are the land's now (the test's comment lists them).
+- Rejected for the relief: the noise of the skyline turned into knife gullies (on the
+  plateau's ridges it drew creases, on the face nothing the far ring's 64 m normals keep);
+  plain value noise across the fall line (runs of one sign a kilometre long); a frame along
+  the line smoothed (its nearest point sticks at each bend's vertex: stripes); the relief
+  faded in by the distance from the foot (the faces are 250 to 320 m deep and 700 m high: a
+  fade by distance left their middles at half).
+- *Not done: a foot of talus cones* (the brief's third part). The cones would stand on the
+  valley's own ground at the walls' feet, where the woods, the Spring and the camps are: the
+  valley's kinds would have to wear `bo_scree` on them (`kinds.rs`), its trees thin on them
+  and the reference's tables of trees and strewn things change (`trees.csv`,
+  `dressing-strewn.csv`), and the check heights of the Spring's and the eastern fill's
+  transects move on ground a body walks on. Each is another seat's file or a rule this
+  package keeps.
+
+**Eleven views re-placed** (2026-12-27, package G12; the 42 taken again on the tree that holds the
+heart's dressing, the valley's fog at 0.000007, a table kept outside the repository). Of G11's twelve
+eyes to move, `views.csv` takes new ones for V02 (the Yard from its north-west corner: from the
+north-east the butt filled the frame), V05 (the market from the Green's east edge, 32 m: the Green's
+oak filled the old eye's third), V08 (47 m from the gate), V11 (6 m into the garth from the pier it
+stood against), V12 (the herb garden from its south-west corner, the fishpond on the right and the
+church beyond), V15 (the mill bridge from the bridge path, the mill beyond, 47 m), V16 and V17 (the
+farms from beside their paths at 60 and 55 m), V22 and V24 (the watch posts from their roads at 70
+m), V29 (the Spring from its path, 82 m); V07 keeps its eye, from which the tower now shows pale at
+1.5 km in the thinner air. A body starts on the ground (a raised start falls to it), so every eye is
+a walker's. Of the 42, 32 show what they promise, 8 partly and 2 not; the partly and the not are the
+client's drawing (the air over the monastery at 600 to 900 m in V18, V26 and V37, which the thinner
+fog did not cure; the forge's fire by day, the grown cover over a fire, the fall, the horizon), the
+generator's quarry pit, and the first build's shut Narrows and bare Lake Country.
+
+**The Yard's ground worn by use (2026-12-27, package G14).** The Training Yard was 106 by
+84 m of one packed earth: two thirds of the arrival's first frame one dirt. The heart's
+packed earth (`bo_yard`: the Yard, the rings' ground, the smith's plot, the banks) takes two
+kinds more by a rule of `kinds.rs` (its numbers `[yard]` of `params.toml`), decided at each
+cell's middle (a cell is 4 m):
+- *Hard-trodden earth* (`bo_trodden`) within a half width of lines drawn from what the
+  tables say happens there: the heart street from 6 m outside the Gateway's middle through it
+  to the arch's (one or two cells across, its middle wandering by the land's noise so that it
+  jogs between columns); from the first spawns to the rack's goal, the range's goal and up the
+  range's lane to its farthest dummy; from the first spawns to the arrival's goal (the
+  dummies' ground); from the north gap to each side ring and on to the arch (the rails'
+  openings). And within 5 m of the point 2.5 m before each dummy, of the rack's and the
+  range's goals, and within 13 m of each ring's middle round its sand (the rails at 11 m).
+- *Thin worn turf* (`bo_yardturf`) inside the walls (the Yard's stretches in `boxes.csv`)
+  where dx dy / (dx + dy) is under 6 m and the noise (dx, dy to the nearer wall either way):
+  one or two cells along a wall, three or four deep in a corner; broken within 10 m of a gap
+  in the walls and within 2 m of a box or a thing of the dressing standing in the Yard (not
+  the weeds along the wall's foot, which it joins).
+- *What a body does is the same*: kinds only, so no height, solid, goal, spawn or post moves
+  (the walked-ground test above holds), and neither kind is a road's (`ROAD_KINDS`): the ways
+  of minds and bots cost on them what they cost on the yard. Rejected: the trodden line a
+  road's kind (the street's line to the arch would be right, a ring's floor and the ground
+  before a dummy wrong, and the costs of the ways would move). The street's two short pieces
+  between the level areas (north of the Yard's gap, south of the arch) stay its road.
+- Measured on the first build: of the valley's 1,190 cells of packed earth, 171 trodden, 101
+  turf, 918 the yard's; `land check` on the three builds: no fault, everything it reports the
+  same but the bytes; the tiles' packed bytes 174 more on the first build (7,402,102 to
+  7,402,276), 185 on the lake, 174 on the country, raw the same. The first, lake and country
+  pins move, the pair's not. Not done: the mill's yard and the smith's plot (their lines
+  from a door to a gate are a rule more each).
 
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes

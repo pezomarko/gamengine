@@ -752,6 +752,13 @@ impl Land {
         }
     }
 
+    /// Whether the world a body walks on holds the tiles about `body` (in a browser it is
+    /// made behind the frames: a body the zone placed far off waits for it).
+    #[cfg(target_arch = "wasm32")]
+    pub fn holds_about(&self, body: Vec3) -> bool {
+        self.stream.holds_about(body)
+    }
+
     /// A frame's share of holding the land about the eye (WORLD.md 8; `stream::Stream::tend`):
     /// the body stands at `body`, `dt` seconds after the last frame. What `shown` (the
     /// frame's tiles) takes in or lets go is done here, and the world a body walks on is
@@ -1010,7 +1017,7 @@ impl Land {
         let pieces = pieces_of(&land, dir)?;
         let mut land = Land::read(land, &name_of(dir), opts.start, (fine, held), pieces)?;
         land.far = Depth::of_world().far();
-        land.dress(opts, cpu);
+        land.dress(&LandOpts::of(opts), cpu);
         Ok(land)
     }
 
@@ -1023,7 +1030,7 @@ impl Land {
     pub async fn open_fetched(
         name: &str,
         hash: Option<u64>,
-        opts: &crate::Options,
+        opts: &LandOpts,
         cpu: bool,
         depth: bool,
     ) -> Result<Land, Error> {
@@ -1169,13 +1176,13 @@ impl Land {
         let pieces = pieces_of(&found, dir)?;
         let mut land = Land::read(found, &name_of(dir), None, (fine, held), pieces)?;
         land.far = detail * RING;
-        land.dress(opts, cpu);
+        land.dress(&LandOpts::of(opts), cpu);
         Ok(land)
     }
 
     /// What the command line says of how a land is drawn: where its trees' models are,
     /// and their bands.
-    fn dress(&mut self, opts: &crate::Options, cpu: bool) {
+    fn dress(&mut self, opts: &LandOpts, cpu: bool) {
         let land = self;
         if let Some(mesh) = &mut land.mesh {
             // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
@@ -1383,6 +1390,34 @@ pub fn piece_mesh(
     mesh.indices = kept;
     mesh.face_ranges.clear();
     (place, mesh)
+}
+
+/// What opening and dressing a land asks of the options: kept apart so that a browser's
+/// fetch of a zone's land (a task of its own) carries them.
+#[derive(Clone, Debug, Default)]
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub struct LandOpts {
+    pub assets: String,
+    pub land_far: Option<f32>,
+    pub start: Option<[f32; 4]>,
+    pub report: bool,
+    pub no_scenery: bool,
+    pub land_trees: Option<[f32; 3]>,
+    pub grown_cover: bool,
+}
+
+impl LandOpts {
+    pub fn of(opts: &crate::Options) -> LandOpts {
+        LandOpts {
+            assets: opts.assets.clone(),
+            land_far: opts.land_far,
+            start: opts.start,
+            report: opts.report,
+            no_scenery: opts.no_scenery,
+            land_trees: opts.land_trees,
+            grown_cover: opts.grown_cover,
+        }
+    }
 }
 
 /// What a land's first frame holds (`Land::first`).

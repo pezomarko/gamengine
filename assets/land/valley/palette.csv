@@ -8,7 +8,7 @@ bo_soil,118,94,66,"ground (new)","every third terrace, ploughed","field_soil","y
 bo_rough,134,132,94,"ground (new)","the open land above 400 m; the monastery's outer court (W4: rough grass)","meadow (drier: a darker grade of it)","yes (W9)",4117 cells
 bo_quarry,186,180,168,"ground","the Old Quarry's floor, benches and faces, the door's cutting; the cut blocks","stone_rough","yes (W9)",3727 cells
 bo_road,176,156,120,"ground (W5)","the ways' formations","earth_road","yes (W9)",2133 cells
-bo_yard,150,138,112,"ground (W5)","the Training Yard, the smith's plot, the mill's yard","dirt","yes",1190 cells
+bo_yard,150,138,112,"ground (W5)","the Training Yard between its worn ground, the rings' ground, the smith's plot, the mill's yard","dirt","yes",918 cells
 bo_gravel,164,156,138,"ground (new)","the precinct's ways, the market's ground, the herb garden's walks","gravel","yes (W9)",1095 cells
 bo_verge,156,148,108,"ground (W5)","the ways' shoulders","earth_road (its edge: dirt over grass)","yes (W9)",954 cells
 bo_paving,168,160,146,"ground (W5)","the church's and the cloister's pads round their pieces","paving","yes",835 cells
@@ -18,6 +18,8 @@ bo_earthbank,132,116,88,"ground (new)","the banks of the stream, the race, the p
 bo_mud,96,84,64,"ground (new)","the farms' yards","mud","yes (W9)",260 cells
 bo_clearing,124,132,78,"ground (new)","the camps' clearings","meadow","yes (W9)",142 cells
 bo_flats,196,180,140,"ground (W4)","the three sparring rings (sand)","yard_sand","yes",48 cells
+bo_trodden,120,102,84,"ground (G14)","the heart's hard-trodden earth: the line from the Gateway to the arch, its forks to the rack, the range and the dummies, the rings' floors, the ground before the dummies, the rack and the range's line ([yard])","dirt (darker)","yes",171 cells
+bo_yardturf,118,112,76,"ground (G14)","thin worn turf inside the Training Yard's walls where nobody treads ([yard])","worn_turf","yes",101 cells
 bo_stone,140,140,144,"built (W5)","every wall, pier and kerb, the shrines' pillars, the mill bridge","stone_rough","yes (W9)",1032 solids
 bo_bone,200,196,186,"built (W4)","the gravestones","stone_rough (pale)","yes (W9)",24 solids
 bo_timber,120,92,64,"built (W5)","the posts, leaves, the wheel, the crane, the footbridge, the barns' walls","wood_dark","yes",19 solids

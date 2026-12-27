@@ -684,7 +684,8 @@ mod tests {
     #[test]
     fn the_eight_bodies_rows_are_fit_to_draw() {
         let pack = test_content::pack(RATE);
-        assert_eq!(pack.bodies.len(), 8);
+        // (The eight, and the men of four, who are their women's numbers: BODIES.md 6.10.)
+        assert_eq!(pack.bodies.len(), 12);
         for body in &pack.bodies {
             let f = body.floors;
             // Thirty points spread evenly over the body's base: a build a player could have.

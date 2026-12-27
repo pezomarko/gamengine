@@ -2485,8 +2485,14 @@ and the snow at 2 km.
 was one smooth ramp with a white rim. The generator gives it peaks and saddles (WORLD.md 16,
 "The mountains round the valley"): from the Gateway, the Green and the stream the crest now
 stands as a row of summits and notches, the snow over each summit and down into each notch,
-and from the abbey path and the west road single peaks stand over the ridge. The faces under
-the crest are still one curtain each (below the shape's 550 m it does not move them).
+and from the abbey path and the west road single peaks stand over the ridge. The same day
+the faces got buttresses and gullies down them (WORLD.md 16): from the Gateway, the Green and
+the abbey path the north wall (it looks south, the sun in the west-south-west) shows ribs of
+light and shade down its upper half with snow down the gullies; the east wall (it looks west,
+its ribs' sides lit alike) shows them by its snow and its bent bands. Still read as curtains:
+the faces' lower third (the relief grows in over 350 m of height, so that no gully is a way
+up), and the east wall near to (8-face). Finer relief would add little until the client draws
+the far ring's normals from the full heights: now they are smoothed over 64 m.
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
@@ -2523,6 +2529,22 @@ would put these rows back into a line of the rules.
 Rejected: tufts of the cover's own models (the client hides the land's instances of
 them); ferns, which read black at the wall's foot; single tufts every 3 to 6 m (from the
 Gateway they read as litter, not as growth).
+
+**The Yard's worn ground (2026-12-27, G14).** The worn middle that paragraph asked for: the
+generator gives the heart's packed earth a hard-trodden kind on the lines people walk and
+the ground they train on, and a thin turf inside the walls where nobody goes (WORLD.md 16,
+"The Yard's ground worn by use"). No new tile: the trodden earth wears the yard's `dirt`
+darker and browner (tint 0.7, 0.62, 0.53 against the yard's 1.05, 1.0, 0.9), the turf the
+camps' `worn_turf` at 6 m with a softer edge (0.2), and grows a few tufts and stones (0.04 a
+square metre); the trodden earth grows nothing. Looked at from the arrival (north, north-east,
+east, south, west), from the Yard's north-east corner and from under the arch looking back:
+from the arrival a darker band runs from the feet to the north gap, the forks to the dummies
+and the rack leave it either side, and the ground under the newcomer (where the lines meet
+by the spawns) is the darkest; the yard's paler dust lies between. The near ground is 19 %
+darker on the trodden earth (luma 118 to 95 at the frame's foot). The turf shows from
+inside a corner as grass and bare earth in patches; from the arrival the far walls' turf
+lies under the weeds at their foot and hardly shows. Rejected: the trodden tint at 0.78,
+0.7, 0.6 (15 % darker: the band read only where one knew it).
 
 ### 15.6 What the country wears (2026-12-26, G3)
 

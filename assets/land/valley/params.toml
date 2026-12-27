@@ -173,6 +173,29 @@ end_fade_m = 300                              # the shape grows from nothing ove
 reach_m = 1100                                # how far beyond the line (the sheet ends 660 to 720 m beyond it)
 keep = { rise_per_run = 1.43, margin_m = 12, fade_m = 60, note = "what a body may come to is not moved: every node of a zone, every node another rule wrote (the Spring's shelf, the hollow fill), and every node a flood from them reaches over cells whose gentler triangle rises at most 1.43 (55 deg; the mover stands on 45.6 deg at most); the shape is nothing within 12 m of them and grows to its full over the next 60 m" }
 skyline = { amplitude_m = 90, period_m = 360, octaves = 2, seed = 0x47313353, ridge = 0.5, round = 0.15, from_m = 550, full_m = 950, note = "n = gm_land::noise::ValueNoise::new(seed).fractal(x_u, y_u, period_u, octaves) / 65536 at the node (the land's own frame: a frame along the line drew fans of stripes beyond its bends); t = min((sqrt(n^2 + round^2) - round) / ridge, 1) (a ridge's top rounded, not a knife, which the far ring's coarse cells drew as teeth); the ground moves by amplitude x (1 - 2 t (2 - t)): +90 m on the sharp ridges where n crosses nothing, -90 m on the broad saddles between, times smoothstep((h - from) / (full - from)) of the ground's height h: nothing on the face under 550 m, all of it from 950 m (the crest stands at 890 to 1,310 m)" }
+relief = { amplitude_m = 80, spacing_m = 200, warp = 0.5, warp_period_m = 500, along = 3.0, vary = 0.3, vary_period_m = 700, seed = 0x47313352, foot_rise_m = 350, reach_m = 380, crest_from_rise_per_run = 0.62, crest_full_rise_per_run = 1.28, note = "buttresses and gullies down the faces, on the skyline's ground: across the fall line a rib every 200 m, r(u) = 8 f (1 - f) - 1 of f = u - floor(u), -1 at a gully's floor (a V) and +1 on the buttress (round); u = x / spacing + warp n for the faces that look north or south (y / spacing for those that look east or west, mixed by the ground's bearing over 32 m, gy^2 and gx^2 of its slope), n = ValueNoise::new(seed).fractal(x_u, y_u / along, warp_period_u, 2) / 65536 (x_u / along, y_u for the other): the ribs 100 to 300 m apart and running down the face; the ground moves by amplitude x r x (1 - vary + vary m), m the noise of seed ^ 0x56415259 at vary_period; times smoothstep(u / foot_rise) of the height u over the foot (the nearest kept ground's height, blurred over 64 m): growing over 350 m of height so that a gully's floor keeps at least two thirds of the face's slope; times smoothstep((reach - d) / 120 m) of the distance beyond the line (the face, not the ridges behind it), smoothstep((rise - 0.62) / (1.28 - 0.62)) of the skyline's slope over 32 m (32 to 52 deg: nothing where the face rolls over into the crest) and smoothstep((distance from the kept ground - margin) / 30 m)" }
+
+[yard]                                        # G14 (2026-12-27): the heart's packed earth (bo_yard: the Yard, the rings' ground, the smith's plot, the banks) worn by use, decided at each cell's middle (a cell is 4 m): hard-trodden earth where people walk and train, the yard's dust between, thin worn turf inside the Yard's walls where nobody goes. Kinds only: no height, solid, goal, spawn or post moves, and neither kind is a road's (gm_nav ROAD_KINDS): the ways cost what they cost on the yard (docs/WORLD.md 16)
+trodden = "bo_trodden"
+turf = "bo_yardturf"
+seed = 0x47313459
+lines = "trodden within a half width of: the heart street from outside_m south of the Gateway's middle (the mean of things.heart.gateway_posts) through it to the arch's middle (things.heart.arch); from the first spawns' middle (entities.map.txt) to the rack's goal, the range's goal and the range's farthest dummy (its lane); from the first spawns' middle to the arrival's goal (the dummies' ground); from the north gap's middle (the gap between the Yard's wall stretches in boxes.csv) to each side ring's middle and on to the arch (the rails' openings). A line's middle moves sideways by wander_m x n0, every edge by edge_m x n1 (n = ValueNoise::new(seed, seed ^ 0x454447, seed ^ 0x545552).value(x_u, y_u, period_u) / 65536 at the cell's middle, periods wander_period_m, edge_period_m, turf_period_m)"
+outside_m = 6.0
+street_half_m = 2.8                           # one or two cells across (4 to 8 m), jogging between columns
+fork_half_m = 2.4
+wander_m = 4.0
+wander_period_m = 24.0
+edge_m = 0.6
+edge_period_m = 6.0
+before_m = 2.5                                # trodden within patch_m of the point before_m before each dummy (along its angle), and of the rack's and the range's goals
+patch_m = 5.0
+ring_floor_m = 13.0                           # and within this of each ring's middle round its sand (to 9 m): the rails stand at 11 m
+turf_band_m = 6.0                             # thin turf inside the walls where dx dy / (dx + dy) < band + turf_noise_m x n2 (dx, dy: to the nearer west or east and south or north wall): 3 to 6 m along a wall, twice as deep along a corner's diagonal
+turf_noise_m = 2.0
+turf_period_m = 10.0
+gap_off_m = 10.0                              # broken within this of a gap in the walls (the Gateway, the north gap)
+thing_off_m = 2.0                             # and within this of a box (but the walls' stretches) or a dressing's thing standing in the Yard
+turf_keeps = ["reeds", "rock_small"]          # but the weeds' (G10: tall grass and a stone in it along the walls' foot), which the turf joins
 
 # ------------------------------------------------------------------------------------------------ the valley's edge: the two passes (W10 4)
 # Every solid below: a box at a middle, a length along its yaw, a width across, from a foot to a top in units; the foot

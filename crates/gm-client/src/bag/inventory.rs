@@ -96,6 +96,7 @@ impl Bag {
                     .map(|(text, ink)| (text.as_str(), *ink == ui::Ink::Bad)),
                 looks,
                 inventory: true,
+                picked: items.get(self.picked).map(|i| i.id),
             },
             dock,
         )
@@ -304,10 +305,14 @@ impl Bag {
         // when the list arrives, as a list's first row was.)
         let before = self.picked;
         if self.show_grid && !items.is_empty() {
-            self.picked = events
-                .sel
+            self.picked = gear
+                .picked
+                .or(events.sel)
                 .and_then(|id| items.iter().position(|i| i.id == id))
                 .unwrap_or(NONE);
+        }
+        if gear.picked.is_some() {
+            ui.focus(&id!("bag.item"));
         }
         // What was said was said of the thing picked then.
         if self.picked != before {

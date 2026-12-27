@@ -1916,15 +1916,49 @@ impl NodeBox {
         }
         (d, src)
     }
+
+    /// A field's mean over the square of `r` nodes each way about each node (the box's
+    /// edges held), two passes of running sums.
+    fn blur(&self, f: &[f64], r: usize) -> Vec<f64> {
+        let pass = |src: &[f64], along_rows: bool| -> Vec<f64> {
+            let (len, lines) = if along_rows {
+                (self.w, self.h)
+            } else {
+                (self.h, self.w)
+            };
+            let at = |line: usize, k: usize| {
+                if along_rows {
+                    line * self.w + k
+                } else {
+                    k * self.w + line
+                }
+            };
+            let mut out = vec![0.0; src.len()];
+            for line in 0..lines {
+                for k in 0..len {
+                    let (a, b) = (k.saturating_sub(r), (k + r).min(len - 1));
+                    let mut sum = 0.0;
+                    for m in a..=b {
+                        sum += src[at(line, m)];
+                    }
+                    out[at(line, k)] = sum / (b - a + 1) as f64;
+                }
+            }
+            out
+        };
+        pass(&pass(f, true), false)
+    }
 }
 
 /// The mountains round the valley (G13, the valley's `[mountains]`; docs/WORLD.md 16), last
 /// of its rules: beyond the mountain line on the north and the east, outside every zone,
 /// between the corners with Lake Country and with Quarry Hills, a skyline of peaks and
-/// saddles from the land's own integer noise. What a body may come to is kept: every node of
-/// a zone, every node another rule wrote, and every node a flood from them reaches over
-/// cells gentler than `[keep] rise_per_run` (steeper than the mover's floors), with a margin;
-/// the shape fades in beyond it, and to nothing at either end of the ring.
+/// saddles from the land's own integer noise, and on it buttresses and gullies down the
+/// faces, deepest in the face's middle and nothing at its foot and where it rolls over into
+/// the crest. What a body may come to is kept: every node of a zone, every node another rule
+/// wrote, and every node a flood from them reaches over cells gentler than `[keep]
+/// rise_per_run` (steeper than the mover's floors), with a margin; the shape fades in beyond
+/// it, and to nothing at either end of the ring.
 fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
     let mut out = Mountains::default();
     if !v.params.contains_key("mountains") {
@@ -1995,7 +2029,7 @@ fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
         .collect();
     let keep_rise = num(&["keep", "rise_per_run"])?;
     let kept = bx.flood(&base, &seeds, keep_rise * keep_rise, step);
-    let (kd, _) = bx.distance(&base, &kept, step);
+    let (kd, foot) = bx.distance(&base, &kept, step);
     let margin = num(&["keep", "margin_m"])?;
     let keep_fade = num(&["keep", "fade_m"])?;
     // The skyline: ridges where the noise crosses nothing, sharp, and broad saddles between.
@@ -2033,6 +2067,86 @@ fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
         let peak = 1.0 - 2.0 * t * (2.0 - t);
         let up = smooth01((h - sky_from) / (sky_full - sky_from));
         z[k] = h + sky_amp * w * up * peak;
+    }
+    // The faces' relief, on the skyline's ground: buttresses and gullies running down the
+    // fall line (the noise drawn out along it: the north and south faces' along y, the east
+    // and west faces' along x, between them both by the bearing).
+    let rel = |k: &str| num(&["relief", k]);
+    let rel_noise = ValueNoise::new(rel("seed")? as u64);
+    let vary_noise = ValueNoise::new(rel("seed")? as u64 ^ 0x5641_5259);
+    let (rel_amp, rel_along, spacing, warp) = (
+        rel("amplitude_m")?,
+        rel("along")?,
+        rel("spacing_m")?,
+        rel("warp")?,
+    );
+    let warp_period = (rel("warp_period_m")? * 32.0).round() as u32;
+    let (vary, vary_period) = (rel("vary")?, (rel("vary_period_m")? * 32.0).round() as u32);
+    let face_reach = rel("reach_m")?;
+    // A buttress and its gully: -1 at the gully's floor (a V), +1 on the buttress (round).
+    let rib = |u: f64| {
+        let f = u - u.floor();
+        8.0 * f * (1.0 - f) - 1.0
+    };
+    let foot_rise = rel("foot_rise_m")?;
+    // The foot's height under each node: the nearest kept node's, blurred over 64 m so that
+    // it does not jump where the nearest changes.
+    let foot = bx.blur(&foot, (64.0 / step).round() as usize);
+    let (crest0, crest1) = (
+        rel("crest_from_rise_per_run")?,
+        rel("crest_full_rise_per_run")?,
+    );
+    let sky_z = z.clone();
+    let at = |k: usize, di: i64, dj: i64| {
+        let (i, j) = ((k % bx.w) as i64 + di, (k / bx.w) as i64 + dj);
+        let (i, j) = (i.clamp(0, bx.w as i64 - 1), j.clamp(0, bx.h as i64 - 1));
+        sky_z[j as usize * bx.w + i as usize]
+    };
+    for k in 0..n {
+        let m = bx.sheet(g, k);
+        if g.zone[m] >= 0 || kept[k] {
+            continue;
+        }
+        let (x, y) = (g.sheet.x(i0 + k % bx.w), g.sheet.y(j0 + k / bx.w));
+        let Some(q) = idx.one(x, y) else {
+            continue;
+        };
+        if q.s <= sa || q.s >= sb {
+            continue;
+        }
+        let w = smooth01((q.s - sa) / end_fade)
+            * smooth01((sb - q.s) / end_fade)
+            * smooth01((kd[k] - margin) / 30.0)
+            * smooth01((face_reach - q.d) / 120.0)
+            * smooth01((base[k] - foot[k]) / foot_rise);
+        if w <= 0.0 {
+            continue;
+        }
+        let (gx, gy) = (
+            (at(k, 4, 0) - at(k, -4, 0)) / (8.0 * step),
+            (at(k, 0, 4) - at(k, 0, -4)) / (8.0 * step),
+        );
+        let g2 = gx * gx + gy * gy;
+        let face = smooth01((g2.sqrt() - crest0) / (crest1 - crest0));
+        if face <= 0.0 {
+            continue;
+        }
+        let (xu, yu) = ((x * 32.0).round() as i64, (y * 32.0).round() as i64);
+        // Across the fall line every `spacing`, the place warped by the noise drawn out down
+        // it: the north and south faces' ribs counted along x, the east and west faces' along
+        // y, mixed by the bearing.
+        let warp_y = rel_noise.fractal(xu, (yu as f64 / rel_along).round() as i64, warp_period, 2)
+            as f64
+            / ONE as f64;
+        let warp_x = rel_noise.fractal((xu as f64 / rel_along).round() as i64, yu, warp_period, 2)
+            as f64
+            / ONE as f64;
+        let across = (gy * gy * rib(x / spacing + warp * warp_y)
+            + gx * gx * rib(y / spacing + warp * warp_x))
+            / g2;
+        let depth =
+            1.0 - vary + vary * vary_noise.fractal(xu, yu, vary_period, 1) as f64 / ONE as f64;
+        z[k] += rel_amp * w * face * depth * across;
     }
     for k in 0..n {
         out.kept += usize::from(kept[k]);

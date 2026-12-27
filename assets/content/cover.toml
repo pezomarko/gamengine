@@ -107,6 +107,15 @@ feet = 0.05
 at_30 = 0.05
 gone_m = 40.0
 
+# the Training Yard's thin turf along its walls (G14, 2026-12-27): a few tufts and stones,
+# fewer than a camp's clearing; its hard-trodden earth grows nothing (no row)
+[[ground]]
+kind = "bo_yardturf"
+grows = [["grass_tuft", 0.6], ["pebbles", 0.4]]
+feet = 0.04
+at_30 = 0.04
+gone_m = 40.0
+
 # --------------------------------------------------------------------- the woods
 
 # the woods' floors (the valley's, Old Forest, Lake Country's, River Mouth's, Sea Cliffs'):
@@ -181,7 +190,8 @@ gone_m = 40.0
 # Each of these is bare on purpose (no row): the ways and the built ground (bo_road,
 # bo_lane, bo_gravel, bo_paving, bo_market, bo_bank: a path and a church's floor stay
 # bare); the yards (bo_yard: the Yard, the smith's plot, the mill's yard, the City's
-# ground between houses, the harbour and the pads; bo_mud: the farms' yards and the
+# ground between houses, the harbour and the pads; bo_trodden: the Yard's hard-trodden
+# earth; bo_mud: the farms' yards and the
 # ditch's bed); bo_flats (sand: the sparring rings, the beaches, the tidal flats, the sea's
 # floor); bo_field and bo_soil (the crop and the plough are the tile); bo_peat and
 # bo_charcoal (cut and burnt ground); bo_riverbed and bo_earthbank (under the water and

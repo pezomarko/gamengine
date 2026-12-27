@@ -11,11 +11,22 @@
 # hub before Begin is pressed). Begin makes the character with the body's own build and
 # enters at once: the script ends in the game, in the start zone, and the account's list
 # of characters is not shown on the way.
+#
+# A man of one of the four bodies that have one (bodies.toml `man_of`, docs/BODIES.md 6.10)
+# has no face of his own in the row: his woman's is pressed, then the switch over the body.
+woman_of() { # body: her key, for a man; nothing for any other body
+  awk -v k="\"$1\"" '$1=="[[body]]" {f=0} $1=="key" && $3==k {f=1} f && $1=="man_of" {gsub(/"/,"",$3); print $3; exit}' \
+    "$(dirname "${BASH_SOURCE[0]}")/../assets/content/bodies.toml"
+}
+
 creation_steps() { # name, body, body's name, style
+  local face; face="$(woman_of "$2")"
   cat <<EOS
 wait screen create body
-click #create.body.$2
-expect #create.body.$2 picked
+click #create.body.${face:-$2}
+${face:+click #create.form.man
+expect #create.form.man picked
+}expect #create.body.${face:-$2} picked
 expect "$3"
 click #create.next
 wait screen create style

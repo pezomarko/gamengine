@@ -448,6 +448,76 @@ moves nothing between the hands and the bag: whoever goes back to the action or 
 with the musket in hand fights as with empty hands until the body's own weapon is worn again
 (the first switch to FPS alone, which brings the musket, also puts it on).
 
+### 6.10 The men of four bodies (2026-12-27)
+
+Josip, 2026-12-26: "On character customization page, you should be able to pick male of
+those which are currently female only. The current males stay only as males"; and on
+2026-12-27: "in char creation, you can pick one or the other."
+
+Four of the eight were women only: the Huntress, the Sorceress, the Elder and the Thief.
+Each has a man now, picked on the first step of creation and kept like the body itself.
+
+| Woman | Man | His key | Who he is |
+|---|---|---|---|
+| Huntress | Hunter | `hunter` | lean, auburn hair and beard, forest green, bracers, a quiver on his back |
+| Sorceress | Sorcerer | `sorcerer` | tall and thin, dark skin, black hair and beard, violet, a mantle to the knee |
+| Elder | Elder | `elderman` | a small old man, white hair cropped close, a white beard, dun wool, a shawl |
+| Thief | Thief | `thiefman` | a small quick young man, dark skin, buzzed black hair, charcoal, two belts |
+
+**A man is his woman's body.** He is a row of `bodies.toml` after the eight, with
+`man_of = "<her key>"` (`BodyDef::man_of`, an index), and differs from her row in the key,
+the name and the blurb and in nothing else: the frame (so the hitbox, the gait and the
+reach), the floors, the group, the skill, the stamina, the element, the style and what he
+starts with are hers. The pack refuses a man who differs (`ContentPack::validate`), one
+without a woman before him, a second man of one woman and a man of a man, so a change of
+her numbers that forgets him does not load. Nothing else knows that the two belong
+together: to the hub, the zone, the wire and a stored character he is a body like the
+other eight, by his own key and his own index (8 to 11: after the eight, so no stored
+character's body changed its number). **No protocol and no schema changed.**
+
+**The creation screen** (CLIENT.md 4.3) keeps its row of eight faces. Over the body on the
+stage of the four that have a man is a switch, **Woman | Man**, the woman first; the man
+picked, his face and his name stand in her place in the row, the cards say his words and
+the body on the stage is his. Another face is that body's woman again; the arrows go from
+face to face. The men of before (the Brute, the Veteran, the Soldier, the Whelp) have no
+switch.
+
+**The looks** are four rows of `scripts/art/people.toml` on the man's base, with her
+colours and her marker, each with its own hood, robe, helms and baked cuirass and trousers
+(32 files under `assets/content/models`; CONTENT.md 7.3), and four rows of `avatars.toml`.
+Each is as tall as his woman where the man's base lets him be (his head pivot is at 1.60 m,
+hers at 1.55): the Hunter 3% under the pack's man, the Sorcerer 1% under, the Elder and the
+Thief a tenth. Two things the pack decided: its long hair is cut for the woman's head (on
+the man's his crown stands bare over it), so the Hunter and the Sorcerer wear the parted
+hair and a beard; and the man's shirt is the dark part of a colourway where the woman's
+blouse is the light one, so the Sorcerer's and the Elder's cloth tints are their own, set
+by eye to her violet and her dun.
+
+**The words** are his own sections of `assets/words/en.toml` (`[body.hunter]` and the
+others): hers with "he" for "she". The Elder and the Thief are named as their women are,
+which the words' check allows a woman and her man alone (`Rows::same`).
+
+**The cost** is in the characters' share of a first session (CONTENT.md 4): the heaviest
+fourteen bodies are charged, and twelve of them are now a player's own weight. A desktop:
+7,451,484 of 8 MiB. A phone: 5,954,205, over its 5 MiB, so `max_characters_bytes_phone` is
+**6 MiB** (the number its own comment named for "the next body"); the session's 15 MiB did
+not move (13,448,429 measured).
+
+Rejected: a choice stored beside the body (a column of the hub's, a field of the build on
+both wires, a second key in every look-up of a look, for something that changes a model
+and a few words); the cast's lighter cut for the men (6,000 triangles and a 512 atlas: they
+are met on the creation screen and are a player's own body, where the cast is never seen
+so close); a woman for the four that are men (not asked for: "the current males stay only
+as males").
+
+**The scripts that walk creation** know the way to a man: his woman's face, then the
+switch (`scripts/creation-steps.sh`, which every gate that makes a character sources;
+`scripts/dev/stage.sh journey --body hunter`, whose templates have `{FACE}` and lines for
+a man alone, `@man`). `scripts/check-journey.sh --bodies all` reads `bodies.toml` and so
+walks twelve. Not done: the lists of bodies in `gm-ai`'s tests still name the eight, since
+a man is his woman to the simulation; `gm-tools content pose` still draws the eight by
+default.
+
 ## 7. The groups, the weapons' spells and the stacking (v2, 2026-10-20)
 
 The director, after the skills overview (MATRIX.md 20): "we should change character
