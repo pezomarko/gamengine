@@ -2282,6 +2282,25 @@ band at Old Forest's lines (its trees stand 12 to 500 m off them). Rejected in K
 blended per pixel by where a thing stands (a second blend in every shader for a change
 the eye walks through in 41 s), and the City's band by its key in the client.
 
+**The valley's fog thinned (2026-12-27, G10; the architect's decision).** The valley's row
+of the light table no longer stands "as today": its fog is 0.000007 a unit, not 0.000012
+(a tenth at 470 m, half at 3.1 km, Sea Cliffs' density), its colour and every light kept.
+The mountain walls round the valley stand 1.2 to 2.2 km from where a newcomer walks. At
+0.000012 the fog took 37 to 54 % of them, and they read as one grey a notch under the
+horizon (15.5, "The walls round the valley"). At 0.000007 their middle is 16 levels darker
+from the Gateway, and their bands and snow show at 2 km. The constant is the valley
+generator's (its air, tied to the words of `[zone] sky_and_light`), which says it, and the
+light table's row is changed with it.
+
+Looked at before and after from the downs across the valley (toward a wood that stands
+astride the trees' 2.4 km reach) and from the Gateway down the road: no edge of the trees'
+reach and no line of the land's pieces shows. The City's green and the North Gate's side,
+taken on both lands, are the same to the pixel.
+
+Rejected: the fog's colour made bluer, since the fog stands under the horizon by a notch
+(14.2) and a colour of its own wanted a new sky; a density between the two, since 0.000007
+showed no edge.
+
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
 The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what
@@ -2457,8 +2476,10 @@ Rejected:
 
 The rest is not the table's, and is asked of the generator and the client:
 - relief on the faces, a foot of talus cones and a skyline of peaks;
-- a thinner fog for the valley: 0.000007 shows the bands and the snow at 2 km in a trial;
 - the far ring's normals from the full heights, and a bearing term for snow.
+
+The valley's fog is thinned to 0.000007 since the same day (14.9), which shows the bands
+and the snow at 2 km.
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
