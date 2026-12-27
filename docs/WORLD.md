@@ -3798,16 +3798,24 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   way into the church for the minds' navigation (and so for the bot) from outside; the tiles'
   flood finds no floor in the nave's west end, so from the Gateway the long way gives up at its
   2,000,000 nodes, though `land check`'s own flood reaches the altar. The switch-over needs it.
+  2026-12-27 (package K11): found and cured. The nave had its floor all along (a probe set 68
+  units over the floor finds no node, `nearest` looks 56 up or down); the fault was the
+  search's estimate (section 7, COMPANIONS.md 7). A newcomer bot placed on the Green with the
+  journey to the Warden behind it walks 1.66 km to the altar and binds there (the slot's stack,
+  `--journey`; its long way 1,431 nodes, 756,531 looked at).
 - **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
   newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
   `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever
   it sees (a sight above none: not a dummy, a person or a Sparring Master, who fight only who
-  strikes them) and beyond its camp's leash and 256 units of the camp's middle; a goal of the
+  strikes them) and beyond its camp's leash and 256 units of the camp's anchor (the director's:
+  the middle of its posts, or its boss's post; measured from the middle, which is the same for
+  every camp placed today: men alone, or the Captain alone); a goal of the
   camp's own name is its stage's and stands by it. The other half of E19, every goal, rest place
   and spawn reached on foot from the first spawns, is the places' check (234 of 234). On the
   first build (release, load about 8): 2 camps, 6 posts, 155 spawns and 20 goals clear, no road's
   ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
-  The Captain's post waits for his row, and with it his clearance.
+  The Captain's post waits for his row, and with it his clearance. 2026-12-27 (package K11):
+  with his row, 3 camps and 7 posts, every spawn, goal and road's ground clear of them.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

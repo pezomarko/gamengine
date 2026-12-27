@@ -2339,7 +2339,8 @@ pub fn sighted(content: &Path) -> Result<Vec<(String, f32, f32)>> {
 /// The valley's places held clear of its camps (study W6 7, E19; docs/WORLD.md 16): no spawn
 /// (a newcomer's, a rest place's, a door's) or goal within the sight of a post of a creature
 /// that comes for whoever it sees, or within its camp's leash and [`CAMP_CLEAR`] of the camp's
-/// middle; nor any ground of a road's kind (`roads`, the palette's indices). A camp is the posts
+/// anchor (where the director anchors the encounter: the middle of its posts, which for the one
+/// post of a boss alone, the Captain's, is his post); nor any ground of a road's kind (`roads`, the palette's indices). A camp is the posts
 /// of one encounter (its name to the first `#`); a goal of the camp's own name is its stage's
 /// and stands by it. (That every goal, rest place and spawn is reached on foot from the first
 /// spawns is the places' check, above.)
@@ -2375,6 +2376,9 @@ pub fn camps_clear(
     }
     let flat = |a: Vec3, b: Vec3| (a - b).truncate().length();
     // What of a camp a point is within: a post's sight, or the camp's leash and the margin.
+    // (A camp of a boss and men would be anchored at the boss by the director and is measured
+    // here from the middle: to cure when the first such camp is placed. Today's camps are men
+    // alone, or a boss alone.)
     let within = |c: &Camp, at: Vec3| -> Option<String> {
         let n = c.posts.len() as f32;
         let middle = c.posts.iter().map(|(o, _)| *o).sum::<Vec3>() / n;
@@ -2387,7 +2391,7 @@ pub fn camps_clear(
         let reach = c.leash + CAMP_CLEAR;
         (flat(middle, at) <= reach).then(|| {
             format!(
-                "{:.0} units from the camp's middle (its leash and {CAMP_CLEAR:.0}: {reach:.0})",
+                "{:.0} units from the camp's anchor (its leash and {CAMP_CLEAR:.0}: {reach:.0})",
                 flat(middle, at)
             )
         })
@@ -2458,7 +2462,8 @@ pub fn camps_clear(
     r.say(format!(
         "camps: {} camps ({posts} posts of creatures that come for whoever they see); {spawns} \
          spawns, {goals} goals and the roads round them ({road_points} points of a road's ground \
-         looked at) clear of each post's sight and each camp's leash and {CAMP_CLEAR:.0} units",
+         looked at) clear of each post's sight and each camp's leash and {CAMP_CLEAR:.0} units of \
+         its anchor",
         camps.len()
     ));
     for f in faults {
@@ -2537,7 +2542,7 @@ mod camp_tests {
         assert!(
             r.faults[0].contains("gm_spawn at 4400 4000") && r.faults[0].contains("from a post")
         );
-        assert!(r.faults[1].contains("gm_goal near") && r.faults[1].contains("camp's middle"));
+        assert!(r.faults[1].contains("gm_goal near") && r.faults[1].contains("camp's anchor"));
         assert!(r.lines[0].starts_with("camps: 1 camps (2 posts"));
     }
 }
