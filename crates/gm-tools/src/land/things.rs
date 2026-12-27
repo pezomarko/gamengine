@@ -600,9 +600,17 @@ impl Builder<'_> {
             let (lo, _) = self.surf.under(x, y, w, dep, yaw.to_radians());
             let foot = (lo / 4.0).floor() - 32.0;
             let lattice = Lattice::new([x * 32.0, y * 32.0], w * 32.0, dep * 32.0, yaw);
-            for p in parts {
-                self.row_houses(&rh, &lattice, n, *p, [w, dep], base + extra, foot)
-                    .with_context(|| format!("house {n}"))?;
+            for (part, p) in parts.iter().enumerate() {
+                self.row_houses(
+                    &rh,
+                    &lattice,
+                    (n, part as u64),
+                    *p,
+                    [w, dep],
+                    base + extra,
+                    foot,
+                )
+                .with_context(|| format!("house {n}"))?;
             }
         }
         Ok(())
@@ -616,7 +624,7 @@ impl Builder<'_> {
         &mut self,
         rh: &RowHouses,
         lattice: &Lattice,
-        house: u64,
+        (house, part): (u64, u64),
         p: [f64; 4],
         size_m: [f64; 2],
         storeys: f64,
@@ -640,7 +648,11 @@ impl Builder<'_> {
         let rise = (rh.rise_of_width * width_u).min(rh.rise_most_u).round();
         let ridge = if along { Ridge::Across } else { Ridge::Along };
         for k in 0..count {
-            let q = unit(rh.storey_seed + k as u64, house);
+            // One hash of the house, its part and the row house (review RV13 finding 5: with
+            // `seed + k` the roof's draw was the next row house's storeys', and house h's row
+            // k drew what house h ^ k's row 0 drew).
+            let key = super::surface::mix(house ^ super::surface::mix(part << 32 | k as u64));
+            let q = unit(rh.storey_seed, key);
             let st = (storeys
                 + if q < rh.fewer_under {
                     -1.0
@@ -662,7 +674,7 @@ impl Builder<'_> {
             });
             let eaves =
                 js_round(self.surf.quarters(mid[0] / 32.0, mid[1] / 32.0) / 4.0) + st * rh.storey_u;
-            let roof = &rh.roofs[((unit(rh.roof_seed + k as u64, house) * 3.0) as usize).min(2)];
+            let roof = &rh.roofs[((unit(rh.roof_seed, key) * 3.0) as usize).min(2)];
             let solid = lattice.part(a, b, foot, eaves, Some((rise, ridge)))?;
             self.put("house", solid, "bo_wall", roof)?;
         }
