@@ -1,0 +1,112 @@
+# Books, scrolls, letters, maps.
+[family]
+title = "Books and scrolls"
+kind = "scenery"
+beside = "crate"
+
+[[piece]]
+key = "book_red"
+height = 0.30
+pose = "standing upright, its front cover to the viewer"
+motif = "a thick closed old book: deep red leather cover with golden corners, a golden diamond in the middle, a golden clasp, cream page edges."
+grade = "holds"
+
+[[piece]]
+key = "book_blue"
+of = "book_red"
+change = "the cover deep blue with a silver star in the place of the diamond, corners and clasp silver"
+grade = "holds"
+
+[[piece]]
+key = "book_green"
+of = "book_red"
+change = "the cover forest green with a golden leaf in the place of the diamond"
+grade = "holds"
+
+[[piece]]
+key = "book_dark"
+back = "#1b1a1d"
+height = 0.32
+pose = "standing upright, its front cover to the viewer"
+motif = "a necromancer's thick spell book: black leather cover with a white skull with glowing green eyes in the middle, iron corners with spikes, two iron clasps."
+grade = "holds"
+
+[[piece]]
+key = "book_fire"
+back = "#3b241a"
+height = 0.32
+pose = "standing upright, its front cover to the viewer"
+motif = "a fire mage's thick spell book: charred dark brown cover with a glowing orange flame in the middle, copper corners, orange page edges."
+grade = "holds"
+
+[[piece]]
+key = "book_open"
+height = 0.12
+motif = "a big thick book lying open: cream pages with lines of brown writing and one simple red drawing, a brown leather cover, a red ribbon."
+grade = "holds"
+
+[[piece]]
+key = "book_stack"
+height = 0.36
+motif = "a stack of five thick old books lying on each other, turned a little: red, blue, green, brown and purple covers, cream page edges, a candle stub on top."
+grade = "weak"
+note = "its candle melted when it was cut to its size"
+
+[[piece]]
+key = "book_pile"
+height = 0.30
+motif = "a messy pile of six thick old books, some leaning, one open on top."
+grade = "weak"
+note = "the pages of the lower books run together"
+
+[[piece]]
+key = "scroll_rolled"
+height = 0.10
+motif = "one thick rolled parchment scroll tied with a red ribbon with a red wax seal, wooden knobs at both ends, lying on its side."
+grade = "holds"
+
+[[piece]]
+key = "scroll_open"
+height = 0.30
+pose = "standing upright, seen flat from the front"
+motif = "an unrolled parchment scroll with thick rolls at the top and the foot, brown writing and one big red seal, wooden knobs."
+grade = "holds"
+
+[[piece]]
+key = "scroll_magic"
+height = 0.10
+motif = "one thick rolled blue parchment scroll with golden knobs at both ends and a glowing golden star seal, lying on its side."
+grade = "holds"
+
+[[piece]]
+key = "scroll_pile"
+height = 0.25
+motif = "a pyramid of six thick rolled parchment scrolls lying on each other, ribbons of red, blue and green round them."
+grade = "weak"
+note = "the rolls run together"
+
+[[piece]]
+key = "map_table"
+height = 0.12
+motif = "a treasure map lying flat with curled edges: old brown parchment with green land, blue sea and a big red cross, a brass compass lying on it."
+grade = "weak"
+note = "it lies aslant and its sheet is torn"
+
+[[piece]]
+key = "letter_sealed"
+height = 0.10
+motif = "a thick folded cream letter with a big round red wax seal, a white feather quill lying across it."
+grade = "holds"
+
+[[piece]]
+key = "ink_quill"
+height = 0.28
+motif = "a round black glass ink bottle with a big white feather quill standing in it, a small splash of ink at its foot."
+grade = "holds"
+
+[[piece]]
+key = "tablet_stone"
+height = 0.40
+pose = "standing upright, seen from the front"
+motif = "a thick grey stone tablet with a rounded top, rows of simple carved runes glowing faintly blue, chipped corners."
+grade = "holds"
