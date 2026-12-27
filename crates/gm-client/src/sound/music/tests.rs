@@ -372,7 +372,27 @@ fn small_land() -> (Vec<gm_land::regions::Zone>, Vec<gm_bsp::Entity>) {
                 ("gm_danger", "danger-8 G2 D2 F2"),
             ],
         ),
-        zone("quarry_hills", 0, 4096, &[("gm_ambience", "wind")]),
+        zone("high_moor", 0, 4096, &[("gm_ambience", "wind")]),
+        zone(
+            "quarry_hills",
+            4096,
+            4096,
+            &[
+                ("gm_ambience", "wind"),
+                ("gm_music", "quarry"),
+                ("gm_danger", "danger-8 A2 E2 G2"),
+            ],
+        ),
+        zone(
+            "lake_country",
+            8192,
+            0,
+            &[
+                ("gm_ambience", "wind"),
+                ("gm_music", "lake"),
+                ("gm_danger", "danger-6 F2 C2 D2"),
+            ],
+        ),
     ];
     let places = gm_bsp::entity::parse_entities(
         r#"{ "classname" "gm_area" "key" "church" "origin" "1024 1024 128" "size" "512 256 256" "music" "holy" }
@@ -438,10 +458,10 @@ fn a_land_s_zone_names_its_music_as_a_map_does() {
         m.music.conductor.place,
         (Some(n("city")), Some(n("danger-8")))
     );
-    // Into the hills, which name no music: the City's stops and nothing begins.
+    // Onto the moor, which names no music: the City's stops and nothing begins.
     play(&mut m, &q, 8.0);
     let _ = heard(&mut m);
-    music.land_zone("quarry_hills", read("quarry_hills"));
+    music.land_zone("high_moor", read("high_moor"));
     play(&mut m, &q, 6.0);
     assert!(matches!(heard(&mut m)[..], [(_, Said::Stopped(s))] if s == n("city")));
     assert_eq!(m.music.conductor.place, (None, None));
@@ -454,10 +474,97 @@ fn a_land_s_zone_names_its_music_as_a_map_does() {
     music.quiet();
     q.send(Command::Quiet);
     music.zone("first", None);
-    music.land_zone("quarry_hills", read("quarry_hills"));
+    music.land_zone("high_moor", read("high_moor"));
     music.land_zone("monastery_valley", read("monastery_valley"));
     play(&mut m, &q, 0.5);
     assert!(matches!(heard(&mut m)[..], [(_, Said::Began(s))] if s == n("valley")));
+}
+
+/// MUSIC.md 17: the two lands between the valley and the City have their pieces. Each is a
+/// piece of the set with the round of its own metre (Quarry Hills in four, Lake Country in
+/// six); a walk from the valley through the hills into the City is three pieces, each five
+/// seconds after the one before stopped (7.6); and a fight by the lake brings the round in
+/// six in over its piece.
+#[test]
+fn the_two_lands_between_have_their_pieces() {
+    let set = set();
+    for (piece, round, notes) in [
+        ("quarry", "danger-8", [45, 40, 43]),
+        ("lake", "danger-6", [41, 36, 38]),
+    ] {
+        let s = &set.streams[usize::from(n(piece))];
+        assert_eq!(s.kind, StreamKind::Piece, "{piece}");
+        assert_eq!(s.danger, Some(notes), "{piece}");
+        assert_eq!(set.round_for(n(piece)), Some(n(round)), "{piece}");
+    }
+    let (zones, places) = small_land();
+    let read = |key: &'static str| {
+        let (zones, places) = (&zones, &places);
+        move || {
+            (
+                crate::land::zone_music(zones, key),
+                gm_bsp::music::holy_places_in(places),
+            )
+        }
+    };
+    let (mut music, mut m, q) = frame_side();
+    let heard = |m: &mut Mixer| -> Vec<(i64, Said)> {
+        std::iter::from_fn(|| m.music.conductor.log.take())
+            .filter(|(_, s)| !matches!(s, Said::Voice { .. }))
+            .collect()
+    };
+    let five = 5 * 22_050;
+    let stopped = |said: &[(i64, Said)], piece: &str| {
+        said.iter()
+            .find_map(|(at, s)| (*s == Said::Stopped(n(piece))).then_some(*at))
+            .unwrap_or_else(|| panic!("{piece} stops: {said:?}"))
+    };
+    music.zone("first", None);
+    music.land_zone("monastery_valley", read("monastery_valley"));
+    play(&mut m, &q, 8.0);
+    assert!(matches!(heard(&mut m)[..], [(_, Said::Began(s))] if s == n("valley")));
+    // Over the West Pass: the valley's stops, the hills' begins five seconds on.
+    music.land_zone("quarry_hills", read("quarry_hills"));
+    play(&mut m, &q, 8.0);
+    let said = heard(&mut m);
+    let at = stopped(&said, "valley");
+    assert!(
+        said.contains(&(at + five, Said::Began(n("quarry")))),
+        "{said:?}"
+    );
+    assert_eq!(
+        m.music.conductor.place,
+        (Some(n("quarry")), Some(n("danger-8")))
+    );
+    // Through the North Gate: the hills' stops, the City's begins five seconds on.
+    music.land_zone("city", read("city"));
+    play(&mut m, &q, 8.0);
+    let said = heard(&mut m);
+    let at = stopped(&said, "quarry");
+    assert!(
+        said.contains(&(at + five, Said::Began(n("city")))),
+        "{said:?}"
+    );
+    // Out of the East Gate to the lake, and a fight there: the round in six comes in.
+    music.land_zone("lake_country", read("lake_country"));
+    play(&mut m, &q, 8.0);
+    let said = heard(&mut m);
+    let at = stopped(&said, "city");
+    assert!(
+        said.contains(&(at + five, Said::Began(n("lake")))),
+        "{said:?}"
+    );
+    assert_eq!(
+        m.music.conductor.place,
+        (Some(n("lake")), Some(n("danger-6")))
+    );
+    music.frame(glam::Vec3::ZERO, true, true);
+    play(&mut m, &q, 3.0);
+    let said = heard(&mut m);
+    assert!(
+        said.iter().any(|(_, s)| *s == Said::RoundIn),
+        "the lake's round comes in: {said:?}"
+    );
 }
 
 /// MUSIC.md 8.2 and 10.4: engaged, the round comes in on the piece's first bar line at least

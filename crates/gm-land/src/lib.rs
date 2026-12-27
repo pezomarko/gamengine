@@ -33,4 +33,4 @@ pub use land::{LandDir, LandError, Manifest, Source};
 pub use piece::{Piece, PieceError};
 pub use solid::{Roof, Solid, SolidError};
 pub use tile::{Scale, Tile, TileError};
-pub use world::{GroundAt, LandWorld, Parts, WorldError};
+pub use world::{GroundAt, LandWorld, Parts, Prepared, WorldError};

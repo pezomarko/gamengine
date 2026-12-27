@@ -69,6 +69,7 @@ pub(crate) struct Online {
     /// Healings due this frame, waiting for the body's head in it: the body, the amount,
     /// and whether the own hand gave it (LOOK.md 13.8, 13.13).
     pub(super) heals: Vec<(u32, u16, bool)>,
+    pub(super) most_health: HashMap<u32, u16>,
     /// The hash of the map this connection plays on: the one loaded when it began, and
     /// from the zone's `Welcome` on the zone's (once that map is here).
     pub(super) map_hash: u64,
@@ -1070,6 +1071,7 @@ pub(super) fn online(
         deaths: 0,
         told: Default::default(),
         heals: Vec::new(),
+        most_health: HashMap::new(),
         map_hash,
         build_link: Default::default(),
         kit_note: None,
@@ -1343,7 +1345,6 @@ impl App {
         }
         if !self.in_zone() {
             // (Nobody of the zone before is kept to dissolve in the next.)
-            #[cfg(not(target_arch = "wasm32"))]
             self.view.edge.clear();
             return Some(self.here());
         }
@@ -1354,7 +1355,6 @@ impl App {
         self.face_as_placed();
         // The world about the body where the zone has placed it, before its ticks are
         // predicted (review RV5, finding 2: it was made in the draw's half, a tick late).
-        #[cfg(not(target_arch = "wasm32"))]
         if let (Some(land), Some(c)) = (
             &mut self.land,
             self.online.as_ref().and_then(|o| o.client.as_ref()),
@@ -1494,7 +1494,6 @@ impl App {
     /// so is the zone's map. Until then no frame is sent: the zone turns the body by the
     /// frames, and one sent early would lose the way it was placed (CLIENT.md 4.4).
     pub(super) fn in_zone(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
         if self.world.pending_land.is_some() {
             return false;
         }
@@ -2815,11 +2814,18 @@ impl App {
         if rpg && self.rpg.keeps_on {
             self.rpg.sides = rpg_sides_of(o);
         }
+        let alone = rpg && self.settings.keyboard_only && !self.pointer.fingers.seen;
+        self.rpg.only_keys(alone);
+        let faces = self.view.facings.get(&OWN);
+        let faces = faces.map_or(self.sim.yaw, Facing::yaw);
         let (homing, spare) = (self.settings.homing, self.settings.spare);
         // The action style's lock (MODES.md 16) names the bolt's target while the upgrade is
         // on: the zone leads the bolt at it, and it follows.
         let locked = self.view.lock.on.filter(|_| homing).unwrap_or(0);
         let o = self.online.as_mut()?;
+        if alone {
+            self.rpg.own_side = own_side_of(o);
+        }
         // The homing upgrade's switch (MODES.md 17), said when it is not what the zone heard.
         if o.homing_said != homing {
             o.homing_said = homing;
@@ -2891,6 +2897,8 @@ impl App {
                 let hands = crate::rpg::Hands {
                     axes: self.input.axes(),
                     guard: self.input.holds(Style::Rpg, keys::Action::Guard),
+                    camera: self.sim.yaw,
+                    faces,
                 };
                 self.rpg.frame(
                     world,
@@ -2903,6 +2911,8 @@ impl App {
                     o.rate.hz(),
                 )
             });
+            let (yaw, pitch) = rpg_frame.and_then(|f| f.look).unwrap_or((yaw, pitch));
+            self.view.aim = (yaw, pitch);
             word = word.or(rpg_frame.and_then(|f| f.word));
             visits = visits.or(rpg_frame.and_then(|f| f.visits));
             let input = if scripted {
@@ -3086,6 +3096,7 @@ impl App {
             Word::NoMana(_, true) => w(W::SaidFightNoManaText).to_string(),
             Word::NoStamina(act, false) => of(W::SaidCastNoStaminaText, act),
             Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
+            Word::NobodyHurt => w(W::SaidCastNobodyHurtText).to_string(),
         };
         log::info!("order: {word:?}");
         self.toast_here("order", Tone::Bad, said);
@@ -3127,11 +3138,7 @@ impl App {
             if !input.take(Style::Rpg, action) {
                 continue;
             }
-            if rpg.target.is_some() {
-                rpg.ask(act);
-            } else {
-                rpg.wait_for_click(act);
-            }
+            rpg.key(act);
         }
     }
 
@@ -3478,7 +3485,6 @@ impl App {
     /// Every other entity at the interpolation time: the bodies with their looks and
     /// their names over them, the bolts and the areas as effects.
     fn others_in_sight(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
-        #[cfg(not(target_arch = "wasm32"))]
         let first = self.scene.bodies.len();
         for e in seen.others.iter().copied() {
             match e.kind {
@@ -3487,7 +3493,6 @@ impl App {
                 EntityKind::Area => self.other_area(e),
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
         self.edge_of_the_rule(frame_dt, seen, first);
     }
 
@@ -3496,7 +3501,6 @@ impl App {
     /// and is no more is drawn on for a quarter of a second, going on its last way and
     /// dissolving out (`land::Edge`). On a map nothing of this is done: what is in sight
     /// there is the map's rooms'.
-    #[cfg(not(target_arch = "wasm32"))]
     fn edge_of_the_rule(&mut self, frame_dt: f32, seen: &Seen, first: usize) {
         let Some(a) = self.active.as_mut() else {
             return;
@@ -4481,7 +4485,8 @@ impl App {
             return camera;
         };
         let build = &c.sheet.build;
-        let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, self.sim.yaw);
+        let ahead = self.rpg.turned(c.mover.eye()).unwrap_or(self.sim.yaw);
+        let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, ahead);
         // Locked on (MODES.md 16), a Classic body looks at whom the view is held on, and
         // goes round it sideways as the action style's does.
         let free = free && !self.view.lock.holds;

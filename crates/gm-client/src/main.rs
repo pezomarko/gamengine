@@ -30,7 +30,6 @@ mod hub;
 mod hud;
 mod journey_map;
 mod keys;
-#[cfg(not(target_arch = "wasm32"))]
 mod land;
 mod marks;
 mod menu;
@@ -67,20 +66,16 @@ pub type Error = Box<dyn std::error::Error>;
 pub struct Options {
     pub map: PathBuf,
     /// `--land DIR` (WORLD.md 8): offline, a land's directory in place of a map.
-    #[cfg(not(target_arch = "wasm32"))]
     pub land: Option<PathBuf>,
     /// `--land-far UNITS` and `--land-cell PIXELS`: how far the land is drawn and how many
     /// pixels a cell of its ground covers before a coarser step is taken, in place of the
     /// adapter's own: what each costs is measured by difference.
-    #[cfg(not(target_arch = "wasm32"))]
     pub land_far: Option<f32>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub land_cell: Option<f32>,
     /// `--land-trees MODEL,CROWN[,HEIGHTS]`: how far from the eye a tree is drawn as its
     /// model and how far as its crown, units, and how many of its own heights the model
     /// is drawn to at the most (without it: any), in place of the adapter's own
     /// (WORLD.md 8).
-    #[cfg(not(target_arch = "wasm32"))]
     pub land_trees: Option<[f32; 3]>,
     /// `--walk FILE`: headless on a land, the body walks the places the file names one
     /// after the other at a run, a frame a sixtieth of a second, and the run says its
@@ -117,7 +112,6 @@ pub struct Options {
     /// `--lands-dir DIR`: where the lands' directories live, each under its name, for a
     /// zone that runs on one (WORLD.md 8): a land is found there as a map is found in
     /// `maps_dir`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub lands_dir: PathBuf,
     pub bench_frames: Option<u32>,
     pub vsync: bool,
@@ -130,6 +124,9 @@ pub struct Options {
     /// `--no-scenery`: the map's props are not drawn (LOOK.md 16): what they cost is
     /// measured by difference.
     pub no_scenery: bool,
+    /// A page's `route=X,Y X,Y ...` (offline): the body runs to each place in turn, as
+    /// `--walk` does headless (WORLD.md 8, "The land in a browser": what a walk fetches).
+    pub route: Vec<[f32; 2]>,
     /// `--grown-cover`: on land the client grows the ground cover round the eye
     /// (CONTENT.md 17) whatever the content's switch says, and the land's own instances
     /// of those models are not drawn.
@@ -271,13 +268,9 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             map: PathBuf::from("assets/maps/built/test_room.bsp"),
-            #[cfg(not(target_arch = "wasm32"))]
             land: None,
-            #[cfg(not(target_arch = "wasm32"))]
             land_far: None,
-            #[cfg(not(target_arch = "wasm32"))]
             land_cell: None,
-            #[cfg(not(target_arch = "wasm32"))]
             land_trees: None,
             #[cfg(not(target_arch = "wasm32"))]
             walk: None,
@@ -298,7 +291,6 @@ impl Default for Options {
             character: String::new(),
             zone: String::new(),
             maps_dir: PathBuf::from("assets/maps/built"),
-            #[cfg(not(target_arch = "wasm32"))]
             lands_dir: PathBuf::from("target/land"),
             bench_frames: None,
             vsync: true,
@@ -307,6 +299,7 @@ impl Default for Options {
             headless: false,
             software: false,
             no_scenery: false,
+            route: Vec::new(),
             grown_cover: false,
             texture_format: Default::default(),
             width: 1280,

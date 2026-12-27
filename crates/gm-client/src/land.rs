@@ -33,19 +33,33 @@
 //!   (WORLD.md 2.5).
 
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
 use glam::{DMat4, DVec3, DVec4, Mat4, Vec3};
 use gm_bsp::{Bsp, Entity};
+#[cfg(not(target_arch = "wasm32"))]
+use gm_land::LandDir;
 use gm_land::file::{Look, TileData};
 use gm_land::regions::{distance, inside};
-use gm_land::{LandDir, LandWorld, Solid, Tile};
+use gm_land::{LandWorld, Solid, Tile};
+
+/// Where a land's files come from: its directory natively, the page's origin in a browser
+/// (`fetch::Files`); the stream asks either the same things.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type Files = LandDir;
+#[cfg(target_arch = "wasm32")]
+pub(crate) type Files = fetch::Files;
 
 use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
 use crate::world::WorldMesh;
 
 pub mod cover;
+#[cfg(target_arch = "wasm32")]
+pub mod fetch;
+#[cfg(target_arch = "wasm32")]
+mod models;
 pub mod stream;
 mod trees;
 mod water;
@@ -587,6 +601,13 @@ fn shown_runs(
     runs
 }
 
+/// Where the trees' models are read from: the pack's scenery directory natively, its
+/// address on the page's origin in a browser (fetched behind the frames).
+#[cfg(not(target_arch = "wasm32"))]
+type Pack = std::path::PathBuf;
+#[cfg(target_arch = "wasm32")]
+type Pack = String;
+
 /// One tile's meshes, before they are on the GPU.
 pub struct TileMesh {
     at: [i32; 2],
@@ -630,7 +651,7 @@ pub struct Mesh {
     /// scenery they are read from (none: no tree is drawn), and the bands' ends where
     /// they are not the adapter's own (`--land-trees`).
     models: Vec<String>,
-    pack: Option<std::path::PathBuf>,
+    pack: Option<Pack>,
     bands: Option<trees::Bands>,
     /// What the land wears (CONTENT.md 16).
     wears: wear::Wears,
@@ -675,6 +696,24 @@ pub struct Land {
     palette: Vec<String>,
     /// The ground cover it grows round the eye, where it grows any (CONTENT.md 17).
     pub cover: Option<cover::Cover>,
+    /// In a browser: the pieces asked for, whether one is on its way, and those that came
+    /// and the renderer has not taken yet (WORLD.md 8, "The land in a browser").
+    #[cfg(target_arch = "wasm32")]
+    coming: Coming,
+}
+
+/// A piece that came, by its name, or why it did not.
+#[cfg(target_arch = "wasm32")]
+type PieceCame = (String, Result<gm_land::Piece, String>);
+
+/// A browser's pieces on their way (`Land::tend`).
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct Coming {
+    asked: std::collections::HashSet<String>,
+    flying: bool,
+    inbox: std::rc::Rc<std::cell::RefCell<Vec<PieceCame>>>,
+    came: Vec<gm_land::Piece>,
 }
 
 impl Land {
@@ -695,7 +734,8 @@ impl Land {
         far: f32,
     ) -> Result<Land, Error> {
         let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
-        Land::read(land, dir, start, (detail, far))
+        let pieces = pieces_of(&land, dir)?;
+        Land::read(land, &name_of(dir), start, (detail, far), pieces)
     }
 
     /// The world a body walks on made about `body` now where it does not hold the tiles
@@ -712,6 +752,8 @@ impl Land {
     /// frame's tiles) takes in or lets go is done here, and the world a body walks on is
     /// made again about the body when it has moved far enough in it.
     pub fn tend(&mut self, shown: &mut impl stream::Shown, body: Vec3, dt: f32) {
+        #[cfg(target_arch = "wasm32")]
+        self.pieces_about(body);
         if let Some(world) = self.stream.tend(shown, body, dt) {
             self.world = world;
         }
@@ -721,6 +763,51 @@ impl Land {
         }
     }
 
+    /// In a browser the pieces not held come one at a time, the nearest first, behind the
+    /// first frame: one that has come is held by the world from its next making and drawn
+    /// (`take_pieces`); until then its ground is open where it stands (WORLD.md 8, "The
+    /// land in a browser").
+    #[cfg(target_arch = "wasm32")]
+    fn pieces_about(&mut self, body: Vec3) {
+        let came: Vec<_> = self.coming.inbox.borrow_mut().drain(..).collect();
+        for (name, got) in came {
+            self.coming.flying = false;
+            match got {
+                Ok(piece) => {
+                    self.stream.piece_came(piece.clone());
+                    self.coming.came.push(piece);
+                }
+                Err(e) => log::warn!("the land's piece {name}: {e}; its ground stays open"),
+            }
+        }
+        if self.coming.flying {
+            return;
+        }
+        let making = self.stream.making_shared();
+        let next = making
+            .land
+            .manifest
+            .pieces
+            .iter()
+            .filter(|p| !self.coming.asked.contains(&p.name))
+            .min_by(|a, b| piece_gap(a, body).total_cmp(&piece_gap(b, body)))
+            .map(|p| p.name.clone());
+        let Some(name) = next else { return };
+        self.coming.asked.insert(name.clone());
+        self.coming.flying = true;
+        let inbox = self.coming.inbox.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let got = making.land.piece(&name).await;
+            inbox.borrow_mut().push((name, got));
+        });
+    }
+
+    /// The pieces that came since the renderer last asked (in a browser).
+    #[cfg(target_arch = "wasm32")]
+    pub fn take_pieces(&mut self) -> Vec<gm_land::Piece> {
+        std::mem::take(&mut self.coming.came)
+    }
+
     /// The land of `land` (the directory `dir`, its manifest read) about where the body
     /// starts (WORLD.md 8, the land held by the eye): the tiles whose squares come within
     /// `far` units of it read and meshed before the first frame, at every step within
@@ -728,45 +815,22 @@ impl Land {
     /// of the tiles about it (`stream::Reach::collider`); the rest comes and goes as the
     /// eye moves (`Land::tend`).
     fn read(
-        land: LandDir,
-        dir: &Path,
+        land: Files,
+        name: &str,
         start: Option<[f32; 4]>,
         (fine, far): (f32, f32),
+        pieces: Vec<gm_land::Piece>,
     ) -> Result<Land, Error> {
-        if land.manifest.side / land.manifest.spacing.max(1) > MAX_CELLS {
-            return Err(format!(
-                "--land {}: a tile of {} cells a side cannot be drawn ({MAX_CELLS} at most).",
-                dir.display(),
-                land.manifest.side / land.manifest.spacing.max(1)
-            )
-            .into());
-        }
+        let first = Land::first(&land.manifest, name, start, (fine, far))?;
         let places = land
             .manifest
             .entities()
-            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
-        let from = match start {
-            Some([x, y, ..]) => [x, y],
-            None => gm_bsp::player_start_in(&places).map_or([0.0; 2], |(at, _)| [at.x, at.y]),
-        };
-        let reach = stream::Reach::of(fine as f64, far as f64, land.manifest.side as f64);
-        let body = Vec3::new(from[0], from[1], 0.0);
-        let wanted = reach.wanted(&land.manifest, body, body);
-        if wanted.is_empty() {
-            return Err(format!(
-                "--land {}: no tile of the land lies within {far} units of the start {from:?}",
-                dir.display()
-            )
-            .into());
-        }
-        let pieces = land
-            .manifest
-            .pieces
-            .iter()
-            .map(|p| land.piece(&p.name))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
-        let mut making = Making::of(land, dir, pieces, places.clone());
+            .map_err(|e| format!("--land {name}: {e}"))?;
+        let reach = first.reach;
+        let (body, wanted) = (first.body, first.wanted);
+        #[cfg(target_arch = "wasm32")]
+        let held_pieces = pieces.iter().map(|p| p.name.clone()).collect();
+        let mut making = Making::of(land, name, pieces, places.clone());
         // The tiles' pictures go to the GPU once (`Drawn::new`); meshing needs none.
         let layers = std::mem::take(&mut making.wears.layers);
         let hash = making.land.hash;
@@ -774,11 +838,11 @@ impl Land {
         let mut stream = stream::Stream::new(making, reach);
         let world = stream
             .collider_about(body)
-            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+            .map_err(|e| format!("--land {name}: {e}"))?;
         let world_ms = stream.took.world_ms;
         let tiles = stream
             .mesh_now(&wanted)
-            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+            .map_err(|e| format!("--land {name}: {e}"))?;
         let making = stream.making();
         let mut mesh = Mesh {
             side: making.land.manifest.side,
@@ -815,8 +879,7 @@ impl Land {
             vertex_bytes: mesh.vertex_bytes(),
         };
         log::info!(
-            "land {}: {} of {} tiles within {far} units of the start are held ({} at every step), the world a body walks on {} about it; {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
-            dir.display(),
+            "land {name}: {} of {} tiles within {far} units of the start are held ({} at every step), the world a body walks on {} about it; {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
             opened.tiles,
             opened.tiles_of_land,
             mesh.tiles.iter().filter(|t| !t.coarse).count(),
@@ -841,12 +904,62 @@ impl Land {
             stream,
             palette,
             cover: None,
+            #[cfg(target_arch = "wasm32")]
+            coming: Coming {
+                asked: held_pieces,
+                ..Coming::default()
+            },
+        })
+    }
+
+    /// Where the body starts on a land and what its first frame holds: the tiles whose
+    /// squares come within `far` units of the start, at every step within `fine` units and
+    /// at their coarsest alone past it. A browser's first frame waits for the tiles held at
+    /// every step alone; the rest come in behind it, the nearest first (WORLD.md 8, "The
+    /// land in a browser").
+    fn first(
+        manifest: &gm_land::land::Manifest,
+        name: &str,
+        start: Option<[f32; 4]>,
+        (fine, far): (f32, f32),
+    ) -> Result<First, Error> {
+        if manifest.side / manifest.spacing.max(1) > MAX_CELLS {
+            return Err(format!(
+                "--land {name}: a tile of {} cells a side cannot be drawn ({MAX_CELLS} at most).",
+                manifest.side / manifest.spacing.max(1)
+            )
+            .into());
+        }
+        let places = manifest
+            .entities()
+            .map_err(|e| format!("--land {name}: {e}"))?;
+        let from = match start {
+            Some([x, y, ..]) => [x, y],
+            None => gm_bsp::player_start_in(&places).map_or([0.0; 2], |(at, _)| [at.x, at.y]),
+        };
+        let reach = stream::Reach::of(fine as f64, far as f64, manifest.side as f64);
+        let body = Vec3::new(from[0], from[1], 0.0);
+        let mut wanted = reach.wanted(manifest, body, body);
+        if wanted.is_empty() {
+            return Err(format!(
+                "--land {name}: no tile of the land lies within {far} units of the start {from:?}"
+            )
+            .into());
+        }
+        if cfg!(target_arch = "wasm32") {
+            wanted.retain(|&(_, level)| level == stream::Level::Fine);
+        }
+        Ok(First {
+            reach,
+            body,
+            wanted,
         })
     }
 
     /// The land `--land DIR` names, as far as the adapter draws it, a CPU less far
     /// (`--land-far` in its place): the world's depth is land's from here on, so this
     /// comes before the renderer.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn open_for(dir: &Path, opts: &crate::Options, cpu: bool) -> Result<Land, Error> {
         let detail = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
         Depth::land(detail * RING);
@@ -854,9 +967,99 @@ impl Land {
         // a map's tiles.
         crate::art::set_root(&crate::install_root().join(&opts.assets));
         let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
-        let (fine, held) = Land::reach_of(&land, detail, cpu);
-        let mut land = Land::read(land, dir, opts.start, (fine, held))?;
+        let (fine, held) = Land::reach_of(&land.manifest, detail, cpu);
+        let pieces = pieces_of(&land, dir)?;
+        let mut land = Land::read(land, &name_of(dir), opts.start, (fine, held), pieces)?;
         land.far = Depth::of_world().far();
+        land.dress(opts);
+        Ok(land)
+    }
+
+    /// The land a page names (`land=NAME`, WORLD.md 8, "The land in a browser"), fetched
+    /// from the page's origin: its manifest; the pieces that stand within the world's reach
+    /// of the start and the tiles its first frame holds, six at a time; then read and
+    /// meshed as a native client does. `hash` is a zone's (`Welcome`), none offline. With
+    /// `depth`, the world's depth is land's from here on (before the renderer is made).
+    #[cfg(target_arch = "wasm32")]
+    pub async fn open_fetched(
+        name: &str,
+        hash: Option<u64>,
+        opts: &crate::Options,
+        cpu: bool,
+        depth: bool,
+    ) -> Result<Land, Error> {
+        let detail = opts
+            .land_far
+            .unwrap_or(if cpu { FAR_CPU } else { FAR })
+            .max(crate::render::NEAR * 2.0);
+        if depth {
+            Depth::land(detail * RING);
+        }
+        crate::web::keep_resource_timings();
+        crate::art::fetch_index(&opts.assets).await;
+        let files = fetch::Files::open(&opts.assets, name, hash).await?;
+        let (fine, held) = Land::reach_of(&files.manifest, detail, cpu);
+        let start = if hash.is_some() { None } else { opts.start };
+        let first = Land::first(&files.manifest, name, start, (fine, held))?;
+        // What the first frame and the world about the body read: the first frame's tiles
+        // with their neighbours, and the world's window.
+        let side = files.manifest.side as f64;
+        let mut ask: Vec<[i32; 2]> = Vec::new();
+        for &(at, _) in &first.wanted {
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    ask.push([at[0] + dx, at[1] + dy]);
+                }
+            }
+        }
+        let window = first.reach.collider + first.reach.margin;
+        ask.extend(
+            files
+                .manifest
+                .tiles
+                .iter()
+                .map(|t| t.at)
+                .filter(|&at| stream::gap(at, side, first.body) <= window),
+        );
+        let listed = |at: &[i32; 2]| files.manifest.tiles.iter().any(|t| t.at == *at);
+        ask.retain(listed);
+        ask.sort_by(|a, b| {
+            stream::gap(*a, side, first.body).total_cmp(&stream::gap(*b, side, first.body))
+        });
+        ask.dedup();
+        let began = web_time::Instant::now();
+        // The pieces within the world's reach come with the first frame; the others behind
+        // it (`Land::tend`), as the tiles do.
+        let near: Vec<String> = files
+            .manifest
+            .pieces
+            .iter()
+            .filter(|p| piece_gap(p, first.body) <= window)
+            .map(|p| p.name.clone())
+            .collect();
+        let mut pieces = Vec::new();
+        let (tiles, got) = futures_join(fetch::all(&files, &ask), async {
+            let mut got = Vec::new();
+            for name in &near {
+                got.push(files.piece(name).await);
+            }
+            got
+        })
+        .await;
+        let () = tiles;
+        for p in got {
+            pieces.push(p.map_err(|e| format!("--land {name}: {e}"))?);
+        }
+        log::info!(
+            "land {name}: {} tiles and {} pieces fetched for the first frame in {:.0} ms ({} bytes, {} over the network)",
+            ask.len(),
+            pieces.len(),
+            began.elapsed().as_secs_f32() * 1000.0,
+            fetch::fetched().bytes,
+            fetch::fetched().net_bytes
+        );
+        let mut land = Land::read(files, name, start, (fine, held), pieces)?;
+        land.far = detail * RING;
         land.dress(opts);
         Ok(land)
     }
@@ -866,20 +1069,17 @@ impl Land {
     /// coarsest (`Drawn::fine_to` follows the frame from its first on); at all on a GPU to
     /// the far plane, the last ring, and on an adapter that is a CPU to `detail`, which
     /// draws no ring (WORLD.md 8).
-    fn reach_of(land: &LandDir, detail: f32, cpu: bool) -> (f32, f32) {
+    fn reach_of(manifest: &gm_land::land::Manifest, detail: f32, cpu: bool) -> (f32, f32) {
         let plane = detail * RING;
         let held = if cpu { detail } else { plane };
-        let fine = fine_to(
-            land.manifest.spacing as f64,
-            pixels_at(1080),
-            CELL_PIXELS as f64,
-        );
+        let fine = fine_to(manifest.spacing as f64, pixels_at(1080), CELL_PIXELS as f64);
         ((fine as f32).min(detail), held)
     }
 
     /// Where the land a zone names is, if this machine has one of that name: the
     /// directory `<lands>/<name>`, found as a map's file is found under the maps'
     /// directory (WORLD.md 8).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn named(lands: &Path, name: &str) -> Option<std::path::PathBuf> {
         let dir = lands.join(name);
         dir.join(gm_land::land::MANIFEST).is_file().then_some(dir)
@@ -891,6 +1091,7 @@ impl Land {
     /// `hash` is the zone's, from its `Welcome`: a directory whose land is another is
     /// refused, with a sentence that names both, before a tile is read. The world's depth
     /// is not touched here: the frame that takes the land says it (`App::switch_land`).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn open_zone(
         dir: &Path,
         hash: u64,
@@ -912,8 +1113,9 @@ impl Land {
             .land_far
             .unwrap_or(if cpu { FAR_CPU } else { FAR })
             .max(crate::render::NEAR * 2.0);
-        let (fine, held) = Land::reach_of(&found, detail, cpu);
-        let mut land = Land::read(found, dir, None, (fine, held))?;
+        let (fine, held) = Land::reach_of(&found.manifest, detail, cpu);
+        let pieces = pieces_of(&found, dir)?;
+        let mut land = Land::read(found, &name_of(dir), None, (fine, held), pieces)?;
         land.far = detail * RING;
         land.dress(opts);
         Ok(land)
@@ -926,12 +1128,26 @@ impl Land {
         if let Some(mesh) = &mut land.mesh {
             // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
             // draws none of them, as it draws no prop.
-            mesh.pack = (!opts.no_scenery).then(|| {
-                crate::install_root()
-                    .join(&opts.assets)
-                    .join(crate::content::DIR)
-                    .join(crate::scenery::DIR)
-            });
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                mesh.pack = (!opts.no_scenery).then(|| {
+                    crate::install_root()
+                        .join(&opts.assets)
+                        .join(crate::content::DIR)
+                        .join(crate::scenery::DIR)
+                });
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                mesh.pack = (!opts.no_scenery).then(|| {
+                    format!(
+                        "{}/{}/{}",
+                        opts.assets,
+                        crate::content::DIR,
+                        crate::scenery::DIR
+                    )
+                });
+            }
             mesh.bands = opts.land_trees.map(|[model, crown, heights]| trees::Bands {
                 model,
                 crown,
@@ -1027,39 +1243,7 @@ impl Land {
         self.world
             .pieces()
             .iter()
-            .map(|piece| {
-                let place = PiecePlace {
-                    offset: piece.offset,
-                    low: piece.mins.map(|v| v as f32),
-                    high: piece.maxs.map(|v| v as f32),
-                };
-                let mut mesh = crate::world::build(&piece.bsp, palette);
-                let kept: Vec<u32> = mesh
-                    .indices
-                    .chunks_exact(3)
-                    .filter(|tri| {
-                        let corner = |k: usize| &mesh.vertices[tri[k] as usize];
-                        let sky = corner(0).layer & crate::world::SKY_FLAG != 0;
-                        let outside = (0..3).any(|a| {
-                            (0..3).all(|k| corner(k).pos[a] <= place.low[a])
-                                || (0..3).all(|k| corner(k).pos[a] >= place.high[a])
-                        });
-                        !sky && !outside
-                    })
-                    .flatten()
-                    .copied()
-                    .collect();
-                log::info!(
-                    "piece {}: {} of {} triangles drawn at {:?}",
-                    piece.name,
-                    kept.len() / 3,
-                    mesh.indices.len() / 3,
-                    piece.offset
-                );
-                mesh.indices = kept;
-                mesh.face_ranges.clear();
-                (place, mesh)
-            })
+            .map(|piece| piece_mesh(piece, palette))
             .collect()
     }
 
@@ -1107,6 +1291,111 @@ impl Land {
     pub fn body_light(&self) -> [f32; 3] {
         self.airs.light.on(Vec3::Z).map(|c| c.clamp(0.35, 1.6))
     }
+}
+
+/// A piece as it is drawn (WORLD.md 8): where it stands, and its map's own mesh with its
+/// lightmap, as a map's is built, less its sky (the land's sky is behind it) and what lies
+/// outside its inner bounds (where the piece is not).
+pub fn piece_mesh(
+    piece: &gm_land::Piece,
+    palette: &crate::world::Palette,
+) -> (PiecePlace, WorldMesh) {
+    let place = PiecePlace {
+        offset: piece.offset,
+        low: piece.mins.map(|v| v as f32),
+        high: piece.maxs.map(|v| v as f32),
+    };
+    let mut mesh = crate::world::build(&piece.bsp, palette);
+    let kept: Vec<u32> = mesh
+        .indices
+        .chunks_exact(3)
+        .filter(|tri| {
+            let corner = |k: usize| &mesh.vertices[tri[k] as usize];
+            let sky = corner(0).layer & crate::world::SKY_FLAG != 0;
+            let outside = (0..3).any(|a| {
+                (0..3).all(|k| corner(k).pos[a] <= place.low[a])
+                    || (0..3).all(|k| corner(k).pos[a] >= place.high[a])
+            });
+            !sky && !outside
+        })
+        .flatten()
+        .copied()
+        .collect();
+    log::info!(
+        "piece {}: {} of {} triangles drawn at {:?}",
+        piece.name,
+        kept.len() / 3,
+        mesh.indices.len() / 3,
+        piece.offset
+    );
+    mesh.indices = kept;
+    mesh.face_ranges.clear();
+    (place, mesh)
+}
+
+/// What a land's first frame holds (`Land::first`).
+struct First {
+    reach: stream::Reach,
+    body: Vec3,
+    wanted: Vec<([i32; 2], stream::Level)>,
+}
+
+/// A land's name: its directory's (what a zone says, and what the land wears by).
+#[cfg(not(target_arch = "wasm32"))]
+fn name_of(dir: &Path) -> String {
+    dir.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Every piece of the land in `dir`, read.
+#[cfg(not(target_arch = "wasm32"))]
+fn pieces_of(land: &LandDir, dir: &Path) -> Result<Vec<gm_land::Piece>, Error> {
+    land.manifest
+        .pieces
+        .iter()
+        .map(|p| land.piece(&p.name))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("--land {}: {e}", dir.display()).into())
+}
+
+/// How far the square under a piece's inner bounds is from `p`, level, units.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn piece_gap(piece: &gm_land::land::PieceEntry, p: Vec3) -> f64 {
+    let along = |a: usize, v: f32| {
+        let low = (piece.offset[a] + piece.mins[a]) as f64;
+        let high = (piece.offset[a] + piece.maxs[a]) as f64;
+        (low - v as f64).max(v as f64 - high).max(0.0)
+    };
+    along(0, p.x).hypot(along(1, p.y))
+}
+
+/// Two futures run together; both outputs.
+#[cfg(target_arch = "wasm32")]
+async fn futures_join<A, B>(
+    a: impl std::future::Future<Output = A>,
+    b: impl std::future::Future<Output = B>,
+) -> (A, B) {
+    let (mut a, mut b) = (std::pin::pin!(a), std::pin::pin!(b));
+    let (mut ra, mut rb) = (None, None);
+    std::future::poll_fn(move |cx| {
+        if ra.is_none()
+            && let std::task::Poll::Ready(v) = a.as_mut().poll(cx)
+        {
+            ra = Some(v);
+        }
+        if rb.is_none()
+            && let std::task::Poll::Ready(v) = b.as_mut().poll(cx)
+        {
+            rb = Some(v);
+        }
+        if ra.is_some() && rb.is_some() {
+            std::task::Poll::Ready((ra.take().expect("a"), rb.take().expect("b")))
+        } else {
+            std::task::Poll::Pending
+        }
+    })
+    .await
 }
 
 /// Where a piece stands and what of it is there (WORLD.md 2.2): its origin on the land in
@@ -1349,7 +1638,7 @@ fn to_byte(l: f32) -> u8 {
 /// What meshing a tile and making the world ask of a land, made once when it is opened
 /// and shared with the threads that read and mesh its tiles (`stream`).
 struct Making {
-    land: LandDir,
+    land: Files,
     /// The land's name (its directory's), for what a sentence says.
     name: String,
     wears: wear::Wears,
@@ -1359,17 +1648,16 @@ struct Making {
     /// The tiles the land lists, by row, then column: the first of them that carries a
     /// solid draws it, whichever are held (the same tile whatever the eye has loaded).
     listed: Vec<[i32; 2]>,
-    pieces: Vec<gm_land::Piece>,
+    /// The land's pieces held: natively every one, in a browser those that have come
+    /// (`Land::tend` asks for the rest).
+    pieces: std::sync::Mutex<Vec<gm_land::Piece>>,
     places: Vec<Entity>,
 }
 
 impl Making {
-    fn of(land: LandDir, dir: &Path, pieces: Vec<gm_land::Piece>, places: Vec<Entity>) -> Making {
+    fn of(land: Files, name: &str, pieces: Vec<gm_land::Piece>, places: Vec<Entity>) -> Making {
         // What the land wears (CONTENT.md 16), by its name: its directory's.
-        let name = dir
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let name = name.to_string();
         let wears =
             wear::Wears::of_land(&name, &land.manifest.palette, crate::art::pack().as_deref());
         let unseen = land.manifest.palette.iter().position(|p| p.key == "unseen");
@@ -1389,7 +1677,7 @@ impl Making {
             unseen,
             wet,
             listed,
-            pieces,
+            pieces: std::sync::Mutex::new(pieces),
             places,
         }
     }
@@ -2061,7 +2349,18 @@ pub struct Drawn {
     copies: Option<wgpu::CommandEncoder>,
     grown: Vec<cover::Grown>,
     pub seen: Seen,
+    /// In a browser: the tiles' texture array, its plan and its layers by tile, for the
+    /// files that come behind the frames (`Renderer::pump_art`).
+    #[cfg(target_arch = "wasm32")]
+    art: Option<LandArt>,
+    /// In a browser: the trees' models fetched behind the frames.
+    #[cfg(target_arch = "wasm32")]
+    models: models::Models,
 }
+
+/// The land's tiles' texture array in a browser, its plan, and its layers by tile name.
+#[cfg(target_arch = "wasm32")]
+type LandArt = (wgpu::Texture, crate::render::ArrayPlan, Vec<(String, u32)>);
 
 /// The land on the GPU as the stream sees it (`stream::Shown`): `Drawn` and the GPU it
 /// draws with.
@@ -2093,6 +2392,24 @@ impl stream::Shown for OnGpu<'_> {
 }
 
 /// Whether a box reaches into a view's six planes (each `a x + b y + c z + d >= 0` inside).
+/// The land's shader for a backend: on GL (WebGL2, whose shading language has no gather)
+/// the four cells about a pixel are read with four loads in place of one gather, the same
+/// four integers in the same order (WORLD.md 8, "The land in a browser").
+fn land_wgsl(gl: bool) -> std::borrow::Cow<'static, str> {
+    const SOURCE: &str = include_str!("land.wgsl");
+    const GATHER: &str = "let g = textureGather(0, kinds, kind_sampler, (vec2<f32>(b) + 1.0) / vec2<f32>(textureDimensions(kinds)));";
+    const LOADS: &str = "let g = vec4<u32>(textureLoad(kinds, b + vec2<i32>(0, 1), 0).x, textureLoad(kinds, b + vec2<i32>(1, 1), 0).x, textureLoad(kinds, b + vec2<i32>(1, 0), 0).x, textureLoad(kinds, b, 0).x);";
+    if gl {
+        debug_assert!(
+            SOURCE.contains(GATHER),
+            "land.wgsl gathers the kinds as land_wgsl says"
+        );
+        SOURCE.replace(GATHER, LOADS).into()
+    } else {
+        SOURCE.into()
+    }
+}
+
 fn in_view(planes: &[DVec4; 6], low: DVec3, high: DVec3) -> bool {
     planes.iter().all(|p| {
         let far = DVec3::new(
@@ -2414,7 +2731,7 @@ impl Drawn {
         };
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("land"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("land.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(land_wgsl(gpu.info.backend == wgpu::Backend::Gl)),
         });
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let uniform = |binding: u32, visibility| wgpu::BindGroupLayoutEntry {
@@ -2493,8 +2810,27 @@ impl Drawn {
         // is every adapter's where the kinds do not fit its largest texture (the review's
         // RV4, F6: what was drawn near was one grey).
         let tiles_on = !cpu && !mesh.wears.layers.is_empty() && atlas.block > 0;
+        #[cfg(target_arch = "wasm32")]
+        let mut art = None;
         let (tiles_texture, side) = if tiles_on {
             let (texture, plan) = crate::render::tile_array(gpu, &mesh.wears.layers, "land tiles");
+            // In a browser the tiles' files come behind the frames, as a map's do.
+            #[cfg(target_arch = "wasm32")]
+            if plan.tiles {
+                let layers: Vec<(String, u32)> = mesh
+                    .wears
+                    .layers
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, s)| match s {
+                        crate::world::Surface::Tile { name, .. } => Some((name.clone(), i as u32)),
+                        _ => None,
+                    })
+                    .collect();
+                let names: Vec<String> = layers.iter().map(|(n, _)| n.clone()).collect();
+                crate::art::stream_more(&names, plan.format, plan.hi);
+                art = Some((texture.clone(), plan, layers));
+            }
             (texture, plan.side)
         } else {
             (no_tiles(gpu), 4)
@@ -2674,7 +3010,12 @@ impl Drawn {
         );
 
         // The trees: the models of the land's list from the pack, where the land lists
-        // any (its tiles come and go).
+        // any (its tiles come and go). A browser reads none now: each is fetched and
+        // comes behind the frames (`Drawn::prepare`).
+        #[cfg(not(target_arch = "wasm32"))]
+        let file = |pack: &Pack, name: &str| std::fs::read(pack.join(name)).ok();
+        #[cfg(target_arch = "wasm32")]
+        let file = |_: &Pack, _: &str| None;
         let mut trees = match &mesh.pack {
             Some(pack) if !mesh.models.is_empty() => Some(trees::Trees::new(
                 gpu,
@@ -2682,7 +3023,7 @@ impl Drawn {
                 &shader,
                 &block_layout,
                 &mesh.models,
-                pack,
+                &|name| file(pack, name),
                 mesh.bands.unwrap_or(trees::Bands::of(cpu)),
             )),
             _ => None,
@@ -2700,11 +3041,28 @@ impl Drawn {
                     &shader,
                     &block_layout,
                     &mesh.cover,
-                    pack,
+                    &|name| file(pack, name),
                     mesh.bands.unwrap_or(trees::Bands::of(cpu)),
                 ))
             }
             _ => None,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let models = match &mesh.pack {
+            Some(pack) => {
+                let mut keys: Vec<String> = Vec::new();
+                for t in trees.iter().chain(cover.iter()) {
+                    keys.extend(t.keys().iter().cloned());
+                }
+                keys.sort();
+                keys.dedup();
+                models::Models::fetch(
+                    pack,
+                    keys,
+                    gpu.wanted == gm_model::format::TextureFormat::Etc2Srgb,
+                )
+            }
+            None => models::Models::default(),
         };
 
         let steps = std::array::from_fn(|step| {
@@ -2771,6 +3129,10 @@ impl Drawn {
             copies: None,
             grown: Vec::new(),
             seen: Seen::default(),
+            #[cfg(target_arch = "wasm32")]
+            art,
+            #[cfg(target_arch = "wasm32")]
+            models,
         };
         // A tile's vertices are let go as soon as they are on their way to the GPU, and the
         // copies on their way are sent every few tiles: all of them at once were three
@@ -2947,6 +3309,21 @@ impl Drawn {
     }
 
     /// How many tiles are held, and how many of them at every step.
+    /// The tiles' files that came (in a browser, `Renderer::pump_art`) written into the
+    /// land's texture array.
+    #[cfg(target_arch = "wasm32")]
+    pub fn pump_art(&mut self, gpu: &Gpu, arrived: &[crate::art::Arrived]) {
+        // And the trees' models that came, put on the GPU.
+        for (key, tree, crown) in self.models.take() {
+            for t in self.trees.iter_mut().chain(self.cover.iter_mut()) {
+                t.came(gpu, &key, &tree, crown.as_deref());
+            }
+        }
+        if let Some((texture, plan, layers)) = &self.art {
+            crate::render::write_arrived(gpu, texture, plan, layers, arrived);
+        }
+    }
+
     pub fn held(&self) -> (usize, usize) {
         let held = self.tiles.iter().flatten();
         let fine = held.clone().filter(|t| !t.coarse).count();
@@ -3211,8 +3588,11 @@ impl Drawn {
                         self.steps[step].1
                     }
                 };
-                pass.set_vertex_buffer(0, tile.ground.slice(..));
-                pass.draw_indexed(0..count, tile.first[step] as i32, k..k + 1);
+                // The step's vertices bound where they begin, not by a base vertex, which
+                // WebGL2 has not (WORLD.md 8, "The land in a browser").
+                let first = tile.first[step] as u64 * std::mem::size_of::<GroundVertex>() as u64;
+                pass.set_vertex_buffer(0, tile.ground.slice(first..));
+                pass.draw_indexed(0..count, 0, k..k + 1);
             }
         }
         if !self.solid_draws.is_empty() {
@@ -4843,6 +5223,50 @@ mod tests {
         );
         assert!(shown.held.contains_key(&[11, 0]) && shown.held.contains_key(&[13, 0]));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// WebGL2 has no gather (WORLD.md 8, "The land in a browser"): the GL backend's land
+    /// shader reads the four cells with four loads and nothing else of it changes.
+    #[test]
+    fn the_gl_backends_land_shader_reads_the_four_cells_with_loads() {
+        let (gl, other) = (land_wgsl(true), land_wgsl(false));
+        assert!(other.contains("textureGather"));
+        assert!(!gl.contains("textureGather"));
+        assert_eq!(
+            gl.matches("textureLoad(kinds").count(),
+            4 + other.matches("textureLoad(kinds").count()
+        );
+        assert_eq!(other, include_str!("land.wgsl"));
+    }
+
+    /// Review RV6, finding 3 (the reviewer's test, kept as the cure's): one tile that cannot
+    /// be read within what a start or an arrival loads is left out, a wall where it lies,
+    /// and the rest is loaded: a start there opens the land, an arrival there is shown the
+    /// tiles about the body in its first frame.
+    #[test]
+    fn one_unreadable_tile_is_left_out_of_a_start_and_of_an_arrival() {
+        let (dir, mut land, mut shown) = rv5_strip("rv6-unread", 80);
+        std::fs::write(dir.join("tiles/c62_r0.gmlt"), b"not a tile").unwrap();
+        // An arrival 15,360 units east, two tiles west of the damaged one (within the
+        // 768 units held at all).
+        let body = Vec3::new(60.0 * 256.0 + 128.0, 128.0, 40.0);
+        land.tend(&mut shown, body, 1.0 / 60.0);
+        let near = (57..=61)
+            .filter(|c| shown.held.contains_key(&[*c, 0]))
+            .count();
+        assert!(land.stream.failed_tiles().contains(&[62, 0]));
+        // A start there.
+        let opened = Land::open_ring(&dir, Some([body.x, body.y, body.z, 0.0]), 256.0, 768.0);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            near, 5,
+            "the arrival's frame holds {near} of the five tiles about the body"
+        );
+        assert!(
+            opened.is_ok(),
+            "a start beside a damaged tile opens the land: {:?}",
+            opened.err().map(|e| e.to_string())
+        );
     }
 
     /// A frame's record that says where the frame draws its coarsest step from, as

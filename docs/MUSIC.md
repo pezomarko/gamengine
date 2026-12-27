@@ -490,7 +490,13 @@ air's sound is taken (four metres inside the line, WORLD.md 2.4), and the player
 the border (7.6). On the land nothing goes by a name: a zone that names no piece has
 none. The valley's zone and its church, cloister and precinct carry their keys since
 the valley was generated; the City's zone is given `gm_music "city"` and `gm_danger
-"danger-8 G2 D2 F2"` by its generator's package. A fight is what the client already
+"danger-8 G2 D2 F2"` by its generator's package. Since 2026-12-26 (package MU3, 17)
+Quarry Hills' zone names `quarry` and `danger-8 A2 E2 G2` in its row of the pair's table,
+and Lake Country's `lake` and `danger-6 F2 C2 D2` in its row of the six zones' table (a
+zone of those six may name both in its `[air]` since then; one whose row has no such
+line has no piece and the round `danger-8` on D, A, C, as all six had). A zone names the
+round of its piece's metre: a round of another is not laid over the piece (8.2). A fight
+is what the client already
 knows as one: an encounter it was told of engaged (`FromZone::Encounter`), the lock the HUD's
 fight holds; the own body's death and its standing again are its `own_alive`. Since
 2026-12-25 the town says `gm_music "valley"`, the dungeon `gm_music "dungeon"` and the arena
@@ -502,8 +508,10 @@ entities and this machine's light drift changed). Until a map or a zone says it,
 | the map `title` | `title` | none there |
 | Monastery Valley (`monastery_valley`; the map `town` until the valley takes it over: the town is where the valley's first half hour is played, decided 2026-12-24, the architect's brief M2) | `valley`; `holy` inside the monastery's walls | `danger-6` on D, A, C |
 | the City (`city`, on the land) | `city` | `danger-8` on G, D, F |
+| Quarry Hills (`quarry_hills`, on the land; since 2026-12-26, 17) | `quarry` | `danger-8` on A, E, G |
+| Lake Country (`lake_country`, on the land; since 2026-12-26, 17) | `lake` | `danger-6` on F, C, D |
 | the map `dungeon` | `dungeon` | `danger-8` on A, E, G |
-| High Moor, Quarry Hills, Old Forest, Lake Country, Salt Marsh, River Mouth, Sea Cliffs | **none: the air alone** (decided 2026-12-24: a place without music of its own does not borrow another's) | the round alone, `danger-8` |
+| High Moor, Old Forest, Salt Marsh, River Mouth, Sea Cliffs | **none: the air alone** (decided 2026-12-24: a place without music of its own does not borrow another's) | the round alone, `danger-8` |
 | the maps `arena`, `test_room`, `vocab` | none | none |
 
 ## 12. Not built, and why
@@ -668,8 +676,8 @@ What the client's package found open, as built (`gm-client/src/sound/music.rs`):
    count of samples is the clock: a frame that stalls moves no note. **In a browser it runs on
    the frame**, 0.1 s ahead of the audio context's clock, and every voice is started by that
    clock at its sample (6.4); 15.6 says what may differ.
-2. **The bank natively stays `i16` as read** (1,950,828 bytes; the nine streams' events 14,280
-   more, read); a browser holds it as its own audio buffers, `f32`, twice it.
+2. **The bank natively stays `i16` as read** (1,950,828 bytes; the streams' events, read, twelve bytes
+   each: the first nine's 14,280 more, the eleven's 19,848 since 2026-12-26); a browser holds it as its own audio buffers, `f32`, twice it.
 3. **The voices read ahead wait in a queue of 64 places** (`gm_model::music::queue`, made
    once): the fullest moment of the set has 13 waiting at once (the valley with its
    choir, the round and a trial's sting, at 44,100 Hz). A voice that finds it full
@@ -731,7 +739,9 @@ tracks are on the danger layer, out until engaged): a layer read alone is in at 
 Every way from the valley to the City leads through Quarry Hills or through Lake Country,
 and both had the air alone (11: "a place without music of its own does not borrow
 another's"). Each has a piece of its own now, composed from nothing as the first set was:
-`assets/music/scores/quarry.score` and `lake.score`. How each theme was built bar by bar,
+`assets/music/scores/quarry.score` and `lake.score`, the tenth and eleventh streams of the
+client's set (`sound::music::STREAMS`: after the first nine, so that no number of those
+moves), each named by its zone (11). How each theme was built bar by bar,
 and what the checks by counting said and changed, is the composer's page of this package,
 kept outside the repository ("The two lands between the valley and the City: how each piece
 was built").

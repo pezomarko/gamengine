@@ -1,0 +1,293 @@
+//! A land in a browser (WORLD.md 8, "The land in a browser"): its files fetched from the
+//! page's origin, where a native client reads them from a directory. The manifest comes
+//! once; each tile is its own file, asked for at an address that carries the manifest's
+//! hash of it (`tiles/c3_r-2.gmlt?h=...`), so the browser's cache keeps it for good and can
+//! never hand an old tile to a new manifest (review RW1); what comes is checked by
+//! `Manifest::tile_from`, the one checker of a tile's bytes, before it is read. A piece's
+//! map and light come when the stream asks for them, checked by `Manifest::piece_from`.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::Mutex;
+
+use gm_land::file;
+use gm_land::land::{LandError, MANIFEST, Manifest, fnv1a64, piece_files, tile_file};
+
+/// Tiles asked for at once: a browser opens six connections to one origin.
+pub const IN_FLIGHT: usize = 6;
+/// A tile that failed to come is asked for again after this many seconds; until then it
+/// is a wall where it lies.
+pub const RETRY_SECS: f64 = 4.0;
+
+/// Where the page keeps a land's files: `<assets>/lands/<name>`.
+pub fn base(assets: &str, name: &str) -> String {
+    format!("{assets}/lands/{name}")
+}
+
+/// A land's manifest and the tiles' bytes that have come and wait to be read, in place of
+/// a native client's directory (`gm_land::LandDir`): the stream asks it the same things.
+pub struct Files {
+    pub manifest: Manifest,
+    /// The FNV-1a 64 of the manifest's bytes: the land's hash (WORLD.md 14).
+    pub hash: u64,
+    base: String,
+    /// The bytes of tiles that have come and are not read yet.
+    came: Mutex<HashMap<[i32; 2], Vec<u8>>>,
+    /// The tiles that failed to come, with why and when (seconds of the page's clock).
+    failed: Mutex<HashMap<[i32; 2], (String, f64)>>,
+}
+
+/// Seconds of the page's clock.
+pub fn now() -> f64 {
+    js_sys::Date::now() / 1000.0
+}
+
+impl Files {
+    /// The land `name` from the page's origin: its manifest fetched and read. `wanted` is
+    /// the hash a zone told: a manifest of another hash is refused with a sentence.
+    pub async fn open(assets: &str, name: &str, wanted: Option<u64>) -> Result<Files, String> {
+        let base = base(assets, name);
+        // The manifest's own address carries the hash a zone told, else the time: a page
+        // never reads a manifest of another build out of its cache.
+        let stamp = match wanted {
+            Some(h) => format!("{h:016x}"),
+            None => format!("{:x}", js_sys::Date::now() as u64),
+        };
+        let url = format!("{base}/{MANIFEST}?h={stamp}");
+        let bytes = crate::web::fetch_bytes(&url)
+            .await?
+            .ok_or_else(|| format!("{url}: no such land on this site"))?;
+        let hash = fnv1a64(&bytes);
+        if let Some(h) = wanted.filter(|&h| h != hash) {
+            return Err(format!(
+                "the zone's land has the hash {h:016x} and the site's land {name} has {hash:016x}: another build of the land"
+            ));
+        }
+        let (manifest, _) = Manifest::from_bytes(&bytes).map_err(|e| format!("{url}: {e}"))?;
+        Ok(Files {
+            manifest,
+            hash,
+            base,
+            came: Mutex::default(),
+            failed: Mutex::default(),
+        })
+    }
+
+    /// A tile's address: its file's, with the manifest's hash of it.
+    pub fn tile_url(&self, at: [i32; 2]) -> Option<String> {
+        let entry = self.manifest.tiles.iter().find(|t| t.at == at)?;
+        Some(format!(
+            "{}/{}?h={:016x}",
+            self.base,
+            tile_file(at),
+            entry.file.hash
+        ))
+    }
+
+    /// The tile at `at` from the bytes that came, checked as every tile is
+    /// (`Manifest::tile_from`); a tile that failed to come is refused with why, and one
+    /// that has not come yet with a sentence that says so (the stream reads only what has
+    /// come or failed: `ready`).
+    pub fn tile(&self, at: [i32; 2]) -> Result<file::Read, LandError> {
+        let path = tile_file(at);
+        if let Some((why, _)) = self.failed.lock().expect("the failed tiles").get(&at) {
+            return Err(LandError::Read {
+                path,
+                error: why.clone(),
+            });
+        }
+        let bytes = self.came.lock().expect("the tiles that came").remove(&at);
+        match bytes {
+            Some(bytes) => self.manifest.tile_from(at, &bytes),
+            None => Err(LandError::Read {
+                path,
+                error: "it has not come yet".into(),
+            }),
+        }
+    }
+
+    /// Whether the tile at `at` has come (and is not read yet) or failed to come.
+    pub fn ready(&self, at: [i32; 2]) -> bool {
+        self.came
+            .lock()
+            .expect("the tiles that came")
+            .contains_key(&at)
+            || self
+                .failed
+                .lock()
+                .expect("the failed tiles")
+                .contains_key(&at)
+    }
+
+    /// What came for `at`: its bytes, or why it did not.
+    pub fn arrived(&self, at: [i32; 2], got: Result<Vec<u8>, String>) {
+        match got {
+            Ok(bytes) => {
+                self.failed.lock().expect("the failed tiles").remove(&at);
+                self.came
+                    .lock()
+                    .expect("the tiles that came")
+                    .insert(at, bytes);
+            }
+            Err(why) => {
+                log::warn!("the land's tile {at:?}: {why}; a wall where it lies until it comes");
+                self.failed
+                    .lock()
+                    .expect("the failed tiles")
+                    .insert(at, (why, now()));
+            }
+        }
+    }
+
+    /// Whether a tile failed to come long enough ago to be asked for again; if so it is
+    /// forgotten (asked for as one never asked).
+    pub fn retry(&self, at: [i32; 2]) -> bool {
+        let mut failed = self.failed.lock().expect("the failed tiles");
+        match failed.get(&at) {
+            Some(&(_, when)) if now() - when >= RETRY_SECS => {
+                failed.remove(&at);
+                true
+            }
+            Some(_) => false,
+            None => true,
+        }
+    }
+
+    /// Whether the tile at `at` failed to come and waits to be asked for again.
+    pub fn failing(&self, at: [i32; 2]) -> bool {
+        self.failed
+            .lock()
+            .expect("the failed tiles")
+            .contains_key(&at)
+    }
+
+    /// A piece's map and light fetched and checked (`Manifest::piece_from`).
+    pub async fn piece(&self, name: &str) -> Result<gm_land::Piece, String> {
+        let entry = self
+            .manifest
+            .pieces
+            .iter()
+            .find(|p| p.name == name)
+            .ok_or_else(|| format!("the land lists no piece {name}"))?;
+        let [bsp_path, lit_path] = piece_files(name);
+        let bsp_url = format!("{}/{bsp_path}?h={:016x}", self.base, entry.bsp.hash);
+        let (bsp, _) = immutable(&bsp_url).await?;
+        let lit = match entry.lit {
+            Some(lit) => {
+                let url = format!("{}/{lit_path}?h={:016x}", self.base, lit.hash);
+                Some(immutable(&url).await?.0)
+            }
+            None => None,
+        };
+        self.manifest
+            .piece_from(name, &bsp, lit.as_deref())
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// What the fetches of a land's files came to: how many, their bytes as read, and the
+/// bytes that came over the network (none for what the browser's cache held).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Fetched {
+    pub files: u32,
+    pub bytes: u64,
+    pub net_bytes: u64,
+    pub failed: u32,
+}
+
+thread_local! {
+    /// Every land file's fetch of the page, counted.
+    static FETCHED: RefCell<Fetched> = RefCell::default();
+}
+
+/// What every fetch of a land's files has come to so far.
+pub fn fetched() -> Fetched {
+    FETCHED.with(|f| *f.borrow())
+}
+
+/// The bytes at `url`, whose address names its contents (a hash in it): the browser's
+/// cache answers without asking the site when it has them (`force-cache`). With the bytes
+/// that came over the network for them, from the page's resource timing (0 from the cache).
+pub async fn immutable(url: &str) -> Result<(Vec<u8>, u64), String> {
+    let got = crate::web::fetch_cached(url).await;
+    FETCHED.with(|f| {
+        let mut f = f.borrow_mut();
+        match &got {
+            Ok((bytes, net)) => {
+                f.files += 1;
+                f.bytes += bytes.len() as u64;
+                f.net_bytes += net;
+            }
+            Err(_) => f.failed += 1,
+        }
+    });
+    got
+}
+
+/// What came for a tile: its bytes, or why they did not come.
+type Came = ([i32; 2], Result<Vec<u8>, String>);
+
+/// The tiles asked for and not come, and what has come for the stream to take.
+#[derive(Default)]
+pub struct Fetch {
+    flying: HashSet<[i32; 2]>,
+    inbox: Rc<RefCell<Vec<Came>>>,
+}
+
+impl Fetch {
+    /// Whether `at` is asked for and not come.
+    pub fn flying(&self, at: [i32; 2]) -> bool {
+        self.flying.contains(&at)
+    }
+
+    /// Whether another tile can be asked for now.
+    pub fn room(&self) -> bool {
+        self.flying.len() < IN_FLIGHT
+    }
+
+    /// Ask for the tile at `at` of `files` (it is listed, not come, not asked).
+    pub fn ask(&mut self, files: &Files, at: [i32; 2]) {
+        let Some(url) = files.tile_url(at) else {
+            return;
+        };
+        self.flying.insert(at);
+        let inbox = self.inbox.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let got = immutable(&url).await.map(|(bytes, _)| bytes);
+            inbox.borrow_mut().push((at, got));
+        });
+    }
+
+    /// What has come since the last frame, handed to `files`; how many.
+    pub fn take(&mut self, files: &Files) -> usize {
+        let came: Vec<_> = self.inbox.borrow_mut().drain(..).collect();
+        let n = came.len();
+        for (at, got) in came {
+            self.flying.remove(&at);
+            files.arrived(at, got);
+        }
+        n
+    }
+}
+
+/// The tiles `ask` of `files` fetched, six at a time, before the first frame (a start):
+/// each comes or fails into `files`.
+pub async fn all(files: &Files, ask: &[[i32; 2]]) {
+    let mut fetch = Fetch::default();
+    let mut next = ask.iter().copied().filter(|&at| !files.ready(at));
+    let mut left = true;
+    loop {
+        while left && fetch.room() {
+            match next.next() {
+                Some(at) => fetch.ask(files, at),
+                None => left = false,
+            }
+        }
+        fetch.take(files);
+        if !left && fetch.flying.is_empty() {
+            return;
+        }
+        crate::web::sleep_ms(1).await;
+    }
+}

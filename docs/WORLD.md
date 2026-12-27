@@ -2055,6 +2055,11 @@ tile whose file cannot be read is left out of the world, a wall where it lies, s
 and the world is made of the rest; a neighbour that cannot be read is as the land's edge
 to a tile meshed beside it (one damaged tile stopped every world from being made, with a
 warning every frame, and kept its eight neighbours from being meshed).
+Fixed forward after review RV6 (2026-12-26, package K10): what a start or an arrival reads
+on every thread leaves an unreadable tile out in the same way (said once, a wall where it
+lies, a neighbour meshed beside it as at the land's edge); one damaged tile within the drawn
+reach failed the whole load, so a start there did not open the land and an arrival there
+was shown none of the tiles about the body.
 
 **A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
 from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
@@ -2114,6 +2119,60 @@ adapter (llvmpipe, 120 frames): 12.1, 22.8 and 27.9 ms. Rejected: the meadow at 
 at 30 m, about +0.2 ms by its count, but `bo_grass` is also the Green and the City's Green,
 where it stood as a wall of hay; a kind of their own would let the meadows take it); the
 `reeds` model in the table (the client would hide the banks' reeds the land strews).
+
+**The land in a browser (2026-12-26, package K10; the architect's decisions of that day).**
+Both browser builds draw and walk a land; the native client does what it did.
+
+- **Named and served.** A page names a land as it names a map (`land=NAME`, offline, with
+  `start=X,Y,Z,YAW`; `land-cpu=1` on a software page, which holds and draws it as near as an
+  adapter that is a CPU does natively). `scripts/build-web.sh` copies each land built under
+  `target/land` to `assets/lands/NAME/` beside the maps, as written: a file a tile.
+- **Fetched one by one.** The manifest comes once; each tile at its own address with the
+  manifest's hash of it (`tiles/c3_r-2.gmlt?h=...`), from the browser's cache when it has it
+  (`force-cache`): a cache cannot hand an old tile to a new manifest (14, RW1), and a tile met
+  again is never fetched over the network again. What comes is checked by
+  `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
+  nearest to the body and to where it heads first). A tile that fails to come is a wall
+  where it lies and is asked again four seconds later.
+- **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
+  (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
+  least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,
+  5,073 solids about the Gateway; natively 4.4 ms, 4.0 of it the solids' planes), so a
+  browser prepares a tile's solids a job at a time (`gm_land::Prepared`, the planes of
+  `Solid::brush`) and makes the world of them (`LandWorld::from_prepared`, the same world to
+  the plane: a test holds it) in 1.5 to 3.0 ms. A tile's mesh took 0.5 to 0.6 ms (mean),
+  3.8 at the most.
+- **The start.** A browser's first frame waits for the tiles held at every step about the
+  start (113 at the Gateway) and the world's window, 165 tiles, and for the pieces within the
+  world's reach: the far land fills in over the first seconds, the nearest first (15 s for
+  the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
+  until one has come its ground is open where it stands. The trees' models (3.7 MB for the
+  country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
+  (the site lists the scenery's files, `files.txt`).
+- **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
+  about a pixel are read with four loads, the same integers in the same order; a tile's step
+  is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
+  backend). The Gateway's view in WebGPU and in WebGL2 is the same to the bit; against the
+  native client's it differs by 2.0 grey on average (2.2% of pixels by more than 16), the
+  framing alone (the page's frame is a little wider).
+
+Measured (2026-12-26, the integrated GPU (RADV) through headless Chrome, muted, loopback,
+the country land of nine zones, one run each, load 2 to 13): the first frame at the Gateway
+with the land under the body 672 ms (WebGPU) and 827 ms (WebGL2); 1,731,945 bytes of land
+for it (165 tiles and the smithy); 10.4 MB for the whole country, all of it held within 15 s,
+every tile once; a walk of 2 km down the North Road (64,471 units) fetched nothing more over
+the network. The wasm memory with the whole country held 39.5 MB (WebGPU) and 50.5 MB
+(WebGL2) at the Gateway, 37.9 and 46.9 MB after the walk, under the 64 MiB line. Frames at
+60 Hz, the 99th percentile 17.4 to 20.9 ms. On the software GPU (SwiftShader, `land-cpu`,
+483 tiles held, load 29) 20.8 ms a frame (WebGPU) and 29.7 ms (WebGL2) at 1920x941.
+
+Rejected: tiles in packs (the land's format would change, a pack carries tiles nobody wants
+and one changed tile is a new pack); a Web Worker (a second instance of the module, a second
+copy of the land and a protocol for meshes; shared memory needs headers static hosts do not
+send; the slices hold the budget); every piece at the start (a megabyte, the church and the
+cloister 1.7 km off); the trees' models before the first frame; the tiles' bytes kept in
+the module's memory (the browser's cache keeps them, outside the 64 MiB); the world made
+whole in a browser (above).
 
 ## 9. Budgets (to be proposed with their measurements)
 
@@ -3773,6 +3832,18 @@ weirs) and the six pans' brine, in every build. A zone's air is its row of `ligh
 sun's colour and strength, dome, least light, fog), W8's ambience `wind`, `gm_music` "none" and
 `gm_danger` "danger-8 D2 A2 C2" (the orchestrator's decision of 2026-12-26), then the one sun's
 other keys.
+
+**A zone's music is its table's** (2026-12-26, the composer's package MU3; MUSIC.md 11 and
+17). A zone of the six names its piece and the round of its fights in `[air.<zone>]` of
+`assets/land/six/params.toml` (`gm_music`, `gm_danger`), as the pair's zones do in theirs and
+the valley in its `[zone]`; one whose table has no such line has "none" and "danger-8 D2 A2
+C2" as before, to the byte (the four builds were their pins with the generator changed and no
+line written; a test holds a zone without the lines to the air it had). Lake Country names
+`lake` and `danger-6 F2 C2 D2`; Quarry Hills, in the pair's table, `quarry` and `danger-8 A2
+E2 G2`. Only the land's own file moves, no tile and no piece: the pins are the pair
+0x3aacf5ef6d3aba13, the first build 0x9a2626bebbec9ee3, `lake` 0x8b772f3cb3555f73, `country`
+0xe1b9acc63f46d8c9. Rejected: the two words as constants of the generator (a zone's piece
+is the composer's to name, and a table is where the valley's and the City's stand).
 
 **The Narrows open.** In a build that holds Lake Country the valley's Narrows gateway stands
 open (`[passes] states`): its shut block gives way to two leaves standing back square to the
