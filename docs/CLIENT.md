@@ -556,7 +556,10 @@ the trimmed name, never the same name twice; an answer about a name since change
 dropped; a hub that is busy is not asked about that name again). `Enter` before the answer is
 there is kept until it is: free, and the character is made; taken, and that is said; a letter
 more, and the press is forgotten. The line under the field
-says "Checking...", "Vesna is free." or why not. Under it: **what you begin as** (the face,
+says "Checking...", "Vesna is free." or why not; and when a letter found no room (24 bytes:
+`č ć đ š ž` count for two), that no more fits and why, until the name changes. Until
+2026-12-27 the field only stopped, at 19 letters of a name the hint had promised 24. Under
+it: **what you begin as** (the face,
 the name, body and style) and **what you arrive with** (what is held, what is carried, the
 bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
 grant does not give; a test holds it to the table of the hub's own test); the purse stands
