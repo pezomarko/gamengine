@@ -42,6 +42,7 @@ waist_u = 30                      # a body wades in water up to 30 u (0.94 m) ov
 sea = { level_m = 0.0, rule = "one level over the whole sheet: wherever the ground is below it, it is sea" }
 lake = { line = "lake", level_m = 30.0, beach_m = 30, shelf_m = 10 }
 tarn = { line = "tarn", level_m = 290.0, beach_m = 20, shelf_m = 6 }
+strand = { kind = "bo_beckbed", width_m = 8, over_level_m = 1.2, note = "G16 (2026-12-27): the lake had no shore, the grass ran straight into the water (the country look's item 13; the audit's L04, Lake Country's arrival). A cell outside the lake's or the tarn's outline, within width_m of it and under its level + over_level_m, wears the pale gravel of the dry beck (no new kind, no new tile), in front of the reed beds too (they stand behind it: from the arrival the near shore is a reed bed). Kinds only" }
 shores = "W8 2.7: outside the outline, z = max(z, level + 0.3 + d / 20) within beach_m; inside, a wading shelf from the level to waist depth over shelf_m, then 1 in 2 down to 3 m deep (cut only; the natural bed wins where deeper)"
 drop_to_m = 3.0
 carry_back = "deep water returns a body to the last place where it stood on ground not under deep water (W8 11.5)"

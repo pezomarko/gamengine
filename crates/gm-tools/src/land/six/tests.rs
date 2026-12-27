@@ -389,3 +389,46 @@ fn the_gorge_s_far_wall_alone_takes_its_relief() {
     assert_eq!(wrong, 0);
     assert!(moved > 10_000 && most > 20.0, "{moved} {most}");
 }
+
+/// The lake's and the tarn's strand (G16, `[water] strand`): pale gravel along the water
+/// outside each outline, under its height over the level, where no reed bed is.
+#[test]
+fn the_lake_and_the_tarn_have_a_strand() {
+    let (g, _) = country_ground();
+    let six = Six::load(&dir("six"), &["hm", "of", "lc", "sm", "rm", "sc"]).unwrap();
+    let mut inp = Inputs::load(&dir("pair")).unwrap();
+    for c in &six.palette {
+        if !inp.palette.iter().any(|p| p.key == c.key) {
+            inp.palette.push(c.clone());
+        }
+    }
+    let h = super::super::heights::round(g).unwrap();
+    let water = super::water::levels(g, &inp, &six).unwrap();
+    let sk = super::kinds::SixKinds::new(&inp, &six, g, water).unwrap();
+    let kind = six.str(&["water", "strand", "kind"]).unwrap();
+    let strand = inp.palette.iter().position(|c| c.key == kind).unwrap() as u8;
+    let over = six.f64(&["water", "strand", "over_level_m"]).unwrap();
+    let s = &g.sheet;
+    for key in ["lake", "tarn"] {
+        let pl = inp.pts(six.str(&["water", key, "line"]).unwrap()).unwrap();
+        let level = six.f64(&["water", key, "level_m"]).unwrap();
+        let b = super::super::geom::bounds(&pl);
+        let (mut cells, mut high) = (0, 0);
+        for j in 0..s.h - 1 {
+            for i in 0..s.w - 1 {
+                let (x, y) = (s.x(i), s.y(j));
+                if x < b[0] - 20.0 || x > b[1] + 20.0 || y < b[2] - 20.0 || y > b[3] + 20.0 {
+                    continue;
+                }
+                if sk.of(g, &h, i, j) == strand {
+                    cells += 1;
+                    let z = f64::from(h.q[s.idx(i, j)]) / 128.0;
+                    high += usize::from(z >= level + over);
+                }
+            }
+        }
+        println!("the {key}: {cells} cells of strand, {high} over its height");
+        assert!(cells > 30, "the {key} has a strand");
+        assert_eq!(high, 0);
+    }
+}

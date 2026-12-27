@@ -69,6 +69,11 @@ pub struct SixKinds {
     /// The grounds a road's shoulders wear the verge on (`[verge] on`); on any other they
     /// wear that ground.
     verge_on: Vec<String>,
+    /// The lake's and the tarn's strand (`[water] strand`): their outlines within its
+    /// width, their levels, and its kind.
+    strand: Vec<(SegIndex, Vec<P>, f64)>,
+    strand_over: f64,
+    strand_kind: String,
 }
 
 impl SixKinds {
@@ -167,6 +172,24 @@ impl SixKinds {
                         .ok_or_else(|| anyhow!("[verge] on names a kind that is not a string"))
                 })
                 .collect::<Result<Vec<_>>>()?,
+            strand: ["lake", "tarn"]
+                .iter()
+                .map(|key| -> Result<(SegIndex, Vec<P>, f64)> {
+                    let pl = inp.pts(six.str(&["water", key, "line"])?)?;
+                    let mut ring = pl.clone();
+                    ring.push(pl[0]);
+                    Ok((
+                        SegIndex::new(vec![Indexed::new(
+                            ring,
+                            six.f64(&["water", "strand", "width_m"])?,
+                        )]),
+                        pl,
+                        six.f64(&["water", key, "level_m"])?,
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()?,
+            strand_over: six.f64(&["water", "strand", "over_level_m"])?,
+            strand_kind: six.str(&["water", "strand", "kind"])?.to_string(),
             index,
         })
     }
@@ -264,6 +287,9 @@ impl SixKinds {
         {
             return self.key("bo_flats");
         }
+        if let Some(k) = self.strand_at(x, y, z) {
+            return k;
+        }
         if (t == tag::LAKE_SHORE || t == tag::TARN_SHORE)
             && self
                 .reeds
@@ -272,6 +298,7 @@ impl SixKinds {
         {
             return self.key("bo_reeds");
         }
+
         if self
             .hearths
             .iter()
@@ -280,6 +307,17 @@ impl SixKinds {
             return self.key("bo_charcoal");
         }
         self.key(self.ground(zone, x, y, z))
+    }
+
+    /// The lake's or the tarn's strand at a place outside its outline: within the strand's
+    /// width of the outline and under its height over the water.
+    fn strand_at(&self, x: f64, y: f64, z: f64) -> Option<u8> {
+        self.strand
+            .iter()
+            .any(|(idx, pl, level)| {
+                z < level + self.strand_over && !idx.query(x, y).is_empty() && !in_poly(pl, x, y)
+            })
+            .then(|| self.key(&self.strand_kind))
     }
 
     /// Each zone's own ground at a place: its drawn moor, woods, fields, marsh and flats, and

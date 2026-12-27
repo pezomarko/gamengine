@@ -4445,3 +4445,13 @@ grows from the height of the ground it keeps). `land check` unchanged but the by
 more of half units (the wall's, no zone's ground in it) and 4,504 more triangles under deep water
 at the wall's foot. Seen from the rim at 500 m the wall now has a broken top; its face still
 reads flat in the far air, which is the client's.
+
+**The lake's and the tarn's strand** (2026-12-27, package G16). The lake had no shore: the grass
+ran straight into the water (the country look's item 13). A cell outside the lake's or the
+tarn's outline, within 8 m of it and under its level and 1.2 m, now wears the dry beck's pale
+gravel (`[water] strand`; no new kind, no new tile), in front of the reed beds too, which stand
+behind it. Kinds only: no height moves. Measured: 1,836 cells round the lake, 376 round the tarn
+(the test `the_lake_and_the_tarn_have_a_strand`); `land check` unchanged but the bytes. Seen
+from the shore it is a pale line along the water; from the Ferry House's pad, 60 m off, a thin one.
+Rejected: the beaches' sand (`bo_flats`), a sea's kind, which the wet rule darkens by height over
+the sea and which would read as a beach on a mountain lake.
