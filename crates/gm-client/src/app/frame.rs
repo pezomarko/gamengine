@@ -931,7 +931,7 @@ impl App {
                 None => self
                     .screens
                     .notices
-                    .toast(&id, crate::notice::Tone::Bad, note.said()),
+                    .toast_here(&id, crate::notice::Tone::Bad, note.said()),
             }
         }
         // What the zone's state says this frame, in a player's words; nothing of it

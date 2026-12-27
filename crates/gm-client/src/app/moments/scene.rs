@@ -230,7 +230,7 @@ impl App {
             return self.scene_ends();
         }
         // Why he does not walk yet: his body keeps its mark until the scene is over.
-        self.toast("scene.held", Tone::Plain, gm_words::w(W::SceneHeld));
+        self.toast_here("scene.held", Tone::Plain, gm_words::w(W::SceneHeld));
         let mut w = self.screens.moments.scene.take().expect("the scene");
         self.scene_eye_back(&w);
         self.scene_tells(&mut w);

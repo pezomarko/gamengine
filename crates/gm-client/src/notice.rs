@@ -99,6 +99,7 @@ pub(crate) struct Notice {
     pub id: String,
     /// Seconds on screen; 0 stays until taken down (a card, a prompt).
     pub ttl: f32,
+    pub local: bool,
     pub payload: Payload,
 }
 
@@ -338,16 +339,23 @@ impl Notices {
         lead: impl Into<String>,
         rest: impl Into<String>,
     ) {
+        let (lead, rest) = (lead.into(), rest.into());
+        self.put_toast(id, false, Toast { tone, lead, rest });
+    }
+
+    pub(crate) fn toast_here(&mut self, id: &str, tone: Tone, text: impl Into<String>) {
+        let (lead, rest) = (text.into(), String::new());
+        self.put_toast(id, true, Toast { tone, lead, rest });
+    }
+
+    fn put_toast(&mut self, id: &str, local: bool, toast: Toast) {
         self.put(Notice {
             lane: Lane::Toast,
             priority: NORMAL,
             id: id.to_string(),
             ttl: TOAST_SECS,
-            payload: Payload::Toast(Toast {
-                tone,
-                lead: lead.into(),
-                rest: rest.into(),
-            }),
+            local,
+            payload: Payload::Toast(toast),
         });
     }
 
@@ -380,6 +388,7 @@ impl Notices {
             priority: NORMAL,
             id: id.to_string(),
             ttl,
+            local: false,
             payload: Payload::Banner(banner),
         });
     }
@@ -391,6 +400,7 @@ impl Notices {
             priority: NORMAL - 1,
             id: format!("place.{zone}"),
             ttl: PLACE_SECS,
+            local: true,
             payload: Payload::Banner(Banner::place(zone)),
         });
     }
@@ -428,6 +438,7 @@ impl Notices {
                     priority: NORMAL,
                     id: format!("{} {}", p.name, p.does),
                     ttl: 0.0,
+                    local: true,
                     payload: Payload::Prompt(p),
                 });
             }
@@ -453,6 +464,7 @@ impl Notices {
             priority: NORMAL,
             id: id.to_string(),
             ttl: TEACH_SECS,
+            local: false,
             payload: Payload::Teach(text),
         });
     }
@@ -497,6 +509,7 @@ impl Notices {
             priority,
             id: id.to_string(),
             ttl: 0.0,
+            local: false,
             payload: Payload::Card { said: said.into() },
         });
         self.promote(Lane::Card);
@@ -529,6 +542,14 @@ impl Notices {
         self.spent = None;
         self.answer = None;
         self.here.clear();
+    }
+
+    pub(crate) fn in_another_zone(&mut self) {
+        for q in &mut self.lanes {
+            q.shown.retain(|e| !e.notice.local);
+            q.waiting.retain(|e| !e.notice.local);
+        }
+        self.answer = None;
     }
 
     /// What was said since this was last asked, for the chat log.
