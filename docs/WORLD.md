@@ -3697,6 +3697,26 @@ place moved, and every solid thing stands 2 m or more off every post and off eac
   off (`trees.csv`), one reed fewer at the pool's rim (`dressing-strewn.csv`: the rules draw 4,264
   with the designer's trees); the counts and the first, lake and country pins move, the pair's not.
 
+**The watch posts' walls on the mountain** (2026-12-27, package G11; the list's items 5 and 17).
+The gates' leaves are the monastery's `gate_leaf` (two side by side a leaf), standing open into
+the valley at the West Pass and, when the Narrows open, there; their boxes are gone and the
+models stop a body: item 17 holds no more. Where both walls climb the mountain their level
+stretches stepped 2 to 3 m at a time, seen from the whole road (item 5). A stretch's top is the
+barrier's rule (96 u over the walkable ground within 12 m, over every running jump), 13 to 20 m
+over its middle on the Narrows' 30 to 35 degree climb: no table can bury it on ground a body
+walks. So `boxes.csv` gives each stretch on ground of 15 to 46 degrees in four pieces (76
+stretches, 228 rows more), each piece as high over its own ground as the stretch stood over its
+uphill end, and the generator lifts any piece under the rule (212 were): the wall rises in steps
+of 0.6 to 0.9 m. On the unwalkable faces at the walls' ends (over 46 degrees, past the mover's
+0.7 normal) a crag on every other stretch replaces two of them, which stay as unseen colliders (14
+stretches, 8 crags). The beacons stand at 1.4 (their baskets 1.6 m over the merlons), their flames
+on the baskets' tops. Measured on the first build: 536 closing solids; 43,766 and 42,198 shots
+from reached ground, none out of the land or deep into another zone (the same as before), the
+flood's reach unchanged; on the lake and the country the same. Rejected: rock drawn over the
+walkable climbs with the stretches unseen under it (a body would walk into the rock before it met
+the wall); a top that follows the slope in one solid (the generator's: a wall stretch with a
+sloped top is the ask to its coder). The counts and the three pins move.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
