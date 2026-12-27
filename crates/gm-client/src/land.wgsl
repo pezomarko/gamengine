@@ -664,6 +664,7 @@ const SOLID: u32 = 0u;
 const WATER: u32 = 1u;
 const FOAM: u32 = 2u;
 const FALL: u32 = 4u;
+const STRIP: u32 = 5u;
 // White water, linear: a little cool, never quite white.
 const WHITE_WATER: vec3<f32> = vec3<f32>(0.80, 0.85, 0.88);
 
@@ -673,6 +674,11 @@ fn vs_solid(in: SolidIn) -> SolidOut {
     var out: SolidOut;
     out.clip = land.view_proj * vec4<f32>(rel, 1.0);
     out.kind = u32(round(in.normal.w * 127.0));
+    // A strip of a low step's face is water, falling where it is steep (LOOK.md 15.9).
+    let strip = out.kind == STRIP;
+    if (strip) {
+        out.kind = WATER;
+    }
     // (Water wears no tile: its paint's last byte is free, and a fall's holds how far its
     // face runs from its lip to its foot, in half metres.)
     out.fallen = vec2<f32>(1.0 - abs(normalize(in.normal.xyz).z), f32(in.paint.a) * 16.0);
@@ -681,7 +687,7 @@ fn vs_solid(in: SolidIn) -> SolidOut {
     }
     if (in.paint.a == 255u || out.kind != SOLID) {
         out.colour = paint_light(in.paint.rgb);
-        out.layer = -1;
+        out.layer = select(-1, -2, strip);
     } else {
         out.colour = vec3<f32>(in.paint.rgb) / 128.0;
         out.layer = i32(in.paint.a);
@@ -731,11 +737,14 @@ fn falling(in: SolidOut) -> vec3<f32> {
     let s2 = noise3(vec2<f32>(in.uv.x / 10.0 + 17.0, (t * 260.0 - down) / 70.0));
     let streak = clamp(0.5 + 2.2 * (0.65 * s1 + 0.35 * s2 - 0.5), 0.0, 1.0);
     let w = smoothstep(0.0, min(320.0, 0.8 * in.fallen.y), down);
-    let white = smoothstep(0.75 - 0.45 * w, 1.0 - 0.3 * w, streak) * mix(0.25, 1.0, smoothstep(0.03, 0.5, in.fallen.x));
-    // (The glassy water between the streaks gives back some of the pale sky, as running
-    // water on the flat does, LOOK.md 15.9: an opaque dark plate among it read as a board.)
+    // The lip breaks white in tufts over its first metre, so that the top is no ruler's line.
+    let lip = (1.0 - smoothstep(0.0, 40.0, down)) * smoothstep(0.4, 0.8, s2);
+    let white = max(smoothstep(0.75 - 0.45 * w, 1.0 - 0.3 * w, streak), 0.8 * lip) * mix(0.25, 1.0, smoothstep(0.03, 0.5, in.fallen.x));
+    // (The glassy water between the streaks gives back a little of the pale sky, as running
+    // water on the flat does, LOOK.md 15.9: an opaque dark plate among it read as a board;
+    // four tenths of it everywhere took the Spring's fall's streaks.)
     let horizon = land.sky_horizon.rgb * land.sky_horizon.rgb;
-    let glassy = mix(water * (0.8 + 0.4 * s1), horizon, 0.4);
+    let glassy = mix(water * (0.8 + 0.4 * s1), horizon, 0.15 * (1.0 - streak));
     return mix(glassy, WHITE_WATER * mix(in.light, rough, 0.6), white);
 }
 
@@ -785,6 +794,9 @@ fn depth_at(in: SolidOut) -> f32 {
 
 // How much of the light from the bed the water takes a metre of the way through it.
 const WATER_ABSORB: f32 = 2.4;
+// The most of the sky the surface gives back, at the most glancing look: the water's own
+// colour always stays in it, so that it is never paler than the sky it gives back.
+const SKY_MOST: f32 = 0.65;
 // How long one phase of the flow is carried along before it fades into the other, seconds.
 const FLOW_PERIOD: f32 = 2.0;
 
@@ -830,6 +842,12 @@ fn fs_water(in: SolidOut) -> @location(0) vec4<f32> {
     let world = in.rel.xy + land.anchor.xy;
     let waver = 0.05 * (noise(world / 48.0 + vec2<f32>(t * 0.07, 0.0)) - 0.5);
     let d = max(depth_at(in) / 32.0 + waver, 0.0);
+    // A low step's strip lies a film over the lowest ground across it: where it stands well
+    // over the ground at its sides (a low bank), nothing of it (G23's review: plates).
+    let kept = select(1.0, 1.0 - smoothstep(0.45, 0.8, d), in.layer == -2);
+    if (in.kind == FALL) {
+        return vec4<f32>(fogged(falling(in), in.fog), kept);
+    }
     let to_eye = land.eye.xyz - in.rel;
     let v = to_eye / max(length(to_eye), 1e-3);
     let path = d / mix(max(abs(v.z), 0.05), 1.0, 0.45);
@@ -855,12 +873,14 @@ fn fs_water(in: SolidOut) -> @location(0) vec4<f32> {
     let n = normalize(vec3<f32>(slope * edge * (0.3 + 0.7 * fine), 1.0));
     // The sky it gives back, and the sun's glints (none seen from under the water).
     let r = reflect(-v, n);
+    // (The sky's own colour at the mirrored view's height, not the haze at the horizon's
+    // foot: the pond at a glancing look read as ice, paler than the sky over it.)
     let stored = mix(land.sky_horizon.rgb, land.sky_zenith.rgb, pow(clamp(r.z, 0.0, 1.0), 0.45));
-    let sky = mix(land.fog_color.rgb, stored * stored, smoothstep(0.0, land.reach.z, r.z));
+    let sky = stored * stored;
     let above = select(0.0, 1.0, to_eye.z > 0.0);
     // (A thread is where the running surface is ridged and catches more of the sky.)
     let sheen = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-    let fresnel = min(sheen * 0.9 + threads * 0.35, 0.95) * edge * above;
+    let fresnel = min(sheen * 0.9 + threads * 0.3, SKY_MOST) * edge * above;
     let glint = pow(max(dot(r, land.sun_dir.xyz), 0.0), 300.0) * 3.0 * land.sun_dir.w * edge * above;
     // The water's own colour, a little white in the threads of fast water (they are on its
     // surface: as much of them shows over a shallow bed as over a deep one).
@@ -868,7 +888,7 @@ fn fs_water(in: SolidOut) -> @location(0) vec4<f32> {
     let seen = max(own, threads * edge * 0.5);
     let a = 1.0 - (1.0 - seen) * (1.0 - fresnel);
     let c = (body * seen * (1.0 - fresnel) + sky * fresnel + land.sun_disc.rgb * glint) / max(a, 1e-3);
-    return vec4<f32>(fogged(min(c, vec3<f32>(4.0)), in.fog), clamp(a + glint, 0.0, 1.0));
+    return vec4<f32>(fogged(min(c, vec3<f32>(4.0)), in.fog), clamp(a + glint, 0.0, 1.0) * kept);
 }
 
 // The spray over a fall's foot (land.rs `SPRAY`): sheets standing crossed, seen through,

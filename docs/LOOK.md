@@ -3003,6 +3003,18 @@ no reflection, no colour by depth"). A valley body's outline is its level's cont
   streaks gives back four tenths of the pale sky (an opaque dark plate among the new water
   read as a board). Nothing was added to the land's files: the client already asks the
   ground about every fall (`falls_in`).
+- **Amended the same day, after the orchestrator's review of the steps' frames.** The mill's
+  pond at a glancing look was a near-white sheet under a mid-blue sky: the sky given back is
+  now the sky's own colour at the mirrored view's height (not the haze at the horizon's foot),
+  and never more than 0.65 of what is seen, so the water's own colour stays in it. The
+  Spring's fall had lost its streaks to the sky on its glassy part: that is 0.15 now, and only
+  between the streaks; the lip breaks white in tufts over its first metre; each spray sheet
+  reaches 1.5 m past its share of the foot, wider than the fall. A step's strips showed as
+  plates where the bank is low: each strip holds only as much of the edge's width as the
+  ground under its height allows about its lowest point (looked for in 16 steps across), all
+  of them are seen through, and a strip fades to nothing where it stands 0.45 to 0.8 m over
+  the ground under it. Still open: a few upright faces of the old kind beside a sill in the
+  Spring's steep reach (V29), where a reach's cut edge runs on over its bank.
 - Rejected: the threads by a noise turned to the flow (read 100 km from the land's origin,
   a turn of the way by a hair moved it a cell: pixel noise); the speed carried along without
   phases (the lines sheared into knots within a minute where the speed changes); a white

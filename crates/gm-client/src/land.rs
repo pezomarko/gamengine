@@ -531,6 +531,9 @@ struct SolidVertex {
 const WATER: i8 = 1;
 const FOAM: i8 = 2;
 const SPRAY: i8 = 3;
+/// A strip of a low step's face (LOOK.md 15.9): water, falling where it is steep, seen
+/// through, and nothing of it where it stands well over the ground at its sides.
+const STRIP: i8 = 5;
 /// How far out from a fall's foot the pool is broken white, units: half the fall's height,
 /// from 1.5 m to 7 m; how far over the lower water's surface it lies (its wings half that).
 const FOAM_MIN: f32 = 48.0;
@@ -2455,19 +2458,24 @@ impl TileMesh {
                 } else {
                     strip(i)
                 };
+                // As much of the width as the water holds at each end (its sides over a low
+                // bank are not drawn).
+                let (s0, s1) = (fall.sides[i], fall.sides[i + 1]);
+                let across = |s: [f32; 2], k: usize| a + (b - a) * s[k];
                 let corners = [
-                    at(a + o1, z1),
-                    at(b + o1, z1),
-                    at(b + o0, z0),
-                    at(a + o0, z0),
+                    at(across(s1, 0) + o1, z1),
+                    at(across(s1, 1) + o1, z1),
+                    at(across(s0, 1) + o0, z0),
+                    at(across(s0, 0) + o0, z0),
                 ];
+                let u = |s: [f32; 2], k: usize| u0 + (u1 - u0) * s[k];
                 let n_here = piece.cross(along).normalize_or(out);
                 if rows > 1 && n_here.z >= RUNS_FROM {
                     let flow = [out.x * RAPID_SPEED, out.y * RAPID_SPEED];
                     flat(
                         &corners,
                         &[flow; 4],
-                        [0, 0, 127, WATER],
+                        [0, 0, 127, STRIP],
                         fall.paint,
                         wear::NO_LAYER,
                         true,
@@ -2480,17 +2488,22 @@ impl TileMesh {
                             (n_here.x * 127.0).round() as i8,
                             (n_here.y * 127.0).round() as i8,
                             (n_here.z * 127.0).round() as i8,
-                            WATER,
+                            STRIP,
                         ]
                     };
                     let next = went + piece.length();
                     flat(
                         &corners,
-                        &[[u0, next], [u1, next], [u1, went], [u0, went]],
+                        &[
+                            [u(s1, 0), next],
+                            [u(s1, 1), next],
+                            [u(s0, 1), went],
+                            [u(s0, 0), went],
+                        ],
                         normal,
                         fall.paint,
                         (slant / 16.0).round().clamp(1.0, 254.0) as u8,
-                        false,
+                        rows > 1,
                     );
                 }
                 went += piece.length();
@@ -2536,9 +2549,13 @@ impl TileMesh {
             if height < SPRAY_FROM || n.z > 0.7 {
                 continue;
             }
-            let half = (0.6 * wide).clamp(48.0, 192.0);
             let high = (0.6 * height).clamp(64.0, 384.0);
             let count = (length / 128.0).round().clamp(1.0, 6.0) as usize;
+            // Each sheet reaches 1.5 m past its share of the foot, so that the spray is wider
+            // than the fall and breaks its straight sides (G23's review of V35).
+            let half = (0.6 * wide)
+                .clamp(48.0, 192.0)
+                .max(0.5 * length / count as f32 + 48.0);
             for i in 0..count {
                 let c = p + along * (length * (i as f32 + 0.5) / count as f32) + out * (0.3 * wide);
                 for axis in [along, out] {

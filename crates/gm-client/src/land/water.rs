@@ -306,6 +306,10 @@ pub struct Fall {
     /// rising); a fall higher than `STEP_MOST`, or one that stands upright, is one strip.
     pub rows: u8,
     pub heights: [f32; ROWS_MOST + 1],
+    /// And how much of the edge's width the water holds at each strip's start, from `a`
+    /// (0) towards `b` (1): where the ground across it lies under its height, about the
+    /// lowest of it (a strip stood as a plate over a low bank, G23's review).
+    pub sides: [[f32; 2]; ROWS_MOST + 1],
 }
 
 /// The most strips a face is drawn in, and how long one is at least, units (1.5 m).
@@ -314,6 +318,8 @@ const ROW_LENGTH: f32 = 48.0;
 /// A step no higher than this follows the bed, units (3 m); the water over the bed, units.
 const STEP_MOST: f32 = 96.0;
 const FILM: f32 = 6.0;
+/// How many steps across a strip's start its sides are looked for in.
+const ACROSS: usize = 16;
 
 /// Where a fall's distance round its outline wraps, units: the shader's streaks repeat
 /// there (its noise repeats every 256 cells of 20 units).
@@ -648,6 +654,40 @@ impl Wet {
                 heights[i] = heights[i].min(heights[i - 1]);
             }
             heights[rows] = foot;
+            let mut sides = [[0.0, 1.0]; ROWS_MOST + 1];
+            if rows > 1 {
+                for (i, side) in sides.iter_mut().enumerate().take(rows + 1).skip(1) {
+                    let s = o * i as f64 / rows as f64;
+                    let under = heights[i] + if i == rows { FILM } else { 1.0 };
+                    let g: Vec<Option<f32>> = (0..=ACROSS)
+                        .map(|k| {
+                            let u = k as f64 / ACROSS as f64;
+                            ground(
+                                p[0] as f64 + dx * u + dy / length * s,
+                                p[1] as f64 + dy * u - dx / length * s,
+                            )
+                        })
+                        .collect();
+                    let Some(low) = (0..=ACROSS).filter(|&k| g[k].is_some()).min_by(|&x, &y| {
+                        g[x].partial_cmp(&g[y]).unwrap_or(std::cmp::Ordering::Equal)
+                    }) else {
+                        continue;
+                    };
+                    let wet = |k: usize| g[k].is_some_and(|h| h < under);
+                    let (mut l, mut r) = (low, low);
+                    while l > 0 && wet(l - 1) {
+                        l -= 1;
+                    }
+                    while r < ACROSS && wet(r + 1) {
+                        r += 1;
+                    }
+                    let n = ACROSS as f32;
+                    *side = [
+                        ((l as f32 - 0.5) / n).max(0.0),
+                        ((r as f32 + 0.5) / n).min(1.0),
+                    ];
+                }
+            }
             falls.push(Fall {
                 a: [p[0] as f32, p[1] as f32],
                 b: [q[0] as f32, q[1] as f32],
@@ -659,6 +699,7 @@ impl Wet {
                 along: (self.lengths[k][e] % ALONG_WRAP) as f32,
                 rows: rows as u8,
                 heights,
+                sides,
             });
         }
         falls
@@ -869,6 +910,35 @@ mod tests {
         assert!(h.windows(2).all(|w| w[1] <= w[0]), "{h:?}");
         // The first strip's end: the ramp 46.5 units out (71.6) and the film.
         assert!((h[1] - 77.6).abs() < 0.2, "{h:?}");
+        // The channel is the edge's width all the way down: every strip holds all of it.
+        assert!(
+            f.sides[..=11].iter().all(|s| *s == [0.0, 1.0]),
+            "{:?}",
+            f.sides
+        );
+        // Where the channel narrows to its middle half below the edge (its banks at 100 a
+        // quarter of the way in from each side past x = 1100), the strips hold that half.
+        let narrow = |x: f64, y: f64| -> Option<f32> {
+            if x > 1100.0 && !(100.0..=300.0).contains(&y) {
+                Some(100.0)
+            } else {
+                ground(x, y)
+            }
+        };
+        let upper = water(
+            "stream.00",
+            80 * 4,
+            &[[0, 0], [1000, 0], [1000, 400], [0, 400]],
+        );
+        let lower = water(
+            "stream.01",
+            16 * 4,
+            &[[1400, 0], [2000, 0], [2000, 400], [1400, 400]],
+        );
+        let wet = Wet::of(&[upper, lower], &[], 8192, narrow);
+        let f = *wet.falls.values().flatten().next().expect("a fall");
+        let last = f.sides[usize::from(f.rows)];
+        assert!(last[0] > 0.2 && last[1] < 0.8, "{:?}", f.sides);
     }
 
     /// LOOK.md 15.9: a running body flows along its banks towards the lower body that takes
@@ -985,6 +1055,7 @@ mod tests {
                     (h[0], h[1]) = (80.0, 30.0);
                     h
                 },
+                sides: [[0.0, 1.0]; ROWS_MOST + 1],
             }
         );
         assert!(wet.falls.contains_key(&[0, 0]));
