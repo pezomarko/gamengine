@@ -3672,10 +3672,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
 - **Where a character arrives on the land** (W6 5.1 and its E4). One that comes from a zone
   behind a door (the hub's record of its place is that zone's: the join now carries the zone a
-  position of another zone belongs to, read from the claim, no change of the wire) stands at
+  position of another zone belongs to, read from the claim, no change of the wire; the hub's
+  claim names it since 2026-12-27, HUB.md 3.2: until then it cleared it, and the arrival at the
+  door, tested in the zone alone, never came through a real hub) stands at
   that door: the spawns keyed `from:<zone>` (the valley's nine `from:dungeon` in the quarry,
   facing out), or for a zone whose id is a copy, `from:<its id to the first '-'>`; spread over
-  them as arrivals are; the zone's log says `how="door"`. One with no place of its own here that
+  them as arrivals are; the zone's log says `how="door"` (the journey's gate, below: back from
+  the Dungeon 201 units from its door's middle, at a `from:dungeon` spawn). One with no place of its own here that
   comes from no door (a character that played elsewhere, or whose place is no place to stand
   and has no rest place near) arrives where newcomers do, at the land's `first` spawns, the
   Gateway; until then it stood round the land's first spawn, which in the first build is the
