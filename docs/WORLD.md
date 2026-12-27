@@ -4030,7 +4030,15 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   Gateway; until then it stood round the land's first spawn, which in the first build is the
   pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
   joins with no hub, a bot on its own, arrives as before. One that left the land comes back
-  where it left, as before (a return, section 5).
+  where it left, as before (a return, section 5). 2026-12-27 (package K13; review RV8,
+  finding 1, its second cure): "near" is 512 m on the ground's plane (`SAVED_PLACE_REACH`). A
+  saved place that is no open ground and whose nearest rest place is farther counts as no place:
+  the character arrives where those with no place do, not at a rest place across the country.
+  The bound is what a body can have been pushed or have fallen from where it stood, with room:
+  the valley's rest places lie at most 816 m from their nearest neighbour (r9), so no walked
+  ground of the valley's middle is more than about 408 m from one. The first cure, clearing the
+  saved place of every character whose `pos_zone` is `town` before the land is served as `town`,
+  is the switch-over's.
 - **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
   a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
   from within that door's reach on the ground's plane, the rule the client's prompt reads;

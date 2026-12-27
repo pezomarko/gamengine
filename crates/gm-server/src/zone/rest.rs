@@ -104,6 +104,13 @@ pub fn spot_in(zone: &Zone, world: &dyn CollisionWorld, place: &RestPlace) -> (V
     crate::world::free_spot(zone, world, &place.spawns, 0).unwrap_or((first.origin, first.yaw))
 }
 
+/// How far from its nearest rest place a saved place that is no open ground may be and still
+/// count as a place (review RV8, finding 1; WORLD.md 16): 512 m on the ground's plane. A body
+/// leaves where it stood; one that cannot stand there again (the land rebuilt under it, or a
+/// place of another map that shares the zone's id) is put at the nearest rest place only when
+/// that is near, else it arrives where those with no place do.
+pub(super) const SAVED_PLACE_REACH: f32 = 512.0 * 32.0;
+
 impl Run {
     /// Where the bodies that fight stand (they dealt or took damage within the fight lock),
     /// on the ground's plane.
@@ -151,6 +158,9 @@ impl Run {
     /// arrivals are ([`crate::world::free_spot`] round it), when it is open ground and only a
     /// body is in the way (2026-12-26, review RV2, F6); else at the rest place nearest to it.
     /// `None` when none of these is to be had.
+    /// (A saved place that is no open ground and has no rest place within
+    /// [`SAVED_PLACE_REACH`] on the ground's plane is no place: `None`, and the body arrives
+    /// where those with no place do, WORLD.md 16.)
     pub(super) fn land_return(&self, saved: (Vec3, f32)) -> Option<((Vec3, f32), &'static str)> {
         let (origin, yaw) = saved;
         let walled = super::fixtures::walled(&self.world, &self.fixed);
@@ -168,6 +178,7 @@ impl Run {
             }
         }
         self.rest_spot(origin)
+            .filter(|(at, _, _)| (*at - origin).truncate().length() <= SAVED_PLACE_REACH)
             .map(|(at, yaw, _)| ((at, yaw), "rest"))
     }
 
@@ -550,6 +561,15 @@ mod tests {
         assert_eq!(
             (at, how),
             ((Vec3::new(6000.0, 6000.0, 40.0), 180.0), "rest")
+        );
+        // No ground, and its nearest rest place (`r2`) farther than a saved place's reach:
+        // no place (review RV8, finding 1; the Town map's places on the land were 3.2 km off).
+        let far = Vec3::new(6000.0 + SAVED_PLACE_REACH + 64.0, 6000.0, 40.0);
+        assert_eq!(run.land_return((far, 33.0)), None);
+        let near = Vec3::new(6000.0 + SAVED_PLACE_REACH - 64.0, 6000.0, -500.0);
+        assert_eq!(
+            run.land_return((near, 33.0)).map(|(_, how)| how),
+            Some("rest")
         );
     }
 
