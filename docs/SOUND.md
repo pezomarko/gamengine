@@ -665,7 +665,11 @@ and a bell rings by the world's clock.
   on the Spring's reach in the game's own dumps: with 6 m the water stood 3.0 dB over the
   valley's bed in its 2 kHz octave 10 m from the bank (5.1 at 5 m, 6.3 at 3 m), with 12 m
   4.2 (7.1 at 5 m), where W6 asked it heard within about 30 m; the bank's own level is the
-  composer's. Rejected: the
+  composer's. Decided by the orchestrator (2026-12-27): 12 m stands; a stream is accepted
+  at 6 dB or more over the plain air's 2 kHz octave 5 m from its bank, 3 dB or more at 10 m,
+  and adds nothing beyond its hearing; rejected 6 m (from a bank path 10 m off it is 3.0 dB
+  over the bed, silent from most of its paths) and 24 m (water over most of the valley's
+  floor). How loud a stream should be is an ear's to say last. Rejected: the
   nearest point by distance alone (a slow reach
   nearer than a fast one would win though quieter); a source a body (two reaches side by side
   would take four voices for one stream); a patch of their own for a fall or a stream (the
