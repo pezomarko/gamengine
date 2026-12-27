@@ -24,6 +24,8 @@ against. Numbers in them (rows, bytes, clips) are that day's: the hand-over has 
 | `ELDER-KIT.md`, `elder/` | The Elder's kit. Same data, and `NOTES.md`. | A8, A9 |
 | `review/RA1`, `RA2`, `RA3`, `RA5` | Four cold reviews of the work as merged: every finding with its place, its proof and its cure. The hand-over lists which are still open. | reviewer seat |
 | `tools/` | The scripts that made `audit.toml` and `AUDIT.md` and checked the catalogue. Run from the repository's root. **Not run since they were moved here.** | A2, A3 |
+| `soldier/*.py`, `*.sh`, `elder/*.py`, `*.sh` | The designers' own scripts for keying clips on the rig: a clip's specification, the arms solved against the rig, every frame checked for a weapon passing through its holder, the rows written into `assets/content/anims.toml`, the looking and the sheets. `CLIPS-AS-BUILT.md` section 0 in each folder says how they were run. **They name folders of the machine they ran on (now `cache/...`) and were not run since they were moved here**: read them as the method. | A7, A9 |
+| `AP9/` | The scripts the first kit's effects were run and looked at with (the stage runs, the telegraph measured against what the zone catches, the sheets): the package that ended before its report (`docs/HANDOVER-ABILITIES.md` 6.1). Same warning. | AP9 |
 
 In each body's folder: `clips.toml` (the clips' keys as built), `CLIPS-AS-BUILT.md` (what
 was baked and what was corrected after looking), `recipes.toml` (the designer's effect
@@ -31,7 +33,7 @@ recipes, in the designer's own notation), `fx-as-content.toml` (the same in the 
 `assets/content/fx.toml` reads, where a coder has carried them), `sound_sets.toml` or
 `sounds.toml` and `patches.toml` (the sets and the patches as designed), `identity_kit.toml`,
 `kit_wav.toml` and `reel*.ui`, `reel.conf` (the scripts a reel of the kit is recorded
-with: `docs/HANDOVER-ABILITIES.md` 6).
+with: `docs/HANDOVER-ABILITIES.md` 9.1).
 
 ## Paths in these pages
 

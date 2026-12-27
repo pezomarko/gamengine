@@ -215,11 +215,14 @@ Classic shows of another body's targeted area.)
 
 ## 7. The audit table
 
-`docs/FEEL_AUDIT.md` has one row for every ability: who has it, its verbs and times, and
+`docs/abilities/AUDIT.md` (its source `audit.toml` beside it; named `docs/FEEL_AUDIT.md`
+here until 2026-12-27, a file that was never committed) has one row for every ability as
+they stood on 2026-12-24, before this work: who has it, its verbs and times, and
 for each of clip, effect, sound on use, sound on hit, telegraph and status visual what
 there is and what is aimed at. It is closed body by body: the kits of the eight bodies
 first, then the staff's elements, then the creatures. It is finished when no cell is empty
-that is not marked "by design, because".
+that is not marked "by design, because". Where each kit stands today, by hand, and what
+making the table again from the game's tables takes: `docs/HANDOVER-ABILITIES.md` 3.
 
 ## 8. How it is proved
 
