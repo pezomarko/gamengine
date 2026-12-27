@@ -3254,8 +3254,9 @@ mod tests {
 
     /// CONTENT.md 3 and 5.2, LOOK.md 13.14: the effect recipes and their inks are in the
     /// manifest as the table has them, a recipe for every verb, every layer one the
-    /// client's reader reads; the rows name none of them yet (each is drawn by its verbs'
-    /// recipes: today's look, as data).
+    /// client's reader reads; one row names a recipe of its own, Frost Breath (2026-12-27:
+    /// fifteen layers of particles and glints and the ink `water`), every other is drawn
+    /// by its verbs' recipes (the look of before the table, as data).
     #[test]
     fn the_effect_recipes_are_in_the_manifest() {
         use gm_model::fx::{Beat, Layer};
@@ -3295,7 +3296,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (7, 23, 14));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (8, 38, 15));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3309,7 +3310,15 @@ mod tests {
             (hit.beat.as_str(), hit.lasts.as_deref()),
             ("hit", Some("0.22"))
         );
-        assert!(m.abilities.iter().all(|a| a.fx.is_none()));
+        let own: Vec<(&str, &str)> = m
+            .abilities
+            .iter()
+            .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
+            .collect();
+        assert_eq!(own, [("chill_wave", "chill_wave")]);
+        let breath = m.recipe("chill_wave").expect("Frost Breath's recipe");
+        let beats: Vec<&str> = breath.beats.iter().map(|b| b.beat.as_str()).collect();
+        assert_eq!(beats, ["cast", "release", "hit"]);
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
     }
