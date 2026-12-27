@@ -211,6 +211,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         for c in self.input.text.chars() {
             // (Full: the rest is dropped whole, not sieved for what still fits.)
             if chars.len() >= how.max_chars || bytes + c.len_utf8() > how.max_bytes {
+                self.text_dropped = wanted(&c);
                 break;
             }
             if wanted(&c) {
@@ -221,6 +222,10 @@ impl<'a, C: Canvas> Ui<'a, C> {
             }
         }
         changed
+    }
+
+    pub fn text_dropped(&self) -> bool {
+        self.text_dropped
     }
 
     /// The height a text field needs: its label and its well.

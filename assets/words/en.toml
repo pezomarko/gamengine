@@ -3004,7 +3004,8 @@ not_sure = "Not sure? Take any. In the Yard you can switch as often as you like,
 [ui.create_name]
 title = "What are you called?"
 name = "Name"
-hint = "2 to 24 characters: letters, digits, and single spaces, - or ' between them. A letter first."
+hint = "2 to 24 characters: letters, digits, and single spaces, - or ' between them. A letter first. A letter with a mark counts for two."
+full = "No more fits: 24 characters at most, and a letter with a mark counts for two."
 begin = "Begin"
 back = "Back"
 for_good = "The name is for good."
@@ -3023,7 +3024,7 @@ stack = "{item} ×{n}"
 # name errors (gm-hub-proto names.rs character_name: the hub's words today)
 [ui.name_error]
 too_short = "A name needs at least 2 characters."
-too_long = "A name can be 24 characters at most."
+too_long = "A name can be 24 characters at most. A letter with a mark counts for two."
 first_letter = "A name starts with a letter."
 letters = "Letters, digits, and single spaces, hyphens or apostrophes between them."
 reserved = "That name is kept for the game. Choose another."
