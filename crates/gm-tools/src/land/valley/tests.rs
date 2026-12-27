@@ -909,7 +909,8 @@ fn the_dressing_stands_where_its_table_says() {
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let rows = super::dressing::rows(v).unwrap();
-    assert_eq!(rows.len(), 83);
+    // W14's 83, and the 231 tufts and stones at the yards' wall feet (G10, 2026-12-27).
+    assert_eq!(rows.len(), 314);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

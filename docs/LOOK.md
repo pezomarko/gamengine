@@ -2494,6 +2494,29 @@ no noise. The pack's sizes do not move (a tile is a fixed size in BC1 and ETC2).
 Rejected: the meadow at 6 m (G5: the gain was small, and its rows showed from the raised
 camera); a second, finer tile blended near the eye (a pass the drawing does not have).
 
+**The yards' edges (2026-12-27, G10).** The Training Yard (110 by 88 m) and the mill's yard
+were one dirt to their very walls. The grown cover leaves a yard bare by its rule, so their
+edges are placed things of the dressing (`dressing.csv`, 231 rows):
+- tall grass (`reeds` at 0.4 to 0.85, 0.5 to 1 m high) in a band along the inside foot of
+  the Yard's wall, a tuft every 0.7 to 1.5 m and 0.7 to 1 m off the wall's line, a second
+  smaller one or a stone now and then further out;
+- bare runs of 2 to 5 m, one start in eight; more in three of the corners;
+- the same at the foot of the mill's two dry walls (not the door's, not the wheel's) and
+  along its yard's west and south edges;
+- none on the Gateway, the gap to the rings, the crouch course, the range's butt, the
+  rack, the mill's cart, sacks and miller, or within 5 m of the bridge path's line.
+
+The rows were drawn once by a script kept outside the repository, by the rule above; the
+land's check holds every footprint off the walls, the ways, the water and each other. The
+middle stays worn: the ground under it is one kind, and a worn middle beside grassy edges
+would want a kind of its own, or a ring of the yard's kind by the distance to its wall.
+That is the generator's, and so is a rule of the dressing "along a wall's foot", which
+would put these rows back into a line of the rules.
+
+Rejected: tufts of the cover's own models (the client hides the land's instances of
+them); ferns, which read black at the wall's foot; single tufts every 3 to 6 m (from the
+Gateway they read as litter, not as growth).
+
 ### 15.6 What the country wears (2026-12-26, G3)
 
 The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six
