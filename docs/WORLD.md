@@ -2136,6 +2136,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
   own window go as it read the tiles that had come, walled them off under the body, and
   asked no new world until the body had moved a tile's side, which the wall kept it from).
+  A tile that failed to come is not prepared for a world: it is a wall in it until it has
+  come, its solids read from it then (an empty list prepared for it stood for its solids in
+  every later world, review RV7, finding 3), and bytes that are not the manifest's make a
+  tile one that failed, asked again after the pause.
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,

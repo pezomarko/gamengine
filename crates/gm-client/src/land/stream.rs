@@ -949,20 +949,25 @@ impl Stream {
         })?;
         // A world waits where it is until each of its tiles' solids is prepared, a tile a
         // job (a world of 29 tiles made at once took 9 to 29 ms in a browser).
+        // A tile that failed to come is not prepared (it is left out of the world, a wall,
+        // and prepared once it has come; prepared as a tile of no solids it stood without
+        // them in every later world: review RV7, finding 3).
         if let Job::World(window) = &jobs.0[k]
-            && let Some(&at) = window.iter().find(|at| !self.prepared.contains_key(*at))
+            && let Some(&at) = window
+                .iter()
+                .find(|at| !self.prepared.contains_key(*at) && !self.making.land.failing(**at))
         {
             drop(jobs);
             let began = web_time::Instant::now();
-            let solids = match self.raw.get(&self.making, at) {
-                Ok(Some(t)) => {
-                    t.1.solids
-                        .iter()
-                        .filter_map(|s| gm_land::Prepared::of(s.clone()).ok())
-                        .collect()
-                }
-                _ => Vec::new(),
+            // One that fails its check as it is read is failing from here on, and skipped.
+            let Ok(Some(t)) = self.raw.get(&self.making, at) else {
+                return Some(Done::Prepared);
             };
+            let solids =
+                t.1.solids
+                    .iter()
+                    .filter_map(|s| gm_land::Prepared::of(s.clone()).ok())
+                    .collect();
             self.prepared.insert(at, Arc::new(solids));
             let ms = began.elapsed().as_secs_f32() * 1000.0;
             self.counts.mesh_ms_max = self.counts.mesh_ms_max.max(ms);
@@ -1032,6 +1037,13 @@ impl Stream {
         let walls = |at: [i32; 2]| self.making.land.failing(at);
         #[cfg(not(target_arch = "wasm32"))]
         let walls = |_: [i32; 2]| true;
+        // A tile the world was made without has no solids prepared: they are prepared
+        // again, from the tile, for the world made once it has come (review RV7: the
+        // nothing prepared for it while it failed stood for its solids for good).
+        #[cfg(target_arch = "wasm32")]
+        for (at, _) in &unread {
+            self.prepared.remove(at);
+        }
         let (walls, coming) = split_unread(unread, walls);
         window.retain(|at| !coming.contains(at));
         self.unread(walls);

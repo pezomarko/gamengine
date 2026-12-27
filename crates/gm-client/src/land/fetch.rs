@@ -105,9 +105,15 @@ impl Files {
         }
         let bytes = self.came.lock().expect("the tiles that came").remove(&at);
         match bytes {
-            Some(bytes) => self.manifest.tile_from(at, &bytes).inspect_err(|_| {
-                // Bytes that are not the manifest's: the site is asked the next time.
+            // Bytes that are not the manifest's are a tile that failed to come: a wall
+            // where it lies, asked for again after the pause, of the site (review RV7).
+            Some(bytes) => self.manifest.tile_from(at, &bytes).inspect_err(|e| {
+                log::warn!("the land's tile {at:?}: {e}; a wall where it lies until it comes");
                 self.reload.lock().expect("the tiles to reload").insert(at);
+                self.failed
+                    .lock()
+                    .expect("the failed tiles")
+                    .insert(at, (e.to_string(), now()));
             }),
             None => Err(LandError::Read {
                 path,
