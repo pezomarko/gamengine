@@ -185,7 +185,8 @@ fn draw(
     let vp = view_proj(camera, yaw, pitch, w as f32 / h as f32);
     s.renderer.hud.begin((w, h));
     s.renderer.render(s.gpu, view, vp, &boxes, &s.avatars.draws);
-    s.avatars.end_frame(s.gpu, &mut s.renderer.characters, s.content);
+    s.avatars
+        .end_frame(s.gpu, &mut s.renderer.characters, s.content);
 }
 
 #[cfg(test)]
