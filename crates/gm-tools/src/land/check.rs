@@ -186,7 +186,7 @@ pub const COUNTRY: Counts = Counts {
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
     solids: 11_213,
-    unseen: 102_021,
+    unseen: 101_982,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
