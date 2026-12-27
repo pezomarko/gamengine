@@ -404,8 +404,8 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
 - **On land (2026-12-25, package WN2).** The director holds the land's tiles round its posts
   and round the bodies its minds are near, and its minds walk them as they walk a map's grid,
   with the same rules and numbers (docs/WORLD.md 7, "Minds on land"). Two things are the land's:
-  a mind's search there stops at 20,000 nodes (`MIND_EXPANSIONS`: the tiles have no table to say
-  at once that there is no way), and a tile nobody holds is, to a mind, a tile without a floor
+  the minds' searches of a tick share 4,096 nodes (`MIND_EXPANSIONS`, since 2026-12-26; until then
+  20,000 a search: the tiles have no table to say at once that there is no way), and a tile nobody holds is, to a mind, a tile without a floor
   (none is built inside a tick). Posts, leashes, encounters and pull one, fight all are this
   document's, unchanged.
 
