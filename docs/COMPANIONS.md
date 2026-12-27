@@ -185,6 +185,19 @@ without it is refused at the start. A map lends as before, everywhere in it.
   3.3's rule for a hire (no companion vanishes in the middle of a fight), and the creatures are
   leashed, so a fight is not carried far. Rejected: at once (a commander a camp chases over the
   line would lose three of its four bodies in the fight, and the ledger its participants).
+- **How many at once** (the architect, 2026-12-27, on package K16's measure). A zone lends at
+  most `--lend-most N` squads at once (no switch: no bound, as before); the journey's stack
+  gives **32**, about 150 bodies with their commanders and the valley's posts. A bound
+  character who comes into a lending zone while N are out is lent nothing and told so once in
+  the zone's line ("Every recruit here is out with a squad. Yours join you when one comes
+  back."); it waits, and when a squad frees (its commander walked out, or left) the first who
+  came and still stands in the zone is lent, at the next check. One who walks out while it
+  waits leaves the line, and is told again if it comes back to a full valley. Why: the order
+  asks that the valley holds with 64 bodies inside its lines, and sixty-four bound commanders
+  with their squads, 279 bodies, put the tick's p99 over `max_tick_p99_us` with or without the
+  tiles (section 14); sixty-four bound players in the starting valley at once is not the
+  valley's case, and a number in the stack moves when a measure says so. Rejected: no bound
+  (the tick's line crossed by a crowd of the bound); moving `max_tick_p99_us`.
 - **What stays.** Hires are never let go by this (`Director::dismiss_recruits` takes the
   recruits alone); on land they come along wherever the zone allows squads, as on a map. A
   session that ends, a travel or a logout takes the whole squad, as before (3.2).
@@ -1561,7 +1574,11 @@ than a fifth of a core; the back-to-back run shows what a wait then costs (the b
 time to the next renewal). So the next cure (two renewals, a build in steps) is not proposed.
 **Sixty-four commanders pass `max_tick_p99_us`** with or without the tiles (4,705 and 5,149 us):
 279 bodies are more than the line's 16 humans and 48 companions, the zone's step alone 1,353 at
-its p99; a matter for the architect if 64 bound players in the valley is a case to hold.
+its p99. The architect, the same day: the valley lends at most 32 squads at once on the
+journey's stack (`--lend-most`, 3.4). **Thirty-two** (`thirty_two_lent_squads_in_the_valley`:
+11, 11 and 10 commanders; 119 minds, 151 bodies), after, at load 12 falling to 4: the director
+a tick 719 us mean and 3,303 at its p99, a mind 9.9 us the worst 5 s, director + step 3,660 us
+at the p99 (under 4,000), the worst tick 8.2 ms, no renewal tick over 1.9 ms, no wait.
 
 ## 15. Deliberately absent
 

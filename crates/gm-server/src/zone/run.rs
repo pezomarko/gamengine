@@ -58,6 +58,9 @@ pub(super) struct Run {
     pub(super) scenes: scenes::Scenes,
     /// The hub's characters who fell and are not up again.
     pub(super) fell: std::collections::BTreeSet<EntityId>,
+    /// Where the zone lends at most `--lend-most` squads at once: the commanders who came
+    /// while that many were out, in the order they came, each told once (`lend.rs`).
+    pub(super) lend_waiting: Vec<EntityId>,
     /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
     pub(super) order: order::Order,
     /// The map's doors and chests, and what its chests hold (START.md 5, "Doors").
@@ -180,6 +183,7 @@ impl Run {
             early_presses: BTreeMap::new(),
             scenes: Default::default(),
             fell: Default::default(),
+            lend_waiting: Vec::new(),
             order,
             fixed,
             raid,

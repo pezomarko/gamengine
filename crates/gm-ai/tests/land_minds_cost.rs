@@ -342,6 +342,17 @@ fn sixty_four_lent_squads_in_the_valley() {
     );
 }
 
+/// The same with thirty-two, the most the journey's stack lends at once (`--lend-most 32`,
+/// COMPANIONS.md 3.4): 11 at Orchard Wood's goal, 11 at Ridge Wood's, 10 at the Spring's.
+#[test]
+#[ignore = "a measurement: needs the first build in GM_LAND; run in a release build"]
+fn thirty_two_lent_squads_in_the_valley() {
+    lent_squads(
+        "thirty-two",
+        [("orchard", 11), ("ridge", 11), ("spring", 10)],
+    );
+}
+
 /// `fights`' commanders (the fight's goal, how many) with the lent squad in the valley: above.
 fn lent_squads(label: &str, fights: [(&str, usize); 3]) {
     use gm_ai::director::{CompanionSpec, EncounterState, TileWorker};

@@ -491,6 +491,7 @@ impl Run {
         let at = self.zone.player(id).map(|p| p.mover.mv.origin);
         if at.is_some_and(|at| self.lending_at(at) == super::lend::Lending::In)
             && self.may_borrow(id)
+            && self.lend_or_wait(id)
         {
             self.lend_recruits(id);
         }
