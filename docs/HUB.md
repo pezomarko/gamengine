@@ -305,6 +305,14 @@ the saved coordinates of the previous map (the origin for a new character), usua
 wall. The Phase 4 round trip did not notice because its assertions were about the database;
 it now also requires the bots to cover ground in both zones.
 
+**A claim carries the state as saved, its `zone` too** (2026-12-27, package K9; WORLD.md 16).
+Until then the hub cleared `zone` in a claim whenever the position was another zone's, and a
+zone could not tell where a body came from; a zone on land needs it to stand one that comes from
+behind a door at that door (the valley's `from:dungeon` spawns). Every zone still places a body
+at a position only when `zone` is its own (`gm-server` `net.rs` `placed_in`, the one reader of
+it): a map's arrival from another zone is at a spawn, as before. No message, column or version
+changed.
+
 ### 3.3 Handoff
 
 1. Client → zone: `FromClient::Travel(zone)`.
@@ -845,7 +853,8 @@ changed, no column was added and no version moved.
 - **Exactly one place** (1.4) holds as on a map. While the character plays there,
   `location_zone` names the zone on land; every save (30 s, the leave, a handoff, the zone's
   stop) writes `pos_zone` as that zone and `position` and `yaw` in the land's one frame
-  (WORLD.md 3). A claim hands the position to that zone alone (3.2). The hub keeps no place on
+  (WORLD.md 3). A zone places a body at the position only when it is its own (3.2); since
+  2026-12-27 a claim names the zone of another's position, where the body comes from. The hub keeps no place on
   land of its own: which spot a returning body stands on is the zone's to say, from the record
   (WORLD.md 5: where it left when a body can stand there now, else the rest place nearest to it).
 - **The first arrival.** `Enter` with no zone named takes the hub's `--start-zone` for a

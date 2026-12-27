@@ -713,7 +713,7 @@ struct Hello {
 
 /// Where a claimed character stood, as the zone `zone` reads the hub's record: its place
 /// here when the saved position belongs here, else the zone that position belongs to.
-fn placed_in(
+pub(crate) fn placed_in(
     state: &gm_hub_proto::protocol::CharacterState,
     zone: &str,
 ) -> (Option<(Vec3, f32)>, Option<String>) {

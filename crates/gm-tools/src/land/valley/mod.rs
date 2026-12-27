@@ -181,7 +181,7 @@ pub fn air(v: &Valley) -> Result<Vec<(String, String)>> {
         "zenith 52 108 196",
         "horizon 214 222 226",
         "sun 255 240 210",
-        "fog 0.000012 of 180 186 190",
+        "fog 0.000007 of 180 186 190",
     ] {
         if !sky.contains(part) {
             return Err(anyhow!(
@@ -193,7 +193,7 @@ pub fn air(v: &Valley) -> Result<Vec<(String, String)>> {
         ("gm_sky_zenith".to_string(), "52 108 196".to_string()),
         ("gm_sky_horizon".to_string(), "214 222 226".to_string()),
         ("gm_sun_color".to_string(), "255 240 210".to_string()),
-        ("gm_fog_density".to_string(), "0.000012".to_string()),
+        ("gm_fog_density".to_string(), "0.000007".to_string()),
         ("gm_fog_color".to_string(), "180 186 190".to_string()),
     ];
     for k in ["gm_ambience", "gm_music", "gm_danger"] {

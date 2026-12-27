@@ -727,4 +727,64 @@ mod tests {
         assert!(!run.fell_at.contains_key(&creature) && !run.fell_rest.contains_key(&creature));
         assert!(run.fell_at.contains_key(&human) && run.fell_rest.contains_key(&human));
     }
+
+    /// A map zone given a claim that names another zone and a position there places the body at
+    /// a spawn of its own, as before the hub named it (HUB.md 3.2, 2026-12-27).
+    #[tokio::test]
+    async fn on_a_map_a_claim_from_another_zone_arrives_at_a_spawn() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/built/vocab.bsp"
+        );
+        let mut run = a_run(ZoneWorld::load(Path::new(path)).unwrap());
+        let build = run.zone.content.build("blade").unwrap().clone();
+        let state = gm_hub_proto::protocol::CharacterState {
+            build,
+            zone: Some("dungeon".into()),
+            position: [10.0, 20.0, 30.0],
+            yaw: 90.0,
+            viewport: 0,
+            play_seconds: 0,
+        };
+        let (origin, from) = crate::net::placed_in(&state, "town");
+        assert_eq!((origin, from.as_deref()), (None, Some("dungeon")));
+        let join = crate::net::HubJoin {
+            character: 7,
+            origin,
+            from,
+            play_seconds: 0,
+            model: None,
+            squad: Vec::new(),
+            gear: gm_hub_proto::protocol::GearReading {
+                seq: 1,
+                gear: Default::default(),
+                templates: Default::default(),
+                stacks: Vec::new(),
+                bar: vec![None; 4],
+                essence: None,
+                locked: 0,
+                journey: gm_hub_proto::protocol::Journey {
+                    passed: vec!["arrival".into(), "yard".into()],
+                    bound: false,
+                },
+                build_seq: 0,
+            },
+            party: Default::default(),
+            gm: false,
+            build_seq: 0,
+        };
+        let (id, _, _) = run.place_arrival(None, 0, Some(&join)).unwrap();
+        let at = run.zone.player(id).unwrap().mover.mv.origin;
+        println!("a claim from the dungeon at 10,20,30 arrives at {at}");
+        assert!(
+            at.distance(Vec3::new(10.0, 20.0, 30.0)) > 64.0,
+            "not at the other map's spot"
+        );
+        assert!(
+            run.world
+                .spawns
+                .iter()
+                .any(|s| s.origin.truncate().distance(at.truncate()) <= 160.0)
+        );
+    }
 }

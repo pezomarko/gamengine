@@ -2100,6 +2100,19 @@ the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, t
 again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
 cover's reach (the same models twice on a meadow, and the cap kept full).
 
+**Grown things rise from the ground (2026-12-26, package K10; review RV6, finding 1).** A
+grown thing came and went at its whole size the frame the density at its distance passed
+its share (668 in one frame within 20 m in 10 s at a run on the old table). Each thing now
+knows the distance it grows to (where the density times a cell's area falls to its share,
+found once when its block is looked at) and rises from the ground over the last 4 m before
+it, sinking past it: nothing appears or goes whole. The things drawn and their count are
+the same, only their size changes, and a frame no longer asks the table's density of each.
+The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the nearest first
+(review RV6, finding 4: the first frame and every arrival looked at about sixty blocks at
+once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
+in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
+change keeps the last frame's things (it made about 130 runs anew).
+
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
 moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its
@@ -2165,6 +2178,15 @@ the network. The wasm memory with the whole country held 39.5 MB (WebGPU) and 50
 (WebGL2) at the Gateway, 37.9 and 46.9 MB after the walk, under the 64 MiB line. Frames at
 60 Hz, the 99th percentile 17.4 to 20.9 ms. On the software GPU (SwiftShader, `land-cpu`,
 483 tiles held, load 29) 20.8 ms a frame (WebGPU) and 29.7 ms (WebGL2) at 1920x941.
+
+What it costs the browser builds (2026-12-27, the merged tree on main a2a1bc37): the land
+added 450,571 and 460,025 bytes of wasm to the WebGPU and WebGL2 builds (133,989 and 135,279
+packed), 2,880 to the native client; of the code, 86 copies of the sort (each sort with a
+closure of its own: 83 KB) and the shaders' comments (16 KB, a browser fetches every byte)
+were the cheap part to cut: the land's sorts call two functions (`stream::by_rows`,
+`stream::nearest_first`) and `build.rs` gives the client its shaders without comments or
+indentation. That took 38,246 bytes off the WebGL2 wasm (5,309 packed: 1,551,382 of the
+1,572,864 line).
 
 Rejected: tiles in packs (the land's format would change, a pack carries tiles nobody wants
 and one changed tile is a new pack); a Web Worker (a second instance of the module, a second
@@ -3304,6 +3326,72 @@ a mix), so two spacings must agree along their shared edge, the fine tile's ever
 node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
 and the collider and the drawing must take the edge as the coarse one's.
 
+**The City's places, blocked out (2026-12-27, package G8).** What the game needs to run in the
+City is in the City's own tables (`entities.map.txt`, `landmarks.csv`; the outer posts in
+`six/entities.map.txt`), its names in `en.toml`; a list of every place against what the tables
+held is kept outside the repository ("The City's places", 2026-12-26). Now: **the tavern** is a
+house of its own on the Great Square's west edge, 24 by 14 m, hollow, a door 4 m wide and 3.5 m
+high facing the square, the goal `hire` inside and an area with the air `hall` (a door's band,
+192); the plan's 84 by 60 m block, which stood on lane.04 with no door, is gone. **The forge**
+(the plan's building) has its `gm_forge` 1.5 m off its south wall under the chimney's end, a
+`gm_rack` beside it (no practice there: it lends nothing, START.md 3.3) and the smith's post
+(`smith#2`). **The Arena's door** has a `gm_travel` to `arena` before its portcullis, the goal
+`to:arena`, and four arrivals keyed `from:arena` facing out; the area before it is
+`arena_gate`, and the City's `arena` area is `arena_ground` (the key `arena` is the Arena's
+zone and its words). **The Great Market's grid** is 16 by 16 tiles 10 m apart (256: a full
+zone's 200 bodies each with a stall and room over, half the 512 a land may have, a 6 m aisle
+round every stall), its east column the play stack's sellers' (a table read by people, part 3).
+**Rest places**: 22 groups of four spawns, each named (`city_square`, `city_north_gate`, ...;
+the generator makes none for the City since), so that no point of a street or lane lies more
+than 420 m from one, measured on the plan's sampled lines; every spawn faces the Bell Tower.
+**Signposts**: a second post on the square, inside and outside each gate, East, South and West
+Street at the ring, and the forks of East Street with lane.13 and of West Street with lane.11
+(14 posts of 46 arms, and the Gardens a fifth arm on North Street's at the ring; a post holds
+five). `market_quarter`'s box now holds the Great Market and the Storehouse; the City's green is
+**The Common** (DECISIONS 2026-12-24, 18). Measured: `land
+check` green on the pair (186 of 186 places) and the country (461 of 461); the four pins and
+the counts of every build taken again (the pair 2,701 solids, 115 spawns, 51 signs, 5 goals,
+20 areas, 115 props; the country 59 areas of 64, 125 signs, 34 goals, 262 spawns, 258 props).
+In the build `pair` alone Quarry Hills' spawns are no rest places any more (a land that names
+one names them all; the first build and the country name Quarry Hills' by the generator). The
+tavern's door is 4 m and on one row of the land's cells: at 3 m the flood, which goes from
+triangle to triangle, did not see through it. Rejected: the plan's tavern made hollow (an 84 m
+hall, on a lane); a grid at 5 m (a stall within the block cannot be reached when its neighbours
+stand); the City's rest places left to the generator (two, 1.5 km apart). The houses stay A:
+B, decided, is a rule of the generator's (it reads the houses from `world-plan.json` and builds
+one solid a part); its table is kept outside the repository for the coder.
+
+**The tavern and the forge seen** (2026-12-27, package G8, after their first pictures at fifty
+paces). The client shades a face by its normal alone, so the tavern's door showed the back wall's
+inner face lit as the front and did not read as a door: the inside is lined dark (`bo_dark`,
+0.25 m on the back and side walls' inner faces) and the door reads as an opening. The plan's forge
+read as a long blank wall: an open lean-to on two posts against its south wall (14 by 7 m, roofed
+at 4 m) shelters the hearth (3 by 2 m, 1 m high) and its chimney to 13 m, which takes the place of
+the chimney on its ridge; the `gm_forge` stands before the hearth. Plain volumes in the forge's
+colours (`landmarks.csv`); the pair's drawn solids 2,708.
+
+**The City's views** (2026-12-27, package G8): `views.csv` (the City's tables, read by people), a
+standard view of each place from a body's eye at about fifty paces (a signpost from fifteen
+metres), each eye clear of every box with nothing between it and the place: C01 the tavern from
+the Great Square, C02 the forge from its south side, C03 the Great Market from the way in, C04
+the Arena's door from the ring lane, C05 the square's second post before the Bell Tower, C06
+inside the East Gate (the build `country`; in `pair` and `first` the gate is shut boxes), C07
+South Street at the ring. Each looked at once in the real client (headless and muted, 1920 by
+1080, the build `country`; the pictures are kept outside the repository): each reads as what it
+is with nothing but volumes, the market only once stalls stand (`--stalls 256` draws them on the
+grid's 256 tiles; empty, it is an open paved square).
+
+**Who stands in the City** (2026-12-27, package G8): `people.csv` (the City's tables, read by
+people, not by the generator), a spot for each of the play stack's people (`scripts/dev/play.sh`):
+the Fine Goods seller, the keeper, the quartermaster, the armourer and the weaponsmith on the
+Great Market's east column, tiles 15,15 down to 15,11 (the way in from the Great Square by
+lane.04 meets that column first), facing east as the grid's keepers do; the tavern's keeper (no
+person of the play stack today) 2 m before the tavern's front beside its door, facing the
+square; and the smith, whose post is in the places. Rows only: no new creature, and play.sh does
+not read it yet (W6 8.2 puts the keeper, the quartermaster and the sellers on the valley's Green
+at the switch-over and the Fine Goods seller in the City: these are the City's spots for a stack
+that stands them there).
+
 **The first build** (2026-12-25, package WV1): `gm-tools land build first` writes the pair
 and Monastery Valley as one land, from the valley's inputs beside the pair's; section 16.
 
@@ -3578,6 +3666,16 @@ two since the dressing's seats took the benches' places, 2026-12-26) moves out a
 to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
+**Goals within reach of what they point at** (2026-12-27, package G8; the orchestrator's finding:
+a newcomer who walked to the rack's marker was lent nothing). A goal of the start stands within
+reach of its thing, on the side a walker comes from, as the Town's did: `rack` 64 units south of
+the `gm_rack` (was 144; a rack lends within 120), `arrival` 64 south of the nearest dummy (was
+128), `to:dungeon` 64 south of the `gm_travel` (was 176; its prompt reaches 96), `market` 96 west
+of the grid's first tile, before its counter (was 226 from every tile; a stall sells within 120),
+`smith` inside the smithy's open front, 100 from the `gm_forge` and 107 from the smith (was 303
+from the forge; the forge works within 120, the smith speaks within 160). `rite` stands 48 from
+the altar and keeps its place. The first, lake and country pins move.
+
 **Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
 refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
 `assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
@@ -3731,10 +3829,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
 - **Where a character arrives on the land** (W6 5.1 and its E4). One that comes from a zone
   behind a door (the hub's record of its place is that zone's: the join now carries the zone a
-  position of another zone belongs to, read from the claim, no change of the wire) stands at
+  position of another zone belongs to, read from the claim, no change of the wire; the hub's
+  claim names it since 2026-12-27, HUB.md 3.2: until then it cleared it, and the arrival at the
+  door, tested in the zone alone, never came through a real hub) stands at
   that door: the spawns keyed `from:<zone>` (the valley's nine `from:dungeon` in the quarry,
   facing out), or for a zone whose id is a copy, `from:<its id to the first '-'>`; spread over
-  them as arrivals are; the zone's log says `how="door"`. One with no place of its own here that
+  them as arrivals are; the zone's log says `how="door"` (the journey's gate, below: back from
+  the Dungeon 201 units from its door's middle, at a `from:dungeon` spawn). One with no place of its own here that
   comes from no door (a character that played elsewhere, or whose place is no place to stand
   and has no rest place near) arrives where newcomers do, at the land's `first` spawns, the
   Gateway; until then it stood round the land's first spawn, which in the first build is the
@@ -3749,6 +3850,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
   client is not the rule).
+- **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
+  newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
+  `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever
+  it sees (a sight above none: not a dummy, a person or a Sparring Master, who fight only who
+  strikes them) and beyond its camp's leash and 256 units of the camp's middle; a goal of the
+  camp's own name is its stage's and stands by it. The other half of E19, every goal, rest place
+  and spawn reached on foot from the first spawns, is the places' check (234 of 234). On the
+  first build (release, load about 8): 2 camps, 6 posts, 155 spawns and 20 goals clear, no road's
+  ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
+  The Captain's post waits for his row, and with it his clearance.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

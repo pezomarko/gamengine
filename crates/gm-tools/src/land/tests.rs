@@ -632,13 +632,13 @@ fn the_pair_is_written_and_read_back_as_one_world_with_its_places() {
     assert_eq!(instances, 14_085);
     let places = w.places();
     let count = |c: &str| places.iter().filter(|e| e.classname() == c).count();
-    assert_eq!(count("gm_spawn"), 31);
+    assert_eq!(count("gm_spawn"), 115);
     assert!(gm_bsp::player_start_in(places).is_some());
-    assert_eq!(gm_bsp::areas::areas_in(places).len(), 19);
-    assert_eq!(gm_bsp::areas::goals_in(places).len(), 3);
-    assert_eq!(gm_bsp::marks::signs_in(places).len(), 13);
+    assert_eq!(gm_bsp::areas::areas_in(places).len(), 20);
+    assert_eq!(gm_bsp::areas::goals_in(places).len(), 5);
+    assert_eq!(gm_bsp::marks::signs_in(places).len(), 51);
     assert_eq!(gm_bsp::stall_grids_in(places).len(), 1);
-    assert_eq!(gm_bsp::scenery::props_in(places).len(), 66);
+    assert_eq!(gm_bsp::scenery::props_in(places).len(), 115);
     assert_eq!(w.zones().len(), 2);
     assert_eq!(w.waters().len(), 15);
     assert_eq!(w.pieces().len(), 1);
@@ -834,7 +834,7 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
         "is refused",
         "seams:",
         "not of the step that holds it",
-        "counts: 2694 solids",
+        "counts: 2707 solids",
     ] {
         assert!(
             faults.iter().any(|f| f.contains(want)),

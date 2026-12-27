@@ -1890,8 +1890,8 @@ the = "the Castle"
 line = "Walls, four towers and a keep on Castle Hill. Its gate is shut."
 
 [place.green_city]
-name = "The Green"
-the = "the Green"
+name = "The Common"
+the = "the Common"
 line = "Open grass and trees inside the north-west wall."
 
 [place.gardens]
@@ -1908,6 +1908,11 @@ line = "Streets of workshops round the forge, north-west of the Great Square."
 name = "Market Quarter"
 the = "the Market Quarter"
 line = "The south-west of the City, round the Great Market and the Storehouse."
+
+[place.arena_ground]
+name = "Arena Ground"
+the = "the Arena Ground"
+line = "Open ground round the Arena and before its door, below Castle Hill."
 
 [place.river_quays]
 name = "River Quays"

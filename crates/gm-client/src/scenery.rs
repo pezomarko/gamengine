@@ -578,7 +578,11 @@ fn pipelines(
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("scenery"),
         source: wgpu::ShaderSource::Wgsl(
-            format!("{GLOBALS_WGSL}{}", include_str!("scenery.wgsl")).into(),
+            format!(
+                "{GLOBALS_WGSL}{}",
+                include_str!(concat!(env!("OUT_DIR"), "/scenery.wgsl"))
+            )
+            .into(),
         ),
     });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

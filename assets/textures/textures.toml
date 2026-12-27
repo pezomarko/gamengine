@@ -282,7 +282,7 @@ span = 256
 source = "Drawn by scripts/art/textures.py, by the game's authors"
 from = "drawn by the script"
 licence = "CC0-1.0"
-pixels_sha256 = "f6ebb81f4268f0a28679d1ec6015110284c9cd70ab2e1480240adc97acfbc188"
+pixels_sha256 = "2facffd936bd2238382e26feb5058745bc311d0864d707f72deec94a87805ac5"
 
 [[tile]]
 name = "field_soil"
@@ -427,6 +427,14 @@ source = "Rock Face, by Greg Zaal and Dario Barresi (Poly Haven)"
 from = "rock_face, painted, made cream white, beds and flints drawn"
 licence = "CC0-1.0"
 pixels_sha256 = "71ecaa809d65bf66270cd9ce683fbe4f35e4a34d25791fa91aa675e163743869"
+
+[[tile]]
+name = "turf"
+span = 192
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "e01201ca22f14e97cb855c04e01f177cd9d6432145c960408ccbacaf9acd9729"
 
 # Names maps used before there were tiles, and the tile each wears.
 [[alias]]

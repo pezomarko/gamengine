@@ -295,7 +295,7 @@ words = "place.town"                          # W6 D8: served as town at the swi
 gm_ambience = "vale"
 gm_music = "valley"
 gm_danger = "danger-6 D2 A2 C2"
-sky_and_light = "W4 5.3's row for Monastery Valley: zenith 52 108 196, horizon 214 222 226, sun 255 240 210, fog 0.000012 of 180 186 190 (seen 3.1 km)"
+sky_and_light = "W4 5.3's row for Monastery Valley: zenith 52 108 196, horizon 214 222 226, sun 255 240 210, fog 0.000007 of 180 186 190 (thinned from 0.000012 on 2026-12-27, G10: the walls 1.2 to 2.2 km off kept half their colour; docs/LOOK.md 15.5)"
 
 [people]                                      # every post: creature row, encounter, where, facing (yaw), and why there (W6 3, 4.2, 4.3; re-placed where W10 says)
 heart_local = [
