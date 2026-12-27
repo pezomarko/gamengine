@@ -435,6 +435,12 @@ it does not know goes on to the next: one stream, one notice.
 - `Content` answers the content pack the hub loaded and one line or two of plain words for
   each of its preset builds (`blurb` in `assets/content/builds.toml`, at most 160
   characters, required), in the pack's order. The blurbs are not part of the pack.
+  2026-12-27 (K12, review RV12): a stage of the pack grew by its `part` (START.md 5, "Stages
+  in parts"), so the pack is another record on all three wires that carry it:
+  `PLAYER_VERSION` 22 (`PlayerResponse::Content`), `HUB_VERSION` 39 (`HubResponse::Content`)
+  and `PROTOCOL_VERSION` 56 (the zone's `Content`, PROTOCOL.md 62). Until then an old client
+  passed the player's version, failed to read the pack at the roster ("invalid utf8") and
+  asked again every second, never told it was another build.
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; the
   hub's `--start-zone ID`; the zone called `town`; every other zone by name. It takes the

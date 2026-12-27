@@ -1845,3 +1845,13 @@ the `Content`; and a game master has `GmOp::Fixture`.
   is on, a blow, a bolt, an area's pulse or a harmful status of that body does nothing to
   a body that is no enemy of its, and nothing is told of it.
 - Nothing from the zone changed.
+
+## 62. Changes in v56 (a stage's part in the content, 2026-12-27)
+
+`PROTOCOL_VERSION` 56 (START.md 5, "Stages in parts"; review RV12).
+
+- **`Content.pack`**: a stage (`StageDef`) carries its `part` after its reward (empty: the
+  journey's own). Nothing else of the message moved, but a pack of one build is unreadable
+  to the other (17,097 bytes against 17,099 with today's content, "invalid utf8" both
+  ways), so the number moves; the hub's two wires that carry the pack moved with it
+  (`PLAYER_VERSION` 22, `HUB_VERSION` 39: HUB.md 3.8).
