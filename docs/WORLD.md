@@ -3881,6 +3881,36 @@ zone's line keep their heights.
 - Rejected: the noise in a frame along the line (fans of stripes beyond its bends); ridges
   with knife tops (the far ring's coarse cells drew them as teeth on the skyline). The first,
   lake and country pins move.
+- *The faces' relief* (the same day, second part): on the skyline's ground, a buttress and
+  its gully across the fall line every 200 m (warped by the noise drawn out three times down
+  the face, so 100 to 300 m apart): a rounded buttress up to 80 m proud, a gully as deep with
+  a V floor, the depth varied by 30 %; counted along x on the faces that look north or south
+  and along y on those that look east or west, mixed by the bearing, so a gully runs down the
+  fall line. It grows over the first 350 m of height over the foot (the nearest kept ground,
+  blurred over 64 m), so that a gully's floor keeps at least two thirds of the face's slope:
+  no gully is a way up. It fades to nothing where the face rolls over into the crest (the
+  slope from 52 down to 32 degrees) and from 260 to 380 m beyond the line (the ridges behind
+  the crest keep their skyline). Measured on the first build: 275,319 nodes of the sheet moved,
+  none kept, the flood the same; 6,211 cells of the ring's box gentler than the mover's floor
+  (snow-holding gully floors and ledges), none reached from a zone's ground; two tiles of the
+  east wall's face to half units (37 on the first build). `land check` on the three builds: no
+  fault, the same reach and shots. The tiles over the base: the first build 59,799 bytes more
+  packed (the bare land's 3,124,829, the pair's 2,922,530), the country 60,092 more
+  (7,790,429, 0.8 %), raw the same. Two check heights on the east wall's face, 16 and 20 m
+  beyond the hollow fill under it, are the land's now (the test's comment lists them).
+- Rejected for the relief: the noise of the skyline turned into knife gullies (on the
+  plateau's ridges it drew creases, on the face nothing the far ring's 64 m normals keep);
+  plain value noise across the fall line (runs of one sign a kilometre long); a frame along
+  the line smoothed (its nearest point sticks at each bend's vertex: stripes); the relief
+  faded in by the distance from the foot (the faces are 250 to 320 m deep and 700 m high: a
+  fade by distance left their middles at half).
+- *Not done: a foot of talus cones* (the brief's third part). The cones would stand on the
+  valley's own ground at the walls' feet, where the woods, the Spring and the camps are: the
+  valley's kinds would have to wear `bo_scree` on them (`kinds.rs`), its trees thin on them
+  and the reference's tables of trees and strewn things change (`trees.csv`,
+  `dressing-strewn.csv`), and the check heights of the Spring's and the eastern fill's
+  transects move on ground a body walks on. Each is another seat's file or a rule this
+  package keeps.
 
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
