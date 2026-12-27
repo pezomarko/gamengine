@@ -793,6 +793,72 @@ that is not marked "by design, because".
   draws to all fifteen. The online frame's pin is 229,182 vertices (229,620), the numbers the
   sound's package measured on the old code with the same change. The drawn pose's part of
   that finding (the fade out of a wind-up) is the sound's package's.
+- 2026-12-25. The first kit is seen (package AP9, coder seat; 1.1, 2, 4, 6; LOOK.md 13.15).
+  The Sorceress is the first body whose every ability shows what it is, the true shape and
+  reach of what it will hit before it lands, and what it did: her eight rows name recipes
+  of their own (`fx.toml`: 8 recipes, 129 layers, 8 inks, the staff's head as a point; the
+  manifest 19,604 to 32,893 bytes). What was built for it:
+  1. **Telegraphs** (standard 1): a cast has the numbers of the area it will make and the
+     anchor `aim`, where the zone will put it, by the zone's own rules in the client's
+     picture (`fx/aim.rs`); a rim whole, in dashes or in teeth says whose it is. Flame
+     Burst shows the row's cone from the cast's first tick (until now a full disc of its
+     length round her feet, after it landed: six times the area it hits), the Fireball its
+     burst's footprint where its line ends now, the Seal its circle at the aim, swept like
+     a clock.
+  2. **The moments** nothing made: a body's release and a cut cast, a bolt's impact on a
+     body and on the world, a bursting bolt's one burst, a body an area caught, a guard's
+     open, whiff and parried: each from what the frame already has (LOOK.md 13.15's
+     table), and only for a recipe that has the beat, so that rows without a recipe are
+     drawn to the pins as before.
+  3. **Fields** her layers need, all closed-form triangles: an arc in degrees, copies over
+     an arc, `rise`, `fling`, a bolt's past places, flames lying back along its way, a
+     mark on a surface, a glow before its anchor (`fore`), a layer seen from outside.
+  4. **The first person's form** (6): what stands on the own pose is drawn on the view
+     model's points (`Avatars::eye_points`, the feel's package's, picked into this branch)
+     at a third of its size and at most 60 pixels of 1080 lines; the free hand's glow is
+     not drawn; a ring round the body is not drawn (`seen = "outside"`); a bolt comes out
+     of nothing over its first 0.08 s (it flashed across half the frame as it left the
+     eye, as the bolt of before did). Her telegraphs lie on the floor ahead as in the third
+     person. Not the effects': the pale edge of Quickening and the view model's motion
+     (the feel's package).
+  **Every layer of the designer's file** (127): 67 carried whole, 49 carried with a loss
+  said beside them in `fx.toml`, 11 not carried: 10 are marks on a body (Burning, Silenced,
+  Quickened: the status marks' package), 1 is what a mark becomes far away. The losses: the
+  cone is the row's sector along the facing and not the footprint by the zone's test at the
+  view's pitch (15 layers); a bolt's fade-in (9); a glint or a small flame where a streak
+  was designed (10); tongues round their anchor where a row across the eye's line was
+  designed (4); a bolt's trailing flames at one size (3); and eight single ones.
+  **A telegraph against the truth**, on the stage with the middle training dummy (a
+  colossus's capsule: 18 units of radius, 60 tall) placed by the unit, the look level:
+  Flame Burst's rim is drawn at the row's 220 units; the dummy 233 units ahead was caught
+  (Burning) and at 239 was not (the zone's test puts the edge at 236.1 for that capsule).
+  The Seal's rim is drawn at 128 units round the aim (First Person, looking 20 degrees
+  down: 122.6 units ahead); the dummy 143 units beyond the aim was caught (Silenced) and at
+  149 was not (the zone's edge: 146). So the drawn edge is the row's, and a body is caught
+  when its own body reaches it: its ring at its feet touching the rim means caught, to
+  within 3 units either way in both cases. Not measured: the cone under a pitch (the
+  designer's table: looked 10 degrees down it catches only within 25 degrees of the facing
+  and from 36 to 65 units out), and the Fireball's footprint against its burst.
+  **What a client cannot know**, where the recipe draws on what it has: another body's
+  chosen target (its aimed area is traced along its facing); a parry of another's that
+  met a blow (taken from its guard coming down before a whiff's time); what a bolt of
+  another's met (asked of the client's own picture when the bolt is gone); a cast shorter
+  than a frame that no frame drew. For the package that takes a wire version, beside the
+  three already accepted (a hit's kind, a hit's word with its strike's tick, a friend's
+  health): the ability a bolt, an area and a hit's word are of (today: what their owner
+  last acted); the target of a cast; a parry met, told to those who see it; harm over time
+  told by its tick (a Burn's pulse).
+  Rejected: per-ability code; the pitched footprint (585 tests a frame for one cone, and
+  the rule is the row's own shape); holding the Fireball's footprint through the flight
+  (the cast's layers end with the cast); a list of sizes a copy; drawing a ring round the
+  eye in the first person.
+  Files beyond the brief's list: `crates/gm-client/src/fx/aim.rs` (new); `app/online.rs`
+  (the function `aim_bodies`, the two calls that tell a cast's aim, one that shows the own
+  parry's word, one that tells the first person); `app/frame.rs` (the posed pass, three
+  lines); `crates/gm-client/src/avatars.rs` (one line at the top of `Avatars::points`, the
+  join with the feel's package); `crates/gm-tools/src/content.rs` (the counts of one
+  test); `crates/gm-model/src/manifest.rs` (one test reads the format's number from the
+  constant, at the merge of main).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
