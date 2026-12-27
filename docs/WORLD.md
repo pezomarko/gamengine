@@ -4386,3 +4386,24 @@ height, solid or place moves, and the roads' own cells stay `bo_road`; the navig
 shoulders off the grass as road (543 shoulder cells in the moor, 524 in the marsh; 1,943 verges
 stay). Rejected: a drier verge tint for every zone (the verge is one row, and the valley turned a
 drier one down). Test `a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass`.
+
+**The City's row houses** (2026-12-27, package G16; W13 6.1's alternative B, decided; the
+orchestrator's word of that day). Every drawn part of a house is cut along its longer side
+into row houses of equal width, 6 to 9 m by a hash of the house, sharing the part's frame so
+that they meet exactly; each has the house's storeys or one fewer or one more by a hash (2 to
+5), its eaves over the ground at its own middle, the house's foot, a gable of 50 degrees (0.6
+of its width, at most 7 m) whose ridge runs square to the part's longer side so that each gable
+faces the street, and one of the three red roofs by a hash (`[city.houses] row_houses`, the
+pair's `params.toml`). The 1,552 parts become 8,654 row houses (G8's table of the same rule,
+made from whole units, has 8,652: two parts lie on a half where the count rounds). The plan's
+roof colour of a house (slate among them) gives way to the rows' three reds. Measured on the
+country (load 9 to 12): solids 4,176 to 11,278; the land 9,858,823 to 10,027,322 bytes, the
+City's 144 tiles 393,835 to 562,337 bytes packed; the client at North Street and at the Bell
+Tower, 600 turning frames, on the integrated GPU at 1920 by 1080 4.73 to 4.81 and 2.63 to 2.70
+ms at the median, on the software GPU at 1280 by 720 9.5 to 10.7 and 9.8 to 12.1 ms (p99 at most
+18.7; the cap 40); the native client's peak memory 235 to 245 MB on the integrated GPU, 439 to
+459 MB on the software GPU (over the desktop cap of 320 MiB already before: the country held
+whole). `land check`: places 461 of 461 as before; 6 triangles fewer of 6,981,097 reached in the
+City (a row's inner corners rounded to quarter units stand up to an eighth of a unit off the
+part's side). Rejected: a table of the 8,652 boxes in the repository (the rule keeps the plan
+the only source of the houses).

@@ -49,11 +49,11 @@ pub struct Counts {
 
 pub const PAIR: Counts = Counts {
     tiles: 1482,
-    // 1,552 houses, 255 + 255 of the wall, 20 towers, 12 + 6 of the gates, 154 landmarks (the
+    // 8,654 row houses (the drawn 1,552 parts cut in rows, G16), 255 + 255 of the wall, 20 towers, 12 + 6 of the gates, 154 landmarks (the
     // tavern's eleven solids in the place of the drawn block's walls and roof, the forge's
     // lean-to, hearth and chimney in the place of its chimney: G8), 227 of the
     // test's edge, 227 rocks.
-    solids: 2708,
+    solids: 9810,
     // 14,085 trunks and 63 colliders of props (G8's eleven sign posts in the City and before
     // the North Gate).
     unseen: 14_148,
@@ -78,12 +78,12 @@ pub const PAIR: Counts = Counts {
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
-    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,369 of its
+    // The pair's 9,810 less the test edge's 26 West Pass rows; the valley's 1,369 of its
     // table's 1,400 rows (a roof on its walls' footprint one solid with them; the passes'
     // climbing stretches in pieces since 2026-12-27) less the 53 its dressing replaces (the
     // Narrows' shut gate and 14 stretches on the walls' unwalkable ends among them, which
     // stay as colliders, unseen), and its 96 weirs' sills.
-    solids: 4094,
+    solids: 11_196,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
     // and the 14 wall stretches under the crags,
@@ -144,7 +144,7 @@ pub const LAKE: Counts = Counts {
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 4106,
+    solids: 11_208,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
     unseen: 46_533,
@@ -178,7 +178,7 @@ pub const COUNTRY: Counts = Counts {
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces.
-    solids: 4176,
+    solids: 11_278,
     unseen: 102_005,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
