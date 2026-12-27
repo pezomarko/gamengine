@@ -1278,6 +1278,9 @@ bit.
   fifth of a second to flood; one built inside a tick stalls the zone for everybody, and the
   first run of this package's chase had the sentinel's own search build one while its soldier
   ran off (the package's log 02).
+  Since 2026-12-27 (package K16) a renewal builds nothing on the tick's thread: the tiles it
+  picks are built by a worker and come into use at the next renewal ("As built: tiles built off
+  the tick's thread", below).
 - **Posts** are the land's entities as a map's are a map's: `gm_creature`s among the land's
   places, read by the same reader. The pair has none by design. For development a zone on land
   takes `--posts FILE`, an entities file of `gm_creature`s alone (anything else is refused),
@@ -1299,7 +1302,7 @@ bit.
   land takes `--squads`, and `--recruits` with `--lend-in ZONE[,ZONE]` (the zones of the land
   that lend; the journey's stack names `monastery_valley`). The hold round a commander is still
   built at the renewals, one tile a renewal (`BUILDS_A_RENEWAL`); measured with sixteen lent
-  squads in COMPANIONS.md 14.
+  squads in COMPANIONS.md 14. Since K16 (2026-12-27) off the tick's thread (below).
 - **Orders on land** (2026-12-27, package K15). The zone hands its world to the order
   (`Director::order_on`; `Director::order` stays the world-less call, a map's, and on land it
   refuses a `MoveTo` as before). On land a `MoveTo` is asked of the held tiles with the store's
@@ -1369,6 +1372,65 @@ cap of 200,000 for a mind's search on land (the same run); a hold as wide as a c
 round its post (the bodies its minds are near are held instead, and a post's tiles are the ones
 its creature can stand on); a post's tiles dropped while its creature is dead (its encounter
 stands again where they are).
+
+**As built: tiles built off the tick's thread (2026-12-27, package K16; proposal (3) of 13,
+decided on K15's measure).** Since K15 every commander lent a squad in Monastery Valley holds
+the tiles 4,096 units round it, and the renewals built them inside the tick: 12 builds of 158 to
+388 ms in 120 s with sixteen commanders, a stall for every player of the zone (COMPANIONS.md
+14). Now nothing of a tick builds a tile after the zone serves; the posts' tiles are still
+built at the start, before it serves. The rule keeps a zone's results the same run to run,
+whatever a thread's speed:
+
+1. The renewal at tick T picks its builds as before (`BUILDS_A_RENEWAL`, the bodies nearest a
+   mind first, each body's nearest tiles first) and makes one job of them (`Tiles::job`): those
+   tiles in that order, and the store as it is at T, its held tiles and its remembered entries
+   (shared, not copied: a tile is never changed once built, and the entries are copied on
+   write), with the fixture boxes of the world the renewal floods against
+   (`CollisionWorld::fixture_boxes`: the solids of every door open). It borrows nothing: the
+   worker floods against a handle of its own on the land's collider.
+2. A worker builds from that copy alone what `Tiles::get` would have built at T, one tile
+   after the other, each with every rebuild of a held neighbour that its new entries call for
+   (`TileJob::run`).
+3. The results are taken into the store at the next renewal (renewals are a second apart),
+   before its holds: the tiles in the order built, the entries learned, the counts
+   (`Tiles::take`). Nothing changes the store in between: a renewal drops its idle tiles
+   before it posts, and the minds' searches and the orders read it with its builds off.
+4. A build not finished then is waited for there (the join), so the tick in which a tile comes
+   into use never hangs on a thread's speed. A wait is a stall again: counted
+   (`LandStats::waits`, the longest `wait_max_ms`), and the zone says so in a line when one
+   passes 5 ms. The longest wait is the job's builds less the second: a tile is 0.16 to 0.39 s
+   on this land at load 12 to 17, so a wait takes a tile and three rebuilds or more, or a
+   machine so loaded that the worker gets less than a third of a core. How often:
+   COMPANIONS.md 14.
+5. A director without a worker (gm-ai's tests, an offline harness) runs the job on its own
+   thread when the renewal posts it and takes it in at the next renewal as the worker's is
+   taken: the same tiles in the same ticks. Until a tile is taken in the minds read it as
+   unheld, as before: no floor there; a search towards it finds no way, and the navigator
+   walks straight at the goal (COMPANIONS.md 7).
+
+Changed from the rule as first proposed (several jobs a renewal, taken in in tile order): one
+job a renewal, its tiles built one after the other on the copy, so that the second sees the
+first's tile and entries as the inline renewal did, and the deferred store is the inline store
+a second later, to the byte (gm-nav's test). Taken in tile order, each job would miss the
+others' tiles and entries.
+
+- **The worker**: one thread a zone on land (`gm_ai::TileWorker`), started with the zone's
+  director and joined when the zone stops (it finishes the build in hand). One, not a pool: a
+  renewal builds one tile, at most 0.4 s of its second, and the builds of one job follow one
+  another by nature; a pool is for when a renewal builds more. It lives in gm-ai, not gm-nav:
+  gm-nav is in the client, and the browser has no thread (the job and its build are gm-nav's,
+  plain data and a function).
+- **Memory while a build is in flight**: what the build itself takes, as on the tick's thread
+  (the flood of one tile, a few MB, and the tiles it makes, 1.1 to 1.3 MB each on this land);
+  one job is in flight at a time, and its copy shares the store's tiles and entries. It keeps
+  no dropped tile alive: idle tiles are dropped before the post and after the take-in.
+- **What moves**: a tile a renewal builds comes into use a renewal later than before; nothing
+  else. A map's director has no tiles and does not move.
+
+Rejected: results taken in as they come (a run's ticks would hang on the machine's speed); a
+pool (above); the worker in gm-nav (the browser build); a hold of the valley's tiles for the
+zone's life (about 120 tiles, 250 MB) and a smaller hold alone (fewer stalls, each as long),
+the architect's.
 
 **As built: the coarse graph's second pass (2026-12-25, package WN2).** A tile that gains an
 entry after its areas were taken (a floor only a later neighbour's flood leads onto) had what
@@ -2823,7 +2885,7 @@ that every zone's inputs share.
   K15's measure, COMPANIONS.md 14, "Sixteen lent squads in the valley"): (3) decided and
   scheduled as the next package; sixteen lent squads in the valley built twelve tiles inside the
   tick in 120 s, 158 to 388 ms each, and put `max_mind_us` over its line. The switch-over waits
-  for it.
+  for it. 2026-12-27 (package K16): built (7, "As built: tiles built off the tick's thread").
 
 - 2026-12-25, package WL5, the client in a zone on land (team World, coder seat: the land in
   the client). Built as 8 says ("the land a zone runs on") and measured there; section 4

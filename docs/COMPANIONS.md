@@ -470,6 +470,12 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
   20,000 a search: the tiles have no table to say at once that there is no way), and a tile nobody holds is, to a mind, a tile without a floor
   (none is built inside a tick). Posts, leashes, encounters and pull one, fight all are this
   document's, unchanged.
+  2026-12-27 (package K16): the tiles a renewal picks are built off the tick's thread and come
+  into use at the next renewal, a second later, whatever the thread's speed (docs/WORLD.md 7,
+  "As built: tiles built off the tick's thread"). Until then such a tile is unheld to the
+  minds, as a tile beyond a renewal's one build always was: no floor there, a search towards it
+  finds no way, and the navigator walks straight at the goal (no mind does more with a blocked
+  way). Creatures, companions and their numbers are unchanged.
 
 ## 8. Creatures
 
@@ -545,6 +551,10 @@ not there.
   at the edge it stops chasing and uses what reaches. Whether a fight is over is the encounter's call
   (section 9), and a reset puts the creature back on its post at once: there is no walking
   home to be exploited.
+- **On land** (2026-12-27, package K16): a creature walks the tiles held round its post and
+  round the bodies it is near (section 7). A body's tile that is still being built (off the
+  tick's thread, taken in at the next renewal) is no floor to it until then: it walks straight
+  at the body, leashed as ever, as it did where a renewal had not yet built the tile.
 
 ## 9. Encounters
 
@@ -1517,7 +1527,9 @@ minds are a third of the line. `max_tick_p99_us` (4,000) holds, the most does no
 changed; decided the same day: WORLD.md 7's proposal (3), tiles built off the tick's thread, is
 the next package, and the switch-over waits for it (until then no land on `main` lends).
 Rejected: holding the valley's tiles from the start (about 120 tiles, 250 MB); a smaller hold
-alone (fewer builds, each still a stall).
+alone (fewer builds, each still a stall). 2026-12-27 (package K16): built; the measure again,
+with sixteen commanders and with sixty-four, and how often a renewal waits for its build: the
+next part.
 
 ## 15. Deliberately absent
 
