@@ -2819,7 +2819,11 @@ that every zone's inputs share.
   posts' tiles built in threads at the zone's start (8.2 s on one thread for sixteen spread
   camps before it serves); (3) tiles built off the tick's thread before squads come to land (a
   commander's hold is four tiles, a fifth of a second each, at a renewal); (4) the road's cost of
-  0.5 kept, to be measured again on the valley's ways.
+  0.5 kept, to be measured again on the valley's ways. 2026-12-27 (the architect, on package
+  K15's measure, COMPANIONS.md 14, "Sixteen lent squads in the valley"): (3) decided and
+  scheduled as the next package; sixteen lent squads in the valley built twelve tiles inside the
+  tick in 120 s, 158 to 388 ms each, and put `max_mind_us` over its line. The switch-over waits
+  for it.
 
 - 2026-12-25, package WL5, the client in a zone on land (team World, coder seat: the land in
   the client). Built as 8 says ("the land a zone runs on") and measured there; section 4

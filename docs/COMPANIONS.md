@@ -1492,6 +1492,33 @@ all green:
    orders, the sentinel's bar, the mender's sanctuary in green and the reset and clear
    messages.
 
+### Sixteen lent squads in the valley (2026-12-27, package K15)
+
+`crates/gm-ai/tests/land_minds_cost.rs`, `sixteen_lent_squads_in_the_valley` (ignored; `GM_LAND`
+the first build): sixteen bound Soldiers with the Dungeon's three, six at Orchard Wood's goal,
+five at Ridge Wood's, five at the Spring's, each played by the raider brain, against every post
+of the valley's zone: 23 posts, 71 minds, 87 bodies. Counted a tick: the director (its tiles'
+renewal, the minds' pre- and post-step) and the zone's step; 120 s, release, a machine of 32
+threads at load 12 to 17 (not the `mind_machine`). The posts' tiles: 5 (5.7 MB), 1.3 to 1.7 s at
+the start; held at the end 17 tiles, 18.1 MB. The three fights were cleared in 8 to 37 s.
+
+| A tick | Mean | p99 | Most | A mind, mean / the worst 5 s |
+|---|---|---|---|---|
+| the director, all ticks | 612 to 614 us | 3,183 to 3,194 | 300 to 388 ms | 8.6 / 68 to 84 us |
+| the director, the 12 ticks that built a tile left out | 199 us | 2,499 | 5.1 ms | 2.8 / 9.6 us |
+| the zone's step | 138 to 153 us | 310 to 335 | 0.5 to 4.3 ms | |
+| both | 750 to 767 us | 3,290 to 3,357 | 300 to 388 ms | |
+
+**Over its line: `max_mind_us` (25 a mind, the worst five seconds)**, by the tiles the
+commanders' holds build at the renewals inside the tick (round each commander as far as a
+`MoveTo` reaches; one tile a renewal, 158 to 388 ms each, twelve in the run). Without them the
+minds are a third of the line. `max_tick_p99_us` (4,000) holds, the most does not: a tick of
+158 to 388 ms is a stall for every player of the zone. Told to the architect before anything
+changed; decided the same day: WORLD.md 7's proposal (3), tiles built off the tick's thread, is
+the next package, and the switch-over waits for it (until then no land on `main` lends).
+Rejected: holding the valley's tiles from the start (about 120 tiles, 250 MB); a smaller hold
+alone (fewer builds, each still a stall).
+
 ## 15. Deliberately absent
 
 No taunt, no threat meter on the wire, no enrage timer (PLAN.md 1.2), no boss immunity
