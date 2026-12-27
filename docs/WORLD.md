@@ -2144,7 +2144,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   A tile that failed to come is not prepared for a world: it is a wall in it until it has
   come, its solids read from it then (an empty list prepared for it stood for its solids in
   every later world, review RV7, finding 3), and bytes that are not the manifest's make a
-  tile one that failed, asked again after the pause. When a tile that had failed comes, the
+  tile one that failed, asked again after the pause. A world made without a tile as a wall
+  is made again when the tile comes, not at each ask (the recheck of review RV7: a world at
+  every retry), the wall said once a tile; and in a browser a world is never made whole on
+  the frame, even when the body stands beside a tile that has come. When a tile that had failed comes, the
   tiles held beside it are meshed again: they were meshed with the land's edge on its side
   (review RV7, finding 7). What a long walk would grow is not kept (finding 9): the bytes of
   tiles that came and that no job reads any longer are let go at the next plan (the
@@ -2166,8 +2169,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
   until one has come its ground is open where it stands. The trees' models (3.7 MB for the
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
-  (the site lists the scenery's files, `files.txt`); a model that fails is asked again after
-  4 s, three times at the most (review RV7, finding 4: it was never asked again).
+  (the site lists the scenery's files, `files.txt`); a model or its crown that fails is
+  asked again after 4 s, waiting in the queue and not in a worker, three times at the most,
+  the last time drawn without the crown (review RV7, finding 4 and its recheck).
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every

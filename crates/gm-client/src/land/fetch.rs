@@ -149,6 +149,14 @@ impl Files {
             .retain(|at, _| keep(*at));
     }
 
+    /// Whether the bytes of the tile at `at` have come and are not read yet.
+    pub fn came(&self, at: [i32; 2]) -> bool {
+        self.came
+            .lock()
+            .expect("the tiles that came")
+            .contains_key(&at)
+    }
+
     /// Whether the tile at `at` has come (and is not read yet) or failed to come.
     pub fn ready(&self, at: [i32; 2]) -> bool {
         self.came

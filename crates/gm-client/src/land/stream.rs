@@ -552,6 +552,12 @@ pub struct Stream {
     /// neighbours are meshed again.
     #[cfg(target_arch = "wasm32")]
     recovered: Vec<[i32; 2]>,
+    /// In a browser: the tiles the world held was made without, as walls (they failed to
+    /// come); when one has come the world is made again with it.
+    #[cfg(target_arch = "wasm32")]
+    lacks: Vec<[i32; 2]>,
+    /// The tiles said to be left out as walls, said once each until they are taken in.
+    walls_said: HashSet<[i32; 2]>,
     /// What is held, at what level; what is asked and not come; what could not be read.
     held: HashMap<[i32; 2], Level>,
     asked: HashMap<[i32; 2], Level>,
@@ -618,6 +624,9 @@ impl Stream {
             prepared: HashMap::new(),
             #[cfg(target_arch = "wasm32")]
             recovered: Vec::new(),
+            #[cfg(target_arch = "wasm32")]
+            lacks: Vec::new(),
+            walls_said: HashSet::new(),
             held: HashMap::new(),
             asked: HashMap::new(),
             failed: HashSet::new(),
@@ -797,11 +806,21 @@ impl Stream {
                 });
                 if self.failed.len() < before {
                     self.planned = None;
-                    // A world made without it holds it no longer: one is asked again,
-                    // and made when it has come.
-                    self.world_holds.retain(|h| !retried.contains(h));
                     self.recovered.extend(retried);
                 }
+            }
+            // A tile a world was made without as a wall has come: that world holds it no
+            // longer, and one is made with it (the recheck of review RV7: dropped at every
+            // retry, a world was made at every retry for as long as the tile failed).
+            let files = &self.making.land;
+            let raw = &self.raw;
+            if let Some(k) = self
+                .lacks
+                .iter()
+                .position(|&at| raw.holds(at) || files.came(at))
+            {
+                let at = self.lacks.swap_remove(k);
+                self.world_holds.retain(|h| *h != at);
             }
         }
         if let Some(fine) = shown.fine_to() {
@@ -896,6 +915,7 @@ impl Stream {
                         shown.take_in(mesh);
                         self.held.insert(at, level);
                         self.counts.taken += 1;
+                        self.walls_said.remove(&at);
                         // A tile that had failed has come: its neighbours were meshed with
                         // the land's edge on its side, and are meshed again (review RV7,
                         // finding 7: the edge stayed until they were let go).
@@ -1068,6 +1088,12 @@ impl Stream {
         }
         let (walls, coming) = split_unread(unread, walls);
         window.retain(|at| !coming.contains(at));
+        #[cfg(target_arch = "wasm32")]
+        for (at, _) in &walls {
+            if !self.lacks.contains(at) {
+                self.lacks.push(*at);
+            }
+        }
         self.unread(walls);
         window
     }
@@ -1075,7 +1101,8 @@ impl Stream {
     /// Tiles a world was made without, said once each; not asked to be meshed again.
     fn unread(&mut self, unread: Vec<([i32; 2], String)>) {
         for (at, e) in unread {
-            if self.failed.insert(at) {
+            self.failed.insert(at);
+            if self.walls_said.insert(at) {
                 log::warn!("{e}; the tile {at:?} is left out, a wall where it lies");
             }
         }
@@ -1095,20 +1122,20 @@ impl Stream {
         if near.iter().all(holds) {
             return None;
         }
-        // In a browser the world is made now only of tiles that have come; else it is
-        // asked for before every other job and made when they have.
+        // In a browser the world is never made whole on the frame (9 to 29 ms): it is
+        // asked for before every other job and made of solids prepared a tile a job (the
+        // recheck of review RV7: a tile that came beside the body made it at once).
         #[cfg(target_arch = "wasm32")]
         {
-            let window = within(&self.making, body, self.reach.collider + self.reach.margin);
-            if !window.iter().all(|&t| has(&self.making, &self.raw, t)) {
-                if !self.world_asked {
-                    let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
-                    jobs.0.push_front(Job::World(window));
-                    self.world_asked = true;
-                }
-                return None;
+            if !self.world_asked {
+                let window = within(&self.making, body, self.reach.collider + self.reach.margin);
+                let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
+                jobs.0.push_front(Job::World(window));
+                self.world_asked = true;
             }
+            None
         }
+        #[cfg(not(target_arch = "wasm32"))]
         match self.collider_about(body) {
             Ok(w) => Some(w),
             Err(e) => {
