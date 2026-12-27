@@ -48,7 +48,7 @@ struct GripsToml {
 }
 
 /// `[blow.NAME]`: a kind of blow as the path its weapon takes (LOOK.md 6.8).
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlowRow {
     /// Both hands are on the weapon through it, when the weapon has a second point.
@@ -60,7 +60,7 @@ pub struct BlowRow {
 /// A moment of a path: a stance's `at`, `to`, `edge` and `turn` at the time `t`, counted
 /// in the blow's parts (0 its start, 1 where it lands, 2 the end of its active part, 3
 /// its end).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KeyRow {
     pub t: f32,
@@ -79,7 +79,7 @@ pub struct KeyRow {
 }
 
 /// A hold's `kick`: what a shot does to its stance.
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KickRow {
     /// Back along the bore, lengths of the arm.
@@ -91,7 +91,7 @@ pub struct KickRow {
 }
 
 /// `[hold.NAME]`: what every prop of the hold shares.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HoldRow {
     /// `"left"`: the hold's own hand is the left (a bow).
@@ -126,7 +126,7 @@ pub struct HoldRow {
 }
 
 /// How a thing lies on the back: its station, and its turns there.
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BackRow {
     #[serde(default)]
@@ -139,7 +139,7 @@ pub struct BackRow {
     pub roll: f32,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Laid {
     #[default]
@@ -164,7 +164,7 @@ impl BackRow {
 }
 
 /// A hold's `second`: the second hand's way with a long haft.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SecondRow {
     /// How far from the first hand it is carried, in breadths of the body's shoulders
@@ -186,7 +186,7 @@ fn whole() -> f32 {
 
 /// A hold's stance: `at` the palm from the shoulder in arm lengths, `to` the haft's and
 /// `edge` the edge's direction, all as (forward, outward, up) in the body's own frame.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StanceRow {
     pub at: [f32; 3],

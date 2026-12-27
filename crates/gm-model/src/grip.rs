@@ -551,6 +551,20 @@ pub fn carry_led(pose: &mut Pose, rig: &Rig, grip: &Grip, stance: &Stance, left:
     placed(pose, rig, grip, stance, left, (1.0, slid, true));
 }
 
+/// The same with the weapon left where its numbers have it, in its holder too: what the pose
+/// bench measures against ([`crate::blow::keep_clear`] says of it what a blow is moved by;
+/// the game draws none of this).
+pub fn carry_unkept(
+    pose: &mut Pose,
+    rig: &Rig,
+    grip: &Grip,
+    stance: &Stance,
+    left: bool,
+    slid: f32,
+) {
+    placed(pose, rig, grip, stance, left, (1.0, slid, false));
+}
+
 fn placed(
     pose: &mut Pose,
     rig: &Rig,

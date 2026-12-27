@@ -215,15 +215,21 @@ const HEAD_BACK: f32 = 0.3;
 /// not reach). The clip's own trunk and arms are gone: they were written for another
 /// weapon, and a trunk that turns as it likes takes the head into the weapon's way.
 pub fn lead(pose: &mut Pose, rig: &Rig, grip: &Grip, led: &Led, left: bool) {
-    let half = Quat::from_rotation_y((led.lean * 0.5).to_radians());
-    let back = Quat::from_rotation_y((-led.lean * HEAD_BACK).to_radians());
+    stand(pose, led.lean);
+    crate::grip::carry_led(pose, rig, grip, &led.stance, left, led.slide);
+}
+
+/// The trunk as a path has it ([`lead`]), before the weapon is placed: upright over whatever
+/// the hips do, leaned by `lean` degrees, the head held back.
+pub fn stand(pose: &mut Pose, lean: f32) {
+    let half = Quat::from_rotation_y((lean * 0.5).to_radians());
+    let back = Quat::from_rotation_y((-lean * HEAD_BACK).to_radians());
     pose.rot[bone::SPINE] = (pose.rot[bone::HIPS].inverse() * half).normalize();
     pose.rot[bone::CHEST] = half;
     pose.rot[bone::NECK] = back;
     pose.rot[bone::HEAD] = back;
     pose.rot[bone::CLAVICLE_L] = Quat::IDENTITY;
     pose.rot[bone::CLAVICLE_R] = Quat::IDENTITY;
-    crate::grip::carry_led(pose, rig, grip, &led.stance, left, led.slide);
 }
 
 /// What a shot does to the stance of what is aimed (`kick` of a hold's row): knocked back

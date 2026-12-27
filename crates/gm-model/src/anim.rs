@@ -506,7 +506,7 @@ const RECOVER_MOST: f32 = 2.0;
 
 /// Where in a clip a stance is, `t` seconds after it began: the wind-up, the active part
 /// and the recovery stretched to the ability's own times when they are known.
-fn clip_seconds(clip: &Clip, state: u8, t: f32, act: Option<Act>) -> f32 {
+pub fn clip_seconds(clip: &Clip, state: u8, t: f32, act: Option<Act>) -> f32 {
     let end = clip.seconds();
     let strike = clip.mark(clip.strike);
     let rest = clip.mark(clip.rest);
