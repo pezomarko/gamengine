@@ -2681,6 +2681,16 @@ the faces' lower third (the relief grows in over 350 m of height, so that no gul
 up), and the east wall near to (8-face). Finer relief would add little until the client draws
 the far ring's normals from the full heights: now they are smoothed over 64 m.
 
+**The far faces (2026-12-27, G20).** From the Green, the Dungeon Road, the cart track, the
+gorge's rim, High Moor and the downs every steep face still read as one flat grey (or the
+zone's olive) with level bands. What holds, step by step:
+- **The table.** The rock is warm at G10's lightness (tint 0.60, 0.565, 0.51 against 0.55,
+  0.57, 0.62; the same luminance): under the warm sun a lit face reads as stone, and the
+  dome's blue cools the shade. Its strata are at 1 over 110 m (2 over 90 m drew level stripes
+  across every wall), its macro at 96 m (61 m was a fine mottle from 100 m on), and snow comes
+  in over 140 m with 200 m of noise (80 and 120: a ruled line from afar). Rejected: a lighter
+  warm rock (0.66, 0.62, 0.56), which lost the walls' mass against the horizon.
+
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
 of every outdoor frame was a field of yellow matchsticks. The tile is drawn again with
