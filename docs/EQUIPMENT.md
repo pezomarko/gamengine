@@ -135,7 +135,25 @@ two-handed holds are "a later phase". Proposed, the fifth value and the rule for
   `Animator::advance_motion`). The hand is turned about the haft so that it runs on from
   its forearm, and holds over the haft or under it (its thumb to the business end or to
   the butt), whichever lays its palm on the arm's own side; the haft lies on that palm by
-  its seat (`hand::Hands::seat`). A point out of reach is first slid towards the first
+  its seat (`hand::Hands::seat`).
+  **A long haft is held in a mixed grip, the hands apart (2026-12-27, the owner after he
+  played: "hammers and axes are held wrongly, both hands from upper side").** It is a rule
+  of the hold, `second` in its row of `grips.toml`, so a new hafted weapon has it by
+  naming its hold (`hafted`: great axe, war hammer, maul, scythe; and the spear's and the
+  staff's): `apart`, how far up the haft from the rear hand the leading hand is carried,
+  in breadths of the body's own shoulders (17 units on the Brute, 9 on the Sorceress),
+  and no further than the prop's own `second`, which for such a prop is the furthest a
+  hand may hold, under the head (less on a short haft); `palm = "under"`, the leading
+  hand turned the other way than the rear one, its thumb to the head too, so that its
+  palm is under the haft and its fingers close up round it where the rear palm is over
+  it, as a felling axe or a sledge is carried (`gm_model::grip::Palm`); and `slide`, the
+  share of that spacing left when the leading hand has slid down to the rear one, as it
+  does in a blow (in the states the stance is not laid in), turning over on the way to
+  hold as the arm reaches nearest; it goes back up after, over a fade's length. The rear
+  fist is near the butt: the great axe's and the maul's palms are set back on their hafts
+  (`palm` of their rows). A hilt (great sword, claymore) and a stock keep the fixed
+  point. A test holds, on every body of the bundle, the hands apart by that measure with
+  the leading palm under the haft and the rear palm not, standing, striding and guarding. A point out of reach is first slid towards the first
   hand (down to four tenths of the way: a broad body with short arms holds its hands
   nearer together); then the shoulders are turned under the weapon, which stays where
   the clip has it (the trunk turned step by step, the head left looking where it looked,
