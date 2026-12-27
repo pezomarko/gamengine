@@ -2233,8 +2233,17 @@ Both browser builds draw and walk a land; the native client does what it did.
   a tile of the window that failed to come keeps the wait until it comes, for a failed
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
-  page's line is the land's alone to say (the wait's end wiped it); after 30 s the page says the land is still coming (the zone waits two minutes
-  for a first tick, `FIRST_INPUT_SECS`); the land's open says the same after 30 s, and a
+  page's line is the land's alone to say (the wait's end wiped it). **The wait is a
+  placement's alone and ends** (2026-12-27, K12; review RV11, finding 3): it begins when the
+  zone puts the body down (the first snapshot, a respawn, a move further than a quarter of
+  an arrival's reach between two frames), never because a walking body comes within 32 m of
+  a tile that fails (it froze there and was hit, and a tile that failed for good kept a
+  character from every browser); and after 30 s the body plays on what is held: a missing
+  tile is a wall to its prediction alone (`LandWorld::with_listed`), and where the missing
+  tile is the one under it, its prediction starts in solid and it moves by the zone's
+  corrections, as it did before the wait; the page's line ("the land ahead is still coming")
+  stays up while a tile within the world's reach keeps failing. Rejected: waiting until the
+  zone's two minutes (the reload then does the same). The land's open says the same after 30 s, and a
   zone that puts out a body whose page still loads its land is told as a load that did
   not finish ("Reload the page."), not as a player away too long (review RV10: two
   minutes of "Loading", then "You were away too long"). Until its first tick the body is solid in the zone

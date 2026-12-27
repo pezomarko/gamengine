@@ -1542,49 +1542,63 @@ impl App {
         (self.sim.yaw, self.sim.pitch) = first_look(c.sheet.kit.mode, yaw, self.sim.pitch);
         self.view.facings.insert(OWN, Facing::placed(yaw));
         log::info!("placed facing {yaw:.0}");
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.web.land_placed = true;
+        }
     }
 
-    /// Whether the own body, placed by the zone, waits for the world about it (a browser's
-    /// arrival on land), and what the page is told meanwhile; the camera stands where the
-    /// body was placed.
+    /// Whether the own body waits for the world about it (a browser's arrival on land), and
+    /// what the page is told meanwhile; the camera stands where the body was placed. Only
+    /// after the zone placed it (an arrival, a respawn, a put further than `JUMP`), never
+    /// while it walks, and no longer than `LONG_SECS`: then it plays on what is held, and the
+    /// page's line stays up while a tile near it keeps failing (review RV11, finding 3).
     #[cfg(target_arch = "wasm32")]
     fn waits_for_land(&mut self) -> bool {
-        /// After this long the page says the land is taking long (the zone lets a client
-        /// stay without a tick for two minutes, `FIRST_INPUT_SECS`).
+        /// After this long the body plays on what is held (the zone lets a client stay
+        /// without a tick for two minutes, `FIRST_INPUT_SECS`).
         const LONG_SECS: f32 = 30.0;
+        /// A body that moved further than this between two frames was put down by the zone.
+        const JUMP: f32 = crate::land::stream::ARRIVAL / 4.0;
         let at = self
             .online
             .as_ref()
             .and_then(|o| o.client.as_ref())
             .map(|c| c.mover.mv.origin);
-        let waiting = match (&self.land, at) {
-            (Some(land), Some(at)) => !land.holds_about(at),
-            _ => false,
+        let jumped = at
+            .zip(self.web.land_at)
+            .is_some_and(|(a, b)| a.distance(b) > JUMP);
+        self.web.land_at = at;
+        if std::mem::take(&mut self.web.land_placed) || jumped {
+            self.web.land_wait.get_or_insert_with(|| {
+                log::info!("the zone placed the body: it waits for the world about it");
+                Instant::now()
+            });
+        }
+        let Some(since) = self.web.land_wait else {
+            return false;
         };
+        let held = match (&self.land, at) {
+            (Some(land), Some(at)) => land.holds_about(at),
+            _ => true,
+        };
+        let secs = since.elapsed().as_secs_f32();
         // (The page's line is the land's to say: `Land::wait`.)
-        if !waiting {
-            if let Some((since, _)) = self.web.land_wait.take() {
-                log::info!(
-                    "the world about the placed body is made after {:.0} ms: it is predicted from here",
-                    since.elapsed().as_secs_f32() * 1000.0
-                );
+        if held || secs > LONG_SECS {
+            self.web.land_wait = None;
+            match held {
+                true => log::info!("the world about the placed body is made after {secs:.1} s"),
+                false => log::warn!(
+                    "the world about the placed body is not made in {secs:.0} s: it plays on what is held"
+                ),
             }
             if let Some(land) = &mut self.land {
                 land.wait(None);
             }
             return false;
         }
-        let (since, told) = self.web.land_wait.get_or_insert_with(|| {
-            log::info!("the zone placed the body where the world is not made yet: it waits");
-            (Instant::now(), false)
-        });
-        if !*told && since.elapsed().as_secs_f32() > LONG_SECS {
-            *told = true;
-            log::warn!("the world about the placed body is not made in {LONG_SECS} s");
-        }
-        let long = *told;
         if let Some(land) = &mut self.land {
-            land.wait(Some(long));
+            land.wait(Some(false));
         }
         if let Some(at) = at {
             self.sim.curr.origin = at;
