@@ -1295,6 +1295,23 @@ bit.
   director's map grid is empty, so such an order is refused as "nobody can stand there"), and
   a commander's hold, four of the pair's tiles round him, is built as he walks, a fifth of a
   second for each new tile, inside the tick, until tiles are built off the tick's thread.
+  2026-12-27 (package K15; COMPANIONS.md 3.4): taken, lent in Monastery Valley only. A zone on
+  land takes `--squads`, and `--recruits` with `--lend-in ZONE[,ZONE]` (the zones of the land
+  that lend; the journey's stack names `monastery_valley`). The hold round a commander is still
+  built at the renewals, one tile a renewal (`BUILDS_A_RENEWAL`); measured with sixteen lent
+  squads in COMPANIONS.md 14.
+- **Orders on land** (2026-12-27, package K15). The zone hands its world to the order
+  (`Director::order_on`; `Director::order` stays the world-less call, a map's, and on land it
+  refuses a `MoveTo` as before). On land a `MoveTo` is asked of the held tiles with the store's
+  builds off, as the minds' searches are (a tile nobody holds is no floor, and nothing is built
+  in an order): the point must have a floor of a held tile within `MOVE_TO_SNAP` (64 units) on the
+  ground's plane, else "nobody can stand there"; each companion's way to it is searched on the
+  held tiles to `MIND_EXPANSIONS` (4,096 nodes), and only a search that finds no way refuses it
+  ("there is no way there"); a way, or a search that ran out of nodes, takes it, and the
+  companion goes to that floor (the minds' own searches, under the tick's budget, walk it).
+  Rejected: the map's question "is there a way at all" (on land a search of up to 2,000,000
+  nodes: the Gateway to the church's altar looked at a million); building the tiles the order
+  asks for (a fifth of a second a tile, inside the tick).
 
 Measured (`cargo test -p gm-ai --test minds_on_land`, a land of six by six tiles of 1,024 units
 with hills of 48 units, a wall 230 units high, the test room as a piece on a level ground, and
