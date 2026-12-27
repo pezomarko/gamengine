@@ -1,0 +1,746 @@
+//! `gm-tools content grips` (LOOK.md 6.3): every weapon of the bundle in the hands of every
+//! body, in each stance of its hold, as sheets of 1920 x 1080 from the front, the side and
+//! behind; and a count of the frames in which it goes through its holder or a hand is off it.
+//! The bodies move by the client's own road: `Animator::advance_motion` with the set's rows,
+//! `Rest` on the ground, and the attaches of `gm_model::pose` (`Avatars::push`).
+
+mod count;
+mod draw;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use anyhow::{Context, Result, anyhow, bail};
+use glam::{Mat4, Vec3};
+use gm_content::looks::Looks;
+use gm_core::build::{AbilityDef, ContentPack, Slot};
+use gm_core::sim::anim;
+use gm_core::tick::TickRate;
+use gm_core::vocab::Ability;
+use gm_model::anim::{Act, Animator, Motion};
+use gm_model::clips::{self, ClipSet, Play, hold};
+use gm_model::manifest::{AvatarEntry, Manifest};
+use gm_model::raster::ModelSoup;
+use gm_model::rest::{self, Fit, Ground, Rest};
+use gm_model::rig::{self, BONES, bone};
+use gm_model::{Model, Pose, pose, skin_matrices};
+
+/// The client's frame.
+const DT: f32 = 1.0 / 60.0;
+/// A run and a walk, units a second.
+const RUN: f32 = 290.0;
+const WALK: f32 = 60.0;
+
+/// What is asked of `content grips`.
+pub struct Asked<'a> {
+    pub content: &'a Path,
+    pub built: &'a Path,
+    pub out: &'a Path,
+    /// Props by key; none: every one a hold names.
+    pub weapons: &'a [String],
+    /// Bodies by key; none: those of `bodies.toml`.
+    pub bodies: &'a [String],
+    /// The holding hand near, in place of the whole body.
+    pub close: bool,
+    /// On the back (LOOK.md 6.7), standing and running, in place of the stances in the hand.
+    pub back: bool,
+    /// `counts.tsv` alone.
+    pub count_only: bool,
+}
+
+/// One body of the bundle, as the count and the sheets need it.
+struct Body {
+    key: String,
+    model: Model,
+    soup: ModelSoup,
+    pivots: [Vec3; BONES],
+    fit: Fit,
+    solid: count::Solid,
+}
+
+struct Prop {
+    model: Model,
+    soup: ModelSoup,
+    reach: (Vec3, Vec3),
+    haft: count::Haft,
+    points: Vec<Vec3>,
+}
+
+/// A weapon as it is carried here: a shield with a sword, a book with a wand.
+struct Weapon {
+    key: String,
+    right: String,
+    off: Option<String>,
+    /// A template of its hold says both hands (`held = "two"`).
+    two: bool,
+    /// A firearm: reloaded, and never on the back (LOOK.md 6.7).
+    fires: bool,
+    /// The abilities it acts, the primary first.
+    acts: Vec<(String, Ability)>,
+}
+
+impl Weapon {
+    /// Judged in the left hand.
+    fn on_arm(&self) -> bool {
+        self.off.is_some()
+    }
+}
+
+struct World {
+    set: ClipSet,
+    bodies: Vec<Body>,
+    props: BTreeMap<String, Prop>,
+    weapons: Vec<Weapon>,
+}
+
+/// So long in a stance of the server's word, at a ground speed.
+#[derive(Clone, Copy)]
+struct Beat {
+    state: u8,
+    secs: f32,
+    speed: f32,
+}
+
+/// Something a body does with a weapon, from its first beat to its last.
+struct Stance {
+    name: String,
+    beats: Vec<Beat>,
+    /// Counted from this second on (the settling before it is not).
+    from: f32,
+    act: Option<(Act, String)>,
+    sheathed: bool,
+    /// The moments drawn: a name and the second.
+    shots: Vec<(String, f32)>,
+}
+
+/// One drawn frame.
+struct Frame {
+    skin: [Mat4; BONES],
+    right: Mat4,
+    left: Mat4,
+    /// The right hand's prop is on the back.
+    back: bool,
+}
+
+fn load(built: &Path, file: &str) -> Result<Model> {
+    let path = built.join(file);
+    let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+    Model::decode(&bytes).map_err(|e| anyhow!("{file}: {e}"))
+}
+
+impl World {
+    fn load(asked: &Asked<'_>) -> Result<World> {
+        let manifest = Manifest::decode(&std::fs::read(asked.built.join("manifest.gmc"))?)?;
+        let clips = manifest.clips.as_ref().context("the bundle has no clips")?;
+        let set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        let pack = gm_content::load_dir(asked.content, TickRate::COMBAT)?;
+        let looks = Looks::load_dir(asked.content)?;
+        let bodies: Vec<String> = if asked.bodies.is_empty() {
+            pack.bodies.iter().map(|b| b.key.clone()).collect()
+        } else {
+            asked.bodies.to_vec()
+        };
+        // A body's own look, else its frame's (the soldier's); else a look by its key.
+        let look = |key: &String| {
+            let frame = pack.bodies.iter().find(|b| b.key == *key);
+            let frame = frame.map(|b| rig::frame_index(b.frame));
+            let mut all = manifest.avatars.iter();
+            let own = all.clone().find(|a| a.body.as_ref() == Some(key));
+            own.or_else(|| {
+                let of = |a: &&AvatarEntry| a.body.is_none() && !a.named && Some(a.frame) == frame;
+                all.clone().find(of)
+            })
+            .or_else(|| all.find(|a| a.key == *key))
+        };
+        let bodies = (bodies.iter())
+            .map(|key| {
+                let a = look(key).with_context(|| format!("no body `{key}` in the bundle"))?;
+                Ok(Body::new(key, load(asked.built, &a.file)?))
+            })
+            .collect::<Result<Vec<Body>>>()?;
+        let keys = if asked.weapons.is_empty() {
+            held_keys(&set, &looks)
+        } else {
+            asked.weapons.to_vec()
+        };
+        let mut props = BTreeMap::new();
+        let mut weapons = Vec::new();
+        for key in keys {
+            let weapon = weapon(&key, &set, &pack, &looks);
+            for held in [Some(&weapon.right), weapon.off.as_ref()] {
+                let Some(held) = held.filter(|k| !props.contains_key(*k)) else {
+                    continue;
+                };
+                let entry = manifest.props.iter().find(|p| p.key == *held);
+                let entry = entry.with_context(|| format!("no prop `{held}` in the bundle"))?;
+                props.insert(held.clone(), Prop::new(load(asked.built, &entry.file)?));
+            }
+            weapons.push(weapon);
+        }
+        if bodies.is_empty() || weapons.is_empty() {
+            bail!("no such body or weapon in the bundle");
+        }
+        Ok(World {
+            set,
+            bodies,
+            props,
+            weapons,
+        })
+    }
+
+    /// The row of a hold for a stance, when it has one of its own.
+    fn own_row(&self, state: u8, held: u8) -> Option<&Play> {
+        (self.set.plays(state, held, None, None)).find(|p| p.hold == held)
+    }
+
+    /// Whether the second hand is to be on it too. By the content's own word: a thing whose
+    /// hold's idle is a `carry` is carried in both hands, whatever its body does, but on the way
+    /// to the ground and in a reload (not a thing shorter than a forearm, the pistol); any other
+    /// with `held = "two"` is held in both in the guard its hold has and in a blow (the staff:
+    /// it hangs from one hand between them, and casts with one; a bow has neither, the left hand
+    /// draws).
+    fn both(&self, weapon: &Weapon, stance: &Stance) -> bool {
+        const FOREARM: f32 = 18.0;
+        let does = |states: &[u8]| stance.beats.iter().any(|b| states.contains(&b.state));
+        let held = self.set.hold_of(&weapon.key);
+        let idle = self.own_row(anim::IDLE, held);
+        let (lo, hi) = self.props[&weapon.key].reach;
+        if weapon.on_arm() || does(&[anim::SIT, anim::RELOAD]) {
+            false
+        } else if idle.is_some_and(|p| p.flags & clips::play::CARRY != 0) {
+            (hi - lo).max_element() > FOREARM
+        } else {
+            let guards = does(&[anim::GUARD]) && self.own_row(anim::GUARD, held).is_some();
+            weapon.two && (guards || does(&[anim::SWING]))
+        }
+    }
+
+    /// The clip a stance is drawn from, as `Animator` picks it.
+    fn clip(&self, weapon: &Weapon, stance: &Stance) -> String {
+        let motion = self.motion(weapon, stance);
+        // What it does, before the ground it does it over.
+        let mut does = stance.beats.iter().filter(|b| b.state != anim::IDLE);
+        let does = (does.clone().find(|b| b.state != anim::RUN)).or_else(|| does.next());
+        let Some(beat) = does else {
+            let row = self
+                .set
+                .play(anim::IDLE, motion.hold, None, None, None)
+                .and_then(|p| self.set.clip_of(p));
+            return row.map_or("-", |c| &c.key).into();
+        };
+        let shielded = beat.state == anim::GUARD && motion.off != hold::EMPTY;
+        let held = if shielded { motion.off } else { motion.hold };
+        let row = (self.set).play(
+            beat.state,
+            held,
+            motion.ability,
+            None,
+            motion.act.map(|a| a.windup),
+        );
+        let row = row.filter(|p| !shielded || p.hold == held);
+        match row.and_then(|p| self.set.clip_of(p)) {
+            _ if beat.state == anim::RUN => {
+                let idle = self.own_row(anim::IDLE, motion.hold);
+                let carry = idle.filter(|p| p.flags & clips::play::CARRY != 0);
+                match carry.and_then(|p| self.set.clip_of(p)) {
+                    Some(c) => format!("stride+{}", c.key),
+                    None => "stride".into(),
+                }
+            }
+            Some(c) => c.key.clone(),
+            None => "-".into(),
+        }
+    }
+
+    fn motion<'a>(&'a self, weapon: &'a Weapon, stance: &'a Stance) -> Motion<'a> {
+        Motion {
+            clips: Some(&self.set),
+            hold: match stance.sheathed {
+                true => hold::EMPTY,
+                false => self.set.hold_of(&weapon.right),
+            },
+            off: (weapon.off.as_ref())
+                .filter(|_| !stance.sheathed)
+                .map_or(hold::EMPTY, |k| self.set.hold_of(k)),
+            act: stance.act.as_ref().map(|a| a.0),
+            ability: stance.act.as_ref().map(|a| a.1.as_str()),
+            ..Motion::NONE
+        }
+    }
+
+    /// Every frame of a stance from its start, as `Avatars::push` draws one.
+    fn play(&self, body: &Body, weapon: &Weapon, stance: &Stance) -> Vec<Frame> {
+        let motion = self.motion(weapon, stance);
+        let quiet = Motion {
+            act: None,
+            ability: None,
+            ..motion
+        };
+        let mut animator = Animator::new(stance.beats[0].state);
+        let mut rest = Rest::first(stance.beats[0].state);
+        let ends: Vec<f32> = (stance.beats.iter())
+            .scan(0.0, |t, b| {
+                *t += b.secs;
+                Some(*t)
+            })
+            .collect();
+        let frames = (ends.last().unwrap_or(&0.0) / DT).ceil() as usize;
+        (0..frames)
+            .map(|n| {
+                let t = (n as f32 + 0.5) * DT;
+                let at = ends.iter().position(|e| t < *e);
+                let beat = stance.beats[at.unwrap_or(stance.beats.len() - 1)];
+                let motion = if anim::acts(beat.state) {
+                    &motion
+                } else {
+                    &quiet
+                };
+                let laid = rest.drawn(beat.state);
+                let state = if laid {
+                    Rest::under(beat.state)
+                } else {
+                    beat.state
+                };
+                let moved = Vec3::X * beat.speed * DT;
+                let hips = body.pivots[bone::HIPS].z;
+                let mut p =
+                    animator.advance_motion(state, false, DT, moved, 0.0, hips, 0.0, motion);
+                if laid {
+                    rest.lay(beat.state, DT, &mut p, |u, t| {
+                        (body.fit).resting(u, t, 0.0, weapon.on_arm(), &Ground::LEVEL)
+                    });
+                }
+                self.frame(body, weapon, &p, stance.sheathed, laid && rest.down())
+            })
+            .collect()
+    }
+
+    /// Where the props of a posed body are drawn: the client's own attaches.
+    fn frame(&self, body: &Body, weapon: &Weapon, p: &Pose, sheathed: bool, sits: bool) -> Frame {
+        let skin = skin_matrices(&body.pivots, body.model.bone_mask, p);
+        let right = if sits {
+            let reach = self.props[&weapon.right].reach;
+            rest::attach_back(&body.pivots, &skin, reach, false, &Ground::LEVEL)
+        } else if sheathed {
+            pose::prop_attach_back(&body.pivots, &skin)
+        } else {
+            pose::prop_attach(&body.pivots, &skin)
+        };
+        Frame {
+            left: pose::prop_attach_left(&body.pivots, &skin),
+            right,
+            skin,
+            back: sheathed || sits,
+        }
+    }
+
+    /// The stances of a weapon: those the sheets draw first, then what is only counted.
+    fn stances(&self, body: &Body, weapon: &Weapon) -> Vec<Stance> {
+        let beat = |state, secs, speed| Beat { state, secs, speed };
+        let plain = |name: &str, beats: Vec<Beat>, from: f32, shots: Vec<(String, f32)>| Stance {
+            name: name.into(),
+            beats,
+            from,
+            act: None,
+            sheathed: false,
+            shots,
+        };
+        let shot = |name: &str, t: f32| vec![(name.to_string(), t)];
+        // One stride at a run: the quickest clip's ground over the speed.
+        let quickest = (self.set.plays(anim::RUN, hold::EMPTY, None, None))
+            .max_by_key(|p| p.speed)
+            .and_then(|p| self.set.clip_of(p));
+        let hips = body.pivots[bone::HIPS].z;
+        let stride = quickest.map_or(0.6, |c| c.stride * hips / RUN).max(0.2);
+        let runs = (0..4).map(|k| (format!("run {}", k + 1), 0.6 + stride * k as f32 / 4.0));
+        let mut all = vec![
+            plain(
+                "idle",
+                vec![beat(anim::IDLE, 2.0, 0.0)],
+                0.0,
+                shot("idle", 0.5),
+            ),
+            plain(
+                "guard",
+                vec![beat(anim::IDLE, 0.3, 0.0), beat(anim::GUARD, 1.0, 0.0)],
+                0.3,
+                shot("guard", 0.9),
+            ),
+        ];
+        for (n, (key, ability)) in weapon.acts.iter().enumerate() {
+            all.push(blow(key, ability, 0.0, n == 0));
+        }
+        all.push(plain(
+            "run",
+            vec![beat(anim::RUN, 0.6 + stride * 2.0, RUN)],
+            0.6,
+            runs.clone().collect(),
+        ));
+        all.push(plain(
+            "rest",
+            vec![beat(anim::IDLE, 0.3, 0.0), beat(anim::SIT, 2.0, 0.0)],
+            0.3,
+            shot("rest", 2.0),
+        ));
+        all.push(plain("walk", vec![beat(anim::RUN, 2.0, WALK)], 0.6, vec![]));
+        if let Some((key, ability)) = weapon.acts.first() {
+            all.push(blow(key, ability, RUN, false));
+        }
+        if weapon.fires {
+            let beats = vec![beat(anim::IDLE, 0.3, 0.0), beat(anim::RELOAD, 1.0, 0.0)];
+            all.push(plain("reload", beats, 0.3, vec![]));
+        } else if !weapon.on_arm() {
+            for (name, state, speed) in
+                [("idle_back", anim::IDLE, 0.0), ("run_back", anim::RUN, RUN)]
+            {
+                let shots = if speed > 0.0 {
+                    runs.clone().collect()
+                } else {
+                    shot("idle", 0.7)
+                };
+                let mut s = plain(
+                    name,
+                    vec![beat(state, 0.6 + 2.0 * stride, speed)],
+                    0.6,
+                    shots,
+                );
+                s.sheathed = true;
+                all.push(s);
+            }
+        }
+        all
+    }
+}
+
+/// An ability acted from its first tick to its last (`script_anim`) and let go; `speed`: over
+/// the ground.
+fn blow(key: &str, ability: &Ability, speed: f32, drawn: bool) -> Stance {
+    const SETTLED: f32 = 0.6;
+    let act = Act::of(ability, TickRate::COMBAT.dt());
+    let beat = |state, secs| Beat { state, secs, speed };
+    let stands = if speed > 0.0 { anim::RUN } else { anim::IDLE };
+    let melee = act.active + act.recover > 0.0;
+    let mut beats = vec![beat(stands, SETTLED)];
+    if melee {
+        beats.push(beat(anim::WINDUP, act.windup));
+        beats.push(beat(anim::SWING, act.active));
+        beats.push(beat(anim::RECOVER, act.recover));
+    } else {
+        let last = ability.steps.last().map_or(0, |s| s.at) as f32 * TickRate::COMBAT.dt();
+        beats.push(beat(anim::CAST, last.max(act.windup) + DT));
+    }
+    beats.push(beat(stands, 0.25));
+    let struck = SETTLED + act.windup;
+    let let_go = struck + act.active;
+    let shots = if drawn {
+        vec![
+            ("wind-up".to_string(), struck - DT),
+            ("strike".to_string(), let_go.max(struck + DT * 0.5)),
+            ("recover".to_string(), let_go + 0.13),
+        ]
+    } else {
+        Vec::new()
+    };
+    let over = if speed > 0.0 { "running " } else { "" };
+    Stance {
+        name: format!("{over}{key}"),
+        beats,
+        from: SETTLED,
+        act: Some((act, key.into())),
+        sheathed: false,
+        shots,
+    }
+}
+
+/// Everything a hand holds, by its prop's key: what `[holds]` names, and the models of the
+/// weapons and shields of `items.toml` that it does not.
+fn held_keys(set: &ClipSet, looks: &Looks) -> Vec<String> {
+    let mut keys: Vec<String> = set.holds.iter().map(|(k, _)| k.clone()).collect();
+    for t in looks.templates.iter().filter(|t| !t.retired) {
+        let Some(model) = &t.model else { continue };
+        if matches!(t.kind.as_str(), "weapon" | "shield") && !keys.contains(model) {
+            keys.push(model.clone());
+        }
+    }
+    keys
+}
+
+/// What a weapon is held with and acts, all of it read from the content. What its template puts
+/// in the left hand is carried with the weapon a body starts with beside it, else the one a
+/// preset `holds` beside it, else that of the first body that starts with anything there. It
+/// acts every ability that names it as its `prop` and those it brings as a second move.
+fn weapon(key: &str, set: &ClipSet, pack: &ContentPack, looks: &Looks) -> Weapon {
+    let of = |id: &str| looks.templates.iter().find(|t| t.key == id);
+    let mine = looks
+        .templates
+        .iter()
+        .find(|t| t.model.as_deref() == Some(key));
+    let left = mine.filter(|t| t.held == "left");
+    let model = |id: &str| of(id).and_then(|t| t.model.clone());
+    let beside = left.and_then(|t| {
+        let starts = || pack.bodies.iter().map(|b| &b.start);
+        let presets = looks.builds.iter().map(|b| &b.worn);
+        let preset = || {
+            let mut with = presets.filter(|w| w.off.as_ref() == Some(&t.key));
+            with.find_map(|w| w.holds.as_deref().and_then(model))
+        };
+        let started = starts().find(|s| s.off == t.key);
+        let any = || starts().find(|s| !s.off.is_empty());
+        (started.and_then(|s| model(&s.weapon)))
+            .or_else(preset)
+            .or_else(|| any().and_then(|s| model(&s.weapon)))
+    });
+    let mut acts: Vec<&AbilityDef> = (looks.abilities.iter())
+        .filter(|a| {
+            let second = mine.and_then(|t| t.secondary.as_ref()) == Some(&a.key);
+            let brought = a.secondary_of.iter().any(|k| k == key);
+            !a.retired && (a.prop.as_deref() == Some(key) || second || brought)
+        })
+        .filter_map(|a| pack.abilities.iter().find(|d| d.key == a.key))
+        .filter(|d| d.slot != Slot::Guard)
+        .collect();
+    // The primary first: of the element of the body that starts with it (the staff's bolt), else
+    // the one of its own name.
+    let bearer = pack
+        .bodies
+        .iter()
+        .find(|b| model(&b.start.weapon).as_deref() == Some(key));
+    let element = bearer.and_then(|b| b.element);
+    acts.sort_by_key(|d| {
+        let its = d.slot == Slot::Primary && d.aspect.is_some() && d.aspect == element;
+        (!its, d.key != key, d.slot != Slot::Primary)
+    });
+    Weapon {
+        key: key.into(),
+        right: beside.clone().unwrap_or(key.into()),
+        off: beside.map(|_| key.into()),
+        two: looks.templates.iter().any(|t| {
+            let like = |m: &String| set.hold_of(m) == set.hold_of(key);
+            t.held == "two" && t.model.as_ref().is_some_and(like)
+        }),
+        fires: left.is_none() && acts.iter().any(|d| d.ability.firearm.is_some()),
+        acts: (acts.iter())
+            .map(|d| (d.key.clone(), d.ability.clone()))
+            .collect(),
+    }
+}
+
+impl Body {
+    fn new(key: &str, model: Model) -> Body {
+        let soup = ModelSoup::new(&model);
+        let pivots = model.pivots.map(Vec3::from);
+        Body {
+            key: key.into(),
+            fit: Fit::of_model(&model),
+            solid: count::Solid::new(&soup, &pivots),
+            soup,
+            pivots,
+            model,
+        }
+    }
+}
+
+impl Prop {
+    fn new(model: Model) -> Prop {
+        let soup = ModelSoup::new(&model);
+        let reach = soup.positions.iter().fold(
+            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            |(lo, hi), p| (lo.min(*p), hi.max(*p)),
+        );
+        let points = count::points(&soup);
+        Prop {
+            haft: count::Haft::new(&points),
+            points,
+            reach,
+            soup,
+            model,
+        }
+    }
+}
+
+/// `work` on every item, on every core; the results in the items' order.
+fn each<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let done = Mutex::new(Vec::new());
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some((i, item)) = {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    items.get(i).map(|item| (i, item))
+                } {
+                    let r = work(item);
+                    done.lock().expect("no worker panicked").push((i, r));
+                }
+            });
+        }
+    });
+    let mut done = done.into_inner().expect("no worker panicked");
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, r)| r).collect()
+}
+
+/// The sheets and `counts.tsv`, written; what the count found by weapon, printed.
+pub fn run(asked: &Asked<'_>) -> Result<()> {
+    let world = World::load(asked)?;
+    std::fs::create_dir_all(asked.out)?;
+    let rows = count::all(&world);
+    let tsv: PathBuf = asked.out.join("counts.tsv");
+    std::fs::write(&tsv, count::tsv(&rows))
+        .with_context(|| format!("writing {}", tsv.display()))?;
+    print!("{}", count::table(&count::totals(&rows)));
+    println!("content: {} rows -> {}", rows.len(), tsv.display());
+    if asked.count_only {
+        return Ok(());
+    }
+    let sheets = draw::sheets(&world, asked.close, asked.back);
+    let written = each(&sheets, |sheet| {
+        let (name, rgba) = draw::sheet(&world, sheet);
+        let png = gm_ingest::write::png(draw::WIDTH as u32, draw::HEIGHT as u32, &rgba);
+        std::fs::write(asked.out.join(name), png)
+    });
+    for w in written {
+        w.with_context(|| format!("writing into {}", asked.out.display()))?;
+    }
+    if sheets.is_empty() {
+        bail!("none of these is ever on the back");
+    }
+    println!(
+        "content: {} sheets of {} x {} -> {}",
+        sheets.len(),
+        draw::WIDTH,
+        draw::HEIGHT,
+        asked.out.display()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the count may find by weapon, over every body and stance: frames in the head, in
+    /// the trunk, the right hand off, the left hand off. **Lower a number when a pose is
+    /// mended; never raise one.** A weapon with no line here may show nothing at all.
+    /// (2026-12-27, origin/main a4d26e88: what the owner saw, before the grips are remade.)
+    const CEILINGS: &[(&str, [usize; 4])] = &[
+        ("sword", [829, 358, 0, 0]),
+        ("katana", [236, 1246, 0, 0]),
+        ("axe", [1375, 4243, 0, 0]),
+        ("mace", [859, 466, 0, 0]),
+        ("hammer", [938, 420, 0, 0]),
+        ("practice_sword", [524, 6, 0, 0]),
+        ("bow", [551, 750, 0, 0]),
+        ("dagger", [283, 443, 0, 0]),
+        ("focus", [0, 5, 0, 0]),
+        ("crossbow", [154, 0, 0, 3319]),
+        ("musket", [1, 0, 0, 3319]),
+        ("pistol", [44, 0, 0, 0]),
+        ("greatsword", [10, 4556, 0, 785]),
+        ("claymore", [0, 103, 0, 2070]),
+        ("greataxe", [861, 2178, 0, 2728]),
+        ("warhammer", [1, 37, 0, 3461]),
+        ("scythe", [0, 45, 0, 2918]),
+        ("maul", [17, 2348, 0, 2537]),
+        ("shield", [0, 161, 0, 0]),
+        ("buckler", [0, 1183, 0, 0]),
+        ("tower_shield", [792, 3997, 0, 0]),
+        ("spear", [221, 0, 0, 3976]),
+        ("staff", [1214, 1693, 0, 1200]),
+        ("thorn_staff", [1122, 2196, 0, 439]),
+        ("wand", [0, 8, 0, 0]),
+    ];
+    /// Frames a number may be over by: another machine's rounding.
+    const GIVE: usize = 3;
+
+    fn official(weapons: &[String]) -> World {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        World::load(&Asked {
+            content: &root.join("content"),
+            built: &root.join("built/content"),
+            out: Path::new(""),
+            weapons,
+            bodies: &[],
+            close: false,
+            back: false,
+            count_only: true,
+        })
+        .expect("the bundle")
+    }
+
+    #[test]
+    fn no_weapon_goes_through_its_holder_more_than_it_did() {
+        let world = official(&[]);
+        assert!(world.bodies.len() >= 12, "{} bodies", world.bodies.len());
+        let rows = count::all(&world);
+        let mut over = Vec::new();
+        for (key, found) in count::totals(&rows) {
+            let most = CEILINGS.iter().find(|(k, _)| *k == key);
+            let most = most.map_or([0; 4], |(_, n)| *n);
+            let what = [
+                "in the head",
+                "in the trunk",
+                "right hand off",
+                "left hand off",
+            ];
+            for ((what, n), most) in what.iter().zip(&found[1..]).zip(most) {
+                if *n > most + GIVE {
+                    over.push(format!("{key}: {n} frames {what}, at most {most}"));
+                }
+            }
+        }
+        let all = count::table(&count::totals(&rows));
+        assert!(over.is_empty(), "{}\n{all}", over.join("\n"));
+    }
+
+    #[test]
+    fn a_blade_through_the_head_is_counted_and_one_before_it_is_not() {
+        let world = official(&["sword".into(), "greataxe".into()]);
+        let weapon = &world.weapons[0];
+        for body in &world.bodies {
+            let mut frame = world.frame(body, weapon, &Pose::REST, false, false);
+            let head = body.pivots[bone::HEAD] + Vec3::Z * 4.0;
+            let judged = |frame: &Frame| count::judge(&world, body, weapon, true, frame);
+            // The blade level and across, its middle in the head; and as far as an arm before.
+            let across = Mat4::from_rotation_z(90f32.to_radians());
+            let (lo, hi) = world.props["sword"].reach;
+            let middle = Mat4::from_translation(-(lo + hi) * 0.5);
+            frame.right = Mat4::from_translation(head) * across * middle;
+            let j = judged(&frame);
+            assert!(j.in_head() && j.right_off(), "{}: {j:?}", body.key);
+            frame.right = Mat4::from_translation(head + Vec3::X * 20.0) * across * middle;
+            let j = judged(&frame);
+            assert!(!j.in_head() && !j.in_trunk(), "{}: {j:?}", body.key);
+            // The palm in the middle of the fist's place on it.
+            frame.right = Mat4::from_translation(count::palm(body, &frame, false));
+            assert!(!judged(&frame).right_off(), "{}", body.key);
+            assert!(judged(&frame).left_off(), "{}", body.key);
+        }
+    }
+
+    #[test]
+    fn what_a_weapon_is_held_with_is_the_content_s_word() {
+        let world = official(&[]);
+        let of = |key: &str| {
+            let w = world.weapons.iter().find(|w| w.key == key);
+            w.unwrap_or_else(|| panic!("{key} is not counted"))
+        };
+        assert_eq!(of("shield").right, "sword", "the soldier's");
+        assert_eq!(of("focus").right, "wand", "the mender's");
+        assert_eq!(of("staff").acts[0].0, "firebolt", "the sorceress's");
+        assert_eq!(of("sword").acts[0].0, "sword");
+        let body = &world.bodies[0];
+        let both = |key: &str| -> Vec<String> {
+            let stances = world.stances(body, of(key));
+            let both = stances.iter().filter(|s| world.both(of(key), s));
+            both.map(|s| s.name.clone()).collect()
+        };
+        assert!(both("sword").is_empty() && both("bow").is_empty());
+        assert!(both("greataxe").contains(&"run".to_string()));
+        assert!(both("staff").contains(&"guard".to_string()));
+        assert!(!both("staff").contains(&"run".to_string()));
+    }
+}
