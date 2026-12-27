@@ -287,6 +287,16 @@ abilities reach (a `reach` is the ability's, and a number of the fight: COMPANIO
 Any other creature with a `scale` is refused by the pack ("only a boss is larger than its
 frame"): a size is a claim about the fight, and the common creature makes none.
 
+2026-12-27 (package K11): the second boss, the Captain (`captain`, Monastery Valley's at the
+Spring, W6 4.3), is the shield-bearer's look at 1.25, "a head taller than his men". W6 wrote
+him a colossus in that look; a named look is ingested for one frame, the first row's that names
+it, and the tool refuses it on another ("look `shieldbearer` is another frame's than its own"),
+so he is a striker like the shield-bearer and the sentinel. Rejected: the Warden's look (the
+colossus's that one fells an hour before, at 1.3: the same man to the eye), the lent
+Ironclad's (a friend's face, worn by the watchmen), the frame's stand-in (a player's body). A
+cast row of his own (art ask A12) may give him the colossus back, with the valley's measure run
+again (COMPANIONS.md 11).
+
 **A trader's look** (2026-12-24). A trader is a character with a player's body, kept by a
 bot, so no row of the content says who it is. `[[look]]` rows of `avatars.toml` are
 official looks nobody's row names (the five traders': `keeper`, `quartermaster`,

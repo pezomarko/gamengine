@@ -443,6 +443,18 @@ is a colossus among colossi and told apart by its name, its team pip and its hea
 `Hull::Large` frame is a later phase: it needs a mannequin, a capsule and a doorway rule.)
 Since 2026-12-24 a **boss** is drawn and hit larger than its frame without a fifth row
 (section 15, CONTENT.md 3.2): the Warden at 1.3.
+2026-12-27 (package K11): **a boss in the open**, the Captain (`captain`; W6 4.3), Monastery
+Valley's one, alone at the Spring on the land (the encounter `spring`, the post its table
+already had; the land's build left it out until the row was there). A row of existing parts:
+the shield-bearer's look at 1.25, a striker (CONTENT.md 3.2), Water, the mace with the
+shield's wall, the crossbow in the second slot (he shoots whoever hangs back), Overhead and
+War Standard (the rally hardens up to eight bodies within 8 m in his sight for 12 s, his foes
+too; back after 25 s), sight 700, leash 900, back 600 s after he falls. His drop is fixed:
+iron, oak and a quartz (yew for oak, people only), and 2 silver split, every kill, the
+Warden's rule (ECONOMY.md 12.1, the row first). His health, might and stagger threshold are
+the numbers the valley's measure sets (section 11); no other row moved. The stages and trials
+of the valley (W6 4.1) wait for the switch-over: in today's Town they would name goals that are
+not there.
 
 ### 8.2 The creature mind
 
