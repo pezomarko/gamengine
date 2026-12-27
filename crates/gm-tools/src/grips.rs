@@ -140,6 +140,10 @@ struct Frame {
     left: Mat4,
     /// The right hand's prop is on the back.
     back: bool,
+    /// The row played holds it in both hands (`two` of a `[[play]]` row) and the second
+    /// hand has had a fade's length to come: it is to be on the haft in this frame, whatever
+    /// the stance is counted by.
+    two: bool,
 }
 
 fn load(built: &Path, file: &str) -> Result<Model> {
@@ -361,7 +365,15 @@ impl World {
                 }
                 let sits = laid && rest.down();
                 let second = motion.held.is_some() && animator.second_on();
-                self.frame(body, weapon, &p, (stance.sheathed, sits, second))
+                let mut frame = self.frame(body, weapon, &p, (stance.sheathed, sits, second));
+                let begun = at.map_or(0.0, |k| if k == 0 { 0.0 } else { ends[k - 1] });
+                frame.two = !laid && t - begun >= gm_model::anim::FADE_SECS && {
+                    let windup = motion.act.map(|a| a.windup);
+                    (self.set)
+                        .play(state, motion.hold, motion.ability, motion.look, windup)
+                        .is_some_and(|p| p.flags & gm_model::clips::play::TWO != 0)
+                };
+                frame
             })
             .collect()
     }
@@ -421,6 +433,7 @@ impl World {
             right,
             skin,
             back: on_back,
+            two: false,
         }
     }
 

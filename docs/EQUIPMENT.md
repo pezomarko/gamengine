@@ -163,7 +163,16 @@ two-handed holds are "a later phase". Proposed, the fifth value and the rule for
   reaches. The hand is on the haft in the stance where the hold's row
   says `two` and in the states its `two` list names (the wind-up, the blow, the recovery,
   the guard, the stagger), comes to it and leaves it over a fade's length, and is the
-  clip's own otherwise: a hand that casts beside a great weapon, a staff's free palm. The
+  clip's own otherwise: a hand that casts beside a great weapon, a staff's free palm. An
+  ability's own play row may say `two` itself (2026-12-27; `anims.toml`, `play::TWO`):
+  then the hand is on the haft for as long as that row plays, whatever the hold's list
+  says of the state, the hands apart as in the carry (not slid together as in a blow),
+  the second palm as the hold has it (`"hold"`) or `"over"` or `"under"` the haft. Frost
+  Breath's row holds a staff so, both palms over it; let go, the pose goes back to the
+  carry over 0.26 s (`anim::RETURN_SECS`), the hand leaving within the common fade. What
+  has no second point in its grip row (a wand) is not held so: the clip's own arms play.
+  A test (`gm-model`, `tests/held_in_two.rs`) holds every such row of the bundle to the
+  3 cm on every body, standing and walking. The
   **spear**'s thrust is one hand's (its clip is a punch: the second hand is on the shaft
   in its stance and its guard). The
   **bow** has no second point: it is the left hand's, and the right draws a string that

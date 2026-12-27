@@ -103,6 +103,9 @@ struct PlayToml {
     /// On an idle row: the arms keep this clip's hold on the move.
     #[serde(default)]
     carry: bool,
+    /// The second hand is on the haft through the row's clip, the hands apart as carried:
+    /// "hold" (its palm as the hold's `second` lays it), "over" or "under".
+    two: Option<String>,
 }
 
 fn any() -> String {
@@ -277,8 +280,16 @@ fn play_of(
     if row.carry && states != [anim::IDLE] {
         return Err("`carry` is an idle row's".into());
     }
+    let two = match row.two.as_deref() {
+        None => 0,
+        Some("hold") => clips::play::TWO,
+        Some("over") => clips::play::TWO | clips::play::TWO_OVER,
+        Some("under") => clips::play::TWO | clips::play::TWO_UNDER,
+        Some(_) => return Err("`two` is \"hold\", \"over\" or \"under\"".into()),
+    };
     let flags = if row.over { clips::play::OVER } else { 0 }
-        | if row.carry { clips::play::CARRY } else { 0 };
+        | if row.carry { clips::play::CARRY } else { 0 }
+        | two;
     let play = |state: &u8| Play {
         state: *state,
         hold: held,
@@ -587,6 +598,7 @@ mod tests {
                 "zap",
                 "staff_bolt",
                 "staff_burst",
+                "staff_breath",
                 "staff_cast",
                 "bolt_r",
                 "quicken",
@@ -689,7 +701,7 @@ mod tests {
             (Some("staff"), "flame_burst", "staff_burst"),
             (Some("staff"), "fireball", "staff_cast"),
             (Some("staff"), "seal_of_silence", "staff_cast"),
-            (Some("staff"), "chill_wave", "staff_burst"),
+            (Some("staff"), "chill_wave", "staff_breath"),
             (Some("staff"), "haste", "quicken"),
             (None, "fire_blow", "bolt_r"),
             (None, "fireball", "cast"),

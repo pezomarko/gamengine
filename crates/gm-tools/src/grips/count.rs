@@ -292,7 +292,7 @@ fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
     let both = world.both(weapon, stance);
     let from = (stance.from / super::DT).ceil() as usize;
     let judged: Vec<Judged> = (world.play(body, weapon, stance).iter().skip(from))
-        .map(|f| judge(world, body, weapon, both, f))
+        .map(|f| judge(world, body, weapon, both || f.two, f))
         .collect();
     let many = |is: fn(&Judged) -> bool| judged.iter().filter(|j| is(j)).count();
     let worst = |of: fn(&Judged) -> Option<f32>| {

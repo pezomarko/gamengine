@@ -217,3 +217,83 @@ notes taken out of `items.toml`): on the integration branch this package's versi
 number (56) and the bundle is rebuilt there; `clips.gmk`, `anims.toml`, the animator, her
 model and the staff are not touched by those commits. The gm-tools test patch
 (`A5-gm-tools-test.patch`) goes in with it, or the test fails.
+
+## 9. Frost Breath's own clip, `staff_breath` (2026-12-27, package FB-POSE)
+
+The owner, 2026-12-27: "character turns towards target, stands in casting pose (the pose will
+be 2 hands forward - in front of char, both hands holding onto weapon, shoulder width apart),
+that's wind up, then cast". Until then Frost Breath played `staff_burst`, one hand's sweep;
+that clip stays for Flame Burst, Static Shock and Gust.
+
+**The row and the clip** (`assets/content/anims.toml`; `clips.toml` beside this page is
+brought up to them):
+
+| What | As built | Why |
+|---|---|---|
+| `staff_breath` | keyed on `ual1:Idle_Loop`, `cut = [0.0, 2.4]`, `strike = 0.40`; 29 keys of the chest, neck, head and both arms; 73 frames, 9,648 bytes | the library has no clip of a staff held out in both hands; what it has no clip for is keyed on its idle (MODELS.md 9.1) |
+| the wind-up, 0.00 to 0.40 | from the carry the staff is drawn in across beside the chest (0.13, 0.26), then put out level before the chest (0.40): the arms out, the shoulders squared (the idle's 13 deg turn of the chest taken out), the trunk leaning 25 to 26 deg (the idle's own is 16) | "that's wind up": the pose is reached as the wind-up ends, whatever the row's wind-up is (the animator stretches [0, strike) over it) |
+| the release, 0.40 to 0.62 | a push: at 0.48 the staff is about 1 u further out than in the held pose and the trunk at 29 deg; the held pose from 0.62 | the breath leaves at the push |
+| the hold, 0.62 to the end | two poses turn about every 0.06 to 0.10 s, 0.1 u apart at the fist, 0.6 u at the staff's head, the trunk 0.4 deg: a tremble; the clip's last frame is the hold | a cast's stance lasts as long as its script and plays on from the strike at the clip's own speed, then stays on the last frame: the hold fits any script (1.8 s of it are keyed) |
+| the return | not keyed: when the stance ends the animator lets the pose go into the idle or the stride over 0.26 s (`anim::RETURN_SECS`, new; a stance's common fade is 0.12 s), the second hand leaving the haft within 0.12 s | a cast has no recovery stance; the staff's head travels a quarter turn, which 0.12 s made a snap |
+| `[[play]] state = "cast"`, `ability = "chill_wave"`, `clip = "staff_breath"`, `two = "over"` | the row's new field `two`: what the right hand holds is held in both for as long as the row plays; the second hand is brought to the haft on each body's own arms by the grips' solver (`grip::second_hand`), the hands apart as carried (`[hold.staff] second`: `apart = 1.0` of the body's own shoulder breadth, no further than the prop's 15 u), both palms over the haft | "both hands holding onto weapon, shoulder width apart". A staff's `two` list has no `cast` (its other casts are one hand's), so the row says it; with the hold's own `palm = "under"` the left fingers stood up before the haft, so the row says `over` |
+
+The right arm's keys are solved on the Sorceress by the grips' own solver (a stance written
+for the pose: the fist 0.86 of an arm's length before the right shoulder and 0.13 under it,
+the haft pointing to the body's left, 3.4 deg up). The same rotations lay the staff the same
+way on every body; the left arm's keys are where the second hand's solve has it on her, and
+are what an empty left hand shows.
+
+**Measured** (the bundle of content version 86, every body of it with two arms, both staffs,
+standing and at 174 u/s, 60 frames a second; `crates/gm-model/tests/held_in_two.rs` holds
+each line):
+
+- **Hands.** The second palm within 3 cm of its point on the haft in every frame from a
+  fade's length into the cast; from the strike on the hands a shoulder's breadth apart, both
+  palms over the haft, the haft across (its way within 26 deg of the body's left) and level
+  (under 18 deg). `gm-tools content grips --count-only`, Frost Breath's rows with a staff on
+  the 12 bodies (26 frames each at the row's times of that day): 0 frames in the head, 0 in
+  the trunk, 0 right hand off, 0 left hand off; the left palm 0.9 cm from the haft's middle
+  at worst (Sorceress 0.6, Brute 0.1, Whelp 0.1). With a wind-up of 0.4 s, 0.5 s after it
+  and 0.4 s of the return (78 frames, standing and walking; Sorceress, Brute, Whelp): the
+  same zeros. The staff's totals stay at their ceilings (3, 198, 0, 465): the count now
+  wants the left hand in a `two` row's frames too (`Frame.two`).
+- **Joints.** Both elbows bend forward in every frame (18 to 66 deg the right, 46 to 86
+  the left; none inside out); a wrist twists 52 deg at most (the Warden's left; the right
+  34) and bends 48 at most.
+- **Where it is**, the held pose in the body's frame (forward, left, up; units of 32 to a
+  metre; the staff's head points to the body's left):
+
+  | Body | right fist on the haft | left hand on the haft | between the hands | the staff's middle | its head end | its foot |
+  |---|---|---|---|---|---|---|
+  | Sorceress | 14.6, -4.5, 40.8 | 14.6, 4.9, 41.4 | 14.6, 0.2, 41.1 | 14.6, 5.4, 41.5 | 14.6, 26.0, 42.7 | 14.6, -15.3, 40.2 |
+  | Brute | 18.8, -8.4, 43.2 | 18.8, 6.6, 44.1 | 18.8, -0.9, 43.6 | 18.8, 1.5, 43.8 | 18.8, 22.2, 45.1 | 18.8, -19.1, 42.5 |
+  | Whelp | 12.5, -5.3, 33.9 | 12.5, 5.3, 34.6 | 12.5, 0.0, 34.2 | 12.5, 4.6, 34.5 | 12.5, 25.3, 35.8 | 12.5, -16.0, 33.2 |
+
+  At the push (0.48) all of it is 1.1 (Sorceress), 1.5 (Brute), 0.9 (Whelp) further
+  forward and 0.2 to 0.3 higher. Their shoulders are 44.3, 47.8 and 37.5 up.
+- **Times.** `content report`: Frost Breath plays `staff_breath` with its wind-up at x2.56
+  at the row's 150 ms of that day (x1.0 at 400 ms; the test's band is x0.33 to x3).
+- **The bake** is repeatable: `scripts/art/clips.py staff_breath` in a fresh work directory
+  wrote the committed file byte for byte. `scripts/art/clips.py` is unchanged.
+
+**Looked at** in the game's renderer (`gm-client --offline --headless --size 1920x1080`, the
+arena; `--crowd-state cast,0 --crowd-act 0.4,0,0.5,chill_wave --crowd-props staff`), the
+Sorceress, the Brute and the Whelp from the front, their right side and behind, 0.38 s in
+(the wind-up's end) and 0.75 s in (the breath); a strip of the Sorceress through the cast and
+one through the return; and the three walking (`--crowd-state cast-walking`, new: a cast at
+174 u/s, the pace `move_scale` 0.6 leaves a run). On all three the staff is across and level
+before the chest, both hands over it, the arms out, the trunk leaning.
+
+**What plays otherwise, and what does not hold:**
+
+- **The legs.** The clip keys nothing under the chest. Standing, they are the idle's.
+  Walking, the stride's legs run under the held upper body (the animator's `walks_under`),
+  and the trunk's lean stays the clip's.
+- **A wand** (no second point in its grip row): the row's clip with its keyed arms: the
+  wand across in the right fist, the left hand open beside it. **Empty hands**: both arms
+  out, the palms open and down. Neither was changed.
+- **The left fingers drape over the haft more than they wrap it**: the second hand closes
+  to the prop row's `radius2 = 1.5` wherever it holds, and the bare shaft measures about
+  1.08 u (the Brute's left hand, 15 u up, is on bare shaft; the Sorceress's, 9.4 u up, on
+  the collar's rim). The row is the grips' (`grips.toml`), not this package's.
+- **First Person** draws no body: nothing of the pose is seen there.

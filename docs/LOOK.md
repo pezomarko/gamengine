@@ -922,7 +922,9 @@ palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothin
 body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
 templates, what stands beside a shield is what a body starts with, and which weapons want the
 second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
-in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+in a reload; another with `held = "two"`: in its hold's guard and in a blow; and whatever
+has a second point, in an ability's row that says `two`, from a fade's length into it: Frost
+Breath's staff, 2026-12-27). It does not see
 whether fingers close, and takes a quiver for part of the trunk.
 
 **The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
