@@ -928,12 +928,20 @@ until the bodies' looks of 2026-10-23)
 (`Content::patch`, `armour/<model>_<avatar>.gmp`) into the avatars' registry
 (`Avatars::add_patch`), and `Body.patches` carries the ids, one a place, beside
 `Body.worn`. A body drawn as that official avatar is drawn as the **composite** of its
-atlas and its patches (`Avatars::dressed`): the avatar's BC1 chain, kept on the CPU
-(`keep_body`), copied, the patches laid in (`gm_model::patch::composite`, the legs first
-and the chest last so the jerkin's hem lies over the waistband), uploaded as a slot of its
-own that shares the body's buffers (`Characters::add_composite`), one composite per body
-and outfit, made one a frame at the end of the frame, the body in its plain atlas until
-then, forgotten after 900 frames unworn. One draw, one texture, and no clipping: the
+atlas and its patches (`Avatars::dressed`): the avatar's BC1 chain, read for it
+(`Content::atlas`, `Avatars::keep_atlas`), copied, the patches laid in
+(`gm_model::patch::composite`, the legs first and the chest last so the jerkin's hem
+lies over the waistband), uploaded as a slot of its own that shares the body's buffers
+(`Characters::add_composite`), one composite per body and outfit, made one a frame at
+the end of the frame, the body in its plain atlas until then, forgotten after 900 frames
+unworn. **The atlas is on the CPU only while outfits are made from it** (2026-12-27):
+0.7 MB a body, read from the bundle again (a browser: from its own cache) for a body's
+first patch, one file a frame and composed in a later one, and let go 900 frames after
+the last outfit made from it. Every look comes to the GPU by one function on both roads,
+the disk's and the browser's (`Avatars::add_body`, called by `Content` alone), which
+also knows its key and whether it is a thing (`rigid`); until then the browser's road
+kept neither, and in a browser no jerkin was ever seen on a body. `check-look.sh`
+dresses its character and looks for it. One draw, one texture, and no clipping: the
 cloth is the skin. A player's own model wears a patch unseen (it was not baked for that
 atlas), as PLAN.md 3.1 has it: the look is decoupled from the function, the class is in
 the gait and the ring. The mannequin wears it unseen too. The fitting room of a patch is

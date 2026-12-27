@@ -21,6 +21,7 @@ use crate::cache::{CacheStats, ModelCache};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cache::{DirSource, ModelSource, default_cache_dir};
 use crate::characters::{CharacterDraw, Characters, Veil};
+use crate::content::Content;
 use crate::render::{EntityDraw, Gpu};
 use crate::{Error, Options};
 use gm_net::control::BODY_PLACES;
@@ -32,7 +33,8 @@ pub const OWN: u32 = u32::MAX;
 /// Bodies not seen for this many frames lose their animation state.
 const FORGET_AFTER_FRAMES: u64 = 120;
 /// A dressed body's composite (LOOK.md 6.6) nobody has worn for this many frames leaves
-/// the GPU; its patches and its body's atlas stay, so it is a few milliseconds away.
+/// the GPU; its patches stay. A body's atlas nothing was composed from for as long leaves the
+/// CPU, and is read again for the next outfit.
 const COMPOSITE_FORGET_FRAMES: u64 = 900;
 /// The lightmap is stored at half brightness (`Renderer::lightmap_scale`).
 const LIGHT_SCALE: f32 = 2.0;
@@ -175,9 +177,70 @@ fn ground_under(
     ground
 }
 
-/// An official avatar's atlas kept on the CPU for the composites (`keep_body`).
-struct BodyAtlas {
+struct Official {
     key: String,
+    atlas: Option<BodyAtlas>,
+    asked: bool,
+    used: u64,
+}
+
+#[derive(Default)]
+struct Officials {
+    by_slot: HashMap<usize, Official>,
+}
+
+impl Officials {
+    fn know(&mut self, slot: usize, key: &str) {
+        let body = Official {
+            key: key.to_string(),
+            atlas: None,
+            asked: false,
+            used: 0,
+        };
+        self.by_slot.insert(slot, body);
+    }
+
+    fn keep(&mut self, key: &str, atlas: BodyAtlas, frame: u64) {
+        for body in self.by_slot.values_mut().filter(|b| b.key == key) {
+            (body.atlas, body.used) = (Some(atlas.clone()), frame);
+        }
+    }
+
+    fn ask_for(&mut self, wanted: &[Outfit]) -> Option<String> {
+        let slot = wanted.iter().map(|(slot, _)| slot).find(|slot| {
+            let body = self.by_slot.get(slot);
+            body.is_some_and(|b| b.atlas.is_none() && !b.asked)
+        })?;
+        let body = self.by_slot.get_mut(slot)?;
+        body.asked = true;
+        Some(body.key.clone())
+    }
+
+    fn next(&self, wanted: Vec<Outfit>, frame: u64) -> Option<Outfit> {
+        wanted.into_iter().rev().find(|(slot, _)| {
+            let body = self.by_slot.get(slot);
+            body.is_some_and(|b| b.atlas.is_some() && b.used < frame)
+        })
+    }
+
+    fn atlas(&mut self, slot: usize, frame: u64) -> Option<&BodyAtlas> {
+        let body = self.by_slot.get_mut(&slot)?;
+        body.used = frame;
+        body.atlas.as_ref()
+    }
+
+    fn forget(&mut self, frame: u64) {
+        for body in self.by_slot.values_mut().filter(|b| b.atlas.is_some()) {
+            if frame - body.used >= COMPOSITE_FORGET_FRAMES {
+                (body.atlas, body.asked) = (None, false);
+            }
+        }
+    }
+}
+
+/// An official avatar's atlas on the CPU for the composites (`keep_atlas`).
+#[derive(Clone)]
+struct BodyAtlas {
     tex_w: u16,
     tex_h: u16,
     texture: Vec<u8>,
@@ -263,9 +326,10 @@ pub struct Avatars {
     /// And by body (BODIES.md 3.1, an index into the pack's bodies): a body of one wears
     /// its own before its frame's.
     body_officials: HashMap<u16, usize>,
-    /// Their atlases on the CPU, by slot (`keep_body`): what the composites start from.
-    bodies: HashMap<usize, BodyAtlas>,
-    /// The slots of the looks that are things (`keep_rigid`).
+    /// The official avatars on the GPU, by slot (`add_body`).
+    bodies: Officials,
+    /// The slots of the looks that are things (a creature's `rigid`): the animator leaves
+    /// them standing as they were made (MODELS.md 9.1).
     rigid: std::collections::HashSet<usize>,
     /// The cloth patches the content has loaded (`add_patch`), by id.
     patches: Vec<Patch>,
@@ -457,7 +521,7 @@ impl Avatars {
             flat: HashSet::new(),
             officials: [None; 4],
             body_officials: HashMap::new(),
-            bodies: HashMap::new(),
+            bodies: Officials::default(),
             rigid: Default::default(),
             patches: Vec::new(),
             composites: HashMap::new(),
@@ -609,25 +673,31 @@ impl Avatars {
         }
     }
 
-    /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
-    /// patches baked for `key` are laid into a copy of it when a body wears them.
-    /// The look in a slot is a thing and no person (a creature's `rigid`): the animator
-    /// leaves it standing as it was made (MODELS.md 9.1).
-    pub fn keep_rigid(&mut self, slot: usize) {
-        self.rigid.insert(slot);
+    pub fn add_body(
+        &mut self,
+        gpu: &Gpu,
+        characters: &mut Characters,
+        (key, rigid): (&str, bool),
+        model: &Model,
+    ) -> usize {
+        let slot = characters.add_model(gpu, model);
+        self.bodies.know(slot, key);
+        if rigid {
+            self.rigid.insert(slot);
+        }
+        slot
     }
 
-    pub fn keep_body(&mut self, slot: usize, key: &str, model: &Model) {
-        self.bodies.insert(
-            slot,
-            BodyAtlas {
-                key: key.to_string(),
-                tex_w: model.tex_w,
-                tex_h: model.tex_h,
-                texture: model.texture.clone(),
-                format: model.texture_format,
-            },
-        );
+    /// An official avatar's atlas, kept on the CPU (LOOK.md 6.6): the patches baked for
+    /// `key` are laid into a copy of it when a body wears them.
+    pub fn keep_atlas(&mut self, key: &str, model: &Model) {
+        let atlas = BodyAtlas {
+            tex_w: model.tex_w,
+            tex_h: model.tex_h,
+            texture: model.texture.clone(),
+            format: model.texture_format,
+        };
+        self.bodies.keep(key, atlas, self.frame);
     }
 
     /// A cloth patch the content loaded: its id in the registry (`Body.patches`).
@@ -636,11 +706,11 @@ impl Avatars {
         self.patches.len() - 1
     }
 
-    /// The slot to draw a body in: its own, or, dressed in patches it has a kept atlas
-    /// for, the composite of the two when it is on the GPU (asked for otherwise, and made
-    /// at the end of a frame; the body stands in its plain atlas until then).
+    /// The slot to draw a body in: its own, or, dressed in patches baked for it, the
+    /// composite of the two when it is on the GPU (asked for otherwise, and made at the end
+    /// of a frame; the body stands in its plain atlas until then).
     fn dressed(&mut self, slot: usize, patches: &[Option<usize>; BODY_PLACES]) -> usize {
-        let Some(body) = self.bodies.get(&slot) else {
+        let Some(body) = self.bodies.by_slot.get(&slot) else {
             return slot;
         };
         let mut outfit = [None; BODY_PLACES];
@@ -665,15 +735,12 @@ impl Avatars {
     /// with the outfit's patches laid in, the legs first and the chest last so that the
     /// jerkin's hem lies over the waistband, on the GPU as a slot of its own.
     fn make_composite(&mut self, gpu: &Gpu, characters: &mut Characters) {
-        let Some(key) = self.wanted.pop() else {
+        let wanted = std::mem::take(&mut self.wanted);
+        let Some(key) = self.bodies.next(wanted, self.frame) else {
             return;
         };
-        self.wanted.clear();
-        if self.composites.contains_key(&key) {
-            return;
-        }
         let (slot, outfit) = key;
-        let Some(body) = self.bodies.get(&slot) else {
+        let Some(body) = self.bodies.atlas(slot, self.frame) else {
             return;
         };
         let start = web_time::Instant::now();
@@ -796,7 +863,7 @@ impl Avatars {
             // crowd's (`--crowd-looks`).
             look: body
                 .named
-                .and_then(|slot| self.bodies.get(&slot))
+                .and_then(|slot| self.bodies.by_slot.get(&slot))
                 .map(|b| b.key.as_str())
                 .or_else(|| {
                     self.crowd_looks
@@ -1184,17 +1251,21 @@ impl Avatars {
     }
 
     /// Load what was asked for, upload what arrived, forget who left.
-    pub fn end_frame(&mut self, gpu: &Gpu, characters: &mut Characters) {
+    pub fn end_frame(&mut self, gpu: &Gpu, characters: &mut Characters, content: &mut Content) {
         if let Some(cache) = &mut self.cache {
             cache.pump(gpu, characters);
         }
+        if let Some(key) = self.bodies.ask_for(&self.wanted) {
+            content.atlas(&key, self);
+        }
         self.make_composite(gpu, characters);
+        self.bodies.forget(self.frame);
         self.acts.clear();
         self.scales.clear();
         let frame = self.frame;
         self.tracks
             .retain(|_, t| frame - t.seen < FORGET_AFTER_FRAMES);
-        let bodies = &self.bodies;
+        let bodies = &self.bodies.by_slot;
         self.composites.retain(|(base, _), c| {
             let keep = frame - c.seen < COMPOSITE_FORGET_FRAMES && bodies.contains_key(base);
             if !keep {
@@ -1354,6 +1425,48 @@ fn crowd_stance(
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_body_s_atlas_is_read_for_an_outfit_and_let_go_after_the_last() {
+        let atlas = || BodyAtlas {
+            tex_w: 4,
+            tex_h: 4,
+            texture: vec![0; 8],
+            format: TextureFormat::Bc1Srgb,
+        };
+        let jerkin = |slot| (slot, [Some(0), None, None]);
+        let held = |bodies: &Officials| {
+            let held = bodies.by_slot.values().filter(|b| b.atlas.is_some());
+            held.count()
+        };
+        let mut bodies = Officials::default();
+        for (slot, key) in [(3, "soldier"), (5, "sorceress"), (7, "smith")] {
+            bodies.know(slot, key);
+        }
+        assert_eq!(bodies.ask_for(&[]), None, "nobody wears a patch");
+        let wanted = [jerkin(3), jerkin(5)];
+        assert_eq!(bodies.ask_for(&wanted).as_deref(), Some("soldier"));
+        assert_eq!(bodies.ask_for(&wanted).as_deref(), Some("sorceress"));
+        assert_eq!(bodies.ask_for(&wanted), None, "each is asked for once");
+        assert_eq!(bodies.next(wanted.to_vec(), 9), None, "neither is here");
+        bodies.keep("soldier", atlas(), 10);
+        let next = bodies.next(wanted.to_vec(), 10);
+        assert_eq!(next, None, "reading it was enough for one frame");
+        let next = bodies.next(wanted.to_vec(), 11);
+        assert_eq!(
+            next,
+            Some(jerkin(3)),
+            "one that never comes holds nobody up"
+        );
+        assert!(bodies.atlas(3, 20).is_some());
+        assert_eq!(held(&bodies), 1);
+        bodies.forget(20 + COMPOSITE_FORGET_FRAMES - 1);
+        assert_eq!(held(&bodies), 1);
+        bodies.forget(20 + COMPOSITE_FORGET_FRAMES);
+        assert_eq!(held(&bodies), 0);
+        let again = bodies.ask_for(&[jerkin(3)]);
+        assert_eq!(again.as_deref(), Some("soldier"), "read again for the next");
+    }
 
     /// LOOK.md 13.6: without `--crowd-fx` the offline crowd plays what it played before the
     /// flag: its round of six stances by the clock, three seconds each, running on the spot

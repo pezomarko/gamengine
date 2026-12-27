@@ -81,11 +81,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         if !stands_in {
             continue;
         }
-        let slot = content.avatar_by_key(&key, |model| {
-            let slot = renderer.characters.add_model(&gpu, model);
-            avatars.keep_body(slot, &key, model);
-            Some(slot)
-        });
+        let slot = content.avatar_by_key(&key, &gpu, &mut renderer.characters, &mut avatars);
         avatars.set_official(frame, slot);
     }
     // `--prop KEY` and `--off KEY` (CONTENT.md 9): the crowd armed from the bundle, as the
@@ -337,7 +333,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             p.hud(&mut renderer.hud);
         }
         renderer.render(&gpu, &view, vp, &boxes, &avatars.draws);
-        avatars.end_frame(&gpu, &mut renderer.characters);
+        avatars.end_frame(&gpu, &mut renderer.characters, &mut content);
         let submitted = Instant::now();
         gpu.device
             .poll(wgpu::PollType::wait_indefinitely())

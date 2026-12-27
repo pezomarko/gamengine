@@ -285,7 +285,7 @@ target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-pas
   --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
 # What the operator does for a character made by a client: a place before the smith, facing
-# him, a sword, a cuirass, coin. (A new character arrives in the Yard's gateway since
+# him, a sword, a cuirass, trousers, coin. (A new character arrives in the Yard's gateway since
 # 2026-12-23, START.md 4, out of sight of the smith: a prop is loaded when it is drawn, so
 # his hammer never was and the gate counted one prop of two. The smith stands at -640 -32:
 # gm-tools town.rs; the script below expects his hint.)
@@ -300,7 +300,7 @@ provide() { # character
     sleep 0.2
   done
   [[ "$placed" == 1 ]] || { echo "$out" | tail -3; fail "$1 was not placed by the smith"; return 1; }
-  for item in "sword core/iron,frame/oak" "dagger core/iron,frame/oak" "cuirass core/iron,frame/oak"; do
+  for item in "sword core/iron,frame/oak" "dagger core/iron,frame/oak" "cuirass core/iron,frame/oak" "trousers core/iron,frame/oak"; do
     # shellcheck disable=SC2086
     "${hub[@]}" --grant-item "$1" $item > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "an item for $1"; return 1; }
   done
@@ -335,6 +335,11 @@ say worn
 hover #bag.item.cuirass
 expect "tooltip: Jerkin"
 say tooltip
+drag #bag.item.cuirass #sheet.place.armour
+expect #bag.item.cuirass says "Worn"
+drag #bag.item.trousers #sheet.place.legs
+expect #bag.item.trousers says "Worn"
+say dressed
 key Escape
 wait screen character
 key Escape
@@ -357,6 +362,11 @@ reported() { # log, label
   # smith alone would pass this.)
   atleast "$(field "$line" held)" 2 "$2: bodies holding something (the character and the smith; the walker's hands are bare)"
   atleast "$(field "$line" props_loaded)" 2 "$2: props loaded from the bundle"
+  if plain "$1" | /usr/bin/grep -aq 'dressed body .* in 2 patches'; then
+    ok "$2: the jerkin and the trousers are laid into the body's atlas"
+  else
+    fail "$2: the jerkin and the trousers are worn and not seen on the body"
+  fi
   # The atlas in use is the one made for the UI's scale: a texel is a pixel (LOOK.md 2.2).
   local scale density; scale="$(field "$line" ui_scale)"; density="$(field "$line" atlas_density)"
   if [[ -n "$scale" && "$scale" == "$density" ]]; then
@@ -409,7 +419,7 @@ EOS
   pid=$!; pids+=("$pid")
   # A screenshot at every `say`, for a person to look at.
   local shots=0
-  for name in "in the town" inventory worn tooltip armed; do
+  for name in "in the town" inventory worn tooltip dressed armed; do
     if stamp "$tmp/dress.log" "ui-script: $name" $pid > /dev/null; then
       sleep 0.8
       "${on[@]}" xwd -root -silent -out "$tmp/${name// /-}.xwd" 2>/dev/null \

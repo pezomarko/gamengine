@@ -738,12 +738,8 @@ impl App {
         // (CONTENT.md 6; natively a prop is read when first asked for).
         #[cfg(target_arch = "wasm32")]
         {
-            let (gpu, characters) = (&a.gpu, &mut a.renderer.characters);
-            let avatars = &mut a.avatars;
-            self.content.poll(
-                |model| Some(characters.add_model(gpu, model)),
-                |patch| Some(avatars.add_patch(patch.clone())),
-            );
+            self.content
+                .poll(&a.gpu, &mut a.renderer.characters, &mut a.avatars);
             // And the world's tiles that came (WEB.md 4.1).
             a.renderer.pump_art(&a.gpu);
         }
@@ -772,13 +768,7 @@ impl App {
                 if index.is_none() && !stands_in {
                     continue;
                 }
-                let slot = self.content.avatar_by_key(&key, |model| {
-                    let slot = characters.add_model(gpu, model);
-                    // Its atlas stays on the CPU: the cloth patches are laid into a copy
-                    // of it when the body wears them (LOOK.md 6.6).
-                    avatars.keep_body(slot, &key, model);
-                    Some(slot)
-                });
+                let slot = self.content.avatar_by_key(&key, gpu, characters, avatars);
                 if let Some(index) = index {
                     avatars.set_body_official(index, slot);
                 }
@@ -1129,7 +1119,8 @@ impl App {
             &a.avatars.draws,
             doll,
         );
-        a.avatars.end_frame(&a.gpu, &mut a.renderer.characters);
+        a.avatars
+            .end_frame(&a.gpu, &mut a.renderer.characters, &mut self.content);
         // A picture the script asked for (CLIENT.md 9): this frame, copied before it is
         // the window system's, once nothing it shows is still on its way to the GPU.
         #[cfg(not(target_arch = "wasm32"))]
