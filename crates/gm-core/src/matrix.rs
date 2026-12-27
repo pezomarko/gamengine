@@ -86,9 +86,10 @@ const MATRIX: [[f32; Element::COUNT]; Element::COUNT] = [
 
 /// What an element does into the aspect it beats, and into the one that resists it
 /// (MATRIX.md 5): one step either way, and a dual-aspect hole or wall is the square.
-// TRIAL (2026-12-27, the director's test at the Warden): 1.5 and its inverse, 1.25 and 0.75 on main.
-pub const BEATS: f32 = 1.5;
-pub const RESISTED: f32 = 1.0 / 1.5;
+// TRIAL (2026-12-27, the director after the test at the Warden: "1.3 elements"): 1.3 and its
+// inverse (0.77); 1.25 and 0.75 on main, 1.5 in the first trial.
+pub const BEATS: f32 = 1.3;
+pub const RESISTED: f32 = 1.0 / 1.3;
 /// BODIES.md 7.3 (2026-10-20): a spell of one of the attacker's own elements deals this
 /// much more. A body's, like the group's factor; a preset in nothing has neither.
 pub const AFFINITY: f32 = 1.25;
