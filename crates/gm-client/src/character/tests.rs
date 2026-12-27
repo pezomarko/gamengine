@@ -752,7 +752,7 @@ fn a_second_part_has_its_heading_and_its_count() {
         bound: true,
     });
     bench.look();
-    assert!(bench.st.shows("The valley"), "{}", bench.st.dump());
+    assert!(bench.st.shows("Monastery Valley"), "{}", bench.st.dump());
     assert!(bench.st.shows("0 of 3 done"), "{}", bench.st.dump());
     assert!(bench.st.shows("#sheet.stage.7 picked"));
     bench.click("sheet.stage.2");

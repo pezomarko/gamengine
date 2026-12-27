@@ -438,8 +438,8 @@ every client (a field of `StageDef`, so `Content` on the wire grows by it: the p
 the integration's to take). What holds now: the tracker's "Stage n of total", the stage's card,
 the Rite's card and the roster count within the stage's part (`ContentPack::in_part`); the
 journey's tab names the picked stage's part over the list (the journey's title, or
-`journey.part_valley`), counts the done of that part, and draws a rule where a part begins. "In
-order" (below) holds among the journey's own stages alone: a stage of another part waits for
+`journey.part_valley`, "Monastery Valley", the row as the switch-over's words write it), counts
+the done of that part, and draws a rule where a part begins. "In order" (below) holds among the journey's own stages alone: a stage of another part waits for
 none and holds none back, in the world (`shut_by`: no room of it is shut) and on the books
 (`ladder::first_comes`), as W6 4 asks of the valley's three (free of order, before the Rite too).
 The Rite asks for the stages before it of its own part only (`rite::first_missing`). Where a
