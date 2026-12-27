@@ -727,7 +727,10 @@ mod tests {
             (Some("wand"), "briar", "field_plant"),
             (Some("wand"), "sanctuary", "field_raise"),
             (None, "grass_blow", "flick_focus"),
-            (Some("spear"), "spear", "thrust"),
+            // (The spear's thrust is its weapon's path, on the side cut's lunging legs.)
+            (Some("spear"), "spear", "slash"),
+            (Some("scythe"), "scythe", "slash"),
+            (Some("warhammer"), "slam", "smash"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
             (Some("dagger"), "throwing_knife", "throw"),

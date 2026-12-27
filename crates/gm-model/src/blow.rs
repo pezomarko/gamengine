@@ -123,7 +123,10 @@ impl Blow {
         let u = ((phase - a.t) / span).clamp(0.0, 1.0);
         // (Hermite: the values at the two keys and their speeds there.)
         let speed = |k: usize| {
-            let (before, after) = (&keys[k.saturating_sub(1)], &keys[(k + 1).min(keys.len() - 1)]);
+            let (before, after) = (
+                &keys[k.saturating_sub(1)],
+                &keys[(k + 1).min(keys.len() - 1)],
+            );
             let over = (after.t - before.t).max(1e-6);
             let (p, n) = (before.numbers(), after.numbers());
             std::array::from_fn::<f32, KEY_NUMBERS, _>(|c| (n[c] - p[c]) / over)
@@ -220,7 +223,7 @@ pub fn lead(pose: &mut Pose, rig: &Rig, grip: &Grip, led: &Led, left: bool) {
     pose.rot[bone::HEAD] = back;
     pose.rot[bone::CLAVICLE_L] = Quat::IDENTITY;
     pose.rot[bone::CLAVICLE_R] = Quat::IDENTITY;
-    crate::grip::carry_slid(pose, rig, grip, &led.stance, left, 1.0, led.slide);
+    crate::grip::carry_led(pose, rig, grip, &led.stance, left, led.slide);
 }
 
 /// What a shot does to the stance of what is aimed (`kick` of a hold's row): knocked back
@@ -398,10 +401,7 @@ impl Flesh {
     /// it hangs on most, by the heights of the bones' pivots: those between the shoulders'
     /// joints, and those beyond them that hang on the trunk or the head (a breastplate's
     /// wings, a pauldron on the chest, a hat's brim: not the arms).
-    pub fn of_mesh(
-        pivots: &[Vec3; BONES],
-        vertices: impl Iterator<Item = (Vec3, usize)>,
-    ) -> Flesh {
+    pub fn of_mesh(pivots: &[Vec3; BONES], vertices: impl Iterator<Item = (Vec3, usize)>) -> Flesh {
         let z = |b: usize| pivots[b].z;
         let broad = pivots[bone::UPPER_ARM_L].y.abs();
         let low = z(bone::THIGH_L).min(z(bone::THIGH_R));
@@ -428,7 +428,9 @@ impl Flesh {
                 let own = match *b {
                     bone::HEAD => p.z >= z(bone::HEAD),
                     bone::HIPS => p.z < *hi && (p.z >= *lo || on == bone::HIPS),
-                    bone::CHEST => p.z >= *lo && (p.z < *hi || matches!(on, bone::CHEST | bone::NECK)),
+                    bone::CHEST => {
+                        p.z >= *lo && (p.z < *hi || matches!(on, bone::CHEST | bone::NECK))
+                    }
                     _ => true,
                 };
                 let within = matches!(*b, bone::HIPS | bone::CHEST) || (p.z >= *lo && p.z < *hi);
@@ -484,12 +486,12 @@ const CLEAR_TURN: f32 = 0.5;
 
 /// What the hand `left` holds kept out of the body's head and trunk in a pose: while any
 /// point of its outline is in them, the deepest is taken out the nearest way, by a turn
-/// about the fist and a move of the fist, and the arm is bent again to it. Whether
-/// anything was moved. (The other hand of a weapon held in two is brought to the haft
-/// after this, [`crate::grip::second_hand`].)
-pub fn keep_clear(pose: &mut Pose, rig: &Rig, grip: &Grip, left: bool) -> bool {
+/// about the fist and a move of the fist, and the arm is bent again to it, `weight` of the
+/// way. Whether anything was moved. (The other hand of a weapon held in two is brought to
+/// the haft after this, [`crate::grip::second_hand`].)
+pub fn keep_clear(pose: &mut Pose, rig: &Rig, grip: &Grip, left: bool, weight: f32) -> bool {
     let flesh = rig.hull.flesh;
-    if !flesh.known() || !grip.outline.known() {
+    if !flesh.known() || !grip.outline.known() || weight <= 0.0 {
         return false;
     }
     let limb = Limb::of(rig, pose, left);
@@ -533,7 +535,7 @@ pub fn keep_clear(pose: &mut Pose, rig: &Rig, grip: &Grip, left: bool) -> bool {
         moved = true;
     }
     if moved {
-        limb.bend(rig, pose, palm - hand * limb.palm, hand, 1.0);
+        limb.bend(rig, pose, palm - hand * limb.palm, hand, weight);
     }
     moved
 }
@@ -609,7 +611,11 @@ mod tests {
         for phase in [0.0, 3.0] {
             let led = blow.at(phase, true, Some(&home), 0.35).unwrap();
             // From the middle of the shoulders, the place a hand's breadth out of one.
-            assert!(led.stance.at.abs_diff_eq(Vec3::new(0.38, 0.73, -0.58), 1e-5));
+            assert!(
+                led.stance
+                    .at
+                    .abs_diff_eq(Vec3::new(0.38, 0.73, -0.58), 1e-5)
+            );
             assert!(led.stance.to.abs_diff_eq(home.to, 1e-5) && led.stance.two);
             // (The hand is where it is carried at the start, and still down at the end.)
             assert_eq!((led.lean, led.slide), (0.0, phase * 2.0 / 9.0));

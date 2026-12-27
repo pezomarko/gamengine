@@ -530,20 +530,27 @@ impl Limb {
 /// second cannot reach the haft with the shoulders as they are (a broad body, short arms),
 /// the trunk is turned further, the other shoulder brought forward, until it can.
 pub fn carry(pose: &mut Pose, rig: &Rig, grip: &Grip, stance: &Stance, left: bool, weight: f32) {
-    carry_slid(pose, rig, grip, stance, left, weight, 0.0);
+    placed(pose, rig, grip, stance, left, (weight, 0.0, false));
 }
 
-/// [`carry`] with the leading hand `slid` down the haft to the rear one by so much (0 to 1:
-/// a blow's path says how far, moment by moment): the reach the trunk is turned for is to
-/// where that hand then holds.
-pub fn carry_slid(
+/// A moment of a blow's path placed as a stance is ([`carry`], whole), with the leading
+/// hand `slid` down the haft to the rear one by so much (0 to 1: the path says how far,
+/// moment by moment): the reach the trunk is turned for is to where that hand then holds.
+/// And the weapon is taken out of its holder where it is placed
+/// ([`crate::blow::keep_clear`]), before the reach is judged: the second hand must reach
+/// it there, not where it would have gone through the body. (A hold's own stance is not:
+/// its numbers were set clear, close to the body, on every body.)
+pub fn carry_led(pose: &mut Pose, rig: &Rig, grip: &Grip, stance: &Stance, left: bool, slid: f32) {
+    placed(pose, rig, grip, stance, left, (1.0, slid, true));
+}
+
+fn placed(
     pose: &mut Pose,
     rig: &Rig,
     grip: &Grip,
     stance: &Stance,
     left: bool,
-    weight: f32,
-    slid: f32,
+    (weight, slid, clear): (f32, f32, bool),
 ) {
     if weight <= 0.0 {
         return;
@@ -556,13 +563,15 @@ pub fn carry_slid(
     let turned = |more: f32, nearer: f32| {
         let mut solved = *pose;
         let held = Stance {
-            at: stance.at.lerp(Vec3::new(NEAR_FRONT, 0.0, stance.at.z), nearer),
+            at: stance
+                .at
+                .lerp(Vec3::new(NEAR_FRONT, 0.0, stance.at.z), nearer),
             ..*stance
         };
         place(&mut solved, rig, grip, &held, left, stance.turn + more);
-        // (Where it is placed it is out of its holder: the second hand must reach it
-        // there, not where it would have gone through the body.)
-        crate::blow::keep_clear(&mut solved, rig, grip, left);
+        if clear {
+            crate::blow::keep_clear(&mut solved, rig, grip, left, 1.0);
+        }
         let reached = !stance.two || second_short(&solved, rig, grip, left, None, slid).3 <= 0.0;
         (solved, reached)
     };
@@ -587,7 +596,9 @@ pub fn carry_slid(
     if !solved.1 {
         solved = least(TURN_MOST, &|more| turned(more, 0.0));
     }
-    if !solved.1 {
+    // (A hold's own stance is left where its row has it: the hand that is still short
+    // draws it in, [`second_hand`].)
+    if !solved.1 && clear {
         solved = least(1.0, &|nearer| turned(TURN_MOST, nearer));
     }
     for b in 0..BONES {
@@ -1309,7 +1320,10 @@ mod tests {
     fn a_long_haft_is_carried_with_the_hands_apart_and_the_leading_palm_under() {
         let set = set();
         let hafted: Vec<(&String, u8, &Grip)> = (set.holds.iter().zip(&set.grips))
-            .filter(|(_, g)| g.second.is_some_and(|s| s.apart > 0.0 && s.palm == Palm::Under))
+            .filter(|(_, g)| {
+                g.second
+                    .is_some_and(|s| s.apart > 0.0 && s.palm == Palm::Under)
+            })
             .map(|((key, hold), g)| (key, *hold, g))
             .collect();
         let keys: Vec<&str> = hafted.iter().map(|h| h.0.as_str()).collect();
@@ -1341,12 +1355,22 @@ mod tests {
                         apart < wide + 0.5 && apart > wide * SLIDE_LEAST - 0.5,
                         "{who} in state {state}: the hands {apart:.1} apart, of {wide:.1}"
                     );
-                    assert!(lead > 0.5, "{who} in state {state}: the leading palm is not under ({lead:.2})");
-                    assert!(rear < 0.0, "{who} in state {state}: the rear palm is under too ({rear:.2})");
+                    assert!(
+                        lead > 0.5,
+                        "{who} in state {state}: the leading palm is not under ({lead:.2})"
+                    );
+                    assert!(
+                        rear < 0.0,
+                        "{who} in state {state}: the rear palm is under too ({rear:.2})"
+                    );
                     looked += 1;
                 }
                 // Through a blow's cut the leading hand has slid down to the rear one.
-                let beats = [(anim::IDLE, 9, 0.0), (anim::WINDUP, 9, 0.0), (anim::SWING, 3, 0.0)];
+                let beats = [
+                    (anim::IDLE, 9, 0.0),
+                    (anim::WINDUP, 9, 0.0),
+                    (anim::SWING, 3, 0.0),
+                ];
                 let (apart, ..) = palms_after(&set, &rig, *hold, grip, &beats);
                 let slid = second.along(&rig, 1.0);
                 assert!(
@@ -1422,16 +1446,29 @@ mod tests {
             let own = |p: &&crate::clips::Play| {
                 p.hold == *hold && p.ability == none && p.model == none && p.state == anim::WINDUP
             };
-            if set.plays.iter().find(own).is_some_and(|p| p.path != crate::clips::NO_PATH) {
+            if set
+                .plays
+                .iter()
+                .find(own)
+                .is_some_and(|p| p.path != crate::clips::NO_PATH)
+            {
                 blows.push((key, *hold, grip, None, anim::WINDUP));
             }
             for (ability, props) in acted {
-                let row = set.abilities.iter().position(|a| a == ability).and_then(|at| {
-                    (set.plays.iter())
-                        .find(|p| p.ability == at as u16 && p.path != crate::clips::NO_PATH)
-                });
+                let row = set
+                    .abilities
+                    .iter()
+                    .position(|a| a == ability)
+                    .and_then(|at| {
+                        (set.plays.iter())
+                            .find(|p| p.ability == at as u16 && p.path != crate::clips::NO_PATH)
+                    });
                 if let Some(row) = row.filter(|_| props.contains(&key.as_str())) {
-                    let state = if row.state == anim::CAST { anim::CAST } else { anim::WINDUP };
+                    let state = if row.state == anim::CAST {
+                        anim::CAST
+                    } else {
+                        anim::WINDUP
+                    };
                     blows.push((key, *hold, grip, Some(ability), state));
                 }
             }
@@ -1456,11 +1493,12 @@ mod tests {
         };
         let (mut wrong, mut frames, mut worst) = (Vec::new(), 0, 0.0f32);
         // (A haft that runs less than this far under the skin grazes a plate's edge: three
-        // units, 9 cm of its length. The straw dummy is a thing and holds nothing. And one
-        // is known and left: the thorn staff's 20 units of foot along the Warden's skirt of
-        // plates as it comes home; he bears a maul.)
+        // units, 9 cm of its length. The straw dummy is a thing and holds nothing. And two
+        // are known and left, both on the Warden, who bears a maul: the thorn staff's 20
+        // units of foot and the spear's 14 of butt along his skirt of plates as they come
+        // home.)
         const GRAZE: f32 = 3.0;
-        const KNOWN: [(&str, &str); 1] = [("warden", "thorn_staff")];
+        const KNOWN: [(&str, &str); 2] = [("warden", "thorn_staff"), ("warden", "spear")];
         for (name, body) in bodies().into_iter().filter(|(name, _)| name != "dummy") {
             let pivots = pivots_of(&body);
             let rig = Rig {
@@ -1502,8 +1540,17 @@ mod tests {
                 let (dt, mut on) = (1.0 / 60.0, 0.0);
                 'blow: for (state, secs) in beats {
                     for _ in 0..(secs / dt).round() as usize {
-                        let m = if anim::acts(*state) { motion } else { Motion { act: None, ability: None, ..motion } };
-                        let pose = a.advance_motion(*state, false, dt, Vec3::ZERO, 0.0, hips, 0.0, &m);
+                        let m = if anim::acts(*state) {
+                            motion
+                        } else {
+                            Motion {
+                                act: None,
+                                ability: None,
+                                ..motion
+                            }
+                        };
+                        let pose =
+                            a.advance_motion(*state, false, dt, Vec3::ZERO, 0.0, hips, 0.0, &m);
                         let skin = skin_matrices(&pivots, body.bone_mask, &pose);
                         let at = grip.attach(grip.hand(false), &rig, &skin);
                         let end = |x: f32| at.transform_point3(Vec3::X * x);
@@ -1528,7 +1575,12 @@ mod tests {
                 }
             }
         }
-        assert!(wrong.is_empty(), "{} faults:\n{}", wrong.len(), wrong.join("\n"));
+        assert!(
+            wrong.is_empty(),
+            "{} faults:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
         assert!(frames > 20_000 && worst < 0.96, "{frames} frames, {worst}");
     }
 

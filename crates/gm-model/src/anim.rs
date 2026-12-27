@@ -1158,7 +1158,9 @@ impl Animator {
         self.t += dt;
         // The shot (LOOK.md 6.8): what is aimed kicks from the moment the bolt leaves.
         self.kick = self.kick.map(|t| t + dt).filter(|t| *t < KICK_MOST);
-        let leaves = motion.act.filter(|a| state == anim::CAST && self.t >= a.windup);
+        let leaves = motion
+            .act
+            .filter(|a| state == anim::CAST && self.t >= a.windup);
         if leaves.is_some() && !std::mem::replace(&mut self.shot, true) {
             self.kick = Some(0.0);
         }
@@ -1257,15 +1259,20 @@ impl Animator {
 
     /// What the hands hold kept out of the body's own head and trunk in the pose that is
     /// drawn (LOOK.md 6.8): whatever the clip, the path or the fade between two of them
-    /// would take through. Not on the ground (the resting pose lays its own hands).
+    /// would take through. Not on the ground (the resting pose lays its own hands). A
+    /// hold's own stance is not touched once the body stands in it (its numbers were set
+    /// clear, close to the body, on every body): on the way into it, by as much as is
+    /// left of the fade.
     fn keep_clear(&mut self, i: &AnimInput, motion: &Motion<'_>) {
         let Some(held) = motion.held.filter(|_| !motion.rigid && !lies(i.state)) else {
             return;
         };
+        let own = own_row(i, motion) || self.led.is_some();
         for (grip, off) in [(held.right, false), (held.off, true)] {
-            if let Some(grip) = grip {
-                crate::blow::keep_clear(&mut self.current, &held.rig, grip, grip.hand(off));
-            }
+            let Some(grip) = grip else { continue };
+            let stands = grip.carried(i.state) && !own && (off || !shielded(i, motion));
+            let weight = if stands { 1.0 - ease(self.fade) } else { 1.0 };
+            crate::blow::keep_clear(&mut self.current, &held.rig, grip, grip.hand(off), weight);
         }
     }
 
@@ -1319,8 +1326,10 @@ impl Animator {
             let gives = if led { Gives::Weapon } else { Gives::Trunk };
             crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
             // (What drawing it in took into the body is taken out again, and drawn in once
-            // more by what is then short: a finger's breadth, within what it is kept clear by.)
-            if crate::blow::keep_clear(&mut self.current, &rig, grip, grip.left) {
+            // more by what is then short: a finger's breadth, within what it is kept clear
+            // by. Not in a hold's own stance, which is left as it was placed.)
+            let stands = carried && self.fade >= 1.0;
+            if !stands && crate::blow::keep_clear(&mut self.current, &rig, grip, grip.left, 1.0) {
                 crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
             }
         }

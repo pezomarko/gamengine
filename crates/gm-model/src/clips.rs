@@ -653,10 +653,15 @@ impl ClipSet {
                 || (p.model != NONE && p.model as usize >= self.models.len())
                 || (p.path != NO_PATH && p.path as usize >= self.blows.len())
         }) {
-            return Err(ClipError::Range("a play's clip, legs, ability, look or path"));
+            return Err(ClipError::Range(
+                "a play's clip, legs, ability, look or path",
+            ));
         }
         if self.blows.len() > limits::MAX_PATHS
-            || self.blows.iter().any(|b| b.keys.len() > limits::MAX_PATH_KEYS)
+            || self
+                .blows
+                .iter()
+                .any(|b| b.keys.len() > limits::MAX_PATH_KEYS)
         {
             return Err(ClipError::Range("the paths' count"));
         }
