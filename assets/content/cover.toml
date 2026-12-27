@@ -80,12 +80,14 @@ feet = 0.3
 at_30 = 0.3
 gone_m = 60.0
 
-# Sea Cliffs' downs: short turf, no tall grass
+# Sea Cliffs' downs: grazed turf (its tile since 2026-12-27, G10), so no tall grass and few
+# tufts (a tuft is 0.6 to 0.9 m high, which stood as long grass on short turf): a tuft
+# here and there, flints, a few flowers; a third of the density the row had
 [[ground]]
 kind = "bo_downs"
-grows = [["grass_tuft", 0.75], ["flowers", 0.25]]
-feet = 0.3
-at_30 = 0.3
+grows = [["grass_tuft", 0.5], ["pebbles", 0.3], ["flowers", 0.2]]
+feet = 0.1
+at_30 = 0.1
 gone_m = 60.0
 
 # the ways' shoulders (the half away from the way: nothing grows within 1.5 m of it)

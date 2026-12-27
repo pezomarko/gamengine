@@ -2806,3 +2806,6 @@ turned"); the table is not in the bundle, which did not change.
 Later that night (G9): the values tuned by pictures (WORLD.md 8, "The table tuned by
 pictures"): every ground kind of the palettes a row or named bare in the table, `feet` equal
 to `at_30`.
+2026-12-27, G10: the downs grow a tuft here and there, flints and a few flowers at a third of
+the density (0.1 a square metre), on their new turf (15.10): a tuft is 0.6 to 0.9 m high and
+stood as long grass on grazed ground.
