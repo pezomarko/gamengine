@@ -236,7 +236,7 @@ Entity record:
 | anim | 8 (+ uvar) | ANIM. When the stance is a script's (windup 3, swing 4, recovery 5, cast 10), the **acting ability** follows as a uvar: the `AbilityId` of the script (the pack's index and one). ANIM is set when either changes (v9, section 21) |
 | health | uvar | HEALTH |
 | flags | 10 | FLAGS. bit 0 alive, 1 on ground, 2 guarding (block held), 3 dashing, 4 jump held, 5 script running, 6 parry window or whiff recovery, 7 commanding (in the command stance; own entity only), 8 crouched (MODES.md 3.5; v14, every body), 9 in the RPG mode (MODES.md 5.1; v15, every body) |
-| status | 24 | STATUS. A bit per `Status` index: the cosmetic summary for other entities (auras); 16 bits until v17 (`STATUS_BITS`) |
+| status | 24 | STATUS. A bit per `Status` index: the cosmetic summary for other entities (auras); 16 bits until v17 (`STATUS_BITS`). Bit 23 is no status: the receiver's own body walks through this one (`PASSES`, section 7.5, 2026-12-27) |
 
 Spawn info: player → `frame` 2 bits (0 colossus, 1 striker, 2 caster, 3 infiltrator), `team`
 2 bits (0 none), `aspects` 6 bits (a bit per element, MATRIX.md 5; v16, none is neutral), `armour` 2 bits (cloth,
@@ -456,6 +456,28 @@ collides with both, and so do two companions of one squad. A client knows its ow
 (section 8), which it is told already, and leaves them out of the boxes it predicts against
 (`ClientState::set_squad`): no wire change. A client of before that date is corrected as it walks
 into one.
+
+**Bodies at peace walk through each other** (2026-12-27; docs/WORLD.md 16, W6's 5.5 rider, the
+architect's decision of that day). Two players' bodies (no creature's), either of them at peace,
+do not collide, either way; nor does any body with one that has run no frame yet (WORLD.md 16,
+"Not yet in"). One rule in the zone, `Zone::passes_through`, read by the movement pass and by the
+snapshot. A client is told which bodies its own walks through by the **last bit of the status
+mask** (bit 23, `gm_net::snapshot::PASSES`), set in its own snapshots on each such body, and it
+leaves them out of the boxes it predicts against. The bit is free: the statuses fill bits 0 to
+20 of the 24 the wire carries and grow from the bottom, and every reader of the mask asks only
+the statuses' own bits. So no new protocol number: a client of before reads the bit as nothing
+and is corrected as it walks into such a body. The bit is the receiver's ("you pass this one"),
+not the body's ("this one is at peace"): a client cannot tell a player's body from a creature's
+(the party is not on the wire), and its own peace alone would not say whom it passes. It costs
+nothing on a body whose bit does not change; a body that gains or loses it sends its 24-bit mask
+once. Rejected: the client deriving it from the journey (it knows only its own); a new flag bit
+(`flags::BITS` would grow, and with it the protocol's number, for what a free bit carries).
+2026-12-27 (package K15; review RV12, finding 4): "two players' bodies" is two players' own
+bodies, no companion's. A companion follows its commander's peace in who hurts whom (WORLD.md
+16) but not in who walks through whom: two companions of one squad collide, at peace or not, as
+the line above says, and so does a companion with every body but its own commander. A lent squad
+stands as four bodies beside its newcomer, not in one spot. No wire change: the bit is still the
+zone's one rule, now narrower.
 
 **A shut door is a wall to the prediction at the ticks it is one to the zone** (2026-12-26;
 START.md 5, "Doors"; `ClientState::fixtures`). A `Fixture` is told as its motion begins and says
@@ -1845,3 +1867,13 @@ the `Content`; and a game master has `GmOp::Fixture`.
   is on, a blow, a bolt, an area's pulse or a harmful status of that body does nothing to
   a body that is no enemy of its, and nothing is told of it.
 - Nothing from the zone changed.
+
+## 62. Changes in v56 (a stage's part in the content, 2026-12-27)
+
+`PROTOCOL_VERSION` 56 (START.md 5, "Stages in parts"; review RV12).
+
+- **`Content.pack`**: a stage (`StageDef`) carries its `part` after its reward (empty: the
+  journey's own). Nothing else of the message moved, but a pack of one build is unreadable
+  to the other (17,097 bytes against 17,099 with today's content, "invalid utf8" both
+  ways), so the number moves; the hub's two wires that carry the pack moved with it
+  (`PLAYER_VERSION` 22, `HUB_VERSION` 39: HUB.md 3.8).

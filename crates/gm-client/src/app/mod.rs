@@ -479,9 +479,12 @@ struct Web {
     pending_gpu: PendingSlot<(wgpu::Surface<'static>, Gpu)>,
     pending_fetch: PendingSlot<ZoneWorld>,
     /// Since when the own body, placed by the zone, waits for the world about it (a
-    /// browser's arrival on land: it is neither predicted nor moved until then), and
-    /// whether the page was told it is taking long.
-    land_wait: Option<(Instant, bool)>,
+    /// browser's arrival on land: it is neither predicted nor moved until then).
+    land_wait: Option<Instant>,
+    /// The zone placed the own body since the last frame (an arrival, a respawn), and where
+    /// it stood at the last frame: what begins a wait (`waits_for_land`).
+    land_placed: bool,
+    land_at: Option<Vec3>,
     /// The zone's land, waiting for the body's place before it is opened.
     land_wanted: Option<LandWanted>,
     /// The title scene, fetched again once a zone was left (`back_to_title`).

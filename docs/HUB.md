@@ -370,6 +370,16 @@ it does not know goes on to the next: one stream, one notice.
 - **Gated zones.** A zone that registers with `requires` (trial keys of the content; at most
   16) is entered only by characters that have passed one of them: `Enter` and `Handoff`
   answer `Locked` with the trials' names otherwise.
+- **Zones behind a door** (2026-12-27, `HUB_VERSION` 39; review RV8, finding 3). A zone
+  started with `--behind-a-door` says so once after its hello (`ZoneBehindADoor`, answered
+  `Ok`; for as long as its connection lives). `Enter` then gives it, by name or as a default,
+  only to a character whose saved place is in it (one whose line was lost there, as a raid
+  that is closing already reads); any other is answered `Invalid` with the zone's sentence
+  for a travel asked away from the door ("Walk up to the door of the Dungeon first."), and
+  goes in by walking up to it on land. `Handoff` is not asked: the zone's own rule (WORLD.md
+  16) holds a travel to the door. The land's journey stack gives it to its Dungeon and Arena;
+  the Town's stack does not. Rejected: a field of `ZoneHello` (every zone and test that
+  registers would change for one flag of two zones).
 - **A kill** is reported with `ZoneEconOp::GrantKill` (ECONOMY.md 9): one transaction, once
   per `(zone, reference)`. Since `HUB_VERSION` 35 (2026-12-25, no migration) an entry of
   `components` may name a stack's template in place of a material: what the kill gives
@@ -435,6 +445,12 @@ it does not know goes on to the next: one stream, one notice.
 - `Content` answers the content pack the hub loaded and one line or two of plain words for
   each of its preset builds (`blurb` in `assets/content/builds.toml`, at most 160
   characters, required), in the pack's order. The blurbs are not part of the pack.
+  2026-12-27 (K12, review RV12): a stage of the pack grew by its `part` (START.md 5, "Stages
+  in parts"), so the pack is another record on all three wires that carry it:
+  `PLAYER_VERSION` 22 (`PlayerResponse::Content`), `HUB_VERSION` 39 (`HubResponse::Content`)
+  and `PROTOCOL_VERSION` 56 (the zone's `Content`, PROTOCOL.md 62). Until then an old client
+  passed the player's version, failed to read the pack at the roster ("invalid utf8") and
+  asked again every second, never told it was another build.
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; the
   hub's `--start-zone ID`; the zone called `town`; every other zone by name. It takes the

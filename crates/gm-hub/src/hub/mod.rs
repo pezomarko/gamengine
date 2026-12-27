@@ -138,6 +138,9 @@ struct ZoneEntry {
     /// Until when nobody is sent there: a raid is over in it (START.md 5, "Doors"). The
     /// zone's heartbeats say so and take it back.
     closing: Option<Instant>,
+    /// It stands behind a door (`HubRequest::ZoneBehindADoor`, HUB.md 3.5): entered by name
+    /// only by one whose saved place is in it.
+    behind_a_door: bool,
 }
 
 /// The most trials a zone may name as its key.
@@ -1242,6 +1245,7 @@ async fn handle(
             reason,
         } => zones::zone_report(hub, auth, reporter, target, reason).await,
         HubRequest::ZoneReplay { .. } => Err(HubError::Internal),
+        HubRequest::ZoneBehindADoor => zones::behind_a_door(hub, auth),
     }
 }
 

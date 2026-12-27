@@ -100,6 +100,9 @@ pub struct ZoneConfig {
     /// A wild zone (COMPANIONS.md 3.1): every human is team 1 and the map's creatures stand
     /// on their posts. Otherwise a team zone, as the arena.
     pub wild: bool,
+    /// Peace for the unbound in a wild zone that is a map (`--peace-for-unbound`, WORLD.md
+    /// 16): the Dungeon on the land's journey stack. On land a wild zone keeps it anyway.
+    pub peace_for_unbound: bool,
     /// The whole zone is friendly ground (SKILLS.md 2.2): a town. A place of any zone can
     /// be, by its map (`gm_area` with `friendly`, a land's zone with `gm_friendly`).
     pub friendly: bool,
@@ -171,6 +174,7 @@ impl Default for ZoneConfig {
             default_build: "blade".into(),
             hub: None,
             wild: false,
+            peace_for_unbound: false,
             friendly: false,
             squads: false,
             recruits: Vec::new(),

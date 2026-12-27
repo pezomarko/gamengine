@@ -491,6 +491,9 @@ fn assemble(
         }),
         None => None,
     };
+    if let (Some(s), Some(_)) = (&six, &vground) {
+        six::ground::mountains(&mut ground, &inputs, s).context("the country's mountains")?;
+    }
     let heights = heights::round(&ground)?;
     let kinds = Kinds::new(&inputs, &ground)?;
     let vwater = match (&valley, &vground) {

@@ -2172,3 +2172,80 @@ fn nothing_a_body_walks_on_moves_with_the_mountains_in_the_country() {
     );
     assert_eq!((moved.len(), zones, differ), (0, 0, 0));
 }
+
+/// The country with or without the six zones' own `[mountains]` (G16), the valley's kept.
+fn country_with_six_mountains(mountains: bool) -> Built {
+    let mut v = super::Valley::load(&valley_dir()).unwrap();
+    let mut s = super::super::six::Six::load(
+        &valley_dir().join("../six"),
+        &["hm", "of", "lc", "sm", "rm", "sc"],
+    )
+    .unwrap();
+    if !mountains {
+        s.params.remove("mountains").unwrap();
+    }
+    v.narrows_open = s.opens("lc");
+    let creatures = super::super::creatures(&maps_dir().join("../../content")).unwrap();
+    super::super::assemble(
+        super::super::inputs::Inputs::load(&pair_dir()).unwrap(),
+        Some(v),
+        Some(s),
+        table(),
+        &maps_dir(),
+        Some(&creatures),
+    )
+    .expect("the country")
+}
+
+#[test]
+#[ignore = "builds the country twice: the walked-ground test of the six zones' mountains (G16), \
+            run by hand when their rule changes"]
+fn nothing_a_body_walks_on_moves_with_the_country_s_mountains() {
+    // As the test above, for the stretches of the six zones' table: every node of a reached
+    // cell and three round it keep their quarter units, no zone's node moves, and the land
+    // check's flood is the same.
+    let (base, b) = (
+        country_with_six_mountains(false),
+        country_with_six_mountains(true),
+    );
+    let s = &b.ground.sheet;
+    let cells = reached_cells(&base);
+    let keep = walked_nodes(s, &cells, WALKED_MARGIN);
+    let moved = moved_nodes(&keep, &base.heights.q, &b.heights.q);
+    let zones = (0..s.w * s.h)
+        .filter(|&n| base.heights.q[n] != b.heights.q[n] && b.ground.zone[n] >= 0)
+        .count();
+    let now = reached_cells(&b);
+    let differ: Vec<usize> = (0..now.len()).filter(|&k| now[k] != cells[k]).collect();
+    println!(
+        "the country: {} cells reached; {} kept nodes moved, {zones} nodes of a zone; the flood \
+         differs on {} cells",
+        cells.iter().filter(|c| **c).count(),
+        moved.len(),
+        differ.len()
+    );
+    for &n in moved.iter().take(12) {
+        let (i, j) = (n % s.w, n / s.w);
+        println!(
+            "  kept node ({:.0}, {:.0}) m: {} to {} quarter units, zone {}, tag {}",
+            s.x(i),
+            s.y(j),
+            base.heights.q[n],
+            b.heights.q[n],
+            b.ground.zone[n],
+            b.ground.tag[n]
+        );
+    }
+    for &k in differ.iter().take(12) {
+        let (i, j) = (k % s.w, k / s.w);
+        println!(
+            "  cell ({:.0}, {:.0}) m: reached {} before, {} after, zone {}",
+            s.x(i),
+            s.y(j),
+            cells[k],
+            now[k],
+            b.ground.zone[k]
+        );
+    }
+    assert_eq!((moved.len(), zones, differ.len()), (0, 0, 0));
+}

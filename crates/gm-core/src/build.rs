@@ -363,6 +363,8 @@ pub struct StageDef {
     /// What its pass opens, bits of `opens`.
     pub opens: u8,
     pub reward: Reward,
+    /// The part it is of (START.md 5, "Stages in parts": `valley`); empty: the journey's own.
+    pub part: String,
 }
 
 /// What the world offers once the rite is done (START.md 5): a pointer on the journey's
@@ -1332,13 +1334,26 @@ impl ContentPack {
     }
 
     /// What stands between a character that has passed `passed` and the stage at `at`
-    /// (START.md 5, "In order"): the first fought stage before it that it has not passed.
-    /// `None`: the stage is open to it.
+    /// (START.md 5, "In order"): the first fought stage of the journey's own before it that
+    /// it has not passed. `None`: the stage is open to it; a stage of another part always
+    /// is ("Stages in parts").
     pub fn shut_by(&self, at: usize, passed: &[String]) -> Option<&StageDef> {
+        if self.stages.get(at).is_some_and(|s| !s.part.is_empty()) {
+            return None;
+        }
         self.stages
             .iter()
             .take(at)
-            .find(|s| self.fought(s) && !passed.contains(&s.trial))
+            .find(|s| s.part.is_empty() && self.fought(s) && !passed.contains(&s.trial))
+    }
+
+    /// Which stage of its part the one at `at` is, from one, and how many the part has
+    /// (START.md 5, "Stages in parts"): what the tracker and the journey's tab count.
+    pub fn in_part(&self, at: usize) -> (usize, usize) {
+        let part = self.stages.get(at).map_or("", |s| &s.part);
+        let of = |s: &&StageDef| s.part == part;
+        let before = self.stages.iter().take(at).filter(of).count();
+        (before + 1, self.stages.iter().filter(of).count())
     }
 
     /// A creature definition and its index (what `Roster` entries name).

@@ -98,13 +98,13 @@ impl From<EconError> for Refused {
 }
 
 /// The trial of the first stage before the rite that `passed` lacks (START.md 5): every
-/// stage the pack lists before the one whose trial is the rite. None: the rite may be
-/// performed.
+/// stage of the journey's own part the pack lists before the one whose trial is the rite
+/// ("Stages in parts": another part's are not asked). None: the rite may be performed.
 pub fn first_missing<'a>(ladder: &'a [Step], passed: &[String]) -> Option<&'a str> {
     ladder
         .iter()
         .take_while(|s| s.trial != RITE)
-        .find(|s| !passed.contains(&s.trial))
+        .find(|s| s.journey && !passed.contains(&s.trial))
         .map(|s| s.trial.as_str())
 }
 
@@ -387,7 +387,8 @@ mod tests {
 
     /// START.md 5: the rite asks for every stage the pack lists before it, in whatever
     /// order they were passed, and names the first one missing; what comes after the
-    /// rite in the list is not asked.
+    /// rite in the list is not asked, nor a stage of another part before it ("Stages in
+    /// parts": `valley`).
     #[test]
     fn the_first_stage_missing_is_named() {
         let step = |trial: &str| Step {
@@ -396,8 +397,9 @@ mod tests {
             opens: 0,
             blocks: true,
             reward: Reward::default(),
+            journey: trial != "valley",
         };
-        let ladder: Vec<Step> = ["arrival", "yard", "gate", "rite", "later"]
+        let ladder: Vec<Step> = ["arrival", "valley", "yard", "gate", "rite", "later"]
             .into_iter()
             .map(step)
             .collect();

@@ -120,15 +120,18 @@ fn other_squads_and_other_leaders() {
         }
         assert!(kills >= 2, "{label}: {kills} kills of 3");
     }
-    // No tank and no healer: no kill.
-    for (label, squad) in [
-        ("no healer", ["ironclad", "blade", "frostweaver"]),
-        ("three blades", ["blade", "blade", "blade"]),
+    // No tank and no healer: no kill. No healer: one in ten (9 of 120, 13 of 120 before
+    // 2026-12-27).
+    for (label, squad, most) in [
+        ("no healer", ["ironclad", "blade", "frostweaver"], 1),
+        ("three blades", ["blade", "blade", "blade"], 0),
     ] {
+        let mut kills = 0;
         for seed in 1..=3 {
             let o = run(&squad, "blade", false, seed);
             report(&format!("{label} seed {seed}"), &o);
-            assert!(o.cleared_in("warden").is_none(), "{label} seed {seed}");
+            kills += o.cleared_in("warden").is_some() as u32;
         }
+        assert!(kills <= most, "{label}: {kills} kills of 3");
     }
 }

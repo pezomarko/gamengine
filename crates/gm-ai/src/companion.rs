@@ -377,6 +377,7 @@ impl Companion {
                 // One that shoots finds a clear line past its commander in the fray, rather
                 // than wait behind him for one.
                 fighter.lanes = true;
+                fighter.careful = true;
                 fighter
             },
             target: None,
@@ -938,6 +939,8 @@ impl Companion {
                     });
                     foe.map(|foe| (c.pos, foe.pos))
                 });
+                let spared =
+                    |b: &Body| ally(b) || (b.id != my_id && b.creature.is_none() && !hostile(b));
                 self.fighter.fight(
                     s,
                     &Engage {
@@ -948,7 +951,7 @@ impl Companion {
                         range,
                         artillery: None,
                         lane,
-                        ally: &ally,
+                        ally: &spared,
                         hostile: &hostile,
                     },
                 )

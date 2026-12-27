@@ -104,6 +104,16 @@ pub fn spot_in(zone: &Zone, world: &dyn CollisionWorld, place: &RestPlace) -> (V
     crate::world::free_spot(zone, world, &place.spawns, 0).unwrap_or((first.origin, first.yaw))
 }
 
+/// How far from its nearest rest place a saved place that is no open ground and lies outside
+/// every zone of the land may be and still count as a place (review RV8, finding 1; WORLD.md
+/// 16): 512 m on the ground's plane. A body leaves where it stood; one that cannot stand there
+/// again (the land rebuilt under it) is put at the rest place nearest to it. Inside a zone of
+/// the land that holds however far the rest place is (review RV12, finding 2: the valley's
+/// Lower Farm lies up to 631 m from every rest place, the Old Quarry up to 802 m, and each
+/// outer zone has one); outside every zone only when it is within this reach, else the body
+/// arrives where those with no place do.
+pub(super) const SAVED_PLACE_REACH: f32 = 512.0 * 32.0;
+
 impl Run {
     /// Where the bodies that fight stand (they dealt or took damage within the fight lock),
     /// on the ground's plane.
@@ -151,6 +161,10 @@ impl Run {
     /// arrivals are ([`crate::world::free_spot`] round it), when it is open ground and only a
     /// body is in the way (2026-12-26, review RV2, F6); else at the rest place nearest to it.
     /// `None` when none of these is to be had.
+    /// (A saved place that is no open ground, outside every zone of the land, with no rest
+    /// place within [`SAVED_PLACE_REACH`] on the ground's plane is no place: `None`, and the
+    /// body arrives where those with no place do, WORLD.md 16. Inside a zone it is the
+    /// nearest rest place, however far: review RV12, finding 2.)
     pub(super) fn land_return(&self, saved: (Vec3, f32)) -> Option<((Vec3, f32), &'static str)> {
         let (origin, yaw) = saved;
         let walled = super::fixtures::walled(&self.world, &self.fixed);
@@ -167,7 +181,12 @@ impl Run {
                 return Some((at, "beside"));
             }
         }
+        let in_zone = self
+            .world
+            .land()
+            .is_some_and(|land| land.zone_at(origin.x, origin.y).is_some());
         self.rest_spot(origin)
+            .filter(|(at, _, _)| in_zone || (*at - origin).truncate().length() <= SAVED_PLACE_REACH)
             .map(|(at, yaw, _)| ((at, yaw), "rest"))
     }
 
@@ -266,6 +285,15 @@ mod tests {
         name: &str,
         places: impl Fn(&dyn Fn([i32; 2], i32, &str) -> String) -> String,
     ) -> ZoneWorld {
+        land_with_zones(name, Vec::new(), places)
+    }
+
+    /// [`land_of`] with the zones `zones`.
+    fn land_with_zones(
+        name: &str,
+        zones: Vec<gm_land::regions::Zone>,
+        places: impl Fn(&dyn Fn([i32; 2], i32, &str) -> String) -> String,
+    ) -> ZoneWorld {
         let dir = std::env::temp_dir().join(format!("gm-rest-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -284,6 +312,7 @@ mod tests {
             spacing: 64,
             tiles,
             places,
+            zones,
             ..Source::default()
         }
         .write(&dir)
@@ -551,6 +580,45 @@ mod tests {
             (at, how),
             ((Vec3::new(6000.0, 6000.0, 40.0), 180.0), "rest")
         );
+        // No ground, and its nearest rest place (`r2`) farther than a saved place's reach:
+        // no place (review RV8, finding 1; the Town map's places on the land were 3.2 km off).
+        let far = Vec3::new(6000.0 + SAVED_PLACE_REACH + 64.0, 6000.0, 40.0);
+        assert_eq!(run.land_return((far, 33.0)), None);
+        let near = Vec3::new(6000.0 + SAVED_PLACE_REACH - 64.0, 6000.0, -500.0);
+        assert_eq!(
+            run.land_return((near, 33.0)).map(|(_, how)| how),
+            Some("rest")
+        );
+    }
+
+    /// Inside a zone of the land a saved place that is no open ground is put at the rest place
+    /// nearest to it however far that is (review RV12, finding 2: the valley's Lower Farm lies
+    /// up to 631 m from every rest place); outside every zone the reach still bounds it.
+    #[tokio::test]
+    async fn inside_a_zone_a_saved_place_far_from_every_rest_place_is_put_at_the_nearest() {
+        let side = 6000 + 2 * SAVED_PLACE_REACH as i32;
+        let zone = gm_land::regions::Zone {
+            key: "valley".to_string(),
+            outline: vec![[0, 0], [side, 0], [side, 8192], [0, 8192]],
+            air: Vec::new(),
+        };
+        let run = a_run(land_with_zones("zoned", vec![zone], |spawn| {
+            [
+                spawn([1000, 1000], 0, "\"first\" \"1\""),
+                spawn([6000, 6000], 180, "\"rest\" \"r2\""),
+            ]
+            .concat()
+        }));
+        let r2 = ((Vec3::new(6000.0, 6000.0, 40.0), 180.0), "rest");
+        // In the zone, 512 m and more beyond `r2`, off the tiles (no ground): `r2`.
+        let far = Vec3::new(6000.0 + SAVED_PLACE_REACH + 640.0, 6000.0, 40.0);
+        assert_eq!(run.land_return((far, 33.0)), Some(r2));
+        // Outside every zone as far: no place, as before.
+        let out = Vec3::new(6000.0, 8192.0 + SAVED_PLACE_REACH + 640.0, 40.0);
+        assert_eq!(run.land_return((out, 33.0)), None);
+        // Outside every zone but within the reach: `r2`.
+        let near_out = Vec3::new(6000.0, 8192.0 + 640.0, 40.0);
+        assert_eq!(run.land_return((near_out, 33.0)), Some(r2));
     }
 
     fn place(key: &str, at: &[[f32; 2]]) -> RestPlace {
@@ -709,6 +777,13 @@ mod tests {
             assert!(!run.at_its_door(far, to), "{to} 200 units off");
         }
         assert!(run.at_its_door(far, "arena"), "a zone with no door here");
+        // The refusal names the door's place, not a copy's id (review RV8, finding 8).
+        let door = run
+            .doors_to("dungeon-soldier")
+            .into_iter()
+            .next()
+            .map(|t| t.to);
+        assert_eq!(door.as_deref(), Some("dungeon"));
     }
 
     /// A creature that falls on land has no rest spot worked out or kept for it; a human's
@@ -749,6 +824,25 @@ mod tests {
         let id = a_body(&mut teams, Vec3::new(3000.0, 3000.0, 40.0));
         teams.keep_the_peace(id, false);
         assert!(!teams.zone.player(id).unwrap().peaceful, "a zone of teams");
+    }
+
+    /// A wild zone that is a map keeps peace for the unbound only when it was started with
+    /// `--peace-for-unbound` (the Dungeon on the land's journey stack, WORLD.md 16).
+    #[tokio::test]
+    async fn on_a_wild_map_the_unbound_are_at_peace_behind_the_switch() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/built/vocab.bsp"
+        );
+        for switch in [false, true] {
+            let mut run = a_run(ZoneWorld::load(Path::new(path)).unwrap());
+            run.cfg.peace_for_unbound = switch;
+            let id = a_body(&mut run, Vec3::new(0.0, 0.0, 40.0));
+            run.keep_the_peace(id, false);
+            assert_eq!(run.zone.player(id).unwrap().peaceful, switch, "unbound");
+            run.keep_the_peace(id, true);
+            assert!(!run.zone.player(id).unwrap().peaceful, "bound");
+        }
     }
 
     /// A map zone given a claim that names another zone and a position there places the body at

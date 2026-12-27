@@ -630,6 +630,11 @@ pub enum HubRequest {
         session: SessionId,
         character: CharacterId,
     },
+    /// The zone stands behind a door (HUB.md 3.5, 2026-12-27; the Dungeon and the Arena on
+    /// the land's journey stack): from now on, for as long as its connection lives, `Enter`
+    /// gives it by name only to a character whose saved place is in it. Said once, after
+    /// `ZoneHello`; answered `Ok`. v39.
+    ZoneBehindADoor,
 }
 
 /// The answer to `NameFree`: the name may be taken by a new character, another character
@@ -1531,7 +1536,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 38;
+pub const HUB_VERSION: u8 = 39;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

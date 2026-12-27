@@ -711,9 +711,19 @@ impl HubLink {
         Some(left.as_millis().min(u32::MAX.into()) as u32)
     }
 
+    /// The zone stands behind a door (HUB.md 3.5, `--behind-a-door`): the hub gives it by
+    /// name only to a character whose saved place is in it. Said once, after the hello.
+    pub async fn behind_a_door(&self) -> anyhow::Result<()> {
+        self.client
+            .ok(&HubRequest::ZoneBehindADoor)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))
+    }
     /// Heartbeat every 5 s with the latest player count and tick time, and at once when the
     /// way in opens or shuts, for as long as the connection lives (`lost` says when it does
     /// not).
+    ///
+    /// (A zone behind a door says so once, before this: [`HubLink::behind_a_door`].)
     pub fn spawn_heartbeat(self: &Arc<Self>, stats: Arc<Mutex<(u32, f32)>>) {
         let link = self.clone();
         tokio::spawn(async move {

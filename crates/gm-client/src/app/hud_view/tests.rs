@@ -1751,3 +1751,21 @@ fn another_zone_forgets_all_of_the_last_one_but_the_character_s_own() {
     assert!(hud.struck);
     assert_eq!(hud.shown, ["smith"]);
 }
+
+/// START.md 5, "A stage's goal in its own zone" (W6's E9): a goal of the stage's key marks
+/// it in the stage's zone; in another zone's map only where no raid's doors stand. So the
+/// Dungeon's altar room does not catch the pointer of the valley's Rite, while today's
+/// Town's altar still stands in for the Dungeon's.
+#[test]
+fn a_stage_s_goal_counts_in_its_own_zone() {
+    assert!(goal_counts("town", "town", false));
+    assert!(goal_counts("dungeon", "dungeon", true));
+    assert!(
+        !goal_counts("town", "dungeon", true),
+        "the way out, not the altar room"
+    );
+    assert!(
+        goal_counts("dungeon", "town", false),
+        "the Town's altar, not the door"
+    );
+}

@@ -37,6 +37,9 @@ pub(crate) struct HudState {
     pub smith: super::smith::Smith,
     /// The rooms filling again (START.md 5, "In order").
     pub order: OrderState,
+    /// The sentence of a land's gate shut to the character within reach of the own body
+    /// (`said.gate_<key>`; docs/WORLD.md, "A gate that opens by the journey"), this frame.
+    pub gate: Option<&'static str>,
     /// The raid's keys as the tracker has shown them, and when the place closes (START.md 5,
     /// "Doors").
     pub keys: Keys,
