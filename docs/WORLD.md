@@ -4180,7 +4180,15 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   Gateway; until then it stood round the land's first spawn, which in the first build is the
   pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
   joins with no hub, a bot on its own, arrives as before. One that left the land comes back
-  where it left, as before (a return, section 5).
+  where it left, as before (a return, section 5). 2026-12-27 (package K13; review RV8,
+  finding 1, its second cure): "near" is 512 m on the ground's plane (`SAVED_PLACE_REACH`). A
+  saved place that is no open ground and whose nearest rest place is farther counts as no place:
+  the character arrives where those with no place do, not at a rest place across the country.
+  The bound is what a body can have been pushed or have fallen from where it stood, with room:
+  the valley's rest places lie at most 816 m from their nearest neighbour (r9), so no walked
+  ground of the valley's middle is more than about 408 m from one. The first cure, clearing the
+  saved place of every character whose `pos_zone` is `town` before the land is served as `town`,
+  is the switch-over's.
 - **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
   a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
   from within that door's reach on the ground's plane, the rule the client's prompt reads;
@@ -4202,7 +4210,14 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   in the damage path another session works in). Rejected for now: bodies at peace walking through
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
-  Until then two bodies at peace block each other as any two do.
+  Until then two bodies at peace block each other as any two do. 2026-12-27 (package K13, the
+  architect's decision of that day: an untouchable body in the monastery's gate is the worse
+  fault): taken. Two players' bodies, either at peace, walk through each other, as a commander
+  and its companions do; the client is told by a free bit of the status mask (PROTOCOL.md 7.5).
+  2026-12-27 (package K13; review RV8, finding 6): a companion follows its commander's peace. It
+  is at peace while its commander is (`commander != 0`), read in the same check: no flag of its
+  own to keep in step. Until now a bound player's blow on an unbound leader's companion landed,
+  the squad's grievance followed, and the leader stood by untouched.
   2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
   for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
   fire" too, where until now Purify and Healing Spring washed nobody but the caster.
@@ -4216,6 +4231,26 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   when it leaves the zone, as its swings did (review RV11, finding 2): a bolt or an area whose
   owner is gone was asked of nobody's peace, and it kept hurting after its owner left; kept with
   the owner's flag remembered at the throw was rejected, as that leaves a leaver's damage going.
+  What only helps is no harm (review RV11, second rank): a packet of amount 0 (Mend's bolt, which
+  carries a Regen) is asked only the switch of "No friendly fire", not peace, and a bolt that only
+  helps is not passed over, so Mend heals a mate at peace (each status it carries is asked again
+  where it lands); a harmful area that also helps (the Briar Patch) gives a body it passes over
+  its help all the same, outside its `max_targets`; and "fought lately" for the help rule is any
+  hit between two players' bodies, companions included (`strife_at`), so a body at peace hardens
+  no squad in its fight with a person. The rest's `pvp_at` (SKILLS.md 2.3) is not changed.
+  The help rule asks the one who struck, not the one struck (`strife_at` is the striker's alone):
+  one blow of a stranger on a newcomer's friend does not shut the newcomer's help for five
+  minutes. And the look passes over what a bolt passes over (review RV11, finding 7): the eye's
+  ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
+  harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
+  does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
+  the first body's feet as before.
+- **Peace in the Dungeon, behind a switch** (2026-12-27, package K13; review RV8, finding 5). A
+  wild zone that is a map keeps peace for the unbound too when it is started with
+  `--peace-for-unbound`: the Dungeon on the land's journey stack (`land-stack.sh --journey`) is,
+  so a bound player who passed the Yard cannot kill newcomers at its threshold. Today's Town stack
+  (`play.sh`) starts its Dungeon without it until the switch-over. The gates that keep the unbound
+  in the valley (W6 4.4) are still the switch-over's.
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
@@ -4230,8 +4265,7 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   (gm-core's `Player::waits`, `waiting()` while no frame has run); a test's or an offline game's
   body is in from the start. The wait stays bounded by the session's first-input limit, 120 s,
   after which the session ends as before; holding the first frame back gains nothing, the body
-  cannot act either. The client is not told: until the bit of the next package it predicts the
-  body as solid and is corrected if it walks into one. Rejected: the client sending a frame
+  cannot act either. The client is told as it is of a body at peace (PROTOCOL.md 7.5). Rejected: the client sending a frame
   before it has the world (it would then stand in a world it cannot see, the fault itself).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a

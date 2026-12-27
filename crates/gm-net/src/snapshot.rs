@@ -123,6 +123,13 @@ pub struct EntityState {
 /// seventeen statuses of MATRIX.md 8 and a few more.
 pub const STATUS_BITS: u32 = 24;
 
+/// The status mask's last bit is no status (PROTOCOL.md 5, 2026-12-27): set on a body the
+/// receiving client's own body walks through for peace (docs/WORLD.md 16; gm-core's
+/// `Zone::passes_through`), so that its prediction does what the zone's movement does.
+/// Free: the statuses fill bits 0 to 20 of the 24 the wire carries, and they grow from
+/// the bottom.
+pub const PASSES: u32 = 1 << (STATUS_BITS - 1);
+
 /// One of the own entity's statuses (PROTOCOL.md 5, own block).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StatusWire {

@@ -148,6 +148,16 @@ pub(super) async fn list_zones(
     Ok(HubResponse::Zones(zones))
 }
 
+/// The refusal of a zone behind a door to one whose place is not in it (HUB.md 3.5): the
+/// zone's own sentence for a travel asked away from the door.
+fn at_the_door(zone: &str) -> HubError {
+    let place = gm_words::in_sentence(&gm_content::words::place(zone));
+    HubError::Invalid(say(
+        W::SaidTravelAtTheDoorText,
+        &[("place", (&place).into())],
+    ))
+}
+
 /// `HubRequest::Enter`.
 pub(super) async fn enter(
     hub: &Arc<Hub>,
@@ -186,10 +196,18 @@ pub(super) async fn enter(
         HubError::Invalid(w(W::SaidBuildOldText).into())
     })?;
     let web = conn.is_web();
-    // A dungeon whose raid is over takes nobody but who was in it (START.md 5, "Doors").
+    // A dungeon whose raid is over takes nobody but who was in it (START.md 5, "Doors"); a
+    // zone behind a door nobody but whose saved place is in it (HUB.md 3.5): the others walk
+    // up to its door.
     let of_it = |zone: &ZoneId| match row.pos_zone.as_ref() == Some(zone) {
         true => Ok(()),
-        false => hub.not_closing(zone),
+        false => hub.not_closing(zone).and_then(|()| {
+            let st = hub.state.lock().unwrap();
+            match st.zones.get(zone).is_some_and(|z| z.behind_a_door) {
+                true => Err(at_the_door(zone)),
+                false => Ok(()),
+            }
+        }),
     };
     let zone = if zone.is_empty() {
         // Where it was, else the start zone, else whatever will have it: the

@@ -82,6 +82,17 @@ struct LongWay {
     /// seconds), and the point it last walked toward.
     planned: u32,
     last: Vec3,
+    /// How many searches for this goal in a row found no way: each waits twice as long as
+    /// the last before the next ([`again_after`]; review RV8, finding 9).
+    misses: u32,
+}
+
+/// The seconds a goal whose last `misses` searches found no way waits before it is sought
+/// again: [`AGAIN_S`], doubled at each miss, at most 32 times as long. (A way that cannot be
+/// found was searched in full, two million nodes, every three seconds, in which the bot sent
+/// no frame.)
+fn again_after(misses: u32) -> u32 {
+    AGAIN_S << misses.min(5)
 }
 
 /// Toward what point on the way to the far `goal` a newcomer on land walks from `at`: along
@@ -100,10 +111,14 @@ fn walk_long(
             l.last = p;
             return p;
         }
-        if tick.saturating_sub(l.planned) < AGAIN_S * hz {
+        if tick.saturating_sub(l.planned) < again_after(l.misses) * hz {
             return l.last;
         }
     }
+    let missed = long
+        .as_ref()
+        .filter(|l| (l.to - goal).length() < 64.0 && l.points.is_empty())
+        .map_or(0, |l| l.misses + 1);
     let started = std::time::Instant::now();
     let (found, expanded) = nav.path_between_counted(at, goal, LONG_EXPANSIONS);
     let ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -124,12 +139,14 @@ fn walk_long(
             "a long way"
         );
     }
+    let misses = if points.is_empty() { missed } else { 0 };
     let mut way = LongWay {
         to: goal,
         points,
         next: 0,
         planned: tick,
         last: goal,
+        misses,
     };
     way.last = way.toward(at).unwrap_or(goal);
     let p = way.last;
@@ -1296,6 +1313,14 @@ fn nearest(places: &[Vec3], at: Vec3) -> Option<Vec3> {
 
 #[cfg(test)]
 mod tests {
+    /// Review RV8, finding 9: a goal with no way is sought again after a wait that doubles
+    /// at each miss, up to 32 times the first.
+    #[test]
+    fn a_goal_with_no_way_waits_longer_at_each_miss() {
+        let waits: Vec<u32> = (0..8).map(again_after).collect();
+        assert_eq!(waits, [3, 6, 12, 24, 48, 96, 96, 96]);
+    }
+
     use super::*;
     use gm_bsp::Bsp;
     use gm_core::build::locked;

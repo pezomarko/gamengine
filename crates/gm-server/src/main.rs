@@ -40,6 +40,10 @@ struct Args {
     max_players: usize,
     seed: u64,
     wild: bool,
+    /// `--peace-for-unbound`: a wild map keeps peace for the unbound (WORLD.md 16).
+    peace_for_unbound: bool,
+    /// `--behind-a-door`: the hub gives the zone by name only to one whose place is in it.
+    behind_a_door: bool,
     /// `--friendly`, `--no-friendly`: whether the whole zone is friendly ground; unsaid, a
     /// zone at the town's rate is.
     friendly: Option<bool>,
@@ -73,9 +77,9 @@ struct Args {
 
 const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
-[--wild] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
+[--wild] [--peace-for-unbound] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
-[--requires TRIAL,TRIAL,...]] \
+[--requires TRIAL,TRIAL,...] [--behind-a-door]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
 [--web-info-out PATH]] [--replay-dir DIR [--replay-mb-per-hour N]] [--min-trust N] \
 [--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE] [--raid-empty-secs N]   (env: GM_ZONE_SECRET)";
@@ -113,6 +117,8 @@ fn parse_args() -> Result<Args, String> {
         max_players: 64,
         seed: 1,
         wild: false,
+        peace_for_unbound: false,
+        behind_a_door: false,
         friendly: None,
         arrive_at_entry: false,
         squads: false,
@@ -202,6 +208,8 @@ fn parse_args() -> Result<Args, String> {
                     .map_err(|e| format!("--seed: {e}"))?
             }
             "--wild" => args.wild = true,
+            "--peace-for-unbound" => args.peace_for_unbound = true,
+            "--behind-a-door" => args.behind_a_door = true,
             "--friendly" => args.friendly = Some(true),
             "--no-friendly" => args.friendly = Some(false),
             "--arrive-at-entry" => args.arrive_at_entry = true,
@@ -459,6 +467,13 @@ async fn main() -> anyhow::Result<()> {
         }
         None => None,
     };
+    // A zone behind a door says so to the hub once (HUB.md 3.5).
+    if args.behind_a_door {
+        match &hub {
+            Some(link) => link.behind_a_door().await?,
+            None => anyhow::bail!("--behind-a-door needs --hub: the hub is what keeps the door"),
+        }
+    }
 
     let cfg = ZoneConfig {
         rate,
@@ -473,6 +488,7 @@ async fn main() -> anyhow::Result<()> {
         default_build: args.default_build,
         hub,
         wild,
+        peace_for_unbound: args.peace_for_unbound,
         // A zone at the town's rate is a town (SKILLS.md 2.2), unless it is said otherwise.
         friendly: args.friendly.unwrap_or(rate == TickRate::TOWN),
         arrive_at_entry: args.arrive_at_entry,
