@@ -4301,6 +4301,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     cutting; from the quarry's mouth only the top of its front showed, 137 m off.
   No model is new. `land check` is green on first, lake and country. The counts took the
   posts' 7 signs and 11 props, the 18 spawns, 4 log seats, 2 standards and their 6 colliders.
+  `views.csv` adds V43 to V54, the landmarks it had no view of: the three shrines and three
+  campfires beyond V26 to V28, the two new rest places' fires, the standards from the
+  quarry's mouth, the two new posts, and the Rite's place before the altar. The review set
+  is 54 views.
   Left to others:
   - the tower lost against the grey mountains (the client's far air);
   - the quarry's faint faces, and the court's bank that hides the church from the gate (the
