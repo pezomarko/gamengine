@@ -1153,22 +1153,31 @@ impl ClientState {
     /// Boxes of living other players at their newest known positions, for predicting
     /// body-blocks: fresher than the render time by the whole interpolation delay.
     pub fn latest_boxes(&self) -> Vec<Aabb> {
-        self.boxes(|_| true)
+        self.boxes(|_| true).into_iter().map(|(_, b)| b).collect()
     }
 
-    /// The boxes that hold the own body: everybody's but its companions'.
+    /// The boxes that hold the own body: everybody's but its companions' and those the
+    /// zone says it walks through for peace (`snapshot::PASSES`, docs/WORLD.md 16).
     fn solids(&self) -> Vec<Aabb> {
         self.boxes(|id| !self.squad.contains(&id))
+            .into_iter()
+            .filter(|(status, _)| status & crate::snapshot::PASSES == 0)
+            .map(|(_, b)| b)
+            .collect()
     }
 
-    fn boxes(&self, of: impl Fn(EntityId) -> bool) -> Vec<Aabb> {
+    /// The boxes of living other players, each with its status mask.
+    fn boxes(&self, of: impl Fn(EntityId) -> bool) -> Vec<(u32, Aabb)> {
         self.tracks
             .iter()
             .filter(|(id, t)| t.removed_at.is_none() && of(**id))
             .map(|(_, t)| t)
             .filter_map(|t| t.samples.back())
             .filter(|(_, e)| e.spawn.kind() == EntityKind::Player && e.flags & flags::ALIVE != 0)
-            .map(|(_, e)| Aabb::around(Vec3::from(quant::dequantize_pos3(e.pos)), hull_of(e.flags)))
+            .map(|(_, e)| {
+                let pos = Vec3::from(quant::dequantize_pos3(e.pos));
+                (e.status, Aabb::around(pos, hull_of(e.flags)))
+            })
             .collect()
     }
 
@@ -1558,6 +1567,70 @@ mod tests {
         }
         assert!(c.mover.mv.origin.x > 200.0, "{:?}", c.mover.mv.origin);
         (c.stats.corrections, past)
+    }
+
+    /// Bodies at peace walk through each other (PROTOCOL.md 7.5, docs/WORLD.md 16): the zone
+    /// moves its body and the client predicts it through a body at peace alike, with no
+    /// correction, the zone's `passes_through` told by the status mask's last bit; one at
+    /// war stops both.
+    #[test]
+    fn a_walk_through_a_body_at_peace_is_predicted_as_the_zone_walks_it() {
+        use gm_core::sim::{Zone, test_content::phase2_build};
+        let rate = TickRate::COMBAT;
+        let floor = BoxWorld::floor();
+        for peace in [false, true] {
+            let pack = test_content::pack(rate);
+            let mut zone = Zone::new(rate, 7, Vec::new(), test_content::pack(rate));
+            let start = Vec3::new(0.0, 0.0, 24.03125);
+            let a = zone.add_player_at(phase2_build(&pack), 1, start, 0.0);
+            let b =
+                zone.add_player_at(phase2_build(&pack), 1, Vec3::new(120.0, 0.0, 24.03125), 0.0);
+            assert_eq!(a, 1, "the own record's id");
+            zone.set_peaceful(b, peace);
+            let records = |zone: &Zone| {
+                let me = zone.player(a).unwrap();
+                let (pos, vel) = (me.mover.mv.origin, me.mover.mv.velocity);
+                let mut own = own_state(pos, vel, true, me.mover.mv.on_ground);
+                own.yaw = quant::yaw_to_wire(me.mover.yaw);
+                let other = zone.player(b).unwrap();
+                let mut theirs = own_state(other.mover.mv.origin, Vec3::ZERO, true, true);
+                (theirs.id, theirs.vel, theirs.health) = (b, None, None);
+                if zone.passes_through(a, b) {
+                    theirs.status |= crate::snapshot::PASSES;
+                }
+                (me.last_input_tick, vec![own, theirs])
+            };
+            let mut c = client(a);
+            let (_, first) = records(&zone);
+            c.on_snapshot(&floor, &snap(zone.tick, 0, 0, first).encode(None))
+                .unwrap();
+            let walk = Input {
+                forward: 1.0,
+                ..Default::default()
+            };
+            for _ in 0..90 {
+                c.local_tick(&floor, walk);
+                zone.queue_input(a, c.tick, walk, 0);
+                zone.step(&floor);
+                let (ran, entities) = records(&zone);
+                c.on_snapshot(&floor, &snap(zone.tick, 0, ran, entities).encode(None))
+                    .unwrap();
+            }
+            let (own, zone_x) = (
+                c.mover.mv.origin.x,
+                zone.player(a).unwrap().mover.mv.origin.x,
+            );
+            assert_eq!(
+                c.stats.corrections, 0,
+                "at peace {peace}: {own} against {zone_x}"
+            );
+            assert_eq!(own > 160.0, peace, "at peace {peace}: predicted at {own}");
+            assert_eq!(
+                zone_x > 160.0,
+                peace,
+                "at peace {peace}: the zone at {zone_x}"
+            );
+        }
     }
 
     /// START.md 5, "Doors": a shut door is a wall to the prediction as it is to the zone, and

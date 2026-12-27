@@ -4052,7 +4052,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   in the damage path another session works in). Rejected for now: bodies at peace walking through
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
-  Until then two bodies at peace block each other as any two do.
+  Until then two bodies at peace block each other as any two do. 2026-12-27 (package K13, the
+  architect's decision of that day: an untouchable body in the monastery's gate is the worse
+  fault): taken. Two players' bodies, either at peace, walk through each other, as a commander
+  and its companions do; the client is told by a free bit of the status mask (PROTOCOL.md 7.5).
   2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
   for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
   fire" too, where until now Purify and Healing Spring washed nobody but the caster.
@@ -4073,8 +4076,7 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   (gm-core's `Player::waits`, `waiting()` while no frame has run); a test's or an offline game's
   body is in from the start. The wait stays bounded by the session's first-input limit, 120 s,
   after which the session ends as before; holding the first frame back gains nothing, the body
-  cannot act either. The client is not told: until the bit of the next package it predicts the
-  body as solid and is corrected if it walks into one. Rejected: the client sending a frame
+  cannot act either. The client is told as it is of a body at peace (PROTOCOL.md 7.5). Rejected: the client sending a frame
   before it has the world (it would then stand in a world it cannot see, the fault itself).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a

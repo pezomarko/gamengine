@@ -931,6 +931,18 @@ impl Zone {
         attacker != target && (Self::at_peace(&self.players, a, t) || a.spares && !Self::foes(a, t))
     }
 
+    /// Whether bodies `a` and `b` walk through each other for peace (docs/WORLD.md 16):
+    /// they are at peace with each other, or either is not yet in ([`Player::waiting`]).
+    /// What the movement pass does, and what a client is told of each body it is sent
+    /// (PROTOCOL.md 5, the status mask's bit 23), so that its prediction does the same. (A
+    /// commander and its companions walk through each other besides, PROTOCOL.md 7.5.)
+    pub fn passes_through(&self, a: EntityId, b: EntityId) -> bool {
+        let (Some(a), Some(b)) = (self.players.get(&a), self.players.get(&b)) else {
+            return false;
+        };
+        a.waiting() || b.waiting() || Self::at_peace(&self.players, a, b)
+    }
+
     /// Whether body `p` is at peace ([`Player::peaceful`]).
     fn peaceful_of(_players: &BTreeMap<EntityId, Player>, p: &Player) -> bool {
         p.peaceful
@@ -1446,8 +1458,33 @@ impl Zone {
             .filter(|o| !o.mover.resting(o.last_input_tick, dt))
             .map(|o| o.party)
             .collect();
+        // And for peace (docs/WORLD.md 16): two players' bodies, either at peace.
+        let people: Vec<(EntityId, bool)> = self
+            .players
+            .values()
+            .filter(|o| o.alive && o.party != 0)
+            .map(|o| (o.id, Self::peaceful_of(&self.players, o)))
+            .collect();
+        let any_peace = people.iter().any(|&(_, at_peace)| at_peace);
+        let mut through: Vec<EntityId> = Vec::new();
         for &id in &ids {
-            let passes = squads.get(&id).map_or(&[][..], Vec::as_slice);
+            let squad = squads.get(&id).map_or(&[][..], Vec::as_slice);
+            let me = people.binary_search_by_key(&id, |&(o, _)| o).ok();
+            let passes = match me.filter(|_| any_peace) {
+                Some(i) => {
+                    let mine = people[i].1;
+                    through.clear();
+                    through.extend_from_slice(squad);
+                    through.extend(
+                        people
+                            .iter()
+                            .filter(|&&(o, theirs)| o != id && (mine || theirs))
+                            .map(|&(o, _)| o),
+                    );
+                    &through[..]
+                }
+                None => squad,
+            };
             let p = self.players.get_mut(&id).expect("id from keys");
             // (A creature has no party, 0, and no rest to share.)
             let together = p.party != 0 && !awake.contains(&p.party);
