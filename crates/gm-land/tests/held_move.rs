@@ -640,3 +640,62 @@ fn the_fastest_run_and_its_jump_up_a_slope_are_a_run_s() {
     assert_eq!(was(plain), (306.18964, [606.4587, 0.0, 493.1037]));
     assert_eq!(was(hasted), (306.7632, [607.2194, 0.0, 493.67728]));
 }
+
+/// The land's tools walk as the zone does (review RV15, finding 3): `keys_move`, by which
+/// `land check`, `land nav` and the probes move their bodies, is the zone's own movement of a
+/// body with nothing but its keys, frame for frame, up a floor and into faces steeper than
+/// one; the bare `player_move` they called until 2026-12-27 still climbs those faces.
+#[test]
+fn the_tools_walker_moves_as_the_zone_moves_a_body() {
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    use gm_core::sim::keys_move;
+    let (content, build) = build();
+    let sheet = Sheet::new(build, &content, 0);
+    let vars = MoveVars {
+        max_speed: sheet.derived.max_speed,
+        ..MoveVars::QUAKE
+    };
+    for deg in [30.0f32, 50.0, 60.0] {
+        let w = slope(deg);
+        let at = start(&w, [-80.0, 0.0, 4000.0]);
+        let mut zone = Mover::spawn(at, 0.0, &sheet);
+        let (mut tool, mut bare) = (PlayerState::new(at), PlayerState::new(at));
+        let keys = MoveInput {
+            yaw: 0.0,
+            forward: 1.0,
+            side: 0.0,
+            jump: false,
+        };
+        for k in 0..(10.0 / RATE.dt()) as u32 {
+            let mut events = Vec::new();
+            step_mover(
+                &w,
+                &sheet,
+                &mut zone,
+                &input(0.0, 1.0, 0, false),
+                k + 1,
+                RATE.dt(),
+                Company::NONE,
+                &mut events,
+            );
+            keys_move(&w, &vars, &mut tool, &keys, RATE.dt());
+            player_move(&w, &vars, &mut bare, &keys, RATE.dt());
+            assert_eq!(
+                (tool.origin, tool.velocity, tool.on_ground),
+                (zone.mv.origin, zone.mv.velocity, zone.mv.on_ground),
+                "{deg} degrees, frame {k}"
+            );
+        }
+        let (rose, bare_rose) = (tool.origin.z - at.z, bare.origin.z - at.z);
+        println!("{deg:4.1} deg, ten seconds: rose {rose:7.1}; the bare movement {bare_rose:7.1}");
+        if deg > 45.0 {
+            assert!(rose <= STEP, "{deg} degrees: rose {rose}");
+            assert!(
+                bare_rose > 100.0,
+                "{deg} degrees: the bare movement rose {bare_rose}"
+            );
+        } else {
+            assert_eq!(tool.origin, bare.origin, "a floor is walked up as it was");
+        }
+    }
+}
