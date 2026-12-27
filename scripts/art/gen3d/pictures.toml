@@ -1,0 +1,69 @@
+# Pictures the interface could show, painted by the library's painter (CONTENT.md 7.9): a
+# proposal of ten, wired into nothing. `library.py start` paints them with the pieces.
+
+[styles]
+medallion = """
+{motif} Nothing else and nobody is in the picture. A colourful hand-painted emblem from an old \
+fantasy role-playing game, brightly lit from the upper left so that every colour shows, simple \
+solid shapes, strong contrast, centred, filling about three quarters of the picture. The \
+background is one plain very dark warm brown (#1f1612) to every edge. No text, no letters, no \
+frame, no border."""
+scene = """
+{motif} A hand-painted background painting for an old fantasy role-playing game, stylised \
+low-poly shapes with large flat areas of matte colour and soft painted light, warm and clear \
+colours, a calm open area in the lower third. No text, no letters, no people in the \
+foreground, no frame."""
+
+[[picture]]
+key = "stage_arrival"
+style = "medallion"
+motif = "A sturdy wooden town gate between two stone posts, standing open, a sunlit green road and blue sky seen through it."
+
+[[picture]]
+key = "stage_yard"
+style = "medallion"
+motif = "A straw training dummy on a wooden post with an old iron helmet, two wooden practice swords crossed in front of it."
+
+[[picture]]
+key = "stage_gate"
+style = "medallion"
+motif = "A heavy stone dungeon doorway with a raised iron portcullis, a burning torch on each side, darkness inside."
+
+[[picture]]
+key = "stage_hall"
+style = "medallion"
+motif = "Two thick stone pillars with a closed iron-bound treasure chest standing between them in a pool of warm light."
+
+[[picture]]
+key = "stage_antechamber"
+style = "medallion"
+motif = "A stone shrine bowl full of glowing clear blue water with four candles round it."
+
+[[picture]]
+key = "stage_warden"
+style = "medallion"
+motif = "The horned iron helmet of a dungeon warden seen from the front with glowing red eye slits, a huge iron maul behind it."
+
+[[picture]]
+key = "stage_rite"
+style = "medallion"
+motif = "A stone altar with an open book on it, a tall pillar of golden light rising from the book, three glowing runes floating round it."
+
+[[picture]]
+key = "item_kit"
+style = "medallion"
+motif = "A healer's kit: a rolled white linen bandage, a round bottle of red medicine and a bundle of green herbs lying together."
+
+[[picture]]
+key = "loading_forest_town"
+style = "scene"
+wide = 1024
+high = 576
+motif = "A town in the middle of a huge elven forest at sunset: giant old trees with lantern-lit houses built round their trunks, rope bridges, a stone road leading to a wooden gate."
+
+[[picture]]
+key = "loading_dungeon"
+style = "scene"
+wide = 1024
+high = 576
+motif = "The hall under the town: tall stone pillars, a wide stair going down into red light, braziers with glowing coals, broken banners."

@@ -8,6 +8,7 @@ mod content;
 mod crouch;
 mod dungeon;
 mod fixtures;
+mod gen3d;
 mod glb;
 mod grips;
 mod hubcli;
@@ -125,6 +126,12 @@ enum Cmd {
     Fixtures {
         #[command(subcommand)]
         cmd: fixtures::FixturesCmd,
+    },
+    /// The library of generated models (docs/CONTENT.md 7.9): its .glb files as the game
+    /// reads them.
+    Gen3d {
+        #[command(subcommand)]
+        cmd: gen3d::Gen3dCmd,
     },
     /// The browser page's share of the game's data (docs/WEB.md 5): its strings as
     /// `page.en.json` and its two faces, cut to the characters the game's own faces draw,
@@ -448,6 +455,7 @@ fn main() -> Result<()> {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
         Cmd::Fixtures { cmd } => fixtures::run(cmd),
+        Cmd::Gen3d { cmd } => gen3d::run(cmd),
         Cmd::Music { cmd } => music::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),

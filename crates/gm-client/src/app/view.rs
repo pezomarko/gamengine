@@ -60,6 +60,12 @@ impl Sim {
             + Vec3::new(0.0, 0.0, self.curr.hull.eye_height())
     }
 
+    /// Where the body's feet stand.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn feet(&self) -> Vec3 {
+        self.origin() + Vec3::Z * self.curr.hull.mins().z
+    }
+
     pub fn origin(&self) -> Vec3 {
         self.prev.origin.lerp(self.curr.origin, self.alpha())
     }
