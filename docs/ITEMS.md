@@ -597,7 +597,19 @@ there; Escape and the stall's button close both. The gear's window is not opened
 (it stands beside the inventory's own page). Where a frame has no room for the two side by
 side (under 566 dots across: two windows of 270, the gap, the frame's edges), the stall
 stands alone as before. The smith's shop and the forge (6.6) are another screen and were
-not changed.
+not changed. (2026-12-27: the key did nothing at a stall, since the windows' keys were heard at
+the inventory's own page only; `Bag::hears` says now which are heard where. Where there is no
+room for both it does nothing.)
+
+**What was done is said in the window it was done in**, and only there (2026-12-27): "Bought"
+and "Not enough coin" in the stall's, "Worn." and why an item's key did nothing in the
+inventory's. Until then both stood in both windows, and "Bought" under one's own sword. What is
+said while the inventory is put away stands in the stall's window.
+
+**The count of a stack follows the bar's**, whoever pressed for it (2026-12-27): the zone tells
+the bar's cells with every snapshot, and when one changes an open inventory asks the hub for its
+list, 0.9 s after (`Bag::spent`: the hub hears of it from the zone). Until then it asked 2.5 s
+after a use pressed in the window, and never for one pressed by its key.
 
 ### 6.5 What is not a screen yet
 

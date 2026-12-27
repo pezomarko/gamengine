@@ -301,7 +301,7 @@ impl App {
         if let Some(bag) = &mut self.screens.bag
             && bag.page == crate::bag::Page::Stall
         {
-            bag.show_grid = !bag.show_grid;
+            bag.show_or_hide();
             return;
         }
         if let Some(bag) = &mut self.screens.bag
@@ -487,7 +487,8 @@ impl App {
         if matches!(
             key,
             Key::Inventory | Key::Equipment | Key::Sheet | Key::Character
-        ) && (inventory || self.screens.character_page.is_some())
+        ) && (self.screens.character_page.is_some()
+            || self.screens.bag.as_ref().is_some_and(|b| b.hears(key)))
             && self.screens.menu.is_none()
         {
             match key {

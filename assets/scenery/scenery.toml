@@ -1507,6 +1507,22 @@ boxes = [
   { solid = "shadowed", mins = [-7, -32, 0], maxs = [4, 32, 72] },
 ]
 
+[war_banner]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor", "sn:Pebble_Round_1", "sn:Pebble_Round_4", "sn:Pebble_Square_2"]
+licence = "CC0-1.0"
+place = "a camp's standard (the camps of Orchard Wood and Ridge Wood, 2026-12-27): a pole 4.8 m in a cairn, a rust cloth 1.4 m wide with black edges and tails hung across the model's Y, seen from +X and -X; its pole stops a body, not an arrow"
+triangles = 392
+texture = 128
+bytes = 16532
+etc_bytes = 15909
+cutout = false
+mins = [-11, -25, 0]
+maxs = [13, 25, 163]
+blocks = true
+boxes = [
+  { solid = "clip", mins = [-4, -4, 0], maxs = [4, 4, 150] },
+]
+
 [rock_small]
 source = ["sn:Rock_Medium_2"]
 licence = "CC0-1.0"

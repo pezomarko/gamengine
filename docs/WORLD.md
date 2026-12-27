@@ -2111,6 +2111,19 @@ the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, t
 again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
 cover's reach (the same models twice on a meadow, and the cap kept full).
 
+**Grown things rise from the ground (2026-12-26, package K10; review RV6, finding 1).** A
+grown thing came and went at its whole size the frame the density at its distance passed
+its share (668 in one frame within 20 m in 10 s at a run on the old table). Each thing now
+knows the distance it grows to (where the density times a cell's area falls to its share,
+found once when its block is looked at) and rises from the ground over the last 4 m before
+it, sinking past it: nothing appears or goes whole. The things drawn and their count are
+the same, only their size changes, and a frame no longer asks the table's density of each.
+The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the nearest first
+(review RV6, finding 4: the first frame and every arrival looked at about sixty blocks at
+once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
+in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
+change keeps the last frame's things (it made about 130 runs anew).
+
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
 moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its
@@ -2136,15 +2149,34 @@ Both browser builds draw and walk a land; the native client does what it did.
 
 - **Named and served.** A page names a land as it names a map (`land=NAME`, offline, with
   `start=X,Y,Z,YAW`; `land-cpu=1` on a software page, which holds and draws it as near as an
-  adapter that is a CPU does natively). `scripts/build-web.sh` copies each land built under
-  `target/land` to `assets/lands/NAME/` beside the maps, as written: a file a tile.
+  adapter that is a CPU does natively). `scripts/build-web.sh` copies the lands a page is meant
+  to name (`country`, or what `LANDS` names; built when missing) to `assets/lands/NAME/`
+  beside the maps, as written: a file a tile.
 - **Fetched one by one.** The manifest comes once; each tile at its own address with the
   manifest's hash of it (`tiles/c3_r-2.gmlt?h=...`), from the browser's cache when it has it
   (`force-cache`): a cache cannot hand an old tile to a new manifest (14, RW1), and a tile met
   again is never fetched over the network again. What comes is checked by
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
-  where it lies and is asked again four seconds later.
+  where it lies and is asked again four seconds later (one that fails again twice as long
+  after, up to a minute: review RV7, finding 6), of the site and not of the cache
+  (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
+  `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
+  not the manifest's, and a piece that fails (once more at the start, then every four
+  seconds behind it, its ground open until it comes). A file that has not come in 10 s is
+  given up (its request aborted) and counts as failed, so one that never answers delays the
+  first frame by 10 s and does not hold it, nor a world nor the pieces (review RV7, finding
+  5: no frame in 60 s); the manifest is waited for 45 s, as a map is. The tiles read are kept, 256 of
+  them, trimmed once a frame and never inside a job, and a world made without a tile that
+  may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
+  own window go as it read the tiles that had come, walled them off under the body, and
+  asked no new world until the body had moved a tile's side, which the wall kept it from).
+  A tile that failed to come is not prepared for a world: it is a wall in it until it has
+  come, its solids read from it then (an empty list prepared for it stood for its solids in
+  every later world, review RV7, finding 3), and bytes that are not the manifest's make a
+  tile one that failed, asked again after the pause. When a tile that had failed comes, the
+  tiles held beside it are meshed again: they were meshed with the land's edge on its side
+  (review RV7, finding 7).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,
@@ -2159,7 +2191,8 @@ Both browser builds draw and walk a land; the native client does what it did.
   the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
   until one has come its ground is open where it stands. The trees' models (3.7 MB for the
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
-  (the site lists the scenery's files, `files.txt`).
+  (the site lists the scenery's files, `files.txt`); a model that fails is asked again after
+  4 s, three times at the most (review RV7, finding 4: it was never asked again).
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
@@ -2176,6 +2209,15 @@ the network. The wasm memory with the whole country held 39.5 MB (WebGPU) and 50
 (WebGL2) at the Gateway, 37.9 and 46.9 MB after the walk, under the 64 MiB line. Frames at
 60 Hz, the 99th percentile 17.4 to 20.9 ms. On the software GPU (SwiftShader, `land-cpu`,
 483 tiles held, load 29) 20.8 ms a frame (WebGPU) and 29.7 ms (WebGL2) at 1920x941.
+
+What it costs the browser builds (2026-12-27, the merged tree on main a2a1bc37): the land
+added 450,571 and 460,025 bytes of wasm to the WebGPU and WebGL2 builds (133,989 and 135,279
+packed), 2,880 to the native client; of the code, 86 copies of the sort (each sort with a
+closure of its own: 83 KB) and the shaders' comments (16 KB, a browser fetches every byte)
+were the cheap part to cut: the land's sorts call two functions (`stream::by_rows`,
+`stream::nearest_first`) and `build.rs` gives the client its shaders without comments or
+indentation. That took 38,246 bytes off the WebGL2 wasm (5,309 packed: 1,551,382 of the
+1,572,864 line).
 
 Rejected: tiles in packs (the land's format would change, a pack carries tiles nobody wants
 and one changed tile is a new pack); a Web Worker (a second instance of the module, a second
@@ -3315,6 +3357,72 @@ a mix), so two spacings must agree along their shared edge, the fine tile's ever
 node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
 and the collider and the drawing must take the edge as the coarse one's.
 
+**The City's places, blocked out (2026-12-27, package G8).** What the game needs to run in the
+City is in the City's own tables (`entities.map.txt`, `landmarks.csv`; the outer posts in
+`six/entities.map.txt`), its names in `en.toml`; a list of every place against what the tables
+held is kept outside the repository ("The City's places", 2026-12-26). Now: **the tavern** is a
+house of its own on the Great Square's west edge, 24 by 14 m, hollow, a door 4 m wide and 3.5 m
+high facing the square, the goal `hire` inside and an area with the air `hall` (a door's band,
+192); the plan's 84 by 60 m block, which stood on lane.04 with no door, is gone. **The forge**
+(the plan's building) has its `gm_forge` 1.5 m off its south wall under the chimney's end, a
+`gm_rack` beside it (no practice there: it lends nothing, START.md 3.3) and the smith's post
+(`smith#2`). **The Arena's door** has a `gm_travel` to `arena` before its portcullis, the goal
+`to:arena`, and four arrivals keyed `from:arena` facing out; the area before it is
+`arena_gate`, and the City's `arena` area is `arena_ground` (the key `arena` is the Arena's
+zone and its words). **The Great Market's grid** is 16 by 16 tiles 10 m apart (256: a full
+zone's 200 bodies each with a stall and room over, half the 512 a land may have, a 6 m aisle
+round every stall), its east column the play stack's sellers' (a table read by people, part 3).
+**Rest places**: 22 groups of four spawns, each named (`city_square`, `city_north_gate`, ...;
+the generator makes none for the City since), so that no point of a street or lane lies more
+than 420 m from one, measured on the plan's sampled lines; every spawn faces the Bell Tower.
+**Signposts**: a second post on the square, inside and outside each gate, East, South and West
+Street at the ring, and the forks of East Street with lane.13 and of West Street with lane.11
+(14 posts of 46 arms, and the Gardens a fifth arm on North Street's at the ring; a post holds
+five). `market_quarter`'s box now holds the Great Market and the Storehouse; the City's green is
+**The Common** (DECISIONS 2026-12-24, 18). Measured: `land
+check` green on the pair (186 of 186 places) and the country (461 of 461); the four pins and
+the counts of every build taken again (the pair 2,701 solids, 115 spawns, 51 signs, 5 goals,
+20 areas, 115 props; the country 59 areas of 64, 125 signs, 34 goals, 262 spawns, 258 props).
+In the build `pair` alone Quarry Hills' spawns are no rest places any more (a land that names
+one names them all; the first build and the country name Quarry Hills' by the generator). The
+tavern's door is 4 m and on one row of the land's cells: at 3 m the flood, which goes from
+triangle to triangle, did not see through it. Rejected: the plan's tavern made hollow (an 84 m
+hall, on a lane); a grid at 5 m (a stall within the block cannot be reached when its neighbours
+stand); the City's rest places left to the generator (two, 1.5 km apart). The houses stay A:
+B, decided, is a rule of the generator's (it reads the houses from `world-plan.json` and builds
+one solid a part); its table is kept outside the repository for the coder.
+
+**The tavern and the forge seen** (2026-12-27, package G8, after their first pictures at fifty
+paces). The client shades a face by its normal alone, so the tavern's door showed the back wall's
+inner face lit as the front and did not read as a door: the inside is lined dark (`bo_dark`,
+0.25 m on the back and side walls' inner faces) and the door reads as an opening. The plan's forge
+read as a long blank wall: an open lean-to on two posts against its south wall (14 by 7 m, roofed
+at 4 m) shelters the hearth (3 by 2 m, 1 m high) and its chimney to 13 m, which takes the place of
+the chimney on its ridge; the `gm_forge` stands before the hearth. Plain volumes in the forge's
+colours (`landmarks.csv`); the pair's drawn solids 2,708.
+
+**The City's views** (2026-12-27, package G8): `views.csv` (the City's tables, read by people), a
+standard view of each place from a body's eye at about fifty paces (a signpost from fifteen
+metres), each eye clear of every box with nothing between it and the place: C01 the tavern from
+the Great Square, C02 the forge from its south side, C03 the Great Market from the way in, C04
+the Arena's door from the ring lane, C05 the square's second post before the Bell Tower, C06
+inside the East Gate (the build `country`; in `pair` and `first` the gate is shut boxes), C07
+South Street at the ring. Each looked at once in the real client (headless and muted, 1920 by
+1080, the build `country`; the pictures are kept outside the repository): each reads as what it
+is with nothing but volumes, the market only once stalls stand (`--stalls 256` draws them on the
+grid's 256 tiles; empty, it is an open paved square).
+
+**Who stands in the City** (2026-12-27, package G8): `people.csv` (the City's tables, read by
+people, not by the generator), a spot for each of the play stack's people (`scripts/dev/play.sh`):
+the Fine Goods seller, the keeper, the quartermaster, the armourer and the weaponsmith on the
+Great Market's east column, tiles 15,15 down to 15,11 (the way in from the Great Square by
+lane.04 meets that column first), facing east as the grid's keepers do; the tavern's keeper (no
+person of the play stack today) 2 m before the tavern's front beside its door, facing the
+square; and the smith, whose post is in the places. Rows only: no new creature, and play.sh does
+not read it yet (W6 8.2 puts the keeper, the quartermaster and the sellers on the valley's Green
+at the switch-over and the Fine Goods seller in the City: these are the City's spots for a stack
+that stands them there).
+
 **The first build** (2026-12-25, package WV1): `gm-tools land build first` writes the pair
 and Monastery Valley as one land, from the valley's inputs beside the pair's; section 16.
 
@@ -3589,6 +3697,16 @@ two since the dressing's seats took the benches' places, 2026-12-26) moves out a
 to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
+**Goals within reach of what they point at** (2026-12-27, package G8; the orchestrator's finding:
+a newcomer who walked to the rack's marker was lent nothing). A goal of the start stands within
+reach of its thing, on the side a walker comes from, as the Town's did: `rack` 64 units south of
+the `gm_rack` (was 144; a rack lends within 120), `arrival` 64 south of the nearest dummy (was
+128), `to:dungeon` 64 south of the `gm_travel` (was 176; its prompt reaches 96), `market` 96 west
+of the grid's first tile, before its counter (was 226 from every tile; a stall sells within 120),
+`smith` inside the smithy's open front, 100 from the `gm_forge` and 107 from the smith (was 303
+from the forge; the forge works within 120, the smith speaks within 160). `rite` stands 48 from
+the altar and keeps its place. The first, lake and country pins move.
+
 **Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
 refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
 `assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
@@ -3680,6 +3798,65 @@ ground a body stands on, and a body started there falls 47 m into the wood; rena
 keeps its eye: the tower shows from it since its model. V33 and V34 keep theirs: by the ground
 the City's Bell Tower stands whole over the horizon from both (80 m of 80), and what hides it
 at 2.9 and 3.4 km is the air's fog, not the eye.
+
+**The fighting places dressed** (2026-12-27, package G11; W6 4.2, 4.3 and its asks A9, A10; the
+places looked at that morning, a list kept outside the repository). Before it nothing of either
+camp showed from its path's end, a tent stood on Orchard Wood's way in, Ridge Wood's shelf read as
+a grassed mound, and of the Spring's floor within the Captain's leash 3% lay behind a rock.
+`dressing.csv` (83 rows, now 131) and five flames with their lights (`entities.map.txt`, each over
+its brazier's bowl, the light 16 units over the flame) dress them; no post, goal, spawn or rest
+place moved, and every solid thing stands 2 m or more off every post and off each camp's way in.
+- *The camps*: a standard of the Warden's people (`war_banner`, a scenery model of its own, CONTENT.md
+  14) either side of each way in with an iron brazier inside each, one behind Orchard Wood's leader
+  and one on Ridge Wood's shelf, and one at 1.5 times its size on the open ground 6 m short of the
+  wood beside each path's end; the tents' doors turned to their fires, Orchard Wood's first moved 11
+  m off the line from its goal to its leader (its boxes with it); two more seats a fire, the stores
+  (barrels, crates), an anvil. Ridge Wood's shelf: 13 crags at 0.78 at its faces' feet, square to
+  them so that their colliders stand apart, their tops under the lip (the posts shoot over it), its
+  south-east corner left as the slope the walk to the ramp passes, and a brazier and stores on it.
+- *The Spring*: its five boulders larger (1.2 to 1.35, one a crag), four more rocks 15 to 22 m from
+  the Captain on the mouth's side, four at the pool's rim out of the water. Measured (a sight trace
+  from 60 units over his feet to a walker's middle, 28 over its own, through the rocks' colliders,
+  floor points every 2 m within 28 m): 13% behind a rock (3% before), none within 14 m of him; on
+  the line from the mouth a walker is hidden from 16 m out and seen inside it.
+- Rejected: a black cloth (from 100 m it vanished against the trunks; rust carries against the
+  greens, LOOK.md 15.7); the path-end standards inside the wood's edge (the same); a clearing widened
+  so that a camp shows from its path's end (the clearings are the generator's constants, and the
+  woods close by design, W13: 6 to 11% of level sight lines open at 60 m). `land check` on the first
+  build, the lake and the country finds none of the 4,153 things of the dressing at fault. The
+  tables' counts move: two broadleaves of Orchard Wood more where the moved tent's box kept them
+  off (`trees.csv`), one reed fewer at the pool's rim (`dressing-strewn.csv`: the rules draw 4,264
+  with the designer's trees); the counts and the first, lake and country pins move, the pair's not.
+
+**The watch posts' walls on the mountain** (2026-12-27, package G11; the list's items 5 and 17).
+The gates' leaves are the monastery's `gate_leaf` (two side by side a leaf), standing open into
+the valley at the West Pass and, when the Narrows open, there; their boxes are gone and the
+models stop a body: item 17 holds no more. Where both walls climb the mountain their level
+stretches stepped 2 to 3 m at a time, seen from the whole road (item 5). A stretch's top is the
+barrier's rule (96 u over the walkable ground within 12 m, over every running jump), 13 to 20 m
+over its middle on the Narrows' 30 to 35 degree climb: no table can bury it on ground a body
+walks. So `boxes.csv` gives each stretch on ground of 15 to 46 degrees in four pieces (76
+stretches, 228 rows more), each piece as high over its own ground as the stretch stood over its
+uphill end, and the generator lifts any piece under the rule (212 were): the wall rises in steps
+of 0.6 to 0.9 m. On the unwalkable faces at the walls' ends (over 46 degrees, past the mover's
+0.7 normal) a crag on every other stretch replaces two of them, which stay as unseen colliders (14
+stretches, 8 crags). The beacons stand at 1.4 (their baskets 1.6 m over the merlons), their flames
+on the baskets' tops. Measured on the first build: 536 closing solids; 43,766 and 42,198 shots
+from reached ground, none out of the land or deep into another zone (the same as before), the
+flood's reach unchanged; on the lake and the country the same. Rejected: rock drawn over the
+walkable climbs with the stretches unseen under it (a body would walk into the rock before it met
+the wall); a top that follows the slope in one solid (the generator's: a wall stretch with a
+sloped top is the ask to its coder). The counts and the three pins move.
+
+**Five views more** (2026-12-27, package G11; the views taken again on the tree that holds the
+dressing, a table of what each promises and shows kept outside the repository). No view showed a
+camp, Ridge Wood's shelf or the Captain's ground near: `views.csv` adds V38 (Orchard Wood's camp from
+its way in, 20 m), V39 (Ridge Wood's shelf from where the way in arrives, 25 m), V40 (the Captain's
+ground from the hollow's south-west edge, 30 m), V41 and V42 (each camp's standard where its path meets
+the wood, 100 m). Of the 42, 20 show what they promise, 19 partly, 3 not; of those 22, twelve are an
+eye of this table's to re-place, seven the client's drawing (the air over the far valley, the fall,
+the grown cover over a fire, the tower beyond the horizon), one the generator's (the quarry's pit),
+two the first build's by design (the Narrows shut, Lake Country bare).
 
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes

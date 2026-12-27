@@ -290,7 +290,7 @@ struct Globals {
 }
 
 /// The text every world shader starts with: the block above and the fog.
-pub const GLOBALS_WGSL: &str = include_str!("globals.wgsl");
+pub const GLOBALS_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/globals.wgsl"));
 
 /// How the world's air is worked out (LOOK.md 14.6): at every pixel, or at every vertex.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1318,7 +1318,11 @@ fn depth_pipelines(
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("world"),
         source: wgpu::ShaderSource::Wgsl(
-            format!("{GLOBALS_WGSL}{}", include_str!("shader.wgsl")).into(),
+            format!(
+                "{GLOBALS_WGSL}{}",
+                include_str!(concat!(env!("OUT_DIR"), "/shader.wgsl"))
+            )
+            .into(),
         ),
     });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

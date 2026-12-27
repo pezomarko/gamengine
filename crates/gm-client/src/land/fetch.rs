@@ -5,6 +5,9 @@
 //! never hand an old tile to a new manifest (review RW1); what comes is checked by
 //! `Manifest::tile_from`, the one checker of a tile's bytes, before it is read. A piece's
 //! map and light come when the stream asks for them, checked by `Manifest::piece_from`.
+//! What failed once (an HTTP error, bytes that are not the manifest's) is asked of the
+//! site again, not of the cache (`reload`): the cache keeps an error as it keeps a file,
+//! and `force-cache` handed it back at every ask, on every visit (review RV7).
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -17,8 +20,10 @@ use gm_land::land::{LandError, MANIFEST, Manifest, fnv1a64, piece_files, tile_fi
 /// Tiles asked for at once: a browser opens six connections to one origin.
 pub const IN_FLIGHT: usize = 6;
 /// A tile that failed to come is asked for again after this many seconds; until then it
-/// is a wall where it lies.
+/// is a wall where it lies. One that fails again waits twice as long, up to
+/// `RETRY_MOST_SECS` (review RV7, finding 6: every 4 s for ever).
 pub const RETRY_SECS: f64 = 4.0;
+pub const RETRY_MOST_SECS: f64 = 60.0;
 
 /// Where the page keeps a land's files: `<assets>/lands/<name>`.
 pub fn base(assets: &str, name: &str) -> String {
@@ -34,8 +39,13 @@ pub struct Files {
     base: String,
     /// The bytes of tiles that have come and are not read yet.
     came: Mutex<HashMap<[i32; 2], Vec<u8>>>,
-    /// The tiles that failed to come, with why and when (seconds of the page's clock).
+    /// The tiles that failed to come, with why and when they may be asked again (seconds
+    /// of the page's clock), and the wait the next failure of each would have.
     failed: Mutex<HashMap<[i32; 2], (String, f64)>>,
+    /// (Whole seconds: a map of the kind the drawing has already, no new code for it.)
+    waits: Mutex<HashMap<[i32; 2], u32>>,
+    /// The tiles that failed once, in any way: asked of the site the next time.
+    reload: Mutex<HashSet<[i32; 2]>>,
 }
 
 /// Seconds of the page's clock.
@@ -55,8 +65,10 @@ impl Files {
             None => format!("{:x}", js_sys::Date::now() as u64),
         };
         let url = format!("{base}/{MANIFEST}?h={stamp}");
-        let bytes = crate::web::fetch_bytes(&url)
-            .await?
+        // Not for ever (review RV7, finding 5): a map's fetch waits 45 s, the manifest so.
+        let bytes = crate::web::timeout_ms(45_000, crate::web::fetch_bytes(&url))
+            .await
+            .unwrap_or_else(|| Err(format!("{url}: no answer in 45 s")))?
             .ok_or_else(|| format!("{url}: no such land on this site"))?;
         let hash = fnv1a64(&bytes);
         if let Some(h) = wanted.filter(|&h| h != hash) {
@@ -71,6 +83,8 @@ impl Files {
             base,
             came: Mutex::default(),
             failed: Mutex::default(),
+            waits: Mutex::default(),
+            reload: Mutex::default(),
         })
     }
 
@@ -99,7 +113,18 @@ impl Files {
         }
         let bytes = self.came.lock().expect("the tiles that came").remove(&at);
         match bytes {
-            Some(bytes) => self.manifest.tile_from(at, &bytes),
+            // Bytes that are not the manifest's are a tile that failed to come: a wall
+            // where it lies, asked for again after the pause, of the site (review RV7).
+            Some(bytes) => match self.manifest.tile_from(at, &bytes) {
+                Ok(read) => {
+                    self.waits.lock().expect("the waits").remove(&at);
+                    Ok(read)
+                }
+                Err(e) => {
+                    self.failed_now(at, e.to_string());
+                    Err(e)
+                }
+            },
             None => Err(LandError::Read {
                 path,
                 error: "it has not come yet".into(),
@@ -130,14 +155,30 @@ impl Files {
                     .expect("the tiles that came")
                     .insert(at, bytes);
             }
-            Err(why) => {
-                log::warn!("the land's tile {at:?}: {why}; a wall where it lies until it comes");
-                self.failed
-                    .lock()
-                    .expect("the failed tiles")
-                    .insert(at, (why, now()));
-            }
+            Err(why) => self.failed_now(at, why),
         }
+    }
+
+    /// The tile at `at` failed (it did not come, or its bytes are not the manifest's): a
+    /// wall where it lies, asked for again of the site after its wait, each failure
+    /// waiting twice as long as the last, `RETRY_MOST_SECS` at the most.
+    fn failed_now(&self, at: [i32; 2], why: String) {
+        let wait = {
+            let mut waits = self.waits.lock().expect("the waits");
+            let wait = waits
+                .get(&at)
+                .map_or(RETRY_SECS, |&w| (w as f64 * 2.0).min(RETRY_MOST_SECS));
+            waits.insert(at, wait as u32);
+            wait
+        };
+        log::warn!(
+            "the land's tile {at:?}: {why}; a wall where it lies, asked for again in {wait:.0} s"
+        );
+        self.reload.lock().expect("the tiles to reload").insert(at);
+        self.failed
+            .lock()
+            .expect("the failed tiles")
+            .insert(at, (why, now() + wait));
     }
 
     /// Whether a tile failed to come long enough ago to be asked for again; if so it is
@@ -145,7 +186,7 @@ impl Files {
     pub fn retry(&self, at: [i32; 2]) -> bool {
         let mut failed = self.failed.lock().expect("the failed tiles");
         match failed.get(&at) {
-            Some(&(_, when)) if now() - when >= RETRY_SECS => {
+            Some(&(_, again)) if now() >= again => {
                 failed.remove(&at);
                 true
             }
@@ -162,8 +203,14 @@ impl Files {
             .contains_key(&at)
     }
 
-    /// A piece's map and light fetched and checked (`Manifest::piece_from`).
-    pub async fn piece(&self, name: &str) -> Result<gm_land::Piece, String> {
+    /// Whether the tile at `at` failed once and is to be asked of the site (and forgotten).
+    fn take_reload(&self, at: [i32; 2]) -> bool {
+        self.reload.lock().expect("the tiles to reload").remove(&at)
+    }
+
+    /// A piece's map and light fetched and checked (`Manifest::piece_from`); of the site,
+    /// not of the cache, with `reload` (a piece that failed once).
+    pub async fn piece(&self, name: &str, reload: bool) -> Result<gm_land::Piece, String> {
         let entry = self
             .manifest
             .pieces
@@ -172,11 +219,11 @@ impl Files {
             .ok_or_else(|| format!("the land lists no piece {name}"))?;
         let [bsp_path, lit_path] = piece_files(name);
         let bsp_url = format!("{}/{bsp_path}?h={:016x}", self.base, entry.bsp.hash);
-        let (bsp, _) = immutable(&bsp_url).await?;
+        let (bsp, _) = immutable(&bsp_url, reload).await?;
         let lit = match entry.lit {
             Some(lit) => {
                 let url = format!("{}/{lit_path}?h={:016x}", self.base, lit.hash);
-                Some(immutable(&url).await?.0)
+                Some(immutable(&url, reload).await?.0)
             }
             None => None,
         };
@@ -209,8 +256,8 @@ pub fn fetched() -> Fetched {
 /// The bytes at `url`, whose address names its contents (a hash in it): the browser's
 /// cache answers without asking the site when it has them (`force-cache`). With the bytes
 /// that came over the network for them, from the page's resource timing (0 from the cache).
-pub async fn immutable(url: &str) -> Result<(Vec<u8>, u64), String> {
-    let got = crate::web::fetch_cached(url).await;
+pub async fn immutable(url: &str, reload: bool) -> Result<(Vec<u8>, u64), String> {
+    let got = crate::web::fetch_cached(url, reload).await;
     FETCHED.with(|f| {
         let mut f = f.borrow_mut();
         match &got {
@@ -252,9 +299,10 @@ impl Fetch {
             return;
         };
         self.flying.insert(at);
+        let reload = files.take_reload(at);
         let inbox = self.inbox.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            let got = immutable(&url).await.map(|(bytes, _)| bytes);
+            let got = immutable(&url, reload).await.map(|(bytes, _)| bytes);
             inbox.borrow_mut().push((at, got));
         });
     }

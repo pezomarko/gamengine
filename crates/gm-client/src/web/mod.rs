@@ -64,26 +64,57 @@ pub async fn fetch_bytes(url: &str) -> Result<Option<Vec<u8>>, String> {
 }
 
 /// The bytes at `url`, an address that names its contents (a hash in it), from the
-/// browser's cache without asking the site when it has them (`force-cache`), with the bytes
-/// that came over the network for them (the page's resource timing: 0 when the cache had
-/// them). A 404 is an error here: such a file is listed, so it must be there.
-pub async fn fetch_cached(url: &str) -> Result<(Vec<u8>, u64), String> {
+/// browser's cache without asking the site when it has them (`force-cache`), or from the
+/// site, the cache's entry written again (`reload`: what failed once, an HTTP error the
+/// cache would hand back at every ask, review RV7), with the bytes that came over the
+/// network for them (the page's resource timing: 0 when the cache had them). A 404 is an
+/// error here: such a file is listed, so it must be there.
+pub async fn fetch_cached(url: &str, reload: bool) -> Result<(Vec<u8>, u64), String> {
     let window = web_sys::window().ok_or("no window")?;
     let init = web_sys::RequestInit::new();
-    init.set_cache(web_sys::RequestCache::ForceCache);
-    let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
-        .await
-        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
-        .unchecked_into();
-    if !response.ok() {
-        return Err(format!("fetching {url}: HTTP {}", response.status()));
+    init.set_cache(if reload {
+        web_sys::RequestCache::Reload
+    } else {
+        web_sys::RequestCache::ForceCache
+    });
+    // A request that has not answered in `FETCH_LIMIT_MS` is given up and its connection
+    // freed (review RV7, finding 5: one that never answered held the start for good).
+    let abort = web_sys::AbortController::new().ok();
+    if let Some(a) = &abort {
+        init.set_signal(Some(&a.signal()));
     }
-    let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
-        .await
-        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?;
-    let bytes = Uint8Array::new(&buffer).to_vec();
-    Ok((bytes, transferred(&response.url())))
+    let fetched = async {
+        let response: web_sys::Response =
+            JsFuture::from(window.fetch_with_str_and_init(url, &init))
+                .await
+                .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
+                .unchecked_into();
+        if !response.ok() {
+            return Err(format!("fetching {url}: HTTP {}", response.status()));
+        }
+        let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
+            .await
+            .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?;
+        let bytes = Uint8Array::new(&buffer).to_vec();
+        Ok((bytes, transferred(&response.url())))
+    };
+    match timeout_ms(FETCH_LIMIT_MS, fetched).await {
+        Some(got) => got,
+        None => {
+            if let Some(a) = abort {
+                a.abort();
+            }
+            Err(format!(
+                "fetching {url}: no answer in {} s",
+                FETCH_LIMIT_MS / 1000
+            ))
+        }
+    }
 }
+
+/// How long a land's file may take to come before it is given up and counted as failed,
+/// milliseconds (it is asked again, of the site, after the pause).
+pub const FETCH_LIMIT_MS: u32 = 10_000;
 
 /// The bytes the last fetch of the absolute address `url` took over the network
 /// (`PerformanceResourceTiming.transferSize`: 0 when the browser's cache answered).

@@ -49,22 +49,25 @@ pub struct Counts {
 
 pub const PAIR: Counts = Counts {
     tiles: 1482,
-    // 1,552 houses, 255 + 255 of the wall, 20 towers, 12 + 6 of the gates, 141 landmarks,
-    // 227 of the test's edge, 227 rocks.
-    solids: 2695,
-    // 14,085 trunks and 52 colliders of props.
-    unseen: 14_137,
+    // 1,552 houses, 255 + 255 of the wall, 20 towers, 12 + 6 of the gates, 154 landmarks (the
+    // tavern's eleven solids in the place of the drawn block's walls and roof, the forge's
+    // lean-to, hearth and chimney in the place of its chimney: G8), 227 of the
+    // test's edge, 227 rocks.
+    solids: 2708,
+    // 14,085 trunks and 63 colliders of props (G8's eleven sign posts in the City and before
+    // the North Gate).
+    unseen: 14_148,
     instances: &[13_433, 652],
     pieces: 1,
     zones: 2,
     waters: 15,
-    areas: 19,
-    signs: 13,
-    goals: 3,
-    spawns: 31,
+    areas: 20,
+    signs: 51,
+    goals: 5,
+    spawns: 115,
     starts: 1,
     stalls: 1,
-    props: 66,
+    props: 115,
 };
 
 /// What the first build counts (docs/WORLD.md 16): the pair's, the West Pass's 22 stretches
@@ -75,31 +78,36 @@ pub const PAIR: Counts = Counts {
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
-    // The pair's 2,695 less the test edge's 26 West Pass rows; the valley's 1,140 of its
-    // table's 1,170 rows (a roof on its walls' footprint one solid with them) less the 39
-    // its dressing replaces (the Narrows' shut gate among them, which stays as its leaves'
-    // collider, unseen), and its 96 weirs' sills.
-    solids: 3866,
-    // The pair's 14,137; the valley's 22,911 trunks and bushes' boxes, its 14 props'
-    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
-    // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
+    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,368 of its
+    // table's 1,398 rows (a roof on its walls' footprint one solid with them; the passes'
+    // climbing stretches in pieces since 2026-12-27) less the 53 its dressing replaces (the
+    // Narrows' shut gate and 14 stretches on the walls' unwalkable ends among them, which
+    // stay as colliders, unseen), and its 96 weirs' sills.
+    solids: 4093,
+    // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
+    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
+    // and the 14 wall stretches under the crags,
+    // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body.
-    unseen: 37_921,
+    unseen: 37_990,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
-    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
-    // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
-    // their first thing: reeds, rock_small, rock_b, crag, vine_row (the ground cover the
+    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder, crag, reeds
+    // and rock_small (229 and 2 placed at the yards' wall feet since 2026-12-27, G10, the
+    // rest strewn), war_banner, brazier, crate_big, barrel, anvil_log, crate, rock_b (the
+    // placed ones, and the strewn haystacks, boulders, crags and rocks; the camps' and the
+    // Spring's since 2026-12-27, G11), then the strewn ones' in the order of their first
+    // thing: vine_row (the ground cover the
     // client grows since 2026-12-26, CONTENT.md 17, is none of the land's); then the
     // buildings' in the order of their first row in `buildings.csv`: cottage, cottage_b,
     // farmhouse, byre, barn, mill_house, porter_lodge, gatehouse, watch_tower, dungeon_front,
     // mill_bridge, range_butt, crate_stack, street_arch, guest_hall, infirmary,
     // monastery_barn, quarry_shelter, footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 652, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2, 2,
+        1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -107,15 +115,15 @@ pub const FIRST: Counts = Counts {
     // The pair's 15 and the valley's 156 (W10 10's 102 bodies, some in pieces on the land's
     // 4 m cells).
     waters: 171,
-    areas: 40,
-    signs: 45,
-    // W5's 3 and the valley's 18 but to:lake_country.
-    goals: 20,
-    spawns: 154,
+    areas: 41,
+    signs: 83,
+    // The pair's 5 (W5's 3, G8's `hire` and `to:arena`) and the valley's 18 but to:lake_country.
+    goals: 22,
+    spawns: 238,
     starts: 1,
     stalls: 2,
     // The valley's props less the ten benches and four shrines' bowls its dressing replaces.
-    props: 153,
+    props: 202,
 };
 
 /// The reach of the valley's south-west tip about the City's north-east corner tower (W8
@@ -129,19 +137,19 @@ const EDGE_M: f64 = 48.0;
 /// What the build `lake` counts (docs/WORLD.md 17): the first build's, the Narrows open, and
 /// Lake Country's table, places and water.
 pub const LAKE: Counts = Counts {
-    // The first build's 3,866, Lake Country's 24 (the Ferry House's 12 with its walls and
+    // The first build's 3,879, Lake Country's 24 (the Ferry House's 12 with its walls and
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 3878,
-    // The first build's 37,834 less the Narrows' shut gate kept as its leaves' collider, and
+    solids: 4105,
+    // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_292,
+    unseen: 46_362,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 9017, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2,
+        2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -150,39 +158,39 @@ pub const LAKE: Counts = Counts {
     // the six pans (W8 1.5: the whole country's water, whichever zones a build opens).
     waters: 317,
     // Lake Country's four and the three gates'.
-    areas: 47,
-    signs: 54,
+    areas: 48,
+    signs: 95,
     // The first build's 20, the valley's goal beyond the Narrows (now in a zone of the land)
     // Lake Country's two and the three gates'.
-    goals: 26,
-    spawns: 158,
-    props: 165,
+    goals: 28,
+    spawns: 242,
+    props: 218,
     ..FIRST
 };
 
 /// What the build `country` counts (docs/WORLD.md 17).
 pub const COUNTRY: Counts = Counts {
-    // The first build's 3,866 less the test edge's 201 rows that stood beside the West Pass's
+    // The first build's 3,879 less the test edge's 201 rows that stood beside the West Pass's
     // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces.
-    solids: 3948,
-    unseen: 101_762,
+    solids: 4175,
+    unseen: 101_834,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
-        13_433, 64_479, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 64_479, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2,
+        2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,
     waters: 317,
-    areas: 58,
-    signs: 78,
-    goals: 32,
-    spawns: 178,
-    props: 197,
+    areas: 59,
+    signs: 125,
+    goals: 34,
+    spawns: 262,
+    props: 258,
     ..FIRST
 };
 

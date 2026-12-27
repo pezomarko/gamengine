@@ -711,6 +711,9 @@ type PieceCame = (String, Result<gm_land::Piece, String>);
 #[derive(Default)]
 struct Coming {
     asked: std::collections::HashSet<String>,
+    /// Pieces that failed to come, and when: asked again, of the site, after a pause.
+    again: Vec<(String, f64)>,
+    failed: std::collections::HashSet<String>,
     flying: bool,
     inbox: std::rc::Rc<std::cell::RefCell<Vec<PieceCame>>>,
     came: Vec<gm_land::Piece>,
@@ -758,8 +761,10 @@ impl Land {
             self.world = world;
         }
         self.opened.tiles = self.stream.held().0;
-        if let Some(cover) = &mut self.cover {
-            shown.grown(cover.grow(&self.world, body));
+        if let Some(cover) = &mut self.cover
+            && let Some(runs) = cover.grow(&self.world, body)
+        {
+            shown.grown(runs);
         }
     }
 
@@ -777,27 +782,43 @@ impl Land {
                     self.stream.piece_came(piece.clone());
                     self.coming.came.push(piece);
                 }
-                Err(e) => log::warn!("the land's piece {name}: {e}; its ground stays open"),
+                Err(e) => {
+                    // Asked again, of the site, after a pause (review RV7).
+                    log::warn!(
+                        "the land's piece {name}: {e}; its ground stays open until it comes"
+                    );
+                    self.coming.asked.remove(&name);
+                    self.coming.failed.insert(name.clone());
+                    self.coming.again.push((name, fetch::now()));
+                }
             }
         }
         if self.coming.flying {
             return;
         }
+        let now = fetch::now();
+        self.coming
+            .again
+            .retain(|(_, when)| now - *when < fetch::RETRY_SECS);
         let making = self.stream.making_shared();
         let next = making
             .land
             .manifest
             .pieces
             .iter()
-            .filter(|p| !self.coming.asked.contains(&p.name))
+            .filter(|p| {
+                !self.coming.asked.contains(&p.name)
+                    && !self.coming.again.iter().any(|(n, _)| *n == p.name)
+            })
             .min_by(|a, b| piece_gap(a, body).total_cmp(&piece_gap(b, body)))
             .map(|p| p.name.clone());
         let Some(name) = next else { return };
         self.coming.asked.insert(name.clone());
         self.coming.flying = true;
+        let reload = self.coming.failed.remove(&name);
         let inbox = self.coming.inbox.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            let got = making.land.piece(&name).await;
+            let got = making.land.piece(&name, reload).await;
             inbox.borrow_mut().push((name, got));
         });
     }
@@ -865,7 +886,7 @@ impl Land {
             .iter()
             .map(|p| p.key.clone())
             .collect();
-        mesh.tiles.sort_by_key(|m| (m.at[1], m.at[0]));
+        mesh.tiles.sort_unstable_by_key(|m| (m.at[1], m.at[0]));
         let opened = Opened {
             tiles: mesh.tiles.len(),
             tiles_of_land,
@@ -1023,9 +1044,12 @@ impl Land {
         );
         let listed = |at: &[i32; 2]| files.manifest.tiles.iter().any(|t| t.at == *at);
         ask.retain(listed);
-        ask.sort_by(|a, b| {
-            stream::gap(*a, side, first.body).total_cmp(&stream::gap(*b, side, first.body))
-        });
+        let mut by_gap: Vec<(f64, [i32; 2], ())> = ask
+            .iter()
+            .map(|&at| (stream::gap(at, side, first.body), at, ()))
+            .collect();
+        stream::nearest_first(&mut by_gap);
+        let mut ask: Vec<[i32; 2]> = by_gap.into_iter().map(|(_, at, ())| at).collect();
         ask.dedup();
         let began = web_time::Instant::now();
         // The pieces within the world's reach come with the first frame; the others behind
@@ -1041,7 +1065,15 @@ impl Land {
         let (tiles, got) = futures_join(fetch::all(&files, &ask), async {
             let mut got = Vec::new();
             for name in &near {
-                got.push(files.piece(name).await);
+                // One that failed is asked once more, of the site (review RV7).
+                let piece = match files.piece(name, false).await {
+                    Err(e) => {
+                        log::warn!("the land's piece {name}: {e}; asked of the site again");
+                        files.piece(name, true).await
+                    }
+                    piece => piece,
+                };
+                got.push(piece);
             }
             got
         })
@@ -1669,7 +1701,7 @@ impl Making {
             .collect();
         let wet = water::Wet::bodies_of(&land.manifest.waters, &paints, land.manifest.side);
         let mut listed: Vec<[i32; 2]> = land.manifest.tiles.iter().map(|t| t.at).collect();
-        listed.sort_by_key(|at| (at[1], at[0]));
+        stream::by_rows(&mut listed);
         Making {
             land,
             name,
@@ -2396,7 +2428,8 @@ impl stream::Shown for OnGpu<'_> {
 /// the four cells about a pixel are read with four loads in place of one gather, the same
 /// four integers in the same order (WORLD.md 8, "The land in a browser").
 fn land_wgsl(gl: bool) -> std::borrow::Cow<'static, str> {
-    const SOURCE: &str = include_str!("land.wgsl");
+    // Without its comments (build.rs).
+    const SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/land.wgsl"));
     const GATHER: &str = "let g = textureGather(0, kinds, kind_sampler, (vec2<f32>(b) + 1.0) / vec2<f32>(textureDimensions(kinds)));";
     const LOADS: &str = "let g = vec4<u32>(textureLoad(kinds, b + vec2<i32>(0, 1), 0).x, textureLoad(kinds, b + vec2<i32>(1, 1), 0).x, textureLoad(kinds, b + vec2<i32>(1, 0), 0).x, textureLoad(kinds, b, 0).x);";
     if gl {
@@ -4963,7 +4996,7 @@ mod tests {
 
     /// A frame's record of what the stream brings and takes away, in place of the GPU's.
     #[derive(Default)]
-    struct Record {
+    pub(super) struct Record {
         held: HashMap<[i32; 2], bool>,
     }
 
@@ -5093,7 +5126,7 @@ mod tests {
 
     /// A strip of `n` flat tiles of 256 units, its first spawn on the first, opened as the
     /// test above opens it (every step to 256 units, at all to 768, the world to 512).
-    fn rv5_strip(name: &str, n: i32) -> (std::path::PathBuf, Land, Record) {
+    pub(super) fn rv5_strip(name: &str, n: i32) -> (std::path::PathBuf, Land, Record) {
         let tiles = (0..n)
             .map(|c| {
                 let tile = Tile::from_fn([c, 0], 256, 32, |_, _| 0).unwrap();
@@ -5236,7 +5269,17 @@ mod tests {
             gl.matches("textureLoad(kinds").count(),
             4 + other.matches("textureLoad(kinds").count()
         );
-        assert_eq!(other, include_str!("land.wgsl"));
+        assert_eq!(other, include_str!(concat!(env!("OUT_DIR"), "/land.wgsl")));
+        // What build.rs gives is the source without its comments: the same code.
+        let code = |s: &str| -> String {
+            s.lines()
+                .map(|l| l.split("//").next().unwrap_or("").trim())
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(code(&other), code(include_str!("land.wgsl")));
+        assert!(other.len() * 3 < include_str!("land.wgsl").len() * 2);
     }
 
     /// Review RV6, finding 3 (the reviewer's test, kept as the cure's): one tile that cannot

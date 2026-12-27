@@ -1,0 +1,8 @@
+who,play_sh,at,x_m,y_m,x_u,y_u,z_u,angle,note
+"Fine Goods Lucija (outfitter, the Fine Goods seller)",outfitter,"stall tile 15,15",-475.0,-350.0,-15200,-11200,648,0,"the Great Market's grid, its east column (the way in from the Great Square by lane.04); the keepers face east, the grid's angle"
+Weapon Seller Mara (keeper),keeper,"stall tile 15,14",-475.0,-360.0,-15200,-11520,648,0,"the Great Market's grid, its east column (the way in from the Great Square by lane.04); the keepers face east, the grid's angle"
+Supplier Jure (quartermaster),quartermaster,"stall tile 15,13",-475.0,-370.0,-15200,-11840,648,0,"the Great Market's grid, its east column (the way in from the Great Square by lane.04); the keepers face east, the grid's angle"
+Armour Seller Marta (armourer),armourer,"stall tile 15,12",-475.0,-380.0,-15200,-12160,648,0,"the Great Market's grid, its east column (the way in from the Great Square by lane.04); the keepers face east, the grid's angle"
+Weapon Seller Stipe (weaponsmith),weaponsmith,"stall tile 15,11",-475.0,-390.0,-15200,-12480,648,0,"the Great Market's grid, its east column (the way in from the Great Square by lane.04); the keepers face east, the grid's angle"
+the tavern's keeper,(none in play.sh today),the tavern's door,-197.0,-75.0,-6304,-2400,807,0,"2 m before the front, 3 m north of the door's middle, facing the Great Square"
+"the smith (creature smith, a post in entities.map.txt)",(the land),the forge,-416.9,169.4,-13340,5419,854,278.0,"4 m out from the forge's south wall, facing out; the gm_forge 1.5 m off the wall behind him"

@@ -425,7 +425,7 @@
 {
 "classname" "gm_goal"
 "key" "arrival"
-"origin" "77024 69345 6472"
+"origin" "77024 69409 6472"
 }
 {
 "classname" "gm_goal"
@@ -435,7 +435,7 @@
 {
 "classname" "gm_goal"
 "key" "rack"
-"origin" "78881 69216 6472"
+"origin" "78881 69008 6472"
 }
 {
 "classname" "gm_goal"
@@ -450,17 +450,17 @@
 {
 "classname" "gm_goal"
 "key" "smith"
-"origin" "76303 74944 6517"
+"origin" "76100 74944 6504"
 }
 {
 "classname" "gm_goal"
 "key" "market"
-"origin" "79425 73603 6504"
+"origin" "79489 73443 6504"
 }
 {
 "classname" "gm_goal"
 "key" "to:dungeon"
-"origin" "72240 110176 8089"
+"origin" "72240 110288 8089"
 }
 {
 "classname" "gm_goal"
@@ -2380,4 +2380,59 @@
 "light" "60"
 "_color" "255 170 90"
 "origin" "69759 67589 6858"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "126558 81022 8299"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "126558 81022 8315"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "126383 80882 8269"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "126383 80882 8285"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "63078 65993 7095"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "63078 65993 7111"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "63020 66210 7105"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "63020 66210 7121"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "62528 66416 7217"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "62528 66416 7233"
 }

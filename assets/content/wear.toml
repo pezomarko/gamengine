@@ -32,11 +32,13 @@ metres = 8.0
 tint = [1.04, 1.02, 0.92]
 macro_m = 42.0
 
+# the valley's camps' clearings and Old Forest's Charcoal Clearing: ground a camp or the
+# burners have trampled, its own worn turf over bare earth (G10, 2026-12-27); the meadow
+# tinted lighter read as a bright glade with flowers in it
 [[ground]]
 kind = "bo_clearing"
-tile = "meadow"
-metres = 8.0
-tint = [1.15, 1.05, 1.2]
+tile = "worn_turf"
+metres = 6.0
 macro_m = 42.0
 
 # drier grass: above the open ground's line (the rule) and the monastery's outer court
@@ -143,13 +145,18 @@ metres = 8.0
 tint = [0.92, 1.0, 0.88]
 
 # the rule's rock (projected along the three axes, with strata); the generator's rock cells
-# are grass (or rough) under it
+# are grass (or rough) under it. Darker and a little cooler than the tile, and its bands at
+# their strongest (G10, 2026-12-27): past the tiles' reach a wall is this flat colour under
+# the valley's fog, which takes half of it at 2 km; at the tile's own grey the walls stood
+# a notch under the horizon in one pale grey, their bands invisible.
 [[ground]]
 kind = "bo_rock"
 under = "bo_grass"
 tile = "rock"
 metres = 8.0
+tint = [0.55, 0.57, 0.62]
 macro_m = 61.0
+strata = 2.0
 
 # the rule's snow; the generator's snow cells likewise
 [[ground]]
@@ -209,11 +216,12 @@ metres = 12.0
 macro_m = 61.0
 macro_k = 1.0
 
+# the downs: a turf of their own, drawn pale and short (G10, 2026-12-27); the meadow tinted
+# up to (1.9, 1.5, 1.45) came out yellow, and the pack's rough grass dark and blotched
 [[ground]]
 kind = "bo_downs"
-tile = "meadow"
+tile = "turf"
 metres = 6.0
-tint = [1.9, 1.5, 1.45]
 macro_m = 42.0
 
 # The six outer zones' (G3's table, taken in by G7)
@@ -394,10 +402,12 @@ roof = { tile = "cloth_cream", metres = 2.0, tint = [1.1, 0.78, 0.2] }
 
 # Open ground (the grass, the hills) is its own below 370 to 430 m and rough above, by the
 # height with 30 m of noise; rock and snow are laid over every kind by steepness and
-# height: rock from 34 to 42 degrees (5 degrees of noise), its light banded over 120 m of
-# height (at 20 m the walls read as a contour map); snow from 830 to 890 m (40 m of noise),
-# off the faces steeper than 46 to 56 degrees. The flats are darker and cooler under 0.5 m
-# over the sea, dry from 2 m.
+# height: rock from 34 to 42 degrees (5 degrees of noise), its light banded over 90 m of
+# height (at 20 m the walls read as a contour map, at 120 m and the rock's strength of 1
+# the fog hid them); snow from 780 to 860 m (120 m of noise), off the faces steeper than 60
+# to 66 degrees, so that it lies on the walls' upper faces in tongues broken by the slope's
+# noise and not as a rim along the crest (G10). The flats are darker and cooler under
+# 0.5 m over the sea, dry from 2 m.
 [rule]
 open = ["bo_grass", "bo_hills"]
 high = "bo_rough"
@@ -408,13 +418,13 @@ rock = "bo_rock"
 rock_from_deg = 34.0
 rock_over_deg = 8.0
 rock_noise_deg = 5.0
-strata_m = 120.0
+strata_m = 90.0
 snow = "bo_snow"
-snow_from_m = 830.0
-snow_over_m = 60.0
-snow_noise_m = 40.0
-snow_off_from_deg = 46.0
-snow_off_over_deg = 10.0
+snow_from_m = 780.0
+snow_over_m = 80.0
+snow_noise_m = 120.0
+snow_off_from_deg = 60.0
+snow_off_over_deg = 6.0
 wet = ["bo_flats"]
 wet_tint = [0.72, 0.76, 0.82]
 wet_from_m = 0.5

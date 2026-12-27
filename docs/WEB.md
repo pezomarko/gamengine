@@ -216,7 +216,7 @@ and are decoded on the CPU elsewhere, as on native.
 | `pollster::block_on` for the GPU device | the device is requested in a task; the frame that finds it builds the renderer |
 | the hub login blocks before the window opens | the login is awaited before the event loop starts |
 | `std::fs` for maps and the palette | `fetch` from the page's origin; a map is checked against `Welcome.map_hash` as on native |
-| a land's directory read by two threads (WORLD.md 8) | its files fetched one by one under their hashes (`assets/lands/NAME/`), the threads' jobs done on the frame within 2 ms (2026-12-26, WORLD.md 8, "The land in a browser") |
+| a land's directory read by two threads (WORLD.md 8) | its files fetched one by one under their hashes (`assets/lands/NAME/`: `country`, or what `LANDS` names to `build-web.sh`), the threads' jobs done on the frame within 2 ms (2026-12-26, WORLD.md 8, "The land in a browser") |
 | a zone's map is loaded between two frames | the fetch takes many frames: what the zone sent after `Welcome` waits in a backlog (snapshots are dropped, they would be stale) until the map is in |
 | four loader threads, a directory with a disk cap | async fetches (at most four in flight), the Cache API with a byte cap (4) |
 | closing the connection waits up to a second for the zone's answer | `Bye` is written and the session closed behind it; nothing in a page may block |
@@ -805,6 +805,13 @@ scene changes with the art, and a `.lit` of another build stopped the page).
    SwiftShader only when asked: `--enable-unsafe-swiftshader`, passed by `web-run.mjs` since
    2026-12-23. A player's Chrome 159 without a usable GPU has no WebGL2, and the page tells
    them so.)
+4d. `--browser` also opens the country's Gateway offline on each build (WORLD.md 8, "The
+   land in a browser"; review RV7, finding 8: nothing held that path) and runs the body 100 m
+   north: it passes when the build drew through its API, the first frame with the land under
+   the body came within `max_first_frame_ms` (measured 703 and 806 ms on the integrated GPU,
+   758 and 806 on SwiftShader, 2026-12-27), no tile was left out of the world, no land's file
+   failed to come and the run ended where it was sent. About 35 s for both builds;
+   `LAND_ONLY=1` runs these pages alone. The site must carry `country` (`build-web.sh` does).
 5. `--browser --hub` (needs `GM_TEST_DATABASE_URL`): a hub with a web listener, a town of 48
    bots wearing uploaded avatars and an arena, the browser logging in through the page's
    `config.json` with a 16 MiB cache against 20.0 MB of models (18.3 before the ceiling of

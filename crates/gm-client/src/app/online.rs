@@ -85,6 +85,7 @@ pub(crate) struct Online {
     pub(super) bar: Vec<Option<String>>,
     pub(super) bar_wanted: bool,
     pub(super) bar_ask: Option<crate::hub::Pending<crate::hub::Answer>>,
+    spent: crate::bag::Spent,
     /// A travel ticket to act on: reconnect to another zone, reloading its map.
     pub(super) pending_travel: Option<(String, ZoneAddr, Vec<u8>)>,
     /// What this zone was last told of the homing upgrade's switch (MODES.md 17); a zone
@@ -1079,6 +1080,7 @@ pub(super) fn online(
         bar: vec![None; gm_core::sim::BAR_CELLS],
         bar_wanted: false,
         bar_ask: None,
+        spent: Default::default(),
         pending_travel: None,
         homing_said: false,
         spare_said: false,
@@ -2811,8 +2813,9 @@ impl App {
             _ => Vec::new(),
         };
         self.rpg.keep_on(self.settings.keep_striking);
-        if rpg && self.rpg.keeps_on {
-            self.rpg.sides = rpg_sides_of(o);
+        if rpg {
+            let squad = o.squad.iter().map(|m| m.id).collect();
+            self.rpg.know_sides(squad, || rpg_others_of(o));
         }
         let alone = rpg && self.settings.keyboard_only && !self.pointer.fingers.seen;
         self.rpg.only_keys(alone);
@@ -4591,6 +4594,11 @@ impl App {
                 )) => o.bar = cells,
                 other => log::warn!("the item bar was not read: {other:?}"),
             }
+        }
+        let counts = o.client.as_ref().map(|c| c.mover.bar);
+        let spent = counts.and_then(|counts| o.spent.saw(counts, Instant::now()));
+        if let (Some(bag), Some(at)) = (&mut self.screens.bag, spent) {
+            bag.spent(at);
         }
         if let Some(cells) = self.screens.bag.as_ref().and_then(|b| b.bar())
             && cells != o.bar.as_slice()
