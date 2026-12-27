@@ -338,22 +338,22 @@ pub(super) fn rpg_bodies_of(c: &ClientState) -> Vec<crate::rpg::Body> {
         .collect()
 }
 
-/// Whose side the bodies are on: what the fight that goes on by itself must know of them
+/// Who is nobody to fight: what the fight that goes on by itself must know of the bodies
 /// (MODES.md 5.7).
-pub(super) fn rpg_sides_of(o: &Online) -> crate::rpg::Sides {
-    let mut sides = crate::rpg::Sides::default();
+pub(super) fn rpg_others_of(o: &Online) -> Vec<u32> {
+    let mut others = Vec::new();
     let Some(c) = &o.client else {
-        return sides;
+        return others;
     };
     for e in c.others_at(c.render_tick(0.0)) {
         let SpawnInfo::Player { team, .. } = e.spawn else {
             continue;
         };
         if side_of(o, e.id, team) != BodySide::Foe {
-            sides.others.push(e.id);
+            others.push(e.id);
         }
     }
-    sides
+    others
 }
 
 pub(super) fn own_side_of(o: &mut Online) -> Vec<(u32, f32)> {
