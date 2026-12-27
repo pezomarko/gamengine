@@ -344,7 +344,9 @@ impl Bag {
             change |= item.cap == 0 && !worn && acts[WEAR].off.is_none();
         }
         if used && let Some(cell) = picked.as_ref().and_then(|i| self.bar_cell(i)) {
-            self.look_again = Some(self.now + USED_LOOK);
+            let look = self.now + USED_LOOK;
+            self.look_again.get_or_insert(look);
+            self.last_look = Some(look);
             self.notice.clear();
             return BagAction::Use { cell };
         }

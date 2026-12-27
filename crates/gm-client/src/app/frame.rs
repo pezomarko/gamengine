@@ -927,7 +927,7 @@ impl App {
             // (By its reason: a press refused for another one is not the same said again.)
             let id = format!("item.{}", note.word());
             match &mut self.screens.bag {
-                Some(bag) => bag.say(note.said(), true),
+                Some(bag) => bag.say_for_now(note.said()),
                 None => self
                     .screens
                     .notices
