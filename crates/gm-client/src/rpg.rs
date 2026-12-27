@@ -14,6 +14,7 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::ArchetypeFrame;
 use gm_nav::{NavGrid, Navigator};
 
+mod alone;
 mod fight;
 use fight::Field;
 pub use fight::{Sides, Word};
@@ -116,6 +117,7 @@ pub const FEET: f32 = 0.40;
 const TOLD_AFTER: f32 = 0.6;
 /// How far a click reaches into the world.
 const PICK_REACH: f32 = 4096.0;
+const DOWN_REACH: f32 = 1024.0;
 /// Within this of the goal a walk is over.
 const ARRIVE: f32 = 24.0;
 /// A walker slower than this has something before it.
@@ -164,6 +166,10 @@ pub struct Rpg {
     /// The point a placed cast was pressed at: the aim is held toward it while the
     /// cast's script runs, so an aimed area lands there and a bolt flies at it.
     aim: Option<Vec3>,
+    keys_alone: bool,
+    pressed: Option<Act>,
+    when_free: Option<Act>,
+    pub own_side: Vec<(u32, f32)>,
     /// The bodies Tab has been through since it last came round.
     cycled: Vec<u32>,
     nav: Option<NavGrid>,
@@ -192,6 +198,7 @@ pub struct RpgFrame {
     /// What the player is told of an order (MODES.md 5.3).
     pub word: Option<Word>,
     pub visits: Option<u32>,
+    pub look: Option<(f32, f32)>,
 }
 
 /// What the hands hold beside the orders.
@@ -201,6 +208,8 @@ pub struct Hands {
     pub axes: (f32, f32),
     /// The guard's key.
     pub guard: bool,
+    pub camera: f32,
+    pub faces: f32,
 }
 
 impl Rpg {
@@ -438,7 +447,7 @@ impl Rpg {
             return None;
         }
         let at = from + dir * (PICK_REACH * wall.fraction - 4.0).max(0.0);
-        let down = world.trace(Hull::Point, at, at - Vec3::Z * 1024.0);
+        let down = world.trace(Hull::Point, at, at - Vec3::Z * DOWN_REACH);
         let goal = if down.start_solid { at } else { down.end };
         Some(goal + Vec3::Z * (-Hull::Player.mins().z))
     }
@@ -471,6 +480,7 @@ impl Rpg {
     /// (`keeps_on`): then the primary is the order to fight.
     pub fn ask(&mut self, act: Act) {
         let Some(t) = self.target else { return };
+        self.cast = None;
         self.was_asked = true;
         self.visit = None;
         if act == Act::Primary && self.keeps_on {
@@ -539,16 +549,20 @@ impl Rpg {
             tick,
             hz,
         };
+        self.hear(&f, hands);
         let mut out = RpgFrame {
             target: self.target.unwrap_or(0),
             ..RpgFrame::default()
         };
+        if self.at_once(&f, hands, &mut out) {
+            return out;
+        }
         if hands.walks() {
             self.moved_by_hand();
             if mover.script.is_none() {
                 self.aim = None;
             }
-            (out.forward, out.side) = hands.axes;
+            (out.forward, out.side) = self.walk_axes(hands, yaw);
             return out;
         }
         let free = self.hands_free(&f, hands.guard, &mut out);
@@ -703,6 +717,8 @@ impl Rpg {
     }
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod alone_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod fight_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
