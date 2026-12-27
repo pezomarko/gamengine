@@ -1495,6 +1495,22 @@ below).
   fourth to 1,408 m. Round every step hangs a skirt as deep as the tile's edges ever stand
   off the straight lines a coarser step draws there, so two tiles at different steps show
   no sky between them.
+- **The relief** (2026-12-27, G20; LOOK.md 15.5, "The far faces"). The coarsest step draws
+  a node every 32 m and its normals are smoothed over 64 m, so a buttress or a gully finer
+  than that did not light from afar. Each tile, when it is meshed, also gives a block of
+  its full heights' relief: a texel every second node (8 m) and a ring of them round it
+  (34 a side for 64 cells), RGBA bytes, the normal's x and y across four nodes and how far
+  the node lies under the mean of a ring of eight nodes four off (`land.rs`
+  `relief_block`). The blocks share one texture, a block a tile's slot, as many as the land
+  has tiles (the country's 1,482 in 1,326 by 1,292 texels, 6.85 MB; none where they do not
+  fit the adapter's largest texture, and the vertices' normals light the ground as before).
+  The ground past 256 m is lit at the pixel by it (blended in from 64 m), its rock and snow
+  laid by its slope, and its hollows darken the rock from 256 to 768 m on. The land's files
+  carry nothing more: the heights are read already. Measured on the country from the Green
+  (600 turning frames): the iGPU at 1080p 8.93 to 9.35 ms at p50, llvmpipe at 720p 19.81 to
+  19.74; the offline client's peak 249 to 262 MB on the iGPU. Rejected: the coarse step's
+  vertex normals from the mean of the fine ones (still one light every 32 m); the relief in
+  the land's files (bytes for what the client can make from the heights).
 - **The solids** are one mesh a tile from `gm_land::shape::faces` (walls, roof, underside:
   the collider's own planes, tested), walls and roof in the paints of the solid's look; a
   solid painted `unseen` is not drawn; one in several tiles' files is drawn by the first

@@ -179,18 +179,21 @@ metres = 8.0
 tint = [0.92, 1.0, 0.88]
 
 # the rule's rock (projected along the three axes, with strata); the generator's rock cells
-# are grass (or rough) under it. Darker and a little cooler than the tile, and its bands at
-# their strongest (G10, 2026-12-27): past the tiles' reach a wall is this flat colour under
-# the valley's fog, which takes half of it at 2 km; at the tile's own grey the walls stood
-# a notch under the horizon in one pale grey, their bands invisible.
+# are grass (or rough) under it. Darker than the tile (G10, 2026-12-27): past the tiles'
+# reach a wall is this flat colour under the valley's fog, which takes half of it at 2 km;
+# at the tile's own grey the walls stood a notch under the horizon in one pale grey. Warm
+# at G10's lightness and its macro broader (G20, the same day): under the warm sun a lit
+# face reads as stone, and the dome's blue cools the shade. Its beds at 1.6: the client
+# folds them, breaks them along the face and fades them with distance (at 2.0 over 90 m,
+# level, they were stripes across every wall; at 1.0, folded, they did not show).
 [[ground]]
 kind = "bo_rock"
 under = "bo_grass"
 tile = "rock"
 metres = 8.0
-tint = [0.55, 0.57, 0.62]
-macro_m = 61.0
-strata = 2.0
+tint = [0.60, 0.565, 0.51]
+macro_m = 96.0
+strata = 1.6
 
 # the rule's snow; the generator's snow cells likewise
 [[ground]]
@@ -436,12 +439,12 @@ roof = { tile = "cloth_cream", metres = 2.0, tint = [1.1, 0.78, 0.2] }
 
 # Open ground (the grass, the hills) is its own below 370 to 430 m and rough above, by the
 # height with 30 m of noise; rock and snow are laid over every kind by steepness and
-# height: rock from 34 to 42 degrees (5 degrees of noise), its light banded over 90 m of
-# height (at 20 m the walls read as a contour map, at 120 m and the rock's strength of 1
-# the fog hid them); snow from 780 to 860 m (120 m of noise), off the faces steeper than 60
-# to 66 degrees, so that it lies on the walls' upper faces in tongues broken by the slope's
-# noise and not as a rim along the crest (G10). The flats are darker and cooler under
-# 0.5 m over the sea, dry from 2 m.
+# height: rock from 34 to 42 degrees (5 degrees of noise), its light banded over 110 m of
+# height (at 20 m the walls read as a contour map; G10's 90 m at strength 2 read as level
+# stripes, G20); snow from 780 to 920 m (200 m of noise; G10's 80 m over 120 m of noise left
+# a ruled edge, G20), off the faces steeper than 60 to 66 degrees, so that it lies on the
+# walls' upper faces in tongues broken by the slope's noise and not as a rim along the crest
+# (G10). The flats are darker and cooler under 0.5 m over the sea, dry from 2 m.
 [rule]
 open = ["bo_grass", "bo_hills", "bo_lakegrass", "bo_saltgrass"]
 high = "bo_rough"
@@ -452,11 +455,11 @@ rock = "bo_rock"
 rock_from_deg = 34.0
 rock_over_deg = 8.0
 rock_noise_deg = 5.0
-strata_m = 90.0
+strata_m = 110.0
 snow = "bo_snow"
 snow_from_m = 780.0
-snow_over_m = 80.0
-snow_noise_m = 120.0
+snow_over_m = 140.0
+snow_noise_m = 200.0
 snow_off_from_deg = 60.0
 snow_off_over_deg = 6.0
 wet = ["bo_flats"]
