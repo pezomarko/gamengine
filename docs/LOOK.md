@@ -2157,6 +2157,12 @@ draws the same fires):
   wide and half as thick; and every puff thins out as the eye comes within 10 m of it and is
   gone at 2 m, so that smoke never covers what stands behind it. By day it is what the eye finds first: from the quarry road
   at 150 m the campfire's flame is a few pixels and its smoke a white thread over the grass.
+  *Amended 2026-12-27 (G23):* a beacon smoked as a brazier, for nothing told them apart; the
+  land's dressing table does (a beacon's `gm_flame` is 2, the six zones' 4; a brazier's 1 to
+  1.4, a torch's 1), so a flame of 2 or more smokes in full as a campfire of its size, the
+  watch posts' signal seen from far. And the app gathers the beds by the same `fire::beds`
+  as a frame drawn without it. Rejected: a key of its own on the flame (new map data for
+  what its size already says).
 - **How far:** a candle's fire is drawn to 44 m, a torch's to 125 m, a campfire's to 250 m, a
   beacon's to 350 m (4000 s^1.5 units), fading out over the last quarter; the coals' glints and
   the embers stay within 50 m.
