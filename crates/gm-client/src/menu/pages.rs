@@ -576,14 +576,18 @@ fn settings_body<C: Canvas>(
     // The window's box and the homing upgrade's switch (MODES.md 17) share the last row: the
     // page has none to spare. A finger has no lock and no sight to let a bolt go by: no
     // switch there.
+    // So does "no friendly fire" (MATRIX.md 26): three in the row where a window has its
+    // box, two in a browser.
     let homing = !ui.touch;
     if offers.fullscreen || homing {
         rule(ui, col.take(5.0 * s));
         let row = col.take(h);
-        let halves = ui::Row::new(row, 8.0 * s).split(2);
-        let (window, switch) = match (offers.fullscreen, homing) {
-            (true, true) => (halves[0], halves[1]),
-            _ => (row, row),
+        let parts = if offers.fullscreen && homing { 3 } else { 2 };
+        let cells = ui::Row::new(row, 8.0 * s).split(parts);
+        let (window, switch, spare) = match (offers.fullscreen, homing) {
+            (true, true) => (cells[0], cells[1], cells[2]),
+            (false, true) => (row, cells[0], cells[1]),
+            _ => (row, row, row),
         };
         if offers.fullscreen {
             changed |= ui.checkbox(
@@ -599,6 +603,12 @@ fn settings_body<C: Canvas>(
                 switch,
                 w(W::UiSettingsHoming),
                 &mut settings.homing,
+            );
+            changed |= ui.checkbox(
+                id!("settings.spare"),
+                spare,
+                w(W::UiSettingsSpare),
+                &mut settings.spare,
             );
         }
     }

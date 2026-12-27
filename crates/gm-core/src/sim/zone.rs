@@ -77,6 +77,10 @@ pub struct Player {
     /// a blow or a status's pulse between two bodies that clients drive. `None`: never.
     /// For `PVP_REST_MS` after it no rest of this body deepens.
     pub pvp_at: Option<Tick>,
+    /// The body spares its own side (MATRIX.md 26): its blows, bolts, areas and harmful
+    /// statuses do nothing to who is no enemy of its. The zone's keeper says it
+    /// ([`Zone::set_spares`]); unsaid, a blow hurts whom it meets, as it always did.
+    pub spares: bool,
     /// The weapon's homing upgrade (MODES.md 17): the bolts of the body's first move follow
     /// whom they were let go at. The zone's keeper says it ([`Zone::set_homing`]).
     pub homing: bool,
@@ -759,6 +763,7 @@ impl Zone {
             rest_shared: 0.0,
             friendly: false,
             pvp_at: None,
+            spares: false,
             homing: false,
             executed_frames: 0,
             dropped_frames: 0,
@@ -875,6 +880,22 @@ impl Zone {
         if let Some(p) = self.players.get_mut(&id) {
             p.commander = commander;
         }
+    }
+
+    /// `id` spares its own side from now on, or no longer does ([`Player::spares`]).
+    pub fn set_spares(&mut self, id: EntityId, spares: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.spares = spares;
+        }
+    }
+
+    /// Whether `attacker` spares `target`: it spares its own side, and `target` is another
+    /// body that is no enemy of its.
+    fn spared(&self, attacker: EntityId, target: EntityId) -> bool {
+        let (Some(a), Some(t)) = (self.players.get(&attacker), self.players.get(&target)) else {
+            return false;
+        };
+        attacker != target && a.spares && !Self::foes(a, t)
     }
 
     /// `id`'s weapon has the homing upgrade, or no longer has ([`Player::homing`]).
@@ -2484,6 +2505,10 @@ impl Zone {
 
     /// Put a status on `target` (MATRIX.md 8), scaling the duration by the target's factor.
     pub fn apply_status(&mut self, target: EntityId, source: EntityId, s: &ApplyStatus) {
+        // Who spares its own side (MATRIX.md 26) puts nothing harmful on it.
+        if !s.status.is_boon() && self.spared(source, target) {
+            return;
+        }
         // A taunt is for enemies (MATRIX.md 8): an ally in the roar is not turned by it. A
         // status for `Allies` (VOCABULARY.md 5.4) is for the source's own side, the source
         // among them.
@@ -2664,6 +2689,11 @@ impl Zone {
             if packet.amount != 0 {
                 self.events.push(ZoneEvent::Refused { attacker, target });
             }
+            return false;
+        }
+        // Who spares its own side (MATRIX.md 26) hurts nobody of it: nothing is told, the
+        // blow met nobody.
+        if self.spared(attacker, target) {
             return false;
         }
         // The least health the blow leaves, where a sparring partner is in it.

@@ -5557,6 +5557,60 @@ fn standing_brings_back_stamina_alone() {
     assert!((p.mover.stamina - 4.0 * p.sheet.derived.stamina_regen).abs() < 0.2);
 }
 
+/// MATRIX.md 26: who spares its own side hurts nobody of it, by a blow or by a harmful
+/// status, and still hurts an enemy; who does not, hurts whom the blow meets, as always.
+#[test]
+fn who_spares_its_own_side_hurts_nobody_of_it() {
+    use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
+    let strike = |spares: bool, foe: bool| {
+        let world = BoxWorld::floor();
+        let (here, there) = (Vec3::new(0.0, 0.0, REST_Z), Vec3::new(56.0, 0.0, REST_Z));
+        let mut zone = zone_with(vec![(here, 0.0), (there, 180.0)]);
+        let build = phase2_build(&zone.content);
+        let a = zone.add_player_at(build.clone(), 1, here, 0.0);
+        let b = zone.add_player_at(build, if foe { 2 } else { 1 }, there, 180.0);
+        zone.set_spares(a, spares);
+        let (idle, turned) = (input(0.0, 0.0, 0), input(180.0, 0.0, 0));
+        let press = input(0.0, 0.0, buttons::PRIMARY);
+        tick(&mut zone, &world, &[(a, press), (b, turned)], 0);
+        run(&mut zone, &world, &[(a, idle), (b, turned)], 64);
+        let struck = zone.player(b).unwrap().health < zone.player(b).unwrap().max_health();
+        let slow = ApplyStatus {
+            status: Status::Slow,
+            duration: RATE.ms_to_ticks(2000),
+            magnitude: 0.5,
+            max_stacks: 1,
+            stacking: StackRule::Refresh,
+            target: StatusTarget::Hit,
+            dispellable: true,
+        };
+        zone.apply_status(b, a, &slow);
+        let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
+        let haste = ApplyStatus {
+            status: Status::Haste,
+            ..slow
+        };
+        zone.apply_status(b, a, &haste);
+        let hasted = zone.player(b).unwrap().mover.statuses.has(Status::Haste);
+        (struck, slowed, hasted)
+    };
+    assert_eq!(
+        strike(false, false),
+        (true, true, true),
+        "a friend, as always"
+    );
+    assert_eq!(
+        strike(true, false),
+        (false, false, true),
+        "a friend spared; a boon is one"
+    );
+    assert_eq!(
+        strike(true, true),
+        (true, true, true),
+        "an enemy is not spared"
+    );
+}
+
 /// SKILLS.md 2.3: a blow between two bodies that clients drive is a fight between people:
 /// for five minutes after it neither's rest deepens, however long they sit, and it is the
 /// rest's own all that time; then it deepens as any rest. A mind's blow is no such fight.

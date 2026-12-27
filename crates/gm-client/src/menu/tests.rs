@@ -522,6 +522,7 @@ fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
                 assert_eq!(b.has(ID), !touch, "{style:?} at {size:?}, touch {touch}");
                 assert_eq!(b.has("settings.meter"), !touch, "{style:?} at {size:?}");
                 assert_eq!(b.has("settings.homing"), !touch, "{style:?} at {size:?}");
+                assert_eq!(b.has("settings.spare"), !touch, "{style:?} at {size:?}");
                 if touch {
                     continue;
                 }
@@ -547,6 +548,14 @@ fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
                 assert!(b.set.homing);
                 assert_eq!(b.click(HOMING, None), MenuAction::Changed);
                 assert!(!b.set.homing);
+                // And "no friendly fire" (MATRIX.md 26) stands in that row too.
+                const SPARE: &str = "settings.spare";
+                let row = b.st.find_id(SPARE).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsSpare)));
+                assert_eq!(b.click(SPARE, None), MenuAction::Changed);
+                assert!(b.set.spare);
+                assert_eq!(b.click(SPARE, None), MenuAction::Changed);
+                assert!(!b.set.spare);
             }
         }
     }
