@@ -3795,6 +3795,16 @@ walkable climbs with the stretches unseen under it (a body would walk into the r
 the wall); a top that follows the slope in one solid (the generator's: a wall stretch with a
 sloped top is the ask to its coder). The counts and the three pins move.
 
+**Five views more** (2026-12-27, package G11; the views taken again on the tree that holds the
+dressing, a table of what each promises and shows kept outside the repository). No view showed a
+camp, Ridge Wood's shelf or the Captain's ground near: `views.csv` adds V38 (Orchard Wood's camp from
+its way in, 20 m), V39 (Ridge Wood's shelf from where the way in arrives, 25 m), V40 (the Captain's
+ground from the hollow's south-west edge, 30 m), V41 and V42 (each camp's standard where its path meets
+the wood, 100 m). Of the 42, 20 show what they promise, 19 partly, 3 not; of those 22, twelve are an
+eye of this table's to re-place, seven the client's drawing (the air over the far valley, the fall,
+the grown cover over a fire, the tower beyond the horizon), one the generator's (the quarry's pit),
+two the first build's by design (the Narrows shut, Lake Country bare).
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
