@@ -2426,6 +2426,40 @@ client, 37 views and a newcomer's walk, moved five values of the table:
 
 Rejected: the strata at 400 m (as flat as none) and at 0 (above).
 
+**The walls round the valley (2026-12-27, G10).** From the Gateway, the Green and the
+stream the walls filled a third of the frame as one pale grey, 8 to 13 levels in 255
+across them, with a white rim on the crest. What makes them so (the page "The valley's
+mountain walls", kept outside the repository):
+- They stand 1.2 to 2.2 km off, past the tiles' reach, so they are the rock's flat colour.
+  The valley's fog takes 37 % of it at 1.2 km and 54 % at 2 km.
+- They are curtains of 60 to 78 degrees, each holding one bearing for a kilometre, which
+  the land's sun lights almost alike.
+- The snow came off faces steeper than 46 to 56 degrees, so it lay only on the crest.
+
+Three values of the table move:
+- **The rock is darker and a little cooler** (tint 0.55, 0.57, 0.62), so a wall stands as
+  a mass under the pale horizon.
+- **Its bands are at their strongest (2) over 90 m of height**, which reads from 500 m to
+  2 km as level cliff bands.
+- **Snow lies from 780 to 860 m with 120 m of noise, off faces steeper than 60 to 66
+  degrees**, so it comes down the walls' upper faces in broken tongues.
+
+The wall's middle went from 161 to 153 from the Gateway and from 155 to 144 from the
+stream, its spread from 9 to 11 and from 13 to 19 levels. The bands and the tongues show
+at 1.3 km. At 2 km the fog leaves no more than about 20 levels between black rock and the
+grey the wall was.
+
+Rejected:
+- a darker rock still (0.45): a smoother wall, its bands weaker, since they scale the rock;
+- bands at 80 m: finer lines, nearer the contour map;
+- the generator's rock cells wearing scree under the rule (a foot to the walls): both
+  walls' feet looked at stand in woods, and nothing showed.
+
+The rest is not the table's, and is asked of the generator and the client:
+- relief on the faces, a foot of talus cones and a skyline of peaks;
+- a thinner fog for the valley: 0.000007 shows the bands and the snow at 2 km in a trial;
+- the far ring's normals from the full heights, and a bearing term for snow.
+
 ### 15.6 What the country wears (2026-12-26, G3)
 
 The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six
