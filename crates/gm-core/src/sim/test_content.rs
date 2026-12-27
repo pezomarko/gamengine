@@ -219,6 +219,7 @@ fn ability(
         chain: None,
         firearm: None,
         range: 0.0,
+        recovery: 0,
         heavy: false,
         ammo: String::new(),
     }
@@ -3842,6 +3843,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
         let i = id(&pack, key) as usize;
         pack.abilities[i].gun_melee = true;
     }
+    // An ability's own recovery (VOCABULARY.md 6), as content names it: the breath is held
+    // half a second after it leaves.
+    let held = id(&pack, "chill_wave") as usize;
+    pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.

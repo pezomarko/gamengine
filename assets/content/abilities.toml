@@ -1399,6 +1399,8 @@ cooldown_ms = 4000
 focus = 2
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while the breath is out: the lead's decision, 2026-12-27.)
+recovery_ms = 500
 [[ability.step]]
 # (The pose is seen before the breath leaves; one shard is 5, and this stands in for a shard
 # every 4 s: the lead's numbers, 2026-12-27. The chill is the shard's: the two stack to a Freeze.)

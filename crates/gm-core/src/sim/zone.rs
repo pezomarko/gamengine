@@ -494,11 +494,7 @@ pub struct Area {
 impl Area {
     /// Largest extent, for the wire and for drawing.
     pub fn radius(&self) -> f32 {
-        match self.def.shape {
-            Shape::Sphere { radius } | Shape::Cylinder { radius, .. } => radius,
-            Shape::Cone { length, .. } => length,
-            Shape::Box { half_extents } => half_extents.iter().cloned().fold(0.0, f32::max),
-        }
+        self.def.shape.extent()
     }
 }
 

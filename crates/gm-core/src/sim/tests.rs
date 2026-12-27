@@ -6304,7 +6304,7 @@ fn a_held_mind_s_clock_runs_and_it_is_not_driven() {
 /// A cone from the body (MODES.md 5.3, 2026-12-27): Frost Breath pressed by a frostweaver
 /// of `mode` who stands at the origin and whose frames look along +x, `pitch` degrees down,
 /// with `bodies` round it, the first of them the target if `named`. Who was hit, in their
-/// order, and the zone a second later.
+/// order, and the zone a second and a quarter later.
 fn breath(
     (mode, driver): (Mode, Driver),
     pitch: f32,
@@ -6329,7 +6329,8 @@ fn breath(
         ..input(0.0, 0.0, buttons)
     };
     let mut struck = vec![false; others.len()];
-    for t in 0..64 {
+    // (The press, 400 ms of winding up, 500 ms held after it, and the turn let go.)
+    for t in 0..80 {
         let now = frame(if t == 4 { buttons::SECONDARY } else { 0 });
         match driver {
             Driver::Client => tick(&mut zone, &world, &[(me, now)], 0),
@@ -6416,6 +6417,142 @@ fn a_cone_s_turn_is_held_from_the_press_to_the_breath() {
     assert_eq!(hits(&zone, HitKind::Area), 1);
     // 400 ms of winding up, and the tick it leaves in.
     assert!((25..=28).contains(&held), "{held} ticks");
+}
+
+/// With a movement key held the body walks through its wind-up (`move_scale`), and the
+/// breath still goes to the one it was pressed at: the turn follows the target until the
+/// cone is let go. Seen on the stage, 2026-12-27: turned once at the press, a body that
+/// walked past its target breathed beside it.
+#[test]
+fn a_cone_follows_its_target_while_the_body_walks() {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let me = zone.add_player_at(pack.build("frostweaver").unwrap().clone(), 1, at, 0.0);
+    let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+    // Ahead and to the left: 45 degrees off at the press, behind the shoulder once the
+    // body has walked on along +x.
+    let foe = zone.add_body(foe, Vec3::new(40.0, 40.0, REST_Z), 0.0, Driver::Mind);
+    let walk = |buttons| Input {
+        target: foe,
+        ..input(0.0, 1.0, buttons)
+    };
+    run(&mut zone, &world, &[(me, walk(0))], 2);
+    tick(&mut zone, &world, &[(me, walk(buttons::SECONDARY))], 0);
+    let pressed = zone.player(me).unwrap().mover.yaw;
+    for _ in 0..40 {
+        tick(&mut zone, &world, &[(me, walk(0))], 0);
+        if hits(&zone, HitKind::Area) > 0 {
+            break;
+        }
+    }
+    let m = &zone.player(me).unwrap().mover;
+    assert!(m.mv.origin.x > 60.0, "it walked on: {}", m.mv.origin.x);
+    let to = zone.player(foe).unwrap().mover.mv.origin - m.mv.origin;
+    let want = to.y.atan2(to.x).to_degrees();
+    // (Turned at the tick's start, before its stride: a few degrees so close.)
+    assert!((m.yaw - want).abs() < 4.0, "turned {} of {want}", m.yaw);
+    assert!(
+        (m.yaw - pressed).abs() > 36.0,
+        "past the cone it was pressed in"
+    );
+    assert_eq!(hits(&zone, HitKind::Area), 1, "and the breath met it");
+}
+
+/// VOCABULARY.md 6, 2026-12-27: an ability's own `recovery_ms`. The breath leaves 400 ms
+/// after the press and the script goes on 500 ms more: the body stays turned to its
+/// target, nothing else begins, a stagger ends it, and a dash that cuts recoveries cuts
+/// it. `stop`: nothing, a stagger, or the dash (put among the build's actives), 10 ticks after
+/// the breath. How many ticks after the breath the script ran, and what ran after it.
+fn held_after_the_breath(stop: u8) -> (u32, Option<u8>, Option<u8>) {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let mut build = pack.build("frostweaver").unwrap().clone();
+    build.actives[0] = pack.find("dash").unwrap();
+    let me = zone.add_player_at(build, 1, at, 0.0);
+    let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+    let foe = zone.add_body(foe, Vec3::new(0.0, 128.0, REST_Z), 0.0, Driver::Mind);
+    let (breath, dash) = (
+        kit_index(&zone, me, "chill_wave"),
+        kit_index(&zone, me, "dash"),
+    );
+    let frame = |buttons| Input {
+        target: foe,
+        ..input(0.0, 0.0, buttons)
+    };
+    let actives = &zone.player(me).unwrap().sheet.kit.actives;
+    let key = actives.iter().position(|a| *a == Some(dash)).unwrap() as u8 + 1;
+    run(&mut zone, &world, &[(me, frame(0))], 2);
+    tick(&mut zone, &world, &[(me, frame(buttons::SECONDARY))], 0);
+    let (mut after, mut then) = (0, None);
+    for _ in 0..90 {
+        let let_go = hits(&zone, HitKind::Area) > 0;
+        let now = match (stop, after) {
+            // (The first move, pressed in the hold: nothing of it begins.)
+            (_, 4) => frame(buttons::PRIMARY),
+            (1, 10) => {
+                let stagger = crate::vocab::ApplyStatus {
+                    status: Status::Stagger,
+                    duration: 6,
+                    magnitude: 1.0,
+                    max_stacks: 1,
+                    stacking: crate::vocab::StackRule::Refresh,
+                    target: crate::vocab::StatusTarget::Hit,
+                    dispellable: true,
+                };
+                // (The zone's own word: a mind at peace staggers nobody.)
+                zone.apply_status(me, 0, &stagger);
+                frame(0)
+            }
+            (2, 10) => Input {
+                target: foe,
+                ..active(0.0, 0.0, key)
+            },
+            _ => frame(0),
+        };
+        tick(&mut zone, &world, &[(me, now)], 0);
+        match running(&zone, me) {
+            Some(s) if s == breath && let_go => {
+                after += 1;
+                let m = &zone.player(me).unwrap().mover;
+                assert_eq!(m.yaw, 90.0, "turned to its target while it is held");
+            }
+            Some(s) if s == breath => {}
+            other => {
+                then = other;
+                break;
+            }
+        }
+    }
+    (after, then, Some(dash))
+}
+
+#[test]
+fn a_breath_is_held_for_its_recovery_and_no_longer() {
+    let pack = test_content::pack(RATE);
+    let ab = &pack.abilities[pack.find("chill_wave").unwrap() as usize].ability;
+    let (wound, held) = (RATE.ms_to_ticks(400), RATE.ms_to_ticks(500));
+    assert_eq!(crate::build::script_release(ab), wound);
+    assert_eq!(crate::build::script_commit(ab), wound);
+    assert_eq!(crate::build::script_duration(ab), wound + held);
+    // Left alone: the whole of it, the first move pressed in it refused.
+    let (after, then, _) = held_after_the_breath(0);
+    assert!(
+        (held - 2..=held).contains(&after),
+        "{after} ticks of {held}"
+    );
+    assert_eq!(then, None);
+    // A stagger ends it where it comes.
+    let (after, then, _) = held_after_the_breath(1);
+    assert!((9..=11).contains(&after), "{after} ticks");
+    assert_eq!(then, None);
+    // And a dash that cuts recoveries begins at once.
+    let (after, then, dash) = held_after_the_breath(2);
+    assert!((9..=11).contains(&after), "{after} ticks");
+    assert_eq!(then, dash);
 }
 
 #[test]

@@ -386,6 +386,18 @@ pub enum Shape {
     Box { half_extents: [f32; 3] },
 }
 
+impl Shape {
+    /// Its largest extent from where it lies: what the wire says of an area (PROTOCOL.md
+    /// 5) and what it is drawn to; a cone's is its length.
+    pub fn extent(&self) -> f32 {
+        match *self {
+            Shape::Sphere { radius } | Shape::Cylinder { radius, .. } => radius,
+            Shape::Cone { length, .. } => length,
+            Shape::Box { half_extents } => half_extents.iter().cloned().fold(0.0, f32::max),
+        }
+    }
+}
+
 /// Where a verb is anchored.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
@@ -517,6 +529,17 @@ impl AreaEffect {
                     && !s.status.is_boon()
                     && s.status != Status::Cleanse
             })
+    }
+
+    /// Whether it goes out from the body that lets it go (its feet, its eyes, its weapon),
+    /// in the tick of its step: a breath, a burst round the feet. The body's own picture
+    /// shows such a one on the tick its prediction lets it go (LOOK.md 13.14), as its own
+    /// bolt; one that is aimed, struck by a bolt, or waits (`delay`) is the zone's to show.
+    pub fn from_the_body(&self) -> bool {
+        matches!(
+            self.origin,
+            Origin::SelfFeet | Origin::SelfEyes | Origin::Weapon { .. }
+        )
     }
 
     /// How far a target-action with it reaches (MODES.md 5.3): where it is aimed, or, of a
@@ -795,6 +818,11 @@ pub struct Ability {
     /// range as content gives it, an area's (`AreaEffect::reach`); 0 when nothing of this
     /// ability aims.
     pub range: f32,
+    /// How long the script goes on after its last step (VOCABULARY.md 6): the body is
+    /// held in what it did, at `move_scale`, turned to its target, and nothing else
+    /// starts. Past the script's commit, so a stagger ends it and a dash that cuts
+    /// recoveries cuts it, as a melee arc's recovery. 0 for most.
+    pub recovery: Tick,
 }
 
 /// Validation limits (VOCABULARY.md section 11). Content outside these ranges fails to load.
@@ -829,6 +857,8 @@ pub mod limits {
     pub const MAX_DASH_SPEED: f32 = 1600.0;
     pub const MAX_BLINK_DISTANCE: f32 = 384.0;
     pub const MAX_SCRIPT_S: f32 = 10.0;
+    /// An ability's own recovery after its last step.
+    pub const MAX_RECOVERY_S: f32 = 2.0;
     pub const MAX_AIM_RANGE: f32 = 1024.0;
     /// A target-action's reach (MODES.md 5.3).
     pub const MAX_RANGE: f32 = 4096.0;
@@ -880,6 +910,9 @@ impl Ability {
             .any(|s| s.at > max_ticks(limits::MAX_SCRIPT_S))
         {
             return Err(err("step scheduled past the script limit"));
+        }
+        if self.recovery > max_ticks(limits::MAX_RECOVERY_S) {
+            return Err(err("recovery past 2 s"));
         }
         if !(0.0..=1.0).contains(&self.move_scale) {
             return Err(err("move_scale outside 0..=1"));
@@ -1126,8 +1159,19 @@ mod tests {
             heavy: false,
             ammo: String::new(),
             range: 0.0,
+            recovery: 0,
         };
         assert_eq!(ability.validate(rate), Ok(()));
+        // Its own recovery (section 6): to 2 s.
+        let held = |ms| Ability {
+            recovery: rate.ms_to_ticks(ms),
+            ..ability.clone()
+        };
+        assert_eq!(held(2000).validate(rate), Ok(()));
+        assert_eq!(
+            held(2100).validate(rate).unwrap_err().reason,
+            "recovery past 2 s"
+        );
     }
 
     #[test]
@@ -1153,6 +1197,7 @@ mod tests {
             heavy: false,
             ammo: String::new(),
             range: 0.0,
+            recovery: 0,
         };
         assert_eq!(
             ability.validate(rate),
@@ -1195,6 +1240,7 @@ mod tests {
             heavy: false,
             ammo: String::new(),
             range: 0.0,
+            recovery: 0,
         };
         assert!(ability.validate(rate).is_err());
     }

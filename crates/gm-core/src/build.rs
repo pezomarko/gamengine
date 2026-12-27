@@ -1565,7 +1565,16 @@ pub fn script_commit(a: &Ability) -> Tick {
         .unwrap_or(0)
 }
 
+/// How long a script runs: to the end of its last verb, and the ability's own recovery
+/// after that (VOCABULARY.md 6).
 pub fn script_duration(a: &Ability) -> Tick {
+    (script_release(a) + a.recovery).max(1)
+}
+
+/// The tick of a script by which everything of it has left the body: the end of its last
+/// verb, without the ability's own recovery. What is shown gathering before a release
+/// (the glow at the hands, the charge's sound) lasts so long, not the script's length.
+pub fn script_release(a: &Ability) -> Tick {
     a.steps
         .iter()
         .map(|s| s.at + verb_duration(&s.verb))

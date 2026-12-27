@@ -338,6 +338,10 @@ pub(crate) struct AbilityToml {
     /// How far a target-action reaches (MODES.md 5.3); without it, a melee arc's reach,
     /// an aimed area's range, the length of a cone from the body, or 600 for a bolt.
     range: Option<f32>,
+    /// How long the script goes on after its last step (VOCABULARY.md 6): the body held
+    /// in the pose while what it let go is in the air. At most 2000.
+    #[serde(default)]
+    recovery_ms: u32,
     #[serde(default)]
     step: Vec<StepToml>,
 }
@@ -1346,6 +1350,7 @@ fn compile_ability(
             chain,
             firearm,
             range,
+            recovery: ctx.ticks(a.recovery_ms),
             heavy: a.heavy,
             ammo: a.ammo.clone(),
         },
