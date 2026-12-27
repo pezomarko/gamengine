@@ -89,6 +89,8 @@ pub(crate) struct Online {
     /// What this zone was last told of the homing upgrade's switch (MODES.md 17); a zone
     /// newly joined has heard nothing, which is off.
     pub(super) homing_said: bool,
+    /// What this zone was last told of "no friendly fire" (MATRIX.md 26), as `homing_said`.
+    pub(super) spare_said: bool,
     pub(super) zone_name: String,
     /// Events taken from the connection and not handled yet: while the zone's map is
     /// still on its way (a browser fetches it), everything after `Welcome` waits here.
@@ -313,6 +315,7 @@ pub(super) fn blow_bodies(
                     frame: crate::rpg::frame_of(frame),
                     crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
                     enemy: true,
+                    unhurt: false,
                 }
                 .capsule()
                 .scaled(size(e.id)),
@@ -672,6 +675,13 @@ pub(super) fn held_by(
 }
 
 impl Online {
+    pub(super) fn known_names(&self) -> Vec<String> {
+        let people = |id: &u32| self.kinds.get(id) == Some(&BodyKind::Human);
+        let here = self.names.iter().filter(|(id, _)| people(id));
+        let here = here.map(|(_, (name, ..))| name.clone());
+        here.chain(self.social.party.iter().cloned()).collect()
+    }
+
     pub(super) fn build_name_of(
         &self,
         pack: &ContentPack,
@@ -681,6 +691,14 @@ impl Online {
             .iter()
             .find(|b| &b.build == build)
             .map_or_else(|| "custom".to_string(), |b| b.name.clone())
+    }
+
+    fn tell_unhurt(&mut self) {
+        let (kinds, pack) = (&self.kinds, self.pack.as_ref());
+        if let Some(c) = &mut self.client {
+            let ids = kinds.keys().copied();
+            c.set_unhurt(ids.filter(|&id| unhurt_of(kinds, pack, id)));
+        }
     }
 }
 
@@ -1061,6 +1079,7 @@ pub(super) fn online(
         bar_ask: None,
         pending_travel: None,
         homing_said: false,
+        spare_said: false,
         zone_name: entry.zone_name,
         backlog: VecDeque::new(),
         awaiting_map: None,
@@ -1076,8 +1095,8 @@ enum Cut {
 }
 
 /// What the prediction of a frame found (`App::predict`): the own body's actions by its
-/// own ticks and the ground it covered (for the sound and the view model), the mode, the
-/// other bodies as the RPG mode reads them, and the tick's length.
+/// own ticks and the ground it covered (for the sound and the view model), the mode, and
+/// the tick's length.
 struct Predicted {
     own_actions: Vec<gm_core::sim::Action>,
     /// The client tick of each.
@@ -1086,7 +1105,6 @@ struct Predicted {
     /// The own scripts begun and stopped by the frame's ticks (`cues::OwnCast`).
     own_casts: Vec<(u32, crate::sound::cues::OwnCast)>,
     rpg: bool,
-    rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
     dt: f32,
     /// The own blow's contact, when this frame's ticks found one (FEEL.md 3.6): the body.
@@ -1635,6 +1653,7 @@ impl App {
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
         o.hud = std::mem::take(&mut o.hud).in_another_zone();
+        self.screens.notices.in_another_zone();
         self.doors.forget();
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already
@@ -1975,6 +1994,12 @@ impl App {
         self.screens.notices.toast(id, tone, text);
     }
 
+    pub(super) fn toast_here(&mut self, id: &str, tone: Tone, text: impl AsRef<str>) {
+        let text = self.keyed(text.as_ref());
+        log::info!("{text}");
+        self.screens.notices.toast_here(id, tone, text);
+    }
+
     /// A sentence with its `{k.action}` key caps filled for the style played, on what
     /// the hands are on.
     fn keyed(&self, text: &str) -> String {
@@ -1989,7 +2014,7 @@ impl App {
     /// A refusal in a sentence, a server's own as it comes, as a toast: the same one again
     /// is counted on its line, another has a line of its own.
     pub(super) fn refused(&mut self, why: &str) {
-        self.toast(why, Tone::Bad, why);
+        self.toast_here(why, Tone::Bad, why);
     }
 
     /// Everyone in the zone, as the zone lists them at the start.
@@ -2009,6 +2034,7 @@ impl App {
             }
             o.looks.insert(p.id, p.look);
         }
+        o.tell_unhurt();
     }
 
     /// Somebody came in, or changed.
@@ -2027,6 +2053,7 @@ impl App {
             return;
         };
         o.kinds.insert(id, kind);
+        o.tell_unhurt();
         o.names.insert(id, (name, team, model));
         match body {
             Some(body) => o.bodies.insert(id, body),
@@ -2179,6 +2206,7 @@ impl App {
             }
         }
         o.pack = Some(pack);
+        o.tell_unhurt();
         o.bar_wanted = true;
         // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
         self.sound
@@ -2473,8 +2501,8 @@ impl App {
             log::info!("{from} invites to a party");
             self.sound.play(crate::sound::synth::Cue::Chime);
             let who = [("who", from.as_str().into())];
-            let id = format!("invited.{from}");
-            self.toast(&id, Tone::Plain, say(W::SaidPartyInvitedText, &who));
+            let id = Social::line_of(&from, false);
+            self.toast_here(&id, Tone::Plain, say(W::SaidPartyInvitedText, &who));
         }
     }
 
@@ -2488,6 +2516,14 @@ impl App {
             .heard_on(channel, from, text, &self.settings.ignored);
         if shown && channel != gm_net::control::CHANNEL_WHISPERED {
             self.sound.play(crate::sound::synth::Cue::Blip);
+        }
+    }
+
+    pub(super) fn requests_over(&mut self) {
+        if let Some(o) = self.online.as_mut() {
+            o.social.forget(Instant::now());
+            let social = &o.social;
+            self.screens.notices.withdraw_all(|id| social.is_over(id));
         }
     }
 
@@ -2507,8 +2543,8 @@ impl App {
             log::info!("{name} asks to trade");
             self.sound.play(crate::sound::synth::Cue::Chime);
             let who = [("who", name.as_str().into())];
-            let id = format!("trade.{name}");
-            self.toast(&id, Tone::Plain, say(W::SaidTradeAsksText, &who));
+            let id = Social::line_of(&name, true);
+            self.toast_here(&id, Tone::Plain, say(W::SaidTradeAsksText, &who));
         }
     }
 
@@ -2661,6 +2697,7 @@ impl App {
         // The blow told just before was the death blow: it sounds as a death.
         o.told.killed(victim);
         let me = o.client.as_ref().map(|c| c.my_id);
+        o.hud.killed(me, victim, killer);
         if Some(killer) == me && victim != killer {
             o.kills += 1;
         }
@@ -2724,6 +2761,7 @@ impl App {
             Ok(net) => {
                 let old = std::mem::replace(&mut o.net, net);
                 o.homing_said = false;
+                o.spare_said = false;
                 self.session.leaving.push((old, Instant::now()));
                 o.welcome = None;
                 o.client = None;
@@ -2767,14 +2805,14 @@ impl App {
         let o = self.online.as_ref()?;
         let rpg = o.client.as_ref()?.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
         let rpg_bodies = match &o.client {
-            Some(c) if rpg => rpg_bodies_of(c, o.team),
+            Some(c) if rpg => rpg_bodies_of(c),
             _ => Vec::new(),
         };
         self.rpg.keep_on(self.settings.keep_striking);
         if rpg && self.rpg.keeps_on {
             self.rpg.sides = rpg_sides_of(o);
         }
-        let homing = self.settings.homing;
+        let (homing, spare) = (self.settings.homing, self.settings.spare);
         // The action style's lock (MODES.md 16) names the bolt's target while the upgrade is
         // on: the zone leads the bolt at it, and it follows.
         let locked = self.view.lock.on.filter(|_| homing).unwrap_or(0);
@@ -2783,6 +2821,11 @@ impl App {
         if o.homing_said != homing {
             o.homing_said = homing;
             o.net.send_control(FromClient::Homing(homing));
+        }
+        // And "no friendly fire" (MATRIX.md 26), the same way.
+        if o.spare_said != spare {
+            o.spare_said = spare;
+            o.net.send_control(FromClient::Spare(spare));
         }
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();
@@ -2812,7 +2855,7 @@ impl App {
                 self.rpg.halt();
             }
         }
-        let mut word = None;
+        let (mut word, mut visits) = (None, None);
         let mut own_contact = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
@@ -2858,6 +2901,7 @@ impl App {
                 )
             });
             word = word.or(rpg_frame.and_then(|f| f.word));
+            visits = visits.or(rpg_frame.and_then(|f| f.visits));
             let input = if scripted {
                 let target = self
                     .scene
@@ -2971,13 +3015,15 @@ impl App {
         if let Some(word) = word {
             self.say_of_order(word);
         }
+        if let Some(who) = visits {
+            self.speak_to(who);
+        }
         Some(Predicted {
             own_actions,
             own_ticks,
             own_travel,
             own_casts,
             rpg,
-            rpg_bodies,
             scripted,
             dt,
             own_contact,
@@ -3039,7 +3085,7 @@ impl App {
             Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
         };
         log::info!("order: {word:?}");
-        self.toast("order", Tone::Bad, said);
+        self.toast_here("order", Tone::Bad, said);
     }
 
     /// The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;
@@ -3195,7 +3241,7 @@ impl App {
             return false;
         };
         let look = gm_core::sim::view_dir(self.sim.yaw, self.sim.pitch);
-        let bodies = rpg_bodies_of(c, o.team);
+        let bodies = rpg_bodies_of(c);
         let capsules = bodies.iter().map(crate::rpg::Body::capsule);
         let secs = bolt.lifetime as f32 * c.rate.dt();
         let sight = (seen.camera, look);
@@ -3309,6 +3355,7 @@ impl App {
                 side,
                 health: e.health,
                 aspects,
+                status: e.status,
             })
         });
     }
@@ -3673,6 +3720,7 @@ impl App {
             && owner == c.my_id
             && self.scene.effects.flies(input_tick)
         {
+            self.scene.effects.ride(input_tick, e.id, e.pos, e.vel);
             return;
         }
         self.scene.entities.push(EntityDraw {
@@ -3929,7 +3977,7 @@ impl App {
             gm_bsp::Bsp::leaf_in_pvs(row, bsp.leaf_for_point(p))
         };
         heard_own_bolts(c, &mut self.scene.effects, dt, &in_sight);
-        let bodies: Vec<_> = rpg_bodies_of(c, o.team)
+        let bodies: Vec<_> = rpg_bodies_of(c)
             .iter()
             .map(|b| (b.id, b.capsule()))
             .collect();
@@ -3959,12 +4007,12 @@ impl App {
                 && let Some(gm_core::vocab::Verb::Projectile(p)) =
                     ab.steps.get(*step as usize).map(|s| &s.verb)
             {
-                // A homing bolt (MODES.md 17) is the zone's to fly: it turns after whom it
-                // follows, which a line drawn from the hand cannot. It is drawn as the zone
-                // sends it, a round trip later.
-                if self.settings.homing && c.sheet.kit.primary == Some(*ability) {
-                    continue;
-                }
+                let homes = self.settings.homing && c.sheet.kit.primary == Some(*ability);
+                let bodies = rpg_bodies_of(c);
+                let named = bodies
+                    .iter()
+                    .find(|b| *target != 0 && b.id == *target)
+                    .filter(|b| b.seen_from(world, c.mover.eye()));
                 // From where the zone spawns it (`resolve_origin`): the weapon's offset in
                 // the body's frame, else the eyes. Not the camera: in the third person
                 // the eye of the body is well in front of it.
@@ -3981,11 +4029,7 @@ impl App {
                 // look's way, which in the RPG mode is the camera's: the director saw
                 // the shard leave toward the camera's horizon while the zone's bolt
                 // went for the dummy.)
-                let led = predicted
-                    .rpg_bodies
-                    .iter()
-                    .find(|b| *target != 0 && b.id == *target)
-                    .filter(|b| b.seen_from(world, c.mover.eye()))
+                let led = named
                     .map(|b| {
                         let vel = seen
                             .others
@@ -4019,13 +4063,21 @@ impl App {
                 if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
-                    let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir), o.team);
+                    let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir));
                     self.scene.effects.launch_from_hand(shot, hand);
                 } else {
                     self.scene.effects.launch(shot);
                 }
                 if p.damage.dtype == gm_core::vocab::DamageType::Pierce {
                     self.scene.effects.it_sticks();
+                }
+                if homes {
+                    let look = gm_core::sim::view_dir(c.mover.yaw, c.mover.pitch);
+                    let follows = named.copied().filter(|b| b.enemy).or_else(|| {
+                        crate::rpg::Rpg::pick(world, c.mover.eye(), look, &bodies)
+                            .filter(|b| b.enemy)
+                    });
+                    self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
             }
         }
@@ -4500,7 +4552,7 @@ impl App {
         let Some(o) = &self.online else {
             return Vec::new();
         };
-        let bodies = |c| rpg_bodies_of(c, o.team);
+        let bodies = |c| rpg_bodies_of(c);
         o.client.as_ref().map_or_else(Vec::new, bodies)
     }
 

@@ -36,7 +36,14 @@ impl Bag {
 
     pub(crate) fn say(&mut self, text: impl Into<String>, bad: bool) {
         self.notice = text.into();
+        self.notice_ends = None;
         self.bad = bad;
+    }
+
+    pub(crate) fn say_for_now(&mut self, text: impl Into<String>) {
+        self.say(text, true);
+        let secs = Duration::from_secs_f32(crate::notice::TOAST_SECS);
+        self.notice_ends = Some(self.now + secs);
     }
 
     /// The zone answered a buy of `listing`. `Some`: this screen was not waiting for it

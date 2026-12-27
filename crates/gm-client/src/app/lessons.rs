@@ -270,7 +270,7 @@ impl App {
             harm: harm(c, shrine),
             shrine,
             way,
-            goal: goal.and_then(|(_, far)| far),
+            goal: goal.and_then(|(_, goal)| Some(goal?.dist)),
             opened: journey.is_some_and(|j| {
                 let opened = |s: &gm_core::build::StageDef| s.opens != 0 && j.has(&s.trial);
                 pack.stages.iter().any(opened)

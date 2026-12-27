@@ -1674,6 +1674,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         frame: crate::rpg::frame_of(1),
         crouched: false,
         enemy: true,
+        unhurt: false,
     }
     .capsule();
     // Where the zone's bolt stops: what it meets, or its whole way (its time up).
@@ -1792,7 +1793,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
             // bolt left it.)
             let in_sight = |p: Vec3| end != End::LeftSight || p.x < 500.0;
             heard_own_bolts(&c, &mut effects, dt, &in_sight);
-            let bodies: Vec<_> = rpg_bodies_of(&c, 1)
+            let bodies: Vec<_> = rpg_bodies_of(&c)
                 .iter()
                 .map(|b| (b.id, b.capsule()))
                 .collect();
@@ -4342,4 +4343,234 @@ fn anothers_classic_guard_let_go_stands_as_it_was_left_however_late_the_word_is(
             }
         }
     }
+}
+
+#[test]
+fn a_body_that_nothing_hurts_is_known_to_the_classic_style() {
+    let rate = TickRate::TOWN;
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    let other = record(TARGET_ID, 3, 200.0, anim::IDLE, 0);
+    c.on_snapshot(&BoxWorld::floor(), &snapshot(&c, 1, Some(100), &[other]))
+        .expect("a snapshot");
+    let seen = |c: &ClientState| {
+        let bodies = rpg_bodies_of(c);
+        let body = bodies.iter().find(|b| b.id == TARGET_ID).expect("in sight");
+        (body.enemy, body.unhurt)
+    };
+    assert_eq!(seen(&c), (true, false));
+    c.set_unhurt([TARGET_ID]);
+    assert_eq!(seen(&c), (false, true));
+}
+
+struct Homed {
+    ends: Vec<Vec3>,
+    near: f32,
+}
+
+fn homing_case(
+    rate: TickRate,
+    fps: f32,
+    phase: f32,
+    latency: f32,
+    (dist, runs): (f32, f32),
+    known: bool,
+) -> Result<Homed, String> {
+    const SPEED: f32 = 2000.0;
+    const RADIUS: f32 = 3.0;
+    const SHOT: u32 = 700;
+    const BOLT: u32 = 500;
+    let world = BoxWorld::floor();
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    let dt = rate.dt();
+    let from = Vec3::new(0.0, 0.0, 40.0);
+    let feet_at = |tick: f32| Vec3::new(dist, runs * (tick * dt - 0.3), 24.0);
+    let body_at = |tick: f32| {
+        let frame = crate::rpg::frame_of(1);
+        gm_core::sim::capsule_at(feet_at(tick), Hull::Player, frame, false)
+    };
+    let man = |tick: u32| EntityState {
+        pos: quant::quantize_pos3(feet_at(tick as f32).into()),
+        health: Some(100),
+        ..record(TARGET_ID, 3, dist, anim::IDLE, 0)
+    };
+    c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[man(1)]))
+        .expect("a snapshot");
+    let mut effects = Effects::default();
+    let mut mesh = FxMesh::default();
+    let mut shown_tick = gm_net::client::Shown::default();
+    let mut zone: Vec<(u32, Vec3)> = Vec::new();
+    let mut spawned = u32::MAX;
+    let mut hit: Option<(u32, Vec3)> = None;
+    let (mut next, mut arrived, mut fired) = (2, 0.0, false);
+    let mut was: Option<Vec3> = None;
+    let mut found = Homed {
+        ends: Vec::new(),
+        near: f32::INFINITY,
+    };
+    for frame in 0..(3.0 * fps) as usize {
+        let now = phase / fps + frame as f32 / fps;
+        while next as f32 * dt + latency <= now {
+            let at = zone.iter().find(|(tick, _)| *tick == next).map(|z| z.1);
+            let bolt = at.map(|at| EntityState {
+                id: BOLT,
+                spawn: SpawnInfo::Projectile {
+                    owner: OWN_ID,
+                    def: 0,
+                    input_tick: SHOT,
+                },
+                pos: quant::quantize_pos3(at.into()),
+                vel: Some(quant::quantize_vel3([SPEED, 0.0, 0.0])),
+                ..record(BOLT, 1, 0.0, 0, 0)
+            });
+            let mut s = Snapshot::new(next);
+            s.entities = [man(next)].into_iter().chain(bolt).collect();
+            s.normalize(None);
+            if bolt.is_none() && spawned != u32::MAX && next > spawned {
+                let last = zone.last().map_or(spawned, |z| z.0.max(spawned));
+                if next == last + 1 {
+                    s.removed = vec![BOLT];
+                }
+            }
+            c.on_snapshot(&world, &s.encode(None)).expect("a snapshot");
+            arrived = next as f32 * dt + latency;
+            next += 1;
+        }
+        let want = c.wanted_tick((now - arrived) / dt);
+        let at = if next > 2 {
+            shown_tick.after(1.0 / fps, want, c.newest_tick, rate)
+        } else {
+            want
+        };
+        effects.begin(1.0 / fps);
+        let mut ended = false;
+        if effects.flying() {
+            heard_own_bolts(&c, &mut effects, dt, &|_| true);
+            let bodies: Vec<_> = rpg_bodies_of(&c)
+                .iter()
+                .map(|b| (b.id, b.capsule()))
+                .collect();
+            for (end, _) in effects.fly(&world, &bodies) {
+                found.ends.push(end);
+                found.near = found
+                    .near
+                    .min(bodies[0].1.distance_sq(end).sqrt() - bodies[0].1.radius);
+                ended = true;
+            }
+        }
+        let mut of_the_zone = 0;
+        for e in c.others_at(at) {
+            if let SpawnInfo::Projectile { input_tick, .. } = e.spawn {
+                if effects.flies(input_tick) {
+                    effects.ride(input_tick, e.id, e.pos, e.vel);
+                } else {
+                    of_the_zone += 1;
+                }
+            }
+        }
+        let launched = !fired && now >= 0.3;
+        if launched {
+            fired = true;
+            let sight = Vec3::new(dist, runs * (at as f32 * dt - 0.3), 40.0);
+            let vel = (sight - from).normalize() * SPEED;
+            spawned = ((now + latency) / dt).ceil() as u32;
+            let view = at as u32;
+            let cap = (latency / dt).ceil() as u32 + gm_core::sim::REWIND_ALLOWANCE_TICKS;
+            let cap = cap.min(gm_core::sim::MAX_REWIND_TICKS);
+            let lag = spawned.saturating_sub(view).min(cap);
+            let (mut pos, mut way) = (from, vel);
+            for tick in spawned - lag..spawned + (2.0 / dt) as u32 {
+                let there = body_at(tick as f32);
+                way = gm_core::sim::home(way, there.center() - pos, dt);
+                let to = pos + way * dt;
+                if let Some(f) = gm_core::geom::sweep_sphere_capsule(pos, to, RADIUS, &there) {
+                    hit = Some((tick.max(spawned), pos.lerp(to, f)));
+                    break;
+                }
+                pos = to;
+                if tick >= spawned {
+                    zone.push((tick, pos));
+                }
+            }
+            effects.launch(crate::fx::Shot {
+                tick: SHOT,
+                from,
+                vel,
+                fall: 0.0,
+                radius: RADIUS,
+                life: 2.0,
+                pierce: 0,
+                ink: crate::fx::BOLT,
+            });
+            effects.it_homes(known.then_some(TARGET_ID));
+        }
+        mesh.clear();
+        effects.draw(Vec3::new(0.0, -300.0, 60.0), &mut mesh);
+        effects.end();
+        let drawn = effects.bolts_drawn() + of_the_zone;
+        let over = !found.ends.is_empty() && !ended;
+        if fired && drawn != usize::from(!over) {
+            return Err(format!("{drawn} bolts {:.3} s after the hand", now - 0.3));
+        }
+        let head =
+            (effects.bolts_drawn() > 0).then(|| Vec3::from(mesh.verts[mesh.verts.len() - 3].pos));
+        if let (Some(was), Some(is)) = (was, head) {
+            let step = (is - was).length() / (SPEED / fps);
+            if step > 1.6 || (step < 0.4 && !ended) {
+                return Err(format!("a step of {step:.2} {:.3} s on", now - 0.3));
+            }
+        }
+        was = head;
+        if let Some((_, place)) = hit.filter(|(tick, _)| known && *tick < next)
+            && head.is_some_and(|head| (head - place).length() > 48.0)
+            && !ended
+            && !effects.inbound(place)
+        {
+            return Err(format!(
+                "its number is there before it {:.3} s on",
+                now - 0.3
+            ));
+        }
+        c.prune(at);
+    }
+    Ok(found)
+}
+
+#[test]
+fn a_homing_bolt_is_one_bolt_from_the_hand_to_its_end() {
+    let known = [
+        (200.0, 0.0),
+        (440.0, 0.0),
+        (440.0, 300.0),
+        (900.0, 0.0),
+        (900.0, 300.0),
+        (1600.0, 300.0),
+    ];
+    let mut wrong = Vec::new();
+    let mut counted = 0;
+    let ways = known.into_iter().map(|way| (way, true));
+    let ways: Vec<_> = ways.chain([((1600.0, 300.0), false)]).collect();
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        for latency in [0.005, 0.04, 0.1] {
+            for &(way, known) in &ways {
+                for fps in FPS {
+                    for p in 0..PHASES {
+                        counted += 1;
+                        let phase = p as f32 / PHASES as f32;
+                        let which = format!(
+                            "{} Hz, {latency} s, {way:?}, known {known}, {fps} fps, phase {p}",
+                            rate.hz()
+                        );
+                        match homing_case(rate, fps, phase, latency, way, known) {
+                            Err(why) => wrong.push(format!("{which}: {why}")),
+                            Ok(h) if h.ends.len() != 1 || h.near > 24.0 => {
+                                wrong.push(format!("{which}: {:?} {}", h.ends, h.near));
+                            }
+                            Ok(_) => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    verdict("a homing bolt", counted, &wrong, "");
 }

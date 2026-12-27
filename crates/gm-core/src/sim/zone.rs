@@ -17,12 +17,12 @@ use crate::rng::Rng;
 use crate::sim::aim::sight_radius;
 use crate::sim::mover::{
     Action, Company, GuardState, Input, Mover, Nearby, anim, capsule_at, melee_hit_point,
-    step_mover,
+    other_side, step_mover,
 };
 use crate::sim::{
     CONTROL_WINDOW_MS, CREDIT_BURST, DRAIN_DEPTH, HISTORY_TICKS, MAX_FRAMES_PER_TICK,
     MAX_QUEUED_FRAMES, MAX_REWIND_TICKS, PROJECTILE_OWNER_GRACE, RESERVE_FRAMES, RESPAWN_MS,
-    REST_MS, REWIND_ALLOWANCE_TICKS, TEAM_WILD, deep_rest, tick_delta,
+    REST_MS, REWIND_ALLOWANCE_TICKS, deep_rest, tick_delta,
 };
 use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
@@ -73,6 +73,14 @@ pub struct Player {
     /// For how long the body and all the people of its party have rested with no fight,
     /// seconds: what deepens the rest (SKILLS.md 2.1).
     pub rest_shared: f32,
+    /// Server tick at which it last hurt another person or was hurt by one (SKILLS.md 2.3):
+    /// a blow or a status's pulse between two bodies that clients drive. `None`: never.
+    /// For `PVP_REST_MS` after it no rest of this body deepens.
+    pub pvp_at: Option<Tick>,
+    /// The body spares its own side (MATRIX.md 26): its blows, bolts, areas and harmful
+    /// statuses do nothing to who is no enemy of its. The zone's keeper says it
+    /// ([`Zone::set_spares`]); unsaid, a blow hurts whom it meets, as it always did.
+    pub spares: bool,
     /// The weapon's homing upgrade (MODES.md 17): the bolts of the body's first move follow
     /// whom they were let go at. The zone's keeper says it ([`Zone::set_homing`]).
     pub homing: bool,
@@ -298,7 +306,11 @@ impl Player {
             self.mover.focus = (self.mover.focus + d.rest_focus * dt).min(d.focus);
             return;
         }
-        let calm = together && quiet;
+        // (A fight between people keeps the rest at its own rate for five minutes.)
+        let pvp = self.pvp_at.is_some_and(|at| {
+            (tick_delta(now, at).max(0) as u32) < ms_ticks(crate::sim::PVP_REST_MS, dt)
+        });
+        let calm = together && quiet && !pvp;
         self.rest_shared = if calm { self.rest_shared + dt } else { 0.0 };
         let deep = deep_rest(self.rest_shared);
         let d = self.sheet.derived;
@@ -750,6 +762,8 @@ impl Zone {
             rest_hp: 0.0,
             rest_shared: 0.0,
             friendly: false,
+            pvp_at: None,
+            spares: false,
             homing: false,
             executed_frames: 0,
             dropped_frames: 0,
@@ -866,6 +880,22 @@ impl Zone {
         if let Some(p) = self.players.get_mut(&id) {
             p.commander = commander;
         }
+    }
+
+    /// `id` spares its own side from now on, or no longer does ([`Player::spares`]).
+    pub fn set_spares(&mut self, id: EntityId, spares: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.spares = spares;
+        }
+    }
+
+    /// Whether `attacker` spares `target`: it spares its own side, and `target` is another
+    /// body that is no enemy of its.
+    fn spared(&self, attacker: EntityId, target: EntityId) -> bool {
+        let (Some(a), Some(t)) = (self.players.get(&attacker), self.players.get(&target)) else {
+            return false;
+        };
+        attacker != target && a.spares && !Self::foes(a, t)
     }
 
     /// `id`'s weapon has the homing upgrade, or no longer has ([`Player::homing`]).
@@ -1321,6 +1351,7 @@ impl Zone {
                 velocity: o.mover.mv.velocity,
                 team: o.team(),
                 party: o.party,
+                unhurt: o.unhurt,
             })
             .collect();
         // The parties with a person in the zone who does not rest (SKILLS.md 2.1), where
@@ -2197,9 +2228,9 @@ impl Zone {
     }
 
     /// Whether `t` is an enemy of `p`'s: on another team, or, in the wild where everybody
-    /// is on one, of another party.
+    /// is on one, of another party; one that nothing hurts is nobody's.
     fn foes(p: &Player, t: &Player) -> bool {
-        p.team() != t.team() || (t.team() == TEAM_WILD && p.party != t.party)
+        !t.unhurt && other_side((p.team(), p.party), (t.team(), t.party))
     }
 
     /// The living enemy the look from `eye` first meets before the world, within the range
@@ -2474,6 +2505,10 @@ impl Zone {
 
     /// Put a status on `target` (MATRIX.md 8), scaling the duration by the target's factor.
     pub fn apply_status(&mut self, target: EntityId, source: EntityId, s: &ApplyStatus) {
+        // Who spares its own side (MATRIX.md 26) puts nothing harmful on it.
+        if !s.status.is_boon() && self.spared(source, target) {
+            return;
+        }
         // A taunt is for enemies (MATRIX.md 8): an ally in the roar is not turned by it. A
         // status for `Allies` (VOCABULARY.md 5.4) is for the source's own side, the source
         // among them.
@@ -2482,8 +2517,12 @@ impl Zone {
             else {
                 return;
             };
-            let enemy = src.team() != t.team() || (t.team() == TEAM_WILD && src.party != t.party);
-            if enemy == (s.target == StatusTarget::Allies) {
+            let other = other_side((src.team(), src.party), (t.team(), t.party));
+            let its = match s.target {
+                StatusTarget::Allies => !other,
+                _ => other && !t.unhurt,
+            };
+            if !its {
                 return;
             }
         }
@@ -2652,6 +2691,11 @@ impl Zone {
             }
             return false;
         }
+        // Who spares its own side (MATRIX.md 26) hurts nobody of it: nothing is told, the
+        // blow met nobody.
+        if self.spared(attacker, target) {
+            return false;
+        }
         // The least health the blow leaves, where a sparring partner is in it.
         let floor = self.floor_of(attacker, target);
         let striker = self.players.get(&attacker);
@@ -2778,7 +2822,19 @@ impl Zone {
                 _ => {}
             }
         }
-        // The hit lands: both are in a fight from now.
+        // The hit lands: both are in a fight from now; and in one between people when both
+        // are driven by clients (SKILLS.md 2.3: a companion and a hired copy are minds').
+        let person = |p: &Player| p.driver == Driver::Client;
+        let people = attacker != target
+            && self.players.get(&attacker).is_some_and(person)
+            && self.players.get(&target).is_some_and(person);
+        if people {
+            for id in [attacker, target] {
+                if let Some(p) = self.players.get_mut(&id) {
+                    p.pvp_at = Some(now);
+                }
+            }
+        }
         if let Some(a) = self.players.get_mut(&attacker) {
             a.fought_at = Some(now);
             if kind != HitKind::Dot {

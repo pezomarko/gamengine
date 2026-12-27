@@ -64,7 +64,7 @@ impl App {
             .map(|r| order::returns(&r.stage, &r.who, r.bare));
         o.hud.order.returning = news.map(|r| (r, Instant::now()));
         if let Some(said) = said {
-            self.toast("room_returns", Tone::Plain, said);
+            self.toast_here("room_returns", Tone::Plain, said);
         }
     }
 }

@@ -27,8 +27,8 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
 ) -> SheetOut {
     let cells = skill_cells(o, facts.manifest, facts.hands);
     // Where the tracker points, and how far: said on the stage's row past "here".
-    let way = hud_view::way_now(o, facts.marks)
-        .and_then(|(stage, far)| Some((stage, far.filter(|far| *far > hud_view::HERE_UNITS)?)));
+    let way =
+        hud_view::way_now(o, facts.marks).and_then(|(stage, goal)| Some((stage, goal?.far()?)));
     let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
         return SheetOut::default();
     };

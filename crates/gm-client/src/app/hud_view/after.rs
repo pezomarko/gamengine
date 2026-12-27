@@ -65,6 +65,7 @@ pub(super) fn goal(row: &AfterDef, here: &str, me: Vec3, marks: &HudMarks) -> Op
                 at,
                 name: find("place", "forge", "name")?.to_string(),
                 dist: far(&at),
+                here: marks.is_here("forge", at, me),
             });
         }
     }
@@ -74,15 +75,24 @@ pub(super) fn goal(row: &AfterDef, here: &str, me: Vec3, marks: &HudMarks) -> Op
         .goals
         .iter()
         .find(|g| row.zone != here && g.key == way);
-    let (at, name) = match (own.filter(|_| row.zone == here), there) {
-        (Some(goal), _) => (goal.origin, word(&row.key, "at").unwrap_or(&row.name)),
-        (None, Some(goal)) => (goal.origin, find("place", &row.zone, "name")?),
+    let (goal, name) = match (own.filter(|_| row.zone == here), there) {
+        (Some(goal), _) => (goal, word(&row.key, "at").unwrap_or(&row.name)),
+        (None, Some(goal)) => (goal, find("place", &row.zone, "name")?),
         (None, None) => return None,
     };
     Some(GoalFacts {
-        at,
+        at: goal.origin,
         name: name.to_string(),
-        dist: (at - me).length(),
+        dist: (goal.origin - me).length(),
+        here: marks.is_here(&goal.key, goal.origin, me),
+    })
+}
+
+pub(super) fn tally(hud: &HudState) -> Option<ShareFacts> {
+    let (a, b) = (hud.kills, hud.deaths);
+    (a + b > 0).then(|| ShareFacts {
+        line: say(W::StageAfterTally, &[("a", a.into()), ("b", b.into())]),
+        bar: None,
     })
 }
 
@@ -94,7 +104,7 @@ pub(super) fn tracker(
     at: On<'_>,
     goal: Option<&GoalFacts>,
 ) -> Option<TrackerFacts> {
-    let (here, fights) = (o.zone_name.as_str(), (o.kills, o.deaths));
+    let here = o.zone_name.as_str();
     let offer = match at {
         On::To(row) if row.key == "smith" => o.hud.smith.known.as_ref(),
         _ => None,
@@ -111,13 +121,7 @@ pub(super) fn tracker(
         On::Here(row) => TrackerFacts {
             title: named(row),
             task: word(&row.key, "here")?.to_string(),
-            share: (fights != (0, 0)).then(|| ShareFacts {
-                line: say(
-                    W::StageAfterTally,
-                    &[("a", fights.0.into()), ("b", fights.1.into())],
-                ),
-                bar: None,
-            }),
+            share: tally(&o.hud),
             ..TrackerFacts::default()
         },
         On::To(row) => TrackerFacts {
@@ -127,7 +131,7 @@ pub(super) fn tracker(
                 .to_string(),
             share: costs.map(|line| ShareFacts { line, bar: None }),
             notes: lacks.into_iter().collect(),
-            place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
+            place: goal.map(|g| (g.name.clone(), g.far())),
             ..TrackerFacts::default()
         },
         On::Free => TrackerFacts {
@@ -223,6 +227,24 @@ mod tests {
             key(on(&rows, &[], &["smith".into()], "town")),
             ("free", String::new())
         );
+    }
+
+    #[test]
+    fn the_arena_counts_since_one_came_to_it() {
+        let (me, foe) = (7, 9);
+        let mut hud = HudState::default();
+        let said = |hud: &HudState| tally(hud).map(|share| share.line);
+        hud.killed(Some(me), foe, 12);
+        hud.killed(None, foe, me);
+        assert_eq!(said(&hud), None);
+        hud.killed(Some(me), me, foe);
+        let first = "Kills since you came: 0. Deaths: 1.";
+        assert_eq!(said(&hud).as_deref(), Some(first));
+        hud.killed(Some(me), foe, me);
+        hud.killed(Some(me), me, me);
+        let then = "Kills since you came: 1. Deaths: 2.";
+        assert_eq!(said(&hud).as_deref(), Some(then));
+        assert_eq!(said(&hud.in_another_zone()), None);
     }
 
     #[test]

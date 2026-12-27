@@ -470,6 +470,7 @@ pub struct Ui<'a, C: Canvas> {
     /// The key caps drawn this frame.
     caps: Vec<CapSeen>,
     text_used: bool,
+    text_dropped: bool,
     pub scale: f32,
     /// The face the screen's words are in (the text face when the bundle's atlas has it,
     /// else the small one) and the face of titles.
@@ -583,6 +584,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             state,
             input,
             text_used: false,
+            text_dropped: false,
             scale,
             face,
             title_face,

@@ -96,6 +96,7 @@ fn use_asked_in_a_fight_waits_for_the_blow_as_the_key_does() {
         frame: gm_core::vocab::ArchetypeFrame::Colossus,
         crouched: false,
         enemy: true,
+        unhurt: false,
     };
     rpg.keep_on(true);
     rpg.target = Some(7);

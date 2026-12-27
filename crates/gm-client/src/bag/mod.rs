@@ -222,6 +222,7 @@ pub struct Bag {
     notice: String,
     /// The notice is a refusal.
     bad: bool,
+    notice_ends: Option<Instant>,
     buying: Asked,
     wearing: Asked,
     now: Instant,
@@ -239,6 +240,7 @@ pub struct Bag {
     /// A stack was used from here: the inventory is asked for again at this time, when
     /// the zone has had the time to take one off it.
     look_again: Option<Instant>,
+    last_look: Option<Instant>,
 }
 
 impl Bag {
@@ -261,6 +263,7 @@ impl Bag {
             filled: [0; 3],
             old: [false; 3],
             notice: String::new(),
+            notice_ends: None,
             bad: false,
             buying: Asked::default(),
             wearing: Asked::default(),
@@ -271,6 +274,7 @@ impl Bag {
             wants: Wants::default(),
             bar_wanted: None,
             look_again: None,
+            last_look: None,
         }
     }
 
@@ -389,6 +393,10 @@ impl Bag {
         if self.buying.gave_up(now) || self.wearing.gave_up(now) {
             self.say(w(W::SaidNoAnswerText), true);
         }
+        if self.notice_ends.is_some_and(|at| now >= at) {
+            self.notice.clear();
+            self.notice_ends = None;
+        }
         self.hands = hands;
         // Fingers have no keys: no cap is drawn for them (MODES.md 5.6).
         if ui.touch {
@@ -396,7 +404,7 @@ impl Bag {
         }
         // One of a stack was used a moment ago: how many are left is the hub's to say.
         if self.look_again.is_some_and(|at| now >= at) && self.asks.is_empty() {
-            self.look_again = None;
+            self.look_again = self.last_look.take().filter(|last| *last > now);
             self.read(hub, List::Inventory);
         }
         let action = match self.page {

@@ -4653,6 +4653,7 @@ mod tests {
             frame: gm_core::vocab::ArchetypeFrame::Striker,
             crouched: false,
             enemy: true,
+            unhurt: false,
         };
         let towards = (body.capsule().center() - eye).normalize();
         let vp = glam::camera::rh::proj::directx::perspective(

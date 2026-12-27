@@ -28,6 +28,7 @@ struct Told {
     /// The scripts begun: the ability's slot.
     begun: Vec<(f32, u8)>,
     words: Vec<(f32, Word)>,
+    visits: Vec<u32>,
     died: Option<f32>,
 }
 
@@ -101,7 +102,8 @@ impl<'w> Yard<'w> {
                 origin: p.mover.mv.origin,
                 frame: p.frame(),
                 crouched: false,
-                enemy: true,
+                enemy: !p.unhurt,
+                unhurt: p.unhurt,
             })
             .collect()
     }
@@ -142,6 +144,7 @@ impl<'w> Yard<'w> {
         self.tick += 1;
         let now = self.tick as f32 / hz as f32;
         self.told.words.extend(f.word.map(|w| (now, w)));
+        self.told.visits.extend(f.visits);
         let mut buttons = f.buttons;
         if self.hands.guard && !f.guard_waits {
             buttons |= gm_core::sim::buttons::GUARD;
@@ -467,4 +470,78 @@ fn a_body_in_the_line_of_a_shot_is_gone_round_or_said() {
     assert_eq!((y.blows_at(target), y.blows_at(between)), (0, 0));
     let words: Vec<Word> = y.told.words.iter().map(|w| w.1).collect();
     assert_eq!(words, [Word::InTheWay]);
+}
+
+#[test]
+fn nothing_that_harms_is_pressed_at_one_of_the_towns_people() {
+    let floor = BoxWorld::floor();
+    for keeps_on in [false, true] {
+        let mut y = Yard::new(&floor, TickRate::TOWN, "soldier", "sword");
+        y.rpg.keep_on(keeps_on);
+        let smith = y.stands("smith", Vec3::new(400.0, 0.0, 24.0));
+        y.zone.set_unhurt(smith, true);
+        y.click(smith);
+        for act in [Act::Primary, Act::Secondary] {
+            y.rpg.ask(act);
+            y.runs(3.0);
+            assert!(y.told.begun.is_empty() && y.at().truncate().length() < 1.0);
+            let word = y.told.words.pop().map(|w| w.1);
+            assert_eq!(word, Some(Word::NoFoe(smith)), "{act:?} {keeps_on}");
+        }
+        y.rpg.clear_target();
+        y.rpg.wait_for_click(Act::Secondary);
+        y.click(smith);
+        y.runs(3.0);
+        assert!(y.told.begun.is_empty() && y.told.visits.is_empty());
+        assert_eq!(y.told.words.pop().map(|w| w.1), Some(Word::NoFoe(smith)));
+    }
+}
+
+#[test]
+fn the_second_click_on_one_of_the_towns_people_walks_up_and_speaks() {
+    let floor = BoxWorld::floor();
+    for keeps_on in [false, true] {
+        let mut y = Yard::new(&floor, TickRate::TOWN, "soldier", "sword");
+        y.rpg.keep_on(keeps_on);
+        let smith = y.stands("smith", Vec3::new(600.0, 0.0, 24.0));
+        y.zone.set_unhurt(smith, true);
+        let there = y.bodies()[0];
+        y.click(smith);
+        assert_eq!(y.rpg.hover(Some(&there)), super::Hover::Body);
+        y.runs(2.0);
+        assert!(y.at().truncate().length() < 1.0 && y.told.visits.is_empty());
+        y.click(smith);
+        y.runs(5.0);
+        assert_eq!(y.told.visits, [smith], "once");
+        let far = (y.at() - there.origin).length();
+        assert!(far <= gm_net::control::NPC_REACH && far > 64.0, "{far}");
+        y.click(smith);
+        y.runs(1.0);
+        assert_eq!(y.told.visits, [smith, smith], "beside them at once");
+        assert!(y.told.begun.is_empty() && y.told.words.is_empty());
+    }
+}
+
+#[test]
+fn another_order_ends_the_walk_to_one_of_the_towns_people() {
+    let floor = BoxWorld::floor();
+    let orders: [fn(&mut Yard); 4] = [
+        |y| y.click_ground(Vec3::new(0.0, 200.0, 0.0)),
+        |y| y.hands.axes = (-1.0, 0.0),
+        |y| y.rpg.ask(Act::Primary),
+        |y| y.rpg.clear_target(),
+    ];
+    for order in orders {
+        let mut y = Yard::new(&floor, TickRate::TOWN, "soldier", "sword");
+        let smith = y.stands("smith", Vec3::new(900.0, 0.0, 24.0));
+        y.zone.set_unhurt(smith, true);
+        y.click(smith);
+        y.click(smith);
+        y.runs(0.5);
+        order(&mut y);
+        y.runs(0.5);
+        y.hands.axes = (0.0, 0.0);
+        y.runs(6.0);
+        assert!(y.told.visits.is_empty() && y.told.begun.is_empty());
+    }
 }

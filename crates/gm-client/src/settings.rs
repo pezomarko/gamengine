@@ -55,6 +55,9 @@ pub struct Settings {
     /// or a craft gives it: the first move's bolts follow whom they were let go at. Off,
     /// unless turned on.
     pub homing: bool,
+    /// No friendly fire (MATRIX.md 26): the own blows, bolts, areas and harmful statuses do
+    /// nothing to the own side. Off, unless turned on: a blow hurts whom it meets.
+    pub spare: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -137,6 +140,7 @@ impl Default for Settings {
             target_lock: false,
             meter: false,
             homing: false,
+            spare: false,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -235,6 +239,7 @@ impl Settings {
                 "target_lock" => s.target_lock = flag()?,
                 "meter" => s.meter = flag()?,
                 "homing" => s.homing = flag()?,
+                "spare" => s.spare = flag()?,
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -257,7 +262,7 @@ impl Settings {
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
              music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\ntarget_lock = {}\n\
-             meter = {}\nhoming = {}\nignored = {}\ntaught = {}\n",
+             meter = {}\nhoming = {}\nspare = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -277,6 +282,7 @@ impl Settings {
             self.target_lock,
             self.meter,
             self.homing,
+            self.spare,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -430,6 +436,7 @@ mod tests {
             target_lock: true,
             meter: true,
             homing: true,
+            spare: true,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -495,6 +502,19 @@ mod tests {
         assert!(!Settings::parse("jolt = true\n").unwrap().keyboard_only);
         let on = Settings {
             keyboard_only: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// No friendly fire (MATRIX.md 26) is for who asked for it: off in a new file and in a
+    /// file of before the switch; what was switched on stays on.
+    #[test]
+    fn the_own_side_is_spared_only_by_who_switched_it_on() {
+        assert!(!Settings::default().spare);
+        assert!(!Settings::parse("jolt = true\n").unwrap().spare);
+        let on = Settings {
+            spare: true,
             ..Settings::default()
         };
         assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);

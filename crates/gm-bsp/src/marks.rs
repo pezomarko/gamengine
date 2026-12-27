@@ -4,6 +4,7 @@
 
 use glam::Vec3;
 
+use crate::areas::Area;
 use crate::{Bsp, Entity};
 
 /// A `gm_sign`: words shown at a signpost. `text` is a key of the words.
@@ -163,6 +164,27 @@ pub fn flames_in(entities: &[Entity]) -> Vec<Flame> {
     })
 }
 
+/// The door a body with its feet here stands at: within its radius, or on the way that
+/// leads out behind one that is only marked. (The Dungeon's mark stands at the foot of the
+/// stairs, and who wants to go out goes up them, to the bars at the top.)
+pub fn door_among<'a>(
+    doors: &'a [Travel],
+    ways: &[Travel],
+    areas: &[Area],
+    feet: Vec3,
+) -> Option<&'a Travel> {
+    let off = |d: &Travel| (d.origin - feet).truncate().length();
+    if let Some(near) = doors.iter().find(|d| off(d) <= d.radius) {
+        return Some(near);
+    }
+    let body = feet + Vec3::Z * 8.0;
+    let behind = |d: &&Travel| off(d) <= BEHIND_THE_MARK && !ways.contains(d);
+    doors
+        .iter()
+        .find(behind)
+        .filter(|_| !areas.iter().any(|a| a.contains(body)))
+}
+
 impl Bsp {
     /// The map's `gm_sign`s ([`signs_in`]).
     pub fn signs(&self) -> Vec<Sign> {
@@ -179,22 +201,9 @@ impl Bsp {
         doors_in(&self.entities)
     }
 
-    /// The door a body with its feet here stands at: within its radius, or on the way that
-    /// leads out behind one that is only marked. (The Dungeon's mark stands at the foot of the
-    /// stairs, and who wants to go out goes up them, to the bars at the top.)
+    /// The door a body with its feet here stands at ([`door_among`]).
     pub fn door_at(&self, feet: Vec3) -> Option<Travel> {
-        let off = |d: &Travel| (d.origin - feet).truncate().length();
-        let doors = self.doors();
-        if let Some(near) = doors.iter().position(|d| off(d) <= d.radius) {
-            return doors.into_iter().nth(near);
-        }
-        let body = feet + Vec3::Z * 8.0;
-        let ways = self.travels();
-        let behind = |d: &Travel| off(d) <= BEHIND_THE_MARK && !ways.contains(d);
-        doors
-            .into_iter()
-            .find(behind)
-            .filter(|_| !self.areas().iter().any(|a| a.contains(body)))
+        door_among(&self.doors(), &self.travels(), &self.areas(), feet).cloned()
     }
 
     /// The map's `gm_camera`s ([`cameras_in`]).
