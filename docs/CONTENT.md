@@ -1881,7 +1881,7 @@ Phase 15's, with the editor.
 x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
-one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
+one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `cast-walking` (2026-12-27: a cast at 174 u/s, the pace a row's `move_scale` of 0.6 leaves a run), `guard`,
 `parry`, `hit`, `dash`, `use`, `dead`, `sit`, `sit-rise`, `kneel`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
 rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
 farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot
