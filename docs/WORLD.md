@@ -3212,6 +3212,17 @@ at 4 m) shelters the hearth (3 by 2 m, 1 m high) and its chimney to 13 m, which 
 the chimney on its ridge; the `gm_forge` stands before the hearth. Plain volumes in the forge's
 colours (`landmarks.csv`); the pair's drawn solids 2,708.
 
+**The City's views** (2026-12-27, package G8): `views.csv` (the City's tables, read by people), a
+standard view of each place from a body's eye at about fifty paces (a signpost from fifteen
+metres), each eye clear of every box with nothing between it and the place: C01 the tavern from
+the Great Square, C02 the forge from its south side, C03 the Great Market from the way in, C04
+the Arena's door from the ring lane, C05 the square's second post before the Bell Tower, C06
+inside the East Gate (the build `country`; in `pair` and `first` the gate is shut boxes), C07
+South Street at the ring. Each looked at once in the real client (headless and muted, 1920 by
+1080, the build `country`; the pictures are kept outside the repository): each reads as what it
+is with nothing but volumes, the market only once stalls stand (`--stalls 256` draws them on the
+grid's 256 tiles; empty, it is an open paved square).
+
 **Who stands in the City** (2026-12-27, package G8): `people.csv` (the City's tables, read by
 people, not by the generator), a spot for each of the play stack's people (`scripts/dev/play.sh`):
 the Fine Goods seller, the keeper, the quartermaster, the armourer and the weaponsmith on the
