@@ -45,6 +45,10 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // W10 2.15: the 1,193 heights of the valley's check-heights.csv (on the whole-unit
     // samples) within a quarter unit, but within a cell of a face, a weir or a formation's
     // edge (W5's tolerance): all but the four of Lake Country (EXCEPTIONS) are met.
+    // Two rows are the land's since the mountains' relief (G13, 2026-12-27), on the east
+    // wall's face 16 and 20 m beyond the hollow fill under it, where the face rises 4 to 5 m a
+    // metre and no body stands: (133632, 78464) 38978 to 38976 and (133760, 78464) 41606 to
+    // 41590 quarter units (the relief growing in from nothing at the face's foot).
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;

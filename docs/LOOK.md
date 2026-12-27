@@ -2485,8 +2485,14 @@ and the snow at 2 km.
 was one smooth ramp with a white rim. The generator gives it peaks and saddles (WORLD.md 16,
 "The mountains round the valley"): from the Gateway, the Green and the stream the crest now
 stands as a row of summits and notches, the snow over each summit and down into each notch,
-and from the abbey path and the west road single peaks stand over the ridge. The faces under
-the crest are still one curtain each (below the shape's 550 m it does not move them).
+and from the abbey path and the west road single peaks stand over the ridge. The same day
+the faces got buttresses and gullies down them (WORLD.md 16): from the Gateway, the Green and
+the abbey path the north wall (it looks south, the sun in the west-south-west) shows ribs of
+light and shade down its upper half with snow down the gullies; the east wall (it looks west,
+its ribs' sides lit alike) shows them by its snow and its bent bands. Still read as curtains:
+the faces' lower third (the relief grows in over 350 m of height, so that no gully is a way
+up), and the east wall near to (8-face). Finer relief would add little until the client draws
+the far ring's normals from the full heights: now they are smoothed over 64 m.
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
