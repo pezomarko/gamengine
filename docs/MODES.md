@@ -365,6 +365,9 @@ struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapo
 which strips what helps its target. **Whom to heal** for a dart that heals. **The ground** for
 everything else: an area aimed at a place (Seal of Silence, Quake, Sanctuary), what goes off all
 round the body (Frost Nova, Whirlwind), what is one's own.)
+(2026-12-27: any order asked at a target takes a waiting cast and its line away; until then a
+cast that had waited stayed on the screen through the blows after it. With the keyboard alone
+nothing waits for a click: 13.1.)
 
 The range is the client's to judge, before it presses (it walks until the target is within
 95% of it). The zone does not judge it again on the press: its live picture and the
@@ -1310,6 +1313,30 @@ holds this one, `the_keyboard_alone_is_read_as_the_table_says` the input code th
 it, and `the_controls_of_the_keyboard_alone_name_no_mouse` the Keys page. On the Settings
 page the Classic style's "invert" and "jolt" boxes share a row under a mouse too, as they
 did under fingers: the page was one unit taller than a window may be with one more box.
+
+**In Classic no key of the bar waits for a click** (2026-12-27; a cast without a target did, 5.3,
+and nothing could answer it: Dash worked only at a picked enemy). With somebody picked a key asks
+at them, as in 5.3. With nobody picked it acts at once, by the same `How::click` that tells the
+mouse what to click (`rpg/alone.rs`, the one place):
+
+- **an enemy**: the one `Tab` would pick is picked and the action asked at them. With nobody in
+  sight it goes the way the body faces, level;
+- **what carries the body** (Dash, Leap, Blink; not a charge, which is for an enemy): the way
+  the movement keys hold, else the way the body faces. With a movement key held at the press it
+  goes that way with an enemy picked too: it is the way out of a blow;
+- **the ground**: what goes off round the body or is the body's own goes off where it stands. What is
+  aimed at a place lands before the body, at no more than its range and 320 units, on the
+  ground, and before a wall if there is one;
+- **whom to heal**: the most hurt of the own squad and party in range and in sight, by the part of
+  the health that is left, also with an enemy picked, who stays picked. Nobody hurt: nothing is
+  spent, and a toast says so. The wire tells a squad member's full health but not a party
+  member's, for whom the most that was seen counts as full; of a team-mate outside the party it
+  tells no health at all, so they are not found.
+
+The way the body faces is the way it is drawn, not the camera's (5.1: a body that walked toward
+the camera stands looking at it). While the skill runs the body is turned that way, and the
+movement keys still walk about the camera. A press during a blow goes off as the blow ends (a
+Dash that cuts a recovery, in it); one whose cooldown runs is let go.
 
 Open: the screens are still a pointer's (a menu's button, a vendor's row, the settings'
 own box are clicked: the first switching-on needs a pointer, or the line
