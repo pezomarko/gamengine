@@ -2132,7 +2132,9 @@ pub fn mountains(
                 for i in i0.saturating_sub(reach)..=(i1 + reach).min(g.sheet.w - 1) {
                     let di = i0.saturating_sub(i).max(i.saturating_sub(i1)) as f64;
                     let dj = j0.saturating_sub(j).max(j.saturating_sub(j1)) as f64;
-                    let ceiling = lo + cap_rise + cap_slope * step * di.hypot(dj);
+                    // `sqrt` of the sum of squares, not `hypot`: the same on every machine
+                    // (review RV13 finding 7; the pins are checked byte for byte elsewhere).
+                    let ceiling = lo + cap_rise + cap_slope * step * (di * di + dj * dj).sqrt();
                     let n = g.sheet.idx(i, j);
                     if g.z[n] > base[n] && g.z[n] > ceiling {
                         g.z[n] = ceiling.max(base[n]);
@@ -2145,7 +2147,8 @@ pub fn mountains(
             let reach = (400.0 / cap_slope / step).ceil() as usize;
             for j in pj.saturating_sub(reach)..=(pj + reach).min(g.sheet.h - 1) {
                 for i in pi.saturating_sub(reach)..=(pi + reach).min(g.sheet.w - 1) {
-                    let d = (i.abs_diff(pi) as f64).hypot(j.abs_diff(pj) as f64) * step;
+                    let (di, dj) = (i.abs_diff(pi) as f64, j.abs_diff(pj) as f64);
+                    let d = (di * di + dj * dj).sqrt() * step;
                     let floor = base[p] - cap_slope * d;
                     let n = g.sheet.idx(i, j);
                     if g.z[n] < base[n] && g.z[n] < floor {
