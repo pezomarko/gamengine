@@ -3,11 +3,14 @@
 //! the first that matches winning: the ways (the precinct's gravel), under water, the banks,
 //! snow, the quarry and the cutting, scree, rock, the heart's level ground, the monastery's,
 //! the farms' and the mill's yards, the herb garden and the graveyard, the terraces, the
-//! orchard, the woods and the camps' clearings, the cottages' plots, the open land.
+//! orchard, the woods and the camps' clearings, the cottages' plots, the open land. The heart's
+//! packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and train, thin
+//! turf inside the Yard's walls where nobody goes.
 
 use std::collections::BTreeMap;
 
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, bail};
+use gm_land::noise::{ONE, ValueNoise};
 
 use super::super::geom::{P, dist, in_poly};
 use super::super::ground::Ground;
@@ -15,6 +18,7 @@ use super::super::heights::Heights;
 use super::super::inputs::{Inputs, points};
 use super::Valley;
 use super::ground::{ValleyGround, tag};
+use super::things::Footprint;
 
 /// The graveyard's ground (W10 5.9: three rows of eight stones from (3,226, 3,552), 6 by 4 m
 /// apart) with a few metres round it, as the reference draws it: west, east, south, north.
@@ -53,6 +57,329 @@ pub struct ValleyKinds {
     step: f64,
     /// Each node's water level (NaN dry), the valley's.
     water: Vec<f32>,
+    /// The heart's earth worn by use (`[yard]`), when the valley has the table.
+    worn: Option<Worn>,
+}
+
+/// The heart's packed earth worn by use (G14, the valley's `[yard]`; docs/WORLD.md 16): which
+/// of its cells are hard-trodden, which thin turf, from what the valley's tables say stands
+/// and happens there. Kinds only: nothing a body walks on moves.
+struct Worn {
+    trodden: u8,
+    turf: u8,
+    /// The trodden lines' segments, each with its half width.
+    lines: Vec<(P, P, f64)>,
+    /// The trodden patches: a middle and a radius.
+    patches: Vec<(P, f64)>,
+    /// The rings' middles and their trodden floors' radius.
+    rings: Vec<P>,
+    ring_floor: f64,
+    wander: f64,
+    edge: f64,
+    /// The Yard inside its walls (west, east, south, north) and the gaps in them.
+    walls: [f64; 4],
+    gaps: Vec<(P, P)>,
+    /// What stands in the Yard and breaks the turf: boxes' footprints and dressing's feet.
+    boxes: Vec<Footprint>,
+    feet: Vec<P>,
+    band: f64,
+    band_noise: f64,
+    gap_off: f64,
+    thing_off: f64,
+    /// The noises: the lines' wander, every edge, the turf's band; their periods in units.
+    noise: [(ValueNoise, u32); 3],
+}
+
+/// A unit vector from an angle of the valley's tables (degrees, 0 east, 90 north), exact on
+/// the quarter turns.
+fn facing(angle: f64) -> P {
+    let a = angle.rem_euclid(360.0);
+    let quarter = [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]];
+    let k = (a / 90.0).round();
+    if a == k * 90.0 {
+        quarter[(k as usize) % 4]
+    } else {
+        [a.to_radians().cos(), a.to_radians().sin()]
+    }
+}
+
+/// The distance of `p` from the segment `a`-`b`, and whether its nearest point lies inside
+/// the segment: then signed (left of the way from `a` to `b` positive), else to the nearer
+/// end.
+fn seg_dist(a: P, b: P, p: P) -> (f64, bool) {
+    let (ux, uy) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = ux * ux + uy * uy;
+    let t = if l2 > 0.0 {
+        ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / l2
+    } else {
+        0.0
+    };
+    if t > 0.0 && t < 1.0 {
+        ((ux * (p[1] - a[1]) - uy * (p[0] - a[0])) / l2.sqrt(), true)
+    } else {
+        (dist(p, a).min(dist(p, b)), false)
+    }
+}
+
+impl Worn {
+    fn new(v: &Valley, index: &BTreeMap<String, u8>, rings: &[P]) -> Result<Self> {
+        let num = |k: &str| v.f64(&["yard", k]);
+        let kind = |k: &str| -> Result<u8> {
+            let key = v.str(&["yard", k])?;
+            index
+                .get(key)
+                .copied()
+                .ok_or_else(|| anyhow!("[yard] {k}: {key} is no colour of the palette"))
+        };
+        // The places the lines join, from the valley's tables.
+        let posts = v.pts(&["things", "heart", "gateway_posts", "at_local"])?;
+        let mean = |ps: &[P]| {
+            let n = ps.len().max(1) as f64;
+            [
+                ps.iter().map(|p| p[0]).sum::<f64>() / n,
+                ps.iter().map(|p| p[1]).sum::<f64>() / n,
+            ]
+        };
+        let gate = v.heart(mean(&posts))?;
+        let piers: Vec<f64> = v
+            .list(&["things", "heart", "arch", "piers_local_x"])?
+            .iter()
+            .filter_map(super::pt)
+            .flatten()
+            .collect();
+        let arch_y = v.f64s(&["things", "heart", "arch", "y_local"])?;
+        let arch = v.heart([
+            piers.iter().sum::<f64>() / piers.len().max(1) as f64,
+            arch_y.iter().sum::<f64>() / arch_y.len().max(1) as f64,
+        ])?;
+        let path = v.dir.join("entities.map.txt");
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| anyhow!("reading {}: {e}", path.display()))?;
+        let ents = gm_bsp::entity::parse_entities(&text)
+            .map_err(|e| anyhow!("{}: {e}", path.display()))?;
+        let at = |e: &gm_bsp::Entity| {
+            e.origin()
+                .map(|o| [f64::from(o.x) / 32.0, f64::from(o.y) / 32.0])
+        };
+        let spawns: Vec<P> = ents
+            .iter()
+            .filter(|e| e.classname() == "gm_spawn" && e.get("first") == Some("1"))
+            .filter_map(at)
+            .collect();
+        if spawns.is_empty() {
+            bail!("[yard]: the valley has no first spawns");
+        }
+        let spawns = mean(&spawns);
+        let goal = |key: &str| -> Result<P> {
+            ents.iter()
+                .find(|e| e.classname() == "gm_goal" && e.get("key") == Some(key))
+                .and_then(at)
+                .ok_or_else(|| anyhow!("[yard]: the valley has no goal {key}"))
+        };
+        let dummies: Vec<(P, P, &str)> = ents
+            .iter()
+            .filter(|e| e.classname() == "gm_creature" && e.get("creature") == Some("dummy"))
+            .filter_map(|e| {
+                let a = e.get("angle").and_then(|a| a.parse::<f64>().ok())?;
+                Some((at(e)?, facing(a), e.get("encounter")?))
+            })
+            .collect();
+        // The walls: the Yard's stretches in boxes.csv, the box they close and the gaps between
+        // the stretches along a side.
+        let rows = v.boxes()?;
+        let stretches: Vec<(P, P)> = rows
+            .iter()
+            .filter(|r| {
+                r.get("thing").ok() == Some("Training Yard")
+                    && r.get("part").ok() == Some("wall stretch")
+            })
+            .map(|r| {
+                let m = |k: &str| -> Result<P> {
+                    let u = super::things::upoint(r, k)?;
+                    Ok([u[0] / 32.0, u[1] / 32.0])
+                };
+                Ok((m("from_u")?, m("to_u")?))
+            })
+            .collect::<Result<_>>()?;
+        if stretches.is_empty() {
+            bail!("[yard]: boxes.csv has no stretch of the Training Yard's walls");
+        }
+        let mut walls = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+        for (a, b) in &stretches {
+            for p in [a, b] {
+                walls = [
+                    walls[0].min(p[0]),
+                    walls[1].max(p[0]),
+                    walls[2].min(p[1]),
+                    walls[3].max(p[1]),
+                ];
+            }
+        }
+        let mut gaps = Vec::new();
+        for (along, side) in [(0, walls[2]), (0, walls[3]), (1, walls[0]), (1, walls[1])] {
+            let across = 1 - along;
+            let mut cover: Vec<(f64, f64)> = stretches
+                .iter()
+                .filter(|(a, b)| (a[across] - side).abs() < 1.0 && (b[across] - side).abs() < 1.0)
+                .map(|(a, b)| (a[along].min(b[along]), a[along].max(b[along])))
+                .collect();
+            cover.sort_by(|p, q| p.0.total_cmp(&q.0));
+            for w in cover.windows(2) {
+                if w[1].0 - w[0].1 > 2.0 {
+                    let (mut p, mut q) = ([0.0; 2], [0.0; 2]);
+                    p[along] = w[0].1;
+                    q[along] = w[1].0;
+                    p[across] = side;
+                    q[across] = side;
+                    gaps.push((p, q));
+                }
+            }
+        }
+        let inside =
+            |p: P| p[0] > walls[0] && p[0] < walls[1] && p[1] > walls[2] && p[1] < walls[3];
+        let boxes = rows
+            .iter()
+            .filter(|r| r.get("part").ok() != Some("wall stretch"))
+            .map(Footprint::of_row)
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .filter(|f| inside(f.c) || gaps.iter().any(|g| seg_dist(g.0, g.1, f.c).0.abs() < 2.0))
+            .collect();
+        let keeps: Vec<String> = v
+            .list(&["yard", "turf_keeps"])?
+            .iter()
+            .filter_map(|m| m.as_str().map(str::to_string))
+            .collect();
+        let feet = super::dressing::rows(v)?
+            .into_iter()
+            .filter(|r| !keeps.contains(&r.model))
+            .map(|r| [r.at[0] / 32.0, r.at[1] / 32.0])
+            .filter(|p| inside(*p))
+            .collect();
+        // The lines: the heart street from outside the Gateway through it to the arch; from
+        // the first spawns to the rack, the range's line and up its lane; from the first
+        // spawns to the dummies' ground; from the north gap to each side ring and on to the
+        // arch. The patches: before every dummy, the rack's and the range's goals.
+        let (street, fork) = (num("street_half_m")?, num("fork_half_m")?);
+        let outside = num("outside_m")?;
+        let mut lines = vec![
+            ([gate[0], gate[1] - outside], gate, street),
+            (gate, arch, street),
+        ];
+        let range = goal("range")?;
+        let lane_end = dummies
+            .iter()
+            .filter(|d| d.2 == "range")
+            .map(|d| d.0)
+            .max_by(|p, q| dist(*p, range).total_cmp(&dist(*q, range)))
+            .ok_or_else(|| anyhow!("[yard]: the range has no dummy"))?;
+        let mut chain = |ps: &[P]| {
+            for w in ps.windows(2) {
+                lines.push((w[0], w[1], fork));
+            }
+        };
+        chain(&[spawns, goal("rack")?, range, lane_end]);
+        chain(&[spawns, goal("arrival")?]);
+        let north = gaps
+            .iter()
+            .filter(|g| (g.0[1] - walls[3]).abs() < 1.0)
+            .map(|g| [(g.0[0] + g.1[0]) / 2.0, walls[3]])
+            .next()
+            .ok_or_else(|| anyhow!("[yard]: the Yard's north wall has no gap"))?;
+        for r in rings {
+            if (r[0] - arch[0]).abs() > 1.0 {
+                chain(&[north, *r, arch]);
+            }
+        }
+        let (before, patch) = (num("before_m")?, num("patch_m")?);
+        let mut patches: Vec<(P, f64)> = dummies
+            .iter()
+            .map(|(p, f, _)| ([p[0] + before * f[0], p[1] + before * f[1]], patch))
+            .collect();
+        patches.push((goal("rack")?, patch));
+        patches.push((range, patch));
+        let seed = num("seed")? as u64;
+        let period = |k: &str| -> Result<u32> { Ok((num(k)? * 32.0).round() as u32) };
+        Ok(Worn {
+            trodden: kind("trodden")?,
+            turf: kind("turf")?,
+            lines,
+            patches,
+            rings: rings.to_vec(),
+            ring_floor: num("ring_floor_m")?,
+            wander: num("wander_m")?,
+            edge: num("edge_m")?,
+            walls,
+            gaps,
+            boxes,
+            feet,
+            band: num("turf_band_m")?,
+            band_noise: num("turf_noise_m")?,
+            gap_off: num("gap_off_m")?,
+            thing_off: num("thing_off_m")?,
+            noise: [
+                (ValueNoise::new(seed), period("wander_period_m")?),
+                (ValueNoise::new(seed ^ 0x45_4447), period("edge_period_m")?),
+                (ValueNoise::new(seed ^ 0x54_5552), period("turf_period_m")?),
+            ],
+        })
+    }
+
+    /// The noise `k` at a point, in -1..1.
+    fn noise(&self, k: usize, p: P) -> f64 {
+        let (n, period) = &self.noise[k];
+        let (xu, yu) = ((p[0] * 32.0).round() as i64, (p[1] * 32.0).round() as i64);
+        n.value(xu, yu, *period) as f64 / ONE as f64
+    }
+
+    /// The kind of a cell of the heart's packed earth whose middle is `p`: trodden, thin turf
+    /// or none (the yard's own).
+    fn of(&self, p: P) -> Option<u8> {
+        let edge = self.edge * self.noise(1, p);
+        let wander = self.wander * self.noise(0, p);
+        let on_line = self.lines.iter().any(|&(a, b, half)| {
+            let (d, inner) = seg_dist(a, b, p);
+            let d = if inner { (d + wander).abs() } else { d };
+            d < half + edge
+        });
+        if on_line
+            || self.patches.iter().any(|&(c, r)| dist(p, c) < r + edge)
+            || self
+                .rings
+                .iter()
+                .any(|&c| dist(p, c) < self.ring_floor + edge)
+        {
+            return Some(self.trodden);
+        }
+        let w = self.walls;
+        let (dx, dy) = (
+            (p[0] - w[0]).min(w[1] - p[0]),
+            (p[1] - w[2]).min(w[3] - p[1]),
+        );
+        if dx <= 0.0 || dy <= 0.0 {
+            return None;
+        }
+        // Nearness to the walls summed over both sides: a corner's turf runs twice as deep
+        // along its diagonal as the band along a wall.
+        let deep = dx * dy / (dx + dy);
+        if deep >= self.band + self.band_noise * self.noise(2, p) {
+            return None;
+        }
+        let off = |r: f64| r + edge.abs() * 0.5;
+        if self
+            .gaps
+            .iter()
+            .any(|g| seg_dist(g.0, g.1, p).0.abs() < off(self.gap_off))
+            || self
+                .boxes
+                .iter()
+                .any(|f| f.dist(p[0], p[1]) < off(self.thing_off))
+            || self.feet.iter().any(|f| dist(p, *f) < off(self.thing_off))
+        {
+            return None;
+        }
+        Some(self.turf)
+    }
 }
 
 impl ValleyKinds {
@@ -111,13 +438,19 @@ impl ValleyKinds {
             .filter(|(_, w)| w.id.starts_with("precinct_"))
             .map(|(k, _)| k)
             .collect();
+        let rings: Vec<P> = [[-28.0, 114.0], [0.0, 114.0], [28.0, 114.0]]
+            .iter()
+            .map(|&p| v.heart(p))
+            .collect::<Result<_>>()?;
+        let worn = if v.params.contains_key("yard") {
+            Some(Worn::new(v, &index, &rings)?)
+        } else {
+            None
+        };
         Ok(ValleyKinds {
             index,
             yard: hbox([-56.0, -3.0, 56.0, 87.0])?,
-            rings: [[-28.0, 114.0], [0.0, 114.0], [28.0, 114.0]]
-                .iter()
-                .map(|&p| v.heart(p))
-                .collect::<Result<_>>()?,
+            rings,
             green: hbox([-42.0, 150.0, 42.0, 246.0])?,
             market: hbox([50.0, 154.0, 92.0, 240.0])?,
             woods: ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"]
@@ -134,6 +467,7 @@ impl ValleyKinds {
             base: v.f64(&["terraces", "base_m"])?,
             step: v.f64(&["terraces", "step_m"])?,
             water,
+            worn,
         })
     }
 
@@ -197,8 +531,16 @@ impl ValleyKinds {
             if self.rings.iter().any(|c| dist([x, y], *c) <= 9.0) {
                 return self.key("bo_flats");
             }
+            // The packed earth (the Yard, the rings' ground, the smith's plot, the banks), worn
+            // by use where `[yard]` says.
+            let earth = || {
+                self.worn
+                    .as_ref()
+                    .and_then(|w| w.of([x, y]))
+                    .unwrap_or_else(|| self.key("bo_yard"))
+            };
             if inb(self.yard) {
-                return self.key("bo_yard");
+                return earth();
             }
             if inb(self.market) {
                 return self.key("bo_gravel");
@@ -206,7 +548,7 @@ impl ValleyKinds {
             if inb(self.green) {
                 return self.key("bo_grass");
             }
-            return self.key("bo_yard");
+            return earth();
         }
         if t == tag::MONASTERY {
             if inb(self.church) || inb(self.cloister) {

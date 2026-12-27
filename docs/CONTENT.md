@@ -2814,6 +2814,10 @@ the land's files (one table serves the pair and the valley, whose palettes share
 a wear read from the palettes' `tile when dressed` column (prose for people; some rows name
 two tiles).
 
+2026-12-27, G14: two ground rows for the Training Yard's worn ground (WORLD.md 16, LOOK.md
+15.5): `bo_trodden` the yard's `dirt` darker, `bo_yardturf` the camps' `worn_turf`; no tile
+more (the country still wears 31 of 32).
+
 ## 17. The ground cover a client grows (2026-12-26, the client track, K8)
 
 `assets/content/cover.toml` says what grows on a kind of ground round the eye (WORLD.md 8,
@@ -2838,3 +2842,5 @@ the density (0.1 a square metre), on their new turf (15.10): a tuft is 0.6 to 0.
 stood as long grass on grazed ground.
 The same day: the camps' clearings and the Charcoal Clearing grow half the tufts they had
 (0.05 a square metre, tufts and stones), on their worn turf (15.10).
+The same day, G14: the Yard's thin turf along its walls grows tufts and stones at 0.04 a
+square metre; its hard-trodden earth is bare (no row).
