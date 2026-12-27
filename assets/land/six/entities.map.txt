@@ -799,13 +799,13 @@
 {
 "classname" "gm_flame"
 "size" "4"
-"origin" "115200 -111360 5254"
+"origin" "115200 -111360 5550"
 }
 {
 "classname" "light"
 "light" "400"
 "_color" "255 170 90"
-"origin" "115200 -111360 5270"
+"origin" "115200 -111360 5566"
 }
 {
 "classname" "gm_sign"

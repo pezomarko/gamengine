@@ -1,8 +1,8 @@
 # The land as `gm-tools land build` writes it from its inputs (docs/WORLD.md 15): the
 # land's hash, then each file's length and FNV-1a 64. Written by `land build --pin`;
 # `land build --check` and the generator's test rebuild it and compare.
-land 0xb8a463d829e06f2a
-land.gmlm 150262 0xb8a463d829e06f2a
+land 0x91dc1fb52ccfdb24
+land.gmlm 150261 0x91dc1fb52ccfdb24
 pieces/church.bsp 282248 0xefdc2b8a2a7e6075
 pieces/church.lit 281564 0x0084726ab3a137fc
 pieces/cloister.bsp 208620 0x57de1179406f91fd
@@ -120,7 +120,7 @@ tiles/c-12_r1.gmlt 20193 0x98aaec59f7441e98
 tiles/c-12_r10.gmlt 2873 0x82b44d5d1df5936d
 tiles/c-12_r11.gmlt 3123 0xa7edaf2783a2afea
 tiles/c-12_r12.gmlt 3412 0x2a80dd4d9d44528c
-tiles/c-12_r13.gmlt 3506 0x5dcc94fcdbd79bf7
+tiles/c-12_r13.gmlt 3500 0x19df3604e38575d4
 tiles/c-12_r14.gmlt 2881 0x9847517bc00257b3
 tiles/c-12_r15.gmlt 2927 0x77b6850c41e7b9a1
 tiles/c-12_r16.gmlt 2957 0x17ff223ff8a22b13
@@ -193,8 +193,8 @@ tiles/c-14_r-6.gmlt 16018 0x7d3bcb53f85aea1e
 tiles/c-14_r-7.gmlt 2885 0xe0393607eb45bc7e
 tiles/c-14_r-8.gmlt 2846 0x99713fc049342ffb
 tiles/c-14_r-9.gmlt 2796 0x5ee263f189dd401d
-tiles/c-14_r0.gmlt 13605 0x05adc7b45640d5a7
-tiles/c-14_r1.gmlt 19920 0xf6766431eaa1833d
+tiles/c-14_r0.gmlt 13623 0x7e15ff8306e58fbd
+tiles/c-14_r1.gmlt 19886 0x73b992c3874e3297
 tiles/c-14_r10.gmlt 3022 0xb34d6534db6470dc
 tiles/c-14_r11.gmlt 2836 0x7df672f438af29f1
 tiles/c-14_r12.gmlt 2848 0xef00b9bdf775ac8b
@@ -958,7 +958,7 @@ tiles/c14_r-10.gmlt 12288 0xc641e251c631dd1c
 tiles/c14_r-11.gmlt 2872 0xf9a2df2a707dc8a3
 tiles/c14_r-12.gmlt 2873 0x26cbeec1e8c56f41
 tiles/c14_r-13.gmlt 2902 0x7680aadfead015ef
-tiles/c14_r-14.gmlt 3717 0x1f736d4d20dc3934
+tiles/c14_r-14.gmlt 3734 0x11bb5cf9511251aa
 tiles/c14_r-15.gmlt 2602 0x45c38b02ef8c7265
 tiles/c14_r-16.gmlt 1487 0xb9eeb9bac54a4092
 tiles/c14_r-17.gmlt 1276 0xb46fd55766689352
@@ -1460,7 +1460,7 @@ tiles/c8_r6.gmlt 3665 0x3a7a5e862930f37c
 tiles/c8_r7.gmlt 5189 0x4cd97f5b4dd44d81
 tiles/c8_r8.gmlt 17614 0xcd70a1a6185914bb
 tiles/c8_r9.gmlt 16134 0xe16e224a554578f8
-tiles/c9_r-1.gmlt 3171 0x078d68717e302106
+tiles/c9_r-1.gmlt 3168 0xeacf2dadd420d5f1
 tiles/c9_r-10.gmlt 2829 0x07bb0e55130e99d5
 tiles/c9_r-11.gmlt 2964 0x187c84f75320c5b3
 tiles/c9_r-12.gmlt 2804 0xff8b1431543b5407

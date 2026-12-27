@@ -178,12 +178,14 @@ pub const COUNTRY: Counts = Counts {
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces; since 2026-12-27 the six zones' 228, the three
-    // ways out over the void broken at their second span (docs/WORLD.md 17).
-    solids: 4109,
-    unseen: 102_016,
-    // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
+    // ways out over the void broken at their second span, and the Dead Oak's and the Beacon's
+    // two more boxes (docs/WORLD.md 17).
+    solids: 4111,
+    unseen: 102_015,
+    // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
+    // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_479, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 18,
+        13_433, 64_478, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 18,
         5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],

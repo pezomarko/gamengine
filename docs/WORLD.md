@@ -4383,3 +4383,16 @@ by a pattern (1 to 23 m), a row of stumps across the gorge or the water with not
 Old Causeway under water (a deck a body may stand on below the surface, the water rule's edge);
 a sign or a barrier at the break (dressing, and a wall the order does not ask for); keeping the
 long decks with a marker at their ends (a walker still meets the deck running on).
+
+*The landmarks given mass, within the plan.* Where the plan's landmark did not carry from where
+a walker steers by it, its boxes grew in the six zones' table: the Dead Oak to 55 m (was 45),
+its trunk 5 m thick, four limbs at four heights and four yaws with short tips (two long
+upturned arms read as a cactus); the Standing Stones 3.5 by 1.9 m and 1.3 times taller (12 to
+14 m); the Beacon's tower 8 m square and 28 m over its pad, its brazier 4 m, and on it a fire
+of the lantern's flat light colour, 3 m (the flame and its light raised onto it); the Ferry
+House's mast 35 m and 1 m thick, its yard 8 m, its flag 6 by 4 m. One broadleaf of the Old
+Forest gives way to the oak's footprint (63,826 trees by rule). Seen: close and at a few hundred
+metres each reads as what it is; from a kilometre the stones, the Beacon and the oak are still
+small at true scale in the far air, the client's (its list). Rejected: a new model (none is
+needed for boxes); a landmark taller than the plan's character (a 45 m oak is already twice the
+canopy). Pins: `country` 0x91dc1fb52ccfdb24, `lake` 0x9b93916c7f667bc5.
