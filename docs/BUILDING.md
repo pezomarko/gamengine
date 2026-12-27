@@ -936,7 +936,11 @@ give`: things in the bag, a weapon worn), `65-rite.ui` (the rite at the town's a
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
 that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
 NAME ZONE X,Y,Z YAW`, `NN before NAME ZONE CLASS KEY=VALUE DIST [UP]` (in front of that thing of
-the map, facing it, wherever the map has it: `scripts/dev/spot.py`), `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
+the map, facing it, wherever the map has it: `scripts/dev/spot.py`; on a slot whose stack
+plays a land as that zone, `land-stack.sh --journey`, the land's places, read from its
+`land.gmlm`, 2026-12-27; `stage.sh before --slot S ...` does one by hand; spot.py takes the
+first entity that matches, so on the land `gm_rack =` finds the City's rack, and the valley's
+is named by its goal, `gm_goal key=rack`), `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
 names its steps (`step the inventory`): a widget that is gone fails the run with the line,
 the step and the screen's words, thirty seconds after it was looked for. Pictures are
 named `NN-what`, the part's tens first, so a sheet reads in the order played.
