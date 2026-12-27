@@ -1240,7 +1240,8 @@ bit.
   open solids it floods against (once a second, not every tick), and the renewal reads the
   bodies of its own tick (the director's view refreshed first): a body that came in that tick
   was held for a second later.
-- **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
+- **A mind's search on land stopped at 20,000 nodes** (until 2026-12-26, the next line;
+  `MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
   table, so a search for a body it cannot reach expands its whole cap. A chase within a leash
@@ -1402,7 +1403,8 @@ search's cost but how many of their end tiles the walks before them had left hel
 road costs is in the fine searches: with its estimate halved a search expands more nodes, and
 the walk's steering took 9.6 s of the machine's time over its 425.7 s against 5.1 s over 367.6
 s, 22.4 ms a second walked against 13.9, 61% more. (A zone's minds search the tiles round
-their posts, and their searches stop at 20,000 nodes whatever the road.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
+their posts, and their searches share 4,096 nodes a tick whatever the road: "All the minds'
+searches of a tick share 4,096 nodes", above, since 2026-12-26.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
 bit a node).
 
 Rejected: roads as places (the brief's); a road's cost by its distance from the plan's lines

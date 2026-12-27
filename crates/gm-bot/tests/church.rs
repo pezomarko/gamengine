@@ -33,6 +33,11 @@ const COURT: [f32; 2] = [102700.0, 115008.0];
 /// The Gateway's first `first` spawn, where a new character arrives.
 const GATEWAY: Vec3 = Vec3::new(77760.0, 68448.0, 6488.0);
 
+/// The count of nodes a short way here is found within, measured under it (a bound for this
+/// test, not a mind's: all the minds of a zone on land share 4,096 a tick, `MIND_EXPANSIONS`;
+/// a bot's own searches are its own).
+const SHORT: usize = 20_000;
+
 /// A way from `from` to `to` within `budget` nodes looked at: its nodes, its length in units
 /// and the nodes it looked at.
 fn way(nav: &TiledNav, what: &str, from: Vec3, to: Vec3, budget: usize) -> (usize, f32, usize) {
@@ -73,7 +78,7 @@ fn a_newcomer_finds_its_way_into_the_church_and_through_every_piece() {
         "the court to the altar",
         on(COURT[0], COURT[1]),
         ALTAR,
-        20_000,
+        SHORT,
     );
     // The long way a newcomer bot plans once (`journey::LONG_EXPANSIONS`). Before the search's
     // estimate was a norm (COMPANIONS.md 7, 2026-12-27) it gave up at the cap inside fourteen
@@ -93,20 +98,20 @@ fn a_newcomer_finds_its_way_into_the_church_and_through_every_piece() {
         "the cloister's slype to its garth",
         on(94800.0, 115712.0),
         Vec3::new(96200.0, 115912.0, 9466.0),
-        20_000,
+        SHORT,
     );
     way(
         &nav,
         "the smithy's front to its floor",
         on(76400.0, 74944.0),
         Vec3::new(76064.0, 75012.0, 6504.0),
-        20_000,
+        SHORT,
     );
     way(
         &nav,
         "through the North Gate",
         on(0.0, 46900.0),
         on(0.0, 48400.0),
-        20_000,
+        SHORT,
     );
 }

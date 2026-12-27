@@ -404,8 +404,8 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
 - **On land (2026-12-25, package WN2).** The director holds the land's tiles round its posts
   and round the bodies its minds are near, and its minds walk them as they walk a map's grid,
   with the same rules and numbers (docs/WORLD.md 7, "Minds on land"). Two things are the land's:
-  a mind's search there stops at 20,000 nodes (`MIND_EXPANSIONS`: the tiles have no table to say
-  at once that there is no way), and a tile nobody holds is, to a mind, a tile without a floor
+  the minds' searches of a tick share 4,096 nodes (`MIND_EXPANSIONS`, since 2026-12-26; until then
+  20,000 a search: the tiles have no table to say at once that there is no way), and a tile nobody holds is, to a mind, a tile without a floor
   (none is built inside a tick). Posts, leashes, encounters and pull one, fight all are this
   document's, unchanged.
 
@@ -1143,6 +1143,66 @@ How long the whole dungeon takes such a leader (seconds, median; runs of 100 don
 Sorceress 216 (100), Veteran 255 (99), Elder 265 (98), Huntress 265 (97), Brute 276 (94), Thief
 284 (88), Soldier 292 (91), Whelp 308 (90). The long ones wiped at the Warden: the squad comes
 back a body at a time, walks into him again within seconds, and seldom recovers.
+
+### The valley's fights, measured (2026-12-27, package K11)
+
+W6 4.8 asked whether a bound newcomer alone passes Monastery Valley's three fights: Orchard
+Wood's camp (`orchard`: a shield-bearer and two cutthroats), Ridge Wood's (`ridge`: a sentinel
+and two venomers on a shelf 3 m up) and the Captain at the Spring (`spring`). Measured offline
+on the first build itself (`cargo test --release -p gm-ai --test valley -- --ignored
+--nocapture`, `GM_LAND` the first build; the director on the land's tiles as a zone on land
+runs it, the newcomer on tiles of its own as a bot walks them): a new character of each of the
+eight bodies with its own weapon, every cell of its bar open and its Signature woken, played by
+the raider brain from the fight's own goal, 8 seeds; a fight passes when it is won at its
+first go. Passes of 8, the bodies in the order brute, veteran, soldier, huntress, sorceress,
+elder, whelp, thief:
+
+| Alone | As placed | One man fewer | The leader alone | The other leader |
+|---|---|---|---|---|
+| Orchard Wood | 4 0 0 1 7 3 0 0 | 4 2 0 3 8 6 0 0 | 8 7 0 8 8 8 0 0 | 0 0 0 0 0 0 0 0 |
+| Ridge Wood | 0 0 0 0 0 0 0 0 | 0 0 0 0 0 0 0 0 | 0 0 0 1 6 1 0 0 | 0 0 0 0 2 0 0 0 |
+| The Captain (500, 1.0, 250) | 0 0 0 0 0 0 0 0 | | | |
+
+| Alone, three bandages drunk under half its health | As placed | One man fewer | The leader alone | The other leader |
+|---|---|---|---|---|
+| Orchard Wood | 8 3 0 3 8 3 0 0 | 8 6 2 8 8 7 0 0 | 8 8 7 8 8 8 0 2 | 2 0 0 0 2 0 0 0 |
+| Ridge Wood | 0 0 0 0 0 0 0 0 | 0 0 0 0 1 0 0 0 | 8 3 6 6 8 4 0 0 | 0 0 0 0 6 0 0 0 |
+| The Captain (500, 1.0, 250) | 3 0 0 0 6 0 0 0 | | | |
+
+(A lone raider left a fight at 45% of its health so that its squad held it; alone that only
+reset the camp, so one with no squad stays, `Raider::stays`, and drinks the first cell of its
+item bar. The Soldier's sword lands about 7 a blow, 2 through a shield wall, against the
+shield-bearer's 160: he loses a straight trade with the man alone; the Whelp passes nothing
+anywhere.)
+
+**Decided by the architect (2026-12-27): the valley's fights are a commander's with the squad
+the valley lends**, W6 4.8's own fallback: the Dungeon's three (ironclad, mender, frostweaver:
+its zone's recruits), no bandages, as the journey's measure. Passes of 8, median seconds engaged
+to cleared:
+
+| With the squad | Orchard Wood | Ridge Wood | The Captain (1,000, 1.5, 400) |
+|---|---|---|---|
+| Brute | 8, 26 | 8, 23.5 | 8, 136 |
+| Veteran | 8, 23.5 | 8, 26.5 | 8, 105 |
+| Soldier | 8, 30 | 8, 28 | 8, 152 |
+| Huntress | 8, 31.5 | 8, 29.5 | 8, 121 |
+| Sorceress | 8, 19 | 8, 24.5 | 8, 86 |
+| Elder | 8, 34 | 8, 32 | 8, 106 |
+| Whelp | 8, 44.5 | 8, 36 | 7, 199 |
+| Thief | 8, 27 | 8, 25 | 7, 140 |
+
+The camps stay as placed (14 to 132 s; the Sorceress's 19 at Orchard Wood is at the 20 s line
+and left). The Captain's three numbers, the only ones tuned, with the squad (passes of 8, the
+same order) and alone with three bandages: 500, 1.0, 250 (W6's): 8 for every body in 38 to 107
+s, and alone the Brute 3 and the Sorceress 6; 1,000, 2.0, 400: 5 8 6 8 8 8 2 6; 1,500, 2.0,
+400: 0 0 0 1 7 2 0 0; 750, 2.0, 300: 7 8 7 8 8 8 4 8; 800, 1.5, 300: 8 for every body, the
+slowest 296 s; **1,000, 1.5, 400 (taken): 7 or 8 for every body in 76 to 206 s (the Warden's
+line: 45 to 300), alone 0 for every body.** Rejected: one newcomer alone (W6's D5, turned down by
+the measure: with three bandages no make-up of existing rows gets every body to 6 of 8); a camp
+of one leader (the Whelp and the Thief still pass none); the valley's men made weaker (no number
+of an existing row changes); W6's line for the Captain alone, "3 to 6 of 8": a boss one body
+fells alone is no boss for four. The squad on land is not built yet (the land's zone refuses
+`--squads`): the switch-over needs it.
 
 ## 12. The tutorial dungeon
 
