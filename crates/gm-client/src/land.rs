@@ -837,7 +837,8 @@ impl Land {
                 }
             }
         }
-        if self.coming.flying {
+        // (Not while the site rests: RV9, finding 1.)
+        if self.coming.flying || !fetch::site_ready(0) {
             return;
         }
         let now = fetch::now();
