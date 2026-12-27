@@ -1904,6 +1904,20 @@ scripts/check-land-stack.sh
 GM_TEST_LAND=$PWD/target/land/pair cargo test -p gm-server --lib on_the_pair -- --ignored --nocapture
 ```
 
+`scripts/check-land-water.sh` is the check of the water rule through the hub (WORLD.md 2.3,
+"Deep water carries a body back"): the country's stack fresh in a directory of the run's own
+(`PORT` as above), a bot set down on River Mouth's strand that walks into the sea, then on
+the lake's shore that walks into the lake. It passes when the bot is told the water's
+sentence, the hub's record after it left is a place that is not deep, and it comes back
+within a unit of that record; about a minute. The rule on the built country by the mover's
+own walk (the sea from three zones, a fall off the Sea Cliffs, the lake, the river; what is
+not carried back; the world walk's loop) is three ignored tests:
+
+```sh
+scripts/check-land-water.sh
+GM_TEST_LAND=$PWD/target/land/country cargo test -p gm-server --lib on_the_country -- --ignored --nocapture
+```
+
 `scripts/check-world-walk.sh` is the world walk, the owner's proof of the country (WORLD.md 11,
 "The world walk", 2026-12-27): the country's stack fresh (`land-stack.sh start --country`; its
 own Postgres, `PORT` 26440 and the nineteen after it), and bots that log in at the hub as players
