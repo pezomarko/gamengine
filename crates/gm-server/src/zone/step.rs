@@ -148,6 +148,7 @@ impl Run {
                     s.kick(w(W::SaidKickedIdleText), 5);
                 }
             }
+            self.keep_inside();
         }
     }
 

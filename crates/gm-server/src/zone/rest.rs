@@ -810,4 +810,73 @@ mod tests {
                 .any(|s| s.origin.truncate().distance(at.truncate()) <= 160.0)
         );
     }
+
+    /// docs/WORLD.md 16, "A gate that opens by the journey" (review RV13): a body found out of
+    /// the zone of the land that its gates keep it in (it went round a gate, over a wall's
+    /// end) is put back at the rest place of that zone nearest to it; one that may be there
+    /// (bound: the Narrows are open to it) is left where it is.
+    #[tokio::test]
+    async fn one_found_beyond_a_gate_shut_to_it_is_put_back_inside() {
+        let dir = std::env::temp_dir().join(format!("gm-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tiles = [[0, 0], [1, 0], [0, 1], [1, 1]]
+            .map(|at| (Tile::flat(at, 4096, 64, 0).unwrap(), TileData::default()))
+            .to_vec();
+        let zone = |key: &str, x0: i32, x1: i32| gm_land::regions::Zone {
+            key: key.into(),
+            outline: vec![[x0, 0], [x1, 0], [x1, 8192], [x0, 8192]],
+            air: Vec::new(),
+        };
+        let spawn = |x: i32, rest: &str| {
+            format!(
+                "{{\n\"classname\" \"gm_spawn\"\n\"rest\" \"{rest}\"\n\"origin\" \"{x} 2000 40\"\n\"angle\" \"0\"\n}}\n"
+            )
+        };
+        let gate = "{\n\"classname\" \"gm_gate\"\n\"key\" \"narrows\"\n\"inside\" \"monastery_valley\"\n\"origin\" \"4096 2000 72\"\n\"size\" \"16 256 144\"\n}\n";
+        Source {
+            side: 4096,
+            spacing: 64,
+            tiles,
+            zones: vec![
+                zone("monastery_valley", 0, 4096),
+                zone("lake_country", 4096, 8192),
+            ],
+            places: [spawn(2000, "r1"), spawn(6000, "r2"), gate.to_string()].concat(),
+            ..Source::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut run = a_run(world);
+        let beyond = Vec3::new(6000.0, 3000.0, 40.0);
+        let id = a_body(&mut run, beyond);
+        let (mut yard, in_yard) = crate::zone::practice::tests::a_yard(
+            false,
+            "soldier",
+            gm_core::vocab::Mode::Action,
+            "starter_sword",
+        );
+        run.hub_slots
+            .insert(id, yard.hub_slots.remove(&in_yard).unwrap());
+        // Bound: the Narrows are open to it, and the land beyond is its to walk.
+        run.hub_slots.get_mut(&id).unwrap().journey = gm_net::control::Journey {
+            passed: vec!["rite".into()],
+            bound: true,
+        };
+        run.keep_inside();
+        assert_eq!(run.zone.player(id).unwrap().mover.mv.origin, beyond);
+        // Unbound: put back at the valley's rest place, the nearest inside.
+        run.hub_slots.get_mut(&id).unwrap().journey = Default::default();
+        run.keep_inside();
+        let at = run.zone.player(id).unwrap().mover.mv.origin;
+        assert!(
+            at.truncate().distance(Vec2::new(2000.0, 2000.0)) <= 160.0,
+            "{at}"
+        );
+        // And left there: it is inside now.
+        run.keep_inside();
+        assert_eq!(run.zone.player(id).unwrap().mover.mv.origin, at);
+    }
 }

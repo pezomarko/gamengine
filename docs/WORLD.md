@@ -4253,7 +4253,8 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
 - **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
   land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
   the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
-  bound). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  bound), `inside` (the land's zone it closes, `monastery_valley`; none: the one its bar's
+  middle stands in). It opens to a bound character that has its trial: the Narrows with no `needs`, the
   West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
   body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
   journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
@@ -4268,7 +4269,14 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   stands in a gate's bar (review RV13: the shut leaves were solids for every body, so the
   Narrows opened to nobody; on the test land since, bound, through the Narrows to 330 units
   past the bar and through the West Pass with `spring` passed, held there without it, and
-  unbound held at the Narrows). Within 5 m of a shut gate's bar the tracker says its
+  unbound held at the Narrows). **The net under the walls** (review RV13, second finding: a
+  body with the Leap went round the bar over the Narrows' wall's west end, 41 of 1,125 ways
+  tried): once a second the zone puts back a body found out of the zone that every gate of
+  it keeps the body in (`gate::keeping`: an unbound one, outside Monastery Valley; a bound one
+  without `spring` is not kept, the Narrows being open to it and the way round with them), at
+  that zone's rest place nearest to it, and tells it the nearest gate's sentence; out of
+  every zone (the world's edge) counts as outside; a map has no gate and asks nothing. The
+  walls' ends themselves are the designer's. Within 5 m of a shut gate's bar the tracker says its
   sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
   finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
   **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open

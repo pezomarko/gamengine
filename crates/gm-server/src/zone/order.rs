@@ -15,6 +15,16 @@ use gm_words::order;
 
 use super::*;
 
+/// A land's gate's sentence (`said.gate_<key>`): the words table finds no `said` row by its
+/// key at run time, so each gate's is named here, as the client names them.
+fn gate_said(key: &str) -> Option<&'static str> {
+    Some(gm_words::w(match key {
+        "narrows" => gm_words::W::SaidGateNarrowsText,
+        "pass" => gm_words::W::SaidGatePassText,
+        _ => return None,
+    }))
+}
+
 /// What a body is told of a room's return: the stage's room, when, for whom (itself, when
 /// it needs the room too), and whether they carry nothing.
 type Told = (usize, Tick, EntityId, bool);
@@ -139,6 +149,65 @@ impl Run {
             .filter(|_| !waits)
             .map_or(0, |room| 1 << room);
         self.director.set_order(&mut self.zone, body, shut, needs);
+    }
+
+    /// Once a second, on land (docs/WORLD.md 16, "A gate that opens by the journey"; review
+    /// RV13): a body found outside the zone of the land that every gate of it keeps it in
+    /// (`gm_land::gate::keeping`: an unbound one, outside Monastery Valley) went round a gate,
+    /// over a wall's end, and is put back at the rest place of that zone nearest to it, and
+    /// told the nearest gate's sentence. Out of every zone (the world's edge) is outside. A
+    /// body in a zone that keeps it too is left where it is.
+    pub(super) fn keep_inside(&mut self) {
+        let Some(land) = self.world.land() else {
+            return;
+        };
+        let (zones, gates) = (land.zones(), land.gates());
+        if gates.is_empty() {
+            return;
+        }
+        let zone_of = |at: Vec3| land.zone_at(at.x, at.y).map(|z| zones[z.zone].key.as_str());
+        let mut back = Vec::new();
+        for (id, slot) in self
+            .hub_slots
+            .iter()
+            .filter(|(_, s)| s.ghost_since.is_none())
+        {
+            let Some(p) = self.zone.player(*id).filter(|p| p.alive) else {
+                continue;
+            };
+            let (j, at) = (&slot.journey, p.mover.mv.origin);
+            let keeps = gm_land::gate::keeping(gates, &j.passed, j.bound);
+            let here = zone_of(at);
+            if keeps.is_empty() || here.is_some_and(|z| keeps.contains(&z)) {
+                continue;
+            }
+            let inside =
+                |r: &&crate::world::RestPlace| zone_of(r.middle.extend(at.z)) == Some(keeps[0]);
+            let places: Vec<_> = self
+                .world
+                .rest_places
+                .iter()
+                .filter(inside)
+                .cloned()
+                .collect();
+            let far = |r: &&crate::world::RestPlace| r.middle.distance(at.truncate());
+            let Some(place) = places.iter().min_by(|a, b| far(a).total_cmp(&far(b))) else {
+                continue;
+            };
+            let walled = super::fixtures::walled(&self.world, &self.fixed);
+            let (to, yaw) = super::rest::spot_in(&self.zone, &walled, place);
+            let near = |g: &&gm_land::gate::Gate| (g.bar.mins + g.bar.maxs).distance(at * 2.0);
+            let gate = gates.iter().min_by(|a, b| near(a).total_cmp(&near(b)));
+            back.push((*id, to, yaw, gate.map(|g| g.key.clone())));
+        }
+        for (id, to, yaw, gate) in back {
+            info!(entity = id, gate = ?gate, "found beyond a gate shut to it: put back inside");
+            self.zone.put_at(id, to, yaw);
+            let said = gate.as_deref().and_then(gate_said);
+            if let (Some(s), Some(said)) = (self.sessions.get(&id), said) {
+                zone_line(s, said);
+            }
+        }
     }
 
     /// A pass of `character` goes to the hub, or the hub has answered it. Only a stage's own
