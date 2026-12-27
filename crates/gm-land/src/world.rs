@@ -20,6 +20,7 @@ use thiserror::Error;
 use gm_bsp::Entity;
 
 use crate::file::TileData;
+use crate::gate::{Gate, gates_in};
 use crate::ground::{Ground, GroundError};
 use crate::piece::{Piece, PieceContact};
 use crate::regions::{InZone, Water, WaterAt, Zone, water_at, zone_at};
@@ -78,6 +79,8 @@ pub struct LandWorld {
     zones: Vec<Zone>,
     waters: Vec<Water>,
     places: Vec<Entity>,
+    /// The gates among the places (`crate::gate`), read once with them.
+    gates: Vec<Gate>,
 }
 
 /// A solid checked and its planes made, once (docs/WORLD.md 8, "The land in a browser"): a
@@ -180,6 +183,7 @@ impl LandWorld {
             zones: Vec::new(),
             waters: Vec::new(),
             places: Vec::new(),
+            gates: Vec::new(),
         })
     }
 
@@ -233,6 +237,7 @@ impl LandWorld {
         self.kinds = kinds.into_iter().map(|(_, k)| k).collect();
         self.zones = zones;
         self.waters = waters;
+        self.gates = gates_in(&places);
         self.places = places;
         self
     }
@@ -260,6 +265,11 @@ impl LandWorld {
     /// The land's places, as a map's entities: `gm_bsp`'s readers read them.
     pub fn places(&self) -> &[Entity] {
         &self.places
+    }
+
+    /// The gates across its roads that open by the journey (`crate::gate`).
+    pub fn gates(&self) -> &[Gate] {
+        &self.gates
     }
 
     /// Which zone `(x, y)` is in and how far it is from the zone's line.

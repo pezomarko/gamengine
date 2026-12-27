@@ -32,6 +32,9 @@ pub(super) struct Order {
     passing: HashMap<CharacterId, u32>,
     told: HashMap<EntityId, Told>,
     said: HashMap<EntityId, Instant>,
+    /// The land's gates that open by the journey (docs/WORLD.md, "A gate that opens by the
+    /// journey"); none on a map.
+    gates: Vec<gm_land::gate::Gate>,
 }
 
 impl Order {
@@ -44,8 +47,15 @@ impl Order {
         zone: &mut Zone,
         director: &mut Director,
     ) -> Order {
+        let gates = match &world.geometry {
+            crate::world::Geometry::Land(land) => land.gates().to_vec(),
+            crate::world::Geometry::Map(_) => Vec::new(),
+        };
         if !cfg.wild {
-            return Order::default();
+            return Order {
+                gates,
+                ..Order::default()
+            };
         }
         let rooms = rooms::rooms_in(&world.areas, &world.goals, pack, &world.name);
         let of_it = rooms.iter().map(|r| gm_ai::Room {
@@ -57,6 +67,7 @@ impl Order {
         director.set_grounds(&grounds.collect::<Vec<_>>());
         Order {
             rooms,
+            gates,
             ..Order::default()
         }
     }
@@ -105,6 +116,10 @@ impl Run {
         let Some(slot) = self.hub_slots.get(&body) else {
             return;
         };
+        // The land's gates shut to it: walls to it alone, as its client predicts them.
+        let (journey, gates) = (&slot.journey, &self.order.gates);
+        let bars = gm_land::gate::shut_bars(gates, &journey.passed, journey.bound);
+        self.zone.set_gates(body, bars);
         if self.order.rooms.is_empty() {
             return;
         }

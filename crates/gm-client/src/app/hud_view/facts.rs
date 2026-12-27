@@ -626,6 +626,8 @@ impl HudFacts {
                 }
                 t.keys = o.hud.keys.facts(doors, pack);
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
+                // A land's gate shut to the character, within reach (`keep_gates`).
+                t.notes.extend(o.hud.gate.map(str::to_string));
                 // (An ability's picture is asked for by its key, as a cell's is.)
                 if let Some((icon, _, _)) = &mut t.earns {
                     let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();
@@ -891,7 +893,8 @@ pub(crate) fn goal_of(
         });
     }
     let way = format!("to:{}", stage.zone);
-    let own = marks.goals.iter().find(|g| g.key == stage.key);
+    let home = goal_counts(&stage.zone, &o.zone_name, !c.fixtures().is_empty());
+    let own = marks.goals.iter().find(|g| g.key == stage.key && home);
     let (goal, place) = match own {
         Some(goal) => (goal, stage.key.as_str()),
         None if stage.zone != o.zone_name => (
@@ -913,6 +916,13 @@ pub(crate) fn goal_of(
         dist: far(&goal.origin),
         here: marks.is_here(&goal.key, goal.origin, me),
     })
+}
+
+/// Whether a goal of a stage's key in this map marks the stage (START.md 5, "A stage's goal
+/// in its own zone"): in the stage's zone, and in another only where no raid's doors stand,
+/// so that the Dungeon's altar room does not catch the pointer of a Rite of the valley's.
+pub(super) fn goal_counts(stage_zone: &str, here: &str, raid: bool) -> bool {
+    stage_zone == here || !raid
 }
 
 /// The stage the tracker is on and its place (`None` where this map has no mark for it): my
@@ -963,7 +973,7 @@ fn tracker_facts(
         title: find("stage", &stage.key, "name")
             .unwrap_or(&stage.name)
             .to_string(),
-        count: Some((index + 1, pack.stages.len())),
+        count: Some(pack.in_part(index)),
         task: asked
             .or_else(|| washing.map(str::to_string))
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))

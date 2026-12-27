@@ -126,10 +126,9 @@ impl Facts {
                 });
             }
         }
-        let n = pack.stages.len();
-        let at = pack
-            .stage_of(gm_net::control::RITE)
-            .map_or(n, |(i, _)| i + 1);
+        // (Counted within its part: START.md 5, "Stages in parts".)
+        let rite = pack.stage_of(gm_net::control::RITE);
+        let (at, n) = rite.map_or((0, 0), |(i, _)| pack.in_part(i));
         Facts {
             over: say(W::RiteOver, &[("n", at.into()), ("max", n.into())]),
             name: around.name.to_string(),

@@ -328,8 +328,8 @@ start() {
     arena_door="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
     dungeon_door="$(sed -n 's/^ *zone dungeon .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
     [[ -n "$arena_door" && -n "$dungeon_door" ]] || { echo "land-stack: no 'zone arena|dungeon ... --requires' in $PLAY"; "$PLAY" stop; exit 1; }
-    map_zone arena $((P + 4)) --replay-dir "$D/replays" --requires "$arena_door"
-    map_zone dungeon $((P + 6)) --requires "$dungeon_door" --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
+    map_zone arena $((P + 4)) --replay-dir "$D/replays" --requires "$arena_door" --behind-a-door
+    map_zone dungeon $((P + 6)) --requires "$dungeon_door" --peace-for-unbound --behind-a-door --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
     zones+=(arena dungeon)
   fi
   local z up

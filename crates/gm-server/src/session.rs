@@ -618,7 +618,7 @@ impl Session {
                     self.interest.halved += u64::from(band != dist);
                     let scheduled =
                         base_rec.is_none() || band_scheduled(zone.rate, tick, e.id, band);
-                    let rec = match base_rec {
+                    let mut rec = match base_rec {
                         Some(b) if !scheduled => *b,
                         // Health rides along for the client's own party, for creatures,
                         // and for the body it targets (MODES.md 5.2).
@@ -633,6 +633,11 @@ impl Session {
                         }
                         _ => e.state,
                     };
+                    // A body this client's own walks through for peace (PROTOCOL.md 5:
+                    // the status mask's bit 23; docs/WORLD.md 16).
+                    if scheduled && zone.passes_through(self.id, e.id) {
+                        rec.status |= gm_net::snapshot::PASSES;
+                    }
                     droppable.push((e.id, dist, land && self.sky_last[i]));
                     snap.entities.push(rec);
                 } else {

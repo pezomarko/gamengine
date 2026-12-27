@@ -2312,6 +2312,7 @@ distance = "{dist}"
 route_town_to_dungeon = "Take the Dungeon Road out of the Square."
 route_dungeon_to_town = "The Town is back up the road."
 nothing_left = "Every stage is done."
+part_valley = "Monastery Valley"   # the journey tab's heading over the valley's part (2026-12-27; nothing reads it before the switch-over)
 
 # ---------- the HUD corner (frame.rs:1048: "{zone id}  Esc menu  Enter chat") ----------
 [corner]

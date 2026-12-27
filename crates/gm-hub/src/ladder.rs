@@ -41,6 +41,9 @@ pub struct Step {
     /// rite) holds nothing back.
     pub blocks: bool,
     pub reward: Reward,
+    /// Of the journey's own part: only its stages wait for one another, and the rite asks
+    /// for them alone (START.md 5, "Stages in parts").
+    pub journey: bool,
 }
 
 /// The pack's stages in the order they are walked.
@@ -65,6 +68,7 @@ pub fn ladder_of(pack: &ContentPack) -> Vec<Step> {
             opens: s.opens,
             blocks: pack.fought(s),
             reward: s.reward,
+            journey: s.part.is_empty(),
         })
         .collect()
 }
@@ -72,7 +76,8 @@ pub fn ladder_of(pack: &ContentPack) -> Vec<Step> {
 /// The stage a pass of `trial` has to wait for (START.md 5, "In order"): the trial of the
 /// first fought stage before `trial`'s own that a character with `passed` has not passed.
 /// `None`: it is `trial`'s turn; or it has no turn to wait for: no stage's fight is judged
-/// by it, the character has it already, or its journey is walked (the rite is done).
+/// by it, the character has it already, its journey is walked (the rite is done), or its
+/// stage is of another part than the journey's own (START.md 5, "Stages in parts").
 pub fn first_comes<'a>(ladder: &'a [Step], trial: &str, passed: &[String]) -> Option<&'a str> {
     let has = |t: &str| passed.iter().any(|p| p == t);
     if has(trial) || has(RITE) {
@@ -80,10 +85,11 @@ pub fn first_comes<'a>(ladder: &'a [Step], trial: &str, passed: &[String]) -> Op
     }
     let at = ladder
         .iter()
-        .position(|s| s.trial == trial || s.beside.iter().any(|t| t == trial))?;
+        .position(|s| s.trial == trial || s.beside.iter().any(|t| t == trial))
+        .filter(|&at| ladder[at].journey)?;
     ladder[..at]
         .iter()
-        .find(|s| s.blocks && !has(&s.trial))
+        .find(|s| s.journey && s.blocks && !has(&s.trial))
         .map(|s| s.trial.as_str())
 }
 
@@ -93,7 +99,7 @@ pub fn first_comes<'a>(ladder: &'a [Step], trial: &str, passed: &[String]) -> Op
 pub fn locked_by(ladder: &[Step], passed: &[String]) -> u8 {
     const CELLS: u8 = locked::SECOND | locked::SPELL;
     let mut bits = ladder.iter().fold(0, |b, s| b | s.opens) & CELLS;
-    for step in ladder {
+    for step in ladder.iter().filter(|s| s.journey) {
         if passed.contains(&step.trial) {
             bits &= !step.opens;
         } else if step.blocks {
@@ -490,6 +496,7 @@ mod tests {
             opens,
             blocks,
             reward: Reward::default(),
+            journey: true,
         }
     }
 
@@ -525,6 +532,17 @@ mod tests {
         // No stage's fight: a trial of its own has no turn. And no ladder, no order.
         assert_eq!(waits("fishing", &[]), None);
         assert_eq!(first_comes(&[], "warden", &[]), None);
+        // A stage of another part waits for none of the journey's, nor for its own part's
+        // (START.md 5, "Stages in parts"), and holds nothing of the journey's back.
+        let valley = |trial: &str| Step {
+            journey: false,
+            ..step(trial, 0, true)
+        };
+        let ladder = [ladder.to_vec(), vec![valley("orchard"), valley("spring")]].concat();
+        let passed: Vec<String> = vec!["arrival".into()];
+        assert_eq!(first_comes(&ladder, "spring", &passed), None);
+        assert_eq!(first_comes(&ladder, "orchard", &[]), None);
+        assert_eq!(first_comes(&ladder, "gate", &passed), Some("yard"));
     }
 
     /// START.md 5: a cell opens with its stage's pass once every fought stage before it

@@ -330,6 +330,7 @@ impl Run {
         // What the body plays of the reading: in the practice ground the rack's weapon
         // stays in the hand and has no make (START.md 3.3).
         let mut played = (reading.gear, reading.templates.clone());
+        let keeps_the_peace = self.keeps_the_peace();
         if let Some(slot) = self.hub_slots.get_mut(&body) {
             slot.gear_seq = reading.seq;
             slot.worn = reading.templates.clone();
@@ -352,7 +353,7 @@ impl Run {
                 slot.journey = reading.journey.clone();
                 self.director.set_passed(body, &slot.journey.passed);
                 // (Bound: at war with the other players from now on, WORLD.md 16.)
-                if self.world.land().is_some() && self.cfg.wild {
+                if keeps_the_peace {
                     self.zone.set_peaceful(body, !reading.journey.bound);
                 }
                 moved = true;

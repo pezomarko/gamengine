@@ -1388,6 +1388,19 @@ fn the_last_blows_are_kept_with_what_they_were_and_ticks_are_one_row() {
     assert_eq!(log.last().count(), 0);
 }
 
+#[test]
+fn who_struck_and_left_keeps_the_name_in_this_life() {
+    let mut log = Blows::default();
+    log.struck_by(7, Some(death::Who::person("Ironclad")));
+    log.took(7, 11, &[], 1.0);
+    log.struck_by(7, None);
+    log.took(7, 3, &[(Status::Bleed, 7, 3)], 4.0);
+    assert_eq!(log.who(7).map(|who| who.name).as_deref(), Some("Ironclad"));
+    assert_eq!(log.who(9), None);
+    log.clear();
+    assert_eq!(log.who(7), None);
+}
+
 /// A blow is told as it lands. What the last frame drew is a render delay older (two ticks
 /// at 20 Hz) and a frame: together a dagger's whole wind-up where frames are slow. So a blow
 /// has its name from what the zone's newest snapshots say its body is at, not from the

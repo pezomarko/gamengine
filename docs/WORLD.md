@@ -2251,11 +2251,23 @@ Both browser builds draw and walk a land; the native client does what it did.
   a tile of the window that failed to come keeps the wait until it comes, for a failed
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
-  page's line is the land's alone to say (the wait's end wiped it); after 30 s the page says the land is still coming (the zone waits two minutes
-  for a first tick, `FIRST_INPUT_SECS`); the land's open says the same after 30 s, and a
-  zone that puts out a body whose page still loads its land is told as a load that did
-  not finish ("Reload the page."), not as a player away too long (review RV10: two
-  minutes of "Loading", then "You were away too long"). Until its first tick the body is solid in the zone
+  page's line is the land's alone to say (the wait's end wiped it). **The wait is a
+  placement's alone and ends** (2026-12-27, K12; review RV11, finding 3): it begins when the
+  zone puts the body down (the first snapshot, a respawn, a move further than a quarter of
+  an arrival's reach between two frames), never because a walking body comes within 32 m of
+  a tile that fails (it froze there and was hit, and a tile that failed for good kept a
+  character from every browser); and after 30 s the body plays on what is held: a missing
+  tile is a wall to its prediction alone (`LandWorld::with_listed`), and where the missing
+  tile is the one under it, its prediction starts in solid and it moves by the zone's
+  corrections, as it did before the wait; the page's line ("the land ahead is still coming")
+  stays up while a tile within the world's reach keeps failing. Rejected: waiting until the
+  zone's two minutes (the reload then does the same). The land's open says the same after 30 s, and a
+  zone that puts out for no tick a body whose page still loads its land is told as a load
+  that did not finish ("Reload the page."), not as a player away too long (review RV10: two
+  minutes of "Loading", then "You were away too long"); since 2026-12-27 (K12, review RV11,
+  finding 8) only that kick's sentence is, any other the zone says ("taken elsewhere", "the
+  place is full") is its own, and a land's open that was given up (the player went back, or
+  the zone was a map's) is forgotten. Until its first tick the body is solid in the zone
   and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
   about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
   the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,
@@ -4196,7 +4208,24 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   Gateway; until then it stood round the land's first spawn, which in the first build is the
   pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
   joins with no hub, a bot on its own, arrives as before. One that left the land comes back
-  where it left, as before (a return, section 5).
+  where it left, as before (a return, section 5). 2026-12-27 (package K13; review RV8,
+  finding 1, its second cure): "near" is 512 m on the ground's plane (`SAVED_PLACE_REACH`). A
+  saved place that is no open ground and whose nearest rest place is farther counts as no place:
+  the character arrives where those with no place do, not at a rest place across the country.
+  The bound is what a body can have been pushed or have fallen from where it stood, with room:
+  the valley's rest places lie at most 816 m from their nearest neighbour (r9), so no walked
+  ground of the valley's middle is more than about 408 m from one. The first cure, clearing the
+  saved place of every character whose `pos_zone` is `town` before the land is served as `town`,
+  is the switch-over's. 2026-12-27 (package K15; review RV12, finding 2): the bound holds only
+  outside every zone of the land. Inside a zone a saved place that is no open ground is put at
+  the rest place nearest to it, however far: the "408 m" above did not follow from the gap
+  between rest places (the Lower Farm lies whole up to 631 m from every rest place, 53 % of the
+  Old Quarry, where the Dungeon's door stands, up to 802 m, and each outer zone has one rest
+  place), and the Gateway is no place to send a character that lost its ground in the quarry.
+  The Town map's coordinates lie inside the City's zone (it spans about 48,000 units each way
+  round the land's origin), within 512 m of the Great Square's rest places for the most part,
+  so the bound never kept them out of the City: clearing them at the switch-over is their cure.
+  Rejected: a larger bound (an outer zone's single rest place is kilometres from its edges).
 - **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
   a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
   from within that door's reach on the ground's plane, the rule the client's prompt reads;
@@ -4218,7 +4247,20 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   in the damage path another session works in). Rejected for now: bodies at peace walking through
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
-  Until then two bodies at peace block each other as any two do.
+  Until then two bodies at peace block each other as any two do. 2026-12-27 (package K13, the
+  architect's decision of that day: an untouchable body in the monastery's gate is the worse
+  fault): taken. Two players' bodies, either at peace, walk through each other, as a commander
+  and its companions do; the client is told by a free bit of the status mask (PROTOCOL.md 7.5).
+  2026-12-27 (package K13; review RV8, finding 6): a companion follows its commander's peace. It
+  is at peace while its commander is (`commander != 0`), read in the same check: no flag of its
+  own to keep in step. Until now a bound player's blow on an unbound leader's companion landed,
+  the squad's grievance followed, and the leader stood by untouched. 2026-12-27 (package K15;
+  review RV12, finding 4): in who hurts whom, not in who walks through whom. Only players' own
+  bodies walk through each other for peace; companions collide with each other (one squad's
+  too, PROTOCOL.md 7.5) and with every body but their own commander, at peace or not, so a
+  newcomer's lent squad stands as four bodies and not in one spot. Party mates' own bodies, one
+  of them at peace, still walk through each other. Rejected: only one squad's companions
+  colliding again (another newcomer's squad would then stand inside this one's).
   2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
   for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
   fire" too, where until now Purify and Healing Spring washed nobody but the caster.
@@ -4232,6 +4274,33 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   when it leaves the zone, as its swings did (review RV11, finding 2): a bolt or an area whose
   owner is gone was asked of nobody's peace, and it kept hurting after its owner left; kept with
   the owner's flag remembered at the throw was rejected, as that leaves a leaver's damage going.
+  What only helps is no harm (review RV11, second rank): a packet of amount 0 (Mend's bolt, which
+  carries a Regen) is asked only the switch of "No friendly fire", not peace, and a bolt that only
+  helps is not passed over, so Mend heals a mate at peace (each status it carries is asked again
+  where it lands); a harmful area that also helps (the Briar Patch) gives a body it passes over
+  its help all the same, outside its `max_targets`; and "fought lately" for the help rule is any
+  hit between two players' bodies, companions included (`strife_at`), so a body at peace hardens
+  no squad in its fight with a person. The rest's `pvp_at` (SKILLS.md 2.3) is not changed.
+  The help rule asks the one who struck, not the one struck (`strife_at` is the striker's alone):
+  one blow of a stranger on a newcomer's friend does not shut the newcomer's help for five
+  minutes. And the look passes over what a bolt passes over (review RV11, finding 7): the eye's
+  ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
+  harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
+  does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
+  the first body's feet as before. 2026-12-27 (package K15; review RV12, finding 3): a squad is
+  one side in the help rule. A companion's hit on another player's body marks its commander too,
+  and a companion counts as having fought lately when its commander has, so a body at peace
+  heals neither the commander whose squad fights a person nor the squad of a commander who does.
+  A bane that lands between two players' bodies marks who laid it, as a blow does, though it
+  does no damage (a Taunt, a Weaken); the one it is laid on is not marked. Rejected: asking every
+  companion of a commander at each help (a walk over the squad for every boon, where one mark at
+  the hit does it).
+- **Peace in the Dungeon, behind a switch** (2026-12-27, package K13; review RV8, finding 5). A
+  wild zone that is a map keeps peace for the unbound too when it is started with
+  `--peace-for-unbound`: the Dungeon on the land's journey stack (`land-stack.sh --journey`) is,
+  so a bound player who passed the Yard cannot kill newcomers at its threshold. Today's Town stack
+  (`play.sh`) starts its Dungeon without it until the switch-over. The gates that keep the unbound
+  in the valley (W6 4.4) are still the switch-over's.
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
@@ -4246,9 +4315,31 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   (gm-core's `Player::waits`, `waiting()` while no frame has run); a test's or an offline game's
   body is in from the start. The wait stays bounded by the session's first-input limit, 120 s,
   after which the session ends as before; holding the first frame back gains nothing, the body
-  cannot act either. The client is not told: until the bit of the next package it predicts the
-  body as solid and is corrected if it walks into one. Rejected: the client sending a frame
+  cannot act either. The client is told as it is of a body at peace (PROTOCOL.md 7.5). Rejected: the client sending a frame
   before it has the world (it would then stand in a world it cannot see, the fault itself).
+- **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
+  land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
+  the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
+  bound). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
+  body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
+  journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
+  from the journey the zone told (`keep_gates`, every frame, as its prediction's wards), so the
+  two agree to the bit (`gm-land/tests/gates.rs`; the zone's hold in gm-core's
+  `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
+  names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
+  shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
+  open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
+  sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
+  finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
+  **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
+  leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
+  for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
+  answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
+  is not one); a solid of the land per character (the land's world is one for every body);
+  the open leaves hidden per character among the tiles' instances (the trees' draw knows no
+  character).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
@@ -4288,6 +4379,49 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
   The Captain's post waits for his row, and with it his clearance. 2026-12-27 (package K11):
   with his row, 3 camps and 7 posts, every spawn, goal and road's ground clear of them.
+- **The valley held against the order, and what its tables cured** (2026-12-27, package G18).
+  The whole valley was held, item by item, against the owner's order and W6. The table has
+  147 rows (109 stand, 35 in part, 3 not) and is kept outside the repository as "Monastery
+  Valley held against the order". Pictures were taken from a walker's eye on the first build.
+  The tables now hold five cures; nothing else moved.
+  - The altar faces the nave (`angle 180` on the `gm_altar`). A character set before it stands
+    up the nave facing it, as W6 1.1 means, not beside it facing north.
+  - The Porter stands 6 m west of the gate's axis by his lodge, facing the gate. Before, he
+    stood on the court's road, 1 m off its centre and 15 m inside the gate.
+  - Two posts stand where a way forks and none stood:
+    - **S12**, where the spring path (the way to the Captain) leaves the east path west of
+      the footbridge: Spring, Upper Farm, Monastery.
+    - **S13**, where path.lower leaves path.bridge 140 m east of S8: Lower Farm, Upper Farm,
+      Orchard, The Green.
+    Each arm follows its way's 30 m (W8's rule).
+  - Two rest places for the parts of the valley that had none. Each is a campfire with two log
+    seats and nine spawns, in W6 5.1's form:
+    - **r12**, at the south wood's south edge. The south-east floor lay 1.0 to 1.4 km from any
+      rest place.
+    - **r13**, on the quarry's north-east rim. The north lay up to 1.1 km from one.
+    Of the walkable ground (25 m apart, under 40 degrees and 400 m), 99% now lies within
+    about 660 m of a rest place, where it was 1,110 m, and 14 ha lie beyond 600 m, where it
+    was 116 ha.
+  - The Dungeon's door is marked from the road by two of the Warden's people's standards
+    (`war_banner` at 1.5, G11's path-end form). They stand either side of the Dungeon Road
+    where its cutting begins, 5 m off its line. Before, the door showed only from inside its
+    cutting; from the quarry's mouth only the top of its front showed, 137 m off.
+  No model is new. `land check` is green on first, lake and country. The counts took the
+  posts' 7 signs and 11 props, the 18 spawns, 4 log seats, 2 standards and their 6 colliders.
+  `views.csv` adds V43 to V54, the landmarks it had no view of: the three shrines and three
+  campfires beyond V26 to V28, the two new rest places' fires, the standards from the
+  quarry's mouth, the two new posts, and the Rite's place before the altar. The review set
+  is 54 views.
+  Left to others:
+  - the tower lost against the grey mountains (the client's far air);
+  - the quarry's faint faces, and the court's bank that hides the church from the gate (the
+    generator);
+  - the `gm_sound` things that no code reads (sound);
+  - the stages and gates that wait for E5 and E8.
+  Rejected:
+  - a larger crane: true scale, and 18 m would still be 12 px from the Green;
+  - a rest place for every 500 m: few and meaningful (W6 9.1);
+  - a "Cloister" arm on S7: its path leaves 8 m from the post.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

@@ -170,12 +170,18 @@ impl Run {
 
     /// Peace for the unbound (W6's D4, WORLD.md 16): on land, in a wild zone, a character that
     /// has not performed the Rite neither hurts nor is hurt by another player's body (gm-core's
-    /// `Player::peaceful`; a creature's blows land as always). On a map, or in a zone of teams,
-    /// nothing is set.
+    /// `Player::peaceful`; a creature's blows land as always). In a wild zone that is a map
+    /// only when it was started with `--peace-for-unbound` (the Dungeon on the land's journey
+    /// stack); in a zone of teams nothing is set.
     pub(super) fn keep_the_peace(&mut self, body: EntityId, bound: bool) {
-        if self.world.land().is_some() && self.cfg.wild {
+        if self.keeps_the_peace() {
             self.zone.set_peaceful(body, !bound);
         }
+    }
+
+    /// Whether this zone keeps peace for the unbound ([`Run::keep_the_peace`]).
+    pub(super) fn keeps_the_peace(&self) -> bool {
+        self.cfg.wild && (self.world.land().is_some() || self.cfg.peace_for_unbound)
     }
 
     /// On land, the spawns of the door a body coming from the zone `from` stands at (W6's E4,
