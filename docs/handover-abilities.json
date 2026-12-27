@@ -1,7 +1,7 @@
 {
   "about": "The abilities work (clips, effects, feel, sounds) handed over on 2026-12-27. The same as prose: docs/HANDOVER-ABILITIES.md. Contracts win over this file: docs/FEEL.md, docs/LOOK.md 13, docs/SOUND.md.",
   "date": "2026-12-27",
-  "carried_to_main_by": "the thirteenth run of 2026-12-27, pull request RUN13PR",
+  "carried_to_main_by": "the thirteenth run of 2026-12-27, pull request 420",
   "statuses": {
     "on_main": "merged before the hand-over",
     "in_this_branch": "reaches main with the hand-over's branch skills/handover-2026-12-27",

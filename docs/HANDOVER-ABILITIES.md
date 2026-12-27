@@ -11,7 +11,7 @@ sets and the patches), `docs/MODELS.md` 9 and `docs/CONTENT.md` 7 (the clips),
 the team's working documents are in `docs/abilities/` (section 11).
 
 **State of main on the day.** Everything the team finished and had reviewed is on `main`
-with the thirteenth run of 2026-12-27 (pull request RUN13PR). The last piece came with that
+with the thirteenth run of 2026-12-27 (pull request 420). The last piece came with that
 run: the effects are content, drawn by recipes (the work of pull request 237). What is
 not on `main` is five branches in two lines, all pushed (section 6): the first kit's own
 effects, built and never checked; and three packages of the feel (a striker held at the
