@@ -2144,7 +2144,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   A tile that failed to come is not prepared for a world: it is a wall in it until it has
   come, its solids read from it then (an empty list prepared for it stood for its solids in
   every later world, review RV7, finding 3), and bytes that are not the manifest's make a
-  tile one that failed, asked again after the pause.
+  tile one that failed, asked again after the pause. When a tile that had failed comes, the
+  tiles held beside it are meshed again: they were meshed with the land's edge on its side
+  (review RV7, finding 7).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,

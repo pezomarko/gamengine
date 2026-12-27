@@ -548,6 +548,10 @@ pub struct Stream {
     /// a frame (`gm_land::Prepared`), so that a world is made within a frame's budget.
     #[cfg(target_arch = "wasm32")]
     prepared: HashMap<[i32; 2], Arc<Vec<gm_land::Prepared>>>,
+    /// In a browser: the tiles asked for again after they failed; when one has come its
+    /// neighbours are meshed again.
+    #[cfg(target_arch = "wasm32")]
+    recovered: Vec<[i32; 2]>,
     /// What is held, at what level; what is asked and not come; what could not be read.
     held: HashMap<[i32; 2], Level>,
     asked: HashMap<[i32; 2], Level>,
@@ -612,6 +616,8 @@ impl Stream {
             retried: 0.0,
             #[cfg(target_arch = "wasm32")]
             prepared: HashMap::new(),
+            #[cfg(target_arch = "wasm32")]
+            recovered: Vec::new(),
             held: HashMap::new(),
             asked: HashMap::new(),
             failed: HashSet::new(),
@@ -794,6 +800,7 @@ impl Stream {
                     // A world made without it holds it no longer: one is asked again,
                     // and made when it has come.
                     self.world_holds.retain(|h| !retried.contains(h));
+                    self.recovered.extend(retried);
                 }
             }
         }
@@ -889,6 +896,21 @@ impl Stream {
                         shown.take_in(mesh);
                         self.held.insert(at, level);
                         self.counts.taken += 1;
+                        // A tile that had failed has come: its neighbours were meshed with
+                        // the land's edge on its side, and are meshed again (review RV7,
+                        // finding 7: the edge stayed until they were let go).
+                        #[cfg(target_arch = "wasm32")]
+                        if let Some(k) = self.recovered.iter().position(|r| *r == at) {
+                            self.recovered.swap_remove(k);
+                            for dy in -1..=1 {
+                                for dx in -1..=1 {
+                                    let n = [at[0] + dx, at[1] + dy];
+                                    if n != at && self.held.remove(&n).is_some() {
+                                        self.planned = None;
+                                    }
+                                }
+                            }
+                        }
                     } else if still.is_some()
                         && !self.held.contains_key(&at)
                         && !self.asked.contains_key(&at)
