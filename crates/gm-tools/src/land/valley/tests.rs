@@ -2249,3 +2249,38 @@ fn nothing_a_body_walks_on_moves_with_the_country_s_mountains() {
     }
     assert_eq!((moved.len(), zones, differ.len()), (0, 0, 0));
 }
+
+#[test]
+fn the_barrier_moves_run_as_fast_as_gm_core_s_fastest_body() {
+    // G22 (main 7a47b676): `[barrier_moves]` names the fastest body's speed; gm-core's own
+    // (258 + 4 agility) x mobility at agility 25 (MATRIX.md 6's 100%) on every frame, and
+    // Quickening's quarter on top, must not outrun it.
+    use gm_core::matrix::{Attributes, Derived};
+    use gm_core::vocab::ArchetypeFrame;
+    let v = super::Valley::load(&valley_dir()).unwrap();
+    let rule = super::things::Rule::of(&v).unwrap();
+    let fastest = [
+        ArchetypeFrame::Colossus,
+        ArchetypeFrame::Striker,
+        ArchetypeFrame::Caster,
+        ArchetypeFrame::Infiltrator,
+    ]
+    .into_iter()
+    .map(|f| Derived::compute(Attributes::new(3, 25, 3, 3, 3), f).max_speed)
+    .fold(0.0f32, f32::max);
+    let run = rule
+        .moves
+        .iter()
+        .find(|m| m.key == "a running jump")
+        .unwrap();
+    let hasted = rule
+        .moves
+        .iter()
+        .find(|m| m.key == "a hasted running jump")
+        .unwrap();
+    assert!(
+        run.speed >= f64::from(fastest) && run.ground >= f64::from(fastest),
+        "{fastest}"
+    );
+    assert!(hasted.speed >= f64::from(fastest) * 1.25, "{fastest}");
+}
