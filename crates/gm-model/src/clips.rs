@@ -9,7 +9,7 @@
 use glam::{Quat, Vec3};
 
 use crate::blow::{Blow, Key, Kick, Outline, SPANS};
-use crate::grip::{Grip, Second, Stance};
+use crate::grip::{Grip, Palm, Second, Stance};
 use crate::pose::Pose;
 
 /// Bones a clip drives: the rig's first 21 (the three prop bones follow their parents).
@@ -29,8 +29,9 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// (3 since 2026-12-24, CH-11: a play may be a look's own, so that a smith stands as a
 /// smith and a keeper as a keeper.)
 /// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`. 5 the same
-/// evening: the blows' paths, `blow::Blow`, a row's `path`, a grip's kick and outline.)
-pub const SET_VERSION: u16 = 5;
+/// evening: the second hand's spacing by the body, its palm's side and its slide. 6: the
+/// blows' paths, `blow::Blow`, a row's `path`, a grip's kick and outline.)
+pub const SET_VERSION: u16 = 6;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
 
@@ -284,10 +285,13 @@ const GRIP_STANCE: u8 = 4;
 const GRIP_TWO: u8 = 8;
 const GRIP_GUARD: u8 = 16;
 const GRIP_GUARD_TWO: u8 = 32;
+/// The second hand's palm (`grip::Palm`): under, over; neither: as the arm reaches nearest.
+const GRIP_UNDER: u8 = 64;
+const GRIP_OVER: u8 = 128;
 
 /// So many numbers a grip's row is: thirty-one of the hold, the kick's three, the
 /// outline's ends and its stretches.
-const GRIP_NUMBERS: usize = 31 + 3 + 2 + SPANS * 3;
+const GRIP_NUMBERS: usize = 33 + 3 + 2 + SPANS * 3;
 
 /// A grip's numbers in the file's order (what it has not is written as nothing).
 fn grip_numbers(g: &Grip) -> [f32; GRIP_NUMBERS] {
@@ -306,21 +310,22 @@ fn grip_numbers(g: &Grip) -> [f32; GRIP_NUMBERS] {
     n[18..27].copy_from_slice(stance(g.guard).as_flattened());
     n[27] = turn(g.guard);
     n[28..31].copy_from_slice(&g.back.to_array());
-    n[31..36].copy_from_slice(&[
+    (n[31], n[32]) = g.second.map_or((0.0, 0.0), |s| (s.apart, s.slide));
+    n[33..38].copy_from_slice(&[
         g.kick.back,
         g.kick.up,
         g.kick.secs,
         g.outline.lo,
         g.outline.hi,
     ]);
-    n[36..].copy_from_slice(g.outline.spans.as_flattened());
+    n[38..].copy_from_slice(g.outline.spans.as_flattened());
     n
 }
 
 impl Reader<'_> {
     fn grip(&mut self) -> Result<Grip, ClipError> {
         let flags = self.u8()?;
-        if flags >= 64 {
+        if flags & GRIP_UNDER != 0 && flags & GRIP_OVER != 0 {
             return Err(ClipError::Range("a grip's flags"));
         }
         let mut n = [0.0f32; GRIP_NUMBERS];
@@ -340,6 +345,13 @@ impl Reader<'_> {
                 off: n[5],
                 radius: n[6],
                 states: states[0],
+                apart: n[31],
+                palm: match flags & (GRIP_UNDER | GRIP_OVER) {
+                    GRIP_UNDER => Palm::Under,
+                    GRIP_OVER => Palm::Over,
+                    _ => Palm::Nearest,
+                },
+                slide: n[32],
             }),
             stance: (flags & GRIP_STANCE != 0).then_some(Stance {
                 at: Vec3::new(n[7], n[8], n[9]),
@@ -359,14 +371,14 @@ impl Reader<'_> {
             }),
             back: Vec3::new(n[28], n[29], n[30]),
             kick: Kick {
-                back: n[31],
-                up: n[32],
-                secs: n[33],
+                back: n[33],
+                up: n[34],
+                secs: n[35],
             },
             outline: Outline {
-                lo: n[34],
-                hi: n[35],
-                spans: std::array::from_fn(|k| [n[36 + k * 3], n[37 + k * 3], n[38 + k * 3]]),
+                lo: n[36],
+                hi: n[37],
+                spans: std::array::from_fn(|k| [n[38 + k * 3], n[39 + k * 3], n[40 + k * 3]]),
             },
         })
     }
@@ -381,7 +393,7 @@ impl Reader<'_> {
             keys: Vec::with_capacity(keys),
         };
         for _ in 0..keys {
-            let mut n = [0.0f32; 12];
+            let mut n = [0.0f32; 13];
             for v in &mut n {
                 *v = self.f32()?;
             }
@@ -392,6 +404,7 @@ impl Reader<'_> {
                 edge: Vec3::new(n[7], n[8], n[9]),
                 turn: n[10],
                 lean: n[11],
+                slide: n[12],
             });
         }
         Ok(blow)
@@ -399,10 +412,10 @@ impl Reader<'_> {
 }
 
 /// A path's key in the file's order.
-fn key_numbers(k: &Key) -> [f32; 12] {
+fn key_numbers(k: &Key) -> [f32; 13] {
     let (a, t, e) = (k.at, k.to, k.edge);
     [
-        k.t, a.x, a.y, a.z, t.x, t.y, t.z, e.x, e.y, e.z, k.turn, k.lean,
+        k.t, a.x, a.y, a.z, t.x, t.y, t.z, e.x, e.y, e.z, k.turn, k.lean, k.slide,
     ]
 }
 
@@ -721,7 +734,12 @@ impl ClipSet {
             let guard = g
                 .guard
                 .map_or(0, |s| GRIP_GUARD | if s.two { GRIP_GUARD_TWO } else { 0 });
-            let second = if g.second.is_some() { GRIP_SECOND } else { 0 };
+            let second = match g.second.map(|s| s.palm) {
+                Some(Palm::Under) => GRIP_SECOND | GRIP_UNDER,
+                Some(Palm::Over) => GRIP_SECOND | GRIP_OVER,
+                Some(Palm::Nearest) => GRIP_SECOND,
+                None => 0,
+            };
             raw.push(g.left as u8 | second | stance | guard);
             for n in grip_numbers(g) {
                 raw.extend_from_slice(&n.to_le_bytes());
@@ -935,6 +953,9 @@ mod tests {
                     off: 0.9,
                     radius: 0.8,
                     states: 1 << 3 | 1 << 8,
+                    apart: 1.1,
+                    palm: Palm::Under,
+                    slide: 0.4,
                 }),
                 stance: Some(Stance {
                     at: Vec3::new(0.5, 0.0, -0.4),
@@ -974,6 +995,7 @@ mod tests {
                         edge: Vec3::Z,
                         turn: 0.0,
                         lean: -8.0,
+                        slide: 0.0,
                     },
                     Key {
                         t: 1.0,
@@ -982,6 +1004,7 @@ mod tests {
                         edge: Vec3::NEG_Z,
                         turn: -20.0,
                         lean: 30.0,
+                        slide: 1.0,
                     },
                 ],
             }],

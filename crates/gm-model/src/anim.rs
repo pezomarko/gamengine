@@ -767,6 +767,11 @@ pub struct Animator {
     /// row's time. And whether the cast under way has had its shot.
     kick: Option<f32>,
     shot: bool,
+    /// How far the leading hand of what is held in two has slid down the haft to the rear
+    /// one, 0 (where it is carried) to 1 (in a blow); none before the first pose.
+    slid: Option<f32>,
+    /// On a blow's path (LOOK.md 6.6): how far the path has the leading hand slid down.
+    led: Option<f32>,
 }
 
 /// A kick is forgotten after so long, whatever its row's time.
@@ -803,6 +808,8 @@ impl Animator {
             two: None,
             kick: None,
             shot: false,
+            slid: None,
+            led: None,
         }
     }
 
@@ -997,7 +1004,7 @@ impl Animator {
             p = self.carried(set, i, motion.hold, p);
         }
         if let Some(held) = motion.held {
-            self.lay_held(&mut p, i, motion, &held);
+            self.led = self.lay_held(&mut p, i, motion, &held);
         }
         // The squat is measured from hips that stand level over the feet: a clip's own
         // sunk or turned hips under it would put the feet through the floor and the
@@ -1014,22 +1021,39 @@ impl Animator {
     /// plays names one (LOOK.md 6.6): the arms are solved onto it, whatever the clip's arms
     /// do. Else the hold's stance over whatever the legs and the trunk play (LOOK.md 6.3),
     /// kicked by a shot just fired; not over a row that is a look's own or an ability's.
-    fn lay_held(&self, p: &mut Pose, i: &AnimInput, motion: &Motion<'_>, held: &Held<'_>) {
+    /// On a path, how far the leading hand has slid down the haft.
+    fn lay_held(
+        &self,
+        p: &mut Pose,
+        i: &AnimInput,
+        motion: &Motion<'_>,
+        held: &Held<'_>,
+    ) -> Option<f32> {
         let path = motion.clips.and_then(|set| path(set, i, motion));
         let path = path.zip(held.right).and_then(|((blow, at), grip)| {
             Some((grip, blow.at(at, grip.second.is_some())?))
         });
-        if let Some((grip, (stance, lean))) = path {
-            crate::blow::lead(p, &held.rig, grip, &stance, lean, grip.hand(false));
+        if let Some((grip, led)) = path {
+            let hand = grip.hand(false);
+            crate::blow::lead(p, &held.rig, grip, &led, hand);
+            // The other arm is not the clip's either (its trunk is gone from under it):
+            // what it holds stays where it is carried, and an empty hand of a blow of one
+            // hand is a fist before its own side.
+            match held.off.and_then(|g| Some((g, g.stance?))) {
+                Some((off, stance)) => {
+                    crate::grip::carry(p, &held.rig, off, &stance, off.hand(true), 1.0)
+                }
+                None if !led.stance.two => crate::blow::free_hand(p, &held.rig, !hand),
+                None => {}
+            }
+            return Some(led.slide);
         }
         if own_row(i, motion) {
-            return;
+            return None;
         }
         // (A guard with something in the off hand is that hand's: the other keeps the
         // clip's arm, beside the shield.)
-        let right = held
-            .right
-            .filter(|_| path.is_none() && !shielded(i, motion));
+        let right = held.right.filter(|_| !shielded(i, motion));
         for (grip, off) in [(right, false), (held.off, true)] {
             if let Some((grip, stance)) = grip.and_then(|g| Some((g, g.stance_in(i.state)?))) {
                 let stance = match self.kick {
@@ -1039,6 +1063,7 @@ impl Animator {
                 crate::grip::carry(p, &held.rig, grip, &stance, grip.hand(off), 1.0);
             }
         }
+        None
     }
 
     /// The getting up's pose while it lasts (`GET_UP` at `GET_UP_RATE`); when it is over the
@@ -1242,9 +1267,24 @@ impl Animator {
             Some(two) => (two - step).max(0.0),
         };
         self.two = Some(two);
+        // In its stance the leading hand is where it is carried, apart from the rear one by
+        // the body's measure; in a clip's blow it has slid down the haft to it, and it
+        // goes back up after (EQUIPMENT.md 3): over a fade's length either way.
+        let carried = held.is_some_and(|(_, grip)| {
+            grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion)
+        });
+        // (On a path the path says how far, moment by moment.)
+        let slid = match (self.slid, carried, self.led.filter(|_| path.is_some())) {
+            (_, _, Some(led)) => led,
+            (None, ..) => !carried as u8 as f32,
+            (Some(slid), false, _) => (slid + step).min(1.0),
+            (Some(slid), true, _) => (slid - step).max(0.0),
+        };
+        self.slid = Some(slid);
         if let Some((rig, grip)) = held.filter(|_| two > 0.0) {
             let led = path.is_some();
-            crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, ease(two), led);
+            let (on, slid) = (ease(two), if led { slid } else { ease(slid) });
+            crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, led);
         }
     }
 }

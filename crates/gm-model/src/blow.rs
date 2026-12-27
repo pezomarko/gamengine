@@ -44,15 +44,31 @@ pub struct Key {
     /// The trunk leaned forward from the hips, degrees (back for less than nothing): the
     /// weight of the blow.
     pub lean: f32,
+    /// How far the leading hand has slid down the haft to the rear one, 0 (where it is
+    /// carried: apart, its palm under the haft) to 1 (as near as the weapon's hold lets it,
+    /// `grip::Second::slide`): it slides down through the swing and goes back up after.
+    pub slide: f32,
 }
 
+/// So many numbers a key is beside its time.
+const KEY_NUMBERS: usize = 12;
+
 impl Key {
-    fn numbers(&self) -> [f32; 11] {
+    fn numbers(&self) -> [f32; KEY_NUMBERS] {
         let (a, t, e) = (self.at, self.to, self.edge);
         [
-            a.x, a.y, a.z, t.x, t.y, t.z, e.x, e.y, e.z, self.turn, self.lean,
+            a.x, a.y, a.z, t.x, t.y, t.z, e.x, e.y, e.z, self.turn, self.lean, self.slide,
         ]
     }
+}
+
+/// A moment of a path as it is laid: the weapon's stance, the trunk's lean, the leading
+/// hand's slide.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Led {
+    pub stance: Stance,
+    pub lean: f32,
+    pub slide: f32,
 }
 
 /// A kind of blow: the weapon's path through it.
@@ -66,15 +82,30 @@ pub struct Blow {
     pub keys: Vec<Key>,
 }
 
+/// Where the hand that holds nothing is in a blow of one hand, from its own shoulder in
+/// lengths of its arm, (forward, outward, up): a fist before its own side of the chest.
+const FREE_HAND: Vec3 = Vec3::new(0.30, 0.06, -0.34);
+
+/// The arm `left` in a blow of the other hand's (LOOK.md 6.6), when it holds nothing: its
+/// fist before its own side of the chest, the hand running on from the forearm. (The clip's
+/// own arm was keyed for the clip's trunk, which the path has taken: on the path's trunk it
+/// put a boxer's guard hand on the forehead.)
+pub fn free_hand(pose: &mut Pose, rig: &Rig, left: bool) {
+    let limb = Limb::of(rig, pose, left);
+    let wrist = limb.shoulder + limb.way(FREE_HAND) * limb.length();
+    limb.bend(rig, pose, wrist, limb.hand, 1.0);
+    pose.rot[limb.arm.hand] = Quat::IDENTITY;
+}
+
 /// The last moment of a path.
 pub const PHASES: f32 = 3.0;
 
 impl Blow {
     /// Where the weapon is at `phase` (0 to 3): through the keys, smoothly (each key's
     /// speed is that of the line between its neighbours, so a path of three keys is an arc
-    /// and not two lines), and the trunk's lean there. `both`: the weapon is held in two
-    /// hands (it has a second point). None for a path without keys.
-    pub fn at(&self, phase: f32, both: bool) -> Option<(Stance, f32)> {
+    /// and not two lines), with the trunk's lean and the leading hand's slide there. `both`:
+    /// the weapon is held in two hands (it has a second point). None for a path without keys.
+    pub fn at(&self, phase: f32, both: bool) -> Option<Led> {
         let (first, last) = (self.keys.first()?, self.keys.last()?);
         let phase = phase.clamp(first.t, last.t);
         let next = self.keys.iter().position(|k| k.t > phase);
@@ -91,7 +122,7 @@ impl Blow {
             );
             let over = (after.t - before.t).max(1e-6);
             let (p, n) = (before.numbers(), after.numbers());
-            std::array::from_fn::<f32, 11, _>(|c| (n[c] - p[c]) / over)
+            std::array::from_fn::<f32, KEY_NUMBERS, _>(|c| (n[c] - p[c]) / over)
         };
         let (pa, pb, va, vb) = (a.numbers(), b.numbers(), speed(i), speed(j));
         let (u2, u3) = (u * u, u * u * u);
@@ -101,7 +132,7 @@ impl Blow {
             -2.0 * u3 + 3.0 * u2,
             u3 - u2,
         ];
-        let n: [f32; 11] = std::array::from_fn(|c| {
+        let n: [f32; KEY_NUMBERS] = std::array::from_fn(|c| {
             h[0] * pa[c] + h[1] * span * va[c] + h[2] * pb[c] + h[3] * span * vb[c]
         });
         let free = a.edge.length_squared() < 1e-6 || b.edge.length_squared() < 1e-6;
@@ -117,7 +148,11 @@ impl Blow {
             two: self.two && both,
             turn: n[9],
         };
-        Some((stance, n[10]))
+        Some(Led {
+            stance,
+            lean: n[10],
+            slide: n[11].clamp(0.0, 1.0),
+        })
     }
 }
 
@@ -126,21 +161,21 @@ impl Blow {
 const HEAD_BACK: f32 = 0.3;
 
 /// A moment of a blow's path laid over a pose (LOOK.md 6.6): the trunk stood upright over
-/// whatever the hips do, facing where the body faces, and leaned by `lean` degrees; then
-/// the weapon placed by `stance` and the holding arm bent to it ([`crate::grip::carry`],
+/// whatever the hips do, facing where the body faces, and leaned by its `lean` degrees; then
+/// the weapon placed by its stance and the holding arm bent to it ([`crate::grip::carry`],
 /// which turns the trunk by the stance's `turn`, and further where the second hand could
 /// not reach). The clip's own trunk and arms are gone: they were written for another
 /// weapon, and a trunk that turns as it likes takes the head into the weapon's way.
-pub fn lead(pose: &mut Pose, rig: &Rig, grip: &Grip, stance: &Stance, lean: f32, left: bool) {
-    let half = Quat::from_rotation_y((lean * 0.5).to_radians());
-    let back = Quat::from_rotation_y((-lean * HEAD_BACK).to_radians());
+pub fn lead(pose: &mut Pose, rig: &Rig, grip: &Grip, led: &Led, left: bool) {
+    let half = Quat::from_rotation_y((led.lean * 0.5).to_radians());
+    let back = Quat::from_rotation_y((-led.lean * HEAD_BACK).to_radians());
     pose.rot[bone::SPINE] = (pose.rot[bone::HIPS].inverse() * half).normalize();
     pose.rot[bone::CHEST] = half;
     pose.rot[bone::NECK] = back;
     pose.rot[bone::HEAD] = back;
     pose.rot[bone::CLAVICLE_L] = Quat::IDENTITY;
     pose.rot[bone::CLAVICLE_R] = Quat::IDENTITY;
-    crate::grip::carry(pose, rig, grip, stance, left, 1.0);
+    crate::grip::carry_slid(pose, rig, grip, &led.stance, left, 1.0, led.slide);
 }
 
 /// What a shot does to the stance of what is aimed (`kick` of a hold's row): knocked back
@@ -441,6 +476,7 @@ mod tests {
             edge: Vec3::Y,
             turn: t * 10.0,
             lean: t * -5.0,
+            slide: t / 3.0,
         }
     }
 
@@ -456,19 +492,21 @@ mod tests {
             ],
         };
         for k in &blow.keys {
-            let (s, lean) = blow.at(k.t, true).unwrap();
+            let led = blow.at(k.t, true).unwrap();
+            let s = led.stance;
             assert!(s.at.abs_diff_eq(k.at, 1e-5) && s.to.abs_diff_eq(k.to, 1e-5));
-            assert!((s.turn - k.turn).abs() < 1e-4 && (lean - k.lean).abs() < 1e-4 && s.two);
+            assert!((s.turn - k.turn).abs() < 1e-4 && (led.lean - k.lean).abs() < 1e-4 && s.two);
+            assert!((led.slide - k.slide).abs() < 1e-4);
         }
         // Before the first and after the last it stands at them; a weapon of one hand is
         // one hand's on it.
         assert_eq!(blow.at(-1.0, true), blow.at(0.0, true));
         assert_eq!(blow.at(9.0, true), blow.at(3.0, true));
-        assert!(!blow.at(0.5, false).unwrap().0.two);
+        assert!(!blow.at(0.5, false).unwrap().stance.two);
         // Between two keys it moves, without a leap: a hundredth of a part is a small step.
-        let mut before = blow.at(0.0, true).unwrap().0;
+        let mut before = blow.at(0.0, true).unwrap().stance;
         for n in 1..=300 {
-            let now = blow.at(n as f32 / 100.0, true).unwrap().0;
+            let now = blow.at(n as f32 / 100.0, true).unwrap().stance;
             assert!(now.at.distance(before.at) < 0.08, "{n}");
             before = now;
         }

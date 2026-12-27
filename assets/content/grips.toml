@@ -40,13 +40,28 @@
 #   guard   where the weapon is held to guard and to parry: a stance in the same terms
 #           (its states: guard, parry). Not laid while the off hand holds something: the
 #           guard is then that hand's (a shield raised, a book)
+#   second  the second hand's way with a long haft (EQUIPMENT.md 3); without it the
+#           second hand is at its prop's point as that arm reaches it nearest (a hilt):
+#           `apart`  how far up the haft from the first hand it is carried, in breadths
+#                    of the body's own shoulders (joint to joint), and no further than
+#                    its prop's `second`: the hands are apart by the body's measure,
+#                    less on a short haft
+#           `palm`   "under": turned the other way than the first hand, whose palm is
+#                    over the haft: its own palm under it, its fingers closing up round
+#                    it, both thumbs to the business end (a felling axe, a sledge);
+#                    "over": as the first hand, the thumbs facing
+#           `slide`  the share of that spacing left when the leading hand has slid down
+#                    the haft to the rear one, as it does in a blow (it goes back up
+#                    after)
 # [prop.KEY]   what is one prop's own:
 #   fit      how its file is brought into the convention, where it breaks it
 #   palm     where the palm sits along the haft from the origin, units (32 a metre), or
 #            [along, off the axis towards the edge]: a handle under a bore
 #   radius   the haft's radius in the fist, units
 #   second   the second hand's point, units along the haft from the palm (negative:
-#            towards the butt), or [along, off the axis towards the edge]
+#            towards the butt), or [along, off the axis towards the edge]. For a prop
+#            of a hold that spreads the hands (`apart`), the furthest up the haft a hand
+#            may hold: below the head
 #   radius2  the haft's radius there (the palm's without)
 #   turn, roll  beside its hold's, degrees (a musket's stock is held through the fist)
 #   back     how it is turned on the back beside the sheath's own lay (LOOK.md 6.7), degrees
@@ -87,19 +102,33 @@ guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 stance = { at = [0.36, 0.16, -0.70], to = [0.75, 0.04, 0.66], states = ["run", "air", "dash"] }
 guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 
-# A great weapon is at the port: across before the body in both hands, the right at the hip,
-# its head beyond the left shoulder and no higher, its flat to the front. To guard, the bar
-# is raised and pushed out.
+# A great sword is at the port: across before the body in both hands on its hilt, the right
+# at the hip, its point beyond the left shoulder and no higher, its flat to the front. To
+# guard, the bar is raised and pushed out.
 [hold.heavy]
 two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
 stance = { at = [0.40, 0.18, -0.54], to = [0.52, -0.76, 0.40], edge = [0.0, 0.6, 0.8], two = true }
 guard = { at = [0.72, 0.42, -0.50], to = [0.45, -0.66, 0.60], edge = [0.0, 0.67, 0.74], two = true }
+
+# What has a long haft and a heavy head (a great axe, a war hammer, a maul, a scythe) is
+# carried as a felling axe or a sledge is (the owner, 2026-12-27: "both hands from upper
+# side" was wrong): at the port across before the body, the hands apart by the breadth of
+# the shoulders, the rear hand near the butt at the right hip with its palm over the haft,
+# the leading hand up the haft before the left side with its palm under it; the head beyond
+# the left shoulder and no higher, its flat to the front. To guard, the bar is raised
+# before the chest. In a blow the leading hand slides down to the rear one.
+[hold.hafted]
+two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
+second = { apart = 1.0, palm = "under", slide = 0.6 }
+stance = { at = [0.34, 0.22, -0.56], to = [0.30, -0.84, 0.45], edge = [0.0, 0.6, 0.8], two = true }
+guard = { at = [0.50, 0.40, -0.42], to = [0.12, -0.86, 0.50], edge = [0.0, 0.67, 0.74], two = true }
 
 # A spear at the low port: the right hand at the hip, the point forward, up and across.
 # To guard, its shaft is a bar across the body, the point over the left shoulder. Its
 # thrust is both hands' (`blow.thrust`).
 [hold.spear]
 two = ["guard", "parry", "stagger"]
+second = { apart = 1.0, palm = "under", slide = 0.6 }
 stance = { at = [0.50, 0.30, -0.74], to = [0.72, -0.50, 0.48], two = true }
 guard = { at = [0.55, 0.38, -0.60], to = [0.25, -0.70, 0.66], two = true }
 
@@ -107,15 +136,19 @@ guard = { at = [0.55, 0.38, -0.60], to = [0.25, -0.70, 0.66], two = true }
 # across the body.
 [hold.staff]
 two = ["windup", "swing", "recover", "guard", "parry"]
+second = { apart = 1.0, palm = "under", slide = 0.6 }
 stance = { at = [0.38, 0.38, -0.58], to = [0.04, 0.16, 1.0] }
 guard = { at = [0.64, 0.38, -0.55], to = [0.24, -0.60, 0.76], two = true }
 
-# The bow is the left hand's: low at the side, its limbs fore and aft, its string up; to
-# guard, a bar before the chest, the string up.
+# The bow is the left hand's: low at the side, its limbs fore and aft, its string up and
+# turned in, so that it runs between the arm and the body and its belly faces out (the
+# owner, 2026-12-27: it ran outside the forearm). No further in than this: a slim body's
+# hand hangs a hand's breadth off its hip, and a string turned flat to the body ran through
+# the waist in a stride. To guard, a bar before the chest, the string up.
 [hold.bow]
 hand = "left"
 roll = 180
-stance = { at = [0.22, 0.34, -0.82], to = [0.85, 0.0, 0.52], edge = [-0.52, 0.0, 0.85] }
+stance = { at = [0.22, 0.40, -0.82], to = [0.85, 0.0, 0.52], edge = [-0.3, -0.40, 0.87] }
 guard = { at = [0.64, 0.0, -0.58], to = [0.15, -0.95, 0.2], edge = [0.0, 0.0, 1.0] }
 
 # What is aimed in two hands is at the hip: the trunk turned, the stock beside the ribs, the
@@ -258,40 +291,44 @@ radius = 0.55
 second = -4.0
 radius2 = 0.6
 
+# Its bits begin 10 units above its model's origin: the rear fist is near the butt, and the
+# leading hand has the haft between up to just under the bits.
 [prop.greataxe]
 fit = { turn = [90, 0, 0], scale = 0.75 }
-radius = 1.65
-second = 7.0
-radius2 = 1.9
+palm = -7.0
+radius = 1.9
+second = 14.0
+radius2 = 1.65
 
 [prop.warhammer]
 radius = 1.05
-second = 7.0
+second = 14.0
 radius2 = 1.05
 
 [prop.scythe]
 radius = 1.05
-second = 7.0
+second = 13.0
 radius2 = 0.8
 
 [prop.maul]
 fit = { turn = [-11.6, 0, 90] }   # as generated its haft lay 11.6 degrees off, its faces across Z
+palm = -10.0   # 20 units of haft lie behind its model's origin: the rear fist is half way back on them
 radius = 1.5
-second = 7.0
-radius2 = 1.2
+second = 18.0
+radius2 = 1.5
 
 # Held in its rear third: a hand and a half of shaft behind the fist.
 [prop.spear]
 palm = -12.0
 radius = 0.65
-second = 10.0
+second = 18.0
 radius2 = 0.65
 
 # The fist on the shaft a hand above its foot.
 [prop.staff]
 fit = { move = [0.0, 0.0, 0.2025], turn = [90, 0, 0], scale = 0.6 }
 radius = 1.05
-second = 9.0
+second = 15.0
 radius2 = 1.5
 back = [0, 0, -20]   # on the back as it lay before 2026-12-27: its head stood off the hip
 
