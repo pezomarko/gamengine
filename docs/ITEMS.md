@@ -491,8 +491,11 @@ What every page shares:
   **Use** (`bag.use`, Enter or a double click on the stack): a stack that sits on the bar
   is used as its cell's key uses it (the client asks the next tick for that cell,
   `Input::use_asked`, MODES.md 11.3, and asks the hub for the inventory again two and a
-  half seconds later), and a refusal is said in the window's own line; off for a stack
-  that is on no cell (`Drag it onto your bar first. Its key then uses one.`), for gear and
+  half seconds later; pressed again before that, then too, and once more after the last
+  press: until 2026-12-27 each press put the one question off, and four uses in a row left
+  the old count standing), and a refusal is said in the window's own line for as long as a
+  toast is up (`Bag::say_for_now`: "You are using one already." is soon no longer true);
+  off for a stack that is on no cell (`Drag it onto your bar first. Its key then uses one.`), for gear and
   for a part.
   **Wear** / **Take off** (`bag.wear`; asked of the zone; one a second): off for
   supplies, for a part, and for a weapon these hands cannot use, with that sentence.
