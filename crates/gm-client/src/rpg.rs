@@ -195,7 +195,6 @@ pub struct Rpg {
     navigator: Navigator,
     /// The body stands on a land (WORLD.md 7): no grid is flooded from where it stands
     /// (it would be the whole land's), and a walk goes straight at its goal.
-    #[cfg(not(target_arch = "wasm32"))]
     pub on_land: bool,
     /// On a straight walk: the goal and the tick from which the body has stood short of it.
     stood: Option<(Vec3, u32)>,
@@ -691,10 +690,7 @@ impl Rpg {
     /// there, the order it was for is let go, and the player is told of an action.
     fn walk_to(&mut self, f: &Field, goal: Vec3, yaw: f32, out: &mut RpgFrame) {
         let (pos, tick) = (f.mover.mv.origin, f.tick);
-        #[cfg(not(target_arch = "wasm32"))]
         let straight = self.on_land;
-        #[cfg(target_arch = "wasm32")]
-        let straight = false;
         let steer = if straight {
             // Until the land's navigation serves this walk, a body that stands short of its
             // goal for a second (a wall before it) gives the walk up, as a map's walk is

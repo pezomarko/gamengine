@@ -297,9 +297,10 @@ impl Run {
     pub(super) fn simulate(&mut self) {
         self.friendly_ground();
         let t_minds = Instant::now();
-        if self.world.land().is_some() {
+        if self.world.land().is_some() && self.director.renewal_due(&self.zone) {
             // On land the tiles a renewal builds are flooded as the posts' were at the start,
-            // every door open (run.rs; review RV2, F7), not against the doors as they stand.
+            // every door open (run.rs; review RV2, F7), not against the doors as they stand;
+            // the open solids are listed only when a renewal is due (review RV6, 8).
             let open = self.fixed.all.solids_ways();
             let ways = gm_core::fixture::FixtureWorld {
                 base: self.world.collision(),
@@ -499,6 +500,7 @@ impl Run {
             self.report.tiles_renew_max_ms = grid.stats.renew_max_ms;
             self.report.mind_searches = grid.stats.searches;
             self.report.mind_searches_gave_up = grid.stats.gave_up;
+            self.report.mind_searches_held_back = grid.stats.held_back;
         }
         let (probed, hidden) = std::mem::take(&mut self.probed);
         self.report.sky_probed = probed;
@@ -539,6 +541,7 @@ impl Run {
             tiles_renew_ms = format_args!("{:.0}", self.report.tiles_renew_max_ms),
             searches = self.report.mind_searches,
             gave_up = self.report.mind_searches_gave_up,
+            held_back = self.report.mind_searches_held_back,
             record_us = format_args!("{:.0}", self.report.record_us_mean),
             sight_us = format_args!("{:.0}", self.report.sight_us_mean),
             replay_ring_bytes = self.report.replay_ring_bytes,

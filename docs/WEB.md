@@ -216,6 +216,7 @@ and are decoded on the CPU elsewhere, as on native.
 | `pollster::block_on` for the GPU device | the device is requested in a task; the frame that finds it builds the renderer |
 | the hub login blocks before the window opens | the login is awaited before the event loop starts |
 | `std::fs` for maps and the palette | `fetch` from the page's origin; a map is checked against `Welcome.map_hash` as on native |
+| a land's directory read by two threads (WORLD.md 8) | its files fetched one by one under their hashes (`assets/lands/NAME/`), the threads' jobs done on the frame within 2 ms (2026-12-26, WORLD.md 8, "The land in a browser") |
 | a zone's map is loaded between two frames | the fetch takes many frames: what the zone sent after `Welcome` waits in a backlog (snapshots are dropped, they would be stale) until the map is in |
 | four loader threads, a directory with a disk cap | async fetches (at most four in flight), the Cache API with a byte cap (4) |
 | closing the connection waits up to a second for the zone's answer | `Bye` is written and the session closed behind it; nothing in a page may block |
@@ -609,8 +610,9 @@ colours and lightmaps, and says in the log which files did not come.
 
 ### 4.2 The music's bank (2026-12-25, MUSIC.md 15)
 
-The music's bank (`assets/music/music.gmb`, 1,950,828 bytes) and its nine streams
-(`assets/built/music/<name>.gms`, 6,885 bytes) are fetched once, by every client, **behind a
+The music's bank (`assets/music/music.gmb`, 1,950,828 bytes) and its streams
+(`assets/built/music/<name>.gms`: eleven, 9,545 bytes, since 2026-12-26; nine, 6,885,
+until then) are fetched once, by every client, **behind a
 first session's files**: not before the event loop with the map and the content, but on the
 first frame in a zone after the person's gesture has made the sound's context (5 of
 SOUND.md), when the map, its tiles' first frames and the content are in; never while "No
@@ -742,7 +744,7 @@ URLs, and `boot.js` carries it to the module it imports, to the wasm it hands `i
 (`module_or_path`) and to the words it fetches, and leaves it in `globalThis.gmStamp` for the
 files the client fetches itself under it (`web::stamped`): the content's `manifest.gmc` and
 `ui.gma` (a cached manifest of another format is refused, and a fight is drawn without an
-effect: review of pull request 237) and the music's bank and nine streams (review RA4's S6).
+effect: review of pull request 237) and the music's bank and streams (review RA4's S6).
 Those that carry a hash of their own keep it instead (the zone's map, the tiles, the props). A browser revalidates the page itself
 on every visit; the files under it are cached by heuristics (a file not changed in three
 days is kept for hours) and would otherwise be an old client against a new zone, which is

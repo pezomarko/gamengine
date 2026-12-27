@@ -40,9 +40,10 @@ pub const ZONES: [(&str, &str); 6] = [
     ("sc", "sea_cliffs"),
 ];
 
-/// A six zone's music (the orchestrator's decision of 2026-12-26): no piece of its own.
+/// A six zone's music (the orchestrator's decision of 2026-12-26): no piece of its own,
+/// unless its `[air.<zone>]` names one ([`Six::music`]).
 pub const MUSIC: &str = "none";
-/// The round of a six zone's fights (the same decision).
+/// The round of a six zone's fights (the same decision), unless its `[air.<zone>]` names one.
 pub const DANGER: &str = "danger-8 D2 A2 C2";
 
 /// The six zones' inputs, and which of them the build opens.
@@ -153,6 +154,22 @@ impl Six {
     /// The air of an open zone (W8 4.9 to 9.9; G3's `light.csv`): the sky, the sun's
     /// colour, its strength and the dome's, the least light and the fog of its row, and the
     /// ambience of `[air.<key>]`.
+    /// A six zone's `gm_music` and `gm_danger` (MUSIC.md 11): what `[air.<zone>]` of
+    /// `params.toml` says of each, as the pair's zones and the valley say theirs in their
+    /// tables (since 2026-12-26: a zone with a piece of its own names it there, MUSIC.md 17);
+    /// a zone whose table has no such line has [`MUSIC`] and [`DANGER`].
+    pub fn music(&self, key: &str) -> Result<(String, String)> {
+        let said =
+            |k: &str, or: &str| match self.params.get("air").and_then(|air| get(air, &[key, k])) {
+                None => Ok(or.to_string()),
+                Some(v) => v
+                    .as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| anyhow!("the six zones' air.{key}.{k} is not text")),
+            };
+        Ok((said("gm_music", MUSIC)?, said("gm_danger", DANGER)?))
+    }
+
     pub fn air(&self, key: &str) -> Result<Vec<(String, String)>> {
         let mut air = self
             .light

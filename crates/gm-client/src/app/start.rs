@@ -115,7 +115,6 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             mesh: Some(mesh),
             palette,
             pending_map: None,
-            #[cfg(not(target_arch = "wasm32"))]
             pending_land: None,
             faces_total,
             map_hash: start.map_hash,
@@ -147,7 +146,6 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             ..HudKept::default()
         },
         bsp,
-        #[cfg(not(target_arch = "wasm32"))]
         land: None,
         active: None,
         view: View {
@@ -172,7 +170,6 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             facings: HashMap::new(),
             wish: Vec3::ZERO,
             course: Default::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             edge: Default::default(),
         },
         sim,
@@ -693,6 +690,30 @@ fn page_options(page: &crate::web::PageOptions) -> Result<Options, String> {
     if let Some(mb) = page.number("vram-mb") {
         opts.vram_mb = mb as u64;
     }
+    // A land in place of a map (WORLD.md 8, "The land in a browser"): its name, where the
+    // body starts (as `--start`) and how far it is drawn (`--land-far`).
+    if let Some(start) = page.string("start") {
+        let n: Vec<f32> = start
+            .split(',')
+            .map(|p| p.trim().parse::<f32>())
+            .collect::<Result<_, _>>()
+            .map_err(|e| format!("start: {e}"))?;
+        opts.start = Some(<[f32; 4]>::try_from(n).map_err(|_| "start expects X,Y,Z,YAW")?);
+    }
+    opts.land = page.string("land").map(std::path::PathBuf::from);
+    if let Some(route) = page.string("route") {
+        for place in route.split_whitespace() {
+            let n: Vec<f32> = place
+                .split(',')
+                .map(|p| p.parse::<f32>())
+                .collect::<Result<_, _>>()
+                .map_err(|e| format!("route: {e}"))?;
+            opts.route
+                .push(<[f32; 2]>::try_from(n).map_err(|_| "route expects X,Y X,Y ...")?);
+        }
+    }
+    opts.land_far = page.number("land-far").map(|v| v as f32);
+    opts.grown_cover = page.flag("grown-cover");
     Ok(opts)
 }
 
@@ -790,17 +811,40 @@ pub async fn run_web() -> Result<(), String> {
     if !valid_map_name(&map) {
         return Err(format!("not a map name: {map:?}"));
     }
+    let land_name = opts.land.as_ref().map(|p| p.to_string_lossy().into_owned());
+    if let Some(name) = land_name.as_deref().filter(|n| !valid_map_name(n)) {
+        return Err(format!("not a land's name: {name:?}"));
+    }
 
     crate::marks::mark("wasm");
     tell_page("status", w(W::UiWebLoading));
-    let (bsp, map_hash) = fetch_map(&opts.assets, &map, None).await?;
+    // A land in place of a map: a map of nothing with the land's places stands where the
+    // client expects a map (as natively, `run`).
+    // The land is opened before the GPU is known: `land-cpu` says it is a CPU (a software
+    // page), and the land is held and drawn as near as on one natively.
+    let land = match &land_name {
+        Some(name) => Some(
+            crate::land::Land::open_fetched(name, None, &opts, page.flag("land-cpu"), true)
+                .await
+                .map_err(|e| e.to_string())?,
+        ),
+        None => None,
+    };
+    let (bsp, map_hash) = match &land {
+        Some(land) => (land.bare_map(), land.hash),
+        None => fetch_map(&opts.assets, &map, None).await?,
+    };
     crate::marks::mark("map");
     let palette = world::palette_from_bytes(
         crate::web::fetch_bytes(&format!("{}/textures/palette.lmp", opts.assets))
             .await?
             .as_deref(),
     );
-    let sim = Sim::at(&bsp, opts.start);
+    let mut sim = Sim::at(&bsp, opts.start);
+    if let Some(land) = &land {
+        sim.curr.origin = land.free_start(sim.curr.origin);
+        sim.prev = sim.curr;
+    }
     let settings = Settings::load();
     let ui_script = opts.ui_script.as_deref().map(UiScript::parse).transpose()?;
     let content = Content::fetch(&opts.assets).await;
@@ -811,6 +855,7 @@ pub async fn run_web() -> Result<(), String> {
     event_loop.set_control_flow(ControlFlow::Wait);
     let mut app = app(opts, bsp, palette, sim, start);
     app.screens.walk = walks.then_some(crate::menu::Walk(None));
+    app.land = land;
     event_loop.spawn_app(app);
     Ok(())
 }

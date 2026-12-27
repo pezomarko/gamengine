@@ -3712,6 +3712,8 @@ text = "A raid has just ended in {place}. It opens new in {time}, or sooner."   
 text = "The way to {place} did not open. You are back where you were."   # zone/step.rs:139 "the other zone never claimed you"
 [said.travel_in_fight]
 text = "You cannot leave in the middle of a fight."
+[said.travel_at_the_door]
+text = "Walk up to the door of {place} first."                   # zone/travel.rs: on land a zone behind a door is entered at it (WORLD.md 16)
 
 # ---------- the build (FromZone::RespecResult; gm-core BuildError; character.rs:704-783) ----------
 [said.build_bound]

@@ -46,10 +46,10 @@ function say(text, error = false, pass = false) {
 // with `connect` would walk a visitor's client into a stranger's zone, one with `script` or
 // `travel-to` would play their character for them once they log in, and one with `cache-mb`
 // would resize their cache.
-const LINK_OPTIONS = ["third-person", "map"];
+const LINK_OPTIONS = ["third-person", "map", "land"];
 const DEV_OPTIONS = ["connect", "cert", "user", "password", "character", "register", "name", "zone",
   "build", "team", "seconds", "script", "report", "cache-mb", "vram-mb", "travel-to", "travel-after",
-  "ui-script", "air", "texture-tier", "no-scenery"];
+  "ui-script", "air", "texture-tier", "no-scenery", "start", "land-far", "land-cpu", "grown-cover", "route"];
 
 async function config() {
   try {
@@ -543,7 +543,7 @@ field("turn.go").hidden = !canFill;
   const options = { hub: cfg.hub || "", "hub-cert": cfg.hub_cert_sha256 || "" };
   for (const key of LINK_OPTIONS) if (query.has(key)) options[key] = query.get(key) || "1";
   if (cfg.dev === true) for (const key of DEV_OPTIONS) if (query.has(key)) options[key] = query.get(key) || "1";
-  const scripted = options.connect || options.user || query.has("offline") || query.has("map");
+  const scripted = options.connect || options.user || query.has("offline") || query.has("map") || query.has("land");
   if (scripted) {
     // No account and no zone named: an offline walk, not the login.
     if (!options.user && !options.connect) options.hub = "";

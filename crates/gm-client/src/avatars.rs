@@ -303,12 +303,10 @@ pub struct Avatars {
     pub fx_reported: crate::fx::Tally,
     /// On land (WORLD.md 8) a body is lit by the sun and the dome on level ground, where
     /// a map gives it the lightmap under its feet.
-    #[cfg(not(target_arch = "wasm32"))]
     pub land_light: Option<[f32; 3]>,
     /// The share of a body that is drawn this frame, by its key, where it is not all of
     /// it: one that has just come into what a zone on land sends, or has just gone out of
     /// it, dissolves (`land::Edge`). Whoever stages the frame says.
-    #[cfg(not(target_arch = "wasm32"))]
     pub shown: HashMap<u32, f32>,
 }
 
@@ -473,9 +471,7 @@ impl Avatars {
             made_at: Vec::new(),
             fx_drawn: Default::default(),
             fx_reported: Default::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             land_light: None,
-            #[cfg(not(target_arch = "wasm32"))]
             shown: HashMap::new(),
         })
     }
@@ -829,7 +825,6 @@ impl Avatars {
             * Mat4::from_rotation_z(body.yaw.to_radians())
             * Mat4::from_scale(Vec3::splat(size));
         let light = light_at(bsp, body.origin);
-        #[cfg(not(target_arch = "wasm32"))]
         let light = self.land_light.unwrap_or(light);
         let veil = if body.key == OWN {
             self.veils.0
@@ -840,7 +835,6 @@ impl Avatars {
                 ..self.veils.1
             }
         };
-        #[cfg(not(target_arch = "wasm32"))]
         let veil = match self.shown.get(&body.key) {
             Some(&share) => Veil {
                 drawn: veil.drawn * share,

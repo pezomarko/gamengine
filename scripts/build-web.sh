@@ -59,6 +59,20 @@ grep -q "boot.js?v=$STAMP" "$OUT/index.html" || { echo "web: index.html names no
 [[ "$(grep -c "assets/fonts/[a-z-]*\.ttf?v=$STAMP" "$OUT/index.html")" == 2 ]] || { echo "web: index.html names no two faces to stamp" >&2; exit 1; }
 cp "$ROOT"/assets/maps/built/*.bsp "$ROOT"/assets/maps/built/*.lit "$OUT/assets/maps/"
 cp "$ROOT/assets/textures/palette.lmp" "$OUT/assets/textures/"
+# The lands (WORLD.md 8, "The land in a browser"): each land built under target/land (not
+# committed; `gm-tools land build NAME --out target/land/NAME`) is served beside the maps as it
+# was written, a file a tile, and a page fetches its tiles one by one as the eye nears them.
+# WEB_LANDS names which (space-separated; empty: none); without it every land built there.
+rm -rf "$OUT/assets/lands"
+for dir in "$ROOT"/target/land/*/; do
+  name="$(basename "$dir")"
+  [[ -f "$dir/land.gmlm" ]] || continue
+  if [[ -n "${WEB_LANDS+set}" && " $WEB_LANDS " != *" $name "* ]]; then continue; fi
+  mkdir -p "$OUT/assets/lands/$name"
+  cp -r "$dir/land.gmlm" "$dir/tiles" "$OUT/assets/lands/$name/"
+  if [[ -d "$dir/pieces" ]]; then cp -r "$dir/pieces" "$OUT/assets/lands/$name/"; fi
+  echo "web: land $name files=$(find "$OUT/assets/lands/$name" -type f | wc -l) bytes=$(du -sb "$OUT/assets/lands/$name" | cut -f1)"
+done
 # The content bundle (CONTENT.md 6): the manifest and the atlas are fetched at start, the
 # props when first seen.
 # The whole bundle, and nothing older: the browser fetches every file the manifest names
@@ -76,6 +90,11 @@ fi
 if ls "$ROOT"/assets/built/content/armour/*.gmm >/dev/null 2>&1; then
   mkdir -p "$OUT/assets/built/content/armour"
   cp "$ROOT"/assets/built/content/armour/*.gmm "$OUT/assets/built/content/armour/"
+fi
+# The scenery's files by name (WORLD.md 8, "The land in a browser"): a land's trees fetch the
+# models of its list, and their crowns, from what this names, and ask for nothing else.
+if [[ -d "$OUT/assets/built/content/world/scenery" ]]; then
+  (cd "$OUT/assets/built/content/world/scenery" && ls -1 | grep -v '^files\.txt$' > files.txt)
 fi
 # The music (WEB.md 4.2, MUSIC.md 15): the bank and the pieces' streams, fetched once behind
 # a first session's files. A site without them plays without music.

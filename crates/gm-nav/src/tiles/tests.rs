@@ -352,3 +352,35 @@ fn a_held_tile_built_again_for_an_entry_stays_held() {
     }
     assert_eq!(lost_in_all, 0, "tiles their posts hold were dropped");
 }
+
+/// What a hold keeps is not counted against the bytes kept unheld (review RV6, 6): with the
+/// held tiles alone past the line, a tile nobody holds is still kept its `keep` renewals,
+/// and dropped once it is past them.
+#[test]
+fn held_tiles_do_not_count_against_the_unheld_kept() {
+    let tiles = Tiles::new(SIDE).unwrap();
+    let mid = |at: [i32; 2]| Vec3::new(at[0] as f32 + 0.5, at[1] as f32 + 0.5, 0.0) * SIDE as f32;
+    let posts: Vec<Hold> = [[0, 0], [1, 0], [2, 0]]
+        .into_iter()
+        .map(|at| tiles.hold(&land(), mid(at), 1.0))
+        .collect();
+    let body = tiles.hold(&land(), mid([1, 2]), 1.0);
+    let (_, held_bytes) = tiles.in_use();
+    let one = tiles.held([1, 2]).expect("the body's tile").bytes();
+    drop(body);
+    // The line: less than the posts' tiles hold, more than the one tile nobody holds.
+    let line = one + 1;
+    assert!(held_bytes > line, "the posts alone are past the line");
+    for renewal in 1..=3 {
+        tiles.drop_idle(3, line);
+        assert!(tiles.held([1, 2]).is_some(), "dropped at renewal {renewal}");
+    }
+    tiles.drop_idle(3, line);
+    assert!(tiles.held([1, 2]).is_none(), "kept past its renewals");
+    assert!(
+        posts
+            .iter()
+            .flat_map(Hold::tiles)
+            .all(|at| tiles.held(at).is_some())
+    );
+}

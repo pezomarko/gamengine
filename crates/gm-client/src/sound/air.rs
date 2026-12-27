@@ -37,11 +37,14 @@ pub struct Told {
 const UNSTEP: f32 = 1.0 / 32_767.0;
 
 /// One air voice of the mixer: a loop, a cursor, and its pitch and two gains, each moving in a
-/// straight line to what it was last told.
+/// straight line to what it was last told. The cursor is a double, as the music's voices'
+/// (MUSIC.md 5.1) and a browser's: a loop is tens of thousands of samples long, and past
+/// 32,768 a single holds a 256th of a sample, which rounded every step and put a loop up to
+/// 6 cents off its pitch at 48,000 Hz (review RV3's F7).
 #[derive(Clone, Copy)]
 struct Voice {
     patch: Option<Cue>,
-    cursor: f32,
+    cursor: f64,
     /// Pitch, left, right: where they are, where they go, their step a sample, and how many
     /// samples are left of the line.
     now: [f32; 3],
@@ -76,7 +79,7 @@ pub struct Voices {
     ramp: u32,
     /// A sample of 22,050 Hz is this many output samples; a patch of a lower rate steps as
     /// many times slower.
-    step: f32,
+    step: f64,
 }
 
 impl Voices {
@@ -84,7 +87,7 @@ impl Voices {
         Voices {
             slots: [EMPTY; SLOTS],
             ramp: ((RAMP_SECS * out_rate as f32).round() as u32).max(1),
-            step: RATE as f32 / out_rate as f32,
+            step: f64::from(RATE) / f64::from(out_rate),
         }
     }
 
@@ -102,7 +105,7 @@ impl Voices {
                     let n = patches[p as usize].len() as f32;
                     *v = Voice {
                         patch: Some(p),
-                        cursor: (t.phase.clamp(0.0, 1.0) * n).min(n - 1.0),
+                        cursor: f64::from((t.phase.clamp(0.0, 1.0) * n).min(n - 1.0)),
                         now: [pitch, 0.0, 0.0],
                         ..EMPTY
                     };
@@ -132,7 +135,7 @@ impl Voices {
             let Some(cue) = v.patch else { continue };
             let p = &patches[cue as usize];
             let n = p.len();
-            let base = self.step / f32::from(cue.patch().div);
+            let base = self.step / f64::from(cue.patch().div);
             for frame in out.chunks_exact_mut(2) {
                 if v.left > 0 {
                     v.left -= 1;
@@ -146,13 +149,13 @@ impl Voices {
                 }
                 let i = (v.cursor as usize).min(n - 1);
                 let j = if i + 1 == n { 0 } else { i + 1 };
-                let frac = v.cursor - i as f32;
+                let frac = (v.cursor - i as f64) as f32;
                 let s = (f32::from(p[i]) * (1.0 - frac) + f32::from(p[j]) * frac) * UNSTEP;
                 frame[0] += s * v.now[1];
                 frame[1] += s * v.now[2];
-                v.cursor += base * v.now[0];
-                if v.cursor >= n as f32 {
-                    v.cursor -= n as f32;
+                v.cursor += base * f64::from(v.now[0]);
+                if v.cursor >= n as f64 {
+                    v.cursor -= n as f64;
                 }
             }
             if v.left == 0 && v.to[1] <= 0.0 && v.to[2] <= 0.0 {

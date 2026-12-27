@@ -375,6 +375,48 @@ pub fn stream(tiles: &[String], format: TextureFormat, hi: bool) {
     }
 }
 
+/// Ask for the files of more tiles besides what was asked (a land's own and its pieces',
+/// WORLD.md 8), into the stream as it is: a file still waiting is not asked twice; one that
+/// came before is asked again (from the browser's store), for the textures made since.
+#[cfg(target_arch = "wasm32")]
+pub fn stream_more(tiles: &[String], format: TextureFormat, hi: bool) {
+    let Some(pack) = pack() else { return };
+    let generation = ART.with(|a| {
+        let mut a = a.borrow_mut();
+        let s = &mut a.stream;
+        for want_hi in [false, true] {
+            if want_hi && !hi {
+                break;
+            }
+            for tile in tiles {
+                let Some(entry) = pack.find(tile) else {
+                    continue;
+                };
+                if s.queue
+                    .iter()
+                    .any(|j| j.tile == entry.name && j.hi == want_hi)
+                {
+                    continue;
+                }
+                let file = entry.file(want_hi, format);
+                s.now.wanted += 1;
+                s.now.wanted_bytes += file.bytes as u64;
+                s.queue.push_back(Job {
+                    tile: entry.name.clone(),
+                    hi: want_hi,
+                    name: worldpack::file_name(&entry.name, want_hi, format),
+                    sha256: file.sha256,
+                    bytes: file.bytes,
+                });
+            }
+        }
+        s.generation
+    });
+    for _ in 0..WORKERS {
+        wasm_bindgen_futures::spawn_local(worker(generation));
+    }
+}
+
 /// One of the stream's hands: takes the next file while the stream is still the map's.
 #[cfg(target_arch = "wasm32")]
 async fn worker(generation: u32) {
