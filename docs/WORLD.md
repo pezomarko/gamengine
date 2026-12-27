@@ -857,6 +857,17 @@ land's collider (27 MB for the pair, four and a half times that for nine zones);
 that takes tiles in and lets them go one by one (gm-land's world is made whole and sorted,
 and a second way to make it is a second way to differ from the zone's).
 
+**A held move follows the ground (2026-12-27, package K18).** On a land, gm-core's mover
+takes a rule that maps do not (docs/SKILLS.md 3.1). While a Dash or a Charge lasts, and for
+any body faster than 360 u/s, no clip gives the body vertical speed beyond the frame's own.
+A face steeper than a floor is a wall to the held move. Until then a dash turned a slope into
+height: 1,003 units up a 45 degree slope in two seconds (a walker: 517) and 1,363 up a 60
+degree face. Now: 657 and 27. The mover knows a land by the same answer the slide's step
+asks for (`slide_steps_off`), so the zone and the client's prediction take the same branch,
+and every map moves as before, to the bit. Mountains and walls by the gates are now judged
+against a dash that cannot climb them. A jump is as before. The Leap is within 3% of
+before on walkable ground and climbs a face a quarter less.
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process
