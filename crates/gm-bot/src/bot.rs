@@ -212,6 +212,14 @@ pub struct WalkReport {
     /// correction not counted), units, and how far along the way that stretch began.
     pub ground_5s: f32,
     pub ground_5s_along: f32,
+    /// The same in any one second: a stop of two seconds still covers half of five seconds'
+    /// running (review RV16, finding 1).
+    pub ground_1s: f32,
+    pub ground_1s_along: f32,
+    /// The longest it waited for a snapshot on its first leg, by the wall, in milliseconds:
+    /// the prediction steps on the bot's own clock, so a zone that stands still shows
+    /// here and not in the ground covered.
+    pub snapshot_wait_ms: f32,
     /// The zone a player would be told he is in (`walk::zone_said`), read every quarter of
     /// a second of its first leg: each zone it was told, with the second it was told it.
     pub zones: Vec<(f32, String)>,
@@ -381,6 +389,9 @@ struct BotRun {
     /// The ground it had covered at each tick of its first leg (beside `walk_trail`); the
     /// zone it was told it is in, and each one with its second; the tick a leg was done.
     walk_ground: Vec<f32>,
+    /// When the last snapshot came, and the longest wait between two while it walked.
+    snapshot_at: Option<Instant>,
+    snapshot_wait: Duration,
     zone_said: String,
     zone_trail: Vec<(f32, String)>,
     leg_done_at: Option<u32>,
@@ -620,6 +631,8 @@ impl BotRun {
             walk_trail: Vec::new(),
             walk_secs: None,
             walk_ground: Vec::new(),
+            snapshot_at: None,
+            snapshot_wait: Duration::ZERO,
             zone_said: String::new(),
             zone_trail: Vec::new(),
             leg_done_at: None,
@@ -900,6 +913,9 @@ impl BotRun {
         let (ground_5s, from) =
             crate::walk::slowest_window(&self.walk_ground, 5 * self.rate.hz() as usize)
                 .unwrap_or((0.0, 0));
+        let (ground_1s, from_1s) =
+            crate::walk::slowest_window(&self.walk_ground, self.rate.hz() as usize)
+                .unwrap_or((0.0, 0));
         Some(WalkReport {
             way: *way,
             length,
@@ -913,6 +929,9 @@ impl BotRun {
             to_end: end.truncate().distance(walker.end_point()),
             ground_5s,
             ground_5s_along: trail.get(from).copied().unwrap_or(0.0),
+            ground_1s,
+            ground_1s_along: trail.get(from_1s).copied().unwrap_or(0.0),
+            snapshot_wait_ms: self.snapshot_wait.as_secs_f32() * 1000.0,
             zones: self.zone_trail.clone(),
             run_speed: self.client.sheet.derived.max_speed,
         })
@@ -1063,6 +1082,13 @@ impl BotRun {
     fn on_datagram(&mut self, dg: Result<Bytes, LinkError>) -> Flow {
         match dg {
             Ok(bytes) => {
+                // The wait for it, while a walker is on its first leg.
+                let now = Instant::now();
+                let walking = self.walker.as_ref().is_some_and(|(_, w)| w.ends == 0);
+                if let Some(last) = self.snapshot_at.filter(|_| walking) {
+                    self.snapshot_wait = self.snapshot_wait.max(now.duration_since(last));
+                }
+                self.snapshot_at = Some(now);
                 if let Err(e) = self.client.on_snapshot(self.world.collision(), &bytes) {
                     debug!(name = %self.cfg.name, "snapshot dropped: {e}");
                 }
