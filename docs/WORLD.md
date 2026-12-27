@@ -380,6 +380,16 @@ into the sea was set down ten times in 20 s and told three times, and left 139 u
 the line, the largest correction 387 units. The land holds 317 waters of 8,982 outline
 points; a look costs a body on dry land one comparison a water.
 
+**Through the hub** (`scripts/check-land-water.sh`, 2026-12-27; BUILDING.md's stack on the
+country, a bot that logs in as a player does): set down on River Mouth's strand and walked
+into the sea, and on the lake's shore by the Ferry House and walked into the lake, it was
+told the sentence three times in each walk; it left the game 48 units under the sea
+(and 104 under the lake) and the hub's record held its dry place, 13 units over the sea's
+level (16 over the lake's); it came back 0.11 and 0.10 units from the record. The check
+fails when the bot is never told, when the record's feet stand deeper than the waist, and
+when the return is more than a unit from the record. Its two places are the built
+country's; a land whose shore has moved there fails it with "never told".
+
 Rejected: the shared mover meeting the deep line as a face (an invisible wall, and the
 client's prediction and the arena's pinned duels would have to follow it); swimming (a way
 of moving of its own: its clips, its fights, its balance are not this order); a lip raised
@@ -1036,6 +1046,28 @@ city gate, a pass. It is not part of the first version.
 How the City holds more than 64: the cap is a default of the process, each client is sent
 at most K bodies (section 6), and beyond one process's measured ceiling the country runs
 in more than one copy, as zones are sharded today (PLAN.md 2.2).
+
+**The City's three answers on the built country (2026-12-27; the numbers are section 11's,
+"The measures the order asks").** *How it holds more than 64.* `gm-server`'s cap is 64 by
+default and a flag (`--max-players`); the land's stack passes 256. With 64, 128 and 200
+bodies on the Great Square, the densest place there is, one process ran its tick at 0.5,
+0.9 and 1.2 ms at the mean and 1.4, 2.4 and 3.4 ms at the p99 (lines 8 and 12 ms), sent
+11, 16 and 19 KB a player a second (line 30) and held 128, 176 and 220 MB (line 512 MiB):
+at 200 in one place nothing is past a third of its line, and what a client is sent stops
+growing at the 96 nearest (the sky's count: 31 and 103 others cut at 128 and 200). So the
+answer on the numbers is the cap: the City holds 200 in one process, and the two-test-zone
+measure of 2026-12-25 (600 in one place inside every line) was not taken again on the
+country. *What a street view costs.* 3.2 to 5.4 ms at the median and 3.7 to 6.4 at the p99
+on the integrated GPU at 1080p, 12 to 14 ms on the software GPU at 720p, with the 8,654 row
+houses: a third of what the valley's heart costs, where the trees are. *Whether walls and
+houses cut what is drawn and sent.* They do not, and at these numbers need not: the land
+has no visibility set, what is drawn is cut by the range and the view, what is sent by the
+nearest 96 and the far radius (6). **The one decision this leaves to the owner**: the cap
+the City is served with (the stack's 256 stands until he says otherwise; 200 is what was
+measured on the country, 600 on the pair), and with it whether a second copy of the country
+is ever started before that cap is reached. Nothing is built for it here. Not measured: a
+browser's frame and memory with 200 bodies in view (the WebGL2 module holds 61.1 of 64 MiB
+on the empty Square, 11).
 
 One tick rate and one content pack for every region a body can walk between.
 
@@ -2730,6 +2762,125 @@ speed ((280 + 2 agility) times its frame's mobility and what it wears: the legs'
 units a second, the line 765), no more 800 written by hand. On main a4d26e88 (the zone's pace
 taken back, 4ed19c72) the gate ran once green with the same table to the tenth of a second
 (load 2.9 to 8.2). Rejected: the walk at the zone's pace of 0.7 (the pace left main).
+2026-12-27, after the cold review RV16 (`docs/world/review/RV16/REVIEW.md`, findings 1, 2 and
+4): a green run did not prove two of the owner's clauses, and its legs were not the loop.
+*No stall* asked half of 5 s of running, so a stop of 2.4 s at a line passed, and the ground
+was the bot's own prediction, which steps on the bot's clock: a zone that stood still was not
+seen, nor by the mean and p99 of a window of thirty seconds. *No loss of position* was a rate
+over a leg of nine minutes: eight corrections of any size passed. And a walker took for its
+place the nearest of the next forty segments of its way, so on the avenue into the Great
+Square, where the way out lies 0.3 units beside the way in, it left the one for the other
+and was done 263 to 418 m of loop short (legs 2, 4, 6 and 8; no border lies there). Now: a
+walker's progress gains at most twice its aim in a step (`gm-bot` `walk.rs`, `STRIDE`, 256
+units; a test on a way that comes back along itself), and the gate also fails on less ground
+than half of running in any 1 s; on a wait for a snapshot, by the wall, longer than
+`budgets.toml [net] max_walk_snapshot_wait_ms` (250); on a tick of the zone's that took more
+of its own thread's time than `[server] max_walk_tick_own_us` (50,000: section 1's 50 ms);
+on a correction larger than `[net] max_walk_correction_units` (16); and on a leg that covered
+less than 97% of its metres of loop. Three new lines of `budgets.toml`, each stricter than
+what stood; no cap moved. Measured (release, main dca5594d with this change, the water rule
+on it, load 5.4 falling to 0.5): green, 98 verdicts; the legs 4,996 to 5,564 m walked of
+5,001 to 5,575 m of loop (99.6 to 99.9%) in 522.5 to 581.9 s; 0 corrections; the least ground
+in 5 s 1,456 to 1,471 units and in 1 s 232 to 246 (a start from standing; half of running is
+153); the longest wait for a snapshot 28 ms on every leg; the zone's longest tick 877 us of
+its own time (12,413 us by the wall), its worst window 0.43 ms at the mean and 6.9 ms at the
+p99; the first leg's crossings at the seconds they were told before (135.5 and 426.8). Not cured here: the
+gate judges gm-bot's copy of `zone_said`, not the client's; the p99's line is the wall's and
+can be red on a loaded machine with nothing wrong (RV16 9 and 11). Rejected: a stride of 96
+units (a walker aims 128 ahead: at a turning point it stood still, a test showed it);
+judging the zone's longest tick by the wall (on a machine that builds beside it a tick is
+late, not long); the bounds as numbers of the script (every other bound of the gate is a
+line of `budgets.toml`).
+
+**The measures the order asks, taken (2026-12-27 evening; board cards TB-80, TB-81, TB-82).**
+Release, main dca5594d (the water rule and the lending's cures on it; the walk gate as cured
+above), Ryzen 9 9950X; the integrated GPU is its RADV RAPHAEL_MENDOCINO at 1920x1080, the
+software GPU llvmpipe at 1280x720; the country's pin 0x2dcb96d5ee8800cd. No whole check of
+the repository and no build ran beside any of them; the load is said with each.
+
+*The walk whole* (`WHOLE=1 scripts/check-world-walk.sh`, one bot, load 3.7 falling to 1.2):
+green, every verdict. One body logged in at the hub walked 42,146 m of the loop's 42,290
+(99.7%) in 4,412.4 s (73.5 minutes) in one session of one zone process, nothing handed or
+asked; the nine zones and each of the City's four gates in and out were told in the loop's
+order, 16 crossings (Quarry Hills 135.5 s into the walk, Monastery Valley 426.8 s, the City
+by the East Gate 877.0 s, ..., the City by the North Gate 4,220.8 s); 0 corrections; the
+least ground in 5 s 1,461 units and in 1 s 237 (the start from standing; half of running is
+765 and 153); the longest gap between snapshots 16 ms and the longest wait for one 33 ms;
+the hub's record where it stood at the end, to the hundredth of a unit, facing as it faced.
+The zone's tick in 147 windows: the worst 161 us at the mean and 277 us at the p99; its
+longest tick 923 us of its own time (10.6 ms by the wall), no wait for a tile. The eight
+legs at once (above) and this one walk agree: the first two crossings are told at the same
+tenth of a second.
+
+*The crossings* (`CROSSINGS=1 scripts/check-world-walk.sh`, load 0.4 rising to 2.5): the
+longest frame within 2 s of the line, each crossing walked alone from 300 m before it.
+
+| Crossing | Integrated GPU | Software GPU |
+|---|---|---|
+| The East Gate, in | 6.2 ms | 19.1 ms |
+| The South Gate, in | 6.3 | 20.1 |
+| The West Gate, in | 6.4 | 19.5 |
+| The North Gate, in | 6.2 | 20.2 |
+| Quarry Hills into Monastery Valley | 19.7 | 17.4 |
+| Salt Marsh into the Old Forest | 9.3 | 15.3 |
+
+None is over the owner's 50 ms (1, point 1). The valley's line costs three times a gate's:
+its woods come into the range there. Not measured: the ten other crossings of the loop, a
+gate outward, and a crossing in a browser.
+
+*The valley holds* (`LAND=target/land/country CASE=valley BOTS=64
+scripts/check-land-swarm.sh`, 60 s, load 1.8 falling to 0.6): the tick 577 us at the mean,
+535 at the median, 1,533 at the p99 (`[server]` 8,000 and 12,000); 8,729 bytes a player a
+second (`[net]` 30,720); 29.1 others in a snapshot; the zone's peak 131.6 MB (512 MiB); the
+bots received 0.980 of the bytes sent; 49.4 corrections a bot a minute, none unexplained
+(sixty-four bodies set down on the Green's sixteen spawns stand in each other's way); the
+water rule set nobody down. Its frames, 600 turning frames a view, one client at a time
+(`gm-client --offline --headless --bench 600 --land DIR --start` at the view's row, load 0.4
+to 1.5):
+
+| View (`assets/land/valley/views.csv`) | Integrated GPU: median, p99, longest | Software GPU | Peak RSS |
+|---|---|---|---|
+| V01, the arrival through the Gateway | 9.1, 16.7, 17.1 ms | 15.9, 18.1, 25.5 ms | 259 MB; 471 MB |
+| V03, the Green from under the arch | 9.6, 16.0, 16.3 | 18.2, 20.7, 21.3 | 259; 462 |
+| V06, the heart from the West Pass road | 14.0, 18.0, 18.3 | 14.8, 19.3, 20.2 | 259; 466 |
+
+The software GPU is inside its line (`max_software_frame_ms_720p` 40) and the integrated
+GPU's process inside the desktop's (320 MiB); the software GPU's process is over it, as
+known (above). **On the integrated GPU the p99 of V01 and V06 is at and over one 60 Hz
+period (16.7 and 18.0 ms)**: no line of `budgets.toml` holds a land view's p99 (the 16 ms of
+`[avatars]` is the town's with a hundred avatars), so nothing is red; whether the valley's
+heart is to hold 60 Hz at the 99th frame on that GPU is the owner's (it is the trees: the
+City's views below cost a third). In a browser (`scripts/build-web.sh`, then `LAND_ONLY=1
+SKIP_BUILD=1 scripts/check-web.sh --browser`, headless and muted, the machine's GPU, to the
+land's full range of 1,467 to 1,482 tiles; load 1.0 to 1.5): the WebGL2 build settled at 60
+frames a second on all three pages, the worst p99 of a second 18.4 ms at the Gateway, 18.8 on
+the Green, 19.0 on the Great Square; its module's memory 52.5, 54.4 and **61.1 MB on the Great
+Square** (61,145,088 of the 67,108,864 line: the City's 8,654 row houses are in it, never
+measured since they landed; 6 MB are left). On Chromium's software GPU (`--software`, its
+3 km: 471 to 562 tiles): the WebGPU build 60 frames a second, p99 17.8 to 18.0 ms, memory
+38.3, 40.3 and 46.8 MB; the WebGL2 build 30 to 40 frames a second, p99 36.0, 44.1 and 29.3
+ms, memory 47.0, 48.9 and 55.6 MB. **Not measured: the WebGPU build on a GPU** (headless
+Chrome has no WebGPU adapter on this machine but the software one: the page fell back to
+WebGL2 and the check said so).
+
+*The City holds* (the same client's bench, load 1.2 to 3.3; `CASE=square`, 60 s each, load
+2.5 falling to 0.7):
+
+| View | Integrated GPU: median, p99, longest | Software GPU | Peak RSS |
+|---|---|---|---|
+| The Great Square and the Bell Tower (`pair/views.csv` C05) | 3.2, 3.7, 4.2 ms | 14.0, 15.2, 15.4 ms | 254 MB; 477 MB |
+| The Bell Tower down North Street (P03) | 4.0, 4.7, 4.9 | 13.5, 15.1, 15.6 | 254; 477 |
+| North Street (`--start -352,31537,-20000,270.6`) | 5.4, 6.4, 7.2 | 12.2, 17.7, 18.1 | 252; 479 |
+
+| Bodies on the Great Square | Tick: mean, median, p99 | Bytes a player a second | Others in a snapshot (cut by the sky's count) | Zone's peak |
+|---|---|---|---|---|
+| 64 | 514, 489, 1,397 us | 10,972 | 63.0 (0) | 128 MB |
+| 128 | 890, 878, 2,430 | 16,034 | 96.2 (30.8) | 176 MB |
+| 200 | 1,189, 1,135, 3,378 | 19,106 | 96.2 (102.8) | 220 MB |
+
+No line is crossed at 200: the tick at a tenth of its mean's line and under a third of its
+p99's, the bytes at 62% of theirs, the memory at 41%. What section 5 says of the City with
+these numbers: there.
 
 *The walk captured* (`CAPTURE=DIR`, the same day): the release client, offline on the country,
 headless and muted, walked the eight legs (`--walk`, four at a time on the integrated GPU, 1920
