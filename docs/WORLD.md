@@ -3203,6 +3203,17 @@ stand); the City's rest places left to the generator (two, 1.5 km apart). The ho
 B, decided, is a rule of the generator's (it reads the houses from `world-plan.json` and builds
 one solid a part); its table is kept outside the repository for the coder.
 
+**Who stands in the City** (2026-12-27, package G8): `people.csv` (the City's tables, read by
+people, not by the generator), a spot for each of the play stack's people (`scripts/dev/play.sh`):
+the Fine Goods seller, the keeper, the quartermaster, the armourer and the weaponsmith on the
+Great Market's east column, tiles 15,15 down to 15,11 (the way in from the Great Square by
+lane.04 meets that column first), facing east as the grid's keepers do; the tavern's keeper (no
+person of the play stack today) 2 m before the tavern's front beside its door, facing the
+square; and the smith, whose post is in the places. Rows only: no new creature, and play.sh does
+not read it yet (W6 8.2 puts the keeper, the quartermaster and the sellers on the valley's Green
+at the switch-over and the Fine Goods seller in the City: these are the City's spots for a stack
+that stands them there).
+
 **The first build** (2026-12-25, package WV1): `gm-tools land build first` writes the pair
 and Monastery Valley as one land, from the valley's inputs beside the pair's; section 16.
 
