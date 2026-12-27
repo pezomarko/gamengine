@@ -1,0 +1,185 @@
+# The Sorceress's reel in Classic, her own style (SORCERESS-KIT.md 5): her kit in order, on
+# the town's practice ground, for a person to watch; every beat a burst of consecutive frames
+# (`shot` takes the next frame presented: 9 to 12 a second on the stage's software GPU, so a
+# 200 ms cast is two frames). Run on a stage slot with the sound dumped, never played:
+#   scripts/dev/stage.sh run --slot S --script reel.ui --out DIR --name reel -- --sound-dump DIR/reel.wav
+# after reel.conf's part 10 (`place SorClassic town -192,-1520,40 90`). {EMAIL} and
+# {PASSWORD} are SorClassic's (T2's create.ui). Not run: written against CLIENT.md 9 and the
+# journey's scripts; the ids are theirs.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1.5
+
+# The camera behind her, looking north at the dummies with Classic's own tilt.
+step the dummies
+look 90 20
+pointer 4 4
+wait frames 3
+shot 10-before
+
+# Firebolt at the middle dummy, 208 u ahead: the cast (frames 1-2), the release (2-3), the
+# flight (3-4), the impact (4-5), Burning and its first pulse.
+step Firebolt
+key Tab
+expect #hud.target says "Training Dummy"
+wait frames 3
+hold 1 0
+shot 11-firebolt-01
+shot 11-firebolt-02
+shot 11-firebolt-03
+shot 11-firebolt-04
+shot 11-firebolt-05
+shot 11-firebolt-06
+shot 11-firebolt-07
+shot 11-firebolt-08
+sleep 0.6
+shot 11-firebolt-burning
+
+# The Fireball at the same dummy: 400 ms of cast (frames 1-4) with its footprint under the
+# dummy, the release, the flight (231 ms), the burst over all three (the side dummies are 96 u
+# from the middle one: inside its 105 to 114 u).
+step Fireball
+hold 4 0
+shot 12-fireball-01
+shot 12-fireball-02
+shot 12-fireball-03
+shot 12-fireball-04
+shot 12-fireball-05
+shot 12-fireball-06
+shot 12-fireball-07
+shot 12-fireball-08
+shot 12-fireball-09
+shot 12-fireball-10
+sleep 0.5
+shot 12-fireball-burning
+
+# The Seal under the target: the circle and its sweep through 400 ms, the strike, the three
+# dummies Silenced.
+step Seal of Silence
+hold 5 0
+shot 13-seal-01
+shot 13-seal-02
+shot 13-seal-03
+shot 13-seal-04
+shot 13-seal-05
+shot 13-seal-06
+shot 13-seal-07
+shot 13-seal-08
+sleep 0.5
+shot 13-seal-silenced
+
+# Quickening: the gesture after its tick, the ring; then a run, the streaks; back.
+step Quickening
+hold 3 0
+shot 14-quickening-01
+shot 14-quickening-02
+shot 14-quickening-03
+shot 14-quickening-04
+shot 14-quickening-05
+hold W 0.4
+shot 14-quickened-running
+hold S 0.4
+sleep 0.5
+
+# Flame Burst: 30 u nearer (178 u: all three dummies in the cone), the cone filling through
+# 200 ms, the blast's rows, three caught.
+step Flame Burst
+hold W 0.1
+wait frames 3
+hold 2 0
+shot 15-flame-burst-01
+shot 15-flame-burst-02
+shot 15-flame-burst-03
+shot 15-flame-burst-04
+shot 15-flame-burst-05
+shot 15-flame-burst-06
+hold S 0.1
+
+# Ember Flick: the staff taken off (empty hands: the flick is the primary), at the middle
+# dummy, and put back.
+step Ember Flick
+key I
+wait screen inventory
+click Staff
+expect #bag.wear says "Take off"
+click #bag.wear
+key Escape
+wait screen game
+key Tab
+wait frames 3
+hold 1 0
+shot 16-ember-flick-01
+shot 16-ember-flick-02
+shot 16-ember-flick-03
+shot 16-ember-flick-04
+key I
+wait screen inventory
+click Staff
+click #bag.wear
+key Escape
+wait screen game
+
+# The marks ending: the Fireball's Burning (8 s after its burst), the Seal's Silenced (8 s
+# after its strike). A frame every 0.5 s across the ends.
+step the marks end
+sleep 4
+shot 17-marks-01
+sleep 0.5
+shot 17-marks-02
+sleep 0.5
+shot 17-marks-03
+sleep 0.5
+shot 17-marks-04
+sleep 0.5
+shot 17-marks-05
+sleep 0.5
+shot 17-marks-06
+
+# The sparring partner (encounter `spar`, at -512, -1344): she walks west into his sight; he
+# comes at her with his Drill (a 700 ms wind-up). Three Parries at fixed delays: the window
+# is 150 ms and no script line can wait on his stance, so the frames show what was met (the
+# star, the riposte, his reel) or the whiff (SORCERESS-KIT.md 5.2, 6).
+step the sparring partner
+look 180 20
+hold W 1.0
+sleep 1.2
+hold Shift 0
+shot 18-parry-a-01
+shot 18-parry-a-02
+shot 18-parry-a-03
+shot 18-parry-a-04
+sleep 1.1
+hold Shift 0
+shot 18-parry-b-01
+shot 18-parry-b-02
+shot 18-parry-b-03
+shot 18-parry-b-04
+sleep 1.1
+hold Shift 0
+shot 18-parry-c-01
+shot 18-parry-c-02
+shot 18-parry-c-03
+shot 18-parry-c-04
+
+# A Fireball cut short: cast at him while his blow comes: his hit cuts it (the row's
+# `on_damage`): the snuff and `fire_out`.
+step a Fireball cut short
+key Tab
+hold 4 0
+shot 19-fireball-cut-01
+shot 19-fireball-cut-02
+shot 19-fireball-cut-03
+shot 19-fireball-cut-04
+shot 19-fireball-cut-05
+sleep 2
+quit

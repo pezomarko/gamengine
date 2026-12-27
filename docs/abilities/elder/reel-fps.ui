@@ -1,0 +1,53 @@
+# The Elder's reel, part 40 (ELDER-KIT.md 5, 4.1): what differs in First Person, at the middle dummy. After
+# reel.conf's part 40: ElderFirst at -192,-1452,40 facing 90. Keys: 1 Wand, 2 Mend, 3 the knife, 4 Purify, 5
+# Healing Spring (the left button uses the chosen one). Not run.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 2
+look 90 3
+pointer 4 4
+wait frames 3
+shot 90-before
+
+step the Wand: the glow at the view model's tip, capped at 60 px; the bolt from the tip
+key 1
+wait frames 3
+press Mouse1 0
+shots 30 91-wand
+
+step Mend at the dummy (it heals what it hits: the bloom on the dummy)
+key 2
+wait frames 3
+press Mouse1 0
+shots 40 92-mend
+dump
+
+step the knife (a miss at 140 u)
+key 3
+wait frames 3
+press Mouse1 0
+shots 24 93-knife
+
+step Purify: the circle at her feet, her own wash at the frame's sides
+key 1
+wait frames 3
+key 4
+wait frames 3
+shots 40 94-purify
+
+step Healing Spring at the crosshair, under the dummy
+key 5
+wait frames 3
+shots 60 95-spring
+dump
+quit

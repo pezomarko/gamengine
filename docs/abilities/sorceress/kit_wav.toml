@@ -1,0 +1,368 @@
+# What the kit's sound file must contain, in order (SORCERESS-KIT.md 5.3): the reel's beats on
+# the practice ground (the town, 20 Hz), heard from the Sorceress's own body, cue by cue with
+# the sound sets of sound_sets.toml. Revised by the second agent, 2026-12-24, from the first
+# agent's list (what changed: 5.3).
+#
+#   at          seconds in the mock (synth_check.py renders this list into audio/A4/kit-mock.wav:
+#               a preview of the families in the order of the reel, without the mixer's pan or
+#               voice limit, the gaps of the reel shortened)
+#   after       seconds after the beat's key press in the real reel (reel.ui), at 20 Hz: what
+#               the game's own dump (--sound-dump) should show, each onset quantised to a frame
+#   patch, pitch, gain: the sound set's; dist: units from the listener (the gain is multiplied
+#               by 1/(1 + d/256), SOUND.md 3.1); stop: when the voice is stopped (8 ms fade)
+
+# ---- Firebolt at the middle dummy, 208 u ahead
+[[cue]]
+at = 0.50
+after = 0.00
+patch = "fire_charge"
+pitch = 1.70
+gain = 0.70
+stop = 0.70
+what = "Firebolt: the charge (4 ticks: pitched to end on the release)"
+[[cue]]
+at = 0.70
+after = 0.20
+patch = "fire_release"
+pitch = 1.15
+gain = 0.80
+what = "Firebolt: the release"
+[[cue]]
+at = 0.85
+after = 0.35
+patch = "fire_impact"
+pitch = 1.10
+gain = 0.85
+dist = 208
+what = "Firebolt: the impact on the dummy (149 ms of flight); it is the hit's sound"
+[[cue]]
+at = 1.00
+after = 1.00
+patch = "fire_impact"
+pitch = 1.70
+gain = 0.25
+dist = 208
+what = "Burning: a pulse (the zone's whole second: within a second of the impact)"
+
+# ---- the Fireball at the same dummy; the burst catches all three
+[[cue]]
+at = 2.00
+after = 0.00
+patch = "fire_charge"
+pitch = 0.85
+gain = 0.90
+stop = 2.40
+what = "Fireball: the charge (8 ticks)"
+[[cue]]
+at = 2.40
+after = 0.40
+patch = "fire_release"
+pitch = 0.75
+gain = 1.00
+what = "Fireball: the release"
+[[cue]]
+at = 2.40
+after = 0.40
+patch = "fire_impact"
+pitch = 1.60
+gain = 0.30
+what = "Fireball: the release's crackle"
+[[cue]]
+at = 2.40
+after = 0.40
+patch = "fire_charge"
+pitch = 0.55
+gain = 0.45
+stop = 2.63
+dist = 0
+what = "Fireball: the roar in flight, from where it left (stopped at the burst)"
+[[cue]]
+at = 2.63
+after = 0.63
+patch = "fire_impact"
+pitch = 0.80
+gain = 1.00
+dist = 208
+what = "Fireball: the burst (231 ms of flight)"
+[[cue]]
+at = 2.63
+after = 0.63
+patch = "burst"
+pitch = 1.00
+gain = 0.60
+dist = 208
+what = "Fireball: the burst's low thump (today's patch)"
+[[cue]]
+at = 2.65
+after = 0.65
+patch = "fire_impact"
+pitch = 1.25
+gain = 0.50
+dist = 208
+what = "caught: the middle dummy"
+[[cue]]
+at = 2.65
+after = 0.65
+patch = "fire_impact"
+pitch = 1.31
+gain = 0.50
+dist = 229
+what = "caught: the left dummy"
+[[cue]]
+at = 2.65
+after = 0.65
+patch = "fire_impact"
+pitch = 1.19
+gain = 0.50
+dist = 229
+what = "caught: the right dummy"
+
+# ---- the Seal under the middle dummy; three Silenced
+[[cue]]
+at = 4.50
+after = 0.00
+patch = "cast"
+pitch = 0.75
+gain = 0.35
+stop = 4.90
+what = "Seal of Silence: today's cast tone, pitched to the 400 ms cast"
+[[cue]]
+at = 4.90
+after = 0.40
+patch = "silence_land"
+pitch = 1.00
+gain = 1.00
+dist = 208
+what = "Seal of Silence: the strike, a bell with a hand over it"
+[[cue]]
+at = 4.92
+after = 0.40
+patch = "blunt_hit"
+pitch = 0.80
+gain = 0.50
+dist = 208
+what = "caught: the middle dummy (its 5 blunt)"
+[[cue]]
+at = 4.92
+after = 0.40
+patch = "blunt_hit"
+pitch = 0.84
+gain = 0.50
+dist = 229
+what = "caught: the left dummy"
+[[cue]]
+at = 4.92
+after = 0.40
+patch = "blunt_hit"
+pitch = 0.76
+gain = 0.50
+dist = 229
+what = "caught: the right dummy"
+
+# ---- Quickening
+[[cue]]
+at = 6.50
+after = 0.00
+patch = "boon_land"
+pitch = 1.20
+gain = 0.80
+what = "Quickening: Quickened lands"
+[[cue]]
+at = 6.50
+after = 0.00
+patch = "dash"
+pitch = 1.35
+gain = 0.35
+what = "Quickening: the upward rush (today's dash)"
+
+# ---- Flame Burst at the three dummies, 178 to 202 u ahead
+[[cue]]
+at = 8.00
+after = 0.00
+patch = "fire_charge"
+pitch = 1.45
+gain = 0.65
+stop = 8.20
+what = "Flame Burst: the charge, stopped by its release at its loudest"
+[[cue]]
+at = 8.20
+after = 0.20
+patch = "fire_release"
+pitch = 0.90
+gain = 1.00
+what = "Flame Burst: the release"
+[[cue]]
+at = 8.20
+after = 0.20
+patch = "dash"
+pitch = 0.80
+gain = 0.45
+what = "Flame Burst: the cone's rush (today's dash)"
+[[cue]]
+at = 8.22
+after = 0.20
+patch = "fire_impact"
+pitch = 1.20
+gain = 0.60
+dist = 178
+what = "caught: the middle dummy"
+[[cue]]
+at = 8.22
+after = 0.20
+patch = "fire_impact"
+pitch = 1.26
+gain = 0.60
+dist = 202
+what = "caught: the left dummy"
+[[cue]]
+at = 8.22
+after = 0.20
+patch = "fire_impact"
+pitch = 1.14
+gain = 0.60
+dist = 202
+what = "caught: the right dummy"
+
+# ---- Ember Flick, empty hands, at a dummy 208 u ahead
+[[cue]]
+at = 10.00
+after = 0.00
+patch = "fire_charge"
+pitch = 3.40
+gain = 0.35
+stop = 10.10
+what = "Ember Flick: the charge (2 ticks): a hiss"
+[[cue]]
+at = 10.10
+after = 0.10
+patch = "fire_release"
+pitch = 1.50
+gain = 0.45
+what = "Ember Flick: the release"
+[[cue]]
+at = 10.22
+after = 0.22
+patch = "fire_impact"
+pitch = 1.60
+gain = 0.45
+dist = 208
+what = "Ember Flick: the impact (116 ms of flight)"
+
+# ---- the marks end (in the reel where they fall: Burning 5 to 8 s after the fire that brought it, Silenced 8 s after the Seal, Quickened 10 s after)
+[[cue]]
+at = 11.50
+patch = "fire_out"
+pitch = 1.20
+gain = 0.40
+dist = 208
+what = "Burning ends"
+[[cue]]
+at = 12.50
+patch = "boon_land"
+pitch = 1.50
+gain = 0.45
+dist = 208
+what = "Silenced ends: a bane lifts"
+[[cue]]
+at = 13.50
+patch = "boon_end"
+pitch = 1.20
+gain = 0.50
+what = "Quickened ends"
+
+# ---- the sparring partner: a parry met, a parry too early
+[[cue]]
+at = 15.00
+after = 0.00
+patch = "blunt_swing"
+pitch = 1.60
+gain = 0.30
+what = "Parry: the window opens"
+[[cue]]
+at = 15.10
+patch = "blunt_swing"
+pitch = 0.75
+gain = 0.80
+dist = 62
+what = "the partner's Drill strikes (a practice sword: blunt, slow and heavy)"
+[[cue]]
+at = 15.10
+patch = "parry"
+pitch = 1.00
+gain = 1.00
+what = "Parry: met a blow (today's clang, at the listener)"
+[[cue]]
+at = 15.10
+patch = "swing"
+pitch = 1.20
+gain = 0.60
+what = "Parry: the riposte's swish (today's swing, until the slash family)"
+[[cue]]
+at = 15.16
+patch = "hit"
+pitch = 1.00
+gain = 0.80
+dist = 62
+what = "Parry: the riposte lands (today's hit)"
+[[cue]]
+at = 16.50
+after = 0.00
+patch = "blunt_swing"
+pitch = 1.60
+gain = 0.30
+what = "Parry: opened too early"
+[[cue]]
+at = 16.65
+after = 0.15
+patch = "blunt_swing"
+pitch = 0.80
+gain = 0.25
+what = "Parry: the window closes on nothing (the whiff)"
+
+# ---- a Fireball cut short by the partner's blow
+[[cue]]
+at = 18.00
+after = 0.00
+patch = "fire_charge"
+pitch = 0.85
+gain = 0.90
+stop = 18.25
+what = "Fireball: the charge, cut at its 5th tick (stopped)"
+[[cue]]
+at = 18.25
+after = 0.25
+patch = "hurt"
+pitch = 1.00
+gain = 1.00
+what = "the blow that cut it (today's hurt)"
+[[cue]]
+at = 18.25
+after = 0.25
+patch = "fire_out"
+pitch = 1.30
+gain = 0.50
+what = "the cast snuffed"
+
+# ---- the staff's blow, if her bar holds it (a technique: KITS.md 1)
+[[cue]]
+at = 19.65
+after = 0.15
+patch = "blunt_swing"
+pitch = 1.15
+gain = 0.70
+what = "Staff: the strike (after its 3 ticks of wind-up)"
+[[cue]]
+at = 19.65
+after = 0.15
+patch = "blunt_hit"
+pitch = 1.10
+gain = 0.90
+dist = 62
+what = "Staff: the hit"
+[[cue]]
+at = 20.65
+after = 0.15
+patch = "blunt_swing"
+pitch = 1.15
+gain = 0.70
+what = "Staff: a miss (the swish alone)"
