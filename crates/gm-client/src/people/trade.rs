@@ -163,6 +163,7 @@ impl People {
             TradeFault::Coin => W::SaidTradeCoinShortText,
             TradeFault::Room => W::SaidTradeNoRoomText,
             TradeFault::Gone => W::SaidTradeItemGoneText,
+            TradeFault::Limit => W::SaidTradeLimitText,
         });
         if let Some(over) = t.over {
             (w(over).to_string(), ui::TEXT)

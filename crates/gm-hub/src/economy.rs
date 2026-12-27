@@ -1148,6 +1148,35 @@ async fn absorb_stack(
     }
 }
 
+async fn past_a_cap(
+    tx: &mut Tx<'_>,
+    (to, gives): (i64, &[i64]),
+    (from, gets): (i64, &[i64]),
+    stacks: &StackCaps,
+) -> Result<bool, EconError> {
+    let after = sqlx::query(
+        "select template, sum(quantity) as n from items \
+         where ((holder_id = $1 and id <> all($2)) or (holder_id = $3 and id = any($4))) \
+         and template in (select template from items where holder_id = $3 and id = any($4)) \
+         group by template",
+    )
+    .bind(to)
+    .bind(gives)
+    .bind(from)
+    .bind(gets)
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(internal)?;
+    for r in after {
+        let template: String = r.try_get("template").map_err(internal)?;
+        let n: i64 = r.try_get("n").map_err(internal)?;
+        if stacks.get(&template).is_some_and(|s| n > i64::from(s.0)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(crate) async fn create_item(
     tx: &mut Tx<'_>,
     holder: i64,
@@ -2850,6 +2879,7 @@ impl Economy {
                 Some("coin") => Some(TradeFault::Coin),
                 Some("room") => Some(TradeFault::Room),
                 Some("gone") => Some(TradeFault::Gone),
+                Some("limit") => Some(TradeFault::Limit),
                 _ => None,
             },
             mine,
@@ -3073,6 +3103,12 @@ impl Economy {
                 problem = Some(("room", EconError::Full));
             }
         }
+        for (to, gives, from, gets) in [(ha, &from_a, hb, &from_b), (hb, &from_b, ha, &from_a)] {
+            if past_a_cap(&mut tx, (to, gives), (from, gets), &self.stacks).await? {
+                let limit = EconError::State(w(W::SaidTradeLimitText).into());
+                problem = Some(("limit", limit));
+            }
+        }
         if let Some((why, e)) = problem {
             Self::trade_touched(&mut tx, trade).await?;
             sqlx::query("update trades set failed = $2, failed_version = version where id = $1")
@@ -3107,8 +3143,8 @@ impl Economy {
         for (ids, to) in [(&from_a, hb), (&from_b, ha)] {
             for &id in ids.iter() {
                 // A stack goes onto the other's stack, up to the cap (MODES.md 11.1),
-                // judged on what the side holds after the whole swap; past it the trade is
-                // refused whole, nothing of it done.
+                // judged on what the side holds after the whole swap: `past_a_cap` has
+                // refused what goes past it, and this holds behind it, nothing of it done.
                 let template = row_template(&mut tx, id).await?;
                 let Some(cap) = self.stacks.get(&template).map(|s| s.0) else {
                     continue;

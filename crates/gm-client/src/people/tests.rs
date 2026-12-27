@@ -65,7 +65,12 @@ struct Desk {
     asked: Vec<PlayerEcon>,
 }
 
-const FAULTS: [TradeFault; 3] = [TradeFault::Coin, TradeFault::Room, TradeFault::Gone];
+const FAULTS: [TradeFault; 4] = [
+    TradeFault::Coin,
+    TradeFault::Room,
+    TradeFault::Gone,
+    TradeFault::Limit,
+];
 
 fn fault_said(why: TradeFault) -> &'static str {
     match why {
@@ -74,6 +79,9 @@ fn fault_said(why: TradeFault) -> &'static str {
             "One of you has no room for what was offered. If that is you, make room and accept again."
         }
         TradeFault::Gone => "Something in the offer is no longer there. Look at it again.",
+        TradeFault::Limit => {
+            "One of you cannot carry that many of one thing. Look at the offer again."
+        }
     }
 }
 

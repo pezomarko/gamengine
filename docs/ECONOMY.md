@@ -130,8 +130,9 @@ A trade is between two characters in the same zone. State: `open → committed |
 - When both flags are set, the commit runs as one transaction: every offered item must still be
   in its owner's character holder, both sides must have the coin and the capacity for the
   **net** change (incoming − outgoing); all moves happen or none. A failed commit leaves the
-  trade open with both flags cleared, and writes down why (`trades.failed`: `coin`, `room`
-  or `gone`) with the version the failure made (`failed_version`, migration 0030).
+  trade open with both flags cleared, and writes down why (`trades.failed`: `coin`, `room`,
+  `gone`, or `limit`: past the cap of a stack, by what a side holds of it after the whole swap)
+  with the version the failure made (`failed_version`, migration 0030).
   `TradeView.failed` says it to both, and not whose fault it is, for as long as that is the
   version: any change to either offer makes a new one. (Until 2026-12-27 only the accept that
   failed was answered, so whoever had accepted first was told nothing. `HUB_VERSION` 38,

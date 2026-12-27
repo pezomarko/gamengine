@@ -1093,6 +1093,7 @@ pub enum TradeFault {
     Coin,
     Room,
     Gone,
+    Limit,
 }
 
 /// The most characters in a party of people (PARTY.md 2).
