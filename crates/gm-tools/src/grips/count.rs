@@ -294,6 +294,16 @@ fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
     let judged: Vec<Judged> = (world.play(body, weapon, stance).iter().skip(from))
         .map(|f| judge(world, body, weapon, both, f))
         .collect();
+    if std::env::var_os("GM_GRIPS_FRAMES").is_some() {
+        for (n, j) in judged.iter().enumerate() {
+            if j.in_head() || j.in_trunk() || j.left_off() {
+                eprintln!(
+                    "{} {} {}: frame {n} ({:.3} s) head {:.1} trunk {:.1} left {:?}",
+                    body.key, weapon.key, stance.name, n as f32 * super::DT, j.head, j.trunk, j.left
+                );
+            }
+        }
+    }
     let many = |is: fn(&Judged) -> bool| judged.iter().filter(|j| is(j)).count();
     let worst = |of: fn(&Judged) -> Option<f32>| {
         let most = judged.iter().filter_map(of).reduce(f32::max);

@@ -8,6 +8,7 @@
 
 use glam::{Quat, Vec3};
 
+use crate::blow::{Blow, Key, Kick, Outline, SPANS};
 use crate::grip::{Grip, Second, Stance};
 use crate::pose::Pose;
 
@@ -27,8 +28,9 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// clip's legs, or be laid over the procedural pose.)
 /// (3 since 2026-12-24, CH-11: a play may be a look's own, so that a smith stands as a
 /// smith and a keeper as a keeper.)
-/// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`.)
-pub const SET_VERSION: u16 = 4;
+/// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`. 5 the same
+/// evening: the blows' paths, `blow::Blow`, a row's `path`, a grip's kick and outline.)
+pub const SET_VERSION: u16 = 5;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
 
@@ -39,6 +41,8 @@ pub mod limits {
     pub const MAX_PLAYS: usize = 1024;
     pub const MAX_HOLDS: usize = 512;
     pub const MAX_KEY: usize = 48;
+    pub const MAX_PATHS: usize = 64;
+    pub const MAX_PATH_KEYS: usize = 32;
     pub const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
     pub const MAX_RAW_BYTES: usize = 8 * 1024 * 1024;
 }
@@ -118,7 +122,14 @@ pub struct Play {
     pub model: u16,
     /// `play::OVER`, `play::CARRY`.
     pub flags: u8,
+    /// The path the weapon takes while the row plays, an index into the set's `blows`
+    /// (LOOK.md 6.6): the arms are solved onto it, the clip gives the legs and the trunk.
+    /// `NO_PATH`: the arms are the clip's.
+    pub path: u8,
 }
+
+/// A row without a path.
+pub const NO_PATH: u8 = 0xff;
 
 impl Play {
     /// A row for a stance and a hold that plays a clip whole, for any ability.
@@ -132,6 +143,7 @@ impl Play {
             ability: NONE,
             model: NONE,
             flags: 0,
+            path: NO_PATH,
         }
     }
 }
@@ -149,6 +161,8 @@ pub struct ClipSet {
     /// Each prop's grip (LOOK.md 6.3), in the order of `holds`; empty in a set without
     /// the table (every prop is then held by the plain grip).
     pub grips: Vec<Grip>,
+    /// The blows' paths (`Play.path`).
+    pub blows: Vec<Blow>,
 }
 
 fn unpack_quat(b: &[u8]) -> Quat {
@@ -263,7 +277,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A grip's row on the wire: a byte of these, its thirty-one numbers, its three sets of states.
+/// A grip's row on the wire: a byte of these, its numbers, its three sets of states.
 const GRIP_LEFT: u8 = 1;
 const GRIP_SECOND: u8 = 2;
 const GRIP_STANCE: u8 = 4;
@@ -271,15 +285,19 @@ const GRIP_TWO: u8 = 8;
 const GRIP_GUARD: u8 = 16;
 const GRIP_GUARD_TWO: u8 = 32;
 
+/// So many numbers a grip's row is: thirty-one of the hold, the kick's three, the
+/// outline's ends and its stretches.
+const GRIP_NUMBERS: usize = 31 + 3 + 2 + SPANS * 3;
+
 /// A grip's numbers in the file's order (what it has not is written as nothing).
-fn grip_numbers(g: &Grip) -> [f32; 31] {
+fn grip_numbers(g: &Grip) -> [f32; GRIP_NUMBERS] {
     let second = g.second.map_or([0.0; 3], |s| [s.at, s.off, s.radius]);
     let stance = |s: Option<Stance>| {
         let s = s.map_or([Vec3::ZERO; 3], |s| [s.at, s.to, s.edge]);
         s.map(|v| v.to_array())
     };
     let turn = |s: Option<Stance>| s.map_or(0.0, |s| s.turn);
-    let mut n = [0.0; 31];
+    let mut n = [0.0; GRIP_NUMBERS];
     n[..7].copy_from_slice(&[
         g.turn, g.roll, g.palm, g.radius, second[0], second[1], second[2],
     ]);
@@ -287,7 +305,15 @@ fn grip_numbers(g: &Grip) -> [f32; 31] {
     (n[16], n[17]) = (g.drop, turn(g.stance));
     n[18..27].copy_from_slice(stance(g.guard).as_flattened());
     n[27] = turn(g.guard);
-    n[28..].copy_from_slice(&g.back.to_array());
+    n[28..31].copy_from_slice(&g.back.to_array());
+    n[31..36].copy_from_slice(&[
+        g.kick.back,
+        g.kick.up,
+        g.kick.secs,
+        g.outline.lo,
+        g.outline.hi,
+    ]);
+    n[36..].copy_from_slice(g.outline.spans.as_flattened());
     n
 }
 
@@ -297,7 +323,7 @@ impl Reader<'_> {
         if flags >= 64 {
             return Err(ClipError::Range("a grip's flags"));
         }
-        let mut n = [0.0f32; 31];
+        let mut n = [0.0f32; GRIP_NUMBERS];
         for v in &mut n {
             *v = self.f32()?;
         }
@@ -332,8 +358,52 @@ impl Reader<'_> {
                 turn: n[27],
             }),
             back: Vec3::new(n[28], n[29], n[30]),
+            kick: Kick {
+                back: n[31],
+                up: n[32],
+                secs: n[33],
+            },
+            outline: Outline {
+                lo: n[34],
+                hi: n[35],
+                spans: std::array::from_fn(|k| [n[36 + k * 3], n[37 + k * 3], n[38 + k * 3]]),
+            },
         })
     }
+
+    fn blow(&mut self) -> Result<Blow, ClipError> {
+        let (two, keys) = (self.u8()?, self.u8()? as usize);
+        if two > 1 || keys > limits::MAX_PATH_KEYS {
+            return Err(ClipError::Range("a path's header"));
+        }
+        let mut blow = Blow {
+            two: two == 1,
+            keys: Vec::with_capacity(keys),
+        };
+        for _ in 0..keys {
+            let mut n = [0.0f32; 12];
+            for v in &mut n {
+                *v = self.f32()?;
+            }
+            blow.keys.push(Key {
+                t: n[0],
+                at: Vec3::new(n[1], n[2], n[3]),
+                to: Vec3::new(n[4], n[5], n[6]),
+                edge: Vec3::new(n[7], n[8], n[9]),
+                turn: n[10],
+                lean: n[11],
+            });
+        }
+        Ok(blow)
+    }
+}
+
+/// A path's key in the file's order.
+fn key_numbers(k: &Key) -> [f32; 12] {
+    let (a, t, e) = (k.at, k.to, k.edge);
+    [
+        k.t, a.x, a.y, a.z, t.x, t.y, t.z, e.x, e.y, e.z, k.turn, k.lean,
+    ]
 }
 
 fn write_key(out: &mut Vec<u8>, key: &str) {
@@ -568,8 +638,20 @@ impl ClipSet {
                 || (p.legs != NONE && !clip(p.legs))
                 || (p.ability != NONE && p.ability as usize >= self.abilities.len())
                 || (p.model != NONE && p.model as usize >= self.models.len())
+                || (p.path != NO_PATH && p.path as usize >= self.blows.len())
         }) {
-            return Err(ClipError::Range("a play's clip, legs, ability or look"));
+            return Err(ClipError::Range("a play's clip, legs, ability, look or path"));
+        }
+        if self.blows.len() > limits::MAX_PATHS
+            || self.blows.iter().any(|b| b.keys.len() > limits::MAX_PATH_KEYS)
+        {
+            return Err(ClipError::Range("the paths' count"));
+        }
+        // (A path's keys in the order of their times, its numbers a stance's.)
+        let timed = |b: &Blow| b.keys.windows(2).all(|w| w[0].t < w[1].t);
+        let sane = |k: &Key| key_numbers(k).iter().all(|n| n.abs() <= 360.0) && k.t >= 0.0;
+        if !(self.blows.iter()).all(|b| timed(b) && b.keys.iter().all(sane)) {
+            return Err(ClipError::Range("a path's keys"));
         }
         let mut keys = self
             .holds
@@ -603,6 +685,7 @@ impl ClipSet {
         raw.extend_from_slice(&(self.abilities.len() as u16).to_le_bytes());
         raw.extend_from_slice(&(self.models.len() as u16).to_le_bytes());
         raw.extend_from_slice(&(self.grips.len() as u16).to_le_bytes());
+        raw.extend_from_slice(&(self.blows.len() as u16).to_le_bytes());
         for c in &self.clips {
             write_key(&mut raw, &c.key);
             raw.push(c.fps);
@@ -622,7 +705,7 @@ impl ClipSet {
             raw.extend_from_slice(&p.ability.to_le_bytes());
             raw.extend_from_slice(&p.model.to_le_bytes());
             raw.push(p.flags);
-            raw.push(0);
+            raw.push(p.path);
         }
         for (key, h) in &self.holds {
             raw.push(*h);
@@ -650,6 +733,13 @@ impl ClipSet {
             ];
             for states in states {
                 raw.extend_from_slice(&states.unwrap_or(0).to_le_bytes());
+            }
+        }
+        for b in &self.blows {
+            raw.push(b.two as u8);
+            raw.push(b.keys.len() as u8);
+            for n in b.keys.iter().flat_map(key_numbers) {
+                raw.extend_from_slice(&n.to_le_bytes());
             }
         }
         if raw.len() > limits::MAX_RAW_BYTES {
@@ -692,6 +782,10 @@ impl ClipSet {
         let abilities = r.u16()? as usize;
         let models = r.u16()? as usize;
         let grips = r.u16()? as usize;
+        let blows = r.u16()? as usize;
+        if blows > limits::MAX_PATHS {
+            return Err(ClipError::Range("the paths' count"));
+        }
         if clips > limits::MAX_CLIPS
             || plays.max(abilities).max(models) > limits::MAX_PLAYS
             || holds.max(grips) > limits::MAX_HOLDS
@@ -729,8 +823,8 @@ impl ClipSet {
                 ability: r.u16()?,
                 model: r.u16()?,
                 flags: r.u8()?,
+                path: r.u8()?,
             };
-            r.take(1)?;
             set.plays.push(play);
         }
         for _ in 0..holds {
@@ -745,6 +839,9 @@ impl ClipSet {
         }
         for _ in 0..grips {
             set.grips.push(r.grip()?);
+        }
+        for _ in 0..blows {
+            set.blows.push(r.blow()?);
         }
         if r.at != raw.len() {
             return Err(ClipError::Length);
@@ -818,6 +915,7 @@ mod tests {
                     legs: 1,
                     ability: 0,
                     flags: play::OVER,
+                    path: 0,
                     ..Play::plain(3, hold::ANY, 0, 0)
                 },
             ],
@@ -855,10 +953,48 @@ mod tests {
                     turn: 0.0,
                 }),
                 back: Vec3::new(90.0, 0.0, -20.0),
+                kick: Kick {
+                    back: 0.08,
+                    up: 9.0,
+                    secs: 0.3,
+                },
+                outline: Outline {
+                    lo: -6.0,
+                    hi: 30.0,
+                    spans: std::array::from_fn(|k| [k as f32, 0.5, 0.25]),
+                },
+            }],
+            blows: vec![Blow {
+                two: true,
+                keys: vec![
+                    Key {
+                        t: 0.0,
+                        at: Vec3::new(0.4, 0.2, -0.5),
+                        to: Vec3::X,
+                        edge: Vec3::Z,
+                        turn: 0.0,
+                        lean: -8.0,
+                    },
+                    Key {
+                        t: 1.0,
+                        at: Vec3::new(0.7, 0.0, -0.1),
+                        to: Vec3::new(0.9, 0.0, -0.2),
+                        edge: Vec3::NEG_Z,
+                        turn: -20.0,
+                        lean: 30.0,
+                    },
+                ],
             }],
         };
         let bytes = set.encode().unwrap();
         assert_eq!(ClipSet::decode(&bytes).unwrap(), set);
+        // A row may name no path the set has not, and a path's keys are in time's order.
+        let mut lost = set.clone();
+        lost.plays[2].path = 1;
+        assert!(lost.encode().is_err());
+        let mut back = set.clone();
+        back.blows[0].keys.swap(0, 1);
+        assert!(back.encode().is_err());
         assert_eq!(set.grip_of("sword"), set.grips.first());
         assert_eq!(set.grip_of("spoon"), None);
         // A set with rows for some of its props and not for others is no set.

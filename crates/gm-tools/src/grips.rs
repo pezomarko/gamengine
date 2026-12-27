@@ -19,7 +19,7 @@ use gm_core::build::{AbilityDef, ContentPack, Slot};
 use gm_core::sim::anim;
 use gm_core::tick::TickRate;
 use gm_core::vocab::Ability;
-use gm_model::anim::{Act, Animator, Held, Motion};
+use gm_model::anim::{Act, Animator, Held, Motion, row_of};
 use gm_model::clips::{ClipSet, hold};
 use gm_model::grip::{Grip, Hull, Rig};
 use gm_model::hand::{self, HAFT, HandShape, Hands};
@@ -34,6 +34,30 @@ const DT: f32 = 1.0 / 60.0;
 /// A run and a walk, units a second.
 const RUN: f32 = 290.0;
 const WALK: f32 = 60.0;
+
+/// With this in the environment, the rows of `grips.toml` are read as they are now and laid
+/// over the bundle's (a stance, a path, a kick, a second hand's point: not a prop's fit, nor
+/// which path a row of `anims.toml` plays): a number is tuned and counted without a build.
+const LIVE: &str = "GM_GRIPS_LIVE";
+
+/// The table's rows as the sources have them, in the place of the bundle's.
+fn live(set: &mut ClipSet, content: &Path) -> Result<()> {
+    let table = gm_content::grips::Grips::load(content)?;
+    for ((key, _), grip) in set.holds.iter().zip(&mut set.grips) {
+        let row = table.grip(key);
+        let row = row.with_context(|| format!("grips.toml has no row for `{key}`"))?;
+        *grip = Grip {
+            outline: grip.outline,
+            ..row
+        };
+    }
+    let paths = table.paths();
+    if paths.len() != set.blows.len() {
+        bail!("grips.toml has other paths than the bundle: build the content");
+    }
+    set.blows = paths.into_iter().map(|(_, blow)| blow).collect();
+    Ok(())
+}
 
 /// What is asked of `content grips`.
 pub struct Asked<'a> {
@@ -137,7 +161,10 @@ impl World {
     fn load(asked: &Asked<'_>) -> Result<World> {
         let manifest = Manifest::decode(&std::fs::read(asked.built.join("manifest.gmc"))?)?;
         let clips = manifest.clips.as_ref().context("the bundle has no clips")?;
-        let set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        let mut set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        if std::env::var_os(LIVE).is_some() {
+            live(&mut set, asked.content)?;
+        }
         let pack = gm_content::load_dir(asked.content, TickRate::COMBAT)?;
         let looks = Looks::load_dir(asked.content)?;
         let bodies: Vec<String> = if asked.bodies.is_empty() {
@@ -218,12 +245,18 @@ impl World {
         let sits = stance.beats.iter().any(|b| b.state == anim::SIT);
         let grip = self.grip(&weapon.key).filter(|g| g.second.is_some());
         let does = Self::does(stance);
+        // (On a path, by the path's word: LOOK.md 6.6.)
+        let path = does.and_then(|beat| {
+            let row = row_of(&self.set, beat.state, &self.motion(None, weapon, stance))?;
+            self.set.blows.get(row.path as usize)
+        });
         !weapon.on_arm()
             && !sits
             && !stance.sheathed
-            && grip
-                .zip(does)
-                .is_some_and(|(g, beat)| g.two_handed(beat.state, true))
+            && grip.zip(does).is_some_and(|(g, beat)| match path {
+                Some(blow) => blow.two,
+                None => g.two_handed(beat.state, true),
+            })
     }
 
     /// The clip a stance is drawn from, as `Animator` picks it.
@@ -238,16 +271,7 @@ impl World {
                 .and_then(|p| self.set.clip_of(p));
             return row.map_or("-", |c| &c.key).into();
         };
-        let shielded = beat.state == anim::GUARD && motion.off != hold::EMPTY;
-        let held = if shielded { motion.off } else { motion.hold };
-        let row = (self.set).play(
-            beat.state,
-            held,
-            motion.ability,
-            None,
-            motion.act.map(|a| a.windup),
-        );
-        let row = row.filter(|p| !shielded || p.hold == held);
+        let row = row_of(&self.set, beat.state, &motion);
         match row.and_then(|p| self.set.clip_of(p)) {
             _ if beat.state == anim::RUN => {
                 // (Under a stride the holding arm is its hold's stance, where it has one.)

@@ -1701,13 +1701,16 @@ pub fn build(dir: &Path) -> Result<Bundle> {
 
     // The clips of the shared animation set (MODELS.md 9.1): `anims.toml` and the files
     // scripts/art/clips.py wrote, packed below as one file the manifest names.
-    let clip_set = {
+    let mut clip_set = {
         let props: Vec<&String> = props.keys().collect();
         let abilities: Vec<&str> = pack.abilities.iter().map(|a| a.key.as_str()).collect();
         let models = crate::clips::look_keys(&looks);
         let models: Vec<&str> = models.iter().map(String::as_str).collect();
         crate::clips::build(dir, &props, &abilities, &models, &mut problems)?
     };
+    if let Some(built) = &mut clip_set {
+        built.outline(&props);
+    }
     // Each prop of a hold against the convention and its row (LOOK.md 6.3).
     for (key, grip) in clip_set
         .iter()

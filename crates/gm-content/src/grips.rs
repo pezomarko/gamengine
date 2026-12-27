@@ -10,6 +10,7 @@ use std::path::Path;
 
 use glam::Vec3;
 use gm_core::sim::anim;
+use gm_model::blow::{Blow, Key, Kick, PHASES};
 use gm_model::grip::{CARRIED, GUARDED, Grip, Second, Shape, Stance};
 use serde::Deserialize;
 
@@ -41,6 +42,48 @@ struct GripsToml {
     hold: BTreeMap<String, HoldRow>,
     #[serde(default)]
     prop: BTreeMap<String, PropRow>,
+    #[serde(default)]
+    blow: BTreeMap<String, BlowRow>,
+}
+
+/// `[blow.NAME]`: a kind of blow as the path its weapon takes (LOOK.md 6.6).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlowRow {
+    /// Both hands are on the weapon through it, when the weapon has a second point.
+    #[serde(default)]
+    pub two: bool,
+    pub keys: Vec<KeyRow>,
+}
+
+/// A moment of a path: a stance's `at`, `to`, `edge` and `turn` at the time `t`, counted
+/// in the blow's parts (0 its start, 1 where it lands, 2 the end of its active part, 3
+/// its end).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeyRow {
+    pub t: f32,
+    pub at: [f32; 3],
+    pub to: [f32; 3],
+    #[serde(default)]
+    pub edge: Option<[f32; 3]>,
+    #[serde(default)]
+    pub turn: f32,
+    /// The trunk leaned forward from the hips, degrees.
+    #[serde(default)]
+    pub lean: f32,
+}
+
+/// A hold's `kick`: what a shot does to its stance.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KickRow {
+    /// Back along the bore, lengths of the arm.
+    pub back: f32,
+    /// The muzzle tipped up, degrees.
+    pub up: f32,
+    /// Over so long, seconds.
+    pub secs: f32,
 }
 
 /// `[hold.NAME]`: what every prop of the hold shares.
@@ -67,6 +110,9 @@ pub struct HoldRow {
     /// Where the weapon is held to guard and to parry: a stance in the same terms.
     #[serde(default)]
     pub guard: Option<StanceRow>,
+    /// What a shot does to the stance (what is aimed).
+    #[serde(default)]
+    pub kick: Option<KickRow>,
 }
 
 /// A hold's stance: `at` the palm from the shoulder in arm lengths, `to` the haft's and
@@ -141,6 +187,8 @@ pub enum Reach {
 pub struct Grips {
     pub holds: BTreeMap<String, HoldRow>,
     pub props: BTreeMap<String, PropRow>,
+    /// The blows' paths, by name (a play row of `anims.toml` names one: `path`).
+    pub blows: BTreeMap<String, BlowRow>,
     /// `anims.toml`'s `[holds]`: the props of each hold.
     pub of: BTreeMap<String, Vec<String>>,
 }
@@ -188,6 +236,7 @@ impl Grips {
         Ok(Grips {
             holds: table.hold,
             props: table.prop,
+            blows: table.blow,
             of: anims.holds,
         })
     }
@@ -301,8 +350,65 @@ impl Grips {
                     states(names, &format!("hold {hold}: stance"), &mut problems);
                 }
             }
+            let sane = |k: KickRow| {
+                (0.0..=0.5).contains(&k.back) && k.up.abs() <= 45.0 && (0.0..=1.0).contains(&k.secs)
+            };
+            if row.kick.is_some_and(|k| !sane(k)) {
+                problems.push(format!(
+                    "{FILE}: hold {hold}: a kick is at most half an arm back, 45 degrees up, a second long"
+                ));
+            }
+        }
+        for (name, row) in &self.blows {
+            let unit = |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
+            let timed = row.keys.windows(2).all(|w| w[0].t < w[1].t);
+            let within = (row.keys.iter()).all(|k| (0.0..=PHASES).contains(&k.t));
+            if row.keys.len() < 2 || row.keys.len() > 32 || !timed || !within {
+                problems.push(format!(
+                    "{FILE}: blow {name}: a path is 2 to 32 keys in the order of their times, \
+                     each `t` within 0 to {PHASES}"
+                ));
+            }
+            let edged = row.keys.iter().filter(|k| k.edge.is_some()).count();
+            if edged != 0 && edged != row.keys.len() {
+                problems.push(format!(
+                    "{FILE}: blow {name}: every key names its `edge`, or none does"
+                ));
+            }
+            for k in &row.keys {
+                let near = Vec3::from(k.at).length() <= 1.3
+                    && k.turn.abs() <= 75.0
+                    && k.lean.abs() <= 75.0;
+                if !unit(k.to) || k.edge.is_some_and(|e| !unit(e)) || !near {
+                    problems.push(format!(
+                        "{FILE}: blow {name}, t = {}: `to` and `edge` are directions, `at` is \
+                         within the arm's reach (lengths of the arm), `turn` and `lean` within \
+                         75 degrees",
+                        k.t
+                    ));
+                }
+            }
         }
         problems
+    }
+
+    /// The paths for the bundle, in their names' order: what a play row's `path` indexes.
+    pub fn paths(&self) -> Vec<(String, Blow)> {
+        let key = |k: &KeyRow| Key {
+            t: k.t,
+            at: Vec3::from(k.at),
+            to: Vec3::from(k.to),
+            edge: k.edge.map_or(Vec3::ZERO, Vec3::from),
+            turn: k.turn,
+            lean: k.lean,
+        };
+        let blow = |row: &BlowRow| Blow {
+            two: row.two,
+            keys: row.keys.iter().map(key).collect(),
+        };
+        (self.blows.iter())
+            .map(|(name, row)| (name.clone(), blow(row)))
+            .collect()
     }
 
     /// A prop's row for the bundle: its own numbers on its hold's. None for a prop of no
@@ -348,6 +454,13 @@ impl Grips {
             second,
             stance,
             guard,
+            kick: hold.kick.map_or(Kick::default(), |k| Kick {
+                back: k.back,
+                up: k.up,
+                secs: k.secs,
+            }),
+            // (Measured from the built prop when the bundle is built.)
+            outline: Default::default(),
             back: row.back.map_or(Vec3::ZERO, Vec3::from),
         })
     }

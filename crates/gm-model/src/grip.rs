@@ -22,6 +22,7 @@
 use glam::{Mat3, Mat4, Quat, Vec3};
 use gm_core::sim::anim;
 
+use crate::blow::{Flesh, Kick, Outline};
 use crate::format::Model;
 use crate::hand::{Hands, Side};
 use crate::pose::{Pose, grip_left, grip_right, skin_matrices};
@@ -65,6 +66,8 @@ impl Rig<'_> {
 pub struct Hull {
     pub front: f32,
     pub side: f32,
+    /// Its head and its trunk as what a held thing keeps out of ([`crate::blow::keep_clear`]).
+    pub flesh: Flesh,
 }
 
 /// A trunk of a body of ordinary build stands so far before its shoulders, in lengths of
@@ -81,7 +84,11 @@ impl Hull {
         I: Iterator<Item = (Vec3, [u8; 4], [f32; 4])>,
     {
         let shoulders = (pivots[bone::UPPER_ARM_L].x + pivots[bone::UPPER_ARM_R].x) * 0.5;
-        let mut hull = Hull::default();
+        let vertices: Vec<(Vec3, [u8; 4], [f32; 4])> = vertices.collect();
+        let mut hull = Hull {
+            flesh: Flesh::of_mesh(pivots, vertices.iter().map(|v| v.0)),
+            ..Hull::default()
+        };
         for (p, j, w) in vertices {
             let k = (0..4).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap_or(0);
             if matches!(j[k] as usize, bone::HIPS | bone::SPINE | bone::CHEST) {
@@ -177,6 +184,11 @@ pub struct Grip {
     /// its own states.
     pub stance: Option<Stance>,
     pub guard: Option<Stance>,
+    /// What a shot does to its stance (what is aimed; nothing otherwise).
+    pub kick: Kick,
+    /// Its shape along its haft, measured from its model when the bundle is built: what
+    /// keeps out of its holder ([`crate::blow::keep_clear`]). Not a row's to write.
+    pub outline: Outline,
     /// How it is turned on the back beside the sheath's own lay (LOOK.md 6.7), degrees about
     /// its own X, then Y, then Z: a crossbow's prod laid along the back, a staff's head
     /// stood off it.
@@ -192,14 +204,14 @@ impl Default for Grip {
     }
 }
 
-struct Arm {
-    clavicle: usize,
-    upper: usize,
-    fore: usize,
-    hand: usize,
-    prop: usize,
+pub(crate) struct Arm {
+    pub(crate) clavicle: usize,
+    pub(crate) upper: usize,
+    pub(crate) fore: usize,
+    pub(crate) hand: usize,
+    pub(crate) prop: usize,
     /// +1 for the left arm, −1 for the right: which way along Y is outward.
-    out: f32,
+    pub(crate) out: f32,
 }
 
 const fn arm(left: bool) -> Arm {
@@ -236,6 +248,16 @@ impl Grip {
         second: None,
         stance: None,
         guard: None,
+        kick: Kick {
+            back: 0.0,
+            up: 0.0,
+            secs: 0.0,
+        },
+        outline: Outline {
+            lo: 0.0,
+            hi: 0.0,
+            spans: [[0.0; 3]; crate::blow::SPANS],
+        },
         back: Vec3::ZERO,
     };
 
@@ -303,7 +325,7 @@ impl Grip {
     }
 }
 
-fn turn_of(m: &Mat4) -> Quat {
+pub(crate) fn turn_of(m: &Mat4) -> Quat {
     Quat::from_mat3(&Mat3::from_mat4(*m)).normalize()
 }
 
@@ -335,23 +357,23 @@ fn twist_about(q: Quat, axis: Vec3) -> f32 {
 }
 
 /// An arm as it stands in a pose.
-struct Limb {
-    arm: Arm,
-    shoulder: Vec3,
+pub(crate) struct Limb {
+    pub(crate) arm: Arm,
+    pub(crate) shoulder: Vec3,
     /// The turn of what the upper arm hangs from, and the chest's.
     root: Quat,
     chest: Quat,
     /// The two bones' lengths, and the palm's pivot from the wrist's in the hand's space.
     upper: f32,
     fore: f32,
-    palm: Vec3,
+    pub(crate) palm: Vec3,
     /// The wrist and the hand's turn as the pose has them.
-    wrist: Vec3,
-    hand: Quat,
+    pub(crate) wrist: Vec3,
+    pub(crate) hand: Quat,
 }
 
 impl Limb {
-    fn of(rig: &Rig, pose: &Pose, left: bool) -> Limb {
+    pub(crate) fn of(rig: &Rig, pose: &Pose, left: bool) -> Limb {
         let arm = arm(left);
         let p = rig.pivots;
         let skin = skin_matrices(p, rig.mask, pose);
@@ -397,7 +419,7 @@ impl Limb {
     /// The arm bent so that the wrist is at `wrist` (what is out of reach is reached for)
     /// and the prop bone turned `hand` in the body's space, `weight` of the way from what
     /// the pose has. The elbow stands out down, back and outward.
-    fn bend(&self, rig: &Rig, pose: &mut Pose, wrist: Vec3, hand: Quat, weight: f32) {
+    pub(crate) fn bend(&self, rig: &Rig, pose: &mut Pose, wrist: Vec3, hand: Quat, weight: f32) {
         let (a, p) = (&self.arm, rig.pivots);
         let (least, most) = self.span();
         let reach = wrist - self.shoulder;
@@ -441,28 +463,41 @@ pub fn carry(pose: &mut Pose, rig: &Rig, grip: &Grip, stance: &Stance, left: boo
     if weight <= 0.0 {
         return;
     }
-    let mut solved = *pose;
-    for step in 0..=TURN_STEPS {
-        solved = *pose;
-        place(
-            &mut solved,
-            rig,
-            grip,
-            stance,
-            left,
-            stance.turn + step as f32 * TURN_STEP,
-        );
-        if !stance.two || second_short(&solved, rig, grip, left, None).3 <= 0.0 {
-            break;
+    // The least turn beyond the stance's own at which the second hand reaches: none, or
+    // found between none and the most by halving (so that it grows and shrinks smoothly
+    // while a path moves the weapon, and does not leap).
+    let turned = |more: f32| {
+        let mut solved = *pose;
+        place(&mut solved, rig, grip, stance, left, stance.turn + more);
+        let reached = !stance.two || second_short(&solved, rig, grip, left, None).3 <= 0.0;
+        (solved, reached)
+    };
+    let mut solved = turned(0.0);
+    if !solved.1 {
+        solved = turned(TURN_MOST);
+        let (mut short, mut enough) = (0.0, TURN_MOST);
+        for _ in 0..TURN_HALVINGS {
+            if !solved.1 {
+                break;
+            }
+            let middle = (short + enough) * 0.5;
+            let tried = turned(middle);
+            match tried.1 {
+                true => (enough, solved) = (middle, tried),
+                false => short = middle,
+            }
         }
     }
     for b in 0..BONES {
-        pose.rot[b] = pose.rot[b].slerp(solved.rot[b], weight).normalize();
+        pose.rot[b] = pose.rot[b].slerp(solved.0.rot[b], weight).normalize();
     }
 }
 
 /// How much further than its row's `turn` a stance of two hands may turn the trunk for the
-/// second hand's reach: so many steps of so many degrees.
+/// second hand's reach, degrees; and how often the least such turn is halved towards.
+const TURN_MOST: f32 = 42.0;
+const TURN_HALVINGS: usize = 6;
+/// A step of the trunk's turn under a weapon whose second hand is out of reach in a clip.
 const TURN_STEPS: usize = 6;
 const TURN_STEP: f32 = 7.0;
 
@@ -563,11 +598,22 @@ fn second_short(
         let hand = if far(under) < far(over) { under } else { over };
         (wrist(hand), hand, want, far(hand) - most)
     };
-    [1.0, 0.85, 0.7, 0.55, SLIDE_LEAST]
-        .iter()
-        .map(|share| reach(*share))
-        .find(|r| r.3 <= 0.0)
-        .unwrap_or_else(|| reach(SLIDE_LEAST))
+    // Its row's point; out of reach, the furthest from the first hand that is within it
+    // (found by halving: the hand slides along the haft, it does not hop).
+    let (whole, least) = (reach(1.0), reach(SLIDE_LEAST));
+    if whole.3 <= 0.0 || least.3 > 0.0 {
+        return if whole.3 <= 0.0 { whole } else { least };
+    }
+    let (mut near, mut far, mut best) = (SLIDE_LEAST, 1.0, least);
+    for _ in 0..6 {
+        let middle = (near + far) * 0.5;
+        let tried = reach(middle);
+        match tried.3 <= 0.0 {
+            true => (near, best) = (middle, tried),
+            false => far = middle,
+        }
+    }
+    best
 }
 
 /// How far before the other shoulder, in lengths of its arm, the place lies that a weapon
@@ -603,14 +649,18 @@ pub fn second_gap(pose: &Pose, rig: &Rig, grip: &Grip, left: bool) -> Option<f32
 /// way: the other arm bent by its own reach, its fist round the haft with the thumb to
 /// the business end and turned about the haft so that the hand runs on from the forearm.
 /// A point out of that arm's reach is first slid along the haft towards the first hand
-/// (down to `SLIDE_LEAST` of the way: hands nearer together), and then the shoulders are
-/// turned under the weapon, which stays where the clip has it ([`shoulders_under`]).
-pub fn second_hand(pose: &mut Pose, rig: &Rig, grip: &Grip, left: bool, weight: f32) {
+/// (down to `SLIDE_LEAST` of the way: hands nearer together), and then, where the weapon
+/// is `led` by nothing (a clip's arm holds it), the shoulders are turned under the weapon,
+/// which stays where the clip has it ([`shoulders_under`]), and the weapon is drawn in.
+/// A weapon that is `led` (by a blow's path: LOOK.md 6.6) stays where it was put: the trunk
+/// was turned for the reach when it was placed ([`carry`]), and drawing it in would take it
+/// through what it was led round.
+pub fn second_hand(pose: &mut Pose, rig: &Rig, grip: &Grip, left: bool, weight: f32, led: bool) {
     if grip.second.is_none() || weight <= 0.0 {
         return;
     }
     let mut solved = *pose;
-    if second_short(&solved, rig, grip, left, None).3 > 0.0 {
+    if !led && second_short(&solved, rig, grip, left, None).3 > 0.0 {
         solved = shoulders_under(pose, rig, grip, left);
     }
     // What is out of reach even so brings the weapon nearer: the first hand drawn, thrice
@@ -623,7 +673,7 @@ pub fn second_hand(pose: &mut Pose, rig: &Rig, grip: &Grip, left: bool, weight: 
     while bends < 2 {
         let (wrist, hand, want, short) = second_short(&solved, rig, grip, left, forearm);
         let other = Limb::of(rig, &solved, !left);
-        if short > 0.0 && pulls < 6 {
+        if short > 0.0 && pulls < 6 && !led {
             let main = Limb::of(rig, &solved, left);
             let ahead = if pulls < 3 { PULL_BEFORE } else { 0.0 };
             let before = other.shoulder + other.by_chest(Vec3::X) * (ahead * other.length());
@@ -1130,7 +1180,7 @@ mod tests {
                     let clip = set.clip_of(play).unwrap();
                     for f in 0..clip.frames() {
                         let mut pose = clip.sample(f as f32 / clip.fps as f32, hips);
-                        second_hand(&mut pose, &rig, grip, grip.left, 1.0);
+                        second_hand(&mut pose, &rig, grip, grip.left, 1.0, false);
                         gap(&pose, &clip.key);
                     }
                 }
