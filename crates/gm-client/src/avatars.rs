@@ -387,12 +387,14 @@ pub fn light_at(bsp: &Bsp, origin: Vec3) -> [f32; 3] {
 }
 
 impl Avatars {
-    /// Build the mannequins, open the cache and place the crowd.
+    /// Build the mannequins, open the cache and place the crowd: on the map, or on `land`
+    /// where the client stands on one (its ground; the map is then the land's bare one).
     pub fn new(
         gpu: &Gpu,
         characters: &mut Characters,
         opts: &Options,
         bsp: &Bsp,
+        land: Option<&dyn CollisionWorld>,
         source: Option<Source>,
     ) -> Result<Avatars, Error> {
         let texture = mannequin::mannequin_texture();
@@ -469,13 +471,23 @@ impl Avatars {
         });
         // (Only the crowd stands on the map here, and a browser has none.)
         #[cfg(target_arch = "wasm32")]
-        let _ = bsp;
+        let _ = (bsp, land);
+        // On a land the crowd stands on its ground, before `--crowd-at` or the body's start
+        // (`--start`): a land's bare map has no floor (WORLD.md 8, 2026-12-27).
+        #[cfg(not(target_arch = "wasm32"))]
+        let (ground, start): (&dyn CollisionWorld, _) = match land {
+            Some(land) => {
+                let at = opts.start.map(|[x, y, z, yaw]| (Vec3::new(x, y, z), yaw));
+                (land, opts.crowd_at.or(at).or_else(|| bsp.player_start()))
+            }
+            None => (bsp, opts.crowd_at.or_else(|| bsp.player_start())),
+        };
         #[cfg(not(target_arch = "wasm32"))]
         let crowd = place_crowd(
-            bsp,
+            ground,
             opts.crowd,
             opts.crowd_turn,
-            opts.crowd_at,
+            start,
             opts.crowd_only,
             &crowd_ids,
             // A crowd with somebody drawn larger stands as much farther apart.
@@ -1534,11 +1546,12 @@ fn held(list: &[Option<Option<usize>>], i: usize, all: Option<usize>) -> Option<
     list.get(i).copied().flatten().unwrap_or(all)
 }
 
-/// Rows of ten, three body widths apart, in front of the map's start (or `at`), standing on whatever
-/// is under them, facing the start and then turned `turn` degrees (180: their backs).
+/// Rows of ten, three body widths apart, in front of `at` (the map's start, `--crowd-at`, on a
+/// land the body's start), standing on whatever is under them in `world`, facing the start and
+/// then turned `turn` degrees (180: their backs).
 #[cfg(not(target_arch = "wasm32"))]
 fn place_crowd(
-    bsp: &Bsp,
+    world: &dyn CollisionWorld,
     count: u32,
     turn: f32,
     at: Option<(Vec3, f32)>,
@@ -1549,9 +1562,7 @@ fn place_crowd(
     if count == 0 {
         return Vec::new();
     }
-    let (start, yaw) = at
-        .or_else(|| bsp.player_start())
-        .unwrap_or((Vec3::new(0.0, 0.0, 64.0), 0.0));
+    let (start, yaw) = at.unwrap_or((Vec3::new(0.0, 0.0, 64.0), 0.0));
     let (sin, cos) = yaw.to_radians().sin_cos();
     let (forward, right) = (Vec3::new(cos, sin, 0.0), Vec3::new(sin, -cos, 0.0));
     let mut out = Vec::new();
@@ -1571,7 +1582,7 @@ fn place_crowd(
             + right * ((col as f32 - 4.5) * gap)
             + Vec3::Z * 32.0;
         // Drop the hull to the floor; skip a spot inside a wall or over a pit.
-        let tr = bsp.trace(Hull::Player, p, p - Vec3::Z * 512.0);
+        let tr = world.trace(Hull::Player, p, p - Vec3::Z * 512.0);
         if tr.start_solid || tr.fraction >= 1.0 {
             continue;
         }

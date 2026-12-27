@@ -159,7 +159,11 @@ bench() { # label, extra arguments...; prints the frames line, or fails
   # run that failed, or ended well without its line, is never a number: 2026-12-24, review
   # RA1, B1: a failed run's words were taken for a frame of 0 ms.)
   local label="$1"; shift
-  local args=(--map assets/maps/built/town.bsp --bench "$FRAMES" --no-vsync --crowd "$COUNT" --crowd-dir "$avatars"
+  # (LAND=1: the crowd on the Green, south of the well, looking north up it: the first build's
+  # land as land-stack.sh --journey makes it, target/land/town.)
+  local world=(--map assets/maps/built/town.bsp)
+  [[ "${LAND:-0}" == 1 ]] && world=(--land target/land/town --start 77760,73600,6520,90)
+  local args=("${world[@]}" --bench "$FRAMES" --no-vsync --crowd "$COUNT" --crowd-dir "$avatars"
               --cache-dir "$tmp/cache" --cache-mb 64 --headless "$@")
   (( GATE_FPS )) || args+=(--software)
   local line=""

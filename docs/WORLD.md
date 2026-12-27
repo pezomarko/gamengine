@@ -4298,6 +4298,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   leash of its own for the land (the switch-over's spots keep the Town's "no master sees one"
   2,380 units off), and a market named by a key (a stall grid has none; a point needs no new
   field in the places' table).
+- **The gates' land form, and the offline crowd on land** (2026-12-27, packages K19 and K23).
+  `LAND=1` starts check-items, check-party, check-smithy, check-look, check-web and check-sound
+  on the first build as the zone `town` (`target/land/town`, built when missing); without it
+  every gate is the Town's, as before; `stage.sh journey` on a land stack takes
+  `journey-land.conf`. The offline client's crowd (`--crowd N`) stands on a land's ground where
+  the client stands on one, in front of `--crowd-at` or else the body's `--start` (a land's bare
+  map has no floor: the crowd drew nobody); headless, a body on land is lit by the sun and the
+  dome as in a window. Seen once at 1920x1080: 48 of 48 standing on the Green south of the
+  well. Rejected: the land's first spawn as the crowd's place (the Gateway, where the look
+  gate does not look).
 - **The bot plays the journey on land** (`gm-bot --behaviour journey|home|yard|test` in a zone
   on a land). A newcomer reads the land's places as it reads a map's (its posts, goals and
   `first` spawns) and walks the land's tiles as the minds do (at the land's cost of an edge,
