@@ -551,7 +551,7 @@ fn other_case(o: &Other) -> Found {
     let mut struck_animator = Animator::new(anim::IDLE);
     let mut holds: Vec<(usize, u32, f32)> = Vec::new();
     let mut poses: Vec<Option<(Pose, Pose, u8)>> = Vec::new();
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -801,7 +801,7 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
@@ -1458,7 +1458,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[target_of(1, None)]))
         .expect("a snapshot");
     assert!(c.synced());
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -1695,7 +1695,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &others(None)))
         .expect("a snapshot");
     assert!(c.synced());
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -1983,7 +1983,7 @@ fn ra1_the_slash_is_drawn_in_the_frame_it_is_made_in() {
         mesh
     };
     for dt in [1.0 / 30.0, 1.0 / 60.0, 1.0 / 144.0] {
-        let mut fx = Effects::default();
+        let mut fx = Effects::shipped();
         frame(&mut fx, &body(anim::WINDUP), dt);
         let made = fx.slashed;
         let first = frame(&mut fx, &body(anim::SWING), dt);
@@ -3489,7 +3489,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
     let mut comes = comes.into_iter().peekable();
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -3835,7 +3835,7 @@ fn own_stopped_case(
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
@@ -4079,7 +4079,7 @@ fn own_after_dash_case(
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
@@ -4395,7 +4395,7 @@ fn homing_case(
     };
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[man(1)]))
         .expect("a snapshot");
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut mesh = FxMesh::default();
     let mut shown_tick = gm_net::client::Shown::default();
     let mut zone: Vec<(u32, Vec3)> = Vec::new();

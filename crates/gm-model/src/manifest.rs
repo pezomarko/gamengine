@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 11;
+pub const MANIFEST_VERSION: u32 = 12;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -48,6 +48,65 @@ pub struct Manifest {
     /// `assets/content/sounds.toml` has them: what each beat of the abilities that name a set
     /// plays (`AbilityEntry.sound`), and `verb/<verb>`, what a row without one is heard by.
     pub sounds: Vec<SoundSetEntry>,
+    /// The inks of the effects (CONTENT.md 3, LOOK.md 13.14; format 12, 2026-12-27), as
+    /// `assets/content/fx.toml` has them, in linear light: what a recipe's layers are
+    /// drawn in.
+    pub inks: Vec<InkEntry>,
+    /// The effect recipes (format 12), as the table has them: what each beat of the
+    /// abilities that name one draws (`AbilityEntry.fx`), and `verb/<verb>`, what a row
+    /// without one is drawn by.
+    pub fx: Vec<FxEntry>,
+    /// The points a recipe's layer may stand on (format 12): of what a hand holds, as the
+    /// pose has it (a staff's head, a blade's tip).
+    pub points: Vec<PointEntry>,
+}
+
+/// A point of what a hand holds (LOOK.md 13.14): its key, which hand, where it is in the
+/// prop's own space, and where it rests in the body's frame (forward, left, up from the
+/// feet) when no pose is drawn.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct PointEntry {
+    pub key: String,
+    pub left: bool,
+    pub at: [f32; 3],
+    pub rest: [f32; 3],
+}
+
+/// An ink of the effects: its key and its three tones (the core, the main ink, the edge),
+/// red, green and blue in linear light, as a vertex takes them.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct InkEntry {
+    pub key: String,
+    pub core: [f32; 3],
+    pub main: [f32; 3],
+    pub edge: [f32; 3],
+}
+
+/// An effect recipe (LOOK.md 13.14): its key, the recipe whose beats it has where it names
+/// none of its own, and its beats; a beat neither has draws nothing.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct FxEntry {
+    pub key: String,
+    pub like: Option<String>,
+    pub beats: Vec<FxBeatEntry>,
+}
+
+/// One beat of a recipe: its name (`fx::Beat::name`), how long a moment's look stays (a
+/// term of `fx`, in text), and its layers in the order they are drawn. A layer is its
+/// fields as the table has them, a name and a value in text each (`fx::Layer::parse`
+/// reads them): a client draws the layers it can read of a newer table.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct FxBeatEntry {
+    pub beat: String,
+    pub lasts: Option<String>,
+    pub layers: Vec<Vec<FxField>>,
+}
+
+/// A field of a layer: its name and its value in text (a list's values joined by ` | `).
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct FxField {
+    pub name: String,
+    pub value: String,
 }
 
 /// A sound set (SOUND.md 2.1): its key and a line for each beat it is heard by; a beat it
@@ -207,6 +266,8 @@ pub struct AbilityEntry {
     pub icon: Option<String>,
     pub prop: Option<String>,
     pub sound: Option<String>,
+    /// Its effect recipe (`FxEntry.key`), when its row names one.
+    pub fx: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
@@ -338,10 +399,17 @@ impl Manifest {
             m.atlases.len(),
             m.icons.len(),
             m.sounds.len(),
+            m.inks.len(),
+            m.fx.len(),
+            m.points.len(),
         ]
         .iter()
         .any(|n| *n > MAX_ENTRIES)
             || m.sounds.iter().any(|s| s.lines.len() > MAX_ENTRIES)
+            || m.fx.iter().flat_map(|r| &r.beats).any(|b| {
+                b.layers.len() > MAX_ENTRIES || b.layers.iter().any(|l| l.len() > MAX_ENTRIES)
+            })
+            || m.fx.iter().any(|r| r.beats.len() > MAX_ENTRIES)
         {
             return Err(ManifestError::TooMany);
         }
@@ -379,6 +447,11 @@ impl Manifest {
     /// A sound set by its key (`AbilityEntry.sound`, or `verb/<verb>`).
     pub fn sound_set(&self, key: &str) -> Option<&SoundSetEntry> {
         self.sounds.iter().find(|s| s.key == key)
+    }
+
+    /// An effect recipe by its key (`AbilityEntry.fx`, or `verb/<verb>`).
+    pub fn recipe(&self, key: &str) -> Option<&FxEntry> {
+        self.fx.iter().find(|r| r.key == key)
     }
 
     pub fn material(&self, key: &str) -> Option<&MaterialEntry> {
@@ -567,8 +640,40 @@ mod tests {
             }],
             ..m
         };
+        let m = Manifest {
+            inks: vec![InkEntry {
+                key: "fire".into(),
+                core: [1.0, 0.716, 0.262],
+                main: [0.871, 0.141, 0.010],
+                edge: [0.262, 0.013, 0.003],
+            }],
+            fx: vec![FxEntry {
+                key: "firebolt".into(),
+                like: Some("verb/projectile".into()),
+                beats: vec![FxBeatEntry {
+                    beat: "impact".into(),
+                    lasts: Some("0.3".into()),
+                    layers: vec![vec![
+                        FxField {
+                            name: "shape".into(),
+                            value: "glint".into(),
+                        },
+                        FxField {
+                            name: "ink".into(),
+                            value: "fire.C".into(),
+                        },
+                    ]],
+                }],
+            }],
+            ..m
+        };
         let bytes = m.encode();
         assert_eq!(Manifest::decode(&bytes).unwrap(), m);
+        assert_eq!(
+            m.recipe("firebolt").map(|r| r.beats[0].layers[0].len()),
+            Some(2)
+        );
+        assert!(m.recipe("fireball").is_none());
         assert_eq!(
             m.sound_set("verb/melee_arc").map(|s| s.lines[0].vary),
             Some(0.08)
