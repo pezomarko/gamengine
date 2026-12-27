@@ -40,6 +40,8 @@ mod people;
 mod pieces;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;
+#[cfg(not(target_arch = "wasm32"))]
+mod pose;
 mod rack;
 mod render;
 mod rpg;
@@ -254,6 +256,10 @@ pub struct Options {
     /// scene table filmed with stand-ins for its cast (docs/SCENES.md 8.1, `scene::bench`).
     #[cfg(not(target_arch = "wasm32"))]
     pub scene: Option<scene::bench::Ask>,
+    /// `--pose [--grips PATH]`: the pose bench (LOOK.md 6.9): how weapons are gripped,
+    /// carried and struck with, set by hand and written back into the grips' table.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub pose: pose::Ask,
 }
 
 const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]] [--headless --walk FILE]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N] [--maps-dir DIR] [--lands-dir DIR]] \
@@ -267,6 +273,7 @@ const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--la
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
 [--maps-dir DIR] [--lands-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
+       gm-client --pose [--grips FILE.toml] [--size WxH] [--ui-script FILE [--shots DIR]]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -358,6 +365,8 @@ impl Default for Options {
             sound_trace: None,
             #[cfg(not(target_arch = "wasm32"))]
             scene: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            pose: Default::default(),
         }
     }
 }
@@ -605,6 +614,13 @@ fn parse_args() -> Result<Options, String> {
             "--offline" => o.offline = true,
             "--sound-dump" => o.sound_dump = Some(PathBuf::from(value("--sound-dump")?)),
             "--sound-trace" => o.sound_trace = Some(PathBuf::from(value("--sound-trace")?)),
+            "--pose" => {
+                o.pose.open = true;
+                if (o.width, o.height) == (1280, 720) {
+                    (o.width, o.height) = (1920, 1080);
+                }
+            }
+            "--grips" => o.pose.grips = Some(PathBuf::from(value("--grips")?)),
             "--ui-script" => {
                 let path = value("--ui-script")?;
                 o.ui_script = Some(
@@ -822,7 +838,9 @@ fn main() {
     {
         *LOG_FILE.lock().unwrap() = Some(file);
     }
-    let result = if opts.headless {
+    let result = if opts.pose.open {
+        pose::run(opts)
+    } else if opts.headless {
         headless::run(&opts)
     } else {
         app::run(opts)

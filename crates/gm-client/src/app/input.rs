@@ -332,7 +332,7 @@ pub(super) const BAR_KEY_CODES: [KeyCode; gm_core::sim::BAR_CELLS] = [
 /// The key the screens act on (CLIENT.md 6) that a physical key is. These are the
 /// toolkit's own (a field's editing keys, the focus, Enter and Escape of a screen), not
 /// actions of the game: the action map has no row for them.
-pub(super) fn toolkit_key(code: Option<KeyCode>, shift: bool, command: bool) -> Option<Key> {
+pub(crate) fn toolkit_key(code: Option<KeyCode>, shift: bool, command: bool) -> Option<Key> {
     match code {
         // (With Ctrl an editing key takes a word where alone it takes a letter.)
         Some(KeyCode::Backspace) if command => Some(Key::WordBack),

@@ -1,0 +1,696 @@
+//! The bench's window: the client's renderer and toolkit with nothing of the game about
+//! them. A frame takes what was done since the last, solves the three bodies anew, and
+//! draws them: a number that is dragged is seen in the frame it is dragged in.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use glam::{Mat4, Vec3, Vec4};
+use winit::application::ApplicationHandler;
+use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::window::{Window, WindowId};
+
+use super::bodies::{Body, Drawn};
+use super::desk::Desk;
+use super::panel::{self, Panel};
+use super::table::Table;
+use super::view::{Camera, View, seen_at};
+use super::{NAME, moves};
+use crate::characters::{CharacterDraw, Veil};
+use crate::content::Content;
+use crate::render::{EntityDraw, Gpu, Renderer};
+use crate::script::{Event, UiScript, stage};
+use crate::ui::{self, Key, Rect, Ui, UiInput, UiState};
+use crate::{Error, Options};
+
+/// The bodies the bench opens with: a large one, a slight one, a small one.
+const FIRST: [&str; 3] = ["brute", "sorceress", "whelp"];
+/// Seconds of a frame that the time line's marks may take.
+const LOOK: f32 = 0.004;
+/// The most frames a second.
+const FRAMES: f32 = 120.0;
+
+struct Drawing {
+    window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    gpu: Gpu,
+    renderer: Renderer,
+    desk: Desk,
+}
+
+/// What the hand does to the camera.
+#[derive(Clone, Copy, PartialEq)]
+enum Pulls {
+    Nothing,
+    Turns,
+    Shifts,
+}
+
+pub struct Bench {
+    opts: Options,
+    grips: PathBuf,
+    content: Content,
+    drawing: Option<Drawing>,
+    camera: Camera,
+    panel: Panel,
+    ui: UiState,
+    input: UiInput,
+    script: Option<UiScript>,
+    shot: Option<String>,
+    drawn_once: bool,
+    pulls: Pulls,
+    shift: bool,
+    ctrl: bool,
+    /// The key that shows the rows as they were saved is held.
+    compares: bool,
+    free: Rect,
+    /// The button went down and up between two frames: it is let go in the next.
+    late: bool,
+    last_press: Option<Instant>,
+    began: Instant,
+    last: Instant,
+    frames: u64,
+    /// Milliseconds spent on solving the bodies: all of them, and the longest frame's.
+    solved: (f32, f32),
+    /// The window was asked to close with something unsaved: once more closes it.
+    asked: bool,
+    failed: Option<String>,
+}
+
+pub fn run(opts: Options, grips: PathBuf) -> Result<(), Error> {
+    let script = opts.ui_script.as_deref().map(UiScript::parse).transpose()?;
+    let assets = crate::install_root().join(&opts.assets);
+    crate::art::set_root(&assets);
+    let now = Instant::now();
+    let mut bench = Bench {
+        content: Content::load(&assets),
+        opts,
+        grips,
+        drawing: None,
+        camera: Camera::new(),
+        panel: Panel::default(),
+        ui: UiState::default(),
+        input: UiInput::default(),
+        script,
+        shot: None,
+        drawn_once: false,
+        pulls: Pulls::Nothing,
+        shift: false,
+        ctrl: false,
+        compares: false,
+        free: Rect::new(0.0, 0.0, 1.0, 1.0),
+        late: false,
+        last_press: None,
+        began: now,
+        last: now,
+        frames: 0,
+        solved: (0.0, 0.0),
+        asked: false,
+        failed: None,
+    };
+    let event_loop = EventLoop::new()?;
+    event_loop.set_control_flow(ControlFlow::Poll);
+    crate::app::run_loop(event_loop, &mut bench)?;
+    log::info!(
+        "pose bench: {} frames, the three bodies solved in {:.2} ms a frame, {:.2} ms at the most",
+        bench.frames,
+        bench.solved.0 / bench.frames.max(1) as f32,
+        bench.solved.1
+    );
+    match bench.failed {
+        Some(e) => Err(e.into()),
+        None => Ok(()),
+    }
+}
+
+/// The bodies a person can be, on the GPU: those of the bundle with a look of their own,
+/// and what stands in for a frame.
+fn bodies(
+    content: &mut Content,
+    gpu: &Gpu,
+    renderer: &mut Renderer,
+    opts: &Options,
+) -> Result<Vec<Body>, Error> {
+    let bsp = crate::land::bare_map(Vec::new());
+    let characters = &mut renderer.characters;
+    let mut avatars = crate::avatars::Avatars::new(gpu, characters, opts, &bsp, None, None)?;
+    let mut out: Vec<Body> = Vec::new();
+    for (_, key, body, stands_in) in content.avatar_entries() {
+        if body.is_none() && !stands_in {
+            continue;
+        }
+        let name = body.unwrap_or_else(|| key.clone());
+        let slot = content.avatar_by_key(&key, gpu, characters, &mut avatars);
+        let known = out.iter().any(|b| b.key == name);
+        if let (Some(slot), false) = (slot, known)
+            && let Some(info) = characters.info(slot)
+        {
+            out.push(Body::new(&name, slot, info));
+        }
+    }
+    Ok(out)
+}
+
+impl Bench {
+    fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Drawing, Error> {
+        let size = winit::dpi::PhysicalSize::new(self.opts.width, self.opts.height);
+        let window = Window::default_attributes()
+            .with_title(NAME)
+            .with_inner_size(size)
+            .with_min_inner_size(winit::dpi::PhysicalSize::new(1280, 720));
+        let window = Arc::new(event_loop.create_window(window)?);
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let surface = instance.create_surface(window.clone())?;
+        let gpu = Gpu::new(
+            &instance,
+            Some(&surface),
+            self.opts.software,
+            self.opts.texture_format,
+        )?;
+        let config = self.configure(&window, &surface, &gpu)?;
+        // (A map of nothing: the renderer's world.)
+        let bsp = crate::land::bare_map(Vec::new());
+        let palette = crate::world::load_palette(&self.opts.palette);
+        let mesh = crate::world::build(&bsp, &palette);
+        let at = (config.width, config.height);
+        let mut renderer = Renderer::new(&gpu, config.format, &mesh, at);
+        renderer.air.sky = Some(([0.05, 0.06, 0.08], [0.11, 0.12, 0.14]));
+        self.content.prefer(gpu.wanted);
+        let bodies = bodies(&mut self.content, &gpu, &mut renderer, &self.opts)?;
+        let set = self.content.take_clips();
+        let set = set.ok_or("no clips in the content bundle: build the content first")?;
+        let content = crate::install_root()
+            .join(&self.opts.assets)
+            .join("content");
+        let table = Table::open(&self.grips, &content)?;
+        let desk = Desk::new(table, set, moves::read(&content)?, bodies, FIRST)?;
+        Ok(Drawing {
+            window,
+            surface,
+            config,
+            gpu,
+            renderer,
+            desk,
+        })
+    }
+
+    /// The surface in sRGB, presented as the client presents (`App::configure`).
+    fn configure(
+        &self,
+        window: &Window,
+        surface: &wgpu::Surface<'static>,
+        gpu: &Gpu,
+    ) -> Result<wgpu::SurfaceConfiguration, Error> {
+        let size = window.inner_size();
+        let caps = surface.get_capabilities(&gpu.adapter);
+        let mut config = surface
+            .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
+            .ok_or("the surface is not supported by the adapter")?;
+        let srgb = caps.formats.iter().copied().find(|f| f.is_srgb());
+        config.format = srgb.ok_or("the surface has no sRGB format")?;
+        let wanted = self.opts.present.filter(|m| caps.present_modes.contains(m));
+        let mailbox = wgpu::PresentMode::Mailbox;
+        config.present_mode = match (wanted, caps.present_modes.contains(&mailbox)) {
+            (Some(mode), _) => mode,
+            (None, true) => mailbox,
+            (None, false) => wgpu::PresentMode::AutoVsync,
+        };
+        if self.opts.shots.is_some() {
+            if !caps.usages.contains(wgpu::TextureUsages::COPY_SRC)
+                || !crate::shot::readable(config.format)
+            {
+                return Err(
+                    "--shots: this surface cannot be read back: run with --software".into(),
+                );
+            }
+            config.usage |= wgpu::TextureUsages::COPY_SRC;
+        }
+        config.desired_maximum_frame_latency = 2;
+        surface.configure(&gpu.device, &config);
+        Ok(config)
+    }
+
+    fn resized(&mut self) {
+        let Some(d) = &mut self.drawing else { return };
+        let size = d.window.inner_size();
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+        (d.config.width, d.config.height) = (size.width, size.height);
+        d.surface.configure(&d.gpu.device, &d.config);
+        d.renderer.resize(&d.gpu, (size.width, size.height));
+    }
+
+    fn fail(&mut self, event_loop: &ActiveEventLoop, why: String) {
+        self.failed = Some(why);
+        event_loop.exit();
+    }
+
+    fn close(&mut self, event_loop: &ActiveEventLoop) {
+        if let Some(d) = &mut self.drawing
+            && d.desk.table.changed()
+            && !std::mem::replace(&mut self.asked, true)
+        {
+            let words = "Not saved yet. Save, or close the window once more to throw it away";
+            d.desk.said = (words.into(), true);
+            return;
+        }
+        event_loop.exit();
+    }
+}
+
+/// The place that a letter the bench listens to has on the keyboard it is named after.
+fn letter(c: &str) -> Option<KeyCode> {
+    const LETTERS: [(&str, KeyCode); 12] = [
+        ("a", KeyCode::KeyA),
+        ("f", KeyCode::KeyF),
+        ("h", KeyCode::KeyH),
+        ("n", KeyCode::KeyN),
+        ("q", KeyCode::KeyQ),
+        ("r", KeyCode::KeyR),
+        ("s", KeyCode::KeyS),
+        ("t", KeyCode::KeyT),
+        ("w", KeyCode::KeyW),
+        ("x", KeyCode::KeyX),
+        ("y", KeyCode::KeyY),
+        ("z", KeyCode::KeyZ),
+    ];
+    let known = LETTERS.iter().find(|(l, _)| c.eq_ignore_ascii_case(l));
+    known.map(|(_, code)| *code)
+}
+
+/// What the hands do.
+impl Bench {
+    /// Letters are being written into a number's field.
+    fn writes(&self) -> bool {
+        self.ui.typing_in().is_some()
+    }
+
+    /// The pointer is over the bodies and over nothing that takes a press.
+    fn in_the_open(&self) -> bool {
+        let at = self.input.cursor;
+        let on = |s: &ui::Seen| s.id.is_some() && s.rect.contains(at);
+        self.free.contains(at) && !self.ui.seen.iter().any(on)
+    }
+
+    fn press(&mut self, button: MouseButton) {
+        self.asked = false;
+        match button {
+            MouseButton::Left => {
+                let twice = (self.last_press).is_some_and(|at| at.elapsed().as_secs_f32() < 0.35);
+                self.left(twice);
+            }
+            MouseButton::Right if self.in_the_open() => self.pulls = Pulls::Turns,
+            MouseButton::Middle if self.in_the_open() => self.pulls = Pulls::Shifts,
+            _ => {}
+        }
+    }
+
+    fn left(&mut self, twice: bool) {
+        self.last_press = (!twice).then(Instant::now);
+        self.input.pressed = true;
+        self.input.down = true;
+        self.input.double = twice;
+        if self.in_the_open() {
+            self.pulls = Pulls::Turns;
+            self.panel.let_go = true;
+        }
+    }
+
+    fn release(&mut self) {
+        self.pulls = Pulls::Nothing;
+        if self.input.pressed {
+            // (A slider is set by a button that is down: the press has its frame first.)
+            self.late = true;
+        } else if self.input.down {
+            (self.input.down, self.input.released) = (false, true);
+        }
+    }
+
+    fn moved(&mut self, to: (f32, f32)) {
+        let from = std::mem::replace(&mut self.input.cursor, to);
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        match self.pulls {
+            Pulls::Turns => self.camera.drag(dx, dy),
+            Pulls::Shifts => self.camera.pull(dx, dy, self.free.h),
+            Pulls::Nothing => {}
+        }
+    }
+
+    /// A key of the keyboard: a letter by what is written on it (where another layout has
+    /// its Z in the place of the Y, it is still the Z), the rest by their place.
+    fn key(&mut self, event: &KeyEvent) {
+        let PhysicalKey::Code(place) = event.physical_key else {
+            return;
+        };
+        let code = match event.logical_key.as_ref() {
+            winit::keyboard::Key::Character(c) => letter(c).unwrap_or(place),
+            _ => place,
+        };
+        let down = event.state == ElementState::Pressed;
+        if code == KeyCode::KeyX && !self.writes() {
+            self.compares = down;
+        }
+        if !down {
+            return;
+        }
+        if self.writes() {
+            match crate::app::toolkit_key(Some(code), self.shift, self.ctrl) {
+                Some(key) => self.toolkit(key),
+                None if self.ctrl && code == KeyCode::KeyA => self.toolkit(Key::PickAll),
+                None if self.ctrl => {}
+                None => self.input.text += event.text.as_deref().unwrap_or(""),
+            }
+            return;
+        }
+        self.code(code, event.repeat);
+    }
+
+    /// A key while a field is written in: the field's, and Enter and Escape leave it.
+    fn toolkit(&mut self, key: Key) {
+        if self.writes() {
+            match key {
+                Key::Enter | Key::Escape | Key::Tab | Key::BackTab => self.panel.let_go = true,
+                key => self.input.keys.push(key),
+            }
+            return;
+        }
+        let code = match key {
+            Key::Left => KeyCode::ArrowLeft,
+            Key::Right => KeyCode::ArrowRight,
+            Key::Up => KeyCode::ArrowUp,
+            Key::Down => KeyCode::ArrowDown,
+            Key::PageUp => KeyCode::PageUp,
+            Key::PageDown => KeyCode::PageDown,
+            Key::Delete => KeyCode::Delete,
+            _ => return,
+        };
+        self.code(code, false);
+    }
+
+    fn code(&mut self, code: KeyCode, repeat: bool) {
+        let Some(d) = &mut self.drawing else { return };
+        let desk = &mut d.desk;
+        let (one, by) = if self.shift { (-1, 10.0) } else { (1, 1.0) };
+        if self.ctrl {
+            match code {
+                KeyCode::KeyZ => desk.undo(self.shift),
+                KeyCode::KeyY => desk.undo(true),
+                KeyCode::KeyS if !repeat => desk.save(),
+                _ => {}
+            }
+            return;
+        }
+        match code {
+            KeyCode::ArrowLeft if self.shift => desk.jump(-1),
+            KeyCode::ArrowRight if self.shift => desk.jump(1),
+            KeyCode::ArrowLeft => desk.step(-1),
+            KeyCode::ArrowRight => desk.step(1),
+            KeyCode::ArrowUp => desk.nudge(desk.param, by),
+            KeyCode::ArrowDown => desk.nudge(desk.param, -by),
+            KeyCode::PageUp => desk.next_param(-1),
+            KeyCode::PageDown => desk.next_param(1),
+            _ if repeat => {}
+            KeyCode::Space => desk.play(),
+            KeyCode::KeyN => desk.add(),
+            KeyCode::Delete | KeyCode::Backspace => desk.remove(),
+            KeyCode::Digit1 => desk.next_body(0, one),
+            KeyCode::Digit2 => desk.next_body(1, one),
+            KeyCode::Digit3 => desk.next_body(2, one),
+            KeyCode::KeyW => desk.next_weapon(one),
+            KeyCode::KeyR => desk.run(!desk.running),
+            KeyCode::KeyF => self.camera.take(View::Front),
+            KeyCode::KeyS => self.camera.take(View::Side),
+            KeyCode::KeyQ => self.camera.take(View::Quarter),
+            KeyCode::KeyT => self.camera.take(View::Top),
+            KeyCode::KeyH => self.camera.take(View::Hand),
+            KeyCode::Escape => desk.said = (String::new(), false),
+            _ => {}
+        }
+    }
+
+    /// A script's hand (CLIENT.md 9): the same doors a person's go through.
+    fn run_script(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(script) = &mut self.script else {
+            return;
+        };
+        if !std::mem::take(&mut self.drawn_once) {
+            return;
+        }
+        let window = self
+            .drawing
+            .as_ref()
+            .map(|d| (d.config.width, d.config.height));
+        let game = stage::Game {
+            reads: self.frames,
+            window: window.unwrap_or_default(),
+            ..Default::default()
+        };
+        let events = match script.run(&self.ui, &game, Instant::now(), self.shot.is_some()) {
+            Ok(events) => events,
+            Err(e) => return self.fail(event_loop, e),
+        };
+        for event in events {
+            match event {
+                Event::Press { at, double } => {
+                    self.moved(at);
+                    self.left(double);
+                }
+                Event::Release => self.release(),
+                Event::Move(at) => self.moved(at),
+                Event::Text(text) => self.input.text += &text,
+                Event::Key(key) => self.toolkit(key),
+                Event::Say(text) => println!("ui-script: {text}"),
+                Event::Look(turn, over) => (self.camera.turn, self.camera.over) = (turn, over),
+                Event::Hold(stage::Held::Key(KeyCode::KeyX), down) => self.compares = down,
+                Event::Hold(stage::Held::Key(KeyCode::ShiftLeft), down) => self.shift = down,
+                Event::Hold(stage::Held::Key(KeyCode::ControlLeft), down) => self.ctrl = down,
+                Event::Hold(stage::Held::Key(code), true) => self.code(code, false),
+                Event::Shot(name) if self.opts.shots.is_some() => self.shot = Some(name),
+                Event::Shot(_) | Event::Burst(..) => {
+                    let why = "a picture needs --shots DIR, and the bench takes one at a time";
+                    return self.fail(event_loop, why.into());
+                }
+                Event::Hold(..) | Event::Fixture(..) => {}
+                Event::Quit => {
+                    println!("ui-script: ok");
+                    event_loop.exit();
+                }
+            }
+        }
+    }
+}
+
+/// The frame.
+impl Bench {
+    fn frame(&mut self, event_loop: &ActiveEventLoop) {
+        self.run_script(event_loop);
+        let least = Duration::from_secs_f32(1.0 / FRAMES);
+        std::thread::sleep(least.saturating_sub(self.last.elapsed()));
+        let now = Instant::now();
+        let dt = (now - self.last).as_secs_f32().min(0.1);
+        self.last = now;
+        let Some(d) = &mut self.drawing else { return };
+        let frame = match d.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                d.gpu.queue.present(frame);
+                return self.resized();
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                return self.resized();
+            }
+            _ => return,
+        };
+        let size = (d.config.width as f32, d.config.height as f32);
+        let scale = panel::scale_of(size);
+        self.content.want_atlas(scale);
+        if let Some(atlas) = self.content.take_atlas() {
+            d.renderer.hud.set_atlas(&d.gpu, atlas);
+        }
+        d.desk.tick(dt);
+        // The panel first: what it changes is in this very picture. (The bodies' names go by
+        // where the camera has their places.)
+        self.free = panel::free_of(size, f32::from(scale));
+        let row = panel::row_of(self.free, f32::from(scale));
+        let vp = self.camera.sees(size, row);
+        let places = [-1.0f32, 0.0, 1.0];
+        let feet = places.map(|i| seen_at(vp, size, self.camera.place(i)));
+        d.renderer.hud.begin((d.config.width, d.config.height));
+        self.input.time = self.began.elapsed().as_secs_f32();
+        if self.free.contains(self.input.cursor) {
+            self.camera.wheel(self.input.wheel);
+        }
+        let input = std::mem::take(&mut self.input);
+        let Some(d) = &mut self.drawing else { return };
+        let mut ui = Ui::begin_at(&mut d.renderer.hud, &mut self.ui, &input, "pose", 640.0, 0);
+        self.panel.frame(
+            &mut ui,
+            &input,
+            &mut d.desk,
+            &mut self.camera,
+            self.compares,
+            feet,
+        );
+        ui.end();
+        self.input = UiInput {
+            cursor: input.cursor,
+            last_cursor: input.cursor,
+            down: input.down && !self.late,
+            released: std::mem::take(&mut self.late),
+            ..Default::default()
+        };
+        let solving = Instant::now();
+        let drawn = d.desk.drawn(self.compares);
+        let took = solving.elapsed().as_secs_f32() * 1000.0;
+        self.solved = (self.solved.0 + took, self.solved.1.max(took));
+        d.desk.look(LOOK);
+        let vp = self.camera.sees(size, row);
+        let draws = d.bodies(&mut self.content, &self.camera, &drawn);
+        let floor = d.floor(&self.camera);
+        let view = frame.texture.create_view(&Default::default());
+        d.renderer.render(&d.gpu, &view, vp, &floor, &draws);
+        // (A picture is of a time line that has caught up with the numbers.)
+        let grab = match &self.shot {
+            Some(_) if d.desk.marks.settled() => Some(crate::shot::grab(&d.gpu, &frame.texture)),
+            _ => None,
+        };
+        d.window.pre_present_notify();
+        d.gpu.queue.present(frame);
+        self.frames += 1;
+        self.drawn_once = true;
+        if let (Some(grab), Some(dir)) = (grab, &self.opts.shots)
+            && let Some(name) = self.shot.take()
+        {
+            match grab.write(&d.gpu, &dir.join(format!("{name}.png"))) {
+                Ok(()) => println!("ui-script: shot {name}"),
+                Err(e) => self.fail(event_loop, format!("shot {name}: {e}")),
+            }
+        }
+        let over =
+            self.opts.seconds > 0.0 && self.began.elapsed().as_secs_f32() > self.opts.seconds;
+        if over {
+            event_loop.exit();
+        }
+    }
+}
+
+impl Drawing {
+    /// The bodies and what they hold, for the renderer.
+    fn bodies(
+        &mut self,
+        content: &mut Content,
+        camera: &Camera,
+        drawn: &[Drawn; 3],
+    ) -> Vec<CharacterDraw> {
+        let characters = &mut self.renderer.characters;
+        let gpu = &self.gpu;
+        let mut slot = |key: &str| content.prop(key, |m| Some(characters.add_model(gpu, m)));
+        let right = slot(&self.desk.arms.right);
+        let off = self.desk.arms.off.as_deref().and_then(&mut slot);
+        let mut out = Vec::new();
+        let shown = self.desk.shown();
+        for ((world, body), d) in camera.stands(drawn).into_iter().zip(shown).zip(drawn) {
+            let draw = |slot: usize, pose, attach: Option<Mat4>| CharacterDraw {
+                slot,
+                world,
+                pose,
+                tint: [1.0; 3],
+                light: [1.15; 3],
+                attach,
+                hide: 0,
+                veil: Veil::NONE,
+                ground: Vec4::ZERO,
+            };
+            out.push(draw(body.slot, d.pose, None));
+            for (slot, at) in [(right, Some(d.right)), (off, d.off)] {
+                if let (Some(slot), Some(at)) = (slot, at) {
+                    out.push(draw(slot, Default::default(), Some(at)));
+                }
+            }
+        }
+        out
+    }
+
+    /// The bare floor: a slab, and under each body its shadow and a line the way it faces.
+    fn floor(&mut self, camera: &Camera) -> Vec<EntityDraw> {
+        if camera.hands {
+            return Vec::new();
+        }
+        let (sin, cos) = camera.turn.to_radians().sin_cos();
+        let ahead = Vec3::new(cos, sin, 0.0);
+        for i in [-1.0, 0.0, 1.0] {
+            let at = camera.place(i) + Vec3::Z * 0.15;
+            let fx = &mut self.renderer.fx;
+            fx.disc(at, Vec3::Z, 11.0, [0.0, 0.0, 0.0, 0.35]);
+            fx.line(
+                at + ahead * 12.0,
+                at + ahead * 26.0,
+                1.0,
+                [0.8, 0.8, 0.7, 0.8],
+            );
+        }
+        vec![EntityDraw {
+            mins: Vec3::new(-60.0, -120.0, -2.0),
+            maxs: Vec3::new(60.0, 120.0, 0.0),
+            color: [0.13, 0.13, 0.14, 1.0],
+        }]
+    }
+}
+
+impl ApplicationHandler for Bench {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.drawing.is_some() {
+            return;
+        }
+        match self.open(event_loop) {
+            Ok(drawing) => {
+                log::info!("the pose bench on {}", self.grips.display());
+                self.drawing = Some(drawing);
+            }
+            Err(e) => self.fail(event_loop, e.to_string()),
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => self.close(event_loop),
+            WindowEvent::Resized(_) => self.resized(),
+            WindowEvent::Focused(false) => {
+                self.release();
+                (self.compares, self.shift, self.ctrl) = (false, false, false);
+            }
+            WindowEvent::ModifiersChanged(held) => {
+                self.shift = held.state().shift_key();
+                self.ctrl = held.state().control_key();
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.moved((position.x as f32, position.y as f32));
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                self.input.wheel += match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y,
+                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
+                };
+            }
+            WindowEvent::MouseInput { state, button, .. } => match state {
+                ElementState::Pressed => self.press(button),
+                ElementState::Released => self.release(),
+            },
+            WindowEvent::KeyboardInput { event, .. } => self.key(&event),
+            WindowEvent::RedrawRequested => self.frame(event_loop),
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+        if let Some(d) = &self.drawing {
+            d.window.request_redraw();
+        }
+    }
+}

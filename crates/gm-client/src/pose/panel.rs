@@ -1,0 +1,592 @@
+//! The bench's own screen, drawn with the client's toolkit: what is set at the top, its
+//! numbers at the right, the time line at the bottom, the bodies in what is left. Everything
+//! a key does has a button too, and says its key.
+
+use super::bodies::{GRAZE, PLACES};
+use super::desk::{Desk, Param, What};
+use super::view::{Camera, View};
+use crate::id;
+use crate::ui::{
+    BUTTON, Canvas, EDGE, FAINT, FOCUS, Field, Id, Ink, LAYER_INK, LAYER_PLATES, PICKED, Rect, Row,
+    Style, TEXT, Ui, UiInput,
+};
+
+/// The bars at the top and at the bottom and the panel at the right, in dots.
+const TOP: f32 = 34.0;
+const BOTTOM: f32 = 112.0;
+const RIGHT: f32 = 232.0;
+
+/// The bars' own wood: nothing of the bodies shows through it.
+const BAR: [f32; 4] = {
+    let [r, g, b, _] = crate::ui::PLATE;
+    [r, g, b, 1.0]
+};
+
+/// The room the camera's buttons take at the left of the bodies.
+const VIEWS: f32 = 96.0;
+
+/// The colours of the three bodies' lanes under the time line.
+const LANES: [[f32; 4]; 3] = [
+    [0.90, 0.10, 0.05, 1.0],
+    [0.95, 0.38, 0.03, 1.0],
+    [0.80, 0.08, 0.42, 1.0],
+];
+
+/// What the hand holds on the panel, between frames.
+#[derive(Default)]
+pub struct Panel {
+    /// The time line is dragged, or a moment on it, from where.
+    scrubs: bool,
+    moves: Option<(usize, f32, bool)>,
+    /// The field that is written in, and what is in it.
+    field: Option<(Param, String)>,
+    /// The keyboard is taken from whatever has it.
+    pub let_go: bool,
+}
+
+pub fn words_of(key: &str) -> String {
+    let mut out = key.replace('_', " ");
+    if let Some(first) = out.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    out
+}
+
+/// A number with one decimal at the most.
+fn short(v: f32) -> String {
+    let v = (v * 10.0).round() / 10.0 + 0.0;
+    format!("{v}")
+}
+
+/// One of many, between the one before it and the one after (`<id>.minus`, `<id>.plus`).
+fn choose<C: Canvas>(ui: &mut Ui<'_, C>, id: &Id, r: Rect, name: &str) -> i32 {
+    let side = r.h;
+    let before = Rect::new(r.x, r.y, side, side);
+    let after = Rect::new(r.x + r.w - side, r.y, side, side);
+    let (style, w) = (Style::Head, ui.measure(Style::Head, name));
+    let y = r.y + (r.h - ui.line_of(style)) * 0.5 + 3.0 * ui.scale;
+    let x = r.x + ((r.w - w) * 0.5).max(side);
+    ui.text(style, Ink::Bone, x.round(), y.round(), name);
+    let back = ui.button(Id::of(id, "minus"), before, "‹");
+    let on = ui.button(Id::of(id, "plus"), after, "›");
+    i32::from(on) - i32::from(back)
+}
+
+/// A button with the key that does the same.
+fn keyed<C: Canvas>(ui: &mut Ui<'_, C>, id: Id, r: Rect, words: &str, cap: &str, on: bool) -> bool {
+    let off = if on { None } else { Some("") };
+    ui.button_key(&id, r, words, cap, off)
+}
+
+impl Panel {
+    pub fn frame<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        input: &UiInput,
+        desk: &mut Desk,
+        camera: &mut Camera,
+        saved: bool,
+        feet: [(f32, f32); 3],
+    ) {
+        let s = ui.scale;
+        let (w, h) = ui.size();
+        if std::mem::take(&mut self.let_go) {
+            ui.focus(&id!("pose.nothing"));
+            self.field = None;
+        }
+        if input.released || input.pressed {
+            desk.let_go();
+        }
+        desk.pulled = input.down;
+        let free = free_of((w, h), s);
+        self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
+        self.numbers(
+            ui,
+            input,
+            desk,
+            Rect::new(w - RIGHT * s, TOP * s, RIGHT * s, free.h),
+        );
+        self.bottom(
+            ui,
+            input,
+            desk,
+            Rect::new(0.0, h - BOTTOM * s, w, BOTTOM * s),
+        );
+        views(ui, camera, free);
+        names(ui, desk, free, feet);
+        if saved {
+            let r = Rect::new(
+                free.x + free.w * 0.5 - 90.0 * s,
+                free.y + 8.0 * s,
+                180.0 * s,
+                20.0 * s,
+            );
+            ui.canvas.layer(LAYER_PLATES);
+            ui.canvas.rect(r.x, r.y, r.w, r.h, BUTTON);
+            ui.text(
+                Style::Head,
+                Ink::Gold,
+                r.x + 12.0 * s,
+                r.y + 3.0 * s,
+                "As it was saved",
+            );
+        }
+    }
+
+    /// The weapon, and what of it is set.
+    fn top<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
+        let s = ui.scale;
+        ui.canvas.layer(LAYER_PLATES);
+        ui.canvas.rect(r.x, r.y, r.w, r.h, BAR);
+        let h = ui.button_height();
+        let y = r.y + (r.h - h) * 0.5;
+        let mut row = Row::new(Rect::new(8.0 * s, y, r.w - 16.0 * s, h), 8.0 * s);
+        let hold = format!("Hold: {}", desk.hold);
+        match choose(ui, &id!("pose.hold"), row.take(132.0 * s), &hold) {
+            0 => {}
+            by => desk.next_hold(by),
+        }
+        let weapon = words_of(&desk.weapon);
+        match choose(ui, &id!("pose.weapon"), row.take(140.0 * s), &weapon) {
+            0 => {}
+            by => desk.next_weapon(by),
+        }
+        let moving = row.take_right(130.0 * s);
+        let mut running = usize::from(desk.running);
+        let ways = [("stands", "Standing"), ("runs", "Running")];
+        if ui.segmented(&id!("pose.legs"), moving, &ways, &mut running) {
+            desk.run(running == 1);
+        }
+        let mut whats = vec![
+            (
+                What::Fist,
+                "fist".to_string(),
+                "Grip in the fist".to_string(),
+            ),
+            (What::Carry, "carry".into(), "Carry".into()),
+        ];
+        if desk.guards() {
+            whats.push((What::Guard, "guard".into(), "Guard".into()));
+        }
+        for (i, m) in desk.moves.iter().enumerate() {
+            let words = format!("Blow: {}", m.name.replace('_', " "));
+            whats.push((What::Blow(i), format!("blow_{}", m.name), words));
+        }
+        let named: Vec<(&str, &str)> = (whats.iter())
+            .map(|(_, key, words)| (key.as_str(), words.as_str()))
+            .collect();
+        let mut picked = whats.iter().position(|w| w.0 == desk.what).unwrap_or(0);
+        let room = row.rest();
+        let wide = (named.len() as f32 * 96.0 * s).min(room.w);
+        let at = Rect::new(room.x, room.y, wide, room.h);
+        if ui.segmented(&id!("pose.what"), at, &named, &mut picked) {
+            desk.set_what(whats[picked].0);
+        }
+    }
+
+    /// The numbers of what is picked, each as a slider, two small steps and a field.
+    fn numbers<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        input: &UiInput,
+        desk: &mut Desk,
+        r: Rect,
+    ) {
+        let s = ui.scale;
+        let title = match desk.what {
+            What::Fist => "Grip in the fist".to_string(),
+            What::Carry => "Carry".into(),
+            What::Guard => "Guard".into(),
+            What::Blow(_) => format!("Moment {} of {}", desk.key + 1, desk.keys().len()),
+        };
+        let mut inner = ui.panel(r, "");
+        let head = inner.cut_top(ui.line_of(Style::Head) + 4.0 * s);
+        ui.text(Style::Head, Ink::Gold, head.x, head.y, &title);
+        let high = ui.line() + 14.0 * s;
+        let mut y = inner.y;
+        for param in desk.params() {
+            let at = Rect::new(inner.x, y, inner.w, high);
+            self.number(ui, input, desk, *param, at);
+            y += high + 3.0 * s;
+        }
+        let h = ui.button_height();
+        let row = Rect::new(inner.x, y + 4.0 * s, inner.w, h);
+        if let What::Blow(_) = desk.what {
+            let [a, b] = [0, 1].map(|i| Row::new(row, 6.0 * s).split(2)[i]);
+            if keyed(ui, id!("pose.add"), a, "Add here", "N", true) {
+                desk.add();
+            }
+            if keyed(ui, id!("pose.remove"), b, "Take out", "Del", true) {
+                desk.remove();
+            }
+        }
+        let told = match desk.what {
+            What::Fist => "How the weapon lies in the closed hand: every weapon of this hold.",
+            What::Carry => "Where it is while nothing is done with it, standing and on the move.",
+            What::Guard => "Where it is held to guard and to parry.",
+            What::Blow(_) => "Every weapon that strikes this blow takes this way.",
+        };
+        let under = Rect::new(inner.x, row.y + h + 6.0 * s, inner.w, 0.0);
+        ui.words(Style::Small, Ink::Dim, under, told);
+        if desk.moves.is_empty() {
+            let more = Rect::new(inner.x, under.y + 30.0 * s, inner.w, 0.0);
+            let words = "This weapon's blow is a recorded movement and is not set here.";
+            ui.words(Style::Small, Ink::Dim, more, words);
+        }
+    }
+
+    fn number<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        input: &UiInput,
+        desk: &mut Desk,
+        param: Param,
+        r: Rect,
+    ) {
+        let s = ui.scale;
+        let shown = param.shown();
+        if desk.param == param {
+            ui.canvas.layer(LAYER_PLATES);
+            let (x, y) = (r.x - 4.0 * s, r.y - 2.0 * s);
+            ui.canvas.rect(x, y, r.w + 8.0 * s, r.h + 3.0 * s, PICKED);
+        }
+        if input.pressed && r.contains(input.cursor) {
+            desk.param = param;
+        }
+        let (field_w, side, gap) = (52.0 * s, 14.0 * s, 3.0 * s);
+        let track = r.y + ui.line();
+        let Some(value) = desk.get(param) else {
+            // An edge left to the wrist has no number until it is taken.
+            ui.text(Style::Text, Ink::Dim, r.x, r.y, shown.words);
+            let at = Rect::new(r.x, track, r.w, side);
+            if ui.button(id!("pose.take_edge"), at, "Left to the wrist: set it") {
+                desk.take_edge();
+            }
+            return;
+        };
+        let wide = r.w - field_w - 2.0 * side - 3.0 * gap;
+        let mut moved = value;
+        let said = match param {
+            Param::When => format!("{value:.2}"),
+            _ => format!("{}{}", short(value), shown.unit),
+        };
+        let slider = Rect::new(r.x, r.y, wide, r.h);
+        let id = Id::of("pose.slider", shown.key);
+        if ui.slider(id, slider, shown.words, &mut moved, shown.range, &said) {
+            desk.set(param, (moved / shown.step).round() * shown.step);
+        }
+        let mut x = r.x + wide + gap;
+        for (part, mark, by) in [("pose.less", "−", -1.0), ("pose.more", "+", 1.0)] {
+            let at = Rect::new(x, track, side, side);
+            if ui.button(Id::of(part, shown.key), at, mark) {
+                desk.nudge(param, by);
+            }
+            x += side + gap;
+        }
+        let at = Rect::new(x, r.y, field_w, r.h);
+        self.written(ui, input, desk, param, at);
+    }
+
+    /// A number written by hand: taken as it is written, letter by letter.
+    fn written<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        input: &UiInput,
+        desk: &mut Desk,
+        param: Param,
+        r: Rect,
+    ) {
+        let now = desk.get(param).map_or(String::new(), |v| match param {
+            Param::When => format!("{v:.2}"),
+            _ => short(v),
+        });
+        if input.pressed {
+            let here = r.contains(input.cursor);
+            match (&self.field, here) {
+                (Some((p, _)), false) if *p == param => self.field = None,
+                (Some((p, _)), true) if *p == param => {}
+                (_, true) => self.field = Some((param, now.clone())),
+                _ => {}
+            }
+        }
+        let mut text = match &self.field {
+            Some((p, text)) if *p == param => text.clone(),
+            _ => now,
+        };
+        let id = Id::of("pose.field", param.shown().key);
+        if ui.text_field(id, r, "", &mut text, Field::text(7)) {
+            if let Ok(v) = text.trim().replace(',', ".").parse::<f32>() {
+                desk.set(param, v);
+            }
+            self.field = Some((param, text));
+        }
+    }
+
+    /// The time line and what plays it.
+    fn bottom<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, input: &UiInput, desk: &mut Desk, r: Rect) {
+        let s = ui.scale;
+        ui.canvas.layer(LAYER_PLATES);
+        ui.canvas.rect(r.x, r.y, r.w, r.h, BAR);
+        let h = ui.button_height();
+        let row = Rect::new(8.0 * s, r.y + 6.0 * s, r.w - 16.0 * s, h);
+        buttons(ui, desk, row);
+        let left = r.x + 84.0 * s;
+        let track = Rect::new(left, row.y + h + 20.0 * s, r.w - left - 20.0 * s, 14.0 * s);
+        self.track(ui, input, desk, track);
+        let y = r.y + r.h - 13.0 * s;
+        lanes(ui, desk, track, y);
+        let (said, bad) = &desk.said;
+        let help = "Left, Right: a frame (Shift: a moment)   Up, Down: the lit number (Shift: ten steps)   \
+                    Page Up, Page Down: another number   Hold X: as saved";
+        match said.is_empty() {
+            true => ui.text(Style::Small, Ink::Dim, 8.0 * s, y, help),
+            false => {
+                let ink = if *bad { Ink::Bad } else { Ink::Good };
+                ui.text(Style::Small, ink, 8.0 * s, y, said)
+            }
+        };
+    }
+
+    fn track<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, input: &UiInput, desk: &mut Desk, r: Rect) {
+        let s = ui.scale;
+        let x_of = |share: f32| r.x + r.w * share;
+        let share = |x: f32| (x - r.x) / r.w.max(1.0);
+        let blow = desk.strikes().is_some();
+        // The rail; darker where the game has let the blow go.
+        ui.canvas.layer(LAYER_PLATES);
+        ui.canvas.rect(r.x, r.y, r.w, r.h, crate::ui::WELL);
+        let stops = desk.stops();
+        ui.canvas.rect(r.x, r.y, r.w * stops, r.h, BUTTON);
+        let names: &[&str] = match blow {
+            true => &["0 Start", "1 The cut begins", "2 It is through", "3 End"],
+            false => &[],
+        };
+        for (i, name) in names.iter().enumerate() {
+            let x = x_of(i as f32 / 3.0);
+            ui.canvas.rect(x, r.y - 4.0 * s, s, r.h + 4.0 * s, EDGE);
+            let w = ui.measure(Style::Small, name);
+            let at = (x - w * i as f32 / 3.0).round();
+            ui.text(Style::Small, Ink::Dim, at, r.y - 14.0 * s, name);
+        }
+        let _ = ui.pressed_on(&id!("pose.time"), r, "Time");
+        // The moments of the path: a press picks one, a drag moves it in time.
+        let marks: Vec<(usize, f32)> =
+            (desk.keys().iter().map(|k| k.t / 3.0).enumerate()).collect();
+        let mut on = None;
+        for (i, at) in marks {
+            let x = x_of(at);
+            let body = Rect::new(x - 5.0 * s, r.y - 2.0 * s, 10.0 * s, r.h + 4.0 * s);
+            let picked = i == desk.key;
+            let words = format!("Moment {}", i + 1);
+            let spot = ui.spot(&Id::n("pose.key", i + 1), body, &words, picked);
+            if spot.hot {
+                on = Some(i);
+            }
+            let ink = match (picked, spot.hot) {
+                (true, _) => FOCUS,
+                (_, true) => TEXT,
+                _ => FAINT,
+            };
+            ui.canvas.layer(LAYER_INK);
+            let thick = if picked { 7.0 * s } else { 5.0 * s };
+            ui.canvas
+                .rect((x - thick * 0.5).round(), body.y, thick, body.h, ink);
+        }
+        if input.pressed {
+            match on {
+                Some(i) => {
+                    desk.pick(i);
+                    self.moves = Some((i, input.cursor.0, false));
+                }
+                None => self.scrubs = r.contains(input.cursor),
+            }
+        }
+        if !input.down {
+            (self.scrubs, self.moves) = (false, None);
+        }
+        if self.scrubs {
+            desk.seek(share(input.cursor.0));
+        }
+        if let Some((i, from, far)) = self.moves {
+            let far = far || (input.cursor.0 - from).abs() > 3.0 * s;
+            self.moves = Some((i, from, far));
+            if far && desk.key == i {
+                let t = share(input.cursor.0) * 3.0;
+                desk.set(Param::When, (t * 100.0).round() / 100.0);
+            }
+        }
+        let x = x_of(desk.cursor()).round();
+        ui.canvas.layer(LAYER_INK);
+        ui.canvas
+            .rect(x - s, r.y - 6.0 * s, 2.0 * s, r.h + 36.0 * s, TEXT);
+        let at = match blow {
+            true => format!("{:.2}  ({:.2} s)", desk.moment(), desk.t),
+            false => format!("{:.2} s", desk.t),
+        };
+        ui.text(Style::Text, Ink::Bone, 8.0 * s, r.y, &at);
+    }
+}
+
+/// Where in it the row of bodies has its middle: beside the camera's buttons.
+pub fn row_of(free: Rect, s: f32) -> Rect {
+    Rect::new(free.x + VIEWS * s, free.y, free.w - VIEWS * s, free.h)
+}
+
+/// The dots the screen is laid out for.
+const DOTS: (f32, f32) = (960.0, 540.0);
+
+/// The whole scale at which the screen fits a frame of `size` pixels.
+pub fn scale_of(size: (f32, f32)) -> u8 {
+    (size.0 / DOTS.0).min(size.1 / DOTS.1).clamp(1.0, 4.0) as u8
+}
+
+/// Where the bodies have the frame to themselves, in pixels: a press here that is on no
+/// button turns the camera. (Handles on the weapon itself are to be asked before it is.)
+pub fn free_of((w, h): (f32, f32), s: f32) -> Rect {
+    let (top, low, right) = (TOP * s, BOTTOM * s, RIGHT * s);
+    Rect::new(0.0, top, (w - right).max(1.0), (h - top - low).max(1.0))
+}
+
+fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
+    let s = ui.scale;
+    let mut row = Row::new(r, 6.0 * s);
+    let words = if desk.playing { "Stop" } else { "Play" };
+    if keyed(
+        ui,
+        id!("pose.play"),
+        row.take(76.0 * s),
+        words,
+        "Space",
+        true,
+    ) {
+        desk.play();
+    }
+    let mut looped = usize::from(desk.looped);
+    let ways = [("once", "Once"), ("loop", "Loop")];
+    if ui.segmented(&id!("pose.again"), row.take(92.0 * s), &ways, &mut looped) {
+        desk.looped = looped == 1;
+    }
+    const SPEEDS: [f32; 3] = [1.0, 0.5, 0.25];
+    let mut speed = SPEEDS.iter().position(|v| *v == desk.speed).unwrap_or(0);
+    let ways = [("full", "Full"), ("half", "Half"), ("quarter", "Quarter")];
+    if ui.segmented(&id!("pose.speed"), row.take(150.0 * s), &ways, &mut speed) {
+        desk.speed = SPEEDS[speed];
+    }
+    let (back, on) = desk.undoes();
+    if keyed(
+        ui,
+        id!("pose.undo"),
+        row.take(88.0 * s),
+        "Undo",
+        "Ctrl Z",
+        back,
+    ) {
+        desk.undo(false);
+    }
+    if keyed(
+        ui,
+        id!("pose.redo"),
+        row.take(88.0 * s),
+        "Redo",
+        "Ctrl Y",
+        on,
+    ) {
+        desk.undo(true);
+    }
+    let save = row.take_right(110.0 * s);
+    let changed = desk.table.changed();
+    let off = if changed {
+        None
+    } else {
+        Some("Nothing is changed")
+    };
+    if ui.button_lead_key(&id!("pose.save"), save, "Save", "Ctrl S", off) {
+        desk.save();
+    }
+    if changed {
+        let rows = format!("Changed: {}", desk.table.changes().join(", "));
+        let room = row.rest();
+        let y = room.y + (room.h - ui.line_of(Style::Small)) * 0.5;
+        ui.text(Style::Small, Ink::Gold, room.x + 6.0 * s, y, &rows);
+    }
+}
+
+/// Under the time line, a lane a body: where the weapon had to be moved out of it, the
+/// farther the stronger.
+fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
+    let s = ui.scale;
+    let blow = desk.strikes().is_some();
+    let here = ((desk.cursor() * (PLACES - 1) as f32).round() as usize).min(PLACES - 1);
+    // (A blow's weapon is moved out by the game; a carry's and a guard's stays as it is.)
+    let between = if blow { "out of" } else { "too near" };
+    let mut said = Vec::new();
+    for (lane, ink) in LANES.iter().enumerate() {
+        let y = track.y + track.h + (4.0 + 9.0 * lane as f32) * s;
+        ui.canvas.layer(LAYER_PLATES);
+        ui.canvas
+            .rect(track.x, y, track.w, 7.0 * s, crate::ui::WELL);
+        let wide = track.w / (PLACES - 1) as f32;
+        for (i, cm) in desk.marks.cm.iter().enumerate() {
+            let far = cm[lane];
+            if far < GRAZE {
+                continue;
+            }
+            let x = (track.x + wide * (i as f32 - 0.5)).max(track.x);
+            let to = (track.x + wide * (i as f32 + 0.5)).min(track.x + track.w);
+            let strong = (0.45 + far / 20.0).min(1.0);
+            let c = [ink[0], ink[1], ink[2], strong];
+            ui.canvas.rect(x, y, to - x, 7.0 * s, c);
+        }
+        let name = words_of(&desk.shown()[lane].key);
+        ui.canvas.layer(LAYER_INK);
+        ui.text(Style::Small, Ink::Dim, 8.0 * s, y - 2.0 * s, &name);
+        let far = desk.marks.cm[here][lane];
+        if far >= GRAZE {
+            said.push(format!("{far:.0} cm {between} the {name}"));
+        }
+    }
+    if !said.is_empty() {
+        let words = format!(
+            "Weapon {}{}",
+            if blow { "moved " } else { "" },
+            said.join(", ")
+        );
+        let x = ui.size().0 - ui.measure(Style::Small, &words) - 12.0 * s;
+        ui.text(Style::Small, Ink::Bad, x, low, &words);
+    }
+}
+
+/// The camera's own buttons, down the left edge.
+fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, free: Rect) {
+    let s = ui.scale;
+    let h = ui.button_height();
+    let mut y = free.y + 8.0 * s;
+    for view in View::ALL {
+        let (key, words, cap) = view.shown();
+        let at = Rect::new(free.x + 8.0 * s, y, 104.0 * s, h);
+        if keyed(ui, Id::of("pose.view", key), at, words, cap, true) {
+            camera.take(view);
+        }
+        y += h + 4.0 * s;
+    }
+    let words = "Turn: drag. Nearer: wheel. Move: middle button.";
+    let at = Rect::new(free.x + 10.0 * s, y + 2.0 * s, 104.0 * s, 0.0);
+    ui.words(Style::Small, Ink::Dim, at, words);
+}
+
+/// The bodies' names under their feet, each with another before and after it.
+fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, free: Rect, feet: [(f32, f32); 3]) {
+    let s = ui.scale;
+    let h = ui.button_height();
+    let low = free.y + free.h - h - 6.0 * s;
+    for (place, (x, _)) in feet.into_iter().enumerate() {
+        let w = 124.0 * s;
+        let x = (x - w * 0.5).clamp(free.x, (free.x + free.w - w).max(free.x));
+        let name = format!("{} {}", place + 1, words_of(&desk.shown()[place].key));
+        let at = Rect::new(x.round(), low, w, h);
+        match choose(ui, &Id::n("pose.body", place + 1), at, &name) {
+            0 => {}
+            by => desk.next_body(place, by),
+        }
+    }
+}

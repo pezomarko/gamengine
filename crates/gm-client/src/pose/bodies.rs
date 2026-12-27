@@ -1,0 +1,340 @@
+//! The three bodies of the bench, solved as the game solves them: the same animator, clips
+//! and grips, run anew from the start for every picture. A picture is therefore of the
+//! numbers as they are now, at whatever moment is asked for, and nothing has to be played
+//! up to it. (The animator's fades and reaches run evenly in time, so that a few long steps
+//! come to the pose that many short ones do.)
+
+use glam::{Mat4, Vec3};
+use gm_core::sim::anim;
+use gm_model::anim::{Animator, Held, Motion};
+use gm_model::blow::{self, PHASES};
+use gm_model::clips::{ClipSet, hold};
+use gm_model::grip::{self, Grip, Hull, Rig};
+use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
+use gm_model::rig::bone;
+use gm_model::{BONES, Pose, skin_matrices};
+
+use super::moves::Move;
+use crate::characters::ModelInfo;
+
+/// A run, units a second, as the grip sheets have it.
+const RUN: f32 = 290.0;
+/// The longest step the animator takes in one, seconds, and how many bring a body to
+/// stand (or stride) as it does after a while.
+const STEP: f32 = 0.25;
+const SETTLE: usize = 3;
+/// Centimetres in a unit.
+const CM: f32 = 100.0 / 32.0;
+/// A weapon moved by less than this out of its holder was only grazing, centimetres.
+pub const GRAZE: f32 = 0.5;
+
+/// A body of the bundle on the GPU.
+pub struct Body {
+    pub key: String,
+    pub slot: usize,
+    pivots: [Vec3; BONES],
+    mask: u64,
+    hull: Hull,
+    hands: Option<Hands>,
+    solved: std::cell::RefCell<Solved>,
+}
+
+impl Body {
+    pub fn new(key: &str, slot: usize, info: &ModelInfo) -> Body {
+        Body {
+            key: key.to_string(),
+            slot,
+            pivots: info.pivots,
+            mask: info.mask,
+            hull: info.hull,
+            hands: info.hands,
+            solved: Default::default(),
+        }
+    }
+
+    /// The same of a model that is on no GPU.
+    #[cfg(test)]
+    pub fn of_model(key: &str, model: &gm_model::Model) -> Body {
+        Body {
+            key: key.to_string(),
+            slot: 0,
+            pivots: model.pivots.map(Vec3::from),
+            mask: model.bone_mask,
+            hull: Hull::of_model(model),
+            hands: Some(Hands::of_model(model)),
+            solved: Default::default(),
+        }
+    }
+
+    fn hips(&self) -> f32 {
+        self.pivots[bone::HIPS].z
+    }
+
+    pub fn rig(&self) -> Rig<'_> {
+        Rig {
+            pivots: &self.pivots,
+            mask: self.mask,
+            hull: self.hull,
+            hands: self.hands,
+        }
+    }
+}
+
+/// What the hands hold: the weapon that is set, and what is carried beside it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Arms {
+    /// The key of the right hand's prop (a bow is drawn in the left by its own row).
+    pub right: String,
+    /// The off hand's.
+    pub off: Option<String>,
+}
+
+/// What the bodies are shown doing.
+#[derive(Clone, Copy, Debug)]
+pub enum Doing<'a> {
+    /// Carrying it, or holding it to guard.
+    Holds(u8),
+    Strikes(&'a Move),
+}
+
+/// Everything a picture is made of but the body and the moment.
+#[derive(Clone, Copy)]
+pub struct Scene<'a> {
+    /// The clips, with the table's rows as they are now.
+    pub set: &'a ClipSet,
+    pub arms: &'a Arms,
+    pub doing: Doing<'a>,
+    pub running: bool,
+}
+
+/// A body as it is drawn: its pose, and where the two things it holds are, in its own space.
+pub struct Drawn {
+    pub pose: Pose,
+    pub right: Mat4,
+    pub off: Option<Mat4>,
+    /// The palm of the hand that holds the weapon that is set.
+    pub palm: Vec3,
+    /// Where that weapon's edge points: forward, outward, up.
+    pub edge: Vec3,
+}
+
+impl Scene<'_> {
+    fn grips(&self) -> (Option<&Grip>, Option<&Grip>) {
+        let off = self.arms.off.as_deref();
+        (
+            self.set.grip_of(&self.arms.right),
+            off.and_then(|k| self.set.grip_of(k)),
+        )
+    }
+
+    fn motion<'a>(&'a self, body: &'a Body) -> Motion<'a> {
+        let (right, off) = self.grips();
+        let strikes = match self.doing {
+            Doing::Strikes(m) => Some(m),
+            Doing::Holds(_) => None,
+        };
+        Motion {
+            clips: Some(self.set),
+            hold: self.set.hold_of(&self.arms.right),
+            off: (self.arms.off.as_deref()).map_or(hold::EMPTY, |k| self.set.hold_of(k)),
+            act: strikes.map(|m| m.act),
+            ability: strikes.and_then(|m| m.ability.as_deref()),
+            look: None,
+            rigid: false,
+            held: Some(Held {
+                rig: body.rig(),
+                right,
+                off,
+            }),
+        }
+    }
+
+    /// The body `t` seconds into what it does; `after`: so long after a blow was let go.
+    pub fn pose(&self, body: &Body, t: f32, after: f32) -> Drawn {
+        self.pose_by(STEP, body, t, after)
+    }
+
+    /// The same by steps of so many seconds.
+    pub fn pose_by(&self, step: f32, body: &Body, t: f32, after: f32) -> Drawn {
+        let motion = self.motion(body);
+        let quiet = Motion {
+            act: None,
+            ability: None,
+            ..motion
+        };
+        let stands = if self.running { anim::RUN } else { anim::IDLE };
+        let speed = if self.running { RUN } else { 0.0 };
+        let mut animator = Animator::new(stands);
+        let mut pose = Pose::REST;
+        let mut run = |state: u8, secs: f32, motion: &Motion<'_>| {
+            let steps = (secs / step).ceil().max(1.0);
+            let dt = secs / steps;
+            for _ in 0..steps as usize {
+                let moved = Vec3::X * (speed * dt);
+                let hips = body.hips();
+                pose = animator.advance_motion(state, false, dt, moved, 0.0, hips, 0.0, motion);
+            }
+        };
+        run(stands, SETTLE as f32 * STEP, &quiet);
+        match self.doing {
+            Doing::Holds(anim::GUARD) => run(anim::GUARD, SETTLE as f32 * STEP + t, &quiet),
+            Doing::Holds(_) => run(stands, t, &quiet),
+            Doing::Strikes(m) => {
+                let (now, into) = m.state(t);
+                if m.melee {
+                    let parts = [(anim::WINDUP, m.act.windup), (anim::SWING, m.act.active)];
+                    for (state, whole) in parts.into_iter().take_while(|p| p.0 != now) {
+                        run(state, whole, &motion);
+                    }
+                }
+                run(now, into, &motion);
+                if after > 0.0 {
+                    run(stands, after, &quiet);
+                }
+            }
+        }
+        self.drawn(body, pose, animator.second_on())
+    }
+
+    /// The hands closed round what they hold, as the client closes them (MODELS.md 9.2), and
+    /// the things in them.
+    fn drawn(&self, body: &Body, pose: Pose, second: bool) -> Drawn {
+        let (right, off) = self.grips();
+        let grip = right.copied().unwrap_or_default();
+        let round = |radius: f32| HandShape::Round { radius };
+        let main = round(if grip.radius > 0.0 { grip.radius } else { HAFT });
+        let other = match grip.second {
+            _ if off.is_some() => {
+                round(off.map_or(HAFT, |g| if g.radius > 0.0 { g.radius } else { HAFT }))
+            }
+            Some(point) if second => round(point.radius),
+            _ => HandShape::Relaxed,
+        };
+        let shapes = if grip.left {
+            [other, main]
+        } else {
+            [main, other]
+        };
+        let pose = match &body.hands {
+            Some(hands) => shaped_with(&mut body.solved.borrow_mut(), hands, shapes, pose),
+            None => pose,
+        };
+        let rig = body.rig();
+        let skin = skin_matrices(&body.pivots, body.mask, &pose);
+        let right = grip.attach(grip.hand(false), &rig, &skin);
+        let off = off.map(|g| g.attach(true, &rig, &skin));
+        let left = off.is_some() || grip.left;
+        let palm = if left { bone::PROP_L } else { bone::PROP_R };
+        let edge = off.unwrap_or(right).transform_vector3(Vec3::Y);
+        let out = if left { 1.0 } else { -1.0 };
+        Drawn {
+            palm: skin[palm].transform_point3(body.pivots[palm]),
+            edge: Vec3::new(edge.x, edge.y * out, edge.z),
+            pose,
+            right,
+            off,
+        }
+    }
+
+    /// How far the weapon must be moved out of this body's head or trunk, centimetres,
+    /// where the numbers alone would have it: at a blow's moment (0 to 3), or `at` seconds
+    /// into a carry or a guard (there the game moves nothing: the weapon is drawn in the
+    /// body, and the numbers are what must change).
+    pub fn pushed(&self, body: &Body, at: f32) -> f32 {
+        let (right, off) = self.grips();
+        let (grip, left) = match (off, right) {
+            (Some(g), _) => (g, true),
+            (None, Some(g)) => (g, g.hand(false)),
+            (None, None) => return 0.0,
+        };
+        let rig = body.rig();
+        let mut pose = match self.doing {
+            Doing::Holds(_) => self.pose(body, at, 0.0).pose,
+            Doing::Strikes(m) => {
+                let motion = self.motion(body);
+                let path = self.set.blows.get(m.path);
+                let Some((clip, path)) = m.clip(self.set, &motion).zip(path) else {
+                    return 0.0;
+                };
+                let (both, home) = (grip.second.is_some(), grip.stance.as_ref());
+                let Some(led) = path.at(at, both, home, rig.shoulder()) else {
+                    return 0.0;
+                };
+                let mut pose = clip.sample(clip_at(clip, at), body.hips());
+                blow::stand(&mut pose, led.lean);
+                grip::carry_unkept(&mut pose, &rig, grip, &led.stance, left, led.slide);
+                pose
+            }
+        };
+        let ends = |pose: &Pose| {
+            let skin = skin_matrices(&body.pivots, body.mask, pose);
+            let m = grip.attach(left, &rig, &skin);
+            [grip.outline.lo, 0.0, grip.outline.hi].map(|x| m.transform_point3(Vec3::X * x))
+        };
+        let before = ends(&pose);
+        if !blow::keep_clear(&mut pose, &rig, grip, left, 1.0) {
+            return 0.0;
+        }
+        let after = ends(&pose);
+        let far = before.iter().zip(&after).map(|(a, b)| a.distance(*b));
+        far.fold(0.0, f32::max) * CM
+    }
+}
+
+/// The clip's own second at a moment of the path (`anim::phase` the other way).
+fn clip_at(clip: &gm_model::clips::Clip, moment: f32) -> f32 {
+    let end = clip.seconds();
+    let strike = clip.mark(clip.strike).unwrap_or(end);
+    let rest = clip.mark(clip.rest).unwrap_or(strike).max(strike);
+    let m = moment.clamp(0.0, PHASES);
+    match m {
+        m if m < 1.0 => strike * m,
+        m if m < 2.0 => strike + (rest - strike) * (m - 1.0),
+        m => rest + (end - rest) * (m - 2.0),
+    }
+}
+
+/// So many places along the time line are looked at for a weapon in its holder.
+pub const PLACES: usize = 61;
+
+/// What the time line says of each place and body: how far the weapon was moved out.
+/// Looked at a few places a frame: a slider that is dragged is not held up by them.
+pub struct Marks {
+    pub cm: Vec<[f32; 3]>,
+    next: usize,
+    left: usize,
+}
+
+impl Default for Marks {
+    fn default() -> Marks {
+        Marks {
+            cm: vec![[0.0; 3]; PLACES],
+            next: 0,
+            left: 0,
+        }
+    }
+}
+
+impl Marks {
+    /// Something changed: every place is to be looked at again.
+    pub fn stale(&mut self) {
+        self.left = PLACES;
+    }
+
+    /// Whether every place was looked at since the last change.
+    pub fn settled(&self) -> bool {
+        self.left == 0
+    }
+
+    /// Look at places for `secs` seconds or until none is left; `long`: the time line's
+    /// length, in what `Scene::pushed` counts.
+    pub fn look(&mut self, scene: &Scene<'_>, bodies: [&Body; 3], long: f32, secs: f32) {
+        let began = std::time::Instant::now();
+        while self.left > 0 && began.elapsed().as_secs_f32() < secs {
+            let at = long * self.next as f32 / (PLACES - 1) as f32;
+            self.cm[self.next] = bodies.map(|b| scene.pushed(b, at));
+            self.next = (self.next + 1) % PLACES;
+            self.left -= 1;
+        }
+    }
+}

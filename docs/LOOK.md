@@ -1235,6 +1235,74 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
+### 6.9 The pose bench (2026-12-27)
+
+The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
+or something for me to make it easy, I can't just adjust numbers, well maybe, if they
+instantly reflect changes." `gm-client --pose` is that: a window of the native client's own,
+offline, with three bodies in a row that hold the same weapon in the same moment (one row
+serves every body, so a large, a slight and a small one are seen together), and the numbers
+of `assets/content/grips.toml` that hold it there. `crates/gm-client/src/pose/`.
+
+- **How it is started.** `gm-client --pose` sets the table of the repo (or the bundle) it
+  stands in; `--grips FILE.toml` another. The bodies, the weapons and the clips are the built
+  content's, the times of the blows `abilities.toml`'s. For the owner's PC:
+  `scripts/dev/play.sh pose` ships the bench with the table (there:
+  `~/Downloads/gamengine-pose/pose`), `scripts/dev/play.sh pose-back` brings his table back
+  and prints its difference from the repo's. What he has worked on there is not shipped over.
+- **What is set**: the grip in the fist (a hold's `turn`, `roll`), the carry (`stance`), the
+  guard, or a blow's moments (`[blow.NAME]`), for the hold and the weapon picked at the top.
+  Of the blows a weapon is offered those the game strikes with it, by the content's own rows;
+  a blow that is a recorded clip (6.8) has no path and is not set here.
+- **A change is seen in the frame it is made in.** Every picture is solved anew from the
+  start of what the bodies do, by the game's own animator, clips and solver
+  (`Animator::advance_motion`), in a few long steps: nothing is played up to the moment and
+  nothing is kept, so there is nothing to wait for. A test holds the picture to the game's own
+  frames.
+- **The words are plain**, and what the table keeps as vectors is set as angles: *Points up*
+  goes all the way round (0 ahead, 90 up, 180 behind: a blow laid back over the head passes
+  the upright without a leap), *Points outward* leaves that plane, *Edge turned* rolls the
+  weapon about its haft. *Fist forward*, *outward* and *up* are hundredths of the arm. An
+  edge the row leaves out stays the wrist's until it is asked for (in a blow it is then
+  written at every moment, as the table wants it).
+- **The time line** counts a blow in its moments 0 to 3 (6.8), so that the short cut has as
+  much room as the long rise; it is darker where the game has let the blow go. A moment is
+  picked by a press, moved by a drag, put in where the cursor stands with the numbers the path
+  has there, and taken out. It is played once or in a loop, at full, half and quarter speed.
+- **Under it a lane a body** shows where the numbers would have the weapon in that body's head
+  or trunk (or nearer to them than it is kept): a blow's weapon is moved out by the game
+  (`blow::keep_clear`), a carry's and a guard's is not. The line at the foot says by how much.
+- **Save writes the changed rows into the table and nothing else**: over the numbers' own
+  places in the text, so that every other byte, the comments too, stays (`pose/table.rs`,
+  with a reader of its own that knows where each value stands: the client links no TOML
+  reader). A number is written with four decimals at the most. It refuses a row out of the
+  table's ranges, and a file that somebody else changed meanwhile. No content is built and no
+  version moves: `gm-tools content build` is what brings the numbers into the game.
+
+| Key | What it does |
+|---|---|
+| Space | play, stop |
+| Left, Right; with Shift | a frame back, on; the moment before, the next |
+| Up, Down; with Shift | the lit number by a step; by ten |
+| Page Up, Page Down | the number before, the next |
+| N, Delete | a moment put in at the cursor; the picked one taken out |
+| Ctrl+Z, Ctrl+Y | undo, redo (a drag is one step) |
+| X, held | the bodies as the file has them |
+| Ctrl+S | save |
+| 1, 2, 3; with Shift | another body in that place |
+| W, R | the next weapon of the hold; running or standing |
+| F, S, Q, T, H | from the front, the side, three-quarter, the top; near the hand |
+| drag, wheel, middle button | turn the bodies, nearer, shift |
+
+The bodies turn each where it stands, and the camera stays before the row: from the side
+three bodies in a row would hide one another. Rejected: a camera round the row (that is why);
+sliders over the vectors' own numbers (three that must be turned together to turn one thing);
+a copy of the solver that skips the animator (the bench would then show what the game does
+not). Not here yet: handles on the weapon itself, drawn in the picture; the press on the
+bodies that turns them is where they will be asked first.
+
+The browser builds hold none of it. Tests: `pose::tests`.
+
 ## 7. The purse: silver and gold
 
 The director dropped copper (2026-10-03). The ledger's integer is **silver**; **100 silver =
