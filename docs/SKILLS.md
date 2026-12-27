@@ -205,6 +205,13 @@ units before its foot, the move pressed with forward held, two seconds), rise ov
   lands on rising ground, and a body under Haste beyond 360. The Leap measured: the same at
   20 and 30 degrees, 3% higher at 45 (565 against 548: on the ground no slope slows a body,
   in the air gravity did), a quarter lower up faces (97 against 132 at 60 degrees).
+  2026-12-27 (review RV14, finding 6): a blow's knock over 360 u/s follows the ground on a
+  land too. A standing body knocked up a slope, nothing pressed: 500 u/s at 30 degrees goes
+  50 units and never leaves the ground (the map's path: 141 units, 19 frames in the air), 640
+  u/s goes 65 (296, 40 frames), at 45 degrees 65 (203, 39); a knock of 320 or less is the
+  same either way (30 units). The content's knocks are 320 u/s and less before the
+  multipliers; a blow's own lift (a knock's z) is kept, as it is in the speed the frame
+  starts with.
 - **Where.** On a land only: the mover takes the cure where its world says it is a land's
   (`CollisionWorld::slide_steps_off`, which `LandWorld` answers and every wrapper passes
   on: the zone's world and the client's prediction take the same branch, as a test shows).
