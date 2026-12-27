@@ -16,6 +16,7 @@ use gm_nav::{NavGrid, Navigator};
 
 mod alone;
 mod fight;
+use crate::teach::How;
 use fight::Field;
 pub use fight::{Sides, Word};
 
@@ -117,7 +118,6 @@ pub const FEET: f32 = 0.40;
 const TOLD_AFTER: f32 = 0.6;
 /// How far a click reaches into the world.
 const PICK_REACH: f32 = 4096.0;
-const DOWN_REACH: f32 = 1024.0;
 /// Within this of the goal a walk is over.
 const ARRIVE: f32 = 24.0;
 /// A walker slower than this has something before it.
@@ -125,6 +125,24 @@ const STUCK_SPEED: f32 = 60.0;
 /// A straight walk (on a land) whose body has stood this long short of its goal is given
 /// up, as a map's walk is when no way leads on, seconds.
 const STOOD_SECS: f32 = 1.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    pub floor: Vec3,
+}
+
+impl Spot {
+    fn under(world: &dyn CollisionWorld, at: Vec3) -> Spot {
+        let down = world.trace(Hull::Point, at, at - Vec3::Z * 1024.0);
+        Spot {
+            floor: if down.start_solid { at } else { down.end },
+        }
+    }
+
+    pub fn stand(self) -> Vec3 {
+        self.floor - Vec3::Z * Hull::Player.mins().z
+    }
+}
 
 #[derive(Default)]
 pub struct Rpg {
@@ -140,6 +158,7 @@ pub struct Rpg {
     pub sides: Sides,
     /// The target is fought: the weapon's first move again and again.
     fight: bool,
+    blow_asked: bool,
     /// The body the last bolt was let go at.
     shot: Option<u32>,
     /// An item's key and the guard's, pressed during a blow of the fight: done as it ends.
@@ -162,7 +181,7 @@ pub struct Rpg {
     pub cast: Option<Act>,
     /// A cast placed on the ground: pressed once the body is within its range of the
     /// point and free; until then the body walks there.
-    pub placed: Option<(Act, Vec3)>,
+    pub placed: Option<(Act, Spot)>,
     /// The point a placed cast was pressed at: the aim is held toward it while the
     /// cast's script runs, so an aimed area lands there and a bolt flies at it.
     aim: Option<Vec3>,
@@ -274,7 +293,7 @@ impl Rpg {
     /// Where the frame aims while a cast is placed on the ground (MODES.md 5.3): the
     /// yaw and pitch from `eye` to the point, while the cast waits or its script runs.
     pub fn aim_from(&self, eye: Vec3) -> Option<(f32, f32)> {
-        let at = self.placed.map(|(_, at)| at).or(self.aim)?;
+        let at = self.placed.map(|(_, spot)| spot.stand()).or(self.aim)?;
         let d = at - eye;
         let flat = d.truncate().length();
         Some((d.y.atan2(d.x).to_degrees(), (-d.z).atan2(flat).to_degrees()))
@@ -429,27 +448,25 @@ impl Rpg {
             }
             return;
         }
-        if let Some(goal) = Self::ground(world, from, dir) {
+        if let Some(spot) = Self::ground(world, from, dir) {
             match cast {
-                Some(act) => self.placed = Some((act, goal)),
-                None => self.walk = Some(goal),
+                Some(act) => self.placed = Some((act, spot)),
+                None => self.walk = Some(spot.stand()),
             }
             self.stand();
             self.navigator.clear();
         }
     }
 
-    /// Where a ray meets the world, as a place for the body to stand: just short of the
-    /// surface, then down to the floor under it, lifted by the hull's half-height.
-    fn ground(world: &dyn CollisionWorld, from: Vec3, dir: Vec3) -> Option<Vec3> {
+    /// Where a ray meets the world: just short of the surface, then down to the floor under
+    /// it.
+    fn ground(world: &dyn CollisionWorld, from: Vec3, dir: Vec3) -> Option<Spot> {
         let wall = world.trace(Hull::Point, from, from + dir * PICK_REACH);
         if wall.fraction >= 1.0 {
             return None;
         }
         let at = from + dir * (PICK_REACH * wall.fraction - 4.0).max(0.0);
-        let down = world.trace(Hull::Point, at, at - Vec3::Z * DOWN_REACH);
-        let goal = if down.start_solid { at } else { down.end };
-        Some(goal + Vec3::Z * (-Hull::Player.mins().z))
+        Some(Spot::under(world, at))
     }
 
     /// Tab (MODES.md 5.2): the nearest enemy in sight not yet cycled; when every one has
@@ -485,6 +502,7 @@ impl Rpg {
         self.visit = None;
         if act == Act::Primary && self.keeps_on {
             self.begin_fight();
+            self.blow_asked = true;
         } else {
             self.act = Some((act, t));
         }
@@ -524,9 +542,9 @@ impl Rpg {
         }
     }
 
-    /// The input of one tick (MODES.md 5.3): WASD as pressed, else the action waiting for
-    /// its range, a cast placed on the ground, the walk to where a click was. `yaw` is the
-    /// camera's, what the axes are about; `tick` the last one the mover ran.
+    /// The input of one tick (MODES.md 5.3): WASD as pressed, and with it an action asked at a
+    /// target within reach; else the action waiting for its range, a cast placed on the ground,
+    /// the walk to where a click was. `yaw` is the frame's; `tick` the last one the mover ran.
     #[allow(clippy::too_many_arguments)]
     pub fn frame(
         &mut self,
@@ -557,12 +575,19 @@ impl Rpg {
         if self.at_once(&f, hands, &mut out) {
             return out;
         }
+        let blow = std::mem::take(&mut self.blow_asked).then_some(Act::Primary);
         if hands.walks() {
+            let asked = self.act.or(blow.zip(self.target));
             self.moved_by_hand();
+            self.act = asked;
+            let reaches = self.asked(&f, &mut out) == Some(None);
+            if !reaches || mover.script.is_none() {
+                self.act = None;
+            }
             if mover.script.is_none() {
                 self.aim = None;
             }
-            (out.forward, out.side) = self.walk_axes(hands, yaw);
+            (out.forward, out.side) = hands.axes_about(yaw);
             return out;
         }
         let free = self.hands_free(&f, hands.guard, &mut out);
@@ -635,15 +660,21 @@ impl Rpg {
     /// pressed, aimed there; else the body walks to the point. Where to walk, and whether it
     /// was pressed; `None` without one.
     fn at_the_place(&mut self, f: &Field, out: &mut RpgFrame) -> Option<(Option<Vec3>, bool)> {
-        let (act, at) = self.placed?;
+        let (act, spot) = self.placed?;
         let Some(slot) = Self::slot_of(&f.sheet.kit, act) else {
             self.placed = None;
             return None;
         };
         let ab = &f.sheet.kit.abilities[slot as usize];
         let range = if ab.range > 0.0 { ab.range } else { 64.0 };
-        if (at - f.mover.mv.origin).truncate().length() > range * 0.95 {
-            return Some((Some(at), false));
+        let eye = f.mover.eye();
+        let (at, far) = if matches!(How::of(ab), How::Place | How::Side) {
+            (spot.floor, (spot.floor - eye).length())
+        } else {
+            (spot.stand(), (spot.floor - eye).truncate().length())
+        };
+        if far > range * 0.95 {
+            return Some((Some(spot.stand()), false));
         }
         if !f.ready(slot) {
             return Some((None, false));
@@ -652,6 +683,7 @@ impl Rpg {
         Self::press(out, act);
         self.aim = Some(at);
         self.placed = None;
+        out.look = self.aim_from(eye);
         Some((None, true))
     }
 
@@ -722,7 +754,11 @@ mod alone_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod fight_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
+mod place_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod reach_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod run_tests;
 
 #[cfg(test)]
 mod tests {
@@ -897,7 +933,7 @@ mod tests {
         assert_eq!(rpg.cast, None);
         let (act, at) = rpg.placed.expect("placed on the ground");
         assert_eq!(act, Act::Active(n));
-        assert!((at.x - 700.0).abs() < 8.0, "{at}");
+        assert!((at.floor.x - 700.0).abs() < 8.0, "{at:?}");
         let f = rpg.frame(&world, &sheet, &mover, &bodies, hands, 0.0, 1, rate.hz());
         assert_eq!(f.ability, 0, "out of range: not pressed yet");
         assert!(f.forward > 0.5, "walks toward the point: {f:?}");
@@ -961,7 +997,7 @@ mod tests {
                 Click::Enemy | Click::Friend => (foe.centre(), Some(&foe)),
             };
             rpg.press_on(&world, from, (to - from).normalize(), on);
-            let spot = rpg.placed.map_or(foe.origin, |(_, at)| at);
+            let spot = rpg.placed.map_or(foe.origin, |(_, spot)| spot.stand());
             let reach = if def.ability.range > 0.0 {
                 def.ability.range
             } else {

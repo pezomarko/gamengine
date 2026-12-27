@@ -2,31 +2,33 @@ use std::path::Path;
 
 use glam::Vec3;
 use gm_core::build::{Build, ContentPack, Sheet, Slot, script_duration};
-use gm_core::collide::BoxWorld;
+use gm_core::collide::{Aabb, BoxWorld, Composite};
 use gm_core::matrix::Aspects;
-use gm_core::sim::{Driver, Input, Zone, yaw_toward};
+use gm_core::sim::{Company, Driver, Input, Mover, Nearby, Zone, step_mover, yaw_toward};
 use gm_core::tick::TickRate;
+use gm_core::trace::CollisionWorld;
 use gm_core::vocab::{Ability, Mode};
 
 use super::{Act, Body, Hands, Rpg, RpgFrame, Word};
 use crate::teach::{Click, How};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
-const CAMERA: f32 = 10.0;
+pub(super) const CAMERA: f32 = 10.0;
 const FACES: f32 = 130.0;
-const KEY: Act = Act::Active(1);
+pub(super) const KEY: Act = Act::Active(1);
 
-struct Alone<'w> {
-    world: &'w BoxWorld,
-    zone: Zone,
+pub(super) struct Alone<'w> {
+    world: &'w dyn CollisionWorld,
+    pub zone: Zone,
     pack: ContentPack,
-    me: u32,
-    rpg: Rpg,
-    hands: Hands,
+    pub me: u32,
+    pub rpg: Rpg,
+    pub hands: Hands,
     friends: Vec<u32>,
     words: Vec<Word>,
     tick: u32,
     yaw: f32,
+    pub astray: f32,
 }
 
 fn content(rate: TickRate) -> ContentPack {
@@ -54,12 +56,16 @@ fn soldier(pack: &ContentPack, skill: &str, team: u8) -> Sheet {
 }
 
 impl<'w> Alone<'w> {
-    fn new(world: &'w BoxWorld, skill: &str) -> Alone<'w> {
+    pub fn new(world: &'w dyn CollisionWorld, skill: &str) -> Alone<'w> {
+        Alone::standing(world, skill, Vec3::new(0.0, 0.0, 24.0))
+    }
+
+    pub fn standing(world: &'w dyn CollisionWorld, skill: &str, at: Vec3) -> Alone<'w> {
         let rate = TickRate::TOWN;
         let pack = content(rate);
         let mut zone = Zone::new(rate, 7, Vec::new(), pack.clone());
         let sheet = soldier(&pack, skill, 1);
-        let me = zone.add_body(sheet, Vec3::new(0.0, 0.0, 24.0), CAMERA, Driver::Mind);
+        let me = zone.add_body(sheet, at, CAMERA, Driver::Mind);
         let mut rpg = Rpg::new();
         rpg.only_keys(true);
         let hands = Hands {
@@ -78,6 +84,7 @@ impl<'w> Alone<'w> {
             words: Vec::new(),
             tick: 0,
             yaw: CAMERA,
+            astray: 0.0,
         };
         a.fill();
         a
@@ -88,7 +95,7 @@ impl<'w> Alone<'w> {
         (p.mover.stamina, p.mover.focus) = (1000.0, 1000.0);
     }
 
-    fn foe(&mut self, x: f32, y: f32) -> u32 {
+    pub fn foe(&mut self, x: f32, y: f32) -> u32 {
         let sheet = soldier(&self.pack, "dash", 2);
         let at = Vec3::new(x, y, 24.0);
         self.zone.add_body(sheet, at, 180.0, Driver::Mind)
@@ -119,15 +126,49 @@ impl<'w> Alone<'w> {
             .collect()
     }
 
-    fn at(&self) -> Vec3 {
+    pub fn at(&self) -> Vec3 {
         self.zone.player(self.me).unwrap().mover.mv.origin
     }
 
-    fn begun(&self) -> bool {
+    pub fn begun(&self) -> bool {
         self.zone.player(self.me).unwrap().mover.script.is_some()
     }
 
-    fn step(&mut self) -> RpgFrame {
+    fn foreseen(&self, mut mover: Mover, sheet: &Sheet, input: &Input) -> Vec3 {
+        let others = || self.zone.players().filter(|p| p.alive && p.id != self.me);
+        let nearby: Vec<Nearby> = others()
+            .map(|p| Nearby {
+                id: p.id,
+                centre: p.capsule().center(),
+                bounds: p.mover.aabb(),
+                velocity: Vec3::ZERO,
+                team: p.team(),
+                party: 0,
+                unhurt: p.unhurt,
+            })
+            .collect();
+        let solids: Vec<Aabb> = nearby.iter().map(|b| b.bounds).collect();
+        let world = Composite {
+            world: self.world,
+            solids: &solids,
+            own: Some(mover.aabb()),
+            wards: &[],
+        };
+        let company = Company {
+            bodies: &nearby,
+            team: sheet.team,
+            party: 0,
+            camera_frames: true,
+        };
+        let (now, dt) = (self.zone.tick + 1, self.zone.rate.dt());
+        let mut done = Vec::new();
+        step_mover(
+            &world, sheet, &mut mover, input, now, dt, company, &mut done,
+        );
+        mover.mv.origin
+    }
+
+    pub fn step(&mut self) -> RpgFrame {
         let hz = self.zone.rate.hz();
         let bodies = self.bodies();
         let p = self.zone.player(self.me).unwrap();
@@ -151,23 +192,25 @@ impl<'w> Alone<'w> {
             target: f.target,
             ..Input::default()
         };
+        let foreseen = self.foreseen(mover, &sheet, &input);
         self.zone.drive(self.me, input);
         self.zone.step(self.world);
+        self.astray = self.astray.max((self.at() - foreseen).length());
         f
     }
 
-    fn runs(&mut self, secs: f32) {
+    pub fn runs(&mut self, secs: f32) {
         for _ in 0..(secs * self.zone.rate.hz() as f32).ceil() as u32 {
             self.step();
         }
     }
 }
 
-fn way(deg: f32) -> Vec3 {
+pub(super) fn way(deg: f32) -> Vec3 {
     gm_core::movement::yaw_vectors(deg).0
 }
 
-fn off(a: f32, b: f32) -> f32 {
+pub(super) fn off(a: f32, b: f32) -> f32 {
     ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
 }
 

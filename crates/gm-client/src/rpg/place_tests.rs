@@ -1,0 +1,149 @@
+use glam::Vec3;
+use gm_core::collide::BoxWorld;
+use gm_core::sim::yaw_toward;
+use gm_core::trace::{CollisionWorld, Hull, Trace};
+
+use super::alone_tests::{Alone, CAMERA, KEY, off};
+
+const PLACED: [&str; 3] = ["quake", "sanctuary", "briar"];
+
+struct Slope(f32);
+
+impl Slope {
+    fn up(&self) -> Vec3 {
+        let (sin, cos) = self.0.to_radians().sin_cos();
+        Vec3::new(-sin, 0.0, cos)
+    }
+
+    fn floor(&self, x: f32) -> Vec3 {
+        Vec3::new(x, 0.0, x * self.0.to_radians().tan())
+    }
+}
+
+impl CollisionWorld for Slope {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        let up = self.up();
+        let corner = Vec3::select(up.cmpge(Vec3::ZERO), hull.mins(), hull.maxs());
+        let (from, to) = ((start + corner).dot(up), (end + corner).dot(up));
+        let mut tr = Trace::clear(start, end);
+        if from < 0.0 {
+            (tr.start_solid, tr.fraction, tr.end) = (true, 0.0, start);
+        } else if to < 0.0 {
+            tr.fraction = ((from - 0.03) / (from - to)).max(0.0);
+            tr.end = start.lerp(end, tr.fraction);
+            tr.plane_normal = up;
+        }
+        tr
+    }
+}
+
+fn click(a: &mut Alone, world: &dyn CollisionWorld, at: Vec3) {
+    a.rpg.only_keys(false);
+    a.rpg.key(KEY);
+    let from = at + Vec3::new(-300.0, 40.0, 260.0);
+    a.rpg.press_on(world, from, (at - from).normalize(), None);
+}
+
+fn lands(a: &mut Alone, secs: u32) -> Option<Vec3> {
+    (0..secs * a.zone.rate.hz()).find_map(|_| {
+        a.step();
+        a.zone.areas().first().map(|area| area.origin)
+    })
+}
+
+#[test]
+fn what_is_placed_by_a_click_lands_on_it() {
+    let floor = BoxWorld::floor();
+    let mut up = BoxWorld::floor();
+    up.push(Vec3::new(60.0, -500.0, 0.0), Vec3::new(3000.0, 500.0, 16.0));
+    let mut down = BoxWorld::floor();
+    down.push(Vec3::new(-500.0, -500.0, 0.0), Vec3::new(20.0, 500.0, 16.0));
+    let (hill, dale) = (Slope(12.0), Slope(-12.0));
+    let level = |x: f32| Vec3::new(x, 0.0, 0.0);
+    type Case<'a> = (
+        &'a str,
+        &'a dyn CollisionWorld,
+        f32,
+        &'a dyn Fn(f32) -> Vec3,
+    );
+    let cases: [Case; 5] = [
+        ("level", &floor, 24.0, &level),
+        ("a step up", &up, 24.0, &|x| level(x) + Vec3::Z * 16.0),
+        ("a step down", &down, 40.0, &level),
+        ("uphill", &hill, 32.0, &|x| hill.floor(x)),
+        ("downhill", &dale, 32.0, &|x| dale.floor(x)),
+    ];
+    for (what, world, high, at) in cases {
+        for skill in PLACED {
+            for x in [100.0, 200.0, 300.0, 400.0, 900.0] {
+                let mut a = Alone::standing(world, skill, Vec3::new(0.0, 0.0, high));
+                a.runs(0.3);
+                click(&mut a, world, at(x));
+                let there = lands(&mut a, 8).unwrap_or_else(|| panic!("{what}, {skill}, {x}"));
+                let beside = (there - at(x)).length();
+                assert!(beside < 16.0, "{what}, {skill}: {there} for {}", at(x));
+                let walked = a.at().x > 30.0;
+                assert_eq!(walked, x > 800.0, "{what}, {skill}, {x}: {}", a.at());
+            }
+        }
+    }
+}
+
+#[test]
+fn what_stands_between_still_stops_it() {
+    let mut fence = BoxWorld::floor();
+    fence.push(Vec3::new(150.0, -500.0, 0.0), Vec3::new(158.0, 500.0, 40.0));
+    let floor = BoxWorld::floor();
+    let (at, start) = (Vec3::new(300.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 24.0));
+    for skill in PLACED {
+        let mut a = Alone::standing(&fence, skill, start);
+        click(&mut a, &fence, at);
+        let there = lands(&mut a, 3).expect(skill);
+        assert!((130.0..150.0).contains(&there.x), "{skill}: {there}");
+        let mut a = Alone::standing(&floor, skill, start);
+        a.foe(150.0, 0.0);
+        click(&mut a, &floor, at);
+        let there = lands(&mut a, 3).expect(skill);
+        assert!((there.x - 150.0).abs() < 2.0, "{skill}: {there}");
+    }
+}
+
+#[test]
+fn a_bolt_placed_on_the_ground_goes_over_the_click() {
+    let floor = BoxWorld::floor();
+    for x in [100.0, 300.0] {
+        let mut a = Alone::standing(&floor, "firebolt", Vec3::new(0.0, 0.0, 24.0));
+        click(&mut a, &floor, Vec3::new(x, 0.0, 0.0));
+        let (from, dir) = (0..40)
+            .find_map(|_| {
+                a.step();
+                a.zone
+                    .projectiles()
+                    .first()
+                    .map(|bolt| (bolt.pos, bolt.vel))
+            })
+            .expect("a bolt");
+        let over = from.z + dir.z * (x - from.x) / dir.x;
+        assert!((15.0..40.0).contains(&over), "{over} over the click at {x}");
+    }
+}
+
+#[test]
+fn the_keys_walk_about_the_camera_while_a_placed_cast_runs() {
+    let floor = BoxWorld::floor();
+    for skill in PLACED {
+        let mut a = Alone::standing(&floor, skill, Vec3::new(0.0, 0.0, 24.0));
+        a.runs(0.2);
+        click(&mut a, &floor, Vec3::new(0.0, 300.0, 0.0));
+        a.step();
+        let from = a.at();
+        a.hands.axes = (1.0, 0.0);
+        let runs = |a: &Alone| a.zone.player(a.me).unwrap().mover.script.is_some();
+        while runs(&a) {
+            a.step();
+        }
+        let to = yaw_toward(from, a.at());
+        assert!((a.at() - from).length() > 5.0, "{skill}");
+        assert!(off(to, CAMERA) < 3.0, "{skill}: {to}");
+    }
+}

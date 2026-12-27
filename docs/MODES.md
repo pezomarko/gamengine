@@ -314,6 +314,11 @@ An action pressed with a target:
   bolt is spawned and stepped forward) and the content's spread; an aimed `area_effect`
   is put on the target. The frame's yaw and pitch stay the camera's for the view: **the aim of an RPG body
   is never the client's** (ANTICHEAT.md 4's statistics skip it: there is nothing to measure);
+  With a movement key held it is the same (2026-12-27; until then the key let the action go in
+  the tick it was asked, in reach or not, without a word): it fires at the target and the body
+  walks on about the camera as the keys say. Pressed during a blow it goes off as the blow ends,
+  if the target is still in reach then; one whose cooldown runs is let go. Of an order to fight
+  (5.7) this is the one blow that was asked;
 - **out of range or unseen**: the body turns and walks toward the target along the nav grid
   (COMPANIONS.md 7, built on the client from the same map in 14 ms) until it is in range,
   then fires. One action waits; a new one replaces it; a movement key or a ground click
@@ -349,7 +354,14 @@ within the ability's range, then presses once, and the frame's yaw and pitch are
 from the eye to the point while the cast waits and while its script runs (`Rpg::aim_from`),
 so an aimed area lands on the point and a bolt or a blow goes that way; the body turns
 there with the zone's yaw. `Esc`, a movement key or another key lets a waiting cast go; a
-movement key lets a placed one go but not the aim of one already pressed. The director,
+movement key lets a placed one go but not the aim of one already pressed. (2026-12-27: the clicked
+place is a `Spot`, the point on the floor, which also says where a body stands on it. An area is
+aimed at the floor, and its range is judged from the eye to it. Until then it was aimed at the
+place to stand, 24 units over the floor, and the line from the eye met the ground about twice as
+far away as the click. A bolt or a blow keeps the higher point, so that it does not fly into the
+floor before the click. What stands in the line still stops an area: before a fence it lies at
+its foot, at a body at theirs. While the skill runs, the movement keys walk about the camera and
+not about the aim.) The director,
 2026-10-19: "sanctuary should be placed with mouse, as many attacking skills ... if nothing
 is selected, or is deselected, then using skill changes cursor to skill cast cursor and it
 should attack where mouse clicks". (2026-12-25: while a cast waits, a line over the bar says
