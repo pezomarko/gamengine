@@ -2690,6 +2690,15 @@ zone's olive) with level bands. What holds, step by step:
   across every wall), its macro at 96 m (61 m was a fine mottle from 100 m on), and snow comes
   in over 140 m with 200 m of noise (80 and 120: a ruled line from afar). Rejected: a lighter
   warm rock (0.66, 0.62, 0.56), which lost the walls' mass against the horizon.
+- **The beds follow the rock, and the runnels run down it** (`land.wgsl` `beds`). The beds'
+  height is folded by two slow noises of the land (600 m and 2 km, up to two and a half beds
+  together), and their light is broken along the face every 400 m: they dip, bend and stop,
+  and a level stripe is rare. They are at the row's strength (the rule's rock 1.6) to 1 km and
+  fall to two fifths of it by 3.5 km, a broad variation and not lines. Over them runnels,
+  lighter ribs and darker gullies down the fall line (24 m across, 180 m long, 0.6 to 1.4 of
+  the light), read along the axis the face looks least: from the Green and the downs a wall
+  reads as rock, and 30 m from a face they are soft streaks under the tile. Rejected: the
+  beds at 1.0 (folded, they did not show), runnels at 0.6 (lost under the fog at 2 km).
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third

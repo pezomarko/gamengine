@@ -182,9 +182,10 @@ tint = [0.92, 1.0, 0.88]
 # are grass (or rough) under it. Darker than the tile (G10, 2026-12-27): past the tiles'
 # reach a wall is this flat colour under the valley's fog, which takes half of it at 2 km;
 # at the tile's own grey the walls stood a notch under the horizon in one pale grey. Warm
-# at G10's lightness, its bands at half and its macro broader (G20, the same day): under the
-# warm sun a lit face reads as stone, the dome's blue cools the shade, and at 2.0 and 90 m
-# the bands were level stripes across every wall.
+# at G10's lightness and its macro broader (G20, the same day): under the warm sun a lit
+# face reads as stone, and the dome's blue cools the shade. Its beds at 1.6: the client
+# folds them, breaks them along the face and fades them with distance (at 2.0 over 90 m,
+# level, they were stripes across every wall; at 1.0, folded, they did not show).
 [[ground]]
 kind = "bo_rock"
 under = "bo_grass"
@@ -192,7 +193,7 @@ tile = "rock"
 metres = 8.0
 tint = [0.60, 0.565, 0.51]
 macro_m = 96.0
-strata = 1.0
+strata = 1.6
 
 # the rule's snow; the generator's snow cells likewise
 [[ground]]
