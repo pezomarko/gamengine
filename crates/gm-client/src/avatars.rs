@@ -377,6 +377,8 @@ pub struct Avatars {
     /// The props that hang flat on the back when sheathed (LOOK.md 6.7): the shields,
     /// marked by whoever puts a prop in a slot (the app, from the manifest's kind).
     pub flat: HashSet<usize>,
+    /// The hands' shapes solved so far (MODELS.md 9.2).
+    closed: hand::Solved,
     /// What stands in for each frame (CONTENT.md 3.2, `Manifest::stand_in`), once loaded:
     /// a body that names no look (a creature, a stall's keeper) wears it, and is the
     /// mannequin only until then.
@@ -577,6 +579,7 @@ impl Avatars {
             #[cfg(not(target_arch = "wasm32"))]
             crowd_sheathed: false,
             flat: HashSet::new(),
+            closed: hand::Solved::default(),
             officials: [None; 4],
             body_officials: HashMap::new(),
             bodies: Officials::default(),
@@ -1041,7 +1044,7 @@ impl Avatars {
         };
         if let Some(hands) = characters.info(slot).and_then(|i| i.hands.as_ref()) {
             let shapes = in_hands.map(|h| h.shape(empty));
-            track.hands.lay((slot, hands), shapes, dt, &mut pose);
+            (track.hands).lay(&mut self.closed, hands, shapes, dt, &mut pose);
         }
         track.posed = Some(Posed {
             frame: self.frame,

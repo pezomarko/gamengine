@@ -8,6 +8,8 @@
 //! (the T-pose: the palms down, the fingers straight out), from the palm's pivot (`prop_r`,
 //! `prop_l`), in units (32 to a metre).
 
+use std::collections::HashMap;
+
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 use crate::pose::{Pose, grip_left, grip_right, prop_attach, prop_attach_left};
@@ -20,7 +22,7 @@ pub const HAFT: f32 = 2.0 * CM;
 /// A hand goes from one shape to another in this long.
 const BLEND_SECS: f32 = 0.12;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side {
     Right,
     Left,
@@ -112,9 +114,9 @@ const RELAXED_ON: f32 = 2.0 * CM;
 /// The solver's steps, in degrees: how a joint is bent until it touches (halved that many
 /// times where it does), and how far the first two are let go again so that the tip is on the
 /// haft and not past it.
-const STEP: f32 = 6.0;
+const STEP: f32 = 12.0;
 const HALVES: usize = 5;
-const LET_GO: [f32; 10] = [0.0, 4.0, 8.0, 13.0, 19.0, 26.0, 35.0, 46.0, 58.0, 72.0];
+const LET_GO: [f32; 8] = [0.0, 4.0, 9.0, 16.0, 25.0, 36.0, 50.0, 68.0];
 
 /// What a fingertip pointing straight at the haft counts, against one so far off it.
 const AIMS: f32 = 1.2 * CM;
@@ -156,6 +158,8 @@ struct Hand {
 pub struct Hands {
     right: Hand,
     left: Hand,
+    /// A number of these measures' own.
+    key: u64,
 }
 
 /// The plane a haft is seen end on in: `x` out along the fingers, `y` out of the back of the
@@ -245,6 +249,15 @@ impl Hand {
             }),
             palm,
         }
+    }
+
+    fn numbers(&self) -> impl Iterator<Item = f32> + '_ {
+        let fingers = self.fingers.iter().flatten();
+        let fingers = fingers.flat_map(|f| {
+            let at = f.at.iter().flat_map(|p| p.to_array());
+            at.chain(f.flesh.iter().flatten().copied())
+        });
+        self.palm.iter().copied().chain(fingers)
     }
 
     /// How far out of the palm the middle of a haft of `radius` lies when it is held.
@@ -523,10 +536,14 @@ impl Hands {
     where
         I: Iterator<Item = (Vec3, [u8; 4], [f32; 4])>,
     {
-        Hands {
-            right: Hand::of_mesh(Side::Right, pivots, mask, vertices()),
-            left: Hand::of_mesh(Side::Left, pivots, mask, vertices()),
-        }
+        let hand = |side| Hand::of_mesh(side, pivots, mask, vertices());
+        let (right, left) = (hand(Side::Right), hand(Side::Left));
+        let numbers = right.numbers().chain(left.numbers());
+        // (FNV-1a over the bits.)
+        let key = numbers.fold(0xcbf2_9ce4_8422_2325u64, |h, n| {
+            (h ^ u64::from(n.to_bits())).wrapping_mul(0x0100_0000_01b3)
+        });
+        Hands { right, left, key }
     }
 
     /// `of_mesh`, of an ingested model.
@@ -608,6 +625,33 @@ impl Hands {
     }
 }
 
+/// The shapes solved so far: a body's hand is closed round a haft once (half a
+/// millisecond), whoever wears the body and however often it is drawn.
+#[derive(Default)]
+pub struct Solved(HashMap<(u64, Side, HandShapeKey), Bent>);
+
+/// A shape's kind and its radius' bits.
+type HandShapeKey = (u8, u32);
+
+impl Solved {
+    /// More than every body of a full place with every weapon; then it starts anew.
+    const MOST: usize = 2048;
+
+    fn bent(&mut self, hands: &Hands, side: Side, shape: HandShape) -> Bent {
+        let of = match shape {
+            HandShape::Open => (0, 0),
+            HandShape::Relaxed => (1, 0),
+            HandShape::Fist => (2, 0),
+            HandShape::Round { radius } => (3, radius.to_bits()),
+        };
+        if self.0.len() >= Self::MOST {
+            self.0.clear();
+        }
+        let solve = || hands.bent(side, shape);
+        *self.0.entry((hands.key, side, of)).or_insert_with(solve)
+    }
+}
+
 /// A body's two hands in motion: what shape each is in, and on its way to.
 #[derive(Clone, Copy, Debug)]
 pub struct Shapes {
@@ -615,7 +659,7 @@ pub struct Shapes {
     from: [Bent; 2],
     to: [Bent; 2],
     left: [f32; 2],
-    of: Option<usize>,
+    of: Option<u64>,
 }
 
 impl Default for Shapes {
@@ -632,18 +676,18 @@ impl Default for Shapes {
 
 impl Shapes {
     /// `dt` seconds on, the right and the left hand wanting `shapes`: over `pose`, whatever
-    /// made it. Solved again only when a shape changes or the body does: `body` is any number
-    /// that is this body's model's own.
+    /// made it.
     pub fn lay(
         &mut self,
-        (body, hands): (usize, &Hands),
+        solved: &mut Solved,
+        hands: &Hands,
         shapes: [HandShape; 2],
         dt: f32,
         pose: &mut Pose,
     ) {
-        if self.of != Some(body) {
+        if self.of != Some(hands.key) {
             *self = Shapes {
-                of: Some(body),
+                of: Some(hands.key),
                 ..Shapes::default()
             };
         }
@@ -653,7 +697,7 @@ impl Shapes {
             }
             if self.shape[i] != Some(shapes[i]) {
                 self.from[i] = self.now(i);
-                self.to[i] = hands.bent(side, shapes[i]);
+                self.to[i] = solved.bent(hands, side, shapes[i]);
                 // (A body first seen is in its shape already.)
                 self.left[i] = if self.shape[i].is_some() { 1.0 } else { 0.0 };
                 self.shape[i] = Some(shapes[i]);
@@ -673,8 +717,18 @@ impl Shapes {
 }
 
 /// `pose` with its hands in `shapes`, right and left: a still.
-pub fn shaped(hands: &Hands, shapes: [HandShape; 2], mut pose: Pose) -> Pose {
-    Shapes::default().lay((0, hands), shapes, 0.0, &mut pose);
+pub fn shaped(hands: &Hands, shapes: [HandShape; 2], pose: Pose) -> Pose {
+    shaped_with(&mut Solved::default(), hands, shapes, pose)
+}
+
+/// `shaped`, of one still after another.
+pub fn shaped_with(
+    solved: &mut Solved,
+    hands: &Hands,
+    shapes: [HandShape; 2],
+    mut pose: Pose,
+) -> Pose {
+    Shapes::default().lay(solved, hands, shapes, 0.0, &mut pose);
     pose
 }
 
@@ -771,10 +825,13 @@ mod tests {
         let mesh = handed();
         let hands = hands(&mesh);
         let first = Side::Right.fingers() + JOINTS;
-        let mut shapes = Shapes::default();
+        let mut other = hands;
+        other.key ^= 1;
+        let (mut shapes, mut solved) = (Shapes::default(), Solved::default());
         let mut at = |body: usize, shape: HandShape, dt: f32| {
             let mut p = Pose::REST;
-            shapes.lay((body, &hands), [shape; 2], dt, &mut p);
+            let hands = if body == 1 { &hands } else { &other };
+            shapes.lay(&mut solved, hands, [shape; 2], dt, &mut p);
             p.rot[first].to_axis_angle().1
         };
         let grips = HandShape::Round { radius: HAFT };

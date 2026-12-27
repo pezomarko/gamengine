@@ -2,7 +2,7 @@
 //! body, in each stance of its hold, as sheets of 1920 x 1080 from the front, the side and
 //! behind; and a count of the frames in which it goes through its holder or a hand is off it.
 //! The bodies move by the client's own road: `Animator::advance_motion` with the set's rows,
-//! `Rest` on the ground, and the attaches of `gm_model::pose` (`Avatars::push`).
+//! `Rest` on the ground, the hands' shapes and attaches of `gm_model::hand` (`Avatars::push`).
 
 mod count;
 mod draw;
@@ -21,6 +21,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Ability;
 use gm_model::anim::{Act, Animator, Motion};
 use gm_model::clips::{self, ClipSet, Play, hold};
+use gm_model::hand::{self, HAFT, HandShape, Hands, Side};
 use gm_model::manifest::{AvatarEntry, Manifest};
 use gm_model::raster::ModelSoup;
 use gm_model::rest::{self, Fit, Ground, Rest};
@@ -57,6 +58,8 @@ struct Body {
     soup: ModelSoup,
     pivots: [Vec3; BONES],
     fit: Fit,
+    hands: Hands,
+    closed: Mutex<hand::Solved>,
     solid: count::Solid,
 }
 
@@ -319,20 +322,36 @@ impl World {
 
     /// Where the props of a posed body are drawn: the client's own attaches.
     fn frame(&self, body: &Body, weapon: &Weapon, p: &Pose, sheathed: bool, sits: bool) -> Frame {
-        let skin = skin_matrices(&body.pivots, body.model.bone_mask, p);
+        // (The hands closed as the client closes them: MODELS.md 9.2.)
+        let on_back = sheathed || sits;
+        let empty = if sits {
+            HandShape::Open
+        } else {
+            HandShape::Relaxed
+        };
+        let shape = |holds: bool| match holds {
+            true => HandShape::Round { radius: HAFT },
+            false => empty,
+        };
+        let shapes = [shape(!on_back), shape(weapon.on_arm())];
+        let mut closed = body.closed.lock().expect("the hands");
+        let p = hand::shaped_with(&mut closed, &body.hands, shapes, *p);
+        drop(closed);
+        let skin = skin_matrices(&body.pivots, body.model.bone_mask, &p);
+        let held = |side, radius| body.hands.attach(side, radius, &body.pivots, &skin);
         let right = if sits {
             let reach = self.props[&weapon.right].reach;
             rest::attach_back(&body.pivots, &skin, reach, false, &Ground::LEVEL)
         } else if sheathed {
             pose::prop_attach_back(&body.pivots, &skin)
         } else {
-            pose::prop_attach(&body.pivots, &skin)
+            held(Side::Right, Some(HAFT))
         };
         Frame {
-            left: pose::prop_attach_left(&body.pivots, &skin),
+            left: held(Side::Left, (!weapon.on_arm()).then_some(HAFT)),
             right,
             skin,
-            back: sheathed || sits,
+            back: on_back,
         }
     }
 
@@ -534,6 +553,8 @@ impl Body {
         Body {
             key: key.into(),
             fit: Fit::of_model(&model),
+            hands: Hands::of_model(&model),
+            closed: Mutex::default(),
             solid: count::Solid::new(&soup, &pivots),
             soup,
             pivots,
@@ -625,33 +646,36 @@ mod tests {
     /// What the count may find by weapon, over every body and stance: frames in the head, in
     /// the trunk, the right hand off, the left hand off. **Lower a number when a pose is
     /// mended; never raise one.** A weapon with no line here may show nothing at all.
-    /// (2026-12-27, origin/main a4d26e88: what the owner saw, before the grips are remade.)
+    /// (2026-12-27: what the owner saw, before the grips are remade, and measured again the same
+    /// day, the one time they went up: a haft lies on the palm now and not in the flesh of the
+    /// hand (`Hands::seat`), and a hanging arm's palm looks at the thigh, so what the old grips
+    /// carry is 3 to 5 cm nearer the body. The grip of each weapon is what lowers them.)
     const CEILINGS: &[(&str, [usize; 4])] = &[
-        ("sword", [829, 358, 0, 0]),
-        ("katana", [236, 1246, 0, 0]),
-        ("axe", [1375, 4243, 0, 0]),
-        ("mace", [859, 466, 0, 0]),
-        ("hammer", [938, 420, 0, 0]),
-        ("practice_sword", [524, 6, 0, 0]),
-        ("bow", [551, 750, 0, 0]),
-        ("dagger", [283, 443, 0, 0]),
-        ("focus", [0, 5, 0, 0]),
-        ("crossbow", [154, 0, 0, 3319]),
-        ("musket", [1, 0, 0, 3319]),
-        ("pistol", [44, 0, 0, 0]),
-        ("greatsword", [10, 4556, 0, 785]),
-        ("claymore", [0, 103, 0, 2070]),
-        ("greataxe", [861, 2178, 0, 2728]),
-        ("warhammer", [1, 37, 0, 3461]),
-        ("scythe", [0, 45, 0, 2918]),
-        ("maul", [17, 2348, 0, 2537]),
-        ("shield", [0, 161, 0, 0]),
-        ("buckler", [0, 1183, 0, 0]),
-        ("tower_shield", [792, 3997, 0, 0]),
-        ("spear", [221, 0, 0, 3976]),
-        ("staff", [1214, 1693, 0, 1200]),
-        ("thorn_staff", [1122, 2196, 0, 439]),
-        ("wand", [0, 8, 0, 0]),
+        ("sword", [910, 801, 0, 0]),
+        ("katana", [473, 1268, 0, 0]),
+        ("axe", [2011, 5037, 0, 0]),
+        ("mace", [912, 860, 0, 0]),
+        ("hammer", [1044, 809, 0, 0]),
+        ("practice_sword", [645, 353, 0, 0]),
+        ("bow", [639, 1604, 0, 0]),
+        ("dagger", [446, 1679, 0, 0]),
+        ("focus", [0, 0, 0, 0]),
+        ("crossbow", [154, 20, 0, 2348]),
+        ("musket", [24, 99, 0, 2345]),
+        ("pistol", [19, 0, 0, 0]),
+        ("greatsword", [10, 4553, 0, 2459]),
+        ("claymore", [0, 26, 0, 4655]),
+        ("greataxe", [1000, 1786, 0, 5307]),
+        ("warhammer", [0, 0, 0, 5929]),
+        ("scythe", [0, 21, 0, 5354]),
+        ("maul", [13, 2322, 0, 6086]),
+        ("shield", [0, 2, 0, 0]),
+        ("buckler", [0, 1189, 0, 0]),
+        ("tower_shield", [466, 3950, 0, 0]),
+        ("spear", [223, 150, 0, 4943]),
+        ("staff", [1369, 4100, 0, 1222]),
+        ("thorn_staff", [1387, 3049, 0, 545]),
+        ("wand", [0, 155, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.
     const GIVE: usize = 3;
