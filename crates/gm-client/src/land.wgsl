@@ -94,6 +94,9 @@ struct Wears {
 @group(0) @binding(6) var kind_sampler: sampler;
 // Each tile's relief from the full heights, a block a tile (land.rs `relief_block`).
 @group(0) @binding(7) var relief: texture_2d<f32>;
+// The heights under the water of the tiles near the eye, a block a tile, a node a texel
+// (land.rs `TileMesh::bed`, `Drawn::beds`; LOOK.md 15.9).
+@group(0) @binding(8) var water_beds: texture_2d<u32>;
 
 fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -245,7 +248,9 @@ struct GroundIn {
     @location(0) at: vec2<u32>,
     // The x and y of its normal, which points up.
     @location(1) slope: vec2<f32>,
-    // rgb: the paint of the cell north-east of it, sRGB; a: 1 on a skirt's lower corner.
+    // rgb: the paint of the cell north-east of it, sRGB; a: bit 0 1 on a skirt's lower
+    // corner, bits 1 to 4 the steep rule's entry (15: their own tile), bits 5 to 7 how wet
+    // it is beside water (land.rs `GroundVertex`).
     @location(2) paint: vec4<u32>,
     // The tile (an instance): its corner's x and y, its base, its height step.
     @location(3) corner: vec4<f32>,
@@ -279,6 +284,8 @@ struct GroundOut {
     @location(9) mass: vec2<f32>,
     // Where the relief is read, and 1 where the tile has one.
     @location(10) relief: vec3<f32>,
+    // How wet it is beside water, 0 to 1 (LOOK.md 15.9).
+    @location(11) wet: f32,
 };
 
 @vertex
@@ -296,8 +303,9 @@ fn vs_ground(in: GroundIn) -> GroundOut {
     out.normal = n;
     out.cell = node;
     out.block = in.more.zw;
-    let steep = in.paint.a >> 1u;
-    out.steep = select(steep, 255u, steep == 127u);
+    let steep = (in.paint.a >> 1u) & 15u;
+    out.steep = select(steep, 255u, steep == 15u);
+    out.wet = f32(in.paint.a >> 5u) / 7.0;
     let world = rel.xy + land.anchor.xy;
     // The beds are folded by two slow noises, of 600 m and of 2 km, by up to a bed and a
     // bed and a half: over a wall they dip and bend, and a level line is rare.
@@ -553,6 +561,9 @@ fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far
     return albedo;
 }
 
+// What wet ground is of its dry colour (LOOK.md 15.9): darker, a little cooler.
+const WET_GROUND: vec3<f32> = vec3<f32>(0.56, 0.58, 0.63);
+
 // The ground within the tiles' reach: its kinds' tiles blended, fading into the flat
 // colours from `reach.x` to `reach.y`, rock and snow over them.
 @fragment
@@ -586,6 +597,7 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
         steep = a.steep;
     }
     albedo = laid_over(albedo, in, n, world, far, dx, dy, steep, r.w * hollow_share(d) * in.relief.z);
+    albedo *= mix(vec3<f32>(1.0), WET_GROUND, in.wet);
     return vec4<f32>(fogged(albedo * light, in.fog), 1.0);
 }
 
@@ -603,7 +615,7 @@ fn fs_ground_far(in: GroundOut) -> @location(0) vec4<f32> {
     }
     let d = distance(in.rel, land.eye.xyz);
     let albedo = laid_over(in.paint, in, r.xyz, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0), in.steep, r.w * hollow_share(d));
-    return vec4<f32>(fogged(albedo * light, in.fog), 1.0);
+    return vec4<f32>(fogged(albedo * mix(vec3<f32>(1.0), WET_GROUND, in.wet) * light, in.fog), 1.0);
 }
 
 // A corner of a face of a solid (land.rs `SolidVertex`), and the tile that draws it.
@@ -618,6 +630,9 @@ struct SolidIn {
     @location(4) more: vec4<f32>,
     // Where it is on its tile, in repeats.
     @location(5) uv: vec2<f32>,
+    // The tile's relief (unread here) and, in w, where its block of beds begins (land.rs
+    // `BED_ROW`: x plus y times 8192, plus one; 0 where it has none).
+    @location(6) relief: vec4<f32>,
 };
 
 struct SolidOut {
@@ -636,6 +651,10 @@ struct SolidOut {
     // Of falling water: how steep its face is (0 level, 1 upright), and how far its face
     // runs from its lip to its foot, units.
     @location(7) @interpolate(flat) fallen: vec2<f32>,
+    // Of water: where its tile's block of beds begins (x below 0: none), and the tile's base
+    // and height step; where it is among the tile's nodes.
+    @location(8) @interpolate(flat) bed: vec4<f32>,
+    @location(9) node: vec2<f32>,
 };
 
 // What a corner is, by the last byte of its normal (land.rs `WATER`, `FOAM`, `SPRAY`); water
@@ -671,6 +690,13 @@ fn vs_solid(in: SolidIn) -> SolidOut {
     out.fog = land_fog(rel);
     out.uv = in.uv;
     out.rel = rel;
+    out.bed = vec4<f32>(-1.0, 0.0, in.corner.z, in.corner.w);
+    let code = u32(in.relief.w + 0.5);
+    if (code > 0u) {
+        out.bed.x = f32((code - 1u) % 8192u);
+        out.bed.y = f32((code - 1u) / 8192u);
+    }
+    out.node = in.pos.xy / in.more.y;
     return out;
 }
 
@@ -678,22 +704,24 @@ fn vs_solid(in: SolidIn) -> SolidOut {
 // streaks of white running down over dark glassy water, more of it white as it goes down and
 // nearly all at its foot; the pool round the foot boils white, the white thinning out to the
 // water's own colour at the edge of its band, so that the band has no edge on the pool.
+// How white the pool is at a fall's foot (LOOK.md 15.8): never more than the band's cover
+// times the boil, nowhere a sheet of it, and nothing at every edge of the band. Seen
+// through over the water since LOOK.md 15.9.
+fn foam_white(in: SolidOut) -> f32 {
+    let t = land.motion.x;
+    let cover = in.uv.x * pow(max(1.0 - in.uv.y, 0.0), 1.5);
+    let p = (in.rel.xy + land.anchor.xy) / 40.0;
+    let boil = 0.6 * noise(p + vec2<f32>(t * 0.23, -t * 0.19)) + 0.4 * noise(p * 2.3 - vec2<f32>(t * 0.31, t * 0.27));
+    let broken = clamp(0.5 + 1.8 * (boil - 0.5), 0.0, 1.0);
+    return clamp(cover * (0.3 + 1.1 * broken), 0.0, 1.0) * smoothstep(0.0, 0.3, cover);
+}
+
 fn falling(in: SolidOut) -> vec3<f32> {
     let t = land.motion.x;
     let water = in.colour * in.light;
     // White water is rough: it takes the dome and the sun as level ground does, whichever
     // way the fall faces.
     let rough = land_light(vec3<f32>(0.0, 0.0, 1.0));
-    if (in.kind == FOAM) {
-        // (The white is never more than the cover times the boil: nowhere a sheet of it, and
-        // it comes to nothing at every edge of the band.)
-        let cover = in.uv.x * pow(max(1.0 - in.uv.y, 0.0), 1.5);
-        let p = (in.rel.xy + land.anchor.xy) / 40.0;
-        let boil = 0.6 * noise(p + vec2<f32>(t * 0.23, -t * 0.19)) + 0.4 * noise(p * 2.3 - vec2<f32>(t * 0.31, t * 0.27));
-        let broken = clamp(0.5 + 1.8 * (boil - 0.5), 0.0, 1.0);
-        let white = clamp(cover * (0.3 + 1.1 * broken), 0.0, 1.0) * smoothstep(0.0, 0.3, cover);
-        return mix(water, WHITE_WATER * rough, white);
-    }
     // Down the face: `uv.x` is how far round the outline, `uv.y` how far down from the lip,
     // units; the streaks run down at 6 to 8 m a second, and more of the water is white as it
     // goes down, most of it 10 m under the lip (or at the foot of a lower fall), dark threads
@@ -714,7 +742,7 @@ fn falling(in: SolidOut) -> vec3<f32> {
 fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
-    if (in.kind >= FOAM) {
+    if (in.kind == FALL) {
         return vec4<f32>(fogged(falling(in), in.fog), 1.0);
     }
     var albedo = in.colour;
@@ -726,6 +754,55 @@ fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
         }
     }
     return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
+}
+
+// How deep the water at a pixel is, units: its level over the bed its tile's ground is
+// drawn with, by the same two triangles a cell (land.rs `step_indices`); very deep where
+// the tile's bed is not near enough to be read.
+fn depth_at(in: SolidOut) -> f32 {
+    if (in.bed.x < 0.0) {
+        return 1.0e5;
+    }
+    let n = wears.reach.z;
+    let i = clamp(floor(in.node), vec2<f32>(0.0), vec2<f32>(n - 1.0));
+    let f = clamp(in.node - i, vec2<f32>(0.0), vec2<f32>(1.0));
+    let b = vec2<i32>(in.bed.xy + i);
+    let sw = f32(textureLoad(water_beds, b, 0).x);
+    let se = f32(textureLoad(water_beds, b + vec2<i32>(1, 0), 0).x);
+    let nw = f32(textureLoad(water_beds, b + vec2<i32>(0, 1), 0).x);
+    let ne = f32(textureLoad(water_beds, b + vec2<i32>(1, 1), 0).x);
+    var rise: f32;
+    if (f.x >= f.y) {
+        rise = sw + (se - sw) * f.x + (ne - se) * f.y;
+    } else {
+        rise = sw + (ne - nw) * f.x + (nw - sw) * f.y;
+    }
+    return in.rel.z - (in.bed.z + rise * in.bed.w);
+}
+
+// How much of the light from the bed the water takes a metre of the way through it.
+const WATER_ABSORB: f32 = 2.4;
+
+// Still and running water, and the white at a fall's foot, seen through (LOOK.md 15.9). The
+// water's own colour by how much of it there is between the eye and the bed: its depth,
+// longer at a glancing look (bent by the surface, so less than the eye's own slant), and
+// nothing of it where the bed comes up to its level, so that the bank is no line; the line
+// where it meets the bank wavers by a few centimetres.
+@fragment
+fn fs_water(in: SolidOut) -> @location(0) vec4<f32> {
+    if (in.kind == FOAM) {
+        let rough = land_light(vec3<f32>(0.0, 0.0, 1.0));
+        return vec4<f32>(fogged(WHITE_WATER * rough, in.fog), foam_white(in));
+    }
+    let t = land.motion.x;
+    let world = in.rel.xy + land.anchor.xy;
+    let waver = 0.05 * (noise(world / 48.0 + vec2<f32>(t * 0.07, 0.0)) - 0.5);
+    let d = max(depth_at(in) / 32.0 + waver, 0.0);
+    let to_eye = land.eye.xyz - in.rel;
+    let slant = abs(to_eye.z) / max(length(to_eye), 1e-3);
+    let path = d / mix(max(slant, 0.05), 1.0, 0.45);
+    let a = (1.0 - exp(-WATER_ABSORB * path)) * smoothstep(0.0, 0.06, d);
+    return vec4<f32>(fogged(in.colour * in.light, in.fog), a);
 }
 
 // The spray over a fall's foot (land.rs `SPRAY`): sheets standing crossed, seen through,

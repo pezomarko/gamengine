@@ -184,6 +184,109 @@ pub struct Fall {
 /// there (its noise repeats every 256 cells of 20 units).
 pub const ALONG_WRAP: f64 = 5120.0;
 
+/// A stretch of a body's outline as the ground beside it is told of it (LOOK.md 15.9): from
+/// `p` to `q`, relative to a tile's corner, the water on its left, at `level`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shore {
+    pub p: [f32; 2],
+    pub q: [f32; 2],
+    pub level: f32,
+}
+
+/// How wet the ground beside water is (LOOK.md 15.9): wet as far as `WET_FROM` units from
+/// the shore (3 m), and from `WET_UP[0]` to `WET_UP[1]` units over the water's level it
+/// dries (0.125 m to 0.8 m); ground in the water or at its edge is wet in full.
+pub const WET_FROM: f32 = 96.0;
+pub const WET_UP: [f32; 2] = [4.0, 26.0];
+/// The most a ground vertex says of it (three bits of its paint's last byte).
+pub const WET_FULL: u8 = 7;
+
+/// The shores about a tile, in bins of `BIN` units, so that a node asks only those near it.
+pub struct Shores {
+    shores: Vec<Shore>,
+    bins: Vec<Vec<u32>>,
+    across: usize,
+}
+
+const BIN: f32 = 1024.0;
+
+impl Shores {
+    /// `shores` about a tile of `side` units (relative to its corner).
+    pub fn of(shores: Vec<Shore>, side: f32) -> Shores {
+        let across = ((side + 2.0 * WET_FROM) / BIN).ceil() as usize;
+        let mut bins = vec![Vec::new(); across * across];
+        let bin = |v: f32| {
+            ((v + WET_FROM) / BIN)
+                .floor()
+                .clamp(0.0, across as f32 - 1.0) as usize
+        };
+        for (k, s) in shores.iter().enumerate() {
+            let lo = [0, 1].map(|a| s.p[a].min(s.q[a]) - WET_FROM);
+            let hi = [0, 1].map(|a| s.p[a].max(s.q[a]) + WET_FROM);
+            if hi[0] < -WET_FROM
+                || hi[1] < -WET_FROM
+                || lo[0] > side + WET_FROM
+                || lo[1] > side + WET_FROM
+            {
+                continue;
+            }
+            for j in bin(lo[1])..=bin(hi[1]) {
+                for i in bin(lo[0])..=bin(hi[0]) {
+                    bins[j * across + i].push(k as u32);
+                }
+            }
+        }
+        Shores {
+            shores,
+            bins,
+            across,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.shores.is_empty()
+    }
+
+    /// How wet the ground at `(x, y)` (relative to the tile's corner) and height `z` is, 0
+    /// to `WET_FULL`: by the nearest shore within `WET_FROM`, in full on its water's side,
+    /// else less as it lies farther from it and higher over its level.
+    pub fn wet(&self, x: f32, y: f32, z: f32) -> u8 {
+        let bin = |v: f32| ((v + WET_FROM) / BIN).floor();
+        let (i, j) = (bin(x), bin(y));
+        if i < 0.0 || j < 0.0 || i >= self.across as f32 || j >= self.across as f32 {
+            return 0;
+        }
+        let mut best: Option<(f32, f32, f32)> = None;
+        for &k in &self.bins[j as usize * self.across + i as usize] {
+            let s = self.shores[k as usize];
+            let (dx, dy) = (s.q[0] - s.p[0], s.q[1] - s.p[1]);
+            let (px, py) = (x - s.p[0], y - s.p[1]);
+            let length2 = dx * dx + dy * dy;
+            let t = if length2 > 0.0 {
+                ((px * dx + py * dy) / length2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let d = (px - t * dx).hypot(py - t * dy);
+            if d <= WET_FROM && best.is_none_or(|b| d < b.0) {
+                best = Some((d, dx * py - dy * px, s.level));
+            }
+        }
+        let Some((d, side, level)) = best else {
+            return 0;
+        };
+        if side > 0.0 {
+            return WET_FULL;
+        }
+        let ease = |a: f32, b: f32, v: f32| {
+            let t = ((v - a) / (b - a)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let share = (1.0 - ease(0.0, WET_FROM, d)) * (1.0 - ease(WET_UP[0], WET_UP[1], z - level));
+        (share * f32::from(WET_FULL)).round() as u8
+    }
+}
+
 /// The land's water, cut once.
 pub struct Wet {
     pub bodies: Vec<Body>,
@@ -278,6 +381,38 @@ impl Wet {
             lengths,
             edges,
         }
+    }
+
+    /// The shores of every body whose edges' middles stand on tile `at` or its eight
+    /// neighbours, relative to the corner of `at` (a tile of `side` units).
+    pub fn shores_about(&self, at: [i32; 2], side: u32) -> Vec<Shore> {
+        let corner = [0, 1].map(|a| f64::from(at[a]) * f64::from(side));
+        let mut out = Vec::new();
+        for dj in -1..=1 {
+            for di in -1..=1 {
+                for &(k, e) in self
+                    .edges
+                    .get(&[at[0] + di, at[1] + dj])
+                    .into_iter()
+                    .flatten()
+                {
+                    let v = &self.rings[k];
+                    let (p, q) = (v[e], v[(e + 1) % v.len()]);
+                    let local = |p: P| {
+                        [
+                            (p[0] as f64 - corner[0]) as f32,
+                            (p[1] as f64 - corner[1]) as f32,
+                        ]
+                    };
+                    out.push(Shore {
+                        p: local(p),
+                        q: local(q),
+                        level: self.bodies[k].level,
+                    });
+                }
+            }
+        }
+        out
     }
 
     /// The falls whose edge's middle stands on tile `at`: a fall under every edge that
@@ -502,6 +637,32 @@ mod tests {
             sum += area(&part);
         }
         assert!((sum - area(&tri)).abs() < 1e-9, "{sum}");
+    }
+
+    /// LOOK.md 15.9: the ground is wet in a body's water and at its edge, less as it lies
+    /// farther out and higher over its level, dry past 3 m or 0.8 m.
+    #[test]
+    fn the_ground_beside_water_is_wet_by_its_distance_and_its_height() {
+        let pond = water(
+            "pond",
+            100 * 4,
+            &[[1000, 1000], [3000, 1000], [3000, 3000], [1000, 3000]],
+        );
+        let wet = Wet::bodies_of(&[pond], &[], 8192);
+        let shores = wet.shores_about([0, 0], 8192);
+        assert_eq!(shores.len(), 4);
+        assert!(shores.iter().all(|s| s.level == 100.0));
+        let s = Shores::of(shores, 8192.0);
+        assert_eq!(s.wet(2000.0, 1010.0, 90.0), WET_FULL, "in the water");
+        assert_eq!(s.wet(2000.0, 1000.0, 100.0), WET_FULL, "at its edge");
+        let near = s.wet(2000.0, 980.0, 101.0);
+        let farther = s.wet(2000.0, 940.0, 101.0);
+        assert!(near > farther && farther > 0, "{near} {farther}");
+        assert!(s.wet(2000.0, 980.0, 112.0) < near, "higher over the level");
+        assert_eq!(s.wet(2000.0, 900.0, 101.0), 0, "past 3 m");
+        assert_eq!(s.wet(2000.0, 990.0, 127.0), 0, "past 0.8 m over the level");
+        assert_eq!(s.wet(6000.0, 6000.0, 0.0), 0, "far from any shore");
+        assert!(Shores::of(Vec::new(), 8192.0).is_empty());
     }
 
     fn water(key: &str, level: i32, outline: &[[i32; 2]]) -> Water {

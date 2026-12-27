@@ -2939,6 +2939,38 @@ What holds (`land.rs` meshes, `land.wgsl` `falling`, `vs_spray`, `fs_spray`):
   tile in). The block has the seconds since the land was opened (an hour round). Still water
   is drawn as it was.
 
+### 15.9 Water that reads as water (2026-12-27, G23)
+
+Running and standing water was one opaque colour from bank to bank, and where it met the
+ground the edge was a knife's line along its outline's straight runs (WORLD.md 8: "no wave,
+no reflection, no colour by depth"). A valley body's outline is its level's contour on the
+4 m cells (WORLD.md 2.3), so the bank is where the depth comes to nothing. What holds
+(`land.rs` meshes and `Drawn::beds`, `land/water.rs` `Shores`, `land.wgsl` `fs_water`):
+
+- **The bank.** Water is seen through: a run of its own in each tile's solid mesh (the
+  surfaces, then the white at the falls' feet), drawn after everything solid and the sky,
+  over what is there and into the depth (`Drawn::draw_sky`, a draw for each tile with water
+  in view); a fall's face stays with the solids. Its own colour is as much as the water
+  between the eye and the bed holds: `1 - exp(-2.4 × path)`, the path the depth in metres
+  over the view's slant (bent by the surface: halfway to straight down), and nothing at all
+  where the bed comes up to the level, so the bank has no line; the line wavers by 5 cm by a
+  slow noise. The depth is the level over the bed the ground is drawn with: a tile that
+  draws water keeps its nodes' heights (the ground vertices' own, 8.5 KB a tile), and within
+  1 km of the eye they are in a picture of 16-bit texels, 64 tiles' blocks (0.5 MB), read by
+  the same two triangles a cell as the ground's. Past 1 km, or with no slot free, the water
+  is drawn as deep (as it was).
+- **The wet ground beside it** is darker and a little cooler (0.56, 0.58, 0.63 of its
+  colour): a ground vertex of the two finest steps says how wet it is in the top three
+  bits of its paint's last byte (the steep rule's entry kept in the four below it: the
+  table has eight), in full in the water and at its edge, less as it lies farther from the
+  nearest shore (to 3 m) and higher over that shore's level (dry from 0.8 m). The bed
+  seen through shallow water is wet ground too.
+- Rejected: the water's colour by a depth carried in its vertices (an outline's corners
+  are all on the contour, depth nothing: the water would need cutting into the 4 m cells,
+  some 200,000 for the lake); a copy of the frame's depth to read the bed by (a second
+  target, and WebGL2 cannot sample the depth it draws into); new land data (none needed:
+  the heights and the outlines say it all).
+
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
 The maps have stood their props since the town and the dungeon were built to their plans
