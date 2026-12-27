@@ -2709,6 +2709,20 @@ above), Ryzen 9 9950X; the integrated GPU is its RADV RAPHAEL_MENDOCINO at 1920x
 software GPU llvmpipe at 1280x720; the country's pin 0x2dcb96d5ee8800cd. No whole check of
 the repository and no build ran beside any of them; the load is said with each.
 
+*The walk whole* (`WHOLE=1 scripts/check-world-walk.sh`, one bot, load 3.7 falling to 1.2):
+green, every verdict. One body logged in at the hub walked 42,146 m of the loop's 42,290
+(99.7%) in 4,412.4 s (73.5 minutes) in one session of one zone process, nothing handed or
+asked; the nine zones and each of the City's four gates in and out were told in the loop's
+order, 16 crossings (Quarry Hills 135.5 s into the walk, Monastery Valley 426.8 s, the City
+by the East Gate 877.0 s, ..., the City by the North Gate 4,220.8 s); 0 corrections; the
+least ground in 5 s 1,461 units and in 1 s 237 (the start from standing; half of running is
+765 and 153); the longest gap between snapshots 16 ms and the longest wait for one 33 ms;
+the hub's record where it stood at the end, to the hundredth of a unit, facing as it faced.
+The zone's tick in 147 windows: the worst 161 us at the mean and 277 us at the p99; its
+longest tick 923 us of its own time (10.6 ms by the wall), no wait for a tile. The eight
+legs at once (above) and this one walk agree: the first two crossings are told at the same
+tenth of a second.
+
 *The crossings* (`CROSSINGS=1 scripts/check-world-walk.sh`, load 0.4 rising to 2.5): the
 longest frame within 2 s of the line, each crossing walked alone from 300 m before it.
 
