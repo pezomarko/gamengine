@@ -1,6 +1,6 @@
 zone,junction_x_m,junction_y_m,post_x_m,post_y_m,ground_u,arms (words key and angle)
 hm,-2925,3300,-2936.22,3295.75,9395,"place.quarry_hills 329.1; place.old_forest 284.9; place.standing_stones 116.6"
-of,-2247.3,30.4,-2245.22,42.22,1853,"place.city 349.8; place.broken_bridge 170.2; place.high_moor 195.1"
+of,-2247.3,30.4,-2245.22,42.22,1853,"place.city 349.8; place.broken_bridge 170.2; place.high_moor 101"
 of,-2550,60,-2550.47,71.99,2207,"place.city 1; place.broken_bridge 183.5; place.salt_marsh 264.2"
 sm,-2550,-2460,-2549.37,-2471.98,96,"place.old_forest 89.8; place.salt_works 182.9; place.river_mouth 3.1"
 rm,37.1,-2174.8,49.09,-2174.41,282,"place.city 91.7; place.harbour 272; place.salt_marsh 190.2"

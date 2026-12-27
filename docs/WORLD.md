@@ -4454,3 +4454,75 @@ bed under that level out of it): that it is not drawn is the client's to look at
 panel a walker met going out through the East, South and West Gates was the pair's shut gate
 boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
 0x8010eb0429e8105a.
+
+**The country held against the order** (2026-12-27, package G15: a designer's table of the City
+and the seven blocked-out zones against the owner's order, kept outside the repository as "The
+country held against the order"; 108 rows, 87 stand, 21 in part, none missing). What the zones'
+tables cure:
+
+*The ways out's names, a post's arm.* A place of the six zones' table stands in a build when its
+middle lies inside an open zone (a solid goes to the nearest): the Broken Bridge's, the Sea
+Bridge's and the Old Causeway's areas, drawn over their whole decks, had their middles over the
+void and were left out with the last two's goals, so a walker on a way out read no name. Each
+area is now a box about its deck's foot whose middle lies inside the zone (the Broken Bridge's
+120 m from the road's end along the deck; the Sea Bridge's 84 m over the road's last stretch and
+the deck; the Old Causeway's 260 m, from inside Salt Marsh along the road over the flats, which
+lie outside every zone, to the deck), and the three goals stand on the roads 12 m inside the
+zones' lines (the Broken Bridge's had been moved off the deck's side, over the gorge). The Old
+Forest's post where the moor road leaves the West Road points to High Moor at 101 degrees, along
+the road; it said 195, the bearing of the join's short piece. Rejected: the generator keeping a
+place by the nearest zone as it keeps a solid (its code, not a table's; it would keep a box
+drawn over the void). The country's pin 0x057198a45ef65fdf; its areas 62, its goals 36.
+
+*The ways out over the void read closed where a walker meets them.* The Broken Bridge ran its
+deck 432 m out and the Sea Bridge 734 m, the Old Causeway 362 m, each breaking off at its far
+end: from the road's end and from the deck a walker saw the deck run on into the gorge's far
+wall or the sea's line, and the end showed only on the last metres. Each is now broken at its
+second span (the order's "a bridge broken at its second span"), in the six zones' table: the
+deck from 4 m back on its road to 60, 42 and 26 m out, a half-width stub 4 to 6 m past that,
+the two parapets stopping short of it at different lengths; the second pier gone with the
+fallen spans, so that the nearest standing thing is 28 to 67 m beyond the deck's end (out of a
+jump's reach); every later pier left on the drawn line to the drawn deck's end, its top lowered
+by a pattern (1 to 23 m), a row of stumps across the gorge or the water with nothing on them.
+`params.toml` says the breaks; the ground's ramps to the decks are as they were. Rejected: the
+Old Causeway under water (a deck a body may stand on below the surface, the water rule's edge);
+a sign or a barrier at the break (dressing, and a wall the order does not ask for); keeping the
+long decks with a marker at their ends (a walker still meets the deck running on).
+
+*The landmarks given mass, within the plan.* Where the plan's landmark did not carry from where
+a walker steers by it, its boxes grew in the six zones' table: the Dead Oak to 55 m (was 45),
+its trunk 5 m thick, four limbs at four heights and four yaws with short tips (two long
+upturned arms read as a cactus); the Standing Stones 3.5 by 1.9 m and 1.3 times taller (12 to
+14 m); the Beacon's tower 8 m square and 28 m over its pad, its brazier 4 m, and on it a fire
+of the lantern's flat light colour, 3 m (the flame and its light raised onto it); the Ferry
+House's mast 35 m and 1 m thick, its yard 8 m, its flag 6 by 4 m. One broadleaf of the Old
+Forest gives way to the oak's footprint (63,826 trees by rule). Seen: close and at a few hundred
+metres each reads as what it is; from a kilometre the stones, the Beacon and the oak are still
+small at true scale in the far air, the client's (its list). Rejected: a new model (none is
+needed for boxes); a landmark taller than the plan's character (a 45 m oak is already twice the
+canopy). Pins: `country` 0x91dc1fb52ccfdb24, `lake` 0x9b93916c7f667bc5.
+
+*The Bell Tower taller, broader, dark at its top* (the orchestrator's decision of 2026-12-27:
+the owner's "the tallest thing in the world and visible from every neighbouring zone", and 10
+to 19 px of pale spire is not that). In the City's table the tower stands 121 m over the square
+(was 81: one and a half times), its shaft 20 m square (was 14) with its middle 3 m south so that
+its north face stays where the walk from the West Pass ends, 7 m north of the middle; its belfry
+a dark core within four dark piers, its roof dark and its spire a dark red, both in paints of
+their own drawn flat (`bo_tower_top`, `bo_spire_top`: no tile; the pair's palette), the bell
+beam's row now the belfry's core. Measured, its visible height in px of a 1080 frame (the tower
+painted flat in a scratch build and the frames compared): from Quarry Hills' North Road (2.2
+km) 22 before, 37 after; Lake Country's fork (2.3 km) 13, 29; River Mouth's South Road (2.7 km)
+12, 24; the Old Forest's West Road (2.0 km) 13, 30; High Moor's road (3.5 km) 15, 24; through
+the South Gate's arch 29, 35; the valley's West Pass road (V34, 3.4 km) 14, 24; Sea Cliffs'
+downs road (3.3 km) 24 after; from where the Narrows open (V33, 2.9 km) and from Salt Marsh's
+forest road (3.1 km) none, the ground and the wood stand between. Seen: close (320 m) the dark
+top reads as such; from 2 km on the far air brings the whole tower to its fog's colour, so that
+there the height carries it and the dark does not (the client's far air, on its coder's list).
+Rejected: more than one and a half times (the decision's bound); a lit or emissive top (the
+client's). Pins: the pair 0xa171d1762448613d, the first build 0xe85f5c736fd338e7, `lake`
+0xdfa27602db0604f0, `country` 0xa9bbd979adb7eca1.
+
+*The country's postcards.* One frame a zone that says what the zone is, its landmark from its
+arrival or its main road, nine with the valley's (its view V06): the eight eyes are rows P02 to
+P09 of the pair's and the six zones' `views.csv` (read by people), so the set the owner is shown
+can be taken again on any build.

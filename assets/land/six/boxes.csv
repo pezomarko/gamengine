@@ -1,29 +1,30 @@
 thing,part,solid,cx,cy,len,wid,yaw,z0,z1,colour,walk
-Standing Stones,stone 1,box,-95042,110468,83,45,90.72,10829,11167,bo_bone,
-Standing Stones,stone 2,box,-95201,110932,83,45,130.25,10773,11132,bo_bone,
-Standing Stones,stone 3,box,-95467,111198,83,45,136.43,10705,11085,bo_bone,
-Standing Stones,stone 4,box,-96058,111358,83,45,182.17,10627,10972,bo_bone,
-Standing Stones,stone 5,box,-96517,111209,83,45,202.06,10614,10974,bo_bone,
-Standing Stones,stone 6,box,-96864,110819,83,45,245.53,10628,11020,bo_bone,
-Standing Stones,stone 7,box,-96959,110355,83,45,272.4,10655,11006,bo_bone,
-Standing Stones,stone 8,box,-96852,109958,83,45,303.97,10713,11082,bo_bone,
-Standing Stones,stone 9,box,-96431,109542,83,45,329.3,10817,11159,bo_bone,
-Standing Stones,stone 10,box,-95950,109441,83,45,352.63,10835,11210,bo_bone,
-Standing Stones,stone 11,box,-95514,109572,83,45,399.51,10796,11145,bo_bone,
-Standing Stones,stone 12,box,-95210,109855,83,45,422.56,10791,11131,bo_bone,
-Dead Oak,trunk,box,-112800,7680,102,102,0,3082,4079,bo_bone,
-Dead Oak,upper trunk,box,-112790,7686,64,64,8,4047,4559,bo_bone,
-Dead Oak,limb,box,-112666,7757,288,42,30,3679,3721,bo_bone,
-Dead Oak,limb,box,-112947,7734,320,42,160,3855,3897,bo_bone,
-Dead Oak,limb,box,-112819,7558,256,38,262,4015,4053,bo_bone,
-Dead Oak,branch,box,-112544,7827,35,35,30,3695,4207,bo_bone,
-Dead Oak,branch,box,-113094,7789,35,35,160,3871,4367,bo_bone,
-Dead Oak,branch,box,-112838,7437,32,32,262,4031,4431,bo_bone,
+Standing Stones,stone 1,box,-95042,110468,112,61,90.72,10829,11268,bo_bone,
+Standing Stones,stone 2,box,-95201,110932,112,61,130.25,10773,11240,bo_bone,
+Standing Stones,stone 3,box,-95467,111198,112,61,136.43,10705,11199,bo_bone,
+Standing Stones,stone 4,box,-96058,111358,112,61,182.17,10627,11076,bo_bone,
+Standing Stones,stone 5,box,-96517,111209,112,61,202.06,10614,11082,bo_bone,
+Standing Stones,stone 6,box,-96864,110819,112,61,245.53,10628,11138,bo_bone,
+Standing Stones,stone 7,box,-96959,110355,112,61,272.4,10655,11111,bo_bone,
+Standing Stones,stone 8,box,-96852,109958,112,61,303.97,10713,11193,bo_bone,
+Standing Stones,stone 9,box,-96431,109542,112,61,329.3,10817,11262,bo_bone,
+Standing Stones,stone 10,box,-95950,109441,112,61,352.63,10835,11322,bo_bone,
+Standing Stones,stone 11,box,-95514,109572,112,61,399.51,10796,11250,bo_bone,
+Standing Stones,stone 12,box,-95210,109855,112,61,422.56,10791,11233,bo_bone,
+Dead Oak,trunk,box,-112800,7680,160,160,0,3082,4232,bo_bone,
+Dead Oak,upper trunk,box,-112790,7686,104,104,8,4202,4842,bo_bone,
+Dead Oak,limb,box,-112620,7784,384,64,30,3962,4026,bo_bone,
+Dead Oak,limb,box,-113010,7757,416,64,160,4162,4226,bo_bone,
+Dead Oak,limb,box,-112827,7490,352,58,262,4382,4440,bo_bone,
+Dead Oak,limb,box,-112772,7838,288,52,80,4582,4634,bo_bone,
+Dead Oak,branch,box,-112467,7872,48,48,30,3992,4184,bo_bone,
+Dead Oak,branch,box,-113206,7828,48,48,160,4194,4418,bo_bone,
+Dead Oak,branch,box,-112851,7316,44,44,262,4410,4570,bo_bone,
 Ferry House,walls,box,81024,-3328,448,320,90,960,1184,bo_wall,
 Ferry House,roof,gable along len,81024,-3328,448,320,90,1184,1312,bo_slate,
-Ferry House,mast,box,81632,-3904,19,19,0,960,1760,bo_timber,
-Ferry House,yard,box,81632,-3904,192,10,90,1664,1674,bo_timber,
-Ferry House,flag,box,81632,-3850,3,96,90,1677,1741,bo_flag,
+Ferry House,mast,box,81632,-3904,32,32,0,960,2080,bo_timber,
+Ferry House,yard,box,81632,-3904,256,16,90,1920,1936,bo_timber,
+Ferry House,flag,box,81632,-3850,3,192,90,1940,2068,bo_flag,
 Ferry House,jetty 1,box,83573,-3616,1024,96,-6.51,963,979,bo_timber,deck
 Ferry House,jetty post,box,84046,-3708,13,13,-6.51,774,963,bo_timber,
 Ferry House,jetty post,box,84054,-3632,13,13,-6.51,774,963,bo_timber,
@@ -39,12 +40,13 @@ Lighthouse,tower,prism8,20640,-112080,224,224,0,256,1024,bo_white,
 Lighthouse,gallery,prism8,20640,-112080,288,288,0,1024,1056,bo_stone,
 Lighthouse,lantern,prism8,20640,-112080,144,144,0,1056,1152,bo_lamp,
 Lighthouse,cap,pyramid,20640,-112080,160,160,0,1152,1248,bo_slate,
-Beacon,tower,box,115200,-111360,192,192,0,4448,5152,bo_stone,
-Beacon,parapet,box,115200,-111274,192,19,0,5152,5184,bo_stone,
-Beacon,parapet,box,115200,-111446,192,19,0,5152,5184,bo_stone,
-Beacon,parapet,box,115286,-111360,19,154,0,5152,5184,bo_stone,
-Beacon,parapet,box,115114,-111360,19,154,0,5152,5184,bo_stone,
-Beacon,brazier,box,115200,-111360,96,96,0,5184,5248,bo_iron,
+Beacon,tower,box,115200,-111360,256,256,0,4448,5344,bo_stone,
+Beacon,parapet,box,115200,-111242,256,19,0,5344,5376,bo_stone,
+Beacon,parapet,box,115200,-111478,256,19,0,5344,5376,bo_stone,
+Beacon,parapet,box,115318,-111360,19,218,0,5344,5376,bo_stone,
+Beacon,parapet,box,115082,-111360,19,218,0,5344,5376,bo_stone,
+Beacon,brazier,box,115200,-111360,128,128,0,5376,5440,bo_iron,
+Beacon,fire,box,115200,-111360,96,96,0,5440,5536,bo_lamp,
 crags,crag 1,box,-135731,132283,173,117,-103.7,10943,11258,bo_rock,
 crags,crag 2,box,-136013,130183,255,90,-106.36,10131,10429,bo_rock,
 crags,crag 3,box,-136018,129004,189,68,-93.8,10142,10365,bo_rock,
@@ -187,108 +189,61 @@ East Tunnel,rockfall,box,138208,-2784,64,320,0,1392,1504,bo_rock,
 East Tunnel,rockfall,box,138214,-2765,64,256,4,1504,1568,bo_rock,
 East Tunnel,rockfall,box,138221,-2810,64,192,-6,1568,1616,bo_rock,
 East Tunnel,the dark,box,138232,-2784,16,320,0,1616,1632,bo_dark,
-Broken Bridge,deck,box,-136960,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-138496,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-140032,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-141568,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-143104,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-144640,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-146176,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-147712,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-149248,0,1552,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,deck,box,-150080,0,144,320,180,3456,3520,bo_curtain,deck
-Broken Bridge,parapet,box,-143040,-150,13696,19,180,3520,3555,bo_curtain,
-Broken Bridge,parapet,box,-142912,150,13440,19,180,3520,3555,bo_curtain,
+Broken Bridge,deck,box,-136702,0,1036,320,180,3456,3520,bo_curtain,deck
+Broken Bridge,deck,box,-137722,0,1036,320,180,3456,3520,bo_curtain,deck
+Broken Bridge,deck,box,-138332,-80,200,160,180,3456,3520,bo_curtain,deck
+Broken Bridge,parapet,box,-137248,-150,2112,19,180,3520,3555,bo_curtain,
+Broken Bridge,parapet,box,-137120,150,1856,19,180,3520,3555,bo_curtain,
 Broken Bridge,pier,box,-137600,0,192,384,180,-1496,3456,bo_curtain,
-Broken Bridge,pier,box,-139136,0,192,384,180,-1496,3456,bo_curtain,
-Broken Bridge,pier,box,-140672,0,192,384,180,-1496,3456,bo_curtain,
-Broken Bridge,pier,box,-142208,0,192,384,180,-1496,3456,bo_curtain,
-Broken Bridge,pier,box,-143744,0,192,384,180,-1496,3456,bo_curtain,
-Broken Bridge,pier,box,-145280,0,192,384,180,-1496,3456,bo_curtain,
-Broken Bridge,pier,box,-146816,0,192,384,180,-1496,3456,bo_curtain,
-Broken Bridge,pier,box,-148352,0,192,384,180,-1496,3456,bo_curtain,
-Sea Bridge,deck,box,14925,-114109,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15048,-115061,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15171,-116013,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15294,-116965,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15416,-117918,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15539,-118870,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15662,-119822,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15785,-120774,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,15908,-121726,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16031,-122678,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16154,-123630,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16276,-124582,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16399,-125534,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16522,-126486,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16645,-127439,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16768,-128391,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,16891,-129343,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17014,-130295,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17136,-131247,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17259,-132199,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17382,-133151,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17505,-134103,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17628,-135055,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17751,-136008,976,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,deck,box,17849,-136769,592,256,-82.65,90,128,bo_curtain,deck
-Sea Bridge,parapet,box,16492,-125329,23616,19,-82.65,128,163,bo_curtain,
-Sea Bridge,parapet,box,16257,-125359,23616,19,-82.65,128,163,bo_curtain,
+Broken Bridge,pier,box,-140672,0,192,384,180,-1496,3200,bo_curtain,
+Broken Bridge,pier,box,-142208,0,192,384,180,-1496,2880,bo_curtain,
+Broken Bridge,pier,box,-143744,0,192,384,180,-1496,3296,bo_curtain,
+Broken Bridge,pier,box,-145280,0,192,384,180,-1496,3008,bo_curtain,
+Broken Bridge,pier,box,-146816,0,192,384,180,-1496,2720,bo_curtain,
+Broken Bridge,pier,box,-148352,0,192,384,180,-1496,3136,bo_curtain,
+Sea Bridge,deck,box,14957,-114359,1480,256,-82.65,90,128,bo_curtain,deck
+Sea Bridge,deck,box,15127,-115176,200,128,-82.65,90,128,bo_curtain,deck
+Sea Bridge,parapet,box,15083,-114411,1600,19,-82.65,128,163,bo_curtain,
+Sea Bridge,parapet,box,14836,-114346,1408,19,-82.65,128,163,bo_curtain,
 Sea Bridge,pier,box,15003,-114712,96,288,-82.65,-74,90,bo_curtain,
-Sea Bridge,pier,box,15126,-115664,96,288,-82.65,-101,90,bo_curtain,
-Sea Bridge,pier,box,15249,-116616,96,288,-82.65,-163,90,bo_curtain,
-Sea Bridge,pier,box,15371,-117568,96,288,-82.65,-184,90,bo_curtain,
-Sea Bridge,pier,box,15494,-118521,96,288,-82.65,-205,90,bo_curtain,
-Sea Bridge,pier,box,15617,-119473,96,288,-82.65,-196,90,bo_curtain,
-Sea Bridge,pier,box,15740,-120425,96,288,-82.65,-216,90,bo_curtain,
-Sea Bridge,pier,box,15863,-121377,96,288,-82.65,-238,90,bo_curtain,
-Sea Bridge,pier,box,15986,-122329,96,288,-82.65,-259,90,bo_curtain,
-Sea Bridge,pier,box,16109,-123281,96,288,-82.65,-281,90,bo_curtain,
-Sea Bridge,pier,box,16231,-124233,96,288,-82.65,-304,90,bo_curtain,
-Sea Bridge,pier,box,16354,-125185,96,288,-82.65,-327,90,bo_curtain,
-Sea Bridge,pier,box,16477,-126137,96,288,-82.65,-348,90,bo_curtain,
-Sea Bridge,pier,box,16600,-127089,96,288,-82.65,-370,90,bo_curtain,
-Sea Bridge,pier,box,16723,-128042,96,288,-82.65,-393,90,bo_curtain,
-Sea Bridge,pier,box,16846,-128994,96,288,-82.65,-417,90,bo_curtain,
-Sea Bridge,pier,box,16968,-129946,96,288,-82.65,-439,90,bo_curtain,
-Sea Bridge,pier,box,17091,-130898,96,288,-82.65,-461,90,bo_curtain,
-Sea Bridge,pier,box,17214,-131850,96,288,-82.65,-483,90,bo_curtain,
-Sea Bridge,pier,box,17337,-132802,96,288,-82.65,-506,90,bo_curtain,
-Sea Bridge,pier,box,17460,-133754,96,288,-82.65,-529,90,bo_curtain,
-Sea Bridge,pier,box,17583,-134706,96,288,-82.65,-552,90,bo_curtain,
-Sea Bridge,pier,box,17706,-135658,96,288,-82.65,-576,90,bo_curtain,
-Sea Bridge,pier,box,17828,-136611,96,288,-82.65,-599,90,bo_curtain,
+Sea Bridge,pier,box,15248,-116616,96,288,-82.65,-163,66,bo_curtain,
+Sea Bridge,pier,box,15371,-117568,96,288,-82.65,-184,34,bo_curtain,
+Sea Bridge,pier,box,15494,-118521,96,288,-82.65,-205,82,bo_curtain,
+Sea Bridge,pier,box,15617,-119473,96,288,-82.65,-196,50,bo_curtain,
+Sea Bridge,pier,box,15740,-120425,96,288,-82.65,-216,18,bo_curtain,
+Sea Bridge,pier,box,15863,-121377,96,288,-82.65,-238,74,bo_curtain,
+Sea Bridge,pier,box,15985,-122329,96,288,-82.65,-259,42,bo_curtain,
+Sea Bridge,pier,box,16108,-123281,96,288,-82.65,-281,58,bo_curtain,
+Sea Bridge,pier,box,16231,-124233,96,288,-82.65,-304,66,bo_curtain,
+Sea Bridge,pier,box,16354,-125185,96,288,-82.65,-327,34,bo_curtain,
+Sea Bridge,pier,box,16477,-126137,96,288,-82.65,-348,82,bo_curtain,
+Sea Bridge,pier,box,16599,-127089,96,288,-82.65,-370,50,bo_curtain,
+Sea Bridge,pier,box,16722,-128042,96,288,-82.65,-393,18,bo_curtain,
+Sea Bridge,pier,box,16845,-128994,96,288,-82.65,-417,74,bo_curtain,
+Sea Bridge,pier,box,16968,-129946,96,288,-82.65,-439,42,bo_curtain,
+Sea Bridge,pier,box,17091,-130898,96,288,-82.65,-461,58,bo_curtain,
+Sea Bridge,pier,box,17213,-131850,96,288,-82.65,-483,66,bo_curtain,
+Sea Bridge,pier,box,17336,-132802,96,288,-82.65,-506,34,bo_curtain,
+Sea Bridge,pier,box,17459,-133754,96,288,-82.65,-529,82,bo_curtain,
+Sea Bridge,pier,box,17582,-134706,96,288,-82.65,-552,50,bo_curtain,
+Sea Bridge,pier,box,17705,-135658,96,288,-82.65,-576,18,bo_curtain,
+Sea Bridge,pier,box,17828,-136611,96,288,-82.65,-599,74,bo_curtain,
 Sea Bridge,fallen span,box,17919,-137309,448,256,-73.65,-70,-32,bo_curtain,
-Old Causeway,deck,box,-140885,-76246,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-141621,-76026,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-142356,-75805,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-143092,-75584,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-143828,-75364,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-144563,-75143,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-145299,-74922,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-146034,-74702,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-146770,-74481,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-147506,-74260,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-148241,-74040,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-148977,-73819,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-149713,-73598,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-150448,-73378,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-151184,-73157,784,224,163.3,64,96,bo_stone,deck
-Old Causeway,deck,box,-151644,-73019,208,224,163.3,64,96,bo_stone,deck
-Old Causeway,parapet,box,-146156,-74774,11712,16,163.3,96,125,bo_stone,
-Old Causeway,parapet,box,-146097,-74574,11712,16,163.3,96,125,bo_stone,
+Old Causeway,deck,box,-140973,-76220,968,224,163.3,64,96,bo_stone,deck
+Old Causeway,deck,box,-141510,-76117,136,112,163.3,64,96,bo_stone,deck
+Old Causeway,parapet,box,-141038,-76309,1024,16,163.3,96,125,bo_stone,
+Old Causeway,parapet,box,-140886,-76138,832,16,163.3,96,125,bo_stone,
 Old Causeway,pier,box,-141008,-76210,80,256,163.3,-67,64,bo_stone,
-Old Causeway,pier,box,-141743,-75989,80,256,163.3,-1849,64,bo_stone,
-Old Causeway,pier,box,-142479,-75768,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-143215,-75548,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-143950,-75327,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-144686,-75106,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-145421,-74886,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-146157,-74665,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-146893,-74444,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-147628,-74224,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-148364,-74003,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-149100,-73782,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-149835,-73561,80,256,163.3,-1952,64,bo_stone,
-Old Causeway,pier,box,-150571,-73341,80,256,163.3,-1951,64,bo_stone,
-Old Causeway,pier,box,-151306,-73120,80,256,163.3,-1949,64,bo_stone,
+Old Causeway,pier,box,-142479,-75768,80,256,163.3,-1952,48,bo_stone,
+Old Causeway,pier,box,-143215,-75547,80,256,163.3,-1952,24,bo_stone,
+Old Causeway,pier,box,-143950,-75327,80,256,163.3,-1952,56,bo_stone,
+Old Causeway,pier,box,-144686,-75106,80,256,163.3,-1952,32,bo_stone,
+Old Causeway,pier,box,-145421,-74886,80,256,163.3,-1952,16,bo_stone,
+Old Causeway,pier,box,-146157,-74665,80,256,163.3,-1952,40,bo_stone,
+Old Causeway,pier,box,-146893,-74444,80,256,163.3,-1952,48,bo_stone,
+Old Causeway,pier,box,-147628,-74224,80,256,163.3,-1952,24,bo_stone,
+Old Causeway,pier,box,-148364,-74003,80,256,163.3,-1952,56,bo_stone,
+Old Causeway,pier,box,-149100,-73782,80,256,163.3,-1952,32,bo_stone,
+Old Causeway,pier,box,-149835,-73561,80,256,163.3,-1952,16,bo_stone,
+Old Causeway,pier,box,-150571,-73341,80,256,163.3,-1951,40,bo_stone,
+Old Causeway,pier,box,-151306,-73120,80,256,163.3,-1949,48,bo_stone,
