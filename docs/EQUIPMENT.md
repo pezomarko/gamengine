@@ -630,10 +630,8 @@ client's 115 unit tests, the content's and the tool's pass; clippy is clean.
    (`Player.acting`) for the fight lock's ten seconds (the one timer, 8.1 finding 10),
    cleared the tick it does any of those, told to everyone on the change when the body
    holds something and carried in the roster; a gun build's never. The client draws the
-   held prop at `prop_back` instead of `prop_r` (`gm_model::pose::prop_attach_back`: the
-   pivot lifted 10 units up and 5 to the right, over the right shoulder, the sheath's
-   grip laying the business end down across the back towards the left hip at 32° from
-   upright, the flat against the back); a two-hander the same way; no view model in the
+   held prop at `prop_back` instead of `prop_r` (since 2026-12-27 `gm_model::stow`: laid
+   against the body's own back by its row of `grips.toml`, LOOK.md 6.7); no view model in the
    own first person while sheathed; the selector keeps the weapon in the hand. Fitting
    rooms: `gm-tools content look KEY --back`, `gm-client --offline --prop KEY
    --sheathed`. Tests: the zone's items test hears the buyer's sword sheathed once the

@@ -213,9 +213,15 @@ pub struct Judged {
     pub trunk: f32,
     pub right: Option<f32>,
     pub left: Option<f32>,
+    /// How deep what is put away is in the ground.
+    pub ground: f32,
 }
 
 impl Judged {
+    pub fn in_ground(&self) -> bool {
+        self.ground > DEEP
+    }
+
     pub fn in_head(&self) -> bool {
         self.head > DEEP
     }
@@ -259,6 +265,11 @@ pub fn judge(world: &World, body: &Body, weapon: &Weapon, both: bool, frame: &Fr
     let second = grip.and_then(|g| g.second).map_or(radius, |s| s.radius);
     // (A shield and a book have no haft: the arm goes through their straps.)
     let held = !back && !weapon.on_arm();
+    let lowest = |deep: f32, p: &Vec3| deep.max(-attach.transform_point3(*p).z);
+    let ground = match frame.laid {
+        true => prop.points.iter().fold(0.0, lowest),
+        false => 0.0,
+    };
     // The weapon's own hand is the right, but a bow's (LOOK.md 6.3): the first number is the
     // hand that holds, the second the other.
     let own = grip.is_some_and(|g| g.left);
@@ -267,6 +278,7 @@ pub fn judge(world: &World, body: &Body, weapon: &Weapon, both: bool, frame: &Fr
         trunk,
         right: held.then(|| hand(own, radius)),
         left: (held && both).then(|| hand(!own, second)),
+        ground,
     }
 }
 
@@ -286,6 +298,8 @@ pub struct Row {
     pub deepest: f32,
     pub right_cm: Option<f32>,
     pub left_cm: Option<f32>,
+    /// Frames in the ground.
+    pub ground: usize,
 }
 
 fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
@@ -311,22 +325,24 @@ fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
         deepest: worst(|j| Some(j.head.max(j.trunk))).unwrap_or(0.0),
         right_cm: worst(|j| j.right),
         left_cm: worst(|j| j.left),
+        ground: many(Judged::in_ground),
     }
 }
 
 /// Every weapon in the hands of every body, in every stance.
 pub fn all(world: &World) -> Vec<Row> {
-    some(world, |_| true)
+    of(world, |_| true)
 }
 
-/// The same for the stances `kept` alone: the attacks, where only they are asked about.
-pub fn some(world: &World, kept: impl Fn(&Stance) -> bool + Sync) -> Vec<Row> {
+/// The same in those stances alone that are `asked` for.
+pub fn of(world: &World, asked: impl Fn(&Stance) -> bool + Sync) -> Vec<Row> {
     let pairs: Vec<(&Weapon, &Body)> = (world.weapons.iter())
         .flat_map(|w| world.bodies.iter().map(move |b| (w, b)))
         .collect();
     let rows = each(&pairs, |(weapon, body)| {
         let stances = world.stances(body, weapon);
-        let rows = (stances.iter().filter(|s| kept(s))).map(|s| row(world, body, weapon, s));
+        let asked = stances.iter().filter(|s| asked(s));
+        let rows = asked.map(|s| row(world, body, weapon, s));
         rows.collect::<Vec<Row>>()
     });
     rows.into_iter().flatten().collect()
@@ -335,12 +351,12 @@ pub fn some(world: &World, kept: impl Fn(&Stance) -> bool + Sync) -> Vec<Row> {
 pub fn tsv(rows: &[Row]) -> String {
     let mut out = String::from(
         "body\tweapon\tstance\tclip\tframes\thead\ttrunk\tright_off\tleft_off\t\
-         deepest_cm\tright_cm\tleft_cm\n",
+         deepest_cm\tright_cm\tleft_cm\tground\n",
     );
     let cm = |d: Option<f32>| d.map_or("-".into(), |d| format!("{d:.1}"));
     for r in rows {
         out += &format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{}\t{}\n",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{}\t{}\t{}\n",
             r.body,
             r.weapon,
             r.stance,
@@ -352,7 +368,8 @@ pub fn tsv(rows: &[Row]) -> String {
             r.left,
             r.deepest,
             cm(r.right_cm),
-            cm(r.left_cm)
+            cm(r.left_cm),
+            r.ground
         );
     }
     out

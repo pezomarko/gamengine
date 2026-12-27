@@ -868,9 +868,8 @@ off). Now:
   (`InHand::of` and `InHand::both` in the client: the first hand's at the palm, the
   second's at its point while it is on the haft; a bow in the left hand). What hangs
   from the arm (a shield, a book) has no haft and no seat.
-- **On the back** (6.7) a prop lies by the sheath's own lay; a row may turn it there
-  (`back`): the crossbow and the two staves lie as they lay before their models were
-  brought into the convention.
+- **Put away** (6.7) a prop lies by its row's `back`: which way up, how far over, how it is
+  rolled. Nothing of a body is in it.
 
 | Hold (props) | In the fist | Its stance | The fault of 25 December it cures |
 |---|---|---|---|
@@ -1108,27 +1107,43 @@ tick it does any of those it is in the fist again. On the wire it is **`Look.she
 something, and in the roster; a gun build's is never set (its hand is 6.4's). The pass
 costs the tick loop one look at each session's body.
 
-Drawn: the held prop's `CharacterDraw` takes **`prop_back`'s** skinning matrix instead
-of `prop_r`'s (`gm_model::pose::prop_attach_back`), at that bone's pivot lifted
-`SHEATH_LIFT` (10 units up, 5 to the right, `SHEATH_OUT` = 2.5 out behind: over the right
-shoulder) with **the sheath's grip** (`grip_back`): the business end runs down across the
-back towards the left hip, `SHEATH_TILT_DEG` (32°) from upright, the flat against the
-back, the edge sideways; a two-hander lies the same way. (The hero's `prop_back` pivot is
-3 cm inside his shoulder blades, which is why the prop is carried out behind it: until
-2026-10-14 the blade ran through the skin.) **The off hand's prop goes on the back too**
-(2026-10-14, the director: "second sword is not put away"): the mirror image
-(`prop_attach_back_left`, `SHEATH_LIFT_LEFT`, `grip_back_left`), the grip over the left
-shoulder, the business end down towards the right hip, a prop's thickness further out so
-the two cross with the off hand's over the right hand's. A shield (the manifest's kind,
-`Avatars::flat`) hangs **flat on the middle of the back** instead (`prop_attach_back_flat`,
-`SHEATH_LIFT_FLAT`, `grip_back_flat`: face out, point down, over both blades). The own
-first-person view shows no view model while the own weapon is sheathed. The
+**Where it lies: stations on the body's own back** (`gm_model::stow`, 2026-12-27; the owner:
+"many weapons are improperly held ... fix this properly", something that fits all bodies and
+all weapons). Until then a thing hung at one fixed place off the bone `prop_back`, the same on
+every body, and went through broad backs, ran heads through with a crossbow's butt and stood in
+the ground under a sitting body. Now:
+
+- **A row says how a thing lies** (`back` in `grips.toml`, on a hold or on one prop): `way`
+  "down" (slung, the grip over the shoulder of its own hand, the business end down to the other
+  hip: blades, hammers, axes, guns), "up" (slung, the business end up over that shoulder, its
+  middle on the middle of the back: spear, staves, bow, scythe) or "flat" (on the middle of the
+  back, top up, face out: shields and the book); `lean` from the upright (32 degrees); `roll`
+  about its own haft (the crossbow's prod lies along the back).
+- **A body has a back** (`stow::Back`, measured once from its mesh: the rearmost skin of trunk,
+  shoulders, seat and head in every square of 2 units, posed with the body; what it wears has
+  one too). A thing is laid against it as a plank against a wall: out until nothing of the back
+  is in it, and tipped (to a slope of 0.35) to lie along it. So a head that turns in a run, a
+  pauldron and a cape push it off and go through nothing. The off hand's thing is laid on the
+  first one, over the other shoulder.
+- **The ground**: a thing whose lower end would stand in the ground is leaned further over (to
+  50 degrees), then drawn up along itself, and only then laid across, by the least that clears it.
+  A sitting body's shield stands on the ground behind it, off the arm that is leaned on.
+- **All of it is a function of the pose of the frame**: nothing is kept, and it has no jump, for
+  the same solve holds standing, running, sitting down and sitting.
+
+A new weapon needs its row, a new body nothing. The test
+`nothing_put_away_is_in_the_ground_the_head_or_the_trunk` (gm-tools) holds it on every body of the
+bundle with arms and every weapon, standing, running, going down, at rest and getting up; the
+pictures are `gm-tools content grips --back` and `--rest`.
+
+The own first-person view shows no view model while the own weapon is sheathed. The
 selector's body keeps its weapon in its hand (CLIENT.md 4.2: a showcase); the paperdoll
-of the equipment window draws the look as the zone says it. Nothing is animated: the
-weapon is in one place or the other, and the swing that brings it out is the swing
-itself. The fitting room of the sheath: `gm-tools content look KEY --back` on the
-mannequin, and offline `gm-client --offline --prop KEY --sheathed` (own body and crowd,
-`--headless` for a picture).
+of the equipment window draws the look as the zone says it. Out of a fight nothing is animated:
+the weapon is in one place or the other, and the swing that brings it out is the swing itself.
+**Sitting down it is**: the hand takes what it holds up past the shoulder and lays it on the back
+(`stow::Way`, 13.15). Fitting rooms: `gm-tools content look KEY --back` on the mannequin, and
+offline `gm-client --offline --prop KEY --sheathed` (own body and crowd, `--headless` for a
+picture).
 
 **A shield stays on the arm** (2026-12-24, CH-11; the director, of the owner's stack: "a
 shield with legs"). Flat on the back a shield was all the camera behind a Soldier saw of
@@ -1139,8 +1154,8 @@ one it hangs there, edge on to the camera behind. The weapon goes to the back as
 and the stance is still the empty hand's (the hold is the right hand's). *Rejected:* a
 smaller shield on the back (it is the same shield in the hand a moment later, and at any
 size that still reads as a shield it hides the back it is on); at the hip (the rig has
-one bone for the back and none at the hip). `prop_attach_back_flat` is left in
-`gm_model::pose` for a later rule and has no caller.
+one bone for the back and none at the hip). **On the ground it does go to the back**
+(2026-12-27): on the arm that lies on the knee it hid the sitting body from its left.
 
 **The director's bodies that rest** (2026-12-24, CH-11). A lent companion and a creature
 whose row says `sheathes = true` (the sparring masters) carry theirs as a player does:
@@ -2103,22 +2118,29 @@ by the elbow, now none.
 - **It lives**: it breathes on the planted hand; now and then the head turns to something, stays
   on it and comes back, and the stretched foot rolls. Two slow waves of no common period, each
   body in its own time, so a squad that sat down together does not nod together.
-- **A shield is on the left arm out of a fight too** (6.7). Since 2026-12-27 such a body sits as
-  everybody does, for the hand leaned on is the free right one; its left hand hangs steeper, past
-  the knee, so that the shield stands outside it and not in the face (`rest::Way::Shield`).
-  `Way::Mirrored` is the pose the other way round, and nothing of the game asks for it.
-- **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
-  never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
-  knee stood across its bearer's face. The own hands of First Person keep theirs.
-- **What hangs on the back** is turned across it, about its middle, no further than brings its end
-  off the ground (`rest::attach_back`); a dagger hangs as it did.
+- **What it held is on its back** while it is down (6.7), whatever the zone says of it: a gunman's
+  gun is never sheathed and a fighter's blade not for ten seconds, and an axe in the hand on the
+  knee stood across its bearer's face. A shield and a book go there too (2026-12-27; until then a
+  shield stayed on the left arm and hid the body from that side). The own hands of First Person
+  keep theirs.
+- **It puts it there itself** (`Rest::put_away`, 2026-12-27; until then the thing was in the hand
+  in one frame and on the back in the next). In the first half of the way down the hand takes it
+  out before the shoulder, up past it and down behind (`stow::Way`), the arm bent to it all the
+  way (`grip::hold_at`), lets go and comes down to the ground; a shield goes round the arm it hangs
+  on. Getting up it is the same way back. Over every body of the bundle nothing goes through the
+  trunk or the head on it.
+- **The hands**: the planted one is flat on the ground (`HandShape::Open`), the one on the knee
+  limp (`Relaxed`).
+- **Cloth lies on the ground** (2026-12-27). A coat's tail and a cape hang stiff from the hips, for
+  the rig has no bone for them, and went into the ground under a sitting body. What of a body on
+  the ground hangs below it is laid along it, as far behind as it was below, in the characters'
+  vertex shader (`CharacterDraw::ground`; `rest::Ground::lain` is the same on the processor).
 - **It stays turned the way it sat down** (`app::facing`), whatever its player looks at: the camera
   goes round it, and he sees his own face. Until then a body on the ground swung round with the
   view. Up again, it turns to where he looks.
 - **First Person** draws no body of one's own, sitting or standing; everybody else's is this one.
 
-Known: the Sorceress's coat tail hangs stiff from the hips (the rig has no bone for it) and its
-lower end is in the ground under her. A clip row for the stance `sit` would go before all of this,
+A clip row for the stance `sit` would go before all of this,
 as before every procedural pose (MODELS.md 9.1). **A squad still gets up and goes round** a commander
 who sits and turns his view (its places lie by the way he looks), and one of it may sit down as he
 gets up. Both have a fix of a few lines in `companion.rs`, tried and taken out again the same day:

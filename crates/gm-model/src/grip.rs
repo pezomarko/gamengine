@@ -27,6 +27,7 @@ use crate::format::Model;
 use crate::hand::{Hands, Side};
 use crate::pose::{Pose, grip_left, grip_right, skin_matrices};
 use crate::rig::{BONES, bone};
+use crate::stow::Lay;
 
 /// The states a stance is held in unless its row says otherwise: standing, striding, in
 /// the air, dashing. Whatever the legs play under them, the arms are the stance's.
@@ -259,10 +260,8 @@ pub struct Grip {
     /// Its shape along its haft, measured from its model when the bundle is built: what
     /// keeps out of its holder ([`crate::blow::keep_clear`]). Not a row's to write.
     pub outline: Outline,
-    /// How it is turned on the back beside the sheath's own lay (LOOK.md 6.7), degrees about
-    /// its own X, then Y, then Z: a crossbow's prod laid along the back, a staff's head
-    /// stood off it.
-    pub back: Vec3,
+    /// How it lies when it is put away (LOOK.md 6.7).
+    pub back: Lay,
 }
 
 /// The states a guard's stance is held in unless its row says otherwise.
@@ -328,7 +327,7 @@ impl Grip {
             hi: 0.0,
             spans: [[0.0; 3]; crate::blow::SPANS],
         },
-        back: Vec3::ZERO,
+        back: Lay::SLUNG,
     };
 
     /// Which hand holds it: the left for what is worn in the off hand, and for a weapon
@@ -361,12 +360,6 @@ impl Grip {
             * skin[arm.prop]
             * Mat4::from_translation(rig.pivots[arm.prop])
             * self.in_hand(left)
-    }
-
-    /// The prop's own turn on the back: what a sheathed prop's attachment is multiplied by.
-    pub fn on_back(&self) -> Mat4 {
-        let [x, y, z] = self.back.to_array().map(f32::to_radians);
-        Mat4::from_rotation_z(z) * Mat4::from_rotation_y(y) * Mat4::from_rotation_x(x)
     }
 
     /// Whether the second hand is on the haft in `state` (in the state's stance when
@@ -490,12 +483,26 @@ impl Limb {
     /// and the prop bone turned `hand` in the body's space, `weight` of the way from what
     /// the pose has. The elbow stands out down, back and outward.
     pub(crate) fn bend(&self, rig: &Rig, pose: &mut Pose, wrist: Vec3, hand: Quat, weight: f32) {
+        let pole = Vec3::new(-0.45, 0.55, -1.0);
+        self.bend_by(rig, pose, wrist, hand, weight, pole);
+    }
+
+    /// `bend` with the elbow out towards `pole` (forward, outward, up, of the chest).
+    fn bend_by(
+        &self,
+        rig: &Rig,
+        pose: &mut Pose,
+        wrist: Vec3,
+        hand: Quat,
+        weight: f32,
+        pole: Vec3,
+    ) {
         let (a, p) = (&self.arm, rig.pivots);
         let (least, most) = self.span();
         let reach = wrist - self.shoulder;
         let far = reach.length().clamp(least, most);
         let along = reach.normalize_or(self.way(Vec3::NEG_Z));
-        let pole = self.by_chest(Vec3::new(-0.45, 0.55, -1.0));
+        let pole = self.by_chest(pole);
         let side = (pole - along * pole.dot(along)).normalize_or(along.any_orthonormal_vector());
         let near = (self.upper * self.upper - self.fore * self.fore + far * far) / (2.0 * far);
         let high = (self.upper * self.upper - near * near).max(0.0).sqrt();
@@ -610,6 +617,40 @@ fn placed(
 /// weapon of two hands is held nearer to when its second hand cannot reach it where its
 /// stance or its path has it: before the chest, where both hands reach on every body.
 const NEAR_FRONT: f32 = 0.45;
+
+/// The arm bent so that its hand holds the prop where `attach` has it (a thing on its way to
+/// the back, LOOK.md 6.7), `weight` of the way; `over`: how far the hand is on its way over
+/// the shoulder, its elbow coming up before it and its wrist let go of the haft's turn. What
+/// the arm is too short for comes nearer, as much of it as the hand holds: where the prop is
+/// then is given back.
+pub fn hold_at(
+    pose: &mut Pose,
+    rig: &Rig,
+    grip: &Grip,
+    left: bool,
+    attach: &Mat4,
+    over: f32,
+    weight: f32,
+) -> Mat4 {
+    if weight <= 0.0 {
+        return *attach;
+    }
+    let limb = Limb::of(rig, pose, left);
+    let hand = (turn_of(attach) * turn_of(&grip.in_hand(left)).inverse()).normalize();
+    let palm = attach.transform_point3(Vec3::new(grip.palm, grip.drop, 0.0));
+    // (A wrist bends no further than a wrist does: beyond it the hand runs on from the arm.)
+    let along = Vec3::new(0.0, limb.arm.out, 0.0);
+    let ahead = (palm - limb.shoulder).normalize_or(limb.way(Vec3::X));
+    let straight = Quat::from_rotation_arc(hand * along, ahead) * hand;
+    let hand = hand.slerp(straight, 0.75 * over);
+    let wrist = palm - hand * (limb.palm + rig.seat(left, grip.radius));
+    let pole = Vec3::new(-0.45, 0.55, -1.0).lerp(Vec3::new(0.7, 0.9, 0.5), over);
+    let way = wrist - limb.shoulder;
+    let short = (way.length() - limb.span().1).max(0.0);
+    let nearer = way.normalize_or(Vec3::ZERO) * -short;
+    limb.bend_by(rig, pose, wrist + nearer, hand, weight, pole);
+    Mat4::from_translation(nearer * weight) * *attach
+}
 
 /// How much further than its row's `turn` a stance of two hands may turn the trunk for the
 /// second hand's reach, degrees; and how often the least such turn is halved towards.

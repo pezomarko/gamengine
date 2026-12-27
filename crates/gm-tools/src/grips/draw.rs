@@ -3,9 +3,11 @@
 use glam::{Mat4, Vec3};
 use gm_model::Model;
 use gm_model::raster::{self, Soup, Window};
+use gm_model::rest::Ground;
+use gm_model::rig::bone;
 use gm_model::smallfont::GLYPHS;
 
-use super::{Body, DT, Frame, Weapon, World, count};
+use super::{Asked, Body, DT, Frame, Stance, Weapon, World, count};
 
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
@@ -18,11 +20,58 @@ const INK: [u8; 3] = [255, 255, 255];
 const WRONG: [u8; 3] = [255, 70, 50];
 
 /// Where a sheet is looked at from: a name, the turn about the upright, and how far above.
-const VIEWS: [(&str, f32, f32); 3] = [
+type View = (&'static str, f32, f32);
+const VIEWS: [View; 3] = [
     ("front", 20.0, 0.0),
     ("side", -90.0, 0.0),
     ("behind", 180.0, 18.0),
 ];
+/// A body on the ground: its sides, and where its way down is seen from.
+const SIDES: [View; 4] = [
+    ("front", 25.0, 0.0),
+    ("his right", -90.0, 0.0),
+    ("behind", 180.0, 0.0),
+    ("his left", 90.0, 0.0),
+];
+const DOWN: View = ("down", -140.0, 0.0);
+/// The moments of the way down, seconds from its start.
+const MOMENTS: [f32; 4] = [0.08, 0.17, 0.26, 0.35];
+
+/// The rows of a single body at rest: all of it, and near its palms.
+const NEAR: [Option<usize>; 3] = [None, Some(bone::PROP_R), Some(bone::PROP_L)];
+
+/// What a sheet shows of a weapon.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shows {
+    /// Every stance in the hand.
+    Whole,
+    /// The holding hand near.
+    Close,
+    /// On the back, standing and running.
+    Back,
+    /// At rest on the ground, or near one of its palms there.
+    Rest(Option<usize>),
+}
+
+impl Shows {
+    pub fn of(asked: &Asked<'_>) -> Shows {
+        match (asked.close, asked.back, asked.rest) {
+            (true, ..) => Shows::Close,
+            (_, true, _) => Shows::Back,
+            (.., true) => Shows::Rest(None),
+            _ => Shows::Whole,
+        }
+    }
+
+    fn suffix(self) -> &'static str {
+        match self {
+            Shows::Whole => "",
+            Shows::Close => "_close",
+            Shows::Back => "_back",
+            Shows::Rest(_) => "_rest",
+        }
+    }
+}
 
 /// One sheet: a weapon, its rows (a body and a view each), its name.
 pub struct Sheet {
@@ -30,32 +79,37 @@ pub struct Sheet {
     rows: Vec<(usize, usize)>,
     name: String,
     title: String,
-    close: bool,
-    back: bool,
+    shows: Shows,
 }
 
 /// A sheet a view for every four bodies; of a single body one sheet, a row a view.
-pub fn sheets(world: &World, close: bool, back: bool) -> Vec<Sheet> {
+pub fn sheets(world: &World, shows: Shows) -> Vec<Sheet> {
     let mut out = Vec::new();
-    let near = match (close, back) {
-        (_, true) => "_back",
-        (true, _) => "_close",
-        _ => "",
-    };
     for (weapon, w) in world.weapons.iter().enumerate() {
-        if back && !(world.stances(&world.bodies[0], w).iter()).any(|s| s.sheathed) {
+        if shows == Shows::Back && !(world.stances(&world.bodies[0], w).iter()).any(|s| s.sheathed)
+        {
             continue;
         }
         let mut add = |rows: Vec<(usize, usize)>, what: String| {
             out.push(Sheet {
                 weapon,
                 rows,
-                name: format!("{}_{what}{near}.png", w.key),
+                name: format!("{}_{what}{}.png", w.key, shows.suffix()),
                 title: format!("{}: {what}", w.key).replace('_', " "),
-                close,
-                back,
+                shows,
             })
         };
+        if let Shows::Rest(_) = shows {
+            if let [only] = world.bodies.as_slice() {
+                add((0..NEAR.len()).map(|v| (0, v)).collect(), only.key.clone());
+                continue;
+            }
+            let bodies: Vec<(usize, usize)> = (0..world.bodies.len()).map(|b| (b, 0)).collect();
+            for (n, some) in bodies.chunks(ROWS).enumerate() {
+                add(some.to_vec(), format!("{}", n + 1));
+            }
+            continue;
+        }
         if let [only] = world.bodies.as_slice() {
             add((0..VIEWS.len()).map(|v| (0, v)).collect(), only.key.clone());
             continue;
@@ -103,8 +157,7 @@ impl Picture {
 }
 
 /// The axes of a view: right, up and towards the eye.
-fn axes(view: usize) -> [Vec3; 3] {
-    let (_, turn, above) = VIEWS[view];
+fn axes((_, turn, above): View) -> [Vec3; 3] {
     let (s, c) = turn.to_radians().sin_cos();
     let (sa, ca) = above.to_radians().sin_cos();
     let level = Vec3::new(c, s, 0.0);
@@ -160,6 +213,7 @@ fn placed(prop: &super::Prop, m: Mat4) -> (Vec<Vec3>, Vec<Vec3>) {
 
 fn skinned(body: &Body, frame: &Frame) -> (Vec<Vec3>, Vec<Vec3>) {
     let mut out = (Vec::new(), Vec::new());
+    let behind = frame.skin[bone::HIPS].transform_vector3(Vec3::NEG_X);
     for (i, v) in body.model.vertices.iter().enumerate() {
         let (mut at, mut n) = (Vec3::ZERO, Vec3::ZERO);
         for k in (0..4).filter(|k| v.weights[*k] > 0) {
@@ -169,6 +223,10 @@ fn skinned(body: &Body, frame: &Frame) -> (Vec<Vec3>, Vec<Vec3>) {
             );
             at += m.transform_point3(body.soup.positions[i]) * w;
             n += m.transform_vector3(body.soup.normals[i]) * w;
+        }
+        // (On the ground its cloth lies along it, as the client's shader has it.)
+        if frame.laid {
+            at = Ground::LEVEL.lain(at, behind);
         }
         out.0.push(at);
         out.1.push(n);
@@ -196,17 +254,18 @@ fn show(
     out: &mut Picture,
     cell: &Cell,
     (weapon, body, frame): (&Weapon, &Body, &Frame),
-    (view, close): (usize, bool),
+    (view, shows): (View, Shows),
 ) {
     let axes = axes(view);
     // The width shown, and the point in the middle of the cell.
-    let (wide, middle) = if close {
-        (
+    let (wide, middle) = match shows {
+        Shows::Close => (
             24.0,
             count::palm(body, frame, weapon.on_arm(), gm_model::hand::HAFT),
-        )
-    } else {
-        (60.0, Vec3::Z * 37.0)
+        ),
+        Shows::Rest(None) => (74.0, Vec3::Z * 34.0),
+        Shows::Rest(Some(palm)) => (20.0, frame.skin[palm].transform_point3(body.pivots[palm])),
+        _ => (60.0, Vec3::Z * 37.0),
     };
     let tall = wide * cell.h as f32 / cell.w as f32;
     let (x, z) = (middle.dot(axes[0]), middle.dot(axes[1]));
@@ -231,6 +290,29 @@ fn show(
         things.push(shown(at, &p.soup, &p.model));
     }
     draw(out, cell, axes, window, &things);
+    if let Shows::Rest(_) = shows {
+        // The ground's line, over whatever is in it.
+        let row = (window.z1 / tall * cell.h as f32) as usize;
+        for x in (0..cell.w).filter(|_| row < cell.h) {
+            out.dot(cell.x + x, cell.y + row, WRONG);
+        }
+    }
+}
+
+/// The columns of a stance's sheet: a name, the second, from where.
+fn columns(stance: &Stance, shows: Shows, view: usize) -> Vec<(String, f32, View)> {
+    let Shows::Rest(near) = shows else {
+        let shot = |(name, t): &(String, f32)| (name.clone(), *t, VIEWS[view]);
+        return stance.shots.iter().map(shot).collect();
+    };
+    if stance.name != "rest" {
+        return Vec::new();
+    }
+    let at_rest = stance.shots[0].1;
+    let sides = SIDES.map(|v| (v.0.to_string(), at_rest, v));
+    let down = MOMENTS.map(|t| (format!("down {t:.2}"), stance.from + t, DOWN));
+    let down = down.into_iter().filter(|_| near.is_none());
+    sides.into_iter().chain(down).collect()
 }
 
 /// The sheet's file name and its picture, RGBA.
@@ -238,17 +320,28 @@ pub fn sheet(world: &World, asked: &Sheet) -> (String, Vec<u8>) {
     let ground = [GROUND[0], GROUND[1], GROUND[2], 255];
     let mut out = Picture(ground.repeat(WIDTH * HEIGHT));
     let weapon = &world.weapons[asked.weapon];
-    let (w, h) = (WIDTH / COLUMNS, (HEIGHT - HEAD) / asked.rows.len());
+    let rest = matches!(asked.shows, Shows::Rest(_));
+    let across = if rest {
+        SIDES.len() + MOMENTS.len()
+    } else {
+        COLUMNS
+    };
+    let rows = if rest { ROWS } else { asked.rows.len() };
+    let (w, h) = (WIDTH / across, (HEIGHT - HEAD) / rows);
     out.text(8, 3, &asked.title, INK);
     for (row, (body, view)) in asked.rows.iter().enumerate() {
         let body = &world.bodies[*body];
+        let shows = match rest {
+            true => Shows::Rest(NEAR[*view]),
+            false => asked.shows,
+        };
         let mut column = 0;
         for stance in world.stances(body, weapon) {
-            if stance.shots.is_empty() || stance.sheathed != asked.back {
+            if stance.shots.is_empty() || stance.sheathed != (asked.shows == Shows::Back) {
                 continue;
             }
             let frames = world.play(body, weapon, &stance);
-            for (name, t) in &stance.shots {
+            for (name, t, from) in columns(&stance, shows, *view) {
                 let frame = &frames[((t / DT) as usize).min(frames.len() - 1)];
                 let cell = Cell {
                     x: column * w,
@@ -257,12 +350,12 @@ pub fn sheet(world: &World, asked: &Sheet) -> (String, Vec<u8>) {
                     h,
                 };
                 let me = (weapon, body, frame);
-                show(world, &mut out, &cell, me, (*view, asked.close));
+                show(world, &mut out, &cell, me, (from, shows));
                 if row == 0 {
-                    out.text(cell.x + 6, 22, name, INK);
+                    out.text(cell.x + 6, 22, &name, INK);
                 }
                 if column == 0 {
-                    let who = if asked.rows.len() == VIEWS.len() {
+                    let who = if !rest && asked.rows.len() == VIEWS.len() {
                         VIEWS[*view].0
                     } else {
                         &body.key
@@ -277,6 +370,9 @@ pub fn sheet(world: &World, asked: &Sheet) -> (String, Vec<u8>) {
                 }
                 if j.in_trunk() {
                     wrong.push("TRUNK".to_string());
+                }
+                if j.in_ground() {
+                    wrong.push("GROUND".to_string());
                 }
                 if j.right_off() {
                     wrong.push(format!("R{}", cm(j.right)));
