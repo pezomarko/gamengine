@@ -30,6 +30,7 @@ pub fn country_ground() -> &'static (Ground, Inputs) {
             fill_hollows(g, &inp, &six, &ed).map(|_| ())
         })
         .unwrap();
+        super::ground::mountains(&mut g, &inp, &six).unwrap();
         (g, inp)
     })
 }
@@ -298,4 +299,44 @@ fn a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass() {
         "{} shoulders off their ground",
         wrong.len()
     );
+}
+
+/// The world's-edge mountains outside the valley's stretch (G16, `[mountains]`): the rule moves
+/// the faces beyond the line and nothing of a zone, nothing another rule wrote, and grows no
+/// walkable ground a flood from the zones reaches.
+#[test]
+fn the_country_s_mountains_move_no_ground_of_a_zone() {
+    let inp = Inputs::load(&dir("pair")).unwrap();
+    let six = Six::load(&dir("six"), &["hm", "of", "lc", "sm", "rm", "sc"]).unwrap();
+    let v = Valley::load(&dir("valley")).unwrap();
+    let mut g = Ground::build_with(&inp, Some(&six)).unwrap();
+    let ed = Edges::new(&inp).unwrap();
+    super::super::valley::ground::apply_with(&mut g, &inp, &v, &mut |g| {
+        fill_hollows(g, &inp, &six, &ed).map(|_| ())
+    })
+    .unwrap();
+    let before = g.z.clone();
+    let out = super::ground::mountains(&mut g, &inp, &six).unwrap();
+    for (k, m) in out.iter().enumerate() {
+        println!(
+            "stretch {k}: {} nodes looked at, {} kept, {} moved (up {:.1} m, down {:.1} m), {} cells newly walkable, the zones' flood grew by {}",
+            m.ring, m.kept, m.moved, m.raised, m.lowered, m.newly_walkable, m.grew
+        );
+    }
+    let moved: Vec<usize> = (0..g.z.len()).filter(|&n| g.z[n] != before[n]).collect();
+    let wrong = moved
+        .iter()
+        .filter(|&&n| g.zone[n] >= 0 || g.tag[n] != super::super::ground::shaped::NATURAL)
+        .count();
+    println!(
+        "{} nodes moved, {wrong} of a zone or another rule's",
+        moved.len()
+    );
+    assert_eq!(out.len(), 2);
+    assert!(
+        out.iter().all(|m| m.moved > 10_000),
+        "both stretches shaped"
+    );
+    assert_eq!(wrong, 0);
+    assert!(out.iter().all(|m| m.grew == 0), "no walkable ground grew");
 }

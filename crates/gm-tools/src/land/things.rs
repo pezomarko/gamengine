@@ -562,6 +562,7 @@ impl Builder<'_> {
             }
         };
         let storey = inp.f64(&["city", "houses", "storey_u"])?;
+        let rh = RowHouses::read(inp, storey)?;
         let rows = inp.plan["city"]["houses"]["rows"]
             .as_array()
             .ok_or_else(|| anyhow!("the plan has no houses"))?;
@@ -578,19 +579,13 @@ impl Builder<'_> {
             };
             let (n, size) = (num(0)? as u64, txt(1)?);
             let (x, y, w, dep, yaw) = (num(2)?, num(3)?, num(4)?, num(5)?, num(6)?);
-            let (fp, roof) = (txt(11)?, txt(12)?);
+            let fp = txt(11)?;
             let base = inp.f64(&["city", "houses", "storeys", size])?;
             let extra = if unit(SEED, n) < chance(x.hypot(y)) {
                 1.0
             } else {
                 0.0
             };
-            let rise = inp.f64(&["city", "houses", "roof_rise_u", size])?;
-            let roof_paint = inp
-                .param(&["city", "houses", "colours", roof])?
-                .as_str()
-                .ok_or_else(|| anyhow!("a roof's colour"))?
-                .to_string();
             let parts: &[[f64; 4]] = match fp {
                 "rect" => &[[-0.5, 0.5, -0.5, 0.5]],
                 "L" => &[[-0.5, 0.5, -0.5, 0.05], [-0.5, -0.08, 0.05, 0.5]],
@@ -602,22 +597,74 @@ impl Builder<'_> {
                 ],
                 other => bail!("house {n}: a footprint {other}"),
             };
-            let gc = self.surf.quarters(x, y);
             let (lo, _) = self.surf.under(x, y, w, dep, yaw.to_radians());
-            let eaves = js_round(gc / 4.0) + (base + extra) * storey;
             let foot = (lo / 4.0).floor() - 32.0;
             let lattice = Lattice::new([x * 32.0, y * 32.0], w * 32.0, dep * 32.0, yaw);
             for p in parts {
-                let ridge = if (p[1] - p[0]) * w >= (p[3] - p[2]) * dep {
-                    Ridge::Along
-                } else {
-                    Ridge::Across
-                };
-                let solid = lattice
-                    .part([p[0], p[1]], [p[2], p[3]], foot, eaves, Some((rise, ridge)))
+                self.row_houses(&rh, &lattice, n, *p, [w, dep], base + extra, foot)
                     .with_context(|| format!("house {n}"))?;
-                self.put("house", solid, "bo_wall", &roof_paint)?;
             }
+        }
+        Ok(())
+    }
+
+    /// A drawn part of a house (fractions of its frame) cut into its row houses
+    /// (`[city.houses] row_houses`, G16): equal widths along the part's longer side, each
+    /// with its own storeys, eaves, gable and roof, the gables to the street.
+    #[allow(clippy::too_many_arguments)]
+    fn row_houses(
+        &mut self,
+        rh: &RowHouses,
+        lattice: &Lattice,
+        house: u64,
+        p: [f64; 4],
+        size_m: [f64; 2],
+        storeys: f64,
+        foot: f64,
+    ) -> Result<()> {
+        let (ext_a, ext_b) = ((p[1] - p[0]) * size_m[0], (p[3] - p[2]) * size_m[1]);
+        let along = ext_a >= ext_b;
+        let long = ext_a.max(ext_b);
+        let count = (long / (rh.width_m[0] + rh.width_m[1] * unit(rh.width_seed, house)))
+            .round()
+            .max(1.0) as usize;
+        let (f0, f1) = if along { (p[0], p[1]) } else { (p[2], p[3]) };
+        let cut = |k: usize| {
+            if k == count {
+                f1
+            } else {
+                f0 + (f1 - f0) * k as f64 / count as f64
+            }
+        };
+        let width_u = long * 32.0 / count as f64;
+        let rise = (rh.rise_of_width * width_u).min(rh.rise_most_u).round();
+        let ridge = if along { Ridge::Across } else { Ridge::Along };
+        for k in 0..count {
+            let q = unit(rh.storey_seed + k as u64, house);
+            let st = (storeys
+                + if q < rh.fewer_under {
+                    -1.0
+                } else if q > rh.more_over {
+                    1.0
+                } else {
+                    0.0
+                })
+            .clamp(rh.storeys[0], rh.storeys[1]);
+            let (a, b) = if along {
+                ([cut(k), cut(k + 1)], [p[2], p[3]])
+            } else {
+                ([p[0], p[1]], [cut(k), cut(k + 1)])
+            };
+            let mid = [0, 1].map(|i| {
+                lattice.centre[i]
+                    + (a[0] + a[1]) / 2.0 * lattice.along[i]
+                    + (b[0] + b[1]) / 2.0 * lattice.across[i]
+            });
+            let eaves =
+                js_round(self.surf.quarters(mid[0] / 32.0, mid[1] / 32.0) / 4.0) + st * rh.storey_u;
+            let roof = &rh.roofs[((unit(rh.roof_seed + k as u64, house) * 3.0) as usize).min(2)];
+            let solid = lattice.part(a, b, foot, eaves, Some((rise, ridge)))?;
+            self.put("house", solid, "bo_wall", roof)?;
         }
         Ok(())
     }
@@ -1372,5 +1419,70 @@ fn landmark(thing: &str) -> &'static str {
         "Great Crane" => "crane",
         "North Tunnel" => "tunnel",
         _ => "civic",
+    }
+}
+
+/// The row houses' numbers (`[city.houses] row_houses`, G16).
+struct RowHouses {
+    width_m: [f64; 2],
+    width_seed: u64,
+    storey_seed: u64,
+    roof_seed: u64,
+    fewer_under: f64,
+    more_over: f64,
+    storeys: [f64; 2],
+    storey_u: f64,
+    rise_of_width: f64,
+    rise_most_u: f64,
+    roofs: Vec<String>,
+}
+
+impl RowHouses {
+    fn read(inp: &Inputs, storey_u: f64) -> Result<RowHouses> {
+        fn k(name: &str) -> [&str; 4] {
+            ["city", "houses", "row_houses", name]
+        }
+        let pair = |name: &str| -> Result<[f64; 2]> {
+            let v = inp.f64s(&k(name))?;
+            match v.as_slice() {
+                [a, b] => Ok([*a, *b]),
+                _ => bail!("[city.houses] row_houses {name} is not two numbers"),
+            }
+        };
+        let seed = |name: &str| -> Result<u64> {
+            inp.param(&k(name))?
+                .as_integer()
+                .map(|v| v as u64)
+                .ok_or_else(|| anyhow!("[city.houses] row_houses {name} is not a whole number"))
+        };
+        let roofs = inp
+            .param(&k("roofs"))?
+            .as_array()
+            .ok_or_else(|| anyhow!("[city.houses] row_houses roofs is not a list"))?
+            .iter()
+            .map(|r| {
+                let key = r.as_str().ok_or_else(|| anyhow!("a roof is not a name"))?;
+                inp.param(&["city", "houses", "colours", key])?
+                    .as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| anyhow!("a roof's colour"))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if roofs.len() != 3 {
+            bail!("[city.houses] row_houses names three roofs");
+        }
+        Ok(RowHouses {
+            width_m: pair("width_m")?,
+            width_seed: seed("width_seed")?,
+            storey_seed: seed("storey_seed")?,
+            roof_seed: seed("roof_seed")?,
+            fewer_under: inp.f64(&k("fewer_under"))?,
+            more_over: inp.f64(&k("more_over"))?,
+            storeys: pair("storeys")?,
+            storey_u,
+            rise_of_width: inp.f64(&k("rise_of_width"))?,
+            rise_most_u: inp.f64(&k("rise_most_u"))?,
+            roofs,
+        })
     }
 }

@@ -24,7 +24,10 @@ impl Run {
         }
         if !self.at_its_door(id, &to_zone) {
             if let Some(s) = self.sessions.get(&id) {
-                let place = gm_words::in_sentence(&gm_content::words::place(&to_zone));
+                // (The place of the door, not of a copy's id: review RV8, finding 8.)
+                let door = self.doors_to(&to_zone).into_iter().next().map(|t| t.to);
+                let named = door.as_deref().unwrap_or(&to_zone);
+                let place = gm_words::in_sentence(&gm_content::words::place(named));
                 let why = words::said(W::SaidTravelAtTheDoorText, &[("place", (&place).into())]);
                 s.send_control(FromZone::TravelRefused(why));
             }
@@ -57,14 +60,7 @@ impl Run {
     /// client's prompt is (W6's D6, WORLD.md 16); on a map, and into a zone the land has no
     /// door to, from anywhere, as before.
     pub(super) fn at_its_door(&self, id: EntityId, to: &str) -> bool {
-        let Some(land) = self.world.land() else {
-            return true;
-        };
-        let stem = to.split_once('-').map_or(to, |(stem, _)| stem);
-        let doors: Vec<gm_bsp::Travel> = gm_bsp::marks::travels_in(land.places())
-            .into_iter()
-            .filter(|t| t.to == to || t.to == stem)
-            .collect();
+        let doors = self.doors_to(to);
         if doors.is_empty() {
             return true;
         }
@@ -75,6 +71,19 @@ impl Run {
         doors
             .iter()
             .any(|t| t.origin.truncate().distance(at) <= t.radius)
+    }
+
+    /// The land's doors into `to`, or into the zone its id is a copy of (`dungeon` for
+    /// `dungeon-2`); none on a map.
+    pub(super) fn doors_to(&self, to: &str) -> Vec<gm_bsp::Travel> {
+        let Some(land) = self.world.land() else {
+            return Vec::new();
+        };
+        let stem = to.split_once('-').map_or(to, |(stem, _)| stem);
+        gm_bsp::marks::travels_in(land.places())
+            .into_iter()
+            .filter(|t| t.to == to || t.to == stem)
+            .collect()
     }
 
     /// `ClientEvent::TravelResult`.

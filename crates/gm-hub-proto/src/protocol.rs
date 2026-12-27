@@ -630,6 +630,11 @@ pub enum HubRequest {
         session: SessionId,
         character: CharacterId,
     },
+    /// The zone stands behind a door (HUB.md 3.5, 2026-12-27; the Dungeon and the Arena on
+    /// the land's journey stack): from now on, for as long as its connection lives, `Enter`
+    /// gives it by name only to a character whose saved place is in it. Said once, after
+    /// `ZoneHello`; answered `Ok`. v39.
+    ZoneBehindADoor,
 }
 
 /// The answer to `NameFree`: the name may be taken by a new character, another character
