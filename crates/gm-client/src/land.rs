@@ -1010,7 +1010,7 @@ impl Land {
         let pieces = pieces_of(&land, dir)?;
         let mut land = Land::read(land, &name_of(dir), opts.start, (fine, held), pieces)?;
         land.far = Depth::of_world().far();
-        land.dress(opts);
+        land.dress(opts, cpu);
         Ok(land)
     }
 
@@ -1112,7 +1112,7 @@ impl Land {
         );
         let mut land = Land::read(files, name, start, (fine, held), pieces)?;
         land.far = detail * RING;
-        land.dress(opts);
+        land.dress(opts, cpu);
         Ok(land)
     }
 
@@ -1169,13 +1169,13 @@ impl Land {
         let pieces = pieces_of(&found, dir)?;
         let mut land = Land::read(found, &name_of(dir), None, (fine, held), pieces)?;
         land.far = detail * RING;
-        land.dress(opts);
+        land.dress(opts, cpu);
         Ok(land)
     }
 
     /// What the command line says of how a land is drawn: where its trees' models are,
     /// and their bands.
-    fn dress(&mut self, opts: &crate::Options) {
+    fn dress(&mut self, opts: &crate::Options, cpu: bool) {
         let land = self;
         if let Some(mesh) = &mut land.mesh {
             // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
@@ -1209,7 +1209,7 @@ impl Land {
             // switch or `--grown-cover` says, and the pack's scenery is drawn.
             let table = cover::table();
             if mesh.pack.is_some() && (table.on || opts.grown_cover) {
-                let grower = cover::Cover::new(table, &land.palette);
+                let grower = cover::Cover::new(table, &land.palette, cpu);
                 mesh.cover.clone_from(&grower.keys);
                 land.cover = Some(grower);
             }

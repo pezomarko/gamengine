@@ -2093,6 +2093,11 @@ The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the ne
 once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
 in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
 change keeps the last frame's things (it made about 130 runs anew).
+On an adapter that is a CPU nothing grows past 24 m (768 units, the band a tree is drawn
+as its model there), the things near that end rising from the ground (2026-12-27): at the
+stream's meadow (90,400, 76,800 units, yaw 10) on llvmpipe at 1280x720, 120 frames, load
+3.2, 24.2 ms a frame with the table's 60 m (p99 31.5; 1,241 things drawn) and 14.0 ms with
+24 m (p99 15.7; 503 drawn), against 12.1 ms without the cover (the designer's, G9).
 
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
