@@ -76,7 +76,7 @@ fn all(_: Lane) -> bool {
 #[test]
 fn what_is_about_the_place_goes_with_it() {
     let mut n = Notices::default();
-    n.arrive("arena", "arena");
+    n.arrive("arena", "arena", "");
     n.unlock("rite", Banner::line("The Rite", ""));
     n.toast_here("death", Tone::Bad, "Borna killed you. You get up in 3 s.");
     n.toast("bought", Tone::Good, "Bought.");
@@ -89,7 +89,7 @@ fn what_is_about_the_place_goes_with_it() {
     assert!(ids(&n, Lane::Toast).iter().any(|(id, _)| id == "death"));
     assert!(n.waiting(Lane::Toast) > 0 && n.answered().is_some());
     n.in_another_zone();
-    n.arrive("town", "town");
+    n.arrive("town", "town", "");
     let left = |n: &Notices, lane: Lane| -> Vec<String> {
         let q = &n.lanes[lane as usize];
         let all = q.shown.iter().chain(&q.waiting);
@@ -672,11 +672,40 @@ fn a_line_of_the_zone_s_does_not_outlive_its_moment_behind_a_card() {
     assert_eq!(ids(&n, Lane::Toast), [("coin".to_string(), 1)]);
 }
 
+/// WORLD.md 16, "A place says its name" (W6's E6): a named place come into is said once in
+/// the banner lane and kept in the corner beside the zone; on arriving in a zone only the
+/// zone's own banner speaks.
+#[test]
+fn a_place_come_into_is_named_once_and_kept_in_the_corner() {
+    let mut n = Notices::default();
+    n.arrive("town", "town", "range");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
+    n.tick(PLACE_SECS + 0.1, all);
+    n.arrive("town", "town", "yard");
+    n.arrive("town", "town", "yard");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("place.yard".to_string(), 1)]);
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    n.tick(PLACE_SECS + 0.1, all);
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(10.0), false);
+    let corner = state.find_id("notice.corner").map(|c| c.text.clone());
+    assert!(
+        corner
+            .as_deref()
+            .is_some_and(|c| c.starts_with("Town \u{b7} The Yard")),
+        "{corner:?}"
+    );
+    n.arrive("town", "town", "");
+    n.tick(0.0, all);
+    assert!(ids(&n, Lane::Banner).is_empty(), "leaving says nothing");
+}
+
 #[test]
 fn a_zone_newly_come_to_is_named_once() {
     let mut n = Notices::default();
-    n.arrive("town", "town");
-    n.arrive("town", "yard");
+    n.arrive("town", "town", "");
+    n.arrive("town", "yard", "");
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
     let mut canvas = Recorder::with_bundle(1280.0, 720.0);
@@ -687,17 +716,17 @@ fn a_zone_newly_come_to_is_named_once() {
     );
     assert_eq!(n.take_said(), ["You arrive at the Town."]);
     n.tick(PLACE_SECS + 0.1, all);
-    n.arrive("town", "town");
+    n.arrive("town", "town", "");
     n.tick(0.0, all);
     assert!(ids(&n, Lane::Banner).is_empty());
-    n.arrive("dungeon", "dungeon");
+    n.arrive("dungeon", "dungeon", "");
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner), [("place.dungeon".to_string(), 1)]);
     // Left and come back to: it is said again; and a body that arrives at a place of the
     // journey's reads that place's one name, on the sign and in the log.
     n.clear();
     n.take_said();
-    n.arrive("town", "yard");
+    n.arrive("town", "yard", "");
     n.tick(0.0, all);
     let (state, _) = lanes_on(&mut canvas, &mut n, &open(30.0), false);
     let sign = state.find_id("notice.banner").map(|b| b.text.as_str());

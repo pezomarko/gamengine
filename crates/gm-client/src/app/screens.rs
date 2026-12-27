@@ -1,6 +1,6 @@
 use super::*;
 use crate::notice::{HudLayout, Prompt};
-use gm_words::{W, say, w};
+use gm_words::{W, find, say, w};
 
 impl App {
     /// A screen has the pointer and the keys: one before the game, or the game menu
@@ -1334,6 +1334,19 @@ impl App {
         self.hud_kept.marks.place_of(at, &o.zone_name, stages)
     }
 
+    /// The named place the own body stands in (WORLD.md 16, "A place says its name"): the
+    /// first `gm_area` that holds it and has a name, as the first box wins for fog; empty
+    /// at none.
+    fn area_at(&self) -> &str {
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return "";
+        };
+        let at = c.mover.mv.origin;
+        let named = |a: &&gm_bsp::Area| a.contains(at) && find("place", &a.key, "name").is_some();
+        let mut areas = self.hud_kept.marks.areas.iter();
+        areas.find(named).map_or("", |a| a.key.as_str())
+    }
+
     /// Where the lanes and the chat stand this frame: the HUD, drawn before them, knows
     /// where its plates really are (the tracker's foot, the bar).
     fn lanes_at<C: ui::Canvas>(&self, ui: &Ui<'_, C>) -> HudLayout {
@@ -1409,8 +1422,8 @@ impl App {
         }
         if playing {
             let place = self.place_arrived_at().unwrap_or(here).to_string();
-            let here = here.to_string();
-            self.screens.notices.arrive(&here, &place);
+            let (here, area) = (here.to_string(), self.area_at().to_string());
+            self.screens.notices.arrive(&here, &place, &area);
             #[cfg(not(target_arch = "wasm32"))]
             self.screens.notices.demo_once();
         }

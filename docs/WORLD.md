@@ -4273,6 +4273,17 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   is not one); a solid of the land per character (the land's world is one for every body);
   the open leaves hidden per character among the tiles' instances (the trees' draw knows no
   character).
+- **A place says its name** (2026-12-27, K12; W6 2.2, its E6; BUILDING.md's vocabulary
+  promised it). The `gm_area` the own body comes into is named once in the banner lane, for
+  the 3 s a zone's name stands ("You arrive at the Yard." in the log), and kept in the corner
+  beside the zone's: "Monastery Valley · The Yard". The area is the first in the places'
+  order that holds the body and has a `place.<key>` row (as the first box wins for fog, so
+  the church inside the monastery); leaving one for none says nothing, and on arriving in a
+  zone only the zone's banner speaks. On a map too (the Town's Yard and Range). The zone in
+  the corner is the land's region the body stands in (`land::zone_said`, 2.4), as before:
+  the switch-over's case 56 asked for that, and it keeps the last region outside every one.
+  Rejected: the area in the arrival's banner beside the zone (two names at once for one who
+  has just come).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the

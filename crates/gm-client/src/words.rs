@@ -146,9 +146,10 @@ pub fn place(zone: &str) -> (&str, &str) {
     (name, find("place", zone, "the").unwrap_or(name))
 }
 
-/// The corner's line while playing: where one is, and the two keys that open the rest.
-pub fn corner(zone: &str, style: Mode, platform: Platform) -> String {
-    let here = say(W::CornerHere, &[("place", place(zone).0.into())]);
+/// The corner's line while playing: where one is (`place`, its name), and the two keys that
+/// open the rest.
+pub fn corner(place: &str, style: Mode, platform: Platform) -> String {
+    let here = say(W::CornerHere, &[("place", place.into())]);
     let keys = [
         caps(w(W::CornerMenu), style, platform),
         caps(w(W::CornerChat), style, platform),
@@ -307,7 +308,7 @@ mod tests {
     #[test]
     fn the_corner_and_the_objective_are_the_table_s() {
         assert_eq!(
-            corner("town", Mode::Action, Platform::Native),
+            corner(place("town").0, Mode::Action, Platform::Native),
             "Town \u{b7} Esc Menu \u{b7} Enter Chat"
         );
         assert_eq!(
@@ -315,7 +316,7 @@ mod tests {
             "Esc Menu \u{b7} Enter Chat"
         );
         assert_eq!(
-            corner("test_zone", Mode::Rpg, Platform::Native),
+            corner(place("test_zone").0, Mode::Rpg, Platform::Native),
             "test_zone \u{b7} Esc Menu \u{b7} Enter Chat"
         );
         assert_eq!(
