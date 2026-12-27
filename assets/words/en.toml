@@ -2686,7 +2686,7 @@ close_in = "It hit you from range. Close the distance, or put a wall between you
 town_altar = "The altar in the Town will do as well."   # first, to one who fell in the Dungeon with nothing but the Rite before him
 # The zone picks the advice and sends its code (`Death`): UseKit -> never_healed,
 # Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard
-# or no_parry (what the body's own guard is),
+# or no_parry (what the body's own guard is) or teach.dodge (it has none),
 # CloseIn -> close_in. The others are the client's own, from what it saw.
 default = "Watch what it does before it hits. Every blow here can be seen coming."
 

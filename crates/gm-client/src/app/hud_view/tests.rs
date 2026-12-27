@@ -28,6 +28,23 @@ fn cell(
     }
 }
 
+#[test]
+fn the_bandages_are_the_cell_that_still_has_some() {
+    let item = |n, ability, state| HotbarCell {
+        state,
+        ..cell("", keys::Action::Item(n), ability, "", "item")
+    };
+    let find = |cells: &[HotbarCell]| crate::app::lessons::kit_cell(cells).map(|c| c.action);
+    let shot = item(1, "musket_ball", "ready");
+    let kit = |state| item(3, "kit", state);
+    assert_eq!(
+        find(&[shot.clone(), kit("ready")]),
+        Some(keys::Action::Item(3))
+    );
+    assert_eq!(find(&[shot.clone(), kit("empty")]), None);
+    assert_eq!(find(&[shot]), None);
+}
+
 fn locked(mut c: HotbarCell, stage: &str, next: bool, bit: u8) -> HotbarCell {
     c.state = "locked";
     c.earned_at = Some(stage.to_string());

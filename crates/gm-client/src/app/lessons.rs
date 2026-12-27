@@ -33,6 +33,12 @@ struct Near {
     swing: bool,
 }
 
+pub(super) fn kit_cell(cells: &[HotbarCell]) -> Option<&HotbarCell> {
+    cells
+        .iter()
+        .find(|c| c.ability == KIT && c.state != "empty")
+}
+
 /// The bar's cell of this kind, when it is earned.
 fn cell(o: &Online, cells: &[HotbarCell], kind: &str) -> Option<Cell> {
     let pack = o.pack.as_ref()?;
@@ -258,10 +264,7 @@ impl App {
             second: cell(o, &cells, "second"),
             weapon: cell(o, &cells, "spell"),
             signature: cell(o, &cells, "signature"),
-            kit: cells
-                .iter()
-                .find(|c| c.ability == KIT && c.state != "empty")
-                .and_then(|kit| cell(o, std::slice::from_ref(kit), "item")),
+            kit: kit_cell(&cells).and_then(|kit| cell(o, std::slice::from_ref(kit), "item")),
             seated: c.mover.seated(),
             reloading: c.mover.reloading(c.tick),
             target: picked,
