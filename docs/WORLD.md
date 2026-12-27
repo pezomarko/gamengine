@@ -4526,3 +4526,13 @@ client's). Pins: the pair 0xa171d1762448613d, the first build 0xe85f5c736fd338e7
 arrival or its main road, nine with the valley's (its view V06): the eight eyes are rows P02 to
 P09 of the pair's and the six zones' `views.csv` (read by people), so the set the owner is shown
 can be taken again on any build.
+**The verges where the ground is not grass** (2026-12-27, package G16). A road's shoulders (its
+formation beyond its width, 1.5 to 2 m) wear the verge only where the ground they cross is the
+open grass or a field (`params.toml [verge] on`); through the heather, the rough, the forest
+floor, the clearing, the marsh, the flats and the downs they wear that ground. The verge is the
+valley's meadow, and a shoulder falls on a 4 m cell's corner node only here and there, so along
+every road through the moor and the marsh it came out as bright green blobs. Kinds only: no
+height, solid or place moves, and the roads' own cells stay `bo_road`; the navigation loses the
+shoulders off the grass as road (543 shoulder cells in the moor, 524 in the marsh; 1,943 verges
+stay). Rejected: a drier verge tint for every zone (the verge is one row, and the valley turned a
+drier one down). Test `a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass`.

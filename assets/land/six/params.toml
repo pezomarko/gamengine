@@ -137,6 +137,9 @@ points_m = [[2196, -820], [2420, -1010], [2700, -1110], [3000, -1150], [3300, -1
 curve = "a uniform Catmull-Rom spline through the points (the plan's own rule, world-plan.md 0), sampled every 6 m; open: the end points repeated"
 formed = false                    # a ground kind 3 m wide on the natural ground, as W5's lanes (its ground rises 32 to 42 m, gently)
 
+[verge]                           # G16 (2026-12-27): a road's shoulders (its formation beyond its width) wear the verge only where the ground they cross is one of these
+on = ["bo_grass", "bo_field"]     # the open grass and the fields' edges; on any other ground (the heather, the rough, the forest floor, the clearing, the marsh, the flats, the downs) a shoulder wears that ground. The verge is the valley's meadow: a shoulder falls on a 4 m cell's corner node here and there, so through the heather and the marsh it came out as bright green blobs along every road (the look of 2026-12-26, item 4). Kinds only: no height moves; the road's own cells stay road
+
 [bridges]                         # decision 1: a plain bridge wherever a road is drawn across the river or Forest Brook
 deck_thickness_m = 1.2
 parapet = { thickness_m = 0.6, height_m = 1.1 }
