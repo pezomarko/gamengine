@@ -17,6 +17,7 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::DamageType;
 use gm_model::fx::{Beat, Row, Subject};
 
+pub mod fire;
 pub mod recipes;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};

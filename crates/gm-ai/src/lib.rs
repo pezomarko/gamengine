@@ -30,8 +30,8 @@ pub use companion::{Companion, Doing, Order, Squad};
 pub use creature::Creature;
 pub use director::{
     BodyKind, Chase, CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState,
-    LandGrid, LandStats, Lesson, LootGrant, Missed, Part, Returning, Room, Turned, encounter_base,
-    post_name,
+    LandGrid, LandStats, Lesson, LootGrant, Missed, Part, Returning, Room, TileWorker, Turned,
+    encounter_base, post_name,
 };
 pub use fighter::{Engage, Fighter};
 pub use kit::{KitPlan, Role, Use};

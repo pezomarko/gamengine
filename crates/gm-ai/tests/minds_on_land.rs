@@ -573,7 +573,9 @@ fn a_move_to_on_land_is_checked_and_snapped_on_the_held_tiles() {
         director.order_on(zone, world(), commander, 1, Order::MoveTo(at), &|_| true)
     };
     let held_before = director.land().unwrap().held().0;
-    // (The first renewal held one tile, the commander's; the goal's is another.)
+    // (The first renewal posted one tile, the commander's, which comes into use at the next
+    // renewal (docs/WORLD.md 7, "As built: tiles built off the tick's thread"); the goal's is
+    // another.)
     let refused = move_to(&mut director, &zone, goal);
     println!("before the goal's tile is held: {refused:?}, {held_before} held");
     assert_eq!(refused, Err("nobody can stand there".to_string()));
@@ -613,4 +615,110 @@ fn a_move_to_on_land_is_checked_and_snapped_on_the_held_tiles() {
     let off = (at - spot).truncate().length();
     println!("walked to {at}: {off:.0} units off the spot");
     assert!(off <= 96.0, "the companion stands at the spot: {off} off");
+}
+
+/// What one run of `walked` came to: at each tick, the tiles held and the store's counts; at
+/// the end, every body's place and the tiles to the byte.
+struct Walked {
+    ticks: Vec<(Vec<[i32; 2]>, gm_ai::nav::tiles::Stats)>,
+    bodies: Vec<[u32; 3]>,
+    tiles: Vec<std::sync::Arc<gm_ai::nav::tiles::NavTile>>,
+    /// The renewals that waited for the worker (printed, never compared: it is the clock's).
+    waits: u64,
+}
+
+impl std::fmt::Debug for Walked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let last = self.ticks.last().map(|t| (t.0.len(), t.1));
+        write!(
+            f,
+            "{} ticks, at the end {last:?}, {} renewals waited",
+            self.ticks.len(),
+            self.waits
+        )
+    }
+}
+
+/// A commander lent a squad of three walks across the land past the camp for 14 seconds, with
+/// the director's renewals built inline, by a worker, or by a worker made slow on purpose.
+fn walked(worker: Option<std::time::Duration>) -> Walked {
+    use gm_ai::director::{CompanionSpec, TileWorker};
+    let mut zone = Zone::new(RATE, 1, vec![], content());
+    let ground = |x: f32, y: f32| world().ground_at(x, y).map(|g| g.height);
+    let mut grid = LandGrid::new(SIDE, Vec::new(), Box::new(ground)).unwrap();
+    if let Some(delay) = worker {
+        let collider: std::sync::Arc<gm_ai::director::Collider> = std::sync::Arc::new(world());
+        grid = grid.with_worker(TileWorker::start(collider).slowed(delay));
+    }
+    let posts = camp(Vec2::new(4300.0, 2400.0));
+    let mut director = Director::on_land(&mut zone, world(), "minds_on_land", grid, &posts, 7);
+    let commander = soldier(&mut zone, Vec2::new(500.0, 500.0), 0.0);
+    for name in ["ironclad", "mender", "frostweaver"] {
+        let spec = CompanionSpec {
+            name: name.into(),
+            build: zone.content.build(name).unwrap().clone(),
+            recruit: true,
+            hire: None,
+        };
+        director
+            .add_companion(&mut zone, world(), commander, spec)
+            .expect("a slot");
+    }
+    let legs = [Vec2::new(5500.0, 600.0), Vec2::new(5500.0, 5500.0)];
+    let mut ticks = Vec::new();
+    for t in 0..RATE.hz() * 14 {
+        let leg = legs[usize::from(t >= RATE.hz() * 7)];
+        let input = toward(&zone, commander, leg);
+        zone.drive(commander, input);
+        director.renew_tiles(&zone, world());
+        tick(&mut zone, &mut director, None);
+        let tiles = director.land().unwrap().tiles();
+        let held: Vec<[i32; 2]> = (-4..10)
+            .flat_map(|r| (-4..10).map(move |c| [c, r]))
+            .filter(|&at| tiles.held(at).is_some())
+            .collect();
+        ticks.push((held, tiles.stats()));
+    }
+    let tiles = director.land().unwrap().tiles();
+    let (held, _) = ticks.last().cloned().unwrap();
+    Walked {
+        ticks,
+        bodies: zone
+            .players()
+            .map(|p| p.mover.mv.origin.to_array().map(f32::to_bits))
+            .collect(),
+        tiles: held.iter().map(|&at| tiles.held(at).unwrap()).collect(),
+        waits: director.land().unwrap().stats.waits,
+    }
+}
+
+/// Tiles built off the tick's thread (docs/WORLD.md 7, "As built: tiles built off the tick's
+/// thread"): a renewal's tiles come into use at the next renewal whoever builds them and however
+/// slowly. The same seed run with the builds inline, on a worker, and on a worker that sleeps a
+/// fifth of a second before each job holds the same tiles in the same ticks, builds them to the
+/// byte, and moves every body the same to the bit. (No clock is asked: the slow worker's
+/// renewals wait for it.)
+#[test]
+fn a_slow_worker_changes_no_tick_of_the_zone() {
+    let inline = walked(None);
+    let fast = walked(Some(std::time::Duration::ZERO));
+    let slow = walked(Some(std::time::Duration::from_millis(200)));
+    println!("inline {inline:?}; a worker {fast:?}; a slow worker {slow:?}");
+    // The walk built tiles in its renewals, and took them in a renewal after it picked them.
+    let built = |w: &Walked, t: usize| w.ticks[t].1.built;
+    assert!(built(&inline, inline.ticks.len() - 1) > built(&inline, 0) + 5);
+    let first = (0..inline.ticks.len())
+        .find(|&t| built(&inline, t) > built(&inline, 0))
+        .expect("a tile built in a renewal");
+    assert!(first >= RATE.hz() as usize, "taken in at tick {first}");
+    for (name, other) in [("a worker", &fast), ("a slow worker", &slow)] {
+        for (t, (a, b)) in inline.ticks.iter().zip(&other.ticks).enumerate() {
+            assert_eq!(a, b, "{name}: tick {t}");
+        }
+        assert_eq!(inline.bodies, other.bodies, "{name}: the bodies");
+        assert_eq!(inline.tiles.len(), other.tiles.len());
+        for (a, b) in inline.tiles.iter().zip(&other.tiles) {
+            assert!(a.identical(b), "{name}: the tile at {:?}", a.at());
+        }
+    }
 }
