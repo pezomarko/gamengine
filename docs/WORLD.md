@@ -2132,7 +2132,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
   `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
   not the manifest's, and a piece that fails (once more at the start, then every four
-  seconds behind it, its ground open until it comes). The tiles read are kept, 256 of
+  seconds behind it, its ground open until it comes). A file that has not come in 10 s is
+  given up (its request aborted) and counts as failed, so one that never answers delays the
+  first frame by 10 s and does not hold it, nor a world nor the pieces (review RV7, finding
+  5: no frame in 60 s); the manifest is waited for 45 s, as a map is. The tiles read are kept, 256 of
   them, trimmed once a frame and never inside a job, and a world made without a tile that
   may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
   own window go as it read the tiles that had come, walled them off under the body, and

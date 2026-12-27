@@ -77,19 +77,44 @@ pub async fn fetch_cached(url: &str, reload: bool) -> Result<(Vec<u8>, u64), Str
     } else {
         web_sys::RequestCache::ForceCache
     });
-    let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
-        .await
-        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
-        .unchecked_into();
-    if !response.ok() {
-        return Err(format!("fetching {url}: HTTP {}", response.status()));
+    // A request that has not answered in `FETCH_LIMIT_MS` is given up and its connection
+    // freed (review RV7, finding 5: one that never answered held the start for good).
+    let abort = web_sys::AbortController::new().ok();
+    if let Some(a) = &abort {
+        init.set_signal(Some(&a.signal()));
     }
-    let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
-        .await
-        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?;
-    let bytes = Uint8Array::new(&buffer).to_vec();
-    Ok((bytes, transferred(&response.url())))
+    let fetched = async {
+        let response: web_sys::Response =
+            JsFuture::from(window.fetch_with_str_and_init(url, &init))
+                .await
+                .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
+                .unchecked_into();
+        if !response.ok() {
+            return Err(format!("fetching {url}: HTTP {}", response.status()));
+        }
+        let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
+            .await
+            .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?;
+        let bytes = Uint8Array::new(&buffer).to_vec();
+        Ok((bytes, transferred(&response.url())))
+    };
+    match timeout_ms(FETCH_LIMIT_MS, fetched).await {
+        Some(got) => got,
+        None => {
+            if let Some(a) = abort {
+                a.abort();
+            }
+            Err(format!(
+                "fetching {url}: no answer in {} s",
+                FETCH_LIMIT_MS / 1000
+            ))
+        }
+    }
 }
+
+/// How long a land's file may take to come before it is given up and counted as failed,
+/// milliseconds (it is asked again, of the site, after the pause).
+pub const FETCH_LIMIT_MS: u32 = 10_000;
 
 /// The bytes the last fetch of the absolute address `url` took over the network
 /// (`PerformanceResourceTiming.transferSize`: 0 when the browser's cache answered).

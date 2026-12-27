@@ -70,6 +70,7 @@ web-sys = { version = "0.3.106", features = [
     "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Location",
     "UrlSearchParams", "Performance", "console",
     "Request", "RequestInit", "RequestCache", "Response", "ResponseInit", "Headers",
+    "AbortController", "AbortSignal",
     "Cache", "CacheStorage", "Storage",
     # Sound (SOUND.md 5): the browser's own mixer.
     "AudioContext", "BaseAudioContext", "AudioContextState", "AudioBuffer", "AudioBufferSourceNode",

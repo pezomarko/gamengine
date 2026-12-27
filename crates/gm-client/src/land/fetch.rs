@@ -60,8 +60,10 @@ impl Files {
             None => format!("{:x}", js_sys::Date::now() as u64),
         };
         let url = format!("{base}/{MANIFEST}?h={stamp}");
-        let bytes = crate::web::fetch_bytes(&url)
-            .await?
+        // Not for ever (review RV7, finding 5): a map's fetch waits 45 s, the manifest so.
+        let bytes = crate::web::timeout_ms(45_000, crate::web::fetch_bytes(&url))
+            .await
+            .unwrap_or_else(|| Err(format!("{url}: no answer in 45 s")))?
             .ok_or_else(|| format!("{url}: no such land on this site"))?;
         let hash = fnv1a64(&bytes);
         if let Some(h) = wanted.filter(|&h| h != hash) {
