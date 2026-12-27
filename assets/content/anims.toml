@@ -31,7 +31,8 @@
 # [[play]]  which clip a state plays: `state` (the snapshot's stance, VOCABULARY.md 14;
 #           `blow` is the three of a swing: windup, swing, recover), `hold` (what the right
 #           hand holds: any, empty, other, or a name of [holds]; the exact hold wins over
-#           `any`; a guard and a parry go by the left hand's when it holds something),
+#           `any`; a guard and a parry go by the left hand's when it holds something, and a
+#           cast when that hold has cast rows of its own: a shield's),
 #           `clip`. More:
 #             ability  the row is this ability's own, whatever is held (the sparring
 #                      master's drill, a kick); it wins over the hold's rows

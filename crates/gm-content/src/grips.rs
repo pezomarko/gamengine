@@ -254,6 +254,31 @@ fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, Cont
     })
 }
 
+/// What is wrong with a hold's second hand's way and its kick.
+fn way_problems(hold: &str, row: &HoldRow) -> Vec<String> {
+    let mut problems = Vec::new();
+    if let Some(second) = &row.second {
+        let palm = matches!(second.palm.as_deref(), None | Some("under" | "over"));
+        let sane =
+            (0.0..=3.0).contains(&second.apart) && second.slide > 0.05 && second.slide <= 1.0;
+        if !palm || !sane {
+            problems.push(format!(
+                "{FILE}: hold {hold}: `second` has `apart` within 3 breadths of the \
+                 shoulders, `palm` \"under\" or \"over\", `slide` within 0.05 to 1"
+            ));
+        }
+    }
+    let sane = |k: KickRow| {
+        (0.0..=0.5).contains(&k.back) && k.up.abs() <= 45.0 && (0.0..=1.0).contains(&k.secs)
+    };
+    if row.kick.is_some_and(|k| !sane(k)) {
+        problems.push(format!(
+            "{FILE}: hold {hold}: a kick is at most half an arm back, 45 degrees up, a second long"
+        ));
+    }
+    problems
+}
+
 impl Grips {
     /// `dir/grips.toml` with the holds of `dir/anims.toml`; an empty table for a content
     /// directory without the file.
@@ -363,18 +388,7 @@ impl Grips {
                 ));
             }
             states(&row.two, &format!("hold {hold}"), &mut problems);
-            if let Some(second) = &row.second {
-                let palm = matches!(second.palm.as_deref(), None | Some("under" | "over"));
-                let sane = (0.0..=3.0).contains(&second.apart)
-                    && second.slide > 0.05
-                    && second.slide <= 1.0;
-                if !palm || !sane {
-                    problems.push(format!(
-                        "{FILE}: hold {hold}: `second` has `apart` within 3 breadths of the \
-                         shoulders, `palm` \"under\" or \"over\", `slide` within 0.05 to 1"
-                    ));
-                }
-            }
+            problems.extend(way_problems(hold, row));
             for s in [&row.stance, &row.guard].into_iter().flatten() {
                 let unit =
                     |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
@@ -389,15 +403,13 @@ impl Grips {
                     states(names, &format!("hold {hold}: stance"), &mut problems);
                 }
             }
-            let sane = |k: KickRow| {
-                (0.0..=0.5).contains(&k.back) && k.up.abs() <= 45.0 && (0.0..=1.0).contains(&k.secs)
-            };
-            if row.kick.is_some_and(|k| !sane(k)) {
-                problems.push(format!(
-                    "{FILE}: hold {hold}: a kick is at most half an arm back, 45 degrees up, a second long"
-                ));
-            }
         }
+        self.path_problems(&mut problems);
+        problems
+    }
+
+    /// What is wrong with the blows' paths: their keys' count, order and numbers.
+    fn path_problems(&self, problems: &mut Vec<String>) {
         for (name, row) in &self.blows {
             let unit = |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
             let timed = row.keys.windows(2).all(|w| w[0].t < w[1].t);
@@ -429,7 +441,6 @@ impl Grips {
                 }
             }
         }
-        problems
     }
 
     /// The paths for the bundle, in their names' order: what a play row's `path` indexes.

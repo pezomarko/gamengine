@@ -125,7 +125,7 @@ guard = { at = [0.72, 0.42, -0.50], to = [0.45, -0.66, 0.60], edge = [0.0, 0.67,
 # before the chest. In a blow the leading hand slides down to the rear one.
 [hold.hafted]
 two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
-second = { apart = 1.0, palm = "under", slide = 0.6 }
+second = { apart = 1.0, palm = "under", slide = 0.4 }
 stance = { at = [0.34, 0.22, -0.56], to = [0.30, -0.84, 0.45], edge = [0.0, 0.6, 0.8], two = true }
 guard = { at = [0.50, 0.40, -0.42], to = [0.12, -0.86, 0.50], edge = [0.0, 0.67, 0.74], two = true }
 
@@ -134,7 +134,7 @@ guard = { at = [0.50, 0.40, -0.42], to = [0.12, -0.86, 0.50], edge = [0.0, 0.67,
 # thrust is both hands' (`blow.thrust`).
 [hold.spear]
 two = ["guard", "parry", "stagger"]
-second = { apart = 1.0, palm = "under", slide = 0.6 }
+second = { apart = 1.0, palm = "under", slide = 0.5 }
 stance = { at = [0.50, 0.30, -0.74], to = [0.72, -0.50, 0.48], two = true }
 guard = { at = [0.55, 0.38, -0.60], to = [0.25, -0.70, 0.66], two = true }
 
@@ -142,7 +142,7 @@ guard = { at = [0.55, 0.38, -0.60], to = [0.25, -0.70, 0.66], two = true }
 # across the body.
 [hold.staff]
 two = ["windup", "swing", "recover", "guard", "parry"]
-second = { apart = 1.0, palm = "under", slide = 0.6 }
+second = { apart = 1.0, palm = "under", slide = 0.5 }
 stance = { at = [0.38, 0.38, -0.58], to = [0.04, 0.16, 1.0] }
 guard = { at = [0.64, 0.38, -0.55], to = [0.24, -0.60, 0.76], two = true }
 
@@ -192,8 +192,10 @@ stance = { at = [0.40, 0.10, -0.75], to = [0.3, 0.2, 1.0], states = ["run", "air
 
 # The blow of two hands from on high: lifted upright before the right shoulder, raised
 # before the brow with the point laid back over the head and the trunk wound and leaned
-# back, and down across the body to before the left hip, where the butt passes outside the
-# body. The hands stay before the body all the way (a small body's head stands higher than
+# back, and down the middle to before the right hip, the point forward and across: the butt
+# stays outside the right hip from the port to the port (a great sword's hilt runs 8 units
+# behind the fist: across the belly of a small body there is no room for it). The hands
+# stay before the body all the way (a small body's head stands higher than
 # its hands reach clear over, and a broad body's other hand does not reach a hilt held
 # beside the ear), and the flat is to the front until the cut begins (a great sword's
 # cross is half an arm wide: edge on, it would stand in a small body's chest). Every great
@@ -204,11 +206,10 @@ two = true
 keys = [
     { t = 0.40, at = [0.48, 0.24, -0.12], to = [-0.08, -0.10, 0.99], edge = [0.2, 0.95, 0.2], turn = 10, lean = -4, slide = 0.2 },
     { t = 0.80, at = [0.46, 0.20, 0.36], to = [-0.66, 0.12, 0.74], edge = [0.3, 0.9, 0.3], turn = 22, lean = -12, slide = 0.4 },
-    { t = 1.00, at = [0.52, 0.16, 0.46], to = [-0.30, 0.08, 0.95], edge = [0.75, 0.6, 0.25], turn = 16, lean = -8, slide = 0.6 },
-    { t = 1.50, at = [0.72, 0.02, 0.10], to = [0.82, 0.08, 0.56], edge = [0.56, 0.0, -0.82], turn = 0, lean = 14, slide = 1.0 },
-    { t = 2.00, at = [0.60, -0.20, -0.42], to = [0.93, 0.26, -0.27], edge = [-0.27, 0.0, -0.96], turn = -16, lean = 32, slide = 1.0 },
-    { t = 2.45, at = [0.56, -0.20, -0.46], to = [0.92, 0.24, -0.31], edge = [-0.31, 0.0, -0.95], turn = -14, lean = 30, slide = 1.0 },
-    { t = 2.78, at = [0.58, 0.02, -0.42], to = [0.86, -0.36, 0.12], edge = [-0.1, 0.5, 0.86], turn = -4, lean = 12, slide = 1.0 },
+    { t = 1.00, at = [0.52, 0.18, 0.46], to = [-0.30, 0.08, 0.95], edge = [0.75, 0.6, 0.25], turn = 16, lean = -8, slide = 0.6 },
+    { t = 1.50, at = [0.72, 0.10, 0.10], to = [0.82, -0.10, 0.56], edge = [0.56, 0.0, -0.82], turn = 0, lean = 14, slide = 1.0 },
+    { t = 2.00, at = [0.56, 0.22, -0.42], to = [0.86, -0.42, -0.29], edge = [-0.29, 0.0, -0.96], turn = -12, lean = 32, slide = 1.0 },
+    { t = 2.45, at = [0.52, 0.22, -0.46], to = [0.84, -0.44, -0.31], edge = [-0.31, 0.0, -0.95], turn = -10, lean = 30, slide = 1.0 },
 ]
 
 # The slam: the same rise, and the head on the ground at the moment the ground is struck
@@ -218,36 +219,40 @@ two = true
 keys = [
     { t = 0.35, at = [0.48, 0.24, -0.10], to = [-0.08, -0.10, 0.99], edge = [0.2, 0.95, 0.2], turn = 8, lean = -4, slide = 0.2 },
     { t = 0.65, at = [0.48, 0.18, 0.42], to = [-0.50, 0.10, 0.86], edge = [0.6, 0.7, 0.3], turn = 16, lean = -10, slide = 0.5 },
-    { t = 0.85, at = [0.70, 0.04, 0.16], to = [0.74, 0.08, 0.66], edge = [0.66, 0.0, -0.74], turn = 2, lean = 10, slide = 1.0 },
-    { t = 1.00, at = [0.62, -0.10, -0.50], to = [0.88, 0.14, -0.45], edge = [-0.45, 0.0, -0.89], turn = -10, lean = 34, slide = 1.0 },
-    { t = 2.00, at = [0.60, -0.10, -0.52], to = [0.86, 0.14, -0.48], edge = [-0.48, 0.0, -0.88], turn = -10, lean = 32, slide = 1.0 },
+    { t = 0.85, at = [0.70, 0.10, 0.16], to = [0.74, -0.08, 0.66], edge = [0.66, 0.0, -0.74], turn = 2, lean = 10, slide = 1.0 },
+    { t = 1.00, at = [0.58, 0.20, -0.50], to = [0.82, -0.36, -0.45], edge = [-0.45, 0.0, -0.89], turn = -10, lean = 34, slide = 1.0 },
+    { t = 2.00, at = [0.56, 0.20, -0.52], to = [0.80, -0.36, -0.48], edge = [-0.48, 0.0, -0.88], turn = -10, lean = 32, slide = 1.0 },
 ]
 
-# The blow of two hands from the side: drawn back to the right with the trunk wound, and
-# swept level from right to left through what stands before, the edge leading, about the
-# rear hand, which stays by the right hip (a scythe's snath runs 21 units behind that hand:
-# swept about the body's middle it went through the belly). A staff's blow and a scythe's.
+# The blow of two hands from the side: lifted before the right shoulder and laid back
+# over it with the trunk wound, and cut across and down from right to left through what
+# stands before, the edge leading, the hands coming from before the right shoulder to
+# before the belly. The butt stays before the body and then outside the right hip all the
+# way: a staff has 11 units of shaft behind the fist and a scythe 21 of snath, and a level
+# sweep about the fist took them through the belly. A staff's blow and a scythe's.
 [blow.sweep]
 two = true
 keys = [
-    { t = 0.45, at = [0.18, 0.44, -0.30], to = [-0.25, 0.70, 0.66], edge = [0.9, 0.4, 0.0], turn = 26, slide = 0.5 },
-    { t = 0.85, at = [0.10, 0.48, -0.24], to = [-0.50, 0.75, 0.42], edge = [0.8, 0.6, 0.0], turn = 40, lean = -4, slide = 0.6 },
-    { t = 1.00, at = [0.16, 0.48, -0.26], to = [-0.12, 0.95, 0.28], edge = [1.0, 0.12, 0.0], turn = 30, lean = -2, slide = 0.8 },
-    { t = 1.50, at = [0.36, 0.40, -0.30], to = [0.92, 0.36, 0.06], edge = [0.38, -0.92, 0.0], turn = 0, lean = 8, slide = 1.0 },
-    { t = 2.00, at = [0.40, 0.22, -0.32], to = [0.52, -0.84, 0.10], edge = [-0.84, -0.52, 0.0], turn = -26, lean = 12, slide = 1.0 },
-    { t = 2.45, at = [0.38, 0.20, -0.34], to = [0.36, -0.92, 0.14], edge = [-0.92, -0.36, 0.0], turn = -28, lean = 10, slide = 1.0 },
+    { t = 0.45, at = [0.42, 0.34, -0.10], to = [-0.10, 0.30, 0.95], edge = [0.9, 0.2, 0.1], turn = 14, slide = 0.3 },
+    { t = 0.85, at = [0.40, 0.36, 0.06], to = [-0.42, 0.50, 0.76], edge = [0.8, 0.1, 0.4], turn = 30, lean = -4, slide = 0.5 },
+    { t = 1.00, at = [0.44, 0.36, 0.04], to = [-0.10, 0.60, 0.80], edge = [0.9, -0.2, 0.2], turn = 26, lean = -2, slide = 0.7 },
+    { t = 1.50, at = [0.52, 0.30, -0.22], to = [0.80, -0.50, 0.12], edge = [-0.5, -0.8, -0.2], turn = 0, lean = 8, slide = 1.0 },
+    { t = 2.00, at = [0.44, 0.22, -0.34], to = [0.30, -0.94, -0.10], edge = [-0.9, -0.3, -0.2], turn = -24, lean = 12, slide = 1.0 },
+    { t = 2.45, at = [0.42, 0.22, -0.36], to = [0.22, -0.96, -0.08], edge = [-0.95, -0.22, -0.2], turn = -26, lean = 10, slide = 1.0 },
 ]
 
 # The thrust of two hands: the shaft drawn back beside the right ribs with the left side
-# leading, and driven level through the leading hand, which the other comes up to.
+# leading, and driven level through the leading hand, which the other comes up to. The rear
+# hand stays outside the right hip all the way: a spear has a hand and a half of shaft
+# behind it (14 units), which driven down the middle went through the belly.
 [blow.thrust]
 two = true
 keys = [
     { t = 0.50, at = [0.06, 0.44, -0.44], to = [0.96, -0.26, 0.06], turn = 26, lean = -4 },
     { t = 0.90, at = [-0.10, 0.46, -0.40], to = [0.97, -0.24, 0.04], turn = 36, lean = -8 },
     { t = 1.00, at = [-0.04, 0.45, -0.39], to = [0.97, -0.22, 0.04], turn = 34, lean = -6, slide = 0.1 },
-    { t = 2.00, at = [0.60, 0.12, -0.30], to = [0.99, -0.08, 0.02], turn = 2, lean = 22, slide = 1.0 },
-    { t = 2.45, at = [0.56, 0.14, -0.31], to = [0.99, -0.10, 0.03], turn = 4, lean = 20, slide = 1.0 },
+    { t = 2.00, at = [0.52, 0.44, -0.30], to = [0.98, -0.18, 0.02], turn = 2, lean = 22, slide = 1.0 },
+    { t = 2.45, at = [0.48, 0.44, -0.31], to = [0.98, -0.20, 0.03], turn = 4, lean = 20, slide = 1.0 },
 ]
 
 # The pommel: the fist cocked by its own shoulder with the blade up and back past the

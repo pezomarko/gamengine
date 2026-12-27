@@ -245,6 +245,7 @@ impl World {
     /// great weapon always; a staff in a blow and in the guard, it stands in one hand between
     /// them and casts with one; a bow never, the right hand draws). Not on the way to the
     /// ground, and not on the back.
+    #[cfg(test)]
     fn both(&self, weapon: &Weapon, stance: &Stance) -> bool {
         Self::does(stance).is_some_and(|beat| self.asked(weapon, stance, &beat))
     }
@@ -808,13 +809,17 @@ mod tests {
     const GIVE: usize = 3;
 
     fn official(weapons: &[String]) -> World {
+        official_on(weapons, &[])
+    }
+
+    fn official_on(weapons: &[String], bodies: &[String]) -> World {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         World::load(&Asked {
             content: &root.join("content"),
             built: &root.join("built/content"),
             out: Path::new(""),
             weapons,
-            bodies: &[],
+            bodies,
             close: false,
             back: false,
             count_only: true,
@@ -846,6 +851,54 @@ mod tests {
         let all = count::table(&count::totals(&rows));
         assert!(over.is_empty(), "{}\n{all}", over.join("\n"));
     }
+
+    /// The cast's bodies and the Warden: with the players' twelve, the 24 of the bundle that
+    /// have hands to hold with.
+    const CAST: [&str; 12] = [
+        "armourer",
+        "cutthroat",
+        "ironclad",
+        "keeper",
+        "outfitter",
+        "quartermaster",
+        "shieldbearer",
+        "smith",
+        "venomer",
+        "warden",
+        "weaponsmith",
+        "yard_master",
+    ];
+
+    /// LOOK.md 6.8: in no frame of any attack a weapon acts, standing or at a run, on any of
+    /// the 24 armed bodies, does a haft or a blade go through its holder's head or trunk,
+    /// and in none is a hand that should be on it off it. (A shield is a board on the arm
+    /// and no haft: the tower shield's bash still takes its edge into a small body's trunk,
+    /// and is held by its ceiling.)
+    #[test]
+    fn no_attack_takes_a_haft_or_a_blade_through_its_holder_on_any_body() {
+        let players = official(&["sword".into()]);
+        let mut bodies: Vec<String> = players.bodies.iter().map(|b| b.key.clone()).collect();
+        bodies.extend(CAST.map(String::from));
+        let world = official_on(&[], &bodies);
+        assert_eq!(world.bodies.len(), 24);
+        let rows = count::some(&world, |stance| stance.act.is_some());
+        assert!(rows.len() > 1500, "{} attacks", rows.len());
+        let wrong: Vec<String> = (rows.iter())
+            .filter(|r| !world.weapons.iter().any(|w| w.key == r.weapon && w.on_arm()))
+            .filter(|r| r.head + r.trunk + r.right + r.left > 0)
+            .map(|r| {
+                format!(
+                    "{} with {}, {} ({}): head {}, trunk {}, hands off {} and {}",
+                    r.body, r.weapon, r.stance, r.clip, r.head, r.trunk, r.right, r.left
+                )
+            })
+            .collect();
+        assert!(wrong.len() <= ATTACKS_LEFT, "{} attacks:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// The attacks that still show a frame or two of it, of some 2,000 (weapon, body,
+    /// attack): lower it when one is mended.
+    const ATTACKS_LEFT: usize = 0;
 
     #[test]
     fn a_blade_through_the_head_is_counted_and_one_before_it_is_not() {

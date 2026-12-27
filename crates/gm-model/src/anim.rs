@@ -1135,39 +1135,7 @@ impl Animator {
         motion: &Motion<'_>,
     ) -> Pose {
         if state != self.state {
-            // A knockdown that ends gets the body up (SOLDIER-KIT.md 2.4), when the set has
-            // the clip; a stance but the idle and the stride cuts the getting up.
-            let up = self.state == anim::DOWN && !motion.rigid;
-            self.rising = match motion.clips {
-                Some(set) if up && matches!(state, anim::IDLE | anim::RUN) => set
-                    .clips
-                    .iter()
-                    .position(|c| c.key == GET_UP)
-                    .map(Beside::begun),
-                _ if matches!(state, anim::IDLE | anim::RUN) => self.rising,
-                _ => None,
-            };
-            self.from = self.current;
-            // A blow on its weapon's path goes on along it from its wind-up into its swing
-            // and from its swing into its recovery (LOOK.md 6.8): the path is one, and a
-            // fade from where the last part ended would hold the weapon back behind it.
-            self.fade = match self.on_path(state, motion) {
-                true => 1.0,
-                false => 0.0,
-            };
-            self.fade_over = fade_secs(state);
-            // (Into a swing from whatever came before it, its wind-up's samples lost too.)
-            self.struck =
-                state == anim::SWING || (self.state == anim::WINDUP && state == anim::RECOVER);
-            // A cast that reached its moment and is over the next frame still kicks.
-            let cast = self.state == anim::CAST && !self.shot;
-            if cast && motion.act.is_some_and(|a| self.t >= a.windup * KICK_NEAR) {
-                self.kick = Some(0.0);
-            }
-            self.shot = false;
-            self.t = 0.0;
-            self.state = state;
-            self.crouched = crouched;
+            self.change(state, crouched, motion);
         } else if crouched != self.crouched {
             self.from = self.current;
             self.fade = 0.0;
@@ -1232,6 +1200,44 @@ impl Animator {
         self.keep_clear(&input, motion);
         self.second_hand(&input, dt, motion);
         self.current
+    }
+
+    /// The stance changes: the fade from where the body is, the getting up after a
+    /// knockdown, a shot's kick, the clock from nothing.
+    fn change(&mut self, state: u8, crouched: bool, motion: &Motion<'_>) {
+        // A knockdown that ends gets the body up (SOLDIER-KIT.md 2.4), when the set has
+        // the clip; a stance but the idle and the stride cuts the getting up.
+        let up = self.state == anim::DOWN && !motion.rigid;
+        self.rising = match motion.clips {
+            Some(set) if up && matches!(state, anim::IDLE | anim::RUN) => set
+                .clips
+                .iter()
+                .position(|c| c.key == GET_UP)
+                .map(Beside::begun),
+            _ if matches!(state, anim::IDLE | anim::RUN) => self.rising,
+            _ => None,
+        };
+        self.from = self.current;
+        // A blow on its weapon's path goes on along it from its wind-up into its swing
+        // and from its swing into its recovery (LOOK.md 6.8): the path is one, and a
+        // fade from where the last part ended would hold the weapon back behind it.
+        self.fade = match self.on_path(state, motion) {
+            true => 1.0,
+            false => 0.0,
+        };
+        self.fade_over = fade_secs(state);
+        // (Into a swing from whatever came before it, its wind-up's samples lost too.)
+        self.struck =
+            state == anim::SWING || (self.state == anim::WINDUP && state == anim::RECOVER);
+        // A cast that reached its moment and is over the next frame still kicks.
+        let cast = self.state == anim::CAST && !self.shot;
+        if cast && motion.act.is_some_and(|a| self.t >= a.windup * KICK_NEAR) {
+            self.kick = Some(0.0);
+        }
+        self.shot = false;
+        self.t = 0.0;
+        self.state = state;
+        self.crouched = crouched;
     }
 
     /// Whether the stance `next` goes on along the path the present one is on: the swing
@@ -1312,10 +1318,9 @@ impl Animator {
             let (on, slid) = (ease(two), if led { slid } else { ease(slid) });
             let gives = if led { Gives::Weapon } else { Gives::Trunk };
             crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
-            // (What drawing it in took into the body is taken out again, and the arm bent
-            // to it where it then is.)
-            if led && crate::blow::keep_clear(&mut self.current, &rig, grip, grip.left) {
-                let gives = Gives::Nothing;
+            // (What drawing it in took into the body is taken out again, and drawn in once
+            // more by what is then short: a finger's breadth, within what it is kept clear by.)
+            if crate::blow::keep_clear(&mut self.current, &rig, grip, grip.left) {
                 crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid, gives);
             }
         }

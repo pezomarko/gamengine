@@ -153,7 +153,14 @@ two-handed holds are "a later phase". Proposed, the fifth value and the rule for
   fist is near the butt: the great axe's and the maul's palms are set back on their hafts
   (`palm` of their rows). A hilt (great sword, claymore) and a stock keep the fixed
   point. A test holds, on every body of the bundle, the hands apart by that measure with
-  the leading palm under the haft and the rear palm not, standing, striding and guarding. A point out of reach is first slid towards the first
+  the leading palm under the haft and the rear palm not, standing, striding and guarding.
+  **In a blow the weapon leads (LOOK.md 6.8)**: the blow's path says, moment by moment,
+  how far the leading hand has slid down (`slide` of its keys): apart in the lift, down
+  to the rear hand through the cut, and it stays down on the way home and goes back up
+  once the weapon is carried again. A weapon on a path is not drawn in to a hand that
+  cannot reach it past what it was led round: where it is placed, the trunk is turned for
+  the reach (by the least turn that does, found smoothly), then the weapon is held
+  nearer the middle before the chest, and only what is still short draws it in. A point out of reach is first slid towards the first
   hand (down to four tenths of the way: a broad body with short arms holds its hands
   nearer together); then the shoulders are turned under the weapon, which stays where
   the clip has it (the trunk turned step by step, the head left looking where it looked,

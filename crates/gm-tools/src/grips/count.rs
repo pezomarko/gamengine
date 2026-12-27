@@ -293,26 +293,6 @@ fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
     let judged: Vec<Judged> = (world.play(body, weapon, stance).iter().skip(from))
         .map(|f| judge(world, body, weapon, f.both, f))
         .collect();
-    if std::env::var_os("GM_GRIPS_FRAMES").is_some() {
-        for (n, j) in judged.iter().enumerate() {
-            if j.in_head() || j.in_trunk() || j.left_off() {
-                eprintln!(
-                    "{} {} {}: frame {n} ({:.3} s) head {:.1} trunk {:.1} left {:?}",
-                    body.key, weapon.key, stance.name, n as f32 * super::DT, j.head, j.trunk, j.left
-                );
-            }
-        }
-    }
-    if std::env::var_os("GM_GRIPS_FRAMES").is_some() {
-        for (n, j) in judged.iter().enumerate() {
-            if j.in_head() || j.in_trunk() || j.left_off() {
-                eprintln!(
-                    "{} {} {}: frame {n} ({:.3} s) head {:.1} trunk {:.1} left {:?}",
-                    body.key, weapon.key, stance.name, n as f32 * super::DT, j.head, j.trunk, j.left
-                );
-            }
-        }
-    }
     let many = |is: fn(&Judged) -> bool| judged.iter().filter(|j| is(j)).count();
     let worst = |of: fn(&Judged) -> Option<f32>| {
         let most = judged.iter().filter_map(of).reduce(f32::max);
@@ -336,12 +316,17 @@ fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
 
 /// Every weapon in the hands of every body, in every stance.
 pub fn all(world: &World) -> Vec<Row> {
+    some(world, |_| true)
+}
+
+/// The same for the stances `kept` alone: the attacks, where only they are asked about.
+pub fn some(world: &World, kept: impl Fn(&Stance) -> bool + Sync) -> Vec<Row> {
     let pairs: Vec<(&Weapon, &Body)> = (world.weapons.iter())
         .flat_map(|w| world.bodies.iter().map(move |b| (w, b)))
         .collect();
     let rows = each(&pairs, |(weapon, body)| {
         let stances = world.stances(body, weapon);
-        let rows = stances.iter().map(|s| row(world, body, weapon, s));
+        let rows = (stances.iter().filter(|s| kept(s))).map(|s| row(world, body, weapon, s));
         rows.collect::<Vec<Row>>()
     });
     rows.into_iter().flatten().collect()

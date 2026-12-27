@@ -374,14 +374,19 @@ impl Part {
             true => ((d.z - (half.z - dome)) / dome).max(0.0),
             false => 0.0,
         };
+        let cut = 4;
         let (qx, qy) = (d.x / half.x, d.y / half.y);
-        let round = (qx.powi(4) + qy.powi(4)).sqrt().sqrt();
+        let round = (qx.powi(cut) + qy.powi(cut)).powf(1.0 / cut as f32);
         let f = (round * round + up * up).sqrt();
         if f >= 1.0 {
             return None;
         }
-        let flat = round.max(1e-3).powi(2);
-        let out = Vec3::new(qx.powi(3) / flat / half.x, qy.powi(3) / flat / half.y, up / dome);
+        let flat = round.max(1e-3).powi(cut - 2);
+        let out = Vec3::new(
+            qx.powi(cut - 1) / flat / half.x,
+            qy.powi(cut - 1) / flat / half.y,
+            up / dome,
+        );
         let out = out.normalize_or(Vec3::X);
         let reach = (Vec3::new(half.x, half.y, dome) * out).length();
         Some(((1.0 - f) * reach, out))
@@ -389,9 +394,14 @@ impl Part {
 }
 
 impl Flesh {
-    /// The parts of a mesh: over its vertices as it was made (arms out), those between the
-    /// shoulders' joints, by the heights of the bones' pivots.
-    pub fn of_mesh(pivots: &[Vec3; BONES], vertices: impl Iterator<Item = Vec3>) -> Flesh {
+    /// The parts of a mesh: over its vertices as it was made (arms out), each with the bone
+    /// it hangs on most, by the heights of the bones' pivots: those between the shoulders'
+    /// joints, and those beyond them that hang on the trunk or the head (a breastplate's
+    /// wings, a pauldron on the chest, a hat's brim: not the arms).
+    pub fn of_mesh(
+        pivots: &[Vec3; BONES],
+        vertices: impl Iterator<Item = (Vec3, usize)>,
+    ) -> Flesh {
         let z = |b: usize| pivots[b].z;
         let broad = pivots[bone::UPPER_ARM_L].y.abs();
         let low = z(bone::THIGH_L).min(z(bone::THIGH_R));
@@ -402,11 +412,27 @@ impl Flesh {
             (bone::HEAD, z(bone::NECK), f32::MAX),
         ];
         let mut boxes = [(Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)); PARTS];
-        for p in vertices.filter(|p| p.y.abs() <= broad) {
+        let trunk = [bone::HIPS, bone::SPINE, bone::CHEST, bone::NECK, bone::HEAD];
+        // What hangs on the hips below their band (a skirt, tassets, the seat) and on the
+        // chest above its own (the shoulders' tops, a collar, pauldrons): the lowest and the
+        // highest of them, which the two bands reach to.
+        let (mut skirt, mut collar) = (low, z(bone::NECK));
+        for (p, on) in vertices.filter(|(p, on)| p.y.abs() <= broad || trunk.contains(on)) {
+            match on {
+                bone::HIPS => skirt = skirt.min(p.z),
+                bone::CHEST | bone::NECK => collar = collar.max(p.z),
+                _ => {}
+            }
             for (k, (b, lo, hi)) in bands.iter().enumerate() {
                 // (The head's breadth is its own; its column goes down round the neck.)
-                let own = *b != bone::HEAD || p.z >= z(bone::HEAD);
-                if p.z >= *lo && p.z < *hi && own {
+                let own = match *b {
+                    bone::HEAD => p.z >= z(bone::HEAD),
+                    bone::HIPS => p.z < *hi && (p.z >= *lo || on == bone::HIPS),
+                    bone::CHEST => p.z >= *lo && (p.z < *hi || matches!(on, bone::CHEST | bone::NECK)),
+                    _ => true,
+                };
+                let within = matches!(*b, bone::HIPS | bone::CHEST) || (p.z >= *lo && p.z < *hi);
+                if within && own {
                     boxes[k] = (boxes[k].0.min(p), boxes[k].1.max(p));
                 }
             }
@@ -417,10 +443,13 @@ impl Flesh {
             if least.x > most.x {
                 continue;
             }
-            // (A band of the trunk is whole from pivot to pivot, whatever its vertices' heights.)
-            let (lo, hi) = match *b == bone::HEAD {
-                true => (*lo, most.z),
-                false => (*lo, *hi),
+            // (A band of the trunk is whole from pivot to pivot, whatever its vertices'
+            // heights; the hips' reaches down to the skirt, the chest's up to the collar.)
+            let (lo, hi) = match *b {
+                bone::HEAD => (*lo, most.z),
+                bone::HIPS => (skirt, *hi),
+                bone::CHEST => (*lo, collar),
+                _ => (*lo, *hi),
             };
             flesh.parts[k] = Part {
                 bone: *b as u8,

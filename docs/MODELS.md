@@ -536,7 +536,8 @@ and `[holds]`.
   bow, gun, shield, focus (the Elder's book, 2026-12-25). The names are the table's; the code knows only *empty*, *other* (a
   prop in no list) and *any*. A body's hold is its right hand's prop, or empty when the
   hand is empty or the weapon is sheathed. A guard and a parry go by the **left** hand's
-  hold when it holds something (a shield's guard is the shield arm's); a left hand's prop
+  hold when it holds something (a shield's guard is the shield arm's), and so does a cast
+  when that hold has rows for it (a shield's: the other hand casts, LOOK.md 6.8); a left hand's prop
   with no row of its own keeps the procedural shield arm (a focus's parry; its guard is
   `ward` since 2026-12-25).
 - **A play row** names a state (`blow` stands for the three stances of a swing), a hold and
