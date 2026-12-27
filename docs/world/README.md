@@ -2,7 +2,7 @@
 
 These are working documents of the team that built the open country between 2026-12-24
 and 2026-12-27: three cold reviews with their harness files, two audits of the land
-against the order, the switch-over's files and one patch. They were kept outside the
+against the order, the valley's design study, the switch-over's files and one patch. They were kept outside the
 repository and are carried here for whoever goes on with that work, because the cards of
 the open work (World 1 to World 19, TB-78 to TB-96) name them. The way in is
 `docs/HANDOVER-WORLD.md`; the contract stays `docs/WORLD.md` and wins over every page here.
@@ -37,6 +37,8 @@ commit it was read or made against. `main` moved on through that day
 | `switch-over/NOTES.md` | What packages and reviews found after the checklist was written; the gates' hinges and swings; the gate rows a test land was built with. |
 | `switch-over/make-switch-over-patch.py` | Writes the switch-over's data change (five files) from any checkout into a folder, and fails when `main` has drifted from a text it expects. `python3 -I docs/world/switch-over/make-switch-over-patch.py CHECKOUT OUT`. |
 | `switch-over/valley-part.toml` | The valley's three stages, their trials and their words: three pastes for `journey.toml`, `trials.toml` and `en.toml`. Not on `main`. |
+| `audit/COUNTRY-views.csv` | The country audit's own views table, 96 views (id, name, eye, yaw, what the view must show), so that the audit's frames can be taken again. Forty-six of them are rows of the land's tables (`assets/land/six/views.csv`, and the City's `C01..C07` of `assets/land/pair/views.csv` as `Y01..Y07`); **the other fifty have their eyes in no table of the land**. Line ends made LF; otherwise as it stood. |
+| `W6-valley-design.md` | The valley's design study of 2026-12-24 (1,146 lines as written): the journey re-placed, places and signposts, people, the three stages after the Rite, life and death, sound, the asks E1 to E20 and A1 to A15, and the switch-over's checklist (its 8.2) that `switch-over/READY.md` answers line by line. **A proposal of its day**: its head says what was decided otherwise since. |
 | `patches/glacis-2026-12-27.patch` | The valley's pass walls made lighter by a glacis (the card World 9): a ditch before the wall where its line climbs, in the generator and `assets/land/valley/params.toml`. Made on the branch `world/valley-walls-and-small-cures`. With it 31 shots at 64 ticks a second still got out (30 at the Narrows' west climb, one at the West Pass), and it was left out of the branch. Its maker's note: after it the pinned rock counts in `crates/gm-tools/src/land/check.rs` move (the glacis moves 1 to 4 rocks). `git apply --check` passes on `main` a4d26e88 and on that branch as it stood on 2026-12-27 at 16:00; it was not built or run again here. |
 
 ## The harness files
@@ -67,13 +69,15 @@ Every path of the machine they were written on is taken out. What is left reads:
   `six/`, `pair/`, each `views.csv`), where the page's head says so; the picture itself is
   not carried, and the head says how a view is taken again.
 - `K12`, `G18`, `RV14` and their like: the packages' keys (K a coder's, G a designer's, RV
-  a review). `W6` is the valley's design study, kept outside the repository; `docs/WORLD.md`
-  16 is its contract. "The orchestrator" and "the architect" are the session that ran the
-  team and decided in the owner's place.
+  a review). `W6` is the valley's design study, `docs/world/W6-valley-design.md`;
+  `docs/WORLD.md` 16 is its contract. `W3`, `W4` and `W5` are the studies before it (the
+  drawn plan's data, the look, the test pair), not carried. "The orchestrator" and "the
+  architect" are the session that ran the team and decided in the owner's place.
 - "run 8", "run 9" in RV14: the day's eighth and ninth runs to `main`, pull requests 436
   and 445 (the team's fifteenth and sixteenth: `docs/HANDOVER-WORLD.md` 3).
 - A commit of a branch named `world/...`: most reached `main` inside a run's merge. The
   branches that did not are listed in `docs/HANDOVER-WORLD.md` 4.
 
 Not carried: the packages' reports and briefs, the orchestrator's log, every picture and
-every log; the audits' own view tables and scripts; the valley's design study.
+every log; the audits' own scripts, the valley audit's own eyes (its N, M, W, X and P
+frames) and the country audit's table of crossings.

@@ -1,8 +1,9 @@
 # The switch-over: is each line ready? (G17, 2026-12-27; states as of that day's wrap-up)
 
 For every line of the switch-over's checklist (section 8.2 of the valley's design study
-W6, which is kept outside the repository; `docs/HANDOVER.md` 1.4 is the list it grew from)
-and of `NOTES.md` beside this page, and what the package found besides.
+W6, `docs/world/W6-valley-design.md`; `docs/HANDOVER.md` 1.4 is the list it grew from) and
+of `NOTES.md` beside this page, and what the package found besides. "W6 wrote" in a row is
+that study.
 
 **Written in the morning of 2026-12-27** on the branch `world/switch-over-data` (9dc9ec8b,
 on `main` 30c6c7c5; local, never merged, not on the remote). **The states below are those

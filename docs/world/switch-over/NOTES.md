@@ -2,8 +2,8 @@
 
 Kept by the orchestrator through 2026-12-27 and carried here as it stood, with the paths
 of the machine it was written on taken out (`docs/world/README.md`). The checklist itself
-is section 8.2 of the valley's design study W6 (file by file; kept outside the repository:
-`READY.md` beside this page repeats its lines one by one). This page collects what later
+is section 8.2 of the valley's design study W6 (`docs/world/W6-valley-design.md`, file by
+file; `READY.md` beside this page repeats its lines one by one). This page collects what later
 packages and reviews found that the switch-over's package must also do. The entries stand
 in the order they were written in; later ones of the day were added at the end.
 
