@@ -3,6 +3,11 @@
 //! and lets them go once it stands outside every one of them farther than [`LEND_MARGIN`]
 //! from its line and no fight holds the squad. Its hires are never let go by this. On a map,
 //! and on land with no `--lend-in`, the recruits are lent at the arrival as before.
+//!
+//! With `--lend-most N` (2026-12-27; the journey's stack: 32) at most N squads are lent at
+//! once: a commander who comes while N are out is lent nothing, is told so once, and waits;
+//! when a squad frees, the first who came and still stands in a lending zone is lent
+//! (COMPANIONS.md 3.4).
 
 use glam::Vec3;
 use gm_core::sim::Driver;
@@ -10,6 +15,7 @@ use gm_core::vocab::EntityId;
 use tracing::info;
 
 use super::Run;
+use super::words::{W, w};
 
 /// How far outside every lending zone's line a commander's body stands before its lent
 /// recruits go: 1,024 units (32 m), three seconds and more of a run (306 units a second) and
@@ -67,6 +73,48 @@ impl Run {
             })
     }
 
+    /// How many commanders have the zone's recruits lent now.
+    pub(super) fn lent_out(&self) -> usize {
+        self.zone
+            .players()
+            .filter(|p| p.commander == 0 && self.director.has_recruits(p.id))
+            .count()
+    }
+
+    /// Whether `id`, who may borrow where it stands, is lent now under `--lend-most`: fewer
+    /// squads than that are out, and nobody who came before it waits on its feet. If not, it
+    /// waits in the order it came and is told so once. Without a bound, always.
+    pub(super) fn lend_or_wait(&mut self, id: EntityId) -> bool {
+        let Some(most) = self.cfg.lend_most else {
+            return true;
+        };
+        let up = |w: EntityId| self.zone.player(w).is_some_and(|p| p.alive);
+        let before = (self.lend_waiting.iter())
+            .take_while(|&&w| w != id)
+            .any(|&w| up(w));
+        if self.lent_out() < most && !before {
+            self.lend_waiting.retain(|&w| w != id);
+            return true;
+        }
+        if !self.lend_waiting.contains(&id) {
+            self.lend_waiting.push(id);
+            info!(entity = id, most, "the recruits are all out: waits");
+            if let Some(s) = self.sessions.get(&id) {
+                super::zone_line(s, w(W::SaidLendAllOutText));
+            }
+        }
+        false
+    }
+
+    /// Whether `id` still waits for a squad: here, in a lending zone, lent none, and allowed.
+    fn still_waits(&self, id: EntityId) -> bool {
+        self.zone.player(id).is_some_and(|p| {
+            self.lending_at(p.mover.mv.origin) == Lending::In
+                && !self.director.has_recruits(id)
+                && self.may_borrow(id)
+        })
+    }
+
     /// The zone's `--recruits`, in their order, into the slots `id`'s hires left empty
     /// (COMPANIONS.md 3.2). How many were lent.
     pub(super) fn lend_recruits(&mut self, id: EntityId) -> usize {
@@ -104,12 +152,25 @@ impl Run {
         if !self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) || !self.lends_by_place() {
             return;
         }
-        let commanders: Vec<(EntityId, Vec3)> = self
+        let mut commanders: Vec<(EntityId, Vec3)> = self
             .zone
             .players()
             .filter(|p| p.alive && p.driver == Driver::Client && p.commander == 0)
             .map(|p| (p.id, p.mover.mv.origin))
             .collect();
+        // Whoever waits for a squad (`--lend-most`) and no longer does (gone, out of the
+        // lending zones, lent) leaves the line; those left are asked first, in its order.
+        let waiting = std::mem::take(&mut self.lend_waiting);
+        self.lend_waiting = waiting
+            .into_iter()
+            .filter(|&w| self.still_waits(w))
+            .collect();
+        let place = |id: &EntityId| {
+            (self.lend_waiting.iter())
+                .position(|w| w == id)
+                .unwrap_or(usize::MAX)
+        };
+        commanders.sort_by_key(|(id, _)| place(id));
         for (id, at) in commanders {
             self.lend_or_let_go(id, at);
         }
@@ -119,7 +180,7 @@ impl Run {
     pub(super) fn lend_or_let_go(&mut self, id: EntityId, at: Vec3) {
         let lent = self.director.has_recruits(id);
         match self.lending_at(at) {
-            Lending::In if !lent && self.may_borrow(id) => {
+            Lending::In if !lent && self.may_borrow(id) && self.lend_or_wait(id) => {
                 self.lend_recruits(id);
             }
             Lending::Out if lent && !self.director.engaged(id) => {
@@ -171,6 +232,11 @@ mod tests {
 
     /// [`a_lending_run`] that lends only past the trials `after` (`--lend-after`).
     fn a_lending_run_after(name: &str, after: &[&str]) -> Run {
+        a_lending_run_with(name, after, None)
+    }
+
+    /// [`a_lending_run_after`], lending at most `most` squads at once (`--lend-most`).
+    fn a_lending_run_with(name: &str, after: &[&str], most: Option<usize>) -> Run {
         let identity = Identity::generate(&["localhost"]).unwrap();
         let endpoint = quinn::Endpoint::server(
             server_config(&identity).unwrap(),
@@ -185,6 +251,7 @@ mod tests {
                 .to_vec(),
             lend_in: vec!["monastery_valley".into()],
             lend_after: after.iter().map(|t| t.to_string()).collect(),
+            lend_most: most,
             ..ZoneConfig::default()
         };
         Run::start(cfg, Arc::new(two_zones(name)), endpoint, None)
@@ -313,6 +380,60 @@ mod tests {
             run.lend_or_let_go(id, at);
             assert_eq!(squad(&run, id), (3, 0), "{after}: bound");
         }
+    }
+
+    /// With `--lend-most 2`: the first two commanders in the valley are lent; a third who comes
+    /// is lent nothing and waits (told once), and a fourth after it; the check once a second
+    /// changes nothing while both squads are out. When one walks out past the margin, the next
+    /// check lends the third, who came first, and not the fourth; one who walks out while it
+    /// waits leaves the line, and is lent when it comes back and a squad is free.
+    #[tokio::test]
+    async fn the_valley_lends_at_most_n_squads_and_the_next_waits_its_turn() {
+        let mut run = a_lending_run_with("lend-most", &[], Some(2));
+        let [a, b, c, d] =
+            [1000.0, 1500.0, 2000.0, 2500.0].map(|x| a_body(&mut run, Vec3::new(x, 3000.0, 40.0)));
+        let lent = |run: &Run| [a, b, c, d].map(|id| squad(run, id).0);
+        for id in [a, b, c, d] {
+            run.raise_squad(id, Vec::new());
+        }
+        assert_eq!(lent(&run), [3, 3, 0, 0], "two lent at their arrival");
+        assert_eq!(
+            run.lend_waiting,
+            [c, d],
+            "the others wait, in the order they came"
+        );
+        run.lend_by_place();
+        assert_eq!(lent(&run), [3, 3, 0, 0], "nothing freed");
+        assert_eq!(run.lend_waiting, [c, d]);
+        // `a` walks out of the valley: its squad goes, and the first who waits is lent.
+        assert_eq!(walk_to(&mut run, a, LINE + LEND_MARGIN + 64.0), (0, 0));
+        run.lend_by_place();
+        assert_eq!(lent(&run), [0, 3, 3, 0], "the first who came");
+        assert_eq!(run.lend_waiting, [d]);
+        // `d` walks out while it waits: it leaves the line. `b` walks out too; `d` comes
+        // back and is lent at once, a squad being free.
+        assert_eq!(walk_to(&mut run, d, LINE + 400.0), (0, 0));
+        run.lend_by_place();
+        assert!(
+            run.lend_waiting.is_empty(),
+            "out of the valley, out of the line"
+        );
+        assert_eq!(walk_to(&mut run, b, LINE + LEND_MARGIN + 64.0), (0, 0));
+        assert_eq!(
+            walk_to(&mut run, d, 2500.0),
+            (3, 0),
+            "back in, a squad free"
+        );
+        assert_eq!(run.lent_out(), 2);
+        // No bound without the switch: all four are lent.
+        let mut free = a_lending_run("lend-most-none");
+        let ids =
+            [1000.0, 1500.0, 2000.0, 2500.0].map(|x| a_body(&mut free, Vec3::new(x, 3000.0, 40.0)));
+        for id in ids {
+            free.raise_squad(id, Vec::new());
+        }
+        assert_eq!(free.lent_out(), 4);
+        assert!(free.lend_waiting.is_empty());
     }
 
     /// Inside the valley a body is in; outside it, within the margin of its line near, past

@@ -36,8 +36,6 @@ pub struct RecorderConfig {
     pub map: String,
     pub map_hash: u64,
     pub hz: u16,
-    /// How fast the zone runs by the wall clock (GM.md 2).
-    pub pace: f32,
     /// The zone has teams (not a wild zone).
     pub teams: bool,
     pub content_hash: u64,
@@ -241,12 +239,6 @@ impl Recorder {
         }
     }
 
-    /// The zone runs at another pace from here on.
-    pub fn set_pace(&mut self, pace: f32) {
-        self.cfg.pace = pace;
-    }
-
-    /// Seconds of the game in ticks: how long a fight is does not hang on the pace.
     fn secs(&self, s: u32) -> u32 {
         s * self.cfg.hz as u32
     }
@@ -497,10 +489,9 @@ impl Recorder {
             .map(|f| f.raw.clone())
             .collect();
         // The wall clock of the first frame, from how far back it lies.
-        let a_second = self.cfg.hz.max(1) as f32 * self.cfg.pace;
         let age = frames
             .first()
-            .map_or(0.0, |f| tick.wrapping_sub(f.tick) as f32 / a_second);
+            .map_or(0, |f| tick.wrapping_sub(f.tick) / self.cfg.hz.max(1) as u32);
         Capture {
             reason,
             reports,
@@ -578,7 +569,6 @@ impl Recorder {
             map: self.cfg.map.clone(),
             map_hash: self.cfg.map_hash,
             hz: self.cfg.hz,
-            pace: self.cfg.pace,
             first_tick,
             started_unix: c.started_unix,
             reason: c.reason,
@@ -680,7 +670,6 @@ mod tests {
             map: "arena".into(),
             map_hash: 1,
             hz: 64,
-            pace: 1.0,
             teams: true,
             content_hash: 2,
             bytes_per_hour: u64::MAX,
@@ -768,7 +757,6 @@ mod tests {
             map: "arena".into(),
             map_hash: 1,
             hz: 64,
-            pace: 1.0,
             teams: true,
             content_hash: 2,
             bytes_per_hour: u64::MAX,
@@ -823,37 +811,5 @@ mod tests {
         assert_eq!(frames as u32, ticks);
         assert_eq!(damage, ticks as u64);
         let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// A file says at what pace its fight was seen, and when it began by the wall.
-    #[test]
-    fn a_file_names_the_pace_and_the_wall_clock_of_its_first_frame() {
-        for (pace, secs) in [(1.0, 7), (0.7, 10)] {
-            let mut rec = Recorder::new(RecorderConfig {
-                dir: std::env::temp_dir(),
-                zone: "test".into(),
-                map: "arena".into(),
-                map_hash: 1,
-                hz: 64,
-                pace: 1.0,
-                teams: true,
-                content_hash: 2,
-                bytes_per_hour: u64::MAX,
-            });
-            rec.set_pace(pace);
-            let entries = vec![body(1, 1, Vec3::ZERO, 0.0, 0.0)];
-            let table = TickTable { entries };
-            for tick in 1..=7 * 64 + 1 {
-                rec.tick(tick, &table, Vec::new(), &|_| None, &|_| None);
-            }
-            // (Seven seconds of ticks lie behind it.)
-            let before = unix_now();
-            rec.report(7 * 64 + 1, None);
-            let after = unix_now();
-            let file = rec.flush().pop().expect("the report's file");
-            assert_eq!(file.header.pace, pace);
-            let began = file.header.started_unix;
-            assert!((before - secs..=after - secs).contains(&began), "{pace}");
-        }
     }
 }

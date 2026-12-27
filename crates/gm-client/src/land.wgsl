@@ -33,6 +33,8 @@ struct Land {
     sky_forward: vec4<f32>,
     sky_right: vec4<f32>,
     sky_up: vec4<f32>,
+    // x: the seconds since the land was opened, an hour round: the falls run by them.
+    motion: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> land: Land;
@@ -627,14 +629,38 @@ struct SolidOut {
     @location(3) uv: vec2<f32>,
     // The layer it wears, or below 0 for none.
     @location(4) @interpolate(flat) layer: i32,
+    // What it is: a solid's face, still water, a fall, the pool broken at a fall's foot.
+    @location(5) @interpolate(flat) kind: u32,
+    // Where it is, relative to the anchor.
+    @location(6) rel: vec3<f32>,
+    // Of falling water: how steep its face is (0 level, 1 upright), and how far its face
+    // runs from its lip to its foot, units.
+    @location(7) @interpolate(flat) fallen: vec2<f32>,
 };
+
+// What a corner is, by the last byte of its normal (land.rs `WATER`, `FOAM`, `SPRAY`); water
+// whose face is steeper than 14 degrees is falling (whiter the steeper, a fall in full from
+// about 60).
+const SOLID: u32 = 0u;
+const WATER: u32 = 1u;
+const FOAM: u32 = 2u;
+const FALL: u32 = 4u;
+// White water, linear: a little cool, never quite white.
+const WHITE_WATER: vec3<f32> = vec3<f32>(0.80, 0.85, 0.88);
 
 @vertex
 fn vs_solid(in: SolidIn) -> SolidOut {
     let rel = vec3<f32>((in.corner.xy - land.anchor.xy) + in.pos.xy, in.pos.z);
     var out: SolidOut;
     out.clip = land.view_proj * vec4<f32>(rel, 1.0);
-    if (in.paint.a == 255u) {
+    out.kind = u32(round(in.normal.w * 127.0));
+    // (Water wears no tile: its paint's last byte is free, and a fall's holds how far its
+    // face runs from its lip to its foot, in half metres.)
+    out.fallen = vec2<f32>(1.0 - abs(normalize(in.normal.xyz).z), f32(in.paint.a) * 16.0);
+    if (out.kind == WATER && out.fallen.x > 0.03) {
+        out.kind = FALL;
+    }
+    if (in.paint.a == 255u || out.kind != SOLID) {
         out.colour = paint_light(in.paint.rgb);
         out.layer = -1;
     } else {
@@ -644,7 +670,42 @@ fn vs_solid(in: SolidIn) -> SolidOut {
     out.light = land_light(normalize(in.normal.xyz));
     out.fog = land_fog(rel);
     out.uv = in.uv;
+    out.rel = rel;
     return out;
+}
+
+// Falling water and the pool it breaks (LOOK.md 15.8), unlit by the tiles: a fall's face is
+// streaks of white running down over dark glassy water, more of it white as it goes down and
+// nearly all at its foot; the pool round the foot boils white, the white thinning out to the
+// water's own colour at the edge of its band, so that the band has no edge on the pool.
+fn falling(in: SolidOut) -> vec3<f32> {
+    let t = land.motion.x;
+    let water = in.colour * in.light;
+    // White water is rough: it takes the dome and the sun as level ground does, whichever
+    // way the fall faces.
+    let rough = land_light(vec3<f32>(0.0, 0.0, 1.0));
+    if (in.kind == FOAM) {
+        // (The white is never more than the cover times the boil: nowhere a sheet of it, and
+        // it comes to nothing at every edge of the band.)
+        let cover = in.uv.x * pow(max(1.0 - in.uv.y, 0.0), 1.5);
+        let p = (in.rel.xy + land.anchor.xy) / 40.0;
+        let boil = 0.6 * noise(p + vec2<f32>(t * 0.23, -t * 0.19)) + 0.4 * noise(p * 2.3 - vec2<f32>(t * 0.31, t * 0.27));
+        let broken = clamp(0.5 + 1.8 * (boil - 0.5), 0.0, 1.0);
+        let white = clamp(cover * (0.3 + 1.1 * broken), 0.0, 1.0) * smoothstep(0.0, 0.3, cover);
+        return mix(water, WHITE_WATER * rough, white);
+    }
+    // Down the face: `uv.x` is how far round the outline, `uv.y` how far down from the lip,
+    // units; the streaks run down at 6 to 8 m a second, and more of the water is white as it
+    // goes down, most of it 10 m under the lip (or at the foot of a lower fall), dark threads
+    // left between; rapids by how steep they are.
+    let down = in.uv.y;
+    let s1 = noise3(vec2<f32>(in.uv.x / 20.0, (t * 190.0 - down) / 150.0));
+    let s2 = noise3(vec2<f32>(in.uv.x / 10.0 + 17.0, (t * 260.0 - down) / 70.0));
+    let streak = clamp(0.5 + 2.2 * (0.65 * s1 + 0.35 * s2 - 0.5), 0.0, 1.0);
+    let w = smoothstep(0.0, min(320.0, 0.8 * in.fallen.y), down);
+    let white = smoothstep(0.75 - 0.45 * w, 1.0 - 0.3 * w, streak) * mix(0.25, 1.0, smoothstep(0.03, 0.5, in.fallen.x));
+    let glassy = water * (0.8 + 0.4 * s1);
+    return mix(glassy, WHITE_WATER * mix(in.light, rough, 0.6), white);
 }
 
 // A solid's face: its tile times its tint where tiles are read, the tile's average times
@@ -653,6 +714,9 @@ fn vs_solid(in: SolidIn) -> SolidOut {
 fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
+    if (in.kind >= FOAM) {
+        return vec4<f32>(fogged(falling(in), in.fog), 1.0);
+    }
     var albedo = in.colour;
     if (in.layer >= 0) {
         if (wears.reach.w > 0.0) {
@@ -662,6 +726,41 @@ fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
         }
     }
     return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
+}
+
+// The spray over a fall's foot (land.rs `SPRAY`): sheets standing crossed, seen through,
+// a pale haze that is thickest low in the middle and gone at every edge, rising and
+// billowing by the clock, lit as level ground and fogged as the land is.
+struct SprayOut {
+    @builtin(position) clip: vec4<f32>,
+    // x: -1 to 1 across the sheet; y: 0 at its foot to 1 at its top.
+    @location(0) uv: vec2<f32>,
+    @location(1) light: vec3<f32>,
+    @location(2) fog: f32,
+    @location(3) rel: vec3<f32>,
+};
+
+@vertex
+fn vs_spray(in: SolidIn) -> SprayOut {
+    let rel = vec3<f32>((in.corner.xy - land.anchor.xy) + in.pos.xy, in.pos.z);
+    var out: SprayOut;
+    out.clip = land.view_proj * vec4<f32>(rel, 1.0);
+    out.uv = in.uv;
+    out.light = land_light(vec3<f32>(0.0, 0.0, 1.0));
+    out.fog = land_fog(rel);
+    out.rel = rel;
+    return out;
+}
+
+@fragment
+fn fs_spray(in: SprayOut) -> @location(0) vec4<f32> {
+    let t = land.motion.x;
+    let across = 1.0 - in.uv.x * in.uv.x;
+    let shape = across * across * pow(max(1.0 - in.uv.y, 0.0), 1.6);
+    let world = in.rel.xy + land.anchor.xy;
+    let billow = noise3(vec2<f32>((world.x + world.y) / 96.0, (in.rel.z - t * 40.0) / 96.0));
+    let a = clamp(shape * (0.75 + 1.1 * (billow - 0.5)), 0.0, 1.0) * 0.55;
+    return vec4<f32>(fogged(WHITE_WATER * in.light, in.fog), a);
 }
 
 // A tree (land/trees.rs): a scenery model of the pack drawn in instances, one draw a

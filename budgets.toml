@@ -78,6 +78,9 @@ max_nav_build_ms = 500      # flooding the map at zone start; measured 6 (dungeo
 # with 64 awake and 16 bots the minds cost 129 to 331 us a tick, 2 to 5 a mind (max_mind_us);
 # a mind's search on land stops at 20,000 nodes. The line for tiles held is proposed in
 # WORLD.md 13 (WN2).
+# Sixteen lent squads in the valley with the tiles off the tick's thread (COMPANIONS.md 14,
+# package K16, 2026-12-27, Ryzen 9 9950X, load 4 to 15): a mind 11.9 the worst five seconds
+# (66.6 with the tiles built in the tick), the tick's p99 3,392, its worst 9.3 ms.
 max_tick_p99_us = 4000      # 16 humans + 48 companions + 3 creatures; measured 1,830-2,360
 min_clear_s = 45            # the Warden, engaged to dead, for the reference squad
 max_clear_s = 300           # (also the trial's limit)

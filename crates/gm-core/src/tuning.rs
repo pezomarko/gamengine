@@ -45,16 +45,6 @@ pub struct Tuning {
     pub tempo: f32,
     #[cfg_attr(feature = "serde", serde(default))]
     pub abilities: Vec<AbilityTuning>,
-    /// How fast the zone runs by the wall clock (1 = as authored): it steps its ticks
-    /// this many times as often. No tick is another for it, so [`Tuning::apply`] does
-    /// nothing with it: a fight at 0.7 is the same fight, watched slower.
-    #[cfg_attr(feature = "serde", serde(default = "as_authored"))]
-    pub pace: f32,
-}
-
-#[cfg(feature = "serde")]
-fn as_authored() -> f32 {
-    1.0
 }
 
 impl Default for Tuning {
@@ -62,39 +52,15 @@ impl Default for Tuning {
         Tuning {
             tempo: 1.0,
             abilities: Vec::new(),
-            pace: 1.0,
         }
     }
 }
 
 pub const TEMPO_RANGE: (f32, f32) = (0.25, 4.0);
-pub const PACE_RANGE: (f32, f32) = (0.5, 1.5);
-
-/// A pace a zone can run at: inside [`PACE_RANGE`], and 1 for what is no number.
-pub fn pace_of(asked: f32) -> f32 {
-    if asked.is_finite() {
-        asked.clamp(PACE_RANGE.0, PACE_RANGE.1)
-    } else {
-        1.0
-    }
-}
 
 impl Tuning {
     pub fn is_default(&self) -> bool {
-        self.pace == 1.0 && self.leaves_content()
-    }
-
-    /// The content is as loaded, whatever the pace: there is nothing to reset.
-    pub fn leaves_content(&self) -> bool {
         self.tempo == 1.0 && self.abilities.iter().all(|a| a.is_empty())
-    }
-
-    /// This tuning with the content as loaded; the pace is no part of the content and stays.
-    pub fn reset(&self) -> Tuning {
-        Tuning {
-            pace: self.pace,
-            ..Tuning::default()
-        }
     }
 
     pub fn ability(&self, key: &str) -> Option<&AbilityTuning> {
@@ -200,7 +166,7 @@ mod tests {
         let base = test_content::pack(rate);
         let slow = Tuning {
             tempo: 2.0,
-            ..Tuning::default()
+            abilities: Vec::new(),
         }
         .apply(&base, rate);
         let (was, now) = (melee(&base, "sword"), melee(&slow, "sword"));
@@ -227,32 +193,12 @@ mod tests {
     }
 
     #[test]
-    fn the_pace_is_no_part_of_the_content_and_outlives_a_reset() {
-        let rate = TickRate::COMBAT;
-        let base = test_content::pack(rate);
-        let slow = Tuning {
-            pace: 0.7,
-            ..Tuning::default()
-        };
-        assert_eq!(slow.apply(&base, rate), base);
-        assert!(!slow.is_default() && slow.leaves_content());
-        let both = Tuning {
-            tempo: 2.0,
-            ..slow.clone()
-        };
-        assert!(!both.leaves_content());
-        assert_eq!(both.reset(), slow);
-        let asked = [0.7, 0.1, 9.0, f32::NAN, f32::INFINITY];
-        assert_eq!(asked.map(pace_of), [0.7, 0.5, 1.5, 1.0, 1.0]);
-    }
-
-    #[test]
     fn a_number_set_outright_wins_over_the_tempo() {
         let rate = TickRate::COMBAT;
         let base = test_content::pack(rate);
         let mut t = Tuning {
             tempo: 3.0,
-            ..Tuning::default()
+            abilities: Vec::new(),
         };
         t.set(AbilityTuning {
             key: "sword".into(),

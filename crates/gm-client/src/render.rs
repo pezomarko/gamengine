@@ -273,7 +273,8 @@ impl Gpu {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Globals {
     view_proj: [[f32; 4]; 4],
-    /// x = lightmap scale, y = fog density per unit, z = 1 when the map draws a sky.
+    /// x = lightmap scale, y = fog density per unit, z = 1 when the map draws a sky, w = 1
+    /// for a piece standing on a land.
     params: [f32; 4],
     eye: [f32; 4],
     fog_color: [f32; 4],
@@ -1833,7 +1834,10 @@ impl Renderer {
                 fog_density: density,
                 ..self.air
             };
-            let globals = Globals::new(own, self.lightmap_scale, &air, &BodyLight::of(&self.air));
+            let mut globals =
+                Globals::new(own, self.lightmap_scale, &air, &BodyLight::of(&self.air));
+            // It stands on a land: the land's air (shader.wgsl `land_air`).
+            globals.params[3] = 1.0;
             gpu.queue
                 .write_buffer(&piece.globals_buf, 0, bytemuck::bytes_of(&globals));
             if piece.seen {

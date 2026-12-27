@@ -4,7 +4,6 @@
 //!
 //! ```toml
 //! tempo = 1.5
-//! pace = 0.7
 //!
 //! [[ability]]
 //! key = "sword"
@@ -13,15 +12,13 @@
 
 use std::path::Path;
 
-use gm_core::tuning::{AbilityTuning, Tuning, pace_of};
+use gm_core::tuning::{AbilityTuning, Tuning};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, Deserialize, Serialize)]
 struct File {
     #[serde(default = "one")]
     tempo: f32,
-    #[serde(default = "one")]
-    pace: f32,
     #[serde(default, rename = "ability")]
     abilities: Vec<Row>,
 }
@@ -50,8 +47,7 @@ pub fn parse(text: &str) -> Result<Tuning, String> {
     let file: File = toml::from_str(text).map_err(|e| e.to_string())?;
     let mut tuning = Tuning {
         tempo: file.tempo,
-        pace: pace_of(file.pace),
-        ..Tuning::default()
+        abilities: Vec::new(),
     };
     for r in file.abilities {
         tuning.set(AbilityTuning {
@@ -70,7 +66,6 @@ pub fn parse(text: &str) -> Result<Tuning, String> {
 pub fn render(tuning: &Tuning) -> String {
     let file = File {
         tempo: tuning.tempo,
-        pace: tuning.pace,
         abilities: tuning
             .abilities
             .iter()
@@ -115,7 +110,7 @@ mod tests {
     fn a_tuning_survives_the_file() {
         let mut t = Tuning {
             tempo: 1.5,
-            ..Tuning::default()
+            abilities: Vec::new(),
         };
         t.set(AbilityTuning {
             key: "sword".into(),
@@ -130,15 +125,5 @@ mod tests {
         assert_eq!(parse(&text).unwrap(), t);
         assert_eq!(parse("").unwrap(), Tuning::default());
         assert!(parse("tempo = \"fast\"").is_err());
-    }
-
-    #[test]
-    fn the_pace_is_read_and_kept_inside_its_range() {
-        let slow = parse("pace = 0.7").unwrap();
-        assert_eq!((slow.pace, slow.tempo), (0.7, 1.0));
-        assert_eq!(parse(&render(&slow)).unwrap(), slow);
-        for (text, is) in [("0.01", 0.5), ("20.0", 1.5), ("nan", 1.0), ("1.0", 1.0)] {
-            assert_eq!(parse(&format!("pace = {text}")).unwrap().pace, is, "{text}");
-        }
     }
 }

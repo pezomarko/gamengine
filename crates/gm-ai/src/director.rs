@@ -27,11 +27,13 @@ use crate::view::ZoneView;
 
 mod land;
 mod order;
+mod worker;
 pub use land::{
     BODY_HOLD, BUILDS_A_RENEWAL, Ground, LandGrid, LandStats, MIND_EXPANSIONS, MindsNav, Roads,
 };
 pub use order::{CALL_MS, DOWN_MS, Returning, Room};
 use order::{Call, InOrder, Lent};
+pub use worker::{Collider, TileWorker};
 mod teacher;
 use teacher::Teacher;
 pub use teacher::{Lesson, Missed, RoundNow, Turned, post_name};

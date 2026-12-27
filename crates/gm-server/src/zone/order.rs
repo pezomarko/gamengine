@@ -26,9 +26,8 @@ fn gate_said(key: &str) -> Option<&'static str> {
 }
 
 /// What a body is told of a room's return: the stage's room, when, for whom (itself, when
-/// it needs the room too), whether they carry nothing, and the tick's length by the wall it
-/// was reckoned with (another pace is another number of milliseconds: told again).
-type Told = (usize, Tick, EntityId, bool, Duration);
+/// it needs the room too), and whether they carry nothing.
+type Told = (usize, Tick, EntityId, bool);
 
 /// A sentence of the order is said to one body this often at most: whoever stands at a door
 /// and shoots through it hears it now and then, not at every shot.
@@ -309,7 +308,6 @@ impl Run {
         if self.order.rooms.is_empty() || !self.zone.tick.is_multiple_of(every) {
             return;
         }
-        let period = self.scheduler.period();
         let mut now: BTreeMap<EntityId, Told> = BTreeMap::new();
         for r in self.director.returning(&self.zone) {
             let base = encounter_base(r.encounter);
@@ -317,7 +315,7 @@ impl Run {
             if let Some(room) = rooms.iter().position(|room| room.encounter == base) {
                 now.extend(r.here.iter().map(|&(id, needs)| {
                     let by = if needs { id } else { r.by };
-                    (id, (room, r.at, by, r.bare, period))
+                    (id, (room, r.at, by, r.bare))
                 }));
             }
         }
@@ -329,13 +327,13 @@ impl Run {
             if self.order.told.get(&id) == is {
                 continue;
             }
-            let news = is.map(|&(room, at, by, bare, _)| {
+            let news = is.map(|&(room, at, by, bare)| {
                 let left = gm_core::sim::tick_delta(at, self.zone.tick).max(0) as u32;
                 let who = self.sessions.get(&by).filter(|_| by != id);
                 info!(human = id, room, by, "its creatures are on their way back");
                 control::Returning {
                     stage: self.pack.stages[self.order.rooms[room].stage].key.clone(),
-                    in_ms: self.scheduler.wall_ms(left),
+                    in_ms: self.zone.rate.ticks_to_ms(left),
                     who: who.map_or_else(String::new, |s| s.name.clone()),
                     bare,
                 }

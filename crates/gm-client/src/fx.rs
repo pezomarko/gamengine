@@ -17,6 +17,7 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::DamageType;
 use gm_model::fx::{Beat, Row, Subject};
 
+pub mod fire;
 pub mod recipes;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
@@ -1637,12 +1638,6 @@ impl Effects {
     /// of the drawn flight.
     pub(crate) fn bolts_drawn(&self) -> usize {
         self.tracers.iter().filter(|t| !t.over).count()
-    }
-
-    /// Where the first of them is drawn.
-    #[cfg(test)]
-    pub(crate) fn own_bolt(&self) -> Option<Vec3> {
-        self.tracers.iter().find(|t| !t.over).map(|t| t.pos)
     }
 
     /// Whether an own bolt drawn from the hand is still on its way to `at` (LOOK.md 13.8:

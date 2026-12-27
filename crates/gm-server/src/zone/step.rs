@@ -273,8 +273,9 @@ impl Run {
     pub(super) fn refresh_lag(&mut self) {
         if self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
             for s in self.sessions.values() {
-                let ticks = self.scheduler.ticks_in(s.conn.rtt() / 2);
-                self.zone.set_half_rtt_ticks(s.id, ticks);
+                let half_rtt = s.conn.rtt() / 2;
+                let ticks = half_rtt.as_secs_f64() / self.rate.period().as_secs_f64();
+                self.zone.set_half_rtt_ticks(s.id, ticks.ceil() as u32);
             }
         }
     }
@@ -308,6 +309,19 @@ impl Run {
                 solids: &open,
             };
             self.director.renew_tiles(&self.zone, &ways);
+            // The renewal took in the tiles its worker built since the last one, and waited
+            // for them if they were not finished: a stall (docs/WORLD.md 7, "As built: tiles
+            // built off the tick's thread", rule 4).
+            if let Some(stats) = self.director.land().map(|l| l.stats)
+                && stats.wait_last_ms > 5.0
+            {
+                warn!(
+                    tick = self.zone.tick,
+                    wait_ms = format_args!("{:.1}", stats.wait_last_ms),
+                    waits = stats.waits,
+                    "a renewal waited for its tiles"
+                );
+            }
         }
         self.director
             .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
@@ -409,7 +423,6 @@ impl Run {
                 &self.zone,
                 &fixtures::walled(&self.world, &self.fixed),
                 !self.cfg.wild,
-                self.tuning.pace,
                 &|id| self.sessions.contains_key(&id),
                 &mut recorded,
             );
@@ -502,6 +515,8 @@ impl Run {
             self.report.tiles_built = stats.built;
             self.report.tiles_unheld = grid.stats.unheld;
             self.report.tiles_renew_max_ms = grid.stats.renew_max_ms;
+            self.report.tiles_waits = grid.stats.waits;
+            self.report.tiles_wait_max_ms = grid.stats.wait_max_ms;
             self.report.mind_searches = grid.stats.searches;
             self.report.mind_searches_gave_up = grid.stats.gave_up;
             self.report.mind_searches_held_back = grid.stats.held_back;
@@ -543,6 +558,8 @@ impl Run {
             tiles_built = self.report.tiles_built,
             tiles_unheld = self.report.tiles_unheld,
             tiles_renew_ms = format_args!("{:.0}", self.report.tiles_renew_max_ms),
+            tiles_waits = self.report.tiles_waits,
+            tiles_wait_ms = format_args!("{:.0}", self.report.tiles_wait_max_ms),
             searches = self.report.mind_searches,
             gave_up = self.report.mind_searches_gave_up,
             held_back = self.report.mind_searches_held_back,

@@ -88,7 +88,7 @@ the formulas, not from this table.
 ### 2.3 The numbers a build comes to
 
 Every signed percent is against **one baseline: a body with 10 in the attribute** (the formulas
-give exactly x1.00 there; speed 298 is 10 Agility on a medium build, 300 until 2026-12-27). The tooltip says so once:
+give exactly x1.00 there; speed 300 is 10 Agility on a medium build). The tooltip says so once:
 "0% is Strength 10."
 
 | Was | The name | Written as | Tooltip |
@@ -103,7 +103,7 @@ give exactly x1.00 there; speed 298 is 10 Agility on a medium build, 300 until 2
 | `DEF 13%` (the code's `armour`) | **Weapon defence** | `13%` | You take this much less damage from weapons. The most is 50%. |
 | `ward 50%` | **Spell defence** | `50%` | You take this much less damage from spells. The most is 60%. |
 | `evasion 9%` | **Dodge** | `9%` | While you dash, leap or charge, hits do this much less. Standing still, nothing. |
-| `speed 271 u/s` | **Speed** | `−9%` | How fast you run. 0% is Agility 10 on a medium build. |
+| `speed 280 u/s` | **Speed** | `−7%` | How fast you run. 0% is Agility 10 on a medium build. |
 | `stagger at 67` | **Poise** | `67` | Every hit adds toward a stagger. Past this number you stagger and lose your move. |
 | `knockback in x1.11` | **Knockback taken** | `+11%` | How far a blow throws you. A bigger body is thrown less. |
 | `knockback out x0.84` | **Knockback dealt** | `−16%` | How far your blows throw others. |

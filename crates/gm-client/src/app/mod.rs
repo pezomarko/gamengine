@@ -115,7 +115,6 @@ mod lock;
 mod looks;
 mod moments;
 mod online;
-mod pace;
 mod rack_view;
 mod report;
 mod screens;
@@ -452,8 +451,6 @@ struct Clock {
     last_frame: Instant,
     last_title: Instant,
     started: Instant,
-    /// The game's own seconds, at the zone's pace (GM.md 2).
-    game: pace::GameClock,
     #[cfg(not(target_arch = "wasm32"))]
     title_frame: usize,
     last_report: Instant,
