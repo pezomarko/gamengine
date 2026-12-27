@@ -4431,3 +4431,17 @@ reached cells and three round them and the same flood; `land check` unchanged bu
 (the country 10,027,322 to 10,099,135). The faces' lower part stays smooth near (the hold and the
 rule's growth over 350 m of height), as in the valley. Rejected: holding a whole turning tile as
 kept ground (its flood ran up the gentle upper faces and kept nine tenths of the rule's nodes).
+
+**The gorge's far wall** (2026-12-27, package G16). The far wall was one smooth ramp from the
+gorge's floor to the sheet's edge, a curtain across the view from the Broken Bridge, the West
+Road and the rim (the country look's item 5). Now (`[gorge] far_wall_relief`) gullies about
+110 m apart cut back into it down its fall line, up to 45 m, between buttresses, fading out over
+its upper part; ledges break its rise into bands of 36 m (each band's foot gentler, its face
+steeper); and its top is broken by up to 50 m. Nothing moves at its foot (the floor, the water
+and the Broken Bridge's piers keep theirs) or within 200 m of the gorge line's ends; outside
+every zone, beyond deep water, no body comes to it. 50,392 nodes move, the most 133 m; the
+mountains' ground beyond the gorge's north end moves by less than a metre with it (its relief
+grows from the height of the ground it keeps). `land check` unchanged but the bytes, one tile
+more of half units (the wall's, no zone's ground in it) and 4,504 more triangles under deep water
+at the wall's foot. Seen from the rim at 500 m the wall now has a broken top; its face still
+reads flat in the far air, which is the client's.

@@ -340,3 +340,52 @@ fn the_country_s_mountains_move_no_ground_of_a_zone() {
     assert_eq!(wrong, 0);
     assert!(out.iter().all(|m| m.grew == 0), "no walkable ground grew");
 }
+
+/// The gorge's far wall shaped (G16, `[gorge] far_wall_relief`): only the far wall's nodes
+/// move, all of them more than its foot's distance west of the gorge's line (the floor, the
+/// water and the Broken Bridge's piers keep theirs), and the mountains' natural ground beyond
+/// its north end by what the mountains' rule makes of the wall's new heights; no zone's node.
+#[test]
+fn the_gorge_s_far_wall_alone_takes_its_relief() {
+    let (g, inp) = country_ground();
+    let mut six = Six::load(&dir("six"), &["hm", "of", "lc", "sm", "rm", "sc"]).unwrap();
+    let from = six.f64(&["gorge", "far_wall", "from_m"]).unwrap();
+    six.params
+        .get_mut("gorge")
+        .and_then(|t| t.as_table_mut())
+        .unwrap()
+        .remove("far_wall_relief")
+        .unwrap();
+    let v = Valley::load(&dir("valley")).unwrap();
+    let mut plain = Ground::build_with(inp, Some(&six)).unwrap();
+    let ed = Edges::new(inp).unwrap();
+    super::super::valley::ground::apply_with(&mut plain, inp, &v, &mut |g| {
+        fill_hollows(g, inp, &six, &ed).map(|_| ())
+    })
+    .unwrap();
+    super::ground::mountains(&mut plain, inp, &six).unwrap();
+    let s = &g.sheet;
+    let (mut moved, mut most, mut wrong) = (0usize, 0.0f64, 0usize);
+    for j in 0..s.h {
+        for i in 0..s.w {
+            let n = s.idx(i, j);
+            let dz = (g.z[n] - plain.z[n]).abs();
+            if dz == 0.0 {
+                continue;
+            }
+            moved += 1;
+            most = most.max(dz);
+            let (x, y) = (s.x(i), s.y(j));
+            // the far wall's own, or the mountains' beyond the gorge's north end, whose
+            // relief grows from the height of the ground it keeps (the wall's among it)
+            let wall = g.tag[n] == tag::GORGE && x <= ed.gorge_x(y) - from;
+            let mountain = g.tag[n] == super::super::ground::shaped::NATURAL;
+            if g.zone[n] >= 0 || !(wall || mountain) {
+                wrong += 1;
+            }
+        }
+    }
+    println!("the far wall: {moved} nodes moved, the most {most:.1} m; {wrong} elsewhere");
+    assert_eq!(wrong, 0);
+    assert!(moved > 10_000 && most > 20.0, "{moved} {most}");
+}
