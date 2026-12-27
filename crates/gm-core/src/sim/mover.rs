@@ -620,6 +620,12 @@ const FLOOR_Z: f32 = 0.7;
 /// leaves, until friction has taken it.
 const LIFT_SPEED: f32 = 360.0;
 
+/// How far past its own run a body's speed goes by turning (a walker at 330 u/s reaches 348):
+/// a body faster than its run by more than this is carried by something else. Since main's
+/// 7a47b676 the fastest runs at 379.5 u/s (474 hasted), over [`LIFT_SPEED`]: the rule takes the
+/// larger of the two (docs/SKILLS.md 3.1, 2026-12-27).
+const TURN_OVERSHOOT: f32 = 1.1;
+
 /// Whether the cure of docs/SKILLS.md 3.1 holds in `world`: a land's world says so by
 /// asking for the slide's step (`CollisionWorld::slide_steps_off`, docs/WORLD.md 4), and
 /// every world that wraps it (the zone's, the client's prediction) answers as it does; no
@@ -628,9 +634,10 @@ fn holds_to_ground<W: CollisionWorld + ?Sized>(world: &W) -> bool {
     world.slide_steps_off()
 }
 
-/// The world a held move is swept through on a land: a face steeper than a floor that a
-/// sweep runs into, and that would turn it upward, meets it as a wall (its normal laid
-/// level), so the move slides along the face and does not climb it.
+/// The world every move is swept through on a land (a held move's since K18, every frame's
+/// since 2026-12-27): a face steeper than a floor that a sweep runs into, and that would turn
+/// it upward, meets it as a wall (its normal laid level), so the body slides along the face
+/// and does not climb it.
 struct Held<'a, W: ?Sized>(&'a W);
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for Held<'_, W> {
@@ -938,8 +945,14 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 jump,
             };
             // What a held move leaves is spent along the ground, not up it.
-            if holds_to_ground(world) && m.mv.velocity.truncate().length() > LIFT_SPEED {
+            let lift = LIFT_SPEED.max(vars.max_speed * TURN_OVERSHOOT);
+            if holds_to_ground(world) && m.mv.velocity.truncate().length() > lift {
                 move_unlifted(world, &vars, &mut m.mv, &mi, dt, false);
+            } else if holds_to_ground(world) {
+                // On a land no face steeper than a floor turns a sweep upward, on foot or in
+                // the air (docs/WORLD.md 4, 2026-12-27): the air control clipped into such a
+                // face climbed it at 64 frames a second.
+                player_move(&Held(world), &vars, &mut m.mv, &mi, dt);
             } else {
                 player_move(&world, &vars, &mut m.mv, &mi, dt);
             }
