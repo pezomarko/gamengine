@@ -2119,8 +2119,9 @@ Both browser builds draw and walk a land; the native client does what it did.
 
 - **Named and served.** A page names a land as it names a map (`land=NAME`, offline, with
   `start=X,Y,Z,YAW`; `land-cpu=1` on a software page, which holds and draws it as near as an
-  adapter that is a CPU does natively). `scripts/build-web.sh` copies each land built under
-  `target/land` to `assets/lands/NAME/` beside the maps, as written: a file a tile.
+  adapter that is a CPU does natively). `scripts/build-web.sh` copies the lands a page is meant
+  to name (`country`, or what `LANDS` names; built when missing) to `assets/lands/NAME/`
+  beside the maps, as written: a file a tile.
 - **Fetched one by one.** The manifest comes once; each tile at its own address with the
   manifest's hash of it (`tiles/c3_r-2.gmlt?h=...`), from the browser's cache when it has it
   (`force-cache`): a cache cannot hand an old tile to a new manifest (14, RW1), and a tile met
