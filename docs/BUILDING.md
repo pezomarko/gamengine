@@ -1924,10 +1924,13 @@ own Postgres, `PORT` 26440 and the nineteen after it), and bots that log in at t
 do walk the designer's loop through the nine zones (42 km, `assets/land/six/walk-loop.csv`) over
 real UDP, in `LEGS` legs at once (8), each set down where the one before ends
 (`land-stack.sh place`), or in one with `WHOLE=1`. It fails on a second zone process or anything
-the zone hands or asks (a ticket, a scene), a stall (in 5 s under half of what the walker's own speed covers), more than one
-correction a minute, the hub's record off where a bot stood, the zones a bot is told not those of
-the loop in order, the zone's tick over `budgets.toml`, a leg not walked to its end; it prints a
-row a leg (metres, seconds, corrections, each zone crossed with its second).
+the zone hands or asks (a ticket, a scene), a stall (in 5 s or in 1 s under half of what the
+walker's own speed covers; a wait for a snapshot or a tick of the zone's over their lines of
+`budgets.toml`), more than one correction a minute or one over its line, the hub's record off
+where a bot stood, the zones a bot is told not those of the loop in order, the zone's tick over
+`budgets.toml`, a leg not walked to its end or walked short of its metres of loop; it prints a
+row a leg (metres, seconds, corrections, the least ground in 5 s and 1 s, the longest wait for
+a snapshot, each zone crossed with its second).
 
 The same script captures the walk: `CAPTURE=DIR` walks the same legs with the release client
 (offline, headless, muted, `--walk`) on the integrated GPU at 1920x1080, a picture every 250 m

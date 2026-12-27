@@ -2682,6 +2682,35 @@ speed ((280 + 2 agility) times its frame's mobility and what it wears: the legs'
 units a second, the line 765), no more 800 written by hand. On main a4d26e88 (the zone's pace
 taken back, 4ed19c72) the gate ran once green with the same table to the tenth of a second
 (load 2.9 to 8.2). Rejected: the walk at the zone's pace of 0.7 (the pace left main).
+2026-12-27, after the cold review RV16 (`docs/world/review/RV16/REVIEW.md`, findings 1, 2 and
+4): a green run did not prove two of the owner's clauses, and its legs were not the loop.
+*No stall* asked half of 5 s of running, so a stop of 2.4 s at a line passed, and the ground
+was the bot's own prediction, which steps on the bot's clock: a zone that stood still was not
+seen, nor by the mean and p99 of a window of thirty seconds. *No loss of position* was a rate
+over a leg of nine minutes: eight corrections of any size passed. And a walker took for its
+place the nearest of the next forty segments of its way, so on the avenue into the Great
+Square, where the way out lies 0.3 units beside the way in, it left the one for the other
+and was done 263 to 418 m of loop short (legs 2, 4, 6 and 8; no border lies there). Now: a
+walker's progress gains at most twice its aim in a step (`gm-bot` `walk.rs`, `STRIDE`, 256
+units; a test on a way that comes back along itself), and the gate also fails on less ground
+than half of running in any 1 s; on a wait for a snapshot, by the wall, longer than
+`budgets.toml [net] max_walk_snapshot_wait_ms` (250); on a tick of the zone's that took more
+of its own thread's time than `[server] max_walk_tick_own_us` (50,000: section 1's 50 ms);
+on a correction larger than `[net] max_walk_correction_units` (16); and on a leg that covered
+less than 97% of its metres of loop. Three new lines of `budgets.toml`, each stricter than
+what stood; no cap moved. Measured (release, main dca5594d with this change, the water rule
+on it, load 5.4 falling to 0.5): green, 98 verdicts; the legs 4,996 to 5,564 m walked of
+5,001 to 5,575 m of loop (99.6 to 99.9%) in 522.5 to 581.9 s; 0 corrections; the least ground
+in 5 s 1,456 to 1,471 units and in 1 s 232 to 246 (a start from standing; half of running is
+153); the longest wait for a snapshot 28 ms on every leg; the zone's longest tick 877 us of
+its own time (12,413 us by the wall), its worst window 0.43 ms at the mean and 6.9 ms at the
+p99; the first leg's crossings at the seconds they were told before (135.5 and 426.8). Not cured here: the
+gate judges gm-bot's copy of `zone_said`, not the client's; the p99's line is the wall's and
+can be red on a loaded machine with nothing wrong (RV16 9 and 11). Rejected: a stride of 96
+units (a walker aims 128 ahead: at a turning point it stood still, a test showed it);
+judging the zone's longest tick by the wall (on a machine that builds beside it a tick is
+late, not long); the bounds as numbers of the script (every other bound of the gate is a
+line of `budgets.toml`).
 
 *The walk captured* (`CAPTURE=DIR`, the same day): the release client, offline on the country,
 headless and muted, walked the eight legs (`--walk`, four at a time on the integrated GPU, 1920
