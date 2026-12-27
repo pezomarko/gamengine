@@ -492,6 +492,7 @@ impl Run {
         let at = self.zone.player(id).map(|p| p.mover.mv.origin);
         if at.is_some_and(|at| self.lending_at(at) == super::lend::Lending::In)
             && self.may_borrow(id)
+            && self.lend_or_wait(id)
         {
             self.lend_recruits(id);
         }
@@ -706,7 +707,8 @@ impl Run {
         let leaver = self.raid_leaver(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
-            && let Some(state) = character_state(&self.zone, link, id, &slot, &self.fell_rest)
+            && let Some(state) =
+                character_state(&self.zone, link, id, &slot, &self.fell_rest, &self.wading)
         {
             let (link, tx) = (link.clone(), self.event_tx.clone());
             let character = slot.character;

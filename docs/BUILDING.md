@@ -936,7 +936,11 @@ give`: things in the bag, a weapon worn), `65-rite.ui` (the rite at the town's a
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
 that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
 NAME ZONE X,Y,Z YAW`, `NN before NAME ZONE CLASS KEY=VALUE DIST [UP]` (in front of that thing of
-the map, facing it, wherever the map has it: `scripts/dev/spot.py`), `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
+the map, facing it, wherever the map has it: `scripts/dev/spot.py`; on a slot whose stack
+plays a land as that zone, `land-stack.sh --journey`, the land's places, read from its
+`land.gmlm`, 2026-12-27; `stage.sh before --slot S ...` does one by hand; spot.py takes the
+first entity that matches, so on the land `gm_rack =` finds the City's rack, and the valley's
+is named by its goal, `gm_goal key=rack`), `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
 names its steps (`step the inventory`): a widget that is gone fails the run with the line,
 the step and the screen's words, thirty seconds after it was looked for. Pictures are
 named `NN-what`, the part's tens first, so a sheet reads in the order played.
@@ -1882,6 +1886,30 @@ land (its directory as an absolute path: a test runs in its crate's directory):
 ```sh
 scripts/check-land-stack.sh
 GM_TEST_LAND=$PWD/target/land/pair cargo test -p gm-server --lib on_the_pair -- --ignored --nocapture
+```
+
+`scripts/check-world-walk.sh` is the world walk, the owner's proof of the country (WORLD.md 11,
+"The world walk", 2026-12-27): the country's stack fresh (`land-stack.sh start --country`; its
+own Postgres, `PORT` 26440 and the nineteen after it), and bots that log in at the hub as players
+do walk the designer's loop through the nine zones (42 km, `assets/land/six/walk-loop.csv`) over
+real UDP, in `LEGS` legs at once (8), each set down where the one before ends
+(`land-stack.sh place`), or in one with `WHOLE=1`. It fails on a second zone process or anything
+the zone hands or asks (a ticket, a scene), a stall (in 5 s under half of what the walker's own speed covers), more than one
+correction a minute, the hub's record off where a bot stood, the zones a bot is told not those of
+the loop in order, the zone's tick over `budgets.toml`, a leg not walked to its end; it prints a
+row a leg (metres, seconds, corrections, each zone crossed with its second).
+
+The same script captures the walk: `CAPTURE=DIR` walks the same legs with the release client
+(offline, headless, muted, `--walk`) on the integrated GPU at 1920x1080, a picture every 250 m
+and three at each crossing, a contact sheet a leg and a table of the frames; `CROSSINGS=1` walks
+the four City gates and two outdoor borders alone, on the integrated and the software GPU, and
+prints the longest frame within 2 s of each line against 50 ms. Both want a quiet machine.
+
+```sh
+scripts/check-world-walk.sh                 # about 12 minutes
+WHOLE=1 scripts/check-world-walk.sh         # about 75 minutes
+CAPTURE=DIR scripts/check-world-walk.sh     # 218 pictures, about 25 minutes
+CROSSINGS=1 scripts/check-world-walk.sh     # about 10 minutes
 ```
 
 Creatures on land (WORLD.md 7, "Minds on land", 2026-12-25) stand at the land's posts, its

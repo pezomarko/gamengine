@@ -1,8 +1,9 @@
 //! The resting pose (LOOK.md 13.15; the owner, 2026-12-25: "the more relaxed pose, 1 foot
 //! forward, other bent, opposite arm resting on bent knee and the other arm behind the back,
-//! like leaning on it"). One leg lies stretched out ahead, the other is bent with its knee up
-//! and that side's arm on the knee; the other arm stands behind the back, its palm on the
-//! ground, and the body leans on it.
+//! like leaning on it"; 2026-12-27: the right hand is the one behind the back, the left one
+//! rests on the right knee). The left leg lies stretched out ahead, the right one is bent with
+//! its knee up and the left arm comes across to it; the right arm stands behind the back, its
+//! palm on the ground, and the body leans on it and is turned to it.
 //!
 //! What touches the ground has to touch it on a brute and on a boy, so the pose is no table
 //! of angles: it is solved from the body's own joints ([`Fit`], measured once a model from its
@@ -12,6 +13,8 @@
 //!
 //! [`Rest`] keeps one body's way down and up from frame to frame and lays it over the pose its
 //! [`crate::anim::Animator`] stands in; nothing of the simulation reads any of it.
+
+use std::collections::HashMap;
 
 use glam::{Mat4, Quat, Vec3};
 use gm_core::sim::anim;
@@ -62,17 +65,84 @@ struct Skin {
     heel: f32,
     /// The wrist over the ground when the palm is on it.
     palm: f32,
-    /// The wrist over the knee's joint when it lies on the knee.
+    /// The wrist over the knee's joint when the palm lies on the knee, and when the arm has a
+    /// shield.
     lap: f32,
+    cuff: f32,
+}
+
+/// How far the hand on the knee is over it, looked for from above in squares of the ground: the
+/// leg's highest and the hand's lowest skin in each.
+struct Lap {
+    side: f32,
+    leg: HashMap<(i32, i32), f32>,
+    hand: HashMap<(i32, i32), f32>,
+}
+
+impl Lap {
+    fn new(side: f32) -> Lap {
+        Lap {
+            side: side.max(0.1),
+            leg: HashMap::new(),
+            hand: HashMap::new(),
+        }
+    }
+
+    /// A vertex of the skin of `bone`, where the pose has it.
+    fn add(&mut self, bone: usize, at: Vec3) {
+        let square = (at / self.side).floor();
+        let square = (square.x as i32, square.y as i32);
+        match bone {
+            THIGH_R | SHIN_R => {
+                let z = self.leg.entry(square).or_insert(f32::MIN);
+                *z = z.max(at.z);
+            }
+            HAND_L => {
+                let z = self.hand.entry(square).or_insert(f32::MAX);
+                *z = z.min(at.z);
+            }
+            _ => {}
+        }
+    }
+
+    /// Between the two where they are nearest; less than nought: the hand is in the knee.
+    fn gap(&self) -> Option<f32> {
+        let over = |(at, z): (&(i32, i32), &f32)| Some(z - self.leg.get(at)?);
+        self.hand.iter().filter_map(over).min_by(f32::total_cmp)
+    }
 }
 
 /// A body as the pose needs it: its joints, and what stands between them and the ground.
-/// `mirrored` bodies stretch the right leg and lean on the right arm.
+/// `mirrored` bodies stretch the right leg and lean on the left arm.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fit {
     pivots: [Vec3; BONES],
-    mask: u32,
+    mask: u64,
     skin: Skin,
+}
+
+/// Which way a body rests. A `bool` is whether it is mirrored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// It leans on the right hand; the left one lies on the right knee.
+    Bare,
+    /// The same with a shield on the left arm.
+    Shield,
+    /// The other way round: it leans on the left hand.
+    Mirrored,
+}
+
+impl Way {
+    /// The way of a body that has a shield on its arm, or has not.
+    pub fn with_shield(on_arm: bool) -> Way {
+        if on_arm { Way::Shield } else { Way::Bare }
+    }
+}
+
+impl From<bool> for Way {
+    fn from(mirrored: bool) -> Way {
+        if mirrored { Way::Mirrored } else { Way::Bare }
+    }
 }
 
 /// The floor under the four things that touch it, over the floor the body stands on, in the
@@ -263,10 +333,10 @@ const RESTING: Shape = Shape {
     down: 1.0,
     back: 0.30,
     lean: [-24.0, 2.0, 8.0],
-    twist: 14.0,
+    twist: 24.0,
     tip: 6.0,
-    foot: [0.17, 0.02],
-    knee_out: 0.55,
+    foot: [0.38, 0.02],
+    knee_out: 0.28,
     other: [0.675, 0.17],
     toes: 68.0,
     planted: 1.0,
@@ -344,10 +414,12 @@ const STRAIGHT: f32 = 0.985;
 const LEAN_MORE: f32 = 34.0;
 /// The leaning hand's fingers point this far round from straight ahead: out and back.
 const FINGERS_DEG: f32 = 128.0;
+/// The middle of the palm is this far from the wrist, as a share of the arm.
+const PALM: f32 = 0.15;
 
 impl Fit {
     /// A body known by its joints alone: the skin is thought from its height.
-    pub fn of_joints(pivots: [Vec3; BONES], mask: u32) -> Fit {
+    pub fn of_joints(pivots: [Vec3; BONES], mask: u64) -> Fit {
         let h = pivots[HIPS].z;
         Fit {
             pivots,
@@ -358,6 +430,7 @@ impl Fit {
                 heel: 0.09 * h,
                 palm: 0.04 * h,
                 lap: 0.13 * h,
+                cuff: 0.20 * h,
             },
         }
     }
@@ -365,48 +438,54 @@ impl Fit {
     /// A body with its mesh: `vertices` gives each vertex's place in the T-pose, its bones and
     /// their weights. The pose is made, the mesh put into it, and what is in the ground or over
     /// it is brought to it.
-    pub fn of_mesh<I>(pivots: [Vec3; BONES], mask: u32, vertices: impl Fn() -> I) -> Fit
+    pub fn of_mesh<I>(pivots: [Vec3; BONES], mask: u64, vertices: impl Fn() -> I) -> Fit
     where
         I: Iterator<Item = (Vec3, [u8; 4], [f32; 4])>,
     {
         let mut fit = Fit::of_joints(pivots, mask);
         let main = |j: &[u8; 4], w: &[f32; 4]| {
             let k = (0..4).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap_or(0);
-            j[k] as usize
+            // (A finger is of its hand.)
+            crate::rig::body_bone(j[k] as usize)
         };
         // The knee's front and the forearm's underside, in the T-pose.
-        let (knee, wrist, fore) = (pivots[SHIN_R], pivots[HAND_R], pivots[FOREARM_R]);
+        let (knee, wrist, fore) = (pivots[SHIN_R], pivots[HAND_L], pivots[FOREARM_L]);
         let (mut front, mut under) = (0.0f32, 0.0f32);
         for (p, j, w) in vertices() {
             let b = main(&j, &w);
             if (b == THIGH_R || b == SHIN_R) && (p.z - knee.z).abs() < 0.08 * pivots[HIPS].z {
                 front = front.max(p.x - knee.x);
             }
-            if b == FOREARM_R && (p.y - wrist.y).abs() < 0.35 * (fore.y - wrist.y).abs() {
+            if b == FOREARM_L && (p.y - wrist.y).abs() < 0.35 * (fore.y - wrist.y).abs() {
                 under = under.max(wrist.z - p.z);
             }
         }
         if front > 0.0 {
             fit.skin.lap = front + under;
+            // (Half as much again: what is strapped to the arm needs its room over the knee.)
+            fit.skin.cuff = 1.5 * (front + under);
         }
         for _ in 0..4 {
-            let pose = fit.pose(1.0, 0.0, None, &Ground::LEVEL);
+            let pose = fit.pose(1.0, 0.0, None, false, &Ground::LEVEL);
             let skin = skin_matrices(&pivots, mask, &pose);
             // The lowest of the seat, the standing foot, the stretched one, the palm.
             let mut low = [f32::MAX; 4];
+            let mut lap = Lap::new(0.05 * pivots[HIPS].z);
             for (p, j, w) in vertices() {
-                let k = match main(&j, &w) {
+                let bone = main(&j, &w);
+                let at: Vec3 = (0..4)
+                    .map(|i| skin[(j[i] as usize).min(BONES - 1)].transform_point3(p) * w[i])
+                    .sum();
+                lap.add(bone, at);
+                let k = match bone {
                     // (The hips' own skin comes no lower, and a coat's tail hangs from them.)
                     THIGH_L | THIGH_R => 0,
                     FOOT_R | TOE_R => 1,
                     FOOT_L | TOE_L => 2,
-                    HAND_L => 3,
+                    HAND_R => 3,
                     _ => continue,
                 };
-                let z: f32 = (0..4)
-                    .map(|i| skin[(j[i] as usize).min(BONES - 1)].transform_point3(p).z * w[i])
-                    .sum();
-                low[k] = low[k].min(z);
+                low[k] = low[k].min(at.z);
             }
             let s = &mut fit.skin;
             for (off, low) in [&mut s.seat, &mut s.sole, &mut s.heel, &mut s.palm]
@@ -417,6 +496,11 @@ impl Fit {
                     // (Bounded: a coat's hem is no reason to float.)
                     *off = (*off - low).clamp(-0.1 * pivots[HIPS].z, 0.5 * pivots[HIPS].z);
                 }
+            }
+            if let Some(gap) = lap.gap() {
+                // (A little into it: flesh gives, and a square's height is not its middle's.)
+                let gap = gap + 0.015 * pivots[HIPS].z;
+                s.lap = (s.lap - gap).clamp(0.02 * pivots[HIPS].z, 0.3 * pivots[HIPS].z);
             }
         }
         fit
@@ -446,8 +530,8 @@ impl Fit {
     /// are, in the body's axes: where to look for the floor (`Ground::over`).
     pub fn marks(&self, mirrored: bool) -> [Vec3; 4] {
         let fit = if mirrored { self.mirrored() } else { *self };
-        let at = fit.make(1.0, Life::default(), &Ground::LEVEL).at;
-        [HIPS, FOOT_R, FOOT_L, HAND_L].map(|b| {
+        let at = fit.make(1.0, Life::default(), false, &Ground::LEVEL).at;
+        [HIPS, FOOT_R, FOOT_L, HAND_R].map(|b| {
             let y = if mirrored { -at[b].y } else { at[b].y };
             Vec3::new(at[b].x, y, 0.0)
         })
@@ -455,22 +539,23 @@ impl Fit {
 
     /// The pose `u` of the way down (1: at rest), `t` seconds into the rest; `alive`: the
     /// body's seed, `None` for one that holds its breath.
-    fn pose(&self, u: f32, t: f32, alive: Option<f32>, ground: &Ground) -> Pose {
+    fn pose(&self, u: f32, t: f32, alive: Option<f32>, shield: bool, ground: &Ground) -> Pose {
         let life = alive.map_or(Life::default(), |seed| Life::at(t, seed));
-        self.make(u, life, ground).pose
+        self.make(u, life, shield, ground).pose
     }
 
-    /// `pose`, either way round.
-    pub fn resting(&self, u: f32, t: f32, seed: f32, mirrored: bool, ground: &Ground) -> Pose {
-        if !mirrored {
-            return self.pose(u, t, Some(seed), ground);
+    /// `pose`, with a shield on the arm or either way round.
+    pub fn resting(&self, u: f32, t: f32, seed: f32, way: impl Into<Way>, ground: &Ground) -> Pose {
+        let way = way.into();
+        if way != Way::Mirrored {
+            return self.pose(u, t, Some(seed), way == Way::Shield, ground);
         }
         let mut g = *ground;
         g.normal.y = -g.normal.y;
-        mirror(&self.mirrored().pose(u, t, Some(seed), &g))
+        mirror(&self.mirrored().pose(u, t, Some(seed), false, &g))
     }
 
-    fn make(&self, u: f32, life: Life, ground: &Ground) -> Maker<'_> {
+    fn make(&self, u: f32, life: Life, shield: bool, ground: &Ground) -> Maker<'_> {
         let shape = Shape::at(u);
         // How far more it leans so that its arm just reaches the ground: looked for between
         // too little and too much (the shoulder comes down and back all the way).
@@ -478,8 +563,8 @@ impl Fit {
         for _ in 0..10 {
             let lean = (less + more) * 0.5;
             let (m, to) = self.body(&shape, lean, &Life::default(), ground);
-            let arm = (m.fit.pivots[HAND_L] - m.fit.pivots[UPPER_ARM_L]).length();
-            if (to - m.at[UPPER_ARM_L]).length() > arm * STRAIGHT {
+            let arm = (m.fit.pivots[HAND_R] - m.fit.pivots[UPPER_ARM_R]).length();
+            if (to - m.at[UPPER_ARM_R]).length() > arm * STRAIGHT {
                 less = lean;
             } else {
                 more = lean;
@@ -489,7 +574,7 @@ impl Fit {
         let (mut m, plant) = self.body(&shape, lean, &life, ground);
         m.legs(&shape, &life, ground);
         m.lean_on(&shape, plant, ground);
-        m.lay(&shape, &life);
+        m.lay(&shape, &life, shield);
         m
     }
 
@@ -503,26 +588,29 @@ impl Fit {
         let [a, b, c] = s.lean;
         let calm = life.breath * s.laid;
         // The lean is shared out: a back that is no board.
-        m.set(HIPS, rx(-s.tip * 0.6) * ry(a - more * 0.5));
-        m.set(SPINE, ry(b - more * 0.3) * rz(s.twist * 0.35));
+        m.set(HIPS, rx(s.tip * 0.6) * ry(a - more * 0.5));
+        m.set(SPINE, ry(b - more * 0.3) * rz(-s.twist * 0.35));
         m.set(
             CHEST,
-            ry(c - more * 0.2 - 1.6 * calm) * rz(s.twist * 0.65) * rx(-s.tip * 0.4),
+            ry(c - more * 0.2 - 1.6 * calm) * rz(-s.twist * 0.65) * rx(s.tip * 0.4),
         );
         // The leaning side's shoulder is pushed up by the arm, the other hangs.
-        m.set(CLAVICLE_L, rx(7.0 * s.planted + 0.8 * calm));
-        m.set(CLAVICLE_R, rx(3.0 * s.laid - 0.8 * calm));
+        m.set(CLAVICLE_R, rx(-7.0 * s.planted - 0.8 * calm));
+        m.set(
+            CLAVICLE_L,
+            rz(-14.0 * s.laid) * rx(-3.0 * s.laid + 0.8 * calm),
+        );
         // (Its place is asked for by whoever reaches from it.)
-        m.set(UPPER_ARM_L, Quat::IDENTITY);
+        m.set(UPPER_ARM_R, Quat::IDENTITY);
         // The head: near level whatever the back does, turned with the look.
         m.set(NECK, m.turned[CHEST].inverse().slerp(Quat::IDENTITY, 0.6));
-        let look = rz((4.0 + life.turn) * s.laid) * rx(3.0 * s.laid) * ry(4.0 + life.nod * s.laid);
+        let look = rz((life.turn - 4.0) * s.laid) * rx(-3.0 * s.laid) * ry(4.0 + life.nod * s.laid);
         m.face(HEAD, Quat::IDENTITY.slerp(look, 1.0));
         // The palm behind the seat, out to its side.
-        let arm = (self.pivots[HAND_L] - self.pivots[UPPER_ARM_L]).length();
+        let arm = (self.pivots[HAND_R] - self.pivots[UPPER_ARM_R]).length();
         let plant = Vec3::new(
             m.at[HIPS].x - 0.97 * arm,
-            self.pivots[UPPER_ARM_L].y + 0.40 * arm,
+            self.pivots[UPPER_ARM_R].y - 0.40 * arm,
             self.skin.palm + ground.over[3],
         );
         (m, plant)
@@ -565,37 +653,51 @@ impl Maker<'_> {
 
     /// The arm that is leaned on.
     fn lean_on(&mut self, s: &Shape, plant: Vec3, ground: &Ground) {
-        self.set(UPPER_ARM_L, Quat::IDENTITY);
-        let arm = (self.fit.pivots[HAND_L] - self.fit.pivots[UPPER_ARM_L]).length();
-        let hang = self.at[UPPER_ARM_L] + Vec3::new(0.06, 0.16, -0.97) * arm;
-        let to = hang.lerp(plant, s.planted);
-        // The elbow points back and out, as an arm that props does.
-        self.reach(ARM_L, to, Vec3::new(-1.0, 0.25, 0.0), Vec3::NEG_X);
-        let tilt = Quat::from_rotation_arc(Vec3::Z, ground.normal);
-        let flat = tilt * rz(FINGERS_DEG - 90.0);
-        self.wrist(ARM_L, flat, s.planted);
-    }
-
-    /// The arm that lies on the knee: the wrist over it, the hand hanging past it.
-    fn lay(&mut self, s: &Shape, life: &Life) {
         self.set(UPPER_ARM_R, Quat::IDENTITY);
         let arm = (self.fit.pivots[HAND_R] - self.fit.pivots[UPPER_ARM_R]).length();
         let hang = self.at[UPPER_ARM_R] + Vec3::new(0.06, -0.16, -0.97) * arm;
+        let to = hang.lerp(plant, s.planted);
+        // The elbow points back and out, as an arm that props does.
+        self.reach(ARM_R, to, Vec3::new(-1.0, -0.25, 0.0), Vec3::NEG_X);
+        let tilt = Quat::from_rotation_arc(Vec3::Z, ground.normal);
+        let flat = tilt * rz(90.0 - FINGERS_DEG);
+        self.wrist(ARM_R, flat, s.planted);
+    }
+
+    /// The arm that lies on the knee: the wrist over it, the hand hanging past it.
+    fn lay(&mut self, s: &Shape, life: &Life, shield: bool) {
+        self.set(UPPER_ARM_L, Quat::IDENTITY);
+        let arm = (self.fit.pivots[HAND_L] - self.fit.pivots[UPPER_ARM_L]).length();
+        let hang = self.at[UPPER_ARM_L] + Vec3::new(0.06, 0.16, -0.97) * arm;
         let thigh = (self.at[SHIN_R] - self.at[THIGH_R]).normalize_or(Vec3::Z);
         let shin = (self.at[FOOT_R] - self.at[SHIN_R]).normalize_or(Vec3::NEG_Z);
         // Off the knee where it stands out most: between the two bones' lines.
         let top = (thigh - shin).normalize_or(Vec3::Z);
-        let knee = self.at[SHIN_R] + top * self.fit.skin.lap;
+        let skin = self.fit.skin;
+        // A palm lies on it, short of it by half a hand; an arm with a shield lies on it by its
+        // wrist, the hand down past it: the shield stands outside the knee, off the face.
+        let (off, palm, droop) = if shield {
+            (skin.cuff, 0.0, 66.0)
+        } else {
+            (skin.lap, PALM, 40.0)
+        };
+        let knee = self.at[SHIN_R] + top * off;
         // (Never quite straight: an elbow that comes back from its end flies.)
-        let way = hang.lerp(knee, s.laid) - self.at[UPPER_ARM_R];
-        let to = self.at[UPPER_ARM_R] + way.clamp_length_max(0.96 * arm);
-        self.reach(ARM_R, to, Vec3::new(-0.35, -1.0, -0.55), Vec3::NEG_X);
-        let ahead = (to - self.at[FOREARM_R]).truncate();
+        let across = (knee - self.at[UPPER_ARM_L]) * Vec3::new(1.0, 1.0, 0.0);
+        let knee = knee - across.normalize_or(Vec3::X) * palm * arm;
+        let way = hang.lerp(knee, s.laid) - self.at[UPPER_ARM_L];
+        // (On its way there it goes round the legs, not through them.)
+        let round = Vec3::new(0.4, 0.3, 0.3) * arm * (s.laid * std::f32::consts::PI).sin();
+        let to = self.at[UPPER_ARM_L] + (way + round).clamp_length_max(0.96 * arm);
+        // The elbow hangs out at the side, and comes before the chest as the hand goes across.
+        let elbow = Vec3::new(-0.35, 1.0, -0.55).lerp(Vec3::new(0.9, 1.0, -0.5), s.laid);
+        self.reach(ARM_L, to, elbow, Vec3::NEG_X);
+        let ahead = (to - self.at[FOREARM_L]).truncate();
         let yaw = ahead.y.atan2(ahead.x).to_degrees();
         // The back of the hand up, the fingers forward and down over the knee.
-        let droop = 48.0 + 2.0 * life.breath;
-        let limp = rz(yaw + 90.0) * rx(droop);
-        self.wrist(ARM_R, limp, s.laid);
+        let droop = droop + 2.0 * life.breath;
+        let limp = rz(yaw - 90.0) * rx(-droop);
+        self.wrist(ARM_L, limp, s.laid);
     }
 
     /// The hand turned `whole` in the body's space, `share` of the way; what of that is a twist
@@ -817,14 +919,15 @@ mod tests {
         low
     }
 
-    /// The owner's sentence, on every frame of body and either way round: a foot stretched
-    /// ahead, the other leg bent with its knee up, that side's hand on the knee, the other hand
-    /// on the ground behind; and the body leans back.
+    /// The owner's sentence, on every frame of body and every way: the left foot stretched
+    /// ahead, the right leg bent with its knee up, the left hand on that knee, the right hand
+    /// on the ground behind; and the body leans back. (Mirrored, the other of each.)
     #[test]
-    fn one_foot_ahead_one_knee_up_a_hand_on_it_and_the_other_behind() {
-        for (_, fit) in bodies() {
-            for mirrored in [false, true] {
-                let p = fit.resting(1.0, 0.0, 0.0, mirrored, &Ground::LEVEL);
+    fn the_right_hand_is_planted_behind_and_the_left_one_lies_on_the_right_knee() {
+        for (mesh, fit) in bodies() {
+            for way in [Way::Bare, Way::Shield, Way::Mirrored] {
+                let mirrored = way == Way::Mirrored;
+                let p = fit.resting(1.0, 0.0, 0.0, way, &Ground::LEVEL);
                 let at = |b: usize| joint(&fit, &p, if mirrored { twin(b) } else { b });
                 let leg = fit.leg();
                 let bend = |up: usize, mid: usize, end: usize| {
@@ -837,10 +940,20 @@ mod tests {
                 let up = bend(THIGH_R, SHIN_R, FOOT_R);
                 assert!(up > 80.0, "bent {up}");
                 assert!(at(SHIN_R).z > 0.38 * leg, "the knee is up");
-                let on_knee = (at(HAND_R) - at(SHIN_R)).length();
+                let on_knee = (at(PROP_L) - at(SHIN_R)).length();
                 assert!(on_knee < 0.36 * leg, "a hand on it: {on_knee} of {leg}");
-                assert!(at(HAND_R).z > at(SHIN_R).z, "over it");
-                assert!(at(HAND_L).x < at(HIPS).x - 0.3 * leg, "the other behind");
+                assert!(at(HAND_L).z > at(SHIN_R).z, "over it");
+                assert!(at(HAND_R).x < at(HIPS).x - 0.3 * leg, "the other behind");
+                let palm = if mirrored { HAND_L } else { HAND_R };
+                let palm = lowest(&mesh, &p, &[palm]);
+                assert!(palm.abs() < 0.9, "planted: {palm} over the ground");
+                // The arm that comes across goes before the chest, not through it: its elbow is
+                // ahead of the line from its shoulder to the other one.
+                let (own, other) = (at(UPPER_ARM_L), at(UPPER_ARM_R));
+                let side = if mirrored { own - other } else { other - own };
+                let front = Vec3::Z.cross(side).normalize();
+                let elbow = (at(FOREARM_L) - own).dot(front);
+                assert!(elbow > 0.08 * leg, "the elbow is {elbow} before the chest");
                 let back = at(NECK) - at(HIPS);
                 let lean = (-back.x).atan2(back.z).to_degrees();
                 assert!((6.0..45.0).contains(&lean), "it leans back {lean}");
@@ -863,7 +976,7 @@ mod tests {
                     [THIGH_L, THIGH_R],
                     [FOOT_R, TOE_R],
                     [FOOT_L, TOE_L],
-                    [HAND_L, HAND_L],
+                    [HAND_R, HAND_R],
                 ]
                 .iter()
                 .enumerate()
@@ -925,7 +1038,7 @@ mod tests {
                     let moved = joint(&fit, &two[0], b).distance(joint(&fit, &two[1], b));
                     assert!(moved < 4.0, "frame {i}: joint {b} goes {moved}");
                 }
-                let low = lowest(&mesh, &two[1], &[FOOT_L, TOE_L, FOOT_R, TOE_R, HAND_L]);
+                let low = lowest(&mesh, &two[1], &[FOOT_L, TOE_L, FOOT_R, TOE_R, HAND_R]);
                 assert!(low > -1.3, "frame {i}: {low} under the floor");
             }
         }
@@ -952,7 +1065,8 @@ mod tests {
     fn a_body_at_rest_breathes_and_looks_about_on_a_planted_hand() {
         let (_, fit) = bodies().remove(1);
         let at = |t: f32, seed: f32| fit.resting(1.0, t, seed, false, &Ground::LEVEL);
-        let palm = joint(&fit, &at(0.0, 0.0), HAND_L);
+        let palm = joint(&fit, &at(0.0, 0.0), HAND_R);
+        let laid = joint(&fit, &at(0.0, 0.0), HAND_L);
         let yaw = |p: &Pose| {
             let skin = skin_matrices(&fit.pivots, fit.mask, p);
             let ahead = skin[HEAD].transform_vector3(Vec3::X);
@@ -973,8 +1087,10 @@ mod tests {
         assert!(again.fold(0.0f32, f32::max) > 10.0);
         for k in 0..600 {
             let p = at(k as f32 * 0.1, 0.0);
-            let slid = joint(&fit, &p, HAND_L).distance(palm);
+            let slid = joint(&fit, &p, HAND_R).distance(palm);
             assert!(slid < 0.35, "the planted hand slides {slid}");
+            let slid = joint(&fit, &p, HAND_L).distance(laid);
+            assert!(slid < 0.35, "the hand slides {slid} on the knee");
         }
         assert_ne!(at(5.0, 0.0), at(5.0, 7.3));
     }

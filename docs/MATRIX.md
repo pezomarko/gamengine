@@ -163,6 +163,11 @@ Max speed feeds `MoveVars.max_speed`; jump velocity and acceleration are not att
 them; the primary costs nothing, every other skill costs MP, and ST is the guard's (a block's
 `stamina_per_hit`, a parry). CON buys HP and DEF (the armour) both.
 
+The table's 25 is not a cap (section 2). The fastest body there is has all thirty points in
+AGI: the Whelp, AGI 39, `358 · 1.06` = 379 u/s. Of the bodies with the Leap it is the Hunter
+and the Huntress, AGI 38, 356 u/s. `gm-tools land check` runs its bodies at these two speeds
+(`land/probe.rs`), and a test holds them to the content's bodies.
+
 Evasion is positional and readable: it applies only while the defender is **evading**, i.e.
 inside a `MoveSelf` (dash, leap, charge, blink) or for 2 ticks after one ends. Running or
 strafing is not evading; a standing target has no evasion. Packets with `bypass EVASION`

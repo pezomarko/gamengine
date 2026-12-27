@@ -7,7 +7,9 @@ use crate::build::Sheet;
 use crate::collide::{Aabb, sweep_box};
 use crate::geom::Capsule;
 use crate::matrix::EVADING_GRACE_TICKS;
-use crate::movement::{MoveInput, MoveVars, PlayerState, player_move, yaw_vectors};
+use crate::movement::{
+    MoveInput, MoveVars, PlayerState, categorize_position, player_move, yaw_vectors,
+};
 use crate::sim::{
     BAR_CELLS, COMMAND_EXIT_MS, KIT_USE_MS, MAX_ABILITIES, REGEN_PAUSE_MS, REST_MS, STAND_MS,
     tick_delta,
@@ -608,6 +610,100 @@ const DASH_VARS: MoveVars = MoveVars {
     ..MoveVars::QUAKE
 };
 
+/// A floor's least normal z (gm-core's movement: a surface steeper than this is a wall).
+const FLOOR_Z: f32 = 0.7;
+
+/// The speed across the ground above which the ground's clip can lift a body off a floor
+/// (docs/SKILLS.md 3.1): on the steepest floor (45 degrees) the clip turns half of it into
+/// vertical speed, and at 180 u/s gm-core's movement lets a body leave the ground. No body
+/// runs that fast (a walker turning at 330 reaches 348); a held move does, and what it
+/// leaves, until friction has taken it.
+const LIFT_SPEED: f32 = 360.0;
+
+/// How far past its own run a body's speed goes by turning (a walker at 330 u/s reaches 348):
+/// a body faster than its run by more than this is carried by something else. Since main's
+/// 7a47b676 the fastest runs at 379.5 u/s (474 hasted), over [`LIFT_SPEED`]: the rule takes the
+/// larger of the two (docs/SKILLS.md 3.1, 2026-12-27).
+const TURN_OVERSHOOT: f32 = 1.1;
+
+/// Whether the cure of docs/SKILLS.md 3.1 holds in `world`: a land's world says so by
+/// asking for the slide's step (`CollisionWorld::slide_steps_off`, docs/WORLD.md 4), and
+/// every world that wraps it (the zone's, the client's prediction) answers as it does; no
+/// map asks, so on a map every move is what it was, to the bit.
+fn holds_to_ground<W: CollisionWorld + ?Sized>(world: &W) -> bool {
+    world.slide_steps_off()
+}
+
+/// The world every move is swept through on a land (a held move's since K18, every frame's
+/// since 2026-12-27): a face steeper than a floor that a sweep runs into, and that would turn
+/// it upward, meets it as a wall (its normal laid level), so the body slides along the face
+/// and does not climb it.
+struct Held<'a, W: ?Sized>(&'a W);
+
+impl<W: CollisionWorld + ?Sized> CollisionWorld for Held<'_, W> {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> crate::trace::Trace {
+        let mut t = self.0.trace(hull, start, end);
+        let n = t.plane_normal;
+        let d = end - start;
+        if n.z > 0.0 && n.z < FLOOR_Z && d.x * n.x + d.y * n.y < 0.0 {
+            // What the slide's clip would leave of the sweep: upward, it would climb.
+            let clipped_z = d.z - n.z * d.dot(n);
+            if clipped_z > d.z.max(0.0) {
+                t.plane_normal = Vec3::new(n.x, n.y, 0.0).normalize();
+            }
+        }
+        t
+    }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> crate::trace::Contents {
+        self.0.point_contents(hull, point)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        self.0.slide_steps_off()
+    }
+
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.0.fixture_boxes()
+    }
+}
+
+/// One frame of gm-core's movement in which no clip lifts the body (docs/SKILLS.md 3.1):
+/// the vertical speed a clip gives beyond what the frame gives without one (gravity, a
+/// jump) is taken off again, and a body with a floor under it then stands on it. `held`: a
+/// held move's frame, swept through [`Held`].
+fn move_unlifted<W: CollisionWorld + ?Sized>(
+    world: &W,
+    vars: &MoveVars,
+    mv: &mut PlayerState,
+    mi: &MoveInput,
+    dt: f32,
+    held: bool,
+) {
+    // Where the frame starts, as `player_move`'s own first look finds it.
+    let mut first = *mv;
+    categorize_position(&world, &mut first);
+    let jumps = mi.jump && first.on_ground && !first.jump_held;
+    let free = if jumps {
+        first.velocity.z + vars.jump_velocity - vars.gravity * dt
+    } else if first.on_ground {
+        0.0
+    } else {
+        first.velocity.z - vars.gravity * dt
+    };
+    if held {
+        player_move(&Held(world), vars, mv, mi, dt);
+    } else {
+        player_move(&world, vars, mv, mi, dt);
+    }
+    // A clip may take speed away (a landing) but give none upward.
+    let most = free.max(0.0);
+    if mv.velocity.z > most {
+        mv.velocity.z = most;
+        categorize_position(&world, mv);
+    }
+}
+
 /// Advance one mover by one tick: statuses, guard, ability activation, script steps, movement,
 /// regeneration. `now` is the **client tick of the frame** on both sides (the server passes the
 /// frame's tick, never its own), so cooldowns, scripts, statuses and dashes elapse identically
@@ -831,7 +927,11 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 side: 0.0,
                 jump: false,
             };
-            player_move(&world, &DASH_VARS, &mut m.mv, &mi, dt);
+            if holds_to_ground(world) {
+                move_unlifted(world, &DASH_VARS, &mut m.mv, &mi, dt, true);
+            } else {
+                player_move(&world, &DASH_VARS, &mut m.mv, &mi, dt);
+            }
             if dsh.stop_on_hit && m.mv.velocity.truncate().length() < dsh.speed * 0.5 {
                 m.dash = None;
             }
@@ -844,7 +944,18 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 side: input.side.clamp(-1.0, 1.0) * scale,
                 jump,
             };
-            player_move(&world, &vars, &mut m.mv, &mi, dt);
+            // What a held move leaves is spent along the ground, not up it.
+            let lift = LIFT_SPEED.max(vars.max_speed * TURN_OVERSHOOT);
+            if holds_to_ground(world) && m.mv.velocity.truncate().length() > lift {
+                move_unlifted(world, &vars, &mut m.mv, &mi, dt, false);
+            } else if holds_to_ground(world) {
+                // On a land no face steeper than a floor turns a sweep upward, on foot or in
+                // the air (docs/WORLD.md 4, 2026-12-27): the air control clipped into such a
+                // face climbed it at 64 frames a second.
+                player_move(&Held(world), &vars, &mut m.mv, &mi, dt);
+            } else {
+                player_move(&world, &vars, &mut m.mv, &mi, dt);
+            }
         }
     }
 

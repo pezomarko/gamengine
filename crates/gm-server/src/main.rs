@@ -52,6 +52,8 @@ struct Args {
     recruits: Vec<String>,
     lend_in: Vec<String>,
     lend_after: Vec<String>,
+    lend_most: Option<usize>,
+    lend_idle: Option<u64>,
     requires: Vec<String>,
     /// A WebTransport listener for browsers beside the QUIC one (WEB.md 2).
     web_listen: Option<SocketAddr>,
@@ -79,7 +81,7 @@ struct Args {
 
 const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
-[--wild] [--peace-for-unbound] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,... [--lend-in ZONE,ZONE,... [--lend-after TRIAL,TRIAL,...]]] \
+[--wild] [--peace-for-unbound] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,... [--lend-in ZONE,ZONE,... [--lend-after TRIAL,TRIAL,...] [--lend-most N [--lend-idle SECS]]]] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
 [--requires TRIAL,TRIAL,...] [--behind-a-door]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
@@ -127,6 +129,8 @@ fn parse_args() -> Result<Args, String> {
         recruits: Vec::new(),
         lend_in: Vec::new(),
         lend_after: Vec::new(),
+        lend_most: None,
+        lend_idle: None,
         requires: Vec::new(),
         web_listen: None,
         web_cert: None,
@@ -221,6 +225,20 @@ fn parse_args() -> Result<Args, String> {
             "--recruits" => args.recruits = names(&value("--recruits")?),
             "--lend-in" => args.lend_in = names(&value("--lend-in")?),
             "--lend-after" => args.lend_after = names(&value("--lend-after")?),
+            "--lend-most" => {
+                args.lend_most = Some(
+                    value("--lend-most")?
+                        .parse()
+                        .map_err(|e| format!("--lend-most: {e}"))?,
+                )
+            }
+            "--lend-idle" => {
+                args.lend_idle = Some(
+                    value("--lend-idle")?
+                        .parse()
+                        .map_err(|e| format!("--lend-idle: {e}"))?,
+                )
+            }
             "--requires" => args.requires = names(&value("--requires")?),
             "--gm" => args.gm = names(&value("--gm")?),
             "--keeper-look" => {
@@ -297,6 +315,12 @@ fn parse_args() -> Result<Args, String> {
     }
     if !args.lend_after.is_empty() && args.lend_in.is_empty() {
         return Err("--lend-after goes with --lend-in".into());
+    }
+    if args.lend_most.is_some() && args.lend_in.is_empty() {
+        return Err("--lend-most goes with --lend-in".into());
+    }
+    if args.lend_idle.is_some() && args.lend_most.is_none() {
+        return Err("--lend-idle goes with --lend-most".into());
     }
     if args.web_cert.is_some() != args.web_key.is_some() {
         return Err("--web-cert and --web-key go together".into());
@@ -521,6 +545,8 @@ async fn main() -> anyhow::Result<()> {
         recruits: args.recruits,
         lend_in: args.lend_in,
         lend_after: args.lend_after,
+        lend_most: args.lend_most,
+        lend_idle: Duration::from_secs(args.lend_idle.unwrap_or(180)),
         replay: args.replay_dir.map(|dir| gm_server::ReplayConfig {
             dir,
             bytes_per_hour: args.replay_mb_per_hour * 1024 * 1024,

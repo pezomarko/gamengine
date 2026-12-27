@@ -2249,3 +2249,64 @@ fn nothing_a_body_walks_on_moves_with_the_country_s_mountains() {
     }
     assert_eq!((moved.len(), zones, differ.len()), (0, 0, 0));
 }
+
+#[test]
+fn the_barrier_moves_run_as_fast_as_the_content_s_fastest_bodies() {
+    // G24 (the architect's decision): `[barrier_moves]` counts every legal body by gm-core, as
+    // the land check's shots run (probe.rs): the content's bodies each with every free point in
+    // agility, Quickening's haste and the Leap as the content has them. It fails when a body of
+    // the content outruns a move of the rule.
+    use super::super::probe::{LEAP_FORWARD, LEAP_UP, content_top_speeds};
+    use gm_core::vocab::{Status, Verb};
+    let v = super::Valley::load(&valley_dir()).unwrap();
+    let rule = super::things::Rule::of(&v).unwrap();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+    let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT).expect("content");
+    let quickening: Vec<f32> = pack
+        .abilities
+        .iter()
+        .find(|a| a.key == "haste")
+        .expect("the content's haste")
+        .ability
+        .steps
+        .iter()
+        .filter_map(|s| match &s.verb {
+            Verb::ApplyStatus(a) if a.status == Status::Haste => Some(a.magnitude),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(quickening.len(), 1);
+    let haste = v.f64(&["barrier_moves", "haste"]).unwrap();
+    assert_eq!(haste, f64::from(1.0 + quickening[0]));
+    let (fast, leaps) = content_top_speeds();
+    let (fast, leaps) = (f64::from(fast), f64::from(leaps));
+    let (forward, up) = (f64::from(LEAP_FORWARD), 270.0 + f64::from(LEAP_UP));
+    let of = |k: &str| {
+        rule.moves
+            .iter()
+            .find(|m| m.key == k)
+            .unwrap_or_else(|| panic!("no move {k}"))
+    };
+    for (k, speed, ground, rise) in [
+        ("a running jump", fast, fast, 270.0),
+        ("a hasted running jump", fast * haste, fast * haste, 270.0),
+        ("a jump and the Leap", leaps + forward, leaps, up),
+        (
+            "a hasted jump and the Leap",
+            leaps * haste + forward,
+            leaps * haste,
+            up,
+        ),
+        ("the Dash", 900.0, fast, 270.0),
+        ("the Bull Rush", 700.0, fast, 270.0),
+    ] {
+        let m = of(k);
+        assert!(
+            m.speed >= speed && m.ground >= ground && m.up >= rise,
+            "{k}: the rule's {} / {} / {} u/s, the content's {speed} / {ground} / {rise}",
+            m.speed,
+            m.ground,
+            m.up
+        );
+    }
+}

@@ -33,6 +33,8 @@ struct Land {
     sky_forward: vec4<f32>,
     sky_right: vec4<f32>,
     sky_up: vec4<f32>,
+    // x: the seconds since the land was opened, an hour round: the falls run by them.
+    motion: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> land: Land;
@@ -92,6 +94,9 @@ struct Wears {
 @group(0) @binding(6) var kind_sampler: sampler;
 // Each tile's relief from the full heights, a block a tile (land.rs `relief_block`).
 @group(0) @binding(7) var relief: texture_2d<f32>;
+// The heights under the water of the tiles near the eye, a block a tile, a node a texel
+// (land.rs `TileMesh::bed`, `Drawn::beds`; LOOK.md 15.9).
+@group(0) @binding(8) var water_beds: texture_2d<u32>;
 
 fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -243,7 +248,9 @@ struct GroundIn {
     @location(0) at: vec2<u32>,
     // The x and y of its normal, which points up.
     @location(1) slope: vec2<f32>,
-    // rgb: the paint of the cell north-east of it, sRGB; a: 1 on a skirt's lower corner.
+    // rgb: the paint of the cell north-east of it, sRGB; a: bit 0 1 on a skirt's lower
+    // corner, bits 1 to 4 the steep rule's entry (15: their own tile), bits 5 to 7 how wet
+    // it is beside water (land.rs `GroundVertex`).
     @location(2) paint: vec4<u32>,
     // The tile (an instance): its corner's x and y, its base, its height step.
     @location(3) corner: vec4<f32>,
@@ -277,6 +284,8 @@ struct GroundOut {
     @location(9) mass: vec2<f32>,
     // Where the relief is read, and 1 where the tile has one.
     @location(10) relief: vec3<f32>,
+    // How wet it is beside water, 0 to 1 (LOOK.md 15.9).
+    @location(11) wet: f32,
 };
 
 @vertex
@@ -294,8 +303,9 @@ fn vs_ground(in: GroundIn) -> GroundOut {
     out.normal = n;
     out.cell = node;
     out.block = in.more.zw;
-    let steep = in.paint.a >> 1u;
-    out.steep = select(steep, 255u, steep == 127u);
+    let steep = (in.paint.a >> 1u) & 15u;
+    out.steep = select(steep, 255u, steep == 15u);
+    out.wet = f32(in.paint.a >> 5u) / 7.0;
     let world = rel.xy + land.anchor.xy;
     // The beds are folded by two slow noises, of 600 m and of 2 km, by up to a bed and a
     // bed and a half: over a wall they dip and bend, and a level line is rare.
@@ -551,6 +561,9 @@ fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far
     return albedo;
 }
 
+// What wet ground is of its dry colour (LOOK.md 15.9): darker, a little cooler.
+const WET_GROUND: vec3<f32> = vec3<f32>(0.56, 0.58, 0.63);
+
 // The ground within the tiles' reach: its kinds' tiles blended, fading into the flat
 // colours from `reach.x` to `reach.y`, rock and snow over them.
 @fragment
@@ -584,6 +597,7 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
         steep = a.steep;
     }
     albedo = laid_over(albedo, in, n, world, far, dx, dy, steep, r.w * hollow_share(d) * in.relief.z);
+    albedo *= mix(vec3<f32>(1.0), WET_GROUND, in.wet);
     return vec4<f32>(fogged(albedo * light, in.fog), 1.0);
 }
 
@@ -601,7 +615,7 @@ fn fs_ground_far(in: GroundOut) -> @location(0) vec4<f32> {
     }
     let d = distance(in.rel, land.eye.xyz);
     let albedo = laid_over(in.paint, in, r.xyz, world, 1.0, vec3<f32>(0.0), vec3<f32>(0.0), in.steep, r.w * hollow_share(d));
-    return vec4<f32>(fogged(albedo * light, in.fog), 1.0);
+    return vec4<f32>(fogged(albedo * mix(vec3<f32>(1.0), WET_GROUND, in.wet) * light, in.fog), 1.0);
 }
 
 // A corner of a face of a solid (land.rs `SolidVertex`), and the tile that draws it.
@@ -616,6 +630,9 @@ struct SolidIn {
     @location(4) more: vec4<f32>,
     // Where it is on its tile, in repeats.
     @location(5) uv: vec2<f32>,
+    // The tile's relief (unread here) and, in w, where its block of beds begins (land.rs
+    // `BED_ROW`: x plus y times 8192, plus one; 0 where it has none).
+    @location(6) relief: vec4<f32>,
 };
 
 struct SolidOut {
@@ -627,16 +644,50 @@ struct SolidOut {
     @location(3) uv: vec2<f32>,
     // The layer it wears, or below 0 for none.
     @location(4) @interpolate(flat) layer: i32,
+    // What it is: a solid's face, still water, a fall, the pool broken at a fall's foot.
+    @location(5) @interpolate(flat) kind: u32,
+    // Where it is, relative to the anchor.
+    @location(6) rel: vec3<f32>,
+    // Of falling water: how steep its face is (0 level, 1 upright), and how far its face
+    // runs from its lip to its foot, units.
+    @location(7) @interpolate(flat) fallen: vec2<f32>,
+    // Of water: where its tile's block of beds begins (x below 0: none), and the tile's base
+    // and height step; where it is among the tile's nodes.
+    @location(8) @interpolate(flat) bed: vec4<f32>,
+    @location(9) node: vec2<f32>,
 };
+
+// What a corner is, by the last byte of its normal (land.rs `WATER`, `FOAM`, `SPRAY`); water
+// whose face is steeper than 14 degrees is falling (whiter the steeper, a fall in full from
+// about 60).
+const SOLID: u32 = 0u;
+const WATER: u32 = 1u;
+const FOAM: u32 = 2u;
+const FALL: u32 = 4u;
+const STRIP: u32 = 5u;
+// White water, linear: a little cool, never quite white.
+const WHITE_WATER: vec3<f32> = vec3<f32>(0.80, 0.85, 0.88);
 
 @vertex
 fn vs_solid(in: SolidIn) -> SolidOut {
     let rel = vec3<f32>((in.corner.xy - land.anchor.xy) + in.pos.xy, in.pos.z);
     var out: SolidOut;
     out.clip = land.view_proj * vec4<f32>(rel, 1.0);
-    if (in.paint.a == 255u) {
+    out.kind = u32(round(in.normal.w * 127.0));
+    // A strip of a low step's face is water, falling where it is steep (LOOK.md 15.9).
+    let strip = out.kind == STRIP;
+    if (strip) {
+        out.kind = WATER;
+    }
+    // (Water wears no tile: its paint's last byte is free, and a fall's holds how far its
+    // face runs from its lip to its foot, in half metres.)
+    out.fallen = vec2<f32>(1.0 - abs(normalize(in.normal.xyz).z), f32(in.paint.a) * 16.0);
+    if (out.kind == WATER && out.fallen.x > 0.03) {
+        out.kind = FALL;
+    }
+    if (in.paint.a == 255u || out.kind != SOLID) {
         out.colour = paint_light(in.paint.rgb);
-        out.layer = -1;
+        out.layer = select(-1, -2, strip);
     } else {
         out.colour = vec3<f32>(in.paint.rgb) / 128.0;
         out.layer = i32(in.paint.a);
@@ -644,7 +695,57 @@ fn vs_solid(in: SolidIn) -> SolidOut {
     out.light = land_light(normalize(in.normal.xyz));
     out.fog = land_fog(rel);
     out.uv = in.uv;
+    out.rel = rel;
+    out.bed = vec4<f32>(-1.0, 0.0, in.corner.z, in.corner.w);
+    let code = u32(in.relief.w + 0.5);
+    if (code > 0u) {
+        out.bed.x = f32((code - 1u) % 8192u);
+        out.bed.y = f32((code - 1u) / 8192u);
+    }
+    out.node = in.pos.xy / in.more.y;
     return out;
+}
+
+// Falling water and the pool it breaks (LOOK.md 15.8), unlit by the tiles: a fall's face is
+// streaks of white running down over dark glassy water, more of it white as it goes down and
+// nearly all at its foot; the pool round the foot boils white, the white thinning out to the
+// water's own colour at the edge of its band, so that the band has no edge on the pool.
+// How white the pool is at a fall's foot (LOOK.md 15.8): never more than the band's cover
+// times the boil, nowhere a sheet of it, and nothing at every edge of the band. Seen
+// through over the water since LOOK.md 15.9.
+fn foam_white(in: SolidOut) -> f32 {
+    let t = land.motion.x;
+    let cover = in.uv.x * pow(max(1.0 - in.uv.y, 0.0), 1.5);
+    let p = (in.rel.xy + land.anchor.xy) / 40.0;
+    let boil = 0.6 * noise(p + vec2<f32>(t * 0.23, -t * 0.19)) + 0.4 * noise(p * 2.3 - vec2<f32>(t * 0.31, t * 0.27));
+    let broken = clamp(0.5 + 1.8 * (boil - 0.5), 0.0, 1.0);
+    return clamp(cover * (0.3 + 1.1 * broken), 0.0, 1.0) * smoothstep(0.0, 0.3, cover);
+}
+
+fn falling(in: SolidOut) -> vec3<f32> {
+    let t = land.motion.x;
+    let water = in.colour * in.light;
+    // White water is rough: it takes the dome and the sun as level ground does, whichever
+    // way the fall faces.
+    let rough = land_light(vec3<f32>(0.0, 0.0, 1.0));
+    // Down the face: `uv.x` is how far round the outline, `uv.y` how far down from the lip,
+    // units; the streaks run down at 6 to 8 m a second, and more of the water is white as it
+    // goes down, most of it 10 m under the lip (or at the foot of a lower fall), dark threads
+    // left between; rapids by how steep they are.
+    let down = in.uv.y;
+    let s1 = noise3(vec2<f32>(in.uv.x / 20.0, (t * 190.0 - down) / 150.0));
+    let s2 = noise3(vec2<f32>(in.uv.x / 10.0 + 17.0, (t * 260.0 - down) / 70.0));
+    let streak = clamp(0.5 + 2.2 * (0.65 * s1 + 0.35 * s2 - 0.5), 0.0, 1.0);
+    let w = smoothstep(0.0, min(320.0, 0.8 * in.fallen.y), down);
+    // The lip breaks white in tufts over its first metre, so that the top is no ruler's line.
+    let lip = (1.0 - smoothstep(0.0, 40.0, down)) * smoothstep(0.4, 0.8, s2);
+    let white = max(smoothstep(0.75 - 0.45 * w, 1.0 - 0.3 * w, streak), 0.8 * lip) * mix(0.25, 1.0, smoothstep(0.03, 0.5, in.fallen.x));
+    // (The glassy water between the streaks gives back a little of the pale sky, as running
+    // water on the flat does, LOOK.md 15.9: an opaque dark plate among it read as a board;
+    // four tenths of it everywhere took the Spring's fall's streaks.)
+    let horizon = land.sky_horizon.rgb * land.sky_horizon.rgb;
+    let glassy = mix(water * (0.8 + 0.4 * s1), horizon, 0.15 * (1.0 - streak));
+    return mix(glassy, WHITE_WATER * mix(in.light, rough, 0.6), white);
 }
 
 // A solid's face: its tile times its tint where tiles are read, the tile's average times
@@ -653,6 +754,9 @@ fn vs_solid(in: SolidIn) -> SolidOut {
 fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
+    if (in.kind == FALL) {
+        return vec4<f32>(fogged(falling(in), in.fog), 1.0);
+    }
     var albedo = in.colour;
     if (in.layer >= 0) {
         if (wears.reach.w > 0.0) {
@@ -662,6 +766,164 @@ fn fs_solid(in: SolidOut) -> @location(0) vec4<f32> {
         }
     }
     return vec4<f32>(fogged(albedo * in.light, in.fog), 1.0);
+}
+
+// How deep the water at a pixel is, units: its level over the bed its tile's ground is
+// drawn with, by the same two triangles a cell (land.rs `step_indices`); very deep where
+// the tile's bed is not near enough to be read.
+fn depth_at(in: SolidOut) -> f32 {
+    if (in.bed.x < 0.0) {
+        return 1.0e5;
+    }
+    let n = wears.reach.z;
+    let i = clamp(floor(in.node), vec2<f32>(0.0), vec2<f32>(n - 1.0));
+    let f = clamp(in.node - i, vec2<f32>(0.0), vec2<f32>(1.0));
+    let b = vec2<i32>(in.bed.xy + i);
+    let sw = f32(textureLoad(water_beds, b, 0).x);
+    let se = f32(textureLoad(water_beds, b + vec2<i32>(1, 0), 0).x);
+    let nw = f32(textureLoad(water_beds, b + vec2<i32>(0, 1), 0).x);
+    let ne = f32(textureLoad(water_beds, b + vec2<i32>(1, 1), 0).x);
+    var rise: f32;
+    if (f.x >= f.y) {
+        rise = sw + (se - sw) * f.x + (ne - se) * f.y;
+    } else {
+        rise = sw + (ne - nw) * f.x + (nw - sw) * f.y;
+    }
+    return in.rel.z - (in.bed.z + rise * in.bed.w);
+}
+
+// How much of the light from the bed the water takes a metre of the way through it.
+const WATER_ABSORB: f32 = 2.4;
+// The most of the sky the surface gives back, at the most glancing look: the water's own
+// colour always stays in it, so that it is never paler than the sky it gives back.
+const SKY_MOST: f32 = 0.65;
+// How long one phase of the flow is carried along before it fades into the other, seconds.
+const FLOW_PERIOD: f32 = 2.0;
+
+// The lines of flow at `q` (the land's frame), drawn out along `along`: a noise read three
+// times a metre and a half apart up the flow, averaged (not turned to the flow: a turned
+// noise read 100 km from the frame's origin jumps where the way turns by a hair); 0 to 1.
+fn flow_lines(q: vec2<f32>, along: vec2<f32>) -> f32 {
+    let p = q / 24.0;
+    let step = along * 2.0;
+    return (noise3(p) + noise3(p - step) + noise3(p - 2.0 * step)) / 3.0;
+}
+
+// The slope of the water's ripple at `q`, x and y, about -0.5 to 0.5.
+fn ripple(q: vec2<f32>, t: f32) -> vec2<f32> {
+    let p = q / 56.0;
+    return vec2<f32>(
+        noise(p + vec2<f32>(t * 0.11, t * 0.07)) - noise(p * 1.7 - vec2<f32>(t * 0.09, -t * 0.13)),
+        noise(p.yx + vec2<f32>(3.1, t * 0.1)) - noise(p.yx * 1.7 + vec2<f32>(-t * 0.12, 5.3)),
+    );
+}
+
+// Still and running water, and the white at a fall's foot, seen through (LOOK.md 15.9).
+// The bank: the water's own colour by how much of it there is between the eye and the bed
+// (its depth, longer at a glancing look, bent by the surface so less than the eye's own
+// slant), nothing where the bed comes up to its level, the line wavering by a few
+// centimetres. Running water (its velocity in `uv`, units a second) carries lighter threads
+// along its flow, faster where it runs faster, in two phases each carried for a stretch and
+// faded into the other, so that no line shears where the speed changes; still water a slow
+// ripple. The surface gives back the sky by the angle it is seen at (pale and much of it at
+// a glancing look, little and deep looking down) and the sun in glints off its ripple; no
+// reflection of the world.
+@fragment
+fn fs_water(in: SolidOut) -> @location(0) vec4<f32> {
+    // What a pixel covers of the surface, units: the threads and the ripple fade as it
+    // grows, where they would only shimmer.
+    let footprint = length(fwidth(in.rel.xy));
+    let fine = 1.0 - smoothstep(6.0, 24.0, footprint);
+    let rough_light = land_light(vec3<f32>(0.0, 0.0, 1.0));
+    if (in.kind == FOAM) {
+        return vec4<f32>(fogged(WHITE_WATER * rough_light, in.fog), foam_white(in));
+    }
+    let t = land.motion.x;
+    let world = in.rel.xy + land.anchor.xy;
+    let waver = 0.05 * (noise(world / 48.0 + vec2<f32>(t * 0.07, 0.0)) - 0.5);
+    let d = max(depth_at(in) / 32.0 + waver, 0.0);
+    // A low step's strip lies a film over the lowest ground across it: where it stands well
+    // over the ground at its sides (a low bank), nothing of it (G23's review: plates).
+    let kept = select(1.0, 1.0 - smoothstep(0.45, 0.8, d), in.layer == -2);
+    if (in.kind == FALL) {
+        return vec4<f32>(fogged(falling(in), in.fog), kept);
+    }
+    let to_eye = land.eye.xyz - in.rel;
+    let v = to_eye / max(length(to_eye), 1e-3);
+    let path = d / mix(max(abs(v.z), 0.05), 1.0, 0.45);
+    let own = (1.0 - exp(-WATER_ABSORB * path)) * smoothstep(0.0, 0.06, d);
+    // The flow.
+    let flow = in.uv;
+    let speed = length(flow);
+    let runs = speed > 1.0;
+    let along = select(vec2<f32>(1.0, 0.0), flow / max(speed, 1.0), runs);
+    let ph = fract(vec2<f32>(t / FLOW_PERIOD, t / FLOW_PERIOD + 0.5));
+    let w = 1.0 - abs(2.0 * ph.x - 1.0);
+    let q0 = world - flow * (ph.x * FLOW_PERIOD);
+    let q1 = world - flow * (ph.y * FLOW_PERIOD) + vec2<f32>(371.0, 113.0);
+    var threads = 0.0;
+    var slope = ripple(world, t) * 0.12;
+    if (runs) {
+        let lines = mix(flow_lines(q1, along), flow_lines(q0, along), w);
+        let fast = smoothstep(16.0, 48.0, speed);
+        threads = smoothstep(0.54 - 0.06 * fast, 0.7, lines) * (0.3 + 0.4 * fast) * fine;
+        slope = mix(ripple(q1, t), ripple(q0, t), w) * (0.2 + 0.2 * fast);
+    }
+    let edge = smoothstep(0.0, 0.12, d);
+    let n = normalize(vec3<f32>(slope * edge * (0.3 + 0.7 * fine), 1.0));
+    // The sky it gives back, and the sun's glints (none seen from under the water).
+    let r = reflect(-v, n);
+    // (The sky's own colour at the mirrored view's height, not the haze at the horizon's
+    // foot: the pond at a glancing look read as ice, paler than the sky over it.)
+    let stored = mix(land.sky_horizon.rgb, land.sky_zenith.rgb, pow(clamp(r.z, 0.0, 1.0), 0.45));
+    let sky = stored * stored;
+    let above = select(0.0, 1.0, to_eye.z > 0.0);
+    // (A thread is where the running surface is ridged and catches more of the sky.)
+    let sheen = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    let fresnel = min(sheen * 0.9 + threads * 0.3, SKY_MOST) * edge * above;
+    let glint = pow(max(dot(r, land.sun_dir.xyz), 0.0), 300.0) * 3.0 * land.sun_dir.w * edge * above;
+    // The water's own colour, a little white in the threads of fast water (they are on its
+    // surface: as much of them shows over a shallow bed as over a deep one).
+    let body = mix(in.colour * in.light, WHITE_WATER * rough_light * 0.75, threads * 0.4);
+    let seen = max(own, threads * edge * 0.5);
+    let a = 1.0 - (1.0 - seen) * (1.0 - fresnel);
+    let c = (body * seen * (1.0 - fresnel) + sky * fresnel + land.sun_disc.rgb * glint) / max(a, 1e-3);
+    return vec4<f32>(fogged(min(c, vec3<f32>(4.0)), in.fog), clamp(a + glint, 0.0, 1.0) * kept);
+}
+
+// The spray over a fall's foot (land.rs `SPRAY`): sheets standing crossed, seen through,
+// a pale haze that is thickest low in the middle and gone at every edge, rising and
+// billowing by the clock, lit as level ground and fogged as the land is.
+struct SprayOut {
+    @builtin(position) clip: vec4<f32>,
+    // x: -1 to 1 across the sheet; y: 0 at its foot to 1 at its top.
+    @location(0) uv: vec2<f32>,
+    @location(1) light: vec3<f32>,
+    @location(2) fog: f32,
+    @location(3) rel: vec3<f32>,
+};
+
+@vertex
+fn vs_spray(in: SolidIn) -> SprayOut {
+    let rel = vec3<f32>((in.corner.xy - land.anchor.xy) + in.pos.xy, in.pos.z);
+    var out: SprayOut;
+    out.clip = land.view_proj * vec4<f32>(rel, 1.0);
+    out.uv = in.uv;
+    out.light = land_light(vec3<f32>(0.0, 0.0, 1.0));
+    out.fog = land_fog(rel);
+    out.rel = rel;
+    return out;
+}
+
+@fragment
+fn fs_spray(in: SprayOut) -> @location(0) vec4<f32> {
+    let t = land.motion.x;
+    let across = 1.0 - in.uv.x * in.uv.x;
+    let shape = across * across * pow(max(1.0 - in.uv.y, 0.0), 1.6);
+    let world = in.rel.xy + land.anchor.xy;
+    let billow = noise3(vec2<f32>((world.x + world.y) / 96.0, (in.rel.z - t * 40.0) / 96.0));
+    let a = clamp(shape * (0.75 + 1.1 * (billow - 0.5)), 0.0, 1.0) * 0.55;
+    return vec4<f32>(fogged(WHITE_WATER * in.light, in.fog), a);
 }
 
 // A tree (land/trees.rs): a scenery model of the pack drawn in instances, one draw a

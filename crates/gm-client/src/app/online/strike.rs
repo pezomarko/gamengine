@@ -102,6 +102,7 @@ fn made_up_set() -> ClipSet {
         holds: vec![("sword".into(), BLADE)],
         abilities: Vec::new(),
         models: Vec::new(),
+        grips: Vec::new(),
     }
 }
 

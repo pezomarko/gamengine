@@ -31,7 +31,8 @@ numbers the director has not confirmed and the review log.
 Model space is the game's: **+X forward, +Y left, +Z up**, origin on the ground between the
 feet, world units (32 u = 1 m). A model stands in T-pose: arms along ±Y, legs along −Z.
 
-24 bones, fixed indices, fixed parents:
+54 bones, fixed indices, fixed parents: the body's 24, and since 2026-12-27 the fingers' 30
+(below the table; what shapes them is 9.2):
 
 | # | Bone | Parent | # | Bone | Parent |
 |---|---|---|---|---|---|
@@ -48,8 +49,19 @@ feet, world units (32 u = 1 m). A model stands in T-pose: arms along ±Y, legs a
 | 10 | `upper_arm_r` | `clavicle_r` | 22 | `prop_l` | `hand_l` |
 | 11 | `forearm_r` | `upper_arm_r` | 23 | `prop_back` | `chest` |
 
+**The fingers** (2026-12-27): 24 to 38 are the left hand's, 39 to 53 the right's, in each
+`thumb`, `index`, `middle`, `ring`, `pinky`, and of each three joints from the knuckle out,
+named `thumb_01_l` to `pinky_03_r`; the first hangs from the hand, each next from the one
+before. *Why all five, and three joints:* the grip's axis (LOOK.md 6.3) lies 26° across the
+line of the knuckles, so across the haft the little finger's knuckle is 2.6 cm from its
+middle and the middle finger's over 5 (measured on the packs' man): fingers that move as one
+cannot all end on it, and with two joints the last bone of a finger is 7 cm of straight stick.
+The price is 1,920 bytes of matrices a body a frame; a vertex costs what it did.
+
 **Required**: `hips`, `spine`, `chest`, `head`, both `upper_arm`, `forearm`, `thigh` and `shin`.
-The rest are optional; a missing optional bone behaves as its parent. `prop_*` are attachment
+The rest are optional; a missing optional bone behaves as its parent (a player's upload
+without fingers keeps the hands it was modelled with; every body of ours has them all, a test
+and the pipeline see to it). `prop_*` are attachment
 points that follow their parent today: `prop_r` and `prop_l` the hands' (LOOK.md 6.3, 6.5),
 `prop_back` the sheathed weapon's, behind the chest (LOOK.md 6.7).
 
@@ -127,14 +139,15 @@ content bundle is reproduced byte for byte by the staged reader (`gm-tools conte
 What the hub stores, what clients fetch, hash and cache. Little-endian.
 
 ```
-magic "GMM1" | flags u16 (bit 0 cutout, bit 1 two-sided) | frame u8 | texture format u8 (1 = BC1 sRGB, 2 = ETC2 RGB8 sRGB)
+magic "GMM1" | flags u16 (bit 0 cutout, bit 1 two-sided, bit 5 fingers) | frame u8 | texture format u8 (1 = BC1 sRGB, 2 = ETC2 RGB8 sRGB)
 raw_len u32                      length of the payload after inflation
 base    32 B                     ETC2 only (5.2): the id of the BC1 file this is the variant of
 payload                          one zlib stream to the end of the file:
   scale        3 × f32           position = i16 / 32767 × scale
   average      4 × u8            mean opaque texel (sRGB): the colour of the stand-in
-  bone_mask    u32               a bit per standard bone present
+  bone_mask    u32               a bit per standard bone of the body present
   pivots       24 × 3 × f32      rest position per bone (an absent bone holds its parent's)
+  fingers      u32, 30 × 3 × f32 only with flag bit 5: the same of the fingers' bones (2)
   vertex_count u32, index_count u32, tex_w u16, tex_h u16, mip_count u8, 3 zero bytes
   vertices     24 B each: position i16 × 3 + 0, normal i8 × 3 + 0, uv u16 × 2 (unorm),
                joints u8 × 4 (standard bone indices), weights u8 × 4 (sum 255)
@@ -142,6 +155,13 @@ payload                          one zlib stream to the end of the file:
   texture      4×4 blocks in the texture format (8 bytes each way), largest mip first,
                down to the level whose smaller side is 4
 ```
+
+**Fingers** (2026-12-27) are flag bit 5 (`FLAG_FINGERS`) and 364 bytes before compression, in
+the files of what has them: the bodies, and an overlay that has sleeves to the fingertips. A
+helm, a prop, a scenery model, the dummy and an upload without fingers are to the byte the
+files they were. (The ingestion leaves out a hand's finger bones that move no vertex: a helm's
+source carries the whole skeleton.) A client of before that day refuses the bit, as any flag it
+does not know.
 
 **A cutout's levels** (2026-12-25, the valley's trees, CONTENT.md 14.6d). The largest level's
 one-bit alpha is the cutoff's; every level below is made in linear light with each texel's
@@ -432,7 +452,7 @@ a 16 MiB cap, never above it, 32–37 of them served from the cache on the next 
 ## 9. Drawing and animation
 
 One draw call per character (PLAN.md 2.6): one vertex buffer, one index buffer, one texture,
-and one block of a shared uniform buffer (24 skinning matrices, the position scale, a tint and
+and one block of a shared uniform buffer (54 skinning matrices, 24 until 2026-12-27, the position scale, a tint and
 the light) selected by a dynamic offset. Alpha is a cutout, never a blend. Shading is the
 texture times a half-lambert term times the ambient light of the place the character stands,
 read from the map's lightmap under its feet.
@@ -457,7 +477,8 @@ body's offset, in exactly the terms of a pose (section 2): a rotation per bone i
 relative to the T-pose, about the bone's pivot, relative to its parent's posed frame. So a
 clip drives any model on the rig and every mannequin, whatever its proportions; the offset
 is stored in hips' heights and a body multiplies it by its own. The three prop bones follow
-their hands; there are no fingers and no faces.
+their hands, and a clip says nothing of fingers: a hand's shape is a layer over any clip (9.2).
+There are no faces.
 
 **Retargeting is exact** because of that: the library's bind pose is our T-pose (measured
 0.00° apart), so for each frame and bone `G = W_pose · W_tpose⁻¹` (a global delta, read in
@@ -534,7 +555,20 @@ and `[holds]`.
   procedural stagger reels for as long as the stagger lasts; together they flinch and reel.
 - **`carry = true`**, on an idle row: the arms (clavicles to hands) keep that idle's pose
   while the body strides or is in the air. A two-hander stays in two hands and a crossbow
-  stays levelled on the run; the stride's own torso and legs carry them.
+  stays levelled on the run; the stride's own torso and legs carry them. (No row has it
+  since 2026-12-27; the player still reads it.)
+
+**What a hand holds is not a row's business since 2026-12-27** (LOOK.md 6.3): a hold's
+**stance** of `grips.toml` is laid over the arm that holds, whatever the legs play
+(`Motion.held`, `gm_model::grip::carry`, in `Animator::target` before the fade), in the
+stance's states (standing, striding, in the air, dashing; a gun's also while it is shot;
+the hold's guard in the guard and the parry), unless the row played is a look's own or an
+ability's. So the armed idles and the held
+aim are gone (`idle_blade`, `idle_heavy`, `idle_spear`, `aim`, and their rows): a stride
+that exists or comes later carries every hold. The second hand of what is held in two is
+solved after the fade, on the pose that is drawn (EQUIPMENT.md 5.3). The set's file
+carries the grips (`ClipSet.grips`, one row a prop in the order of `holds`; the set's
+version is 4).
 
 **What a clip is made of** is in its `[[clip]]` row too, for the pipeline
 (`scripts/art/clips.py`, CONTENT.md 7.3): a `source` (a clip of a library, or several one
@@ -546,9 +580,12 @@ times and eased between, written as the procedural poses are, `ry(-82) rx(90)`),
 holds points forward, or where `to` says, turned about itself by `roll`) and `left_hand`
 (the left arm's two bones solved so that the hand reaches a point on the prop in the right
 hand, so many units along it from the grip, on the striker's skeleton: a two-hander held
-in two hands, a bowstring drawn). A prop lies `across` the forearm (a blade, an axe, a
-bow) or `along` it (a spear, a crossbow, a musket: ITEMS' `fit`), and `point` and
-`left_hand` are told which. **What the free library has no clip for is keyed this way on
+in two hands, a bowstring drawn), and last `flip` (left and right exchanged after all of
+it: a clip keyed on the right hand for what the left holds, the bow's draw). A prop lies
+`across` the forearm (every haft, through the fist: LOOK.md 6.3) or `along` it (a gun's
+bore, over the fist that holds its stock), and `point` and `left_hand` are told which.
+(Since 2026-12-27 the second hand of a two-hander is solved on each body when it is drawn,
+EQUIPMENT.md 5.3, which goes over what `left_hand` wrote for the striker's skeleton.) **What the free library has no clip for is keyed this way on
 the library's idle**: the kick, the bow's draw and loose, the armed idles.
 
 **The server owns the time** (`gm_model::anim::Animator::advance_motion`):
@@ -679,13 +716,13 @@ procedural pose for the same moments.
 | `kick` | keyed | the kick: the second move of the greataxe, the spear, the bow and the crossbow | the knee up, the leg out level, the body back; plainly a kick |
 | `bash` | library | no row since 2026-12-24 (the Shield Bash plays `bash_drawn`) | the shield punched forward |
 | `throw` | the overhand throw, to its release | the thrown knife | the arm back and the throw; the library's follow-through bends double to the ground and is cut off |
-| `shoot`, `aim` | the pistol's aim and shot, wrist levelled | what is aimed: the shot, and the idle (carried) | the Veteran stands and runs with the crossbow levelled in both hands, where it was two straight arms |
+| `shoot` | the pistol's shot | what is aimed in two hands: the shot's trunk and legs (the arms are the hold's stance, LOOK.md 6.3) | until 2026-12-27 with `aim`, the held aim: two straight arms before the eyes, the stock ending in open palms |
 | `draw` | keyed | the bow | the body side on, the bow upright on a straight arm, the left hand at the cheek; the string does not bend (the bow is a rigid prop) |
 | `block`, `block_two`, `block_spear` | the library's block from the spine up, on the idle's legs | the guard and the parry of a blade, of a two-hander, of a spear | the weapon across the body where the procedural guard raised an empty forearm; the block's own left arm, thrown out behind for its crouch, is keyed to the side |
 | `shield_up` | library | a shield's guard and parry | the shield before the chest, standing; the procedural one held it edge on beside the head |
 | `hit` | library, laid over | the stagger | a nod of the head over the procedural reel; a small gain |
 | `drink` | library | using an item | the left hand to the mouth, the weapon kept |
-| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run. Since 2026-12-24 the two-hander's head lies beside the left shoulder and not before the face (it hid the Brute's on the creation screen) |
+| (`idle_blade`, `idle_heavy`, `idle_spear`) | gone 2026-12-27 | were the armed idles | each hold's stance of `grips.toml` stands in their place, under every stride (LOOK.md 6.3) |
 | `arms_folded` | library | at ease: the smith (his hammer in his fist), the supplier, the second weapons' seller, the sparring master and nobody else | arms crossed on the chest, the weight on one leg; the smith's hammer stands over his shoulder out of the fold, which reads as a smith's |
 | `talk` | library | at ease: the weapons' seller and the fine goods' seller | the hands before the body, turning as somebody's who is telling a price; it loops in three seconds and is the same sentence every time |
 | `akimbo` | keyed | at ease: the armour's seller (the lent Ironclad had it for an hour: with his tower shield on that arm it swung across his belly) | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |
@@ -754,6 +791,55 @@ the feet** (the armour class was in the gait, the heavier the longer the stride,
 a frame's own gait) in the element colours
 (two halves for a dual aspect), and the side is the colour of the name over the head (a
 pip until the director asked what it was: LOOK.md 13.4).
+
+### 9.2 The hands (2026-12-27)
+
+**Why.** Every weapon seemed to float beside four straight fingers: the packs have finger
+bones and the ingestion folded them into the hand. The director: "rebuilding everything from
+scratch is not a problem, that's what properly means, something reusable, must work
+perfectly, fit all bodies, fit different weapons". *Rejected:* fingers bent in each mesh (a
+fist for ever, of one width); finger keys in the clips (each clip again for each weapon).
+
+**A hand's shape** (`gm_model::hand`) is laid over the pose after everything that makes one:
+the clip, the procedural stance, the rest. `Open` is the hand as modelled (a palm on the
+ground, on the knee); `Relaxed` an empty hand's; `Fist` an empty hand's that strikes;
+`Round { radius }` is closed round a haft of that radius. It goes from one to another in
+0.12 s, and is solved only when the shape or the body changes.
+
+**Nothing in it is a number of a body or of a weapon.** `Hands` is measured once, when a model
+is read, on its own mesh: where the finger's joints and tip are, how far the skin of the pad
+stands from each bone at six places, the palm's outline across the haft. From these:
+
+- **The seat** (`Hands::seat(side, radius)`), the one place that knows the palm's depth: the
+  palm's pivot (`prop_r`, `prop_l`) is *inside* the hand, 1.5 to 2.4 cm under its skin, and
+  the back of the hand is 1.8 to 2.1 cm away: what was centred on it was buried, and a staff
+  (3.2 cm) came out of the back of the hand. A haft lies on the palm: its middle is out by the
+  palm's depth and its own radius. Everything that draws a thing in a hand goes by
+  `Hands::attach`, which is the grip (LOOK.md 6.3) moved by the seat: the world, the screens
+  before it, the effects' points, `content look`. A thing on the arm (a shield, a book) has no
+  haft and stays at the pivot. The first person's view model (LOOK.md 6.4) shows no hand and is
+  placed by its own numbers.
+- **The fingers** bend joint by joint, each until its skin touches the haft, and the first two
+  let go again as far as lays the last bone's pad on it. The **thumb** goes round the other way,
+  beside the forefinger on the business end's side; round a thin haft, for which it is too
+  long, it lies further along it.
+
+**What is asked of a new body, or a new weapon: nothing here.** `blender-body.py` refuses a base
+without finger bones and says what to do; `crates/gm-model/tests/hands.rs` closes both hands of
+every body of the bundle round 1, 2 and 4 cm and holds every fingertip to within 8 mm of the
+haft's skin (the thumb's may lie on the forefinger round the thinnest) and every finger to no
+more than 3 mm inside it. What a hand holds is said in one place of the client
+(`avatars::InHand`): each weapon's radius is its row's of the grips' table (LOOK.md 6.3,
+since the same day), 2 cm for a prop without one; the second hand of what is held in two
+closes round the haft at its own point while it is on it, and a bow is in the left hand.
+
+**The gloves.** The ranger's are cut off at the first joint, and the pipeline had thrown the
+fingers out of them away as specks of bare skin: twelve bodies had stumps or shards for
+fingers. Now a finger is kept from a little inside the end of its glove; the man's gloves,
+cut for another hand (their thumb stood 24.5 mm beside his), are moved onto the fingers in them
+and weighed as they are; and the fingers are decimated by themselves, to `fingers` of
+people.toml's `[build] ratios`, so that the budget does not make shards of them. The cast's
+6,000 triangles became 6,600 for them (CONTENT.md 7.3).
 
 ## 10. Moderation and takedown (PLAN.md 7)
 

@@ -15,6 +15,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Status;
 use gm_ingest::source::Fit;
 use gm_model::atlas::{self, Atlas, Cell, Face, Glyph, Piece};
+use gm_model::hand::Hands;
 use gm_model::manifest::{
     AbilityEntry, AvatarEntry, BuildEntry, CreatureEntry, HELD_BACK, HELD_EITHER, HELD_LEFT,
     HELD_RIGHT, HELD_TWO, IconEntry, MANIFEST_VERSION, Manifest, MaterialEntry, OverlayEntry,
@@ -107,6 +108,34 @@ pub enum ContentCmd {
         /// The ground falls ahead of the body by so many degrees.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         slope: f32,
+    },
+    /// Every weapon in the hands of every body (LOOK.md 6.3), in each stance of its hold,
+    /// from the front, the side and behind: sheets of 1920 x 1080 in a directory, and in
+    /// `counts.tsv` how many frames of each clip it goes through the head or the trunk in, and
+    /// how many a hand is off the haft in. Reads the built bundle: `content build` first.
+    Grips {
+        /// The directory the sheets and `counts.tsv` go to.
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "assets/content")]
+        dir: PathBuf,
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
+        /// These props alone (`greataxe,spear`); none: every one a hold names.
+        #[arg(long, value_delimiter = ',')]
+        weapons: Vec<String>,
+        /// These bodies (or official looks) alone; one alone has its three sides on one sheet.
+        #[arg(long, value_delimiter = ',')]
+        bodies: Vec<String>,
+        /// The holding hand near, in place of the whole body.
+        #[arg(long)]
+        close: bool,
+        /// On the back, standing and running, in place of in the hand.
+        #[arg(long, conflicts_with = "close")]
+        back: bool,
+        /// No sheets.
+        #[arg(long)]
+        count_only: bool,
     },
     /// Every look of a built bundle beside its face (CONTENT.md 5.3): `<key>.png`, the
     /// portrait as the build bakes it at four texels a dot, and `<key>_body.png`, the
@@ -216,7 +245,12 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                 Some(name) => clip_moments(&bundle, name)?,
                 None => stances(),
             };
-            let (w, h, rgba) = fitting_room(model, left, back, &poses);
+            // (Held as its row of grips.toml says, LOOK.md 6.3, seated on the palm; its
+            // hold's stance is the player's to lay, so here the arms are the stance's or
+            // the clip's own.)
+            let grips = bundle.clips.as_ref().map(|c| &c.set);
+            let grip = grips.and_then(|set| set.grip_of(&key)).copied();
+            let (w, h, rgba) = fitting_room(model, grip, (left, back), &poses);
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
@@ -247,6 +281,25 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             println!("content: {stance}, {w} x {h} -> {}", out.display());
             Ok(())
         }
+        ContentCmd::Grips {
+            out,
+            dir,
+            built,
+            weapons,
+            bodies,
+            close,
+            back,
+            count_only,
+        } => crate::grips::run(&crate::grips::Asked {
+            content: &dir,
+            built: &built,
+            out: &out,
+            weapons: &weapons,
+            bodies: &bodies,
+            close,
+            back,
+            count_only,
+        }),
         ContentCmd::Faces { built, out } => faces(&built, &out),
         ContentCmd::Synth { what, out } => {
             let glb = match what.as_str() {
@@ -925,31 +978,24 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         Default::default()
     });
 
-    // Props, from the templates (with their fits) and the abilities (bare, no fit). An
-    // armour's model is its overlay (CONTENT.md 3.3), not a prop: built below.
+    // Props, from the templates and the abilities; each is brought into the props'
+    // convention by its own row of grips.toml (CONTENT.md 3.1). An armour's model is its
+    // overlay (CONTENT.md 3.3), not a prop: built below.
+    let grips = gm_content::grips::Grips::load(dir)?;
+    problems.extend(grips.problems());
     let mut prop_fits: BTreeMap<String, Fit> = BTreeMap::new();
-    for t in looks.templates.iter().filter(|t| t.kind != "armour") {
-        if let Some(model) = &t.model {
-            let fit = Fit {
-                mov: t.fit.mov,
-                turn: t.fit.turn,
-                scale: t.fit.scale,
-            };
-            if let Some(other) = prop_fits.get(model)
-                && *other != fit
-            {
-                problems.push(format!(
-                    "template {}: names model `{model}` with another fit than an earlier row; one model, one fit",
-                    t.key
-                ));
-            }
-            prop_fits.insert(model.clone(), fit);
-        }
-    }
-    for a in &looks.abilities {
-        if let Some(p) = &a.prop {
-            prop_fits.entry(p.clone()).or_default();
-        }
+    let held = looks.templates.iter().filter(|t| t.kind != "armour");
+    let named = held
+        .filter_map(|t| t.model.as_ref())
+        .chain(looks.abilities.iter().filter_map(|a| a.prop.as_ref()));
+    for model in named {
+        let fit = grips.fit(model);
+        let fit = Fit {
+            mov: fit.mov,
+            turn: fit.turn,
+            scale: fit.scale,
+        };
+        prop_fits.insert(model.clone(), fit);
     }
     for (key, fit) in &prop_fits {
         let file = format!("models/props/{}.glb", key.replace('/', "_"));
@@ -1662,6 +1708,16 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         let models: Vec<&str> = models.iter().map(String::as_str).collect();
         crate::clips::build(dir, &props, &abilities, &models, &mut problems)?
     };
+    // Each prop of a hold against the convention and its row (LOOK.md 6.3).
+    for (key, grip) in clip_set
+        .iter()
+        .flat_map(|b| b.set.holds.iter().zip(&b.set.grips))
+    {
+        if let Some(model) = props.get(&key.0) {
+            let shape = grips.shape(&key.0);
+            problems.extend(gm_model::grip::off_convention(&key.0, model, grip, shape));
+        }
+    }
 
     if !problems.is_empty() {
         for p in &problems {
@@ -1921,17 +1977,26 @@ fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
 
 /// The striker's mannequin holding `prop` in every pose given, seen from the front (top
 /// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
-/// hand; `back`: sheathed on the back (LOOK.md 6.7).
+/// hand; `back`: sheathed on the back (LOOK.md 6.7). Held by its `grip`'s row, the plain grip
+/// without one.
 fn fitting_room(
     prop: &Model,
-    left: bool,
-    back: bool,
+    grip: Option<gm_model::grip::Grip>,
+    (left, back): (bool, bool),
     poses: &[gm_model::Pose],
 ) -> (u32, u32, Vec<u8>) {
     use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
     let frame = gm_core::vocab::ArchetypeFrame::Striker;
     let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
     let held = ModelSoup::new(prop);
+    // (As the game has it in the hand: LOOK.md 6.3.)
+    let hands = Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || mesh.weighed());
+    let rig = gm_model::grip::Rig {
+        pivots: &mesh.pivots,
+        mask: mesh.bone_mask,
+        hull: Default::default(),
+        hands: Some(hands),
+    };
     let (cw, ch) = (220usize, 275usize);
     let window = Window {
         x0: -44.0,
@@ -1964,10 +2029,9 @@ fn fitting_room(
             .collect();
         let attach = if back {
             gm_model::pose::prop_attach_back(&mesh.pivots, &skin)
-        } else if left {
-            gm_model::pose::prop_attach_left(&mesh.pivots, &skin)
         } else {
-            gm_model::pose::prop_attach(&mesh.pivots, &skin)
+            let grip = grip.unwrap_or_default();
+            grip.attach(grip.hand(left), &rig, &skin)
         };
         let prop_at: Vec<glam::Vec3> = held
             .positions
@@ -3300,7 +3364,17 @@ mod tests {
                 ..Default::default()
             });
             let skin = gm_model::skin_matrices(&pivots, rig::ALL_BONES, &pose);
-            let attach = gm_model::pose::prop_attach(&pivots, &skin);
+            // (Each by its row of grips.toml: a haft through the fist, a bore along the
+            // knuckles. These are the arm's own poses, without the holds' stances.)
+            let grips = &bundle.clips.as_ref().expect("the set").set;
+            let grip = grips.grip_of(key).expect("a row");
+            let rig = gm_model::grip::Rig {
+                pivots: &pivots,
+                mask: rig::ALL_BONES,
+                hull: Default::default(),
+                hands: None,
+            };
+            let attach = grip.attach(false, &rig, &skin);
             let arm = (skin[rig::bone::HAND_R].transform_point3(pivots[rig::bone::HAND_R])
                 - skin[rig::bone::FOREARM_R].transform_point3(pivots[rig::bone::FOREARM_R]))
             .normalize();

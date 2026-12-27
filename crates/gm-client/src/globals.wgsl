@@ -2,7 +2,8 @@
 // the characters' and the entities' shaders are each compiled with this text before them.
 struct Globals {
     view_proj: mat4x4<f32>,
-    // x = lightmap scale, y = fog density per unit, z = 1 when the map draws a sky.
+    // x = lightmap scale, y = fog density per unit, z = 1 when the map draws a sky, w = 1 for
+    // a piece standing on a land (shader.wgsl `land_air`).
     params: vec4<f32>,
     // The eye, in the world.
     eye: vec4<f32>,

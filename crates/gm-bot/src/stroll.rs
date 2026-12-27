@@ -9,14 +9,17 @@
 //! hands.
 //! Until then it aimed at the next node of the grid every tick, and turned to it at once.
 
+use std::sync::Arc;
+
 use glam::{Vec2, Vec3};
-use gm_ai::NavGrid;
-use gm_bsp::Bsp;
+use gm_ai::nav::Nav;
+use gm_bsp::{Bsp, CreaturePost};
 use gm_core::build::ContentPack;
 use gm_core::rng::Rng;
 use gm_core::trace::{CollisionWorld, Hull};
 
 use crate::raid::flood;
+use crate::world::{Grid, GroundAt, Land, land_grid};
 
 /// How far a stroller goes from where it first stood.
 const LEASH: f32 = 420.0;
@@ -73,7 +76,8 @@ const WIDE_PACE: f32 = 0.7;
 const ROUND: f32 = 100.0;
 
 pub struct Stroll {
-    nav: NavGrid,
+    /// The grid it walks: a map's, or a land's tiles (shared with the tick that walks it).
+    grid: Arc<Grid>,
     /// Whom to keep away from, and how far.
     wary: Vec<(Vec3, f32)>,
     home: Option<Vec3>,
@@ -109,24 +113,47 @@ pub fn turned(yaw: f32, want: f32, most: f32, secs: f32, hz: u32) -> (f32, f32) 
     ((yaw + step).rem_euclid(360.0), off.abs())
 }
 
+/// What a leg is planned on: the grid, and on a land its ground's height (a place picked
+/// near home is looked for on the ground there, not at home's height).
+struct On<'a> {
+    nav: &'a dyn Nav,
+    ground: Option<GroundAt<'a>>,
+}
+
+/// The creatures that fight, of `posts`, with how far a stroller keeps from each.
+fn wary_of(posts: Vec<CreaturePost>, pack: &ContentPack) -> Vec<(Vec3, f32)> {
+    posts
+        .into_iter()
+        .filter_map(|p| {
+            let def = pack.creatures.iter().find(|c| c.key == p.creature)?;
+            let fights = !def.npc && !def.still && def.sight > 0.0;
+            fights.then_some((p.origin, def.sight + MARGIN))
+        })
+        .collect()
+}
+
 impl Stroll {
     pub fn new(world: &Bsp, pack: &ContentPack, seed: u64) -> Stroll {
-        let wary = world
-            .creature_posts()
-            .into_iter()
-            .filter_map(|p| {
-                let def = pack.creatures.iter().find(|c| c.key == p.creature)?;
-                let fights = !def.npc && !def.still && def.sight > 0.0;
-                fights.then_some((p.origin, def.sight + MARGIN))
-            })
-            .collect();
+        let wary = wary_of(world.creature_posts(), pack);
         Stroll::among(flood(world, &pack.fixtures), wary, seed)
     }
 
+    /// On a land (docs/WORLD.md 16): by its tiles as the zone's minds walk them, wary of
+    /// the land's creature posts.
+    pub fn on_land(land: &Arc<Land>, pack: &ContentPack, seed: u64) -> Stroll {
+        let wary = wary_of(gm_bsp::creature_posts_in(land.world.places()), pack);
+        Stroll::on(Grid::Land(Box::new(land_grid(land))), wary, seed)
+    }
+
     /// On any floor there is a grid of, wary of the places given.
-    pub fn among(nav: NavGrid, wary: Vec<(Vec3, f32)>, seed: u64) -> Stroll {
+    pub fn among(nav: gm_ai::NavGrid, wary: Vec<(Vec3, f32)>, seed: u64) -> Stroll {
+        Stroll::on(Grid::Map(nav), wary, seed)
+    }
+
+    /// By a map's grid or a land's tiles, wary of the places given.
+    pub fn on(grid: Grid, wary: Vec<(Vec3, f32)>, seed: u64) -> Stroll {
         Stroll {
-            nav,
+            grid: Arc::new(grid),
             wary,
             home: None,
             way: Vec::new(),
@@ -150,7 +177,11 @@ impl Stroll {
         tick: u32,
         hz: u32,
     ) -> (f32, f32) {
-        match self.toward(world, me, yaw, tick, hz) {
+        let grid = Arc::clone(&self.grid);
+        let to = grid.walk(world, |nav, ground| {
+            self.toward(&On { nav, ground }, world, me, yaw, tick, hz)
+        });
+        match to {
             Some(to) => {
                 let (mut faces, off) = turned(yaw, heading(to - me), TURN, TURN_SECS, hz);
                 let bend = (faces - yaw + 180.0).rem_euclid(360.0) - 180.0;
@@ -177,6 +208,7 @@ impl Stroll {
     /// The point of the way to walk at, or `None` to stand.
     fn toward(
         &mut self,
+        on: &On,
         world: &dyn CollisionWorld,
         me: Vec3,
         yaw: f32,
@@ -199,7 +231,7 @@ impl Stroll {
                 Some(to) => {
                     self.on_the_spot = true;
                     let away = |go: Vec3| go.dot(to - me) < 0.0;
-                    return self.set_out(world, me, me, home, tick, hz, away);
+                    return self.set_out(on, world, me, me, home, tick, hz, away);
                 }
                 None => self.way.clear(),
             }
@@ -209,9 +241,9 @@ impl Stroll {
             } else {
                 // The next begins on the way, straight on: no tick is lost between the two
                 // (a body that stands for one is seen to).
-                let on = me + faces * STRAIGHT_ON;
-                if self.nav.walkable_line(world, me, on) && low(world, me, on) {
-                    from = on;
+                let ahead = me + faces * STRAIGHT_ON;
+                if on.nav.walkable_line(world, me, ahead) && low(world, me, ahead) {
+                    from = ahead;
                 }
             }
         }
@@ -220,7 +252,7 @@ impl Stroll {
         }
         let round = ROUND.to_radians().cos();
         let ahead = |go: Vec3| go.dot(faces) >= round;
-        self.set_out(world, me, from, home, tick, hz, ahead)
+        self.set_out(on, world, me, from, home, tick, hz, ahead)
     }
 
     /// Set out on another leg, `from` where it stands or from a step ahead of it; one that
@@ -228,6 +260,7 @@ impl Stroll {
     #[allow(clippy::too_many_arguments)]
     fn set_out(
         &mut self,
+        on: &On,
         world: &dyn CollisionWorld,
         me: Vec3,
         from: Vec3,
@@ -238,7 +271,7 @@ impl Stroll {
     ) -> Option<Vec3> {
         let mut found = Vec::new();
         for _ in 0..12 {
-            let Some(way) = self.pick(world, from, home) else {
+            let Some(way) = self.pick(on, world, from, home) else {
                 continue;
             };
             let liked = likes((way[1] - from).with_z(0.0).normalize_or_zero());
@@ -252,7 +285,7 @@ impl Stroll {
         if from != me && !found.is_empty() {
             found.insert(0, me);
         }
-        self.way = self.rounded(world, from, &found);
+        self.way = self.rounded(on, world, from, &found);
         self.next = 1;
         self.until = tick + LEG_SECS * hz;
         // (Time to turn round in, before it is asked how far it came.)
@@ -293,15 +326,27 @@ impl Stroll {
     }
 
     /// The corners of a short way to some place near home that no creature sees.
-    fn pick(&mut self, world: &dyn CollisionWorld, me: Vec3, home: Vec3) -> Option<Vec<Vec3>> {
+    fn pick(
+        &mut self,
+        on: &On,
+        world: &dyn CollisionWorld,
+        me: Vec3,
+        home: Vec3,
+    ) -> Option<Vec<Vec3>> {
         let turn = self.rng.range_f32(0.0, std::f32::consts::TAU);
         let out = Vec2::from_angle(turn) * self.rng.range_f32(0.0, LEASH);
-        let goal = self.nav.pos(self.nav.nearest(home + out.extend(0.0))?);
+        let mut there = home + out.extend(0.0);
+        // (On a land, on its ground there: a slope of the Green is more than a body's height
+        // over 420 units.)
+        if let Some(ground) = on.ground {
+            there.z = ground(there.x, there.y)? - Hull::Player.mins().z;
+        }
+        let goal = on.nav.floor_near(there)?;
         let straight = (goal - me).truncate().length();
         if straight < LEG || (goal - home).truncate().length() > LEASH {
             return None;
         }
-        let mut nodes = self.nav.path_between(me, goal)?;
+        let mut nodes = on.nav.path_between(me, goal)?;
         nodes.insert(0, me);
         // From each corner straight to the farthest node that can be walked to so, with room
         // to the walls if it can be had.
@@ -312,7 +357,7 @@ impl Stroll {
                 let (a, b) = (nodes[i], nodes[*j]);
                 low(world, a, b)
                     && self.unseen(me, a, b)
-                    && (*j == i + 1 || self.nav.walkable_line(world, a, b))
+                    && (*j == i + 1 || on.nav.walkable_line(world, a, b))
             };
             let far = || (i + 1..nodes.len()).rev();
             i = far()
@@ -327,7 +372,7 @@ impl Stroll {
     /// `way` with every corner a bend, as wide as there is room for: a wall inside it, or
     /// somebody's sight, makes it a narrower one, and where even that does not fit the
     /// corner stays.
-    fn rounded(&self, world: &dyn CollisionWorld, me: Vec3, way: &[Vec3]) -> Vec<Vec3> {
+    fn rounded(&self, on: &On, world: &dyn CollisionWorld, me: Vec3, way: &[Vec3]) -> Vec<Vec3> {
         let mut round: Vec<Vec3> = way.first().copied().into_iter().collect();
         for w in way.windows(3) {
             let (a, corner, b) = (w[0], w[1], w[2]);
@@ -342,7 +387,7 @@ impl Stroll {
             };
             let fits = |bend: &Vec<Vec3>| {
                 bend.windows(2).all(|w| {
-                    self.nav.walkable_line(world, w[0], w[1])
+                    on.nav.walkable_line(world, w[0], w[1])
                         && low(world, w[0], w[1])
                         && roomy(world, w[0], w[1])
                         && self.unseen(me, w[0], w[1])
@@ -399,9 +444,44 @@ fn low(world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gm_core::trace::Contents;
     use std::path::Path;
 
     const HZ: u32 = 20;
+
+    /// Three minutes' walk at a stroller's pace from `home` on `world`, by `grid`, wary of
+    /// `masters`; every place it was. On a land its feet keep to the ground, and it stops
+    /// where a wall or a post is in its way (a body would slide; this one stands).
+    fn walk_on(
+        world: &dyn CollisionWorld,
+        grid: Grid,
+        masters: Vec<(Vec3, f32)>,
+        home: Vec3,
+        seed: u64,
+        ground: Option<&dyn Fn(f32, f32) -> Option<f32>>,
+    ) -> Vec<Vec3> {
+        let mut s = Stroll::on(grid, masters, seed);
+        let (mut at, mut yaw) = (home, 0.0);
+        let mut been = vec![at];
+        for tick in 0..180 * HZ {
+            let (faces, push) = s.step(world, at, yaw, tick, HZ);
+            yaw = faces;
+            let step = gm_core::movement::yaw_vectors(yaw).0 * (push * 300.0 / HZ as f32);
+            match ground {
+                None => at += step,
+                Some(ground) => {
+                    // Over a kerb's rise, then down onto whatever is under it.
+                    let up = Vec3::Z * RISE;
+                    let to = world.trace(Hull::Player, at + up, at + step + up).end;
+                    let floor = ground(to.x, to.y).unwrap_or(to.z) - Hull::Player.mins().z;
+                    let down = world.trace(Hull::Player, to, to.with_z(floor - 64.0));
+                    at = down.end;
+                }
+            }
+            been.push(at);
+        }
+        been
+    }
 
     /// Three minutes' walk at a stroller's pace from `home` in the town; every place it was.
     fn walk(home: Vec3, seed: u64) -> Vec<Vec3> {
@@ -417,16 +497,27 @@ mod tests {
             .map(|p| (p.origin, 220.0 + MARGIN))
             .collect();
         assert_eq!(masters.len(), 4);
-        let mut s = Stroll::among(flood(&world, &[]), masters, seed);
-        let (mut at, mut yaw) = (home, 0.0);
-        let mut been = vec![at];
-        for tick in 0..180 * HZ {
-            let (faces, push) = s.step(&world, at, yaw, tick, HZ);
-            yaw = faces;
-            at += gm_core::movement::yaw_vectors(yaw).0 * (push * 300.0 / HZ as f32);
-            been.push(at);
+        let grid = Grid::Map(flood(&world, &[]));
+        walk_on(&world, grid, masters, home, seed, None)
+    }
+
+    /// That a walk from `home` went 600 units and more in its three minutes, kept to its
+    /// leash, stood in nothing solid and came into no master's sight (220 units).
+    fn walked_well(world: &dyn CollisionWorld, home: Vec3, been: &[Vec3], masters: &[Vec2]) {
+        let gone = been.windows(2).map(|w| (w[1] - w[0]).length()).sum::<f32>();
+        assert!(gone > 600.0, "from {home}: {gone:.0} u in three minutes");
+        for p in been {
+            assert!(
+                (*p - home).truncate().length() < LEASH + 200.0,
+                "{p} from {home}"
+            );
+            for m in masters {
+                let far = (p.truncate() - *m).length();
+                assert!(far > 220.0, "{p} is seen from {m}: {far:.0}");
+            }
+            let inside = world.point_contents(Hull::Player, *p + Vec3::Z * 2.0);
+            assert_ne!(inside, Contents::Solid, "{p} from {home} is in a wall");
         }
-        been
     }
 
     #[test]
@@ -464,5 +555,72 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The same walks on a land (docs/WORLD.md 16): by its tiles, wary of its masters'
+    /// posts, from a rest place's spawns and from where a newcomer arrives, its feet on
+    /// ground that rises and falls.
+    fn strolls_on_land(land: &Arc<Land>, homes: &[Vec3]) {
+        let world = &land.world;
+        let posts = gm_bsp::creature_posts_in(world.places());
+        let masters: Vec<Vec3> = posts
+            .iter()
+            .filter(|p| p.creature == "yard_master")
+            .map(|p| p.origin)
+            .collect();
+        assert_eq!(masters.len(), 4, "the Yard's four masters");
+        let wary: Vec<(Vec3, f32)> = masters.iter().map(|m| (*m, 220.0 + MARGIN)).collect();
+        let seen: Vec<Vec2> = masters.iter().map(|m| m.truncate()).collect();
+        let ground = |x: f32, y: f32| world.ground_at(x, y).map(|g| g.height);
+        for (n, home) in homes.iter().enumerate() {
+            let grid = Grid::Land(Box::new(land_grid(land)));
+            let been = walk_on(world, grid, wary.clone(), *home, n as u64, Some(&ground));
+            walked_well(world, *home, &been, &seen);
+        }
+    }
+
+    #[test]
+    fn a_stroller_walks_a_land_s_green_and_no_master_ever_sees_one() {
+        let dir = crate::court::scratch("stroll");
+        let land = Arc::new(Land::new(crate::court::write(&dir).expect("the court")));
+        let homes: Vec<Vec3> = land
+            .world
+            .places()
+            .iter()
+            .filter(|e| e.classname() == "gm_spawn")
+            .filter_map(|e| e.origin())
+            .collect();
+        assert_eq!(
+            homes.len(),
+            6,
+            "the rest place's four and the Gateway's two"
+        );
+        strolls_on_land(&land, &homes);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// On the first build (`GM_LAND`): from the four spots of the walkers and Bojan's on the
+    /// Green (spawns of its rest place `r1`, the switch-over's people) and from two of the
+    /// Gateway's first spawns.
+    #[test]
+    #[ignore = "needs the first build: GM_LAND=DIR (gm-tools land build first --out DIR)"]
+    fn a_stroller_walks_the_valley_s_green_and_no_master_ever_sees_one() {
+        let dir = std::env::var("GM_LAND").expect("GM_LAND names the first build's directory");
+        let found = gm_land::LandDir::open(Path::new(&dir)).expect("the first build");
+        let land = Arc::new(Land::new(found.world().expect("its world")));
+        let homes = [
+            Vec3::new(77540.0, 74509.0, 6520.0),
+            Vec3::new(77966.0, 74554.0, 6520.0),
+            Vec3::new(77688.0, 74289.0, 6520.0),
+            Vec3::new(77721.0, 74655.0, 6520.0),
+            Vec3::new(77920.0, 74310.0, 6520.0),
+            Vec3::new(77760.0, 68448.0, 6488.0),
+            Vec3::new(77696.0, 68448.0, 6488.0),
+        ];
+        let on_ground = homes.map(|h| {
+            let g = land.world.ground_at(h.x, h.y).expect("ground").height;
+            h.with_z(g - Hull::Player.mins().z)
+        });
+        strolls_on_land(&land, &on_ground);
     }
 }

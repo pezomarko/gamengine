@@ -316,36 +316,53 @@ art_twice() {
 #     build, the body running 100 m north (a route of one place): its first frame with the
 #     land under the body within the first frame's line, no tile left out of the world, no
 #     land's file that failed to come, the body where the run ends. About 20 s a build.
-land_page() {
-  local build="$1" extra="$2" soft=() cpu="" line
+#     Then two more of the land's standard views each build (WORLD.md 11, 2026-12-27): the
+#     valley's Green from under the arch (V03) and the City's Great Square at the Bell Tower
+#     (Y05), a short walk from each. Every page says its frames once it has settled (the
+#     seconds from the sixth on: the least frame rate and the worst 99th percentile of a
+#     second) and the module's memory, held to [web] max_wasm_memory_bytes.
+land_page() { # BUILD EXTRA [NAME START ROUTE]: the Gateway's run without NAME
+  local build="$1" extra="$2" name="${3:-gateway}" start="${4:-77760,68448,6472,90}" route="${5:-77760,71648}"
+  local soft=() cpu="" line log="$tmp/browser-land-${3:+$3-}$build"
   [[ "$SOFTWARE" == 1 ]] && { soft=(--software); cpu="&land-cpu=1"; }
   if [[ ! -f target/web/assets/lands/country/land.gmlm ]]; then
     echo "FAIL: the site carries no land country (scripts/build-web.sh builds and copies it)"; status=1; return
   fi
-  local page="http://127.0.0.1:$http/?land=country&start=77760,68448,6472,90&route=77760,71648&seconds=16&report=1$cpu$extra"
-  timeout 150 node scripts/web-run.mjs --url "$page" --seconds 16 --screenshot "$tmp/browser-land-$build.png" --at 14 \
-    ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$tmp/browser-land-$build.log" 2>&1 || true
-  line="$(/usr/bin/grep -a '^GM-DONE' "$tmp/browser-land-$build.log" | tail -1 || true)"
+  local page="http://127.0.0.1:$http/?land=country&start=$start&route=$route&seconds=16&report=1$cpu$extra"
+  timeout 150 node scripts/web-run.mjs --url "$page" --seconds 16 --screenshot "$log.png" --at 14 \
+    ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$log.log" 2>&1 || true
+  line="$(/usr/bin/grep -a '^GM-DONE' "$log.log" | tail -1 || true)"
   if [[ -z "$line" ]]; then
-    tail -15 "$tmp/browser-land-$build.log"; echo "FAIL: the $build build's land page reported nothing"; status=1; return
+    tail -15 "$log.log"; echo "FAIL: the $build build's land page ($name) reported nothing"; status=1; return
   fi
   lf() { echo "$line" | sed -n "s/.* $1=\([-0-9.,A-Za-z]*\).*/\1/p"; }
-  echo "land, $build: first frame $(lf first_frame_ms) ms, $(lf land_held) tiles held, $(lf land_net_bytes) bytes of land over the network, the body at $(lf at)"
+  local settled
+  settled="$(/usr/bin/grep -a '^GM-STATS' "$log.log" | tail -n +6 | awk '{ for (i = 1; i <= NF; i++) { split($i, kv, "=");
+      if (kv[1] == "fps" && (lo == "" || kv[2] < lo)) lo = kv[2]; if (kv[1] == "frame_ms_p99" && kv[2] > p) p = kv[2] } }
+    END { printf "%s fps at the least, %s ms the worst p99 of a second", lo == "" ? "no" : lo, p == "" ? "no" : p }')"
+  echo "land, $build, $name: first frame $(lf first_frame_ms) ms, $(lf land_held) tiles held, $(lf land_net_bytes) bytes of land over the network, the body at $(lf at); settled $settled; wasm memory $(lf wasm_memory_bytes) bytes"
+  check_max "$(lf wasm_memory_bytes)" "$(budget web max_wasm_memory_bytes)" "land, $build, $name: the module's memory, bytes"
   local want_backend="BrowserWebGpu"; [[ "$build" == webgl ]] && want_backend="Gl"
-  [[ "$(lf backend)" == "$want_backend" ]] && echo "OK: the land's $build page draws through $(lf backend)" \
-    || { echo "FAIL: the land's $build page drew through $(lf backend), not $want_backend"; status=1; }
-  if /usr/bin/grep -aq '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-land-$build.log"; then
-    echo "FAIL: the land's $build page logged an error: $(/usr/bin/grep -a -m1 '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-land-$build.log" | cut -c1-200)"; status=1
+  [[ "$(lf backend)" == "$want_backend" ]] && echo "OK: the land's $build page ($name) draws through $(lf backend)" \
+    || { echo "FAIL: the land's $build page ($name) drew through $(lf backend), not $want_backend"; status=1; }
+  if /usr/bin/grep -aq '^\[ERROR\]\|^EXCEPTION' "$log.log"; then
+    echo "FAIL: the land's $build page ($name) logged an error: $(/usr/bin/grep -a -m1 '^\[ERROR\]\|^EXCEPTION' "$log.log" | cut -c1-200)"; status=1
   fi
+  check_max "$(/usr/bin/grep -ac 'left out' "$log.log" || true)" 0 "land, $build, $name: tiles left out of the world"
+  check_max "$(lf land_failed)" 0 "land, $build, $name: land's files that failed to come"
+  [[ -n "${3:-}" ]] && return
   check_max "$(lf first_frame_ms)" "$(budget web max_first_frame_ms)" "land, $build: ms to the first frame with the land under the body"
-  check_max "$(/usr/bin/grep -ac 'left out' "$tmp/browser-land-$build.log" || true)" 0 "land, $build: tiles left out of the world"
-  check_max "$(lf land_failed)" 0 "land, $build: land's files that failed to come"
   local at y; at="$(lf at)"; y="$(echo "$at" | cut -d, -f2)"
   check_min "${y:-0}" 71584 "land, $build: where the body's run of 100 m north ends (y, units)"
 }
 if [[ "${PHONE_ONLY:-}" != 1 ]]; then
   land_page webgpu ""
   land_page webgl "&gl=1"
+  for view in "the Green|77760,72674,6494,90|77760,74400" "the Great Square|2259,3027,792,225|1579,2347"; do
+    IFS='|' read -r name start route <<<"$view"
+    land_page webgpu "" "${name// /-}" "$start" "$route"
+    land_page webgl "&gl=1" "${name// /-}" "$start" "$route"
+  done
 fi
 
 # 5. The whole path through the hub (WEB.md 4, 8).
@@ -366,7 +383,19 @@ hub_run() {
   for _ in $(seq 1 50); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; sleep 0.1; done
   sleep 0.5
   local link=(--hub 127.0.0.1:$hp --hub-cert "$tmp/hub.der")
-  target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
+  # LAND=1: the switch-over's form (K19, 2026-12-27): the zone `town` on the first build's land
+  # (target/land/town, a link to target/land/first, built when missing), its bots on the land and
+  # the valley's spots (the switch-over's PEOPLE-AND-COORDINATES); the default is the Town.
+  town_world=(--map assets/maps/built/town.bsp); bot_world=(--maps-dir assets/maps/built)
+  if [[ "${LAND:-0}" == 1 ]]; then
+    if [[ ! -s target/land/town/land.gmlm ]]; then
+      [[ -s target/land/first/land.gmlm ]] || target/release/gm-tools land build first --out target/land/first > "$tmp/land-build.log" 2>&1 \
+        || { tail -5 "$tmp/land-build.log"; echo "FAIL: the first build's land was not built"; return 1; }
+      ln -sfn first target/land/town
+    fi
+    town_world=(--land target/land/town); bot_world=(--land target/land/town)
+  fi
+  target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
     "${link[@]}" --zone-id town --zone-secret "$tmp" --max-players $((count + 8)) --hz 20 --report-secs 5 \
     --web-listen 127.0.0.1:$((hp + 3)) > "$tmp/town.log" 2>&1 &
   pids+=("$!")
@@ -384,7 +413,7 @@ hub_run() {
   target/release/gm-tools hub seed-avatars --dir "$avatars" --count "$count" "${link[@]}" \
     --user moderator@gm.test --password moderator-password | tail -1
   target/release/gm-bot "${link[@]}" --user 'avatar-{i}@bots.test' --password avatar-password --character 'Avatar{i}' \
-    --zone town --bots "$count" --stalls 6 --secs 120 --behaviour stroll --maps-dir assets/maps/built > "$tmp/town-bots.log" 2>&1 &
+    --zone town --bots "$count" --stalls 6 --secs 120 --behaviour stroll "${bot_world[@]}" > "$tmp/town-bots.log" 2>&1 &
   pids+=("$!")
   # The page learns where the hub is from config.json, as a deployment's would.
   local hub_url hub_hash

@@ -432,3 +432,14 @@ fn the_lake_and_the_tarn_have_a_strand() {
         assert_eq!(high, 0);
     }
 }
+
+/// docs/WORLD.md 2.3, "Deep water carries a body back": the waist the zone carries a body
+/// back by (`gm_land::regions::WAIST`) is the one the six zones' shelves are shaped by and
+/// `land check` closes the deep by (`[water] waist_u`), and the valley's.
+#[test]
+fn the_zone_s_waist_is_the_generator_s() {
+    let six = Six::load(&dir("six"), &["hm", "of", "lc", "sm", "rm", "sc"]).unwrap();
+    let zone = f64::from(gm_land::regions::WAIST);
+    assert_eq!(six.f64(&["water", "waist_u"]).unwrap(), zone);
+    assert_eq!(super::super::valley::ground::WAIST_M * 32.0, zone);
+}

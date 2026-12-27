@@ -778,26 +778,114 @@ zone is not told what it wears. None of them is ever sheathed.
 
 A prop `.gmm` (CONTENT.md 4) has every vertex on bone 0 with weight 255. It is drawn by the
 character pipeline unchanged: one more `CharacterDraw` with a uniform block of the usual
-layout (24 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
+layout (54 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
 skinning matrix of `prop_r` times the translation to that bone's pivot times the grip**
 (MODELS.md 2: `prop_r` follows `hand_r`; `gm_model::pose::prop_attach`) and the other
-twenty-three are unused, the prop's own position
+fifty-three are unused, the prop's own position
 scale, the material `tint` of the item's core (CONTENT.md 3; white for a bare prop) and the
 wearer's light. A custom avatar that carries a `prop_r` bone places the grip where its hand is; one
 that does not gets the frame's pivot. The prop is in the model cache like any model, keyed by
 the manifest's hash for its file; a prop not yet loaded is not drawn (never a stand-in: an
 empty hand is correct for a moment).
 
+**On the palm, and the hand closed on it** (2026-12-27, MODELS.md 9.2): the pivot is inside
+the hand, so a haft is moved out of it to lie on the palm (`hand::Hands::attach`, whose `seat`
+is the one place that knows how deep the palm is), and the fingers close round it, whatever
+the body and the haft. Until then the haft ran through the flesh between four straight
+fingers.
+
 **The grip** (`gm_model::pose::grip_right`): a prop is held **in the fist, across the
 forearm**, not as the arm's continuation. Its business end (+X of hand space) points ahead
 of a hanging arm and is tipped 12° towards the elbow, so a sword at rest is level with its
 tip a little raised; its edge follows the knuckles. (v1 laid the blade on along the arm:
 a sword pointing at the ground like a walking stick. The director, playing it: "it should
-be perpendicular to the arm, like held in hand": 11.4.) What is not swung is laid
-otherwise by its row's `fit` (CONTENT.md 3.1), a turn about glTF's Y: the **crossbow**,
-the **musket** and the **spear** lie along the arm (carried muzzle or point down, levelled
-when the arm is raised: a thrust), the **staff** stands 20° nearer upright than a blade, and
-the **bow** takes the plain hold so that it stands upright when the arm is raised to aim.
+be perpendicular to the arm, like held in hand": 11.4.)
+
+**A grip for each weapon** (2026-12-27; the director: "many weapons are improperly held,
+not grabbed by hand and moving through head when running ... fix this properly ...
+something reusable, must work perfectly, fit all bodies, fit different weapons"). Until
+that day there was the one grip, and a turn in an item's `fit` laid what is not swung
+some other way (a spear, a crossbow and a musket along the arm, in open palms; a staff 20°
+off). Now:
+
+- **Every prop's model is in one convention** (CONTENT.md 3.1): the grip at the origin,
+  the haft along +X towards the business end, the edge towards +Y, the flat across Z. A
+  file that comes otherwise is brought into it by its prop's own row, and the build
+  refuses a prop that is off it.
+- **`assets/content/grips.toml`** is the table (`gm_content::grips`, carried to every
+  client in `clips.gmk` as `gm_model::grip::Grip` rows, one a prop). **A hold's row**
+  says how the convention's axes lie in the fist (`turn` about the palm's normal, `roll`
+  about the haft: a haft runs through the fist, a gun's bore along the knuckles over the
+  fist that holds its stock), which hand is the weapon's own (a **bow is the left
+  hand's**, the right draws), in which states of a clip the second hand is on the haft,
+  and the hold's **stance**. **A prop's row** says only what is that prop's own: where
+  the palm sits along its haft, the haft's radius there (what the fist closes round),
+  the second hand's point and the radius there. Every prop of a hold has a row; a body
+  has none.
+- **A stance** is where a hold's weapon is while nothing is done with it: one a hold,
+  laid over the arms **whatever the legs play** (standing, walking, running, in the air,
+  dashing: any stride that exists or comes later), so no hold needs an idle or a run of
+  its own. The palm's place is measured from the shoulder of the arm that holds in
+  lengths of that arm, the weapon's direction in the body's own frame (where it faces and
+  its up, not its trunk's, which leans and turns in a stride: what stands upright stays
+  upright), and the arm is bent to it on each body (`gm_model::grip::carry`). What is
+  held in two hands is the body's and not one arm's: its place is measured from the
+  middle of the two shoulders. A body broader than the ordinary holds what it carries
+  further out by as much as its trunk stands out of its skeleton (`grip::Hull`,
+  measured on its own mesh when it is loaded: a plated chest, a pair of pauldrons), so
+  the same numbers serve a girl and the Warden. A blade is low at the ready; a great
+  weapon is at the port, across before the body in both hands, its head beyond the left
+  shoulder; a spear is at the low port; a staff stands upright at the side in one hand;
+  a bow is low at the left side, its limbs fore and aft; a long gun is at the hip in
+  both hands, the trunk turned; a pistol is before the chest; a shield is before the
+  left side. A hold has a second
+  stance in the same terms, its **guard**, held in the guard and the parry: a blade
+  across before the chest, a haft as a bar across the body in both hands, a shield
+  raised, a bow upright before its shoulder; while the off hand holds something the
+  guard is that hand's, and the other keeps the clip's arm. Where a stance is of two
+  hands and the second cannot reach with the shoulders as they stand (a broad body, short
+  arms), the trunk is turned, the other shoulder brought forward, until it can. A look's
+  own row (a smith's folded arms) and an ability's are not overlaid. The stances and what they
+  cure are in the table below.
+- **The second hand** (EQUIPMENT.md 5.3) is brought to its point on the haft by its own
+  reach, on the pose that is drawn, in every frame (`gm_model::grip::second_hand`): in
+  the stance, and in the wind-up, the blow, the recovery and the guard of what is held in
+  two.
+- **Drawn through one function**: `Grip::attach` (the skinning matrix of the hand's prop
+  bone, the translation to its pivot, the fist's grip above, the row's lay, and out of
+  the palm's flesh by the seat of a haft of the row's radius: `hand::Hands::seat`,
+  MODELS.md 9.2) for the world's bodies, the screens before the game and the paperdoll,
+  which are the same road (`Avatars::push`), for the grip sheet and the fitting room.
+  The seat enters the grips in one place, `grip::Rig::seat`, which the attachment and the
+  second hand's reach both go through. The fingers close round the row's radius
+  (`InHand::of` and `InHand::both` in the client: the first hand's at the palm, the
+  second's at its point while it is on the haft; a bow in the left hand). What hangs
+  from the arm (a shield, a book) has no haft and no seat.
+- **On the back** (6.7) a prop lies by the sheath's own lay; a row may turn it there
+  (`back`): the crossbow and the two staves lie as they lay before their models were
+  brought into the convention.
+
+| Hold (props) | In the fist | Its stance | The fault of 25 December it cures |
+|---|---|---|---|
+| blade (sword, katana, axe, mace, hammer, practice sword) | the haft through the fist, the edge to the knuckles (the axe's bit was to the wrist: its model is turned) | low at the ready before the hip, the point forward and up | "the sword upright behind an open palm": the forearm is not raised any more; the open palm is the hands' own package |
+| dagger | as a blade | low at the side, the point forward | |
+| wand | as a blade | before the hip on the move; standing, its bearer's own idle | |
+| heavy (greatsword, claymore, greataxe, warhammer, scythe, maul) | as a blade; the second hand above the first on a haft, below it on a hilt | at the port: across before the body in both hands, the right at the hip, the head beyond the left shoulder and no higher, its flat to the front | "the double head end-on to the viewer": its flat faces the viewer; "the left hand flat against the chest, not on it": on the haft |
+| spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
+| staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn) | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
+| bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up | "its lower limb and the string go through the thigh and the boot": clear of the leg |
+| gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
+| pistol | its handle in the fist, the bore over the knuckles | before the chest, level, also while it is shot | |
+| shield (shield, buckler, tower shield) | the left grip | before the left side, its face forward | |
+| focus (the book) | the left grip | before the left hip on the move; standing, its bearer's own idle | |
+
+A test draws every prop of a hold on every body of the bundle through every stride
+(standing, walking, jogging, sprinting, in the air, dashing) and in its guard and its
+parry, standing and striding, and finds the line of its haft outside the body's head (a ball round the head's own vertices, and two units) and
+outside its trunk (`gm_model::grip`'s tests). What it does not look at: an arm or a leg
+(a tower shield before a running knee), the breadth of a head off the haft's line (an
+axe's blade), and any frame of an attack or a cast: those are the clips' own (a cast
+with a shield on the arm still lifts the shield overhead, as before).
 
 The animation set gains one thing: in the **cast** stance the arms are raised from where
 they hang (a turn about the shoulders' axis) instead of swept round from the T-pose, so
@@ -810,6 +898,28 @@ musket's the same.) A long gun in one hand is a compromise until a two-handed ho
 (its muzzle is near the ground at rest and a little high when levelled).
 `gm-tools content look KEY --out x.png` draws the mannequin holding a prop in nine stances
 from the front and from its right: the fitting room on paper (CONTENT.md 9).
+
+**The grip sheet and its count** (2026-12-27; the director: weapons "not grabbed by hand and
+moving through head when running and such"). `gm-tools content grips --out DIR` draws every
+weapon in the hands of every body of `bodies.toml`: idle, guard, the wind-up, the strike and
+the recovery of its primary, four moments of a run, and at rest; from the front, the side and
+behind, at 1920 x 1080 (`--close`: the holding hand near; `--back`: on the back). The bodies
+are the bundle's and move by the client's own road (`Animator::advance_motion` with the set's
+rows, `rest::Rest`, the attaches above), so what is wrong there is wrong in the game. Beside
+the sheets it writes `counts.tsv`, a line for each body, weapon and stance (the drawn ones, a
+walk, every ability of the weapon, its primary while running, the reload, the back), of 60
+frames a second: in how many the weapon is **more than 3 cm under the skin** of the head or of
+the trunk, and in how many a hand that should be on it is not, the pivot in the middle of the
+palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothing in it names a
+body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
+templates, what stands beside a shield is what a body starts with, and which weapons want the
+second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
+in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+whether fingers close, and takes a quiver for part of the trunk.
+
+**The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
+what it was on the day it was made, and a weapon without a line there to nothing at all: lower
+the numbers when a grip is mended, never raise them.
 
 ### 6.4 The view model (first person)
 
@@ -824,15 +934,15 @@ pressed against (the near plane is 4 units); a pass of its own is written down f
 15 with `fit_view` per template, which the manifest already carries. Third person shows
 the prop in the hand as everybody sees it.
 
-**The view fit** (2026-10-07, 13.10): a prop laid along the arm by its `fit` (the
-crossbow, the musket: 6.3) lay across the view, its muzzle to the left of the look. A
-template's `fit_view` (CONTENT.md 3.1) is a second fit in the same terms, applied to the
-built prop in the view only (`gm_model::pose::view_fit`: the same matrix in model space,
-after the attach): the crossbow and the musket are turned back by their 100° and 88° (the
-crossbow since 2026-12-25 a quarter about its bore too, and a little lower and further out: its
-`fit` had been rolled by that quarter the day before, and in the view it stood on edge), the
-pistol by its 88° and brought 0.3 m nearer the eye, a short thing. A prop no template
-fits is drawn as built.
+**The view fit** (2026-10-07, 13.10): a template's `fit_view` (CONTENT.md 3.1) is a fit
+applied to the built prop in the view only (`gm_model::pose::view_fit`: the same matrix
+in model space, after the attach). Since 2026-12-27 every prop is built in the props'
+convention (6.3), its haft along the look as it comes, so nothing is turned back any more
+(until then the crossbow, the musket and the pistol, which their `fit` laid along the arm,
+were turned back by their 100° and 88°); what is aimed has its sights to the edge's side
+in the convention and is rolled a quarter to have them up in the view, the crossbow is a
+little lower and further out, the pistol 0.3 m nearer the eye, a short thing. A prop no
+template fits is drawn as built.
 
 **The hand in the gun mode** (MODES.md 3.7): the view model is the weapon switched to,
 `1 2 3`, read from the own mover and the manifest (the ability in hand, its `prop`) the
@@ -857,7 +967,8 @@ nothing; a worn item does not reach the off hand yet (a shield item is a templat
 `held = "left"` for a later phase). On the wire it is **`Look.off`** (protocol v17, section
 29 there), chosen by the zone with `held` and sent in the same `Look` (First Person's:
 below). It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
-that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`):
+that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`;
+since 2026-12-27 through its prop's row, 6.3: `Grip::attach`):
 the right grip mirrored through the body's plane, which is not a rotation, so it is the
 right grip turned half round about the business end instead; a shield's face (+Z of its
 model, the back of the fist's side) then stands out of the back of the hand, and the
@@ -1889,13 +2000,21 @@ and of the own squad while the own act was played. That special case went with t
 The owner: "resting sit should look better, similar to pirate king online, the more relaxed pose,
 1 foot forward, other bent, opposite arm resting on bent knee and the other arm behind the back,
 like leaning on it". Built to the pose of that game's sitting men: **the left leg stretched ahead
-on its heel, the right one bent with the knee up and the right hand hanging over it, the left arm
+on its heel, the right one bent with the knee up, the left hand lying on that knee, the right arm
 out behind with its palm on the ground, the back leaning on it**, the head level. (Until then a
 body sat with both knees up and its hands before them: now the kneel, 13.14.)
 
+**The hands changed places on 2026-12-27** (the owner: "right hand should be leaned on behind back
+and the left hand should be resting on right knee"); until then the left hand was the planted one
+and the right one hung over its own knee. The legs are as they were, but for the right one: its foot
+stands further ahead (0.38 of a leg, was 0.17) and its knee less out, and the chest is turned 24
+degrees to the arm it leans on (was 14), the left shoulder coming forward. Without these the left
+arm went through the chest on its way across: on the Brute 140 of the 167 vertices of the upper arm
+by the elbow, now none.
+
 - **It is solved, not posed** (`gm_model::rest`). `Fit` is measured once a model from its own
   joints and mesh: how far the skin stands off the joint at the seat, the sole, the heel, the palm
-  and the knee. The pose then puts each of them on the floor and bends the limbs to reach
+  and the knee (the hand is let down on it until the two skins meet). The pose then puts each of them on the floor and bends the limbs to reach
   (two-bone reaches), leaning the back until the arm just gets to the ground. On the eight bodies
   the four are within 0.2 units of it, by a test on the shipped meshes. A table of angles could do
   that for one body.
@@ -1909,9 +2028,10 @@ body sat with both knees up and its hands before them: now the kneel, 13.14.)
 - **It lives**: it breathes on the planted hand; now and then the head turns to something, stays
   on it and comes back, and the stretched foot rolls. Two slow waves of no common period, each
   body in its own time, so a squad that sat down together does not nod together.
-- **A shield is on the left arm out of a fight too** (6.7): such a body sits the other way round,
-  the shield on its knee, and leans on the free hand. Everybody else sits as above: which side is
-  one argument (`mirrored`), and no row of data asks for it yet.
+- **A shield is on the left arm out of a fight too** (6.7). Since 2026-12-27 such a body sits as
+  everybody does, for the hand leaned on is the free right one; its left hand hangs steeper, past
+  the knee, so that the shield stands outside it and not in the face (`rest::Way::Shield`).
+  `Way::Mirrored` is the pose the other way round, and nothing of the game asks for it.
 - **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
   never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
   knee stood across its bearer's face. The own hands of First Person keep theirs.
@@ -2129,6 +2249,54 @@ its range (an alpha or a fade outside 0..1, a size outside 0..4096 units, a lift
 beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is neither 7.5
 nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
 lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
+
+### 13.16 A fire by day (2026-12-27, G21)
+
+The valley's audit found that "by day no flame reads" and that a campfire from the road at 30 m
+was "a few logs in the grass". Those pictures were headless frames, and a headless frame drew no
+fire at all (HANDOVER 1.7). What the windowed client drew was seven orange glints of 4 to 6 cm
+(a campfire's, 12 to 20 cm across for its `gm_flame` of 1.6) at an alpha of 0.55, and its embers,
+all within 50 m and nothing past it: a speck by day at 30 m, and nothing from 150 m.
+
+What holds (`fx/fire.rs`; `App::fires` gathers the beds as before and the headless frame now
+draws the same fires):
+- **A flame of its own shape** over every `gm_flame`, and over a campfire's bed that has none
+  on it: five orange tongues and a pale heart of two, each a kite facing the eye, widest a
+  third of the way up, solid at its foot, soft at its sides and gone at its tip, licking and
+  swaying by the clock. Its height is by what burns: 10.5 s x min(s, 2) units for a fire of
+  size s, a candle's 8 cm, a torch's 33 cm, a brazier's 65 cm, a campfire's 84 cm, a beacon's
+  1.3 m.
+- **A thread of smoke** that rises at about a metre a second, leans with a light wind, grows
+  and thins as it goes: a candle's 0.9 m and faint, a torch's 3.8 m, a campfire's 9.6 m, a
+  beacon's 15 m, pale grey to near white, the puffs round and soft. Past 50 m its puffs are up
+  to half again as wide, so that a thread is not lost under a pixel. A forge's flame has none
+  (its smoke goes up the chimney). Coals in a bowl smoke little (amended the same day, after
+  the review of V21: the Dungeon's door's braziers stood in broad grey sheets across the wall
+  behind them, cut straight where the puffs went into it): a flame with no campfire's bed
+  under it (a brazier, a torch, a candle) smokes under half as high, its puffs under half as
+  wide and half as thick; and every puff thins out as the eye comes within 10 m of it and is
+  gone at 2 m, so that smoke never covers what stands behind it. By day it is what the eye finds first: from the quarry road
+  at 150 m the campfire's flame is a few pixels and its smoke a white thread over the grass.
+  *Amended 2026-12-27 (G23):* a beacon smoked as a brazier, for nothing told them apart; the
+  land's dressing table does (a beacon's `gm_flame` is 2, the six zones' 4; a brazier's 1 to
+  1.4, a torch's 1), so a flame of 2 or more smokes in full as a campfire of its size, the
+  watch posts' signal seen from far. And the app gathers the beds by the same `fire::beds`
+  as a frame drawn without it. Rejected: a key of its own on the flame (new map data for
+  what its size already says).
+- **How far:** a candle's fire is drawn to 44 m, a torch's to 125 m, a campfire's to 250 m, a
+  beacon's to 350 m (4000 s^1.5 units), fading out over the last quarter; the coals' glints and
+  the embers stay within 50 m.
+- **What it costs:** a campfire past 50 m is 134 triangles (14 of flame, 15 puffs of 8), 210
+  with its coals and embers near; all in the frame's one batch of effects, no draw call and no
+  texture of its own.
+- **By night** it cannot blow out to white: every colour is unlit and blended, and none is
+  white (the heart is 1.0, 0.86, 0.46). The valley has no night yet. The land's `light`
+  entities (250 at a campfire) are read by nothing on the land's ground, which is not baked; a
+  piece's lights are baked into its own lightmap only.
+
+Rejected: tongues as plain triangles (a crown of spikes on the Dungeon's braziers), smoke in the
+coals' grey at a third of its alpha (lost against the grey walls from 30 m), and a flame by the
+square of its size at 13.5 (a beacon's 1.7 m stood over the door's braziers like a bonfire).
 
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
@@ -2435,11 +2603,23 @@ Gate) is a map, and is drawn as this section says a map is: its own tiles, its o
 light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
 is the land's at its distance (the density a map's fog needs for the same share there, so
 that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
-paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
-by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+paint lit as level ground (falling water since G21: 15.8).
+A tree by rule is a scenery model (16) drawn by the land: lit by the land's sun and dome on its normals and not by a light read at its foot, fogged as
 the land is, in instances of 20 bytes, and in bands by distance: the model, then its
 crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
 they cost: WORLD.md 8).
+
+**A piece in the land's air (2026-12-27, G21).** A piece standing on a land (the church,
+the cloister, the smithy, the gates) is fogged by the land's rule (15.5, "The far faces"): the
+same share of fog at its distance and the same colour as before, and its lightness kept half
+by the ratio, as the ground's, the solids' and the trees' (`shader.wgsl` `land_air`, chosen
+by the piece's block, `params.w` 1, which only `render.rs` `prepare_pieces` sets). A church
+and the hill it stands on, or the North Gate and the land's wall beside it, now keep the same
+difference of light and shade over the kilometres: from 1 km north of the City the gate stood
+as a pale ghost in the haze beside its own dark wall, and now stands as dark as the wall. A map
+drawn alone is drawn as before, to the byte (the Town's frame before and after is the same
+file). Rejected: the flag as the sign of the piece's fog density (it worked, but a sign that
+means something else is a rule nobody can read in the block).
 
 ### 14.9 Each zone's air (2026-12-26, G3)
 
@@ -2726,8 +2906,8 @@ zone's olive) with level bands. What holds, step by step:
   +2.2, +4.3, +8.7. From the abbey path (V26) the tower stands behind the path's trees, before
   and after. Rejected: the lightness wholly by the ratio (the far woods went black), a denser
   or a bluer fog (the valley's density and every zone's colour are the light table's and stay).
-  A piece (a map, 14.8) keeps the map's fog: at 1.5 km its pale faces differ from the land's
-  by about 1 %, its darkest by up to a fifth; the map's shader is not this package's.
+  A piece (a map, 14.8) kept the map's fog: at 1.5 km its pale faces differed from the land's
+  by about 1 %, its darkest by up to a fifth. Since G21 it takes the same rule (below).
 - **The snow line by slope and bearing.** Snow lies lower on what faces north and on what is
   gentle, higher on what faces the sun and is steep (by up to 80 m and 50 m, on top of the
   rule's height and its noise): the two sides of a rib or a gully hold it to different
@@ -2843,6 +3023,127 @@ a mark at 100 m on open ground, where a black field (the first trial, 1.1 m wide
 both; at 20 m the camp is black iron and rust either way. The tents stay the kit's canvas.
 Rejected: a black field (above); a dyed tent (the tent is the camps' alone, but a new canvas is a
 model changed for what the standards already say).
+
+### 15.8 Falling water (2026-12-27, G21)
+
+The Spring's fall, the mill's weir and race, the Narrows' weir and the stream's steps were
+flat blue strips: a fall was a quad of the water's paint under the upper body's edge, lit as
+an upright face (WORLD.md 8, 14.8). The land's files already tell every fall apart (the
+client finds them a tile at a time, `land/water.rs` `falls_in`), so nothing was added to them.
+What holds (`land.rs` meshes, `land.wgsl` `falling`, `vs_spray`, `fs_spray`):
+
+- **Falling water is water steeper than 14 degrees**, by the slope of its own face: the face
+  now leans out as far as its foot stands from its lip (a straight sheet down a sloping cliff),
+  and its normal says so. It is white by how steep it is: from about 60 degrees a fall in
+  full, gentler faces (the stream's long steps in the Spring's hollow) rapids with a quarter
+  of the white. Rejected: every face upright with a level normal, as it was (the stream's long
+  steps came out as white wedges: a face that runs 10 m out over a 1 m step is not a fall).
+- **Down the face**, streaks of white run down at 6 to 8 m a second over dark glassy water
+  (two noises stretched along the fall, 20 and 10 units across, by how far round the body's
+  outline the face is, so that neighbouring faces run on); more of it is white as the water
+  goes down, most of it 10 m under the lip or at the foot of a lower fall, dark threads left
+  between. White water is lit as level ground is, whichever way the fall faces. Rejected: the
+  white by the share of the way down alone (a 1 m weir and a 30 m fall alike), and white over
+  the whole lower half (a white board, no water in it).
+- **The pool broken at its foot**: a band of the lower water's surface out from the foot (half
+  the fall's height, 1.5 to 7 m), 3 cm over it, and a wing either end half as wide, fading to
+  nothing; it boils white by two noises, the white thinning out with the distance from the
+  foot to the water's own colour at its edge, so that the band has no edge on the pool. Where
+  two falls meet, one's band covers the other's wing. The white is never more than the band's
+  cover times the boil (amended the same day, after the review of V29: the band at the foot of
+  the stream's rapid was a hard white rectangle), and rapids break the pool a third as much
+  as a fall.
+- **Spray at the foot**: crossed sheets at points along the foot (one to 6 m of fall, one
+  sheet along it and one across), as wide as the band and as high as six tenths of the fall
+  (2 to 12 m), seen through, thickest low in the middle and gone at every edge, rising and
+  billowing, lit as level ground and fogged as the land is. None over a step under a metre or
+  over rapids; drawn to 1 km, after the sky and everything solid (`Drawn::draw_sky`), a draw
+  for each tile that holds spray in view.
+- **What it costs**: a fall's face two triangles as before, its band and wings six, its spray
+  four triangles a point; the solids' pipeline the same (water is told apart by the last byte
+  of its normal, a fall's length in half metres in its paint's last byte, which water wears no
+  tile in). The block has the seconds since the land was opened (an hour round). Still water
+  is drawn as it was.
+
+### 15.9 Water that reads as water (2026-12-27, G23)
+
+Running and standing water was one opaque colour from bank to bank, and where it met the
+ground the edge was a knife's line along its outline's straight runs (WORLD.md 8: "no wave,
+no reflection, no colour by depth"). A valley body's outline is its level's contour on the
+4 m cells (WORLD.md 2.3), so the bank is where the depth comes to nothing. What holds
+(`land.rs` meshes and `Drawn::beds`, `land/water.rs` `Shores`, `land.wgsl` `fs_water`):
+
+- **The bank.** Water is seen through: a run of its own in each tile's solid mesh (the
+  surfaces, then the white at the falls' feet), drawn after everything solid and the sky,
+  over what is there and into the depth (`Drawn::draw_sky`, a draw for each tile with water
+  in view); a fall's face stays with the solids. Its own colour is as much as the water
+  between the eye and the bed holds: `1 - exp(-2.4 × path)`, the path the depth in metres
+  over the view's slant (bent by the surface: halfway to straight down), and nothing at all
+  where the bed comes up to the level, so the bank has no line; the line wavers by 5 cm by a
+  slow noise. The depth is the level over the bed the ground is drawn with: a tile that
+  draws water keeps its nodes' heights (the ground vertices' own, 8.5 KB a tile), and within
+  1 km of the eye they are in a picture of 16-bit texels, 64 tiles' blocks (0.5 MB), read by
+  the same two triangles a cell as the ground's. Past 1 km, or with no slot free, the water
+  is drawn as deep (as it was).
+- **The wet ground beside it** is darker and a little cooler (0.56, 0.58, 0.63 of its
+  colour): a ground vertex of the two finest steps says how wet it is in the top three
+  bits of its paint's last byte (the steep rule's entry kept in the four below it: the
+  table has eight), in full in the water and at its edge, less as it lies farther from the
+  nearest shore (to 3 m) and higher over that shore's level (dry from 0.8 m). The bed
+  seen through shallow water is wet ground too.
+- **Running water runs** (the stream's reaches, the race, the head reach, the rivers and
+  brooks, by their keys): each such body flows from the highest body above it whose outline
+  comes within 16 m to the highest below it, and a water vertex carries its velocity (the
+  run of the bank nearest it, a bank across the way passed over, signed the way the body
+  flows) in the place a solid's tile repeats go. Its speed is 0.35 m/s plus 12 times its
+  fall over that way, held to 0.3 to 1.6, times 4.5 m over its width (0.7 to 1.5): about
+  2 m/s in the Spring's steep 4 m channel, 0.8 by the mill, 0.35 in the City's river.
+  Lighter threads ride on it, faster as it is faster: a noise read three times a metre and
+  a half apart up the flow and averaged, in two phases each carried along for two seconds
+  and faded into the other, so that no line shears where the speed changes; a thread is
+  where the surface is ridged and gives back more of the sky, white only in fast water. The
+  rapids' and the falls' white (15.8) is kept.
+- **Still water** (the mill's pond, the fishpond, the Spring's pool, the lake, the sea) has
+  a slow ripple. Every surface gives back the sky by the angle it is seen at (Schlick's
+  0.02 to 1: pale and nearly all sky at a glancing look, deep looking down), the sky's own
+  two colours and its haze by the ripple's slope, and the sun in glints off the ripple; the
+  ripple and the threads fade where a pixel covers more than 20 cm of the surface, where
+  they would only shimmer. No reflection pass, no second draw of the world.
+- **The stream's steps follow the bed.** A weir's foot stands out as far as a straight
+  sheet must to clear the bed's ramp (15.8; WORLD.md 8, K8), so a 1 to 2 m step of the stream
+  hung a sheet up to 20 m long, nearly level, opaque, over the reach below it and its banks:
+  the long flat facets by which the stream stepped down. A step no higher than 3 m whose
+  foot stands out is now drawn in strips of at most 1.5 m out from the edge (at most 16):
+  each strip's water a 19 cm film over the lowest ground across it, between the two levels
+  and never rising, so the water runs down the ramp and the banks, higher than the film,
+  hide its sides. A strip gentler than 14 degrees is running water (seen through, running
+  out from the edge at 1.5 m a second, 15.9 above); a steeper one falls, its streaks running
+  on from strip to strip; the white at the foot is as it was. A higher fall (the Spring's)
+  and an upright weir are one face as before. Falling water's glassy part between the
+  streaks gives back four tenths of the pale sky (an opaque dark plate among the new water
+  read as a board). Nothing was added to the land's files: the client already asks the
+  ground about every fall (`falls_in`).
+- **Amended the same day, after the orchestrator's review of the steps' frames.** The mill's
+  pond at a glancing look was a near-white sheet under a mid-blue sky: the sky given back is
+  now the sky's own colour at the mirrored view's height (not the haze at the horizon's foot),
+  and never more than 0.65 of what is seen, so the water's own colour stays in it. The
+  Spring's fall had lost its streaks to the sky on its glassy part: that is 0.15 now, and only
+  between the streaks; the lip breaks white in tufts over its first metre; each spray sheet
+  reaches 1.5 m past its share of the foot, wider than the fall. A step's strips showed as
+  plates where the bank is low: each strip holds only as much of the edge's width as the
+  ground under its height allows about its lowest point (looked for in 16 steps across), all
+  of them are seen through, and a strip fades to nothing where it stands 0.45 to 0.8 m over
+  the ground under it. Still open: a few upright faces of the old kind beside a sill in the
+  Spring's steep reach (V29), where a reach's cut edge runs on over its bank.
+- Rejected: the threads by a noise turned to the flow (read 100 km from the land's origin,
+  a turn of the way by a hair moved it a cell: pixel noise); the speed carried along without
+  phases (the lines sheared into knots within a minute where the speed changes); a white
+  thread over every flow (the pond's race read as foam).
+- Rejected: the water's colour by a depth carried in its vertices (an outline's corners
+  are all on the contour, depth nothing: the water would need cutting into the 4 m cells,
+  some 200,000 for the lake); a copy of the frame's depth to read the bed by (a second
+  target, and WebGL2 cannot sample the depth it draws into); new land data (none needed:
+  the heights and the outlines say it all).
 
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 

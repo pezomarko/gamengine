@@ -172,32 +172,48 @@ A prop is authored like a glTF avatar (MODELS.md 3: metres, +Y up, facing +Z; on
 texture; triangles) with two differences: it has **no skin** (a skin, if present, is
 dropped), and its **grip** is its origin: the hand closes on the origin, the business end
 points along +Z (a blade's tip, a barrel's muzzle, a staff's head), the edge or the sight
-along +Y. The fist holds +Z **across the forearm** (LOOK.md 6.3: a blade, a hammer); what
-is aimed and not swung is turned about Y by its fit to lie along the arm (`turn = [0, 100,
-0]` for the crossbow, 88 for the musket), a staff a little the other way to stand up.
-Models from packs rarely come the right way round either, so a row may carry a `fit`:
+along +X.
+
+**The props' convention** (2026-12-27; LOOK.md 6.3). Every prop of a hold, as built
+(model space: glTF's +Z is +X, its +X is +Y, its +Y is +Z), has **its grip at the origin**
+(the middle of the fist that holds it), **its haft along +X** towards the business end (a
+blade's point, an axe's head, a muzzle, a staff's head, a bow's upper limb), **its edge
+towards +Y** (a blade's edge, an axe's bit, a hammer's face, a gun's sights, a bow's
+string) and **its flat across Z** (a shield's face is +Z, its top +X). How it lies in the
+hand is not the model's business: that is its hold's row of `grips.toml`. Models from
+packs rarely come the right way round, so a **prop's** row of `grips.toml` may carry a
+`fit` (until that day an item's row did, and a turn in it also laid what is aimed along
+the arm: one model, two meanings):
 
 ```toml
-[[template]]
-id = "sword"
-model = "sword"
-fit = { move = [0.0, -0.02, 0.0], turn = [0, 90, 0], scale = 1.0 }   # metres, degrees, after
+[prop.sword]
+fit = { turn = [90, 0, 0], scale = 0.36 }   # metres, degrees about X, then Y, then Z; scaled, turned, moved
+radius = 0.6
 ```
 
-`gm-tools content build` applies the fit before quantising, so the `.gmm` is already in hand
-space and the client does nothing at draw time. `gm-tools content look sword --out x.png`
-(9) shows the result on the mannequin in every stance, to tune a fit by eye.
+`gm-tools content build` applies the fit before quantising, so the `.gmm` is in the
+convention and the client does nothing at draw time, and it **refuses a prop that is off
+the convention or off its row** (`gm_model::grip::off_convention`): a hafted prop whose
+length is not along +X, whose longer end is behind the grip, or whose flat is not across
+Z; a palm's point or a second hand's point that is not on the mesh (nothing of it within
+reach of the point, or the point off the middle of the haft there) or that gives a radius
+the mesh does not have (the mean radius of the cut across the haft there, within a half
+and twice). What is aimed (`shape = "stock"`) may be broader across Z (a crossbow's prod);
+a board (`shape = "plate"`: a shield, a book) is asked only for its points. Every prop a
+hold names has a row, and the build says which has none. **A new weapon is a model in the
+convention, its key in a hold's list of anims.toml, and one row.** `gm-tools content look
+sword --out x.png` (9) shows the result on the mannequin.
 
-A row may carry a `fit_view` as well: a second fit in the same terms (metres, degrees
-about glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop
-and nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit`
-turns it into model space). What the fit laid along the arm for the third person is
-turned back to point along the look: `fit_view = { turn = [0, -88, 0] }` for the musket,
-the pistol's also moved 0.3 m nearer the eye. `gm-client --offline --prop KEY` in the
-first person shows it (`R` held: the reload).
+An item's row may carry a `fit_view`: a fit in the same terms (metres, degrees about
+glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop and
+nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit` turns
+it into model space): what is aimed is rolled a quarter to have its sights up
+(`fit_view = { turn = [0, 0, 90] }` for the musket), the pistol's also moved 0.3 m nearer
+the eye. `gm-client --offline --prop KEY` in the first person shows it (`R` held: the
+reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
-character pipeline's uniform block (MODELS.md 9: 24 matrices, the scale, a tint, the light)
+character pipeline's uniform block (MODELS.md 9: 54 matrices, the scale, a tint, the light)
 is uploaded whole for a prop too, with the hand's matrix at index 0 and the other
 twenty-three unused; nothing about the block's layout or the shader changes.
 
@@ -564,10 +580,10 @@ counted twice (the smaller of two caps is the only one that holds).
 
 | Kind | Triangles | Texture | `.gmm` bytes | Extent | Rig |
 |---|---|---|---|---|---|
-| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 24 bones, T-pose |
-| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 24 bones |
+| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 54 bones, T-pose |
+| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 54 bones |
 | **prop** | **≤ 1,500** | **≤ 256²** | **≤ 131,072** | **≤ 96 u from the grip** (3 m) | none: every vertex on bone 0, weight 255 (LOOK.md 6) |
-| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 24 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
+| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 54 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
 | **patch** (3.3, `.gmp`) | none | the body's atlas, its blocks only | **≤ 393,216** | none | none: the official avatar it was baked for, by key (MODELS.md 5.1) |
 | **scenery** (14) | **≤ 1,500** (hero: 3,000) | **≤ 256²** (hero: 512²) | **≤ 196,608** | the format's cube, ±256 u (8 m) | none: every vertex on bone 0 (`FLAG_SCENERY`) |
 
@@ -589,6 +605,11 @@ body), so twelve of the heaviest fourteen are that heavy: the characters' share 
 to **6 MiB** (6,291,456: 337,251 left), inside a session that did not move (13,448,429 of
 15,728,640). Everything worn, whole (`avatars/` and `armour/`, which `check-look.sh` holds
 to `max_wear_bytes`, 16 MiB): 13,096,470 bytes as BC1, 10,818,180 as ETC2 with the patches.
+
+**The fingers (2026-12-27, MODELS.md 9.2)** moved the characters' share to 7,469,798 bytes on a
+desktop and 5,974,694 on a phone (316,762 left; no cap moved): a body has 364 bytes of finger
+pivots before compression, and the twelve that wear cut-off gloves have fingers out of them.
+The cast is 6,600 triangles, 187 to 229 KB as BC1.
 
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
@@ -719,6 +740,10 @@ gm-tools content look KEY [--dir DIR] --out FILE.png
     the fitting room: the mannequin holding the prop KEY in nine stances (standing,
     running, the windup, the swing, the recovery, the guard, the parry, the cast, the
     dash), from the front and from its right
+gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back] [--count-only]
+    every weapon of the built bundle in the hands of every body, in each stance, from three
+    sides, and in counts.tsv the frames in which it goes through its holder or a hand is off
+    it (LOOK.md 6.3, 2026-12-27); run `content build` first
 ```
 
 Still to come (Phase 15, the editor, carries them): `new` (a row written for you), `import csv`
@@ -1057,7 +1082,8 @@ sparring master, the smith, the keeper, the quartermaster, the lent Ironclad, th
 shield-bearer, the cutthroat, the venomer, the Warden. It is made by the same steps and
 differs in four things:
 
-- **It is lighter**, by `[cast]`: 6,000 triangles (every part's ratio times `parts =
+- **It is lighter**, by `[cast]`: 6,600 triangles (6,000 until 2026-12-27: the fingers out of
+  their cut-off gloves, MODELS.md 9.2) (every part's ratio times `parts =
   0.55`, so the clothes give way and the face and the hands do not) and a 512 texel atlas,
   the layout of `[atlas]` at half the scale. They are met at fighting distance and never
   on the creation screen, and the characters' share of `[art]` (4) charges a first session

@@ -53,11 +53,13 @@
 # packs the atlas (gltf-atlas.py) and scales the files to the person's frame
 # (glb-retarget.py).
 import json
+import math
 import sys
 import bpy
 import bmesh
 from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 spec = json.load(open(argv[0]))
@@ -72,6 +74,10 @@ COVER, UNDER = 0.09, 0.035
 TUCK = 0.03                # metres under the top of what it is worn under a part ends
 SUNK = 0.015               # metres the ring of covered skin round an opening sinks under the cloth
 SPECK = 0.006              # square metres: less bare skin than this in one patch is no opening
+GLOVE = 0.0015             # metres a glove lies over the skin of the hand
+GLOVE_FITS = 0.005         # and how far beside the hand's its fingers may be before it is moved
+STUB = 0.012               # metres a finger's skin goes on inside a cut-off glove (its rim is oblique)
+STUB_THIN = 0.7            # and how thin it is at its end in there: it must not come through
 FACE_SPARED = 0.3          # the face's share of the skin's decimation (0 untouched, 1 as any)
 FINGERS = ('index_', 'middle_', 'pinky_', 'ring_', 'thumb_')
 SKINS = ('skin_face', 'skin_head', 'skin_arms', 'skin_scalp')     # the skin's materials, for the atlas
@@ -89,6 +95,14 @@ base_meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 body = max(base_meshes, key=lambda o: len(o.data.vertices))
 eyes = bpy.data.objects['Eyes']
 brows = bpy.data.objects['Eyebrows']
+# Every body has fingers (MODELS.md 2 and 9.2): the game closes them round what is held.
+wanting = [f'{f}0{i}_{s}' for s in 'lr' for f in FINGERS for i in (1, 2, 3) if f'{f}0{i}_{s}' not in arm.data.bones]
+if wanting:
+    raise RuntimeError('the base body lacks finger bones: ' + ', '.join(wanting)
+                       + '. The rig needs thumb, index, middle, ring and pinky, three joints each, on both hands '
+                       '(<finger>_01_l to <finger>_03_r, docs/MODELS.md 2), with the skin of the fingers weighted to '
+                       'them. Rename the bones of the source to these names, add them in Blender where there are none, '
+                       'or take a base that has them.')
 for o in base_meshes:
     if o not in (body, eyes, brows):
         bpy.data.objects.remove(o)
@@ -158,9 +172,9 @@ def inflate(o, by):
     bm.free()
 
 
-def clear(o, target, margin):
-    """Push every vertex of `o` that lies inside `target` (or nearer its surface than
-    `margin`) out to the surface and `margin` beyond it; the rest stay."""
+def clear(o, target, margin, group=''):
+    """Push every vertex of `o` (of its `group`) that lies inside `target` (or nearer its
+    surface than `margin`) out to the surface and `margin` beyond it; the rest stay."""
     if not target.data.polygons:
         return
     bpy.context.view_layer.objects.active = o
@@ -169,6 +183,7 @@ def clear(o, target, margin):
     mod.wrap_method = 'NEAREST_SURFACEPOINT'
     mod.wrap_mode = 'ABOVE_SURFACE'
     mod.offset = margin
+    mod.vertex_group = group
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
@@ -218,6 +233,105 @@ cuts = {}                          # name -> [(part, meshes)]
 for name, cut in spec['cuts'].items():
     cuts[name] = [(part, bring(part)) for part in cut.get('parts', [])]
 cloth = [o for _, ms in clothes + worn for o in ms]
+
+
+def finger_of(moved):
+    """The finger (its name in FINGERS, its side) that moves a face or a vertex more than all
+    else does; none for the rest of the body."""
+    score = {}
+    for n, w in moved:
+        f = next((f for f in FINGERS if n.startswith(f)), None)
+        k = (f, n[-1]) if f else None
+        score[k] = score.get(k, 0.0) + w
+    return max(score, key=score.get) if score else None
+
+
+class Line:
+    """The line of a finger: from its knuckle along its bones."""
+
+    def __init__(self, a, b):
+        self.a, self.d = a, (b - a).normalized()
+
+    def along(self, p):
+        return (p - self.a).dot(self.d)
+
+
+def finger_lines():
+    return {(f, s): Line(*(arm.matrix_world @ arm.data.bones[f'{f}{j}_{s}'].head_local for j in ('01', '03')))
+            for f in FINGERS for s in 'lr'}
+
+
+def middle(points, line, end):
+    """The middle of a finger's cross section over the last 15 mm before `end`: of its box
+    (the packs' vertices are thicker on one side)."""
+    near = [p for p in points if end - 0.015 < line.along(p) < end + 0.002] or points
+    return Vector([(min(p[i] for p in near) + max(p[i] for p in near)) / 2 for i in range(3)])
+
+
+def follow_fingers(meshes):
+    """A glove sits on the hand in it and bends as its fingers do. The packs' gloves are cut
+    for another hand (the man's thumb stood 2 cm beside its glove's) and weighed to other
+    joints. So each finger of a glove is moved over the skin's by how far their middles are
+    apart at the glove's end, its vertices take the weights of that finger's nearest skin, and
+    what of it is still inside the hand is brought out of it. A glove that fits (the woman's,
+    to 3 mm) is left as it is."""
+    names = {g.index: g.name for g in body.vertex_groups}
+    skin = {}
+    for v in body.data.vertices:
+        moved = [(names[g.group], g.weight) for g in v.groups]
+        finger = finger_of(moved)
+        if finger:
+            skin.setdefault(finger, []).append((body.matrix_world @ v.co, moved))
+    lines = finger_lines()
+    trees = {}
+    for finger, points in skin.items():
+        trees[finger] = KDTree(len(points))
+        for i, (p, _) in enumerate(points):
+            trees[finger].insert(p, i)
+        trees[finger].balance()
+    for o in meshes:
+        groups = {g.index: g.name for g in o.vertex_groups}
+        inv = o.matrix_world.inverted()
+        gloved = {}
+        for v in o.data.vertices:
+            finger = finger_of([(groups[g.group], g.weight) for g in v.groups])
+            if finger in trees:
+                gloved.setdefault(finger, []).append(v.index)
+        if not gloved:
+            continue
+        apart = {}
+        for finger, line in lines.items():
+            if finger not in gloved:
+                continue
+            at = [o.matrix_world @ o.data.vertices[i].co for i in gloved[finger]]
+            end = max(line.along(p) for p in at)
+            by = middle([p for p, _ in skin[finger]], line, end) - middle(at, line, end)
+            apart[finger] = by - line.d * by.dot(line.d)
+        worst = max(by.length for by in apart.values())
+        print('GLOVE', o.name, '%.1f mm beside the hand at most' % (worst * 1000))
+        if worst < GLOVE_FITS:
+            continue
+        for finger, by in apart.items():
+            for v in o.data.vertices:
+                w = sum(g.weight for g in v.groups if finger_of([(groups[g.group], 1.0)]) == finger)
+                if w > 0.0:
+                    v.co = inv @ (o.matrix_world @ v.co + by * w)
+        for v in [o.data.vertices[i] for ids in gloved.values() for i in ids]:
+            finger = finger_of([(groups[g.group], g.weight) for g in v.groups])
+            _, i, _ = trees[finger].find(o.matrix_world @ v.co)
+            for g in [g.group for g in v.groups]:
+                o.vertex_groups[g].remove([v.index])
+            for n, w in skin[finger][i][1]:
+                (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([v.index], w, 'REPLACE')
+        hold = o.vertex_groups.new(name='glove')
+        hold.add([i for ids in gloved.values() for i in ids], 1.0, 'REPLACE')
+        hold.add([v.index for v in o.data.vertices
+                  if any(groups.get(g.group, '').startswith('hand_') and g.weight > 0.6 for g in v.groups)], 1.0, 'REPLACE')
+        clear(o, body, GLOVE, 'glove')
+        o.vertex_groups.remove(o.vertex_groups['glove'])
+
+
+follow_fingers(cloth + [o for parts in cuts.values() for _, ms in parts for o in ms])
 # A part worn under another ends inside it (`under`): the peasant's trousers are gathered
 # at the knee and wider than the ranger's boot, and came through its shaft in notches.
 for part, ms in clothes:
@@ -264,6 +378,16 @@ def region_of(names):
     return max(score, key=score.get)
 
 
+def decimate_fingers(keep):
+    """The fingers are cut to `keep` of their triangles by themselves, before the rest of the
+    skin gives way to the budget: they bend, and at what the budget leaves they were shards."""
+    names = {g.index for g in body.vertex_groups if g.name == 'decimate_fingers'}
+    held = {v.index for v in body.data.vertices if any(g.group in names and g.weight > 0.5 for g in v.groups)}
+    had = sum(len(p.vertices) - 2 for p in body.data.polygons if all(v in held for v in p.vertices))
+    decimate(body, 1.0 - had * (1.0 - keep) / tris(body), 'decimate_fingers')
+    print('SKIN fingers', had, 'to', round(had * keep))
+
+
 def cut_skin():
     """Delete the skin the clothes cover; name what is left for the atlas.
     The head stays and the legs go. A face of an arm stays where it is bare. A face of the
@@ -282,27 +406,62 @@ def cut_skin():
     dv = bm.verts.layers.deform.verify()
     world = body.matrix_world
 
+    # The line of each finger, and how far along it a glove goes.
+    lines = finger_lines()
+
+    def along(finger, p):
+        return lines[finger].along(p)
+
+    def reach_of(objects):
+        out = {}
+        for o in objects:
+            groups = {g.index: g.name for g in o.vertex_groups}
+            for v in o.data.vertices:
+                finger = finger_of([(groups[g.group], g.weight) for g in v.groups])
+                if finger:
+                    out[finger] = max(out.get(finger, -1.0), along(finger, o.matrix_world @ v.co))
+        return out
+
+    gloved = {f'hand_{s}' for _, s in reach_of(cloth)}
+    ends = reach_of([body])
+    # (A whole glove, to within a fingertip, leaves nothing bare.)
+    stubs = {k: math.inf if end > ends[k] - 0.02 else end for k, end in reach_of(cloth).items()}
+
     def hit(c, n, reach):
         for tree, m in trees:
             if tree.ray_cast(m @ c, (m.to_3x3() @ n).normalized(), reach)[0] is not None:
                 return True
         return False
 
-    region, covered, proud = {}, set(), set()
+    region, covered, proud, fingers, tips = {}, set(), set(), {}, set()
     for f in bm.faces:
-        region[f.index] = region_of([(names[g], w) for v in f.verts for g, w in v[dv].items()])
+        moved = [(names[g], w) for v in f.verts for g, w in v[dv].items()]
+        region[f.index] = region_of(moved)
+        finger = finger_of(moved)
+        if finger:
+            fingers[f.index] = finger
+            if all('_03_' in n or '_leaf_' in n for n, w in moved if w > 0.0):
+                tips.add(f.index)
         if region[f.index] in ('head', 'legs'):
             continue
         c = world @ f.calc_center_median()
         n = (world.to_3x3() @ f.normal).normalized()
-        if hit(c, -n, UNDER):
+        if finger:
+            # (Not by rays, which find the next finger's cloth: a finger is bare from a little
+            # inside the end of its own glove on, all of it where no glove has any of it.)
+            if along(finger, c) < stubs.get(finger, -1.0) - STUB:
+                proud.add(f.index)
+        elif region[f.index] == 'arms' and max(moved, key=lambda m: m[1])[0] in gloved:
+            proud.add(f.index)          # (a palm in its glove: not a speck of it between two folds)
+        elif hit(c, -n, UNDER):
             proud.add(f.index)
         elif hit(c + n * 0.001, n, COVER):
             covered.add(f.index)
     bare = {f.index for f in bm.faces if region[f.index] in ('neck', 'torso', 'arms')
             and f.index not in covered and f.index not in proud}
     # A speck of bare skin is no opening: a patch smaller than SPECK (a ray slipped between
-    # two folds) goes with the skin round it.
+    # two folds) goes with the skin round it. But a finger out of a cut-off glove is a small
+    # patch of its own, and stays (the ranger's gloves had stumps until 2026-12-27).
     seen = set()
     for start in list(bare):
         if start in seen:
@@ -317,7 +476,7 @@ def cut_skin():
                         edge.append(g.index)
         seen |= patch
         if sum(bm.faces[i].calc_area() for i in patch) < SPECK:
-            bare -= patch
+            bare -= {i for i in patch if i not in fingers} if patch & tips else patch
     # The neck and the torso: bare skin joined to the head by bare skin.
     reached = {f.index for f in bm.faces if region[f.index] == 'head'}
     edge = list(reached)
@@ -339,6 +498,14 @@ def cut_skin():
     for v in {v for i in ring for v in bm.faces[i].verts}:
         if v.index not in shown:
             v.co -= v.normal * SUNK
+    # And a finger is thinner inside its glove.
+    for v in {v for i in fingers if i in keep for v in bm.faces[i].verts}:
+        finger = finger_of([(names[g], w) for g, w in v[dv].items()])
+        w = world @ v.co
+        deep = (stubs[finger] - along(finger, w)) / STUB if finger in stubs else 0.0
+        if deep > 0.0:
+            on = lines[finger].a + lines[finger].d * along(finger, w)
+            v.co = world.inverted() @ (on + (w - on) * (1.0 + (STUB_THIN - 1.0) * min(deep * 2.0, 1.0)))
     gone = [f for f in bm.faces if f.index not in keep]
     bmesh.ops.delete(bm, geom=gone, context='FACES')
     loose = [v for v in bm.verts if not v.link_faces]
@@ -398,13 +565,20 @@ def cut_skin():
     body.data.materials.clear()
     for key in SKINS:
         body.data.materials.append(mats[key])
+    # A finger is one skin again where the file split it along its texture's seam, or the seam
+    # opens as it is decimated.
+    held = [v for v in bm.verts if sum(w for g, w in v[dv].items() if names[g].startswith(FINGERS)) > 0.5]
+    bmesh.ops.remove_doubles(bm, verts=held, dist=1e-5)
     bm.to_mesh(body.data)
     bm.free()
-    # The decimation's group: the face spared.
-    g = body.vertex_groups.new(name='decimate')
+    # The decimation's groups: the fingers for themselves, the face spared.
+    g, held = body.vertex_groups.new(name='decimate'), body.vertex_groups.new(name='decimate_fingers')
     face_verts = {v for p in body.data.polygons if p.material_index == 0 for v in p.vertices}
+    of_finger = {g.index for g in body.vertex_groups if g.name.startswith(FINGERS)}
     for v in body.data.vertices:
-        g.add([v.index], FACE_SPARED if v.index in face_verts else 1.0, 'REPLACE')
+        finger = sum(x.weight for x in v.groups if x.group in of_finger) > 0.5
+        held.add([v.index], 1.0 if finger else 0.0, 'REPLACE')
+        g.add([v.index], 0.0 if finger else FACE_SPARED if v.index in face_verts else 1.0, 'REPLACE')
     print('SKIN kept', tris(body), 'of which face', sum(len(p.vertices) - 2 for p in body.data.polygons if p.material_index == 0),
           'arms and neckline', sum(len(p.vertices) - 2 for p in body.data.polygons if p.material_index == 2))
 
@@ -697,6 +871,7 @@ for part, ms in worn:
                 clear(o, target, part['clear'])
 small = sum(tris(o) for o in [eyes, brows] + beard + cloth + made)
 hair_share = min(HAIR_SHARE, int(sum(tris(o) for o in hair) * spec['ratios']['hair']))
+decimate_fingers(spec['ratios']['fingers'])
 ratio = min(spec['ratios']['skin'], (BUDGET - small - hair_share) / max(1, tris(body)))
 print('SKIN ratio %.3f of %d' % (ratio, tris(body)))
 decimate(body, ratio, 'decimate')

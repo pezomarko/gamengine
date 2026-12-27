@@ -324,3 +324,75 @@ async fn on_land_a_client_is_sent_nobody_beyond_the_far_radius() {
     assert_eq!(zone.joins, 6);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// docs/WORLD.md 2.3, "Deep water carries a body back", over real UDP: the small land with a
+/// sea east of x 4,096, 100 units over its ground, and a way from the start into it. A walker
+/// that holds to the way is set down on the strand again and again and told why (once in
+/// five seconds at most); it never comes to the way's end, and when it leaves it stands no
+/// farther into the sea than a body runs in the wade.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_walker_that_walks_into_the_sea_is_carried_back_over_real_udp() {
+    let dir = scratch("land-sea");
+    let tiles = [[0, 0], [1, 0], [0, 1], [1, 1]]
+        .map(|at| (Tile::flat(at, 4096, 64, 0).unwrap(), TileData::default()))
+        .to_vec();
+    let places =
+        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"2000 2000 40\"\n\"angle\" \"0\"\n}\n";
+    Source {
+        side: 4096,
+        spacing: 64,
+        tiles,
+        waters: vec![gm_land::regions::Water {
+            key: "sea".into(),
+            level: 100 * 4,
+            outline: vec![[4096, 0], [8192, 0], [8192, 8192], [4096, 8192]],
+        }],
+        places: places.into(),
+        ..Source::default()
+    }
+    .write(&dir)
+    .unwrap();
+    let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+    let mut land = gm_bot::Land::new(world.land().unwrap().clone());
+    land.ways = vec![
+        [[2000.0, 2000.0], [6000.0, 2000.0]]
+            .map(glam::Vec2::from)
+            .to_vec(),
+    ];
+    let cfg = gm_server::ZoneConfig::default();
+    let (bots, zone) = on_land(
+        &dir,
+        cfg,
+        std::sync::Arc::new(land),
+        1,
+        gm_bot::Behaviour::Walk,
+        20,
+    )
+    .await;
+    let r = &bots[0];
+    let w = r.walk.as_ref().expect("a walker's report");
+    let told = gm_words::w(gm_words::W::SaidDeepWaterText);
+    let times = r
+        .heard
+        .iter()
+        .filter(|(from, text)| *from == 0 && text == told)
+        .count();
+    let left = r.left.expect("where it stood when it left").0;
+    println!(
+        "{}: {:.0} of {:.0} u along the way, told {times} times, left at {left:?}, corrections \
+         {} (the largest {:.0} u)",
+        r.name, w.progress, w.length, r.client.corrections, r.client.max_correction
+    );
+    assert!(
+        (2..=4).contains(&times),
+        "told {times} times: {:?}",
+        r.heard
+    );
+    assert!(r.client.corrections >= 4, "{:?}", r.client);
+    assert!(!w.done, "{w:?}");
+    // The sea begins at 4,096; a body runs under 480 units in the wade and its looks.
+    assert!(left[0] <= 4096.0 + 480.0, "{left:?}");
+    assert!(r.client.max_correction >= 64.0, "{:?}", r.client);
+    assert_eq!(zone.joins, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

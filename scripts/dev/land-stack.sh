@@ -5,7 +5,7 @@
 # found where it left when it comes back. Without this script the stack is play.sh's (the
 # Town, the Dungeon, the Arena), untouched.
 #
-#   scripts/dev/land-stack.sh start [--slot S] [--land DIR] [--fresh] [--people N] [--arrive-at PLACES] [--journey]
+#   scripts/dev/land-stack.sh start [--slot S] [--land DIR | --country] [--fresh] [--people N] [--arrive-at PLACES] [--journey]
 #   scripts/dev/land-stack.sh stop [--slot S]
 #   scripts/dev/land-stack.sh status [--slot S]
 #   scripts/dev/land-stack.sh people [--slot S] [--people N]    (again) the walkers and the idlers
@@ -13,9 +13,13 @@
 #                                                                (its accounts made and marked as bots')
 #   scripts/dev/land-stack.sh play [--slot S] -- PLAY.SH-ARGS... play.sh on this stack (hub ..., psql ...,
 #                                                                give NAME)
+#   scripts/dev/land-stack.sh place [--slot S] -- NAME X,Y,Z YAW  a character that is offline set down
+#                                                                on the land, where it arrives next
 #
 # --land DIR: the land's directory (default target/land/pair of this checkout, built with
-# `gm-tools land build pair` when it is missing). --people N: N walkers on the road from the
+# `gm-tools land build pair` when it is missing). --country: the country's nine zones
+# (target/land/country, built with `gm-tools land build country` when it is missing; the
+# world walk's, scripts/check-world-walk.sh). --people N: N walkers on the road from the
 # West Pass to the Great Square and N idlers where newcomers arrive (default 4; 0 nobody).
 # --arrive-at: where a character with no place of its own arrives (gm-server's --arrive-at;
 # the land's `first` spawns come first; none: its first spawn, on the pair the West Pass).
@@ -43,11 +47,12 @@ R="${GM_PLAY_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 PLAY="$R/scripts/dev/play.sh"
 
 cmd="${1:-}"; [[ -n "$cmd" ]] && shift
-SLOT=""; LAND=""; FRESH=0; PEOPLE=4; ARRIVE=""; REST=(); JOURNEY=0
+SLOT=""; LAND=""; FRESH=0; PEOPLE=4; ARRIVE=""; REST=(); JOURNEY=0; BUILD=pair
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --slot) SLOT="${2:?--slot needs a number}"; shift ;;
     --land) LAND="${2:?--land needs a directory}"; shift ;;
+    --country) LAND="$R/target/land/country"; BUILD=country ;;
     --fresh) FRESH=1 ;;
     --journey) JOURNEY=1 ;;
     --people) PEOPLE="${2:?--people needs a number}"; shift ;;
@@ -291,8 +296,8 @@ start() {
   if [[ "$JOURNEY" == 1 ]]; then journey_land "$land"; : >"$D/journey"; else rm -f "$D/journey"; fi
   if [[ ! -s "$land/land.gmlm" ]]; then
     [[ -x "$B/gm-tools" ]] || { echo "no land in $land, and no $B/gm-tools to build one: cargo build --release -p gm-tools, or --land DIR"; exit 1; }
-    echo "building the pair's land into $land (about 8 s)"
-    "$B/gm-tools" land build pair --out "$land" >"$D/log/land-build.log" 2>&1 || { tail -5 "$D/log/land-build.log"; exit 1; }
+    echo "building the land $BUILD into $land (8 to 12 s)"
+    "$B/gm-tools" land build "$BUILD" --out "$land" >"$D/log/land-build.log" 2>&1 || { tail -5 "$D/log/land-build.log"; exit 1; }
   fi
   echo "$land" >"$D/land"
   start_pg
@@ -314,11 +319,11 @@ start() {
     for who in "${SELLERS[@]}"; do looks+=(--keeper-look "${who#*=}=${who%%=*}"); done
     # The Arena's and the Dungeon's doors, read from play.sh as scripts/check-journey.sh reads
     # them. The valley lends the Dungeon's three to a bound character (its journey past the
-    # Rite) while he stands in it (docs/COMPANIONS.md 3.4).
+    # Rite) while he stands in it, to 32 of them at once (docs/COMPANIONS.md 3.4 and 14).
     arena_door="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
     dungeon_door="$(sed -n 's/^ *zone dungeon .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
     [[ -n "$arena_door" && -n "$dungeon_door" ]] || { echo "land-stack: no 'zone arena|dungeon ... --requires' in $PLAY"; "$PLAY" stop; exit 1; }
-    lend=(--squads --recruits ironclad,mender,frostweaver --lend-in monastery_valley --lend-after rite)
+    lend=(--squads --recruits ironclad,mender,frostweaver --lend-in monastery_valley --lend-after rite --lend-most 32)
   fi
   # The country in one process (WORLD.md 5): a wild zone (every human of one team, as the
   # town is not), the land read once.
@@ -390,6 +395,15 @@ run_people() { # LOG GM-BOT-ARGS...
   echo $! >>"$D/bots"
 }
 
+# A character set down on the land while it is offline (the hub's record, as the journey's
+# sellers are stood on their tiles): it arrives there next, facing YAW, where a body can stand.
+place() {
+  need; hub_up || { echo "start the stack first"; exit 1; }
+  [[ ${#REST[@]} == 3 ]] || { echo "land-stack: place -- NAME X,Y,Z YAW"; exit 2; }
+  "$B/gm-hub" --database-url "$URL" --place "${REST[0]}" "$ZONE" "${REST[1]}" "${REST[2]}" >>"$D/log/places.log" 2>&1 \
+    || { tail -3 "$D/log/places.log"; echo "land-stack: ${REST[0]} not placed"; exit 1; }
+}
+
 bot() {
   need; hub_up || { echo "start the stack first"; exit 1; }
   mark_bots "${REST[@]}" || { echo "land-stack: the bot's accounts were not made ($D/log/bots.log)"; exit 1; }
@@ -414,6 +428,7 @@ case "$cmd" in
   status) status ;;
   people) people ;;
   bot) bot ;;
+  place) place ;;
   play) "$PLAY" "${REST[@]}" ;;
-  *) sed -n '2,30p' "$0"; exit 2 ;;
+  *) sed -n '2,31p' "$0"; exit 2 ;;
 esac

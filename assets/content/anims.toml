@@ -18,6 +18,8 @@
 #                        degrees }: the right wrist turned so that at that moment what it
 #                        holds (across the forearm as a blade, or along it as a spear)
 #                        points forward, or `to`, and is turned about itself by `roll`
+#             flip       left and right exchanged after everything else: a clip keyed on
+#                        the right hand for a weapon that is the left hand's (a bow)
 #             left_hand  { on, at = units | [[seconds, units], ..], elbow = [x, y, z] }: the
 #                        left hand brought to the prop in the right, so far along it from
 #                        the grip: a two-hander held in two hands, a string drawn
@@ -44,7 +46,8 @@
 #             over     the clip's motion from its first frame is laid over the stance's
 #                      procedural pose (a flinch over the stagger)
 #             carry    on an idle row: the arms keep this clip's hold while the body
-#                      strides or is in the air
+#                      strides or is in the air (no row has it since 2026-12-27: a hold's
+#                      stance of grips.toml carries what it holds under every stride)
 #             speed    for `run`: the ground speed in units a second at which the clip is
 #                      played pure; between two rows' speeds the two are blended, and the
 #                      stride follows the distance covered
@@ -124,15 +127,14 @@ strike = 0.17
 rest = 0.67
 left_hand = { on = "across", at = 10 }
 
-# A spear's: the shaft turned up across the body (it lies along the arm, and the block's
-# raised forearm would point it at the ground ahead).
+# A spear's: the shaft turned up across the body, its point over the left shoulder (the
+# second hand is brought to it on each body, EQUIPMENT.md 5.3).
 [[clip]]
 key = "block_spear"
 source = "ual2:Sword_Block"
 strike = 0.17
 rest = 0.67
-point = { on = "along", at = 0.40, to = [0.3, 0.55, 0.75] }
-left_hand = { on = "along", at = 10 }
+point = { on = "across", at = 0.40, to = [0.3, 0.55, 0.75] }
 
 # Laid over the procedural stagger (which reels for as long as the stagger lasts): alone
 # it was a third of a second's flinch and then a body standing as if nothing had happened.
@@ -194,12 +196,14 @@ pose = [
     { at = 1.40, upper_arm_l = "rz(-54.3) ry(-9.7) rx(-17.6)", forearm_l = "rz(-62.3) ry(-58.8) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
 ]
 
-# The spear's thrust: the cross punch (the spear lies along the arm, so the punch is the
-# thrust), the left hand on the shaft behind the right. The free tiers have no spear.
+# The spear's thrust: the cross punch with the wrist turned so that the shaft runs on from
+# the arm, as the blade's stab below (the shaft is through the fist since 2026-12-27, LOOK.md
+# 6.3; the second hand is brought to it on each body, EQUIPMENT.md 5.3). The free tiers
+# have no spear.
 [[clip]]
 key = "thrust"
 source = "ual1:Punch_Cross"
-left_hand = { on = "along", at = -9 }
+point = { on = "across", at = 0.33 }
 strike = 0.20
 rest = 0.30
 
@@ -230,11 +234,9 @@ source = ["ual1:Pistol_Aim_Neutral", "ual1:Pistol_Shoot"]
 point = { on = "along", at = 0.0 }
 strike = 0.17
 
-[[clip]]
-key = "aim"
-source = "ual1:Pistol_Idle_Loop"
-point = { on = "along", at = 0.0 }
-loop = true
+# (No clip of the aim that is held: what is aimed is carried by its hold's stance, the stock
+# under the arm and the second hand under the fore-end, whatever the legs play: grips.toml,
+# since 2026-12-27.)
 
 # The quick bolt: the end of the cast's raise, the shot and the start of the lowering,
 # for a spell that leaves in a fifth of a second (the whole `cast` played 3.6 to 5.2 times
@@ -256,6 +258,9 @@ point = { on = "across", at = 0.20 }
 strike = 0.20
 
 # ---- The Sorceress's kit (2026-12-24): the staff casts in the right hand ----
+# (2026-12-27: a staff's haft runs through the fist as every haft does, LOOK.md 6.3; until
+# then its fit stood it 20 degrees nearer upright. These clips were keyed on that hold, so
+# each key of the right hand ends in the same turn, `rz(20)`: the staff is where it was.)
 # Keyed on her own skeleton (the bundle's sorceress.gmm) and looked at on her body in the
 # client (MODELS.md 9.1); the anchors the kit's effects are placed by are measured there.
 # Where a clip begins or ends on the idle, its right arm is the idle's own (the idle clip's
@@ -273,14 +278,14 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 cut = [0.37, 1.47]
 strike = 0.20
 pose = [
-    { at = 0.00, upper_arm_r = "rz(-8.2) ry(-0.2) rx(71.2)", forearm_r = "ry(8.8) rz(41.5)", hand_r = "ry(-1.8) rz(11) rx(2.8)" },
-    { at = 0.20, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15)" },
-    { at = 0.27, upper_arm_r = "rz(2.7) ry(-12.5) rx(67)", forearm_r = "ry(10) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-13.5)" },
-    { at = 0.46, upper_arm_r = "rz(-14) ry(-12.8) rx(79)", forearm_r = "ry(20.5) rz(35.8)", hand_r = "ry(12) rz(-4) rx(-16.5)" },
-    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
-    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
-    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
-    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.00, upper_arm_r = "rz(-8.2) ry(-0.2) rx(71.2)", forearm_r = "ry(8.8) rz(41.5)", hand_r = "ry(-1.8) rz(11) rx(2.8) rz(20)" },
+    { at = 0.20, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15) rz(20)" },
+    { at = 0.27, upper_arm_r = "rz(2.7) ry(-12.5) rx(67)", forearm_r = "ry(10) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-13.5) rz(20)" },
+    { at = 0.46, upper_arm_r = "rz(-14) ry(-12.8) rx(79)", forearm_r = "ry(20.5) rz(35.8)", hand_r = "ry(12) rz(-4) rx(-16.5) rz(20)" },
+    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12) rz(20)" },
+    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6) rz(20)" },
+    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8) rz(20)" },
+    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
 ]
 
 # Flame Burst and the staff's other cones: the staff swept down from high over the right
@@ -292,13 +297,13 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 cut = [0.37, 1.47]
 strike = 0.20
 pose = [
-    { at = 0.00, upper_arm_r = "rz(3) ry(-82) rx(71.5)", forearm_r = "ry(0) rz(5)", hand_r = "ry(15) rz(-3) rx(-1.5)" },
-    { at = 0.20, upper_arm_r = "rz(2.2) ry(-49.5) rx(91.5)", forearm_r = "ry(18) rz(12)", hand_r = "ry(50.2) rz(-37.8) rx(-1.5)" },
-    { at = 0.46, upper_arm_r = "rz(0) ry(-36.7) rx(83)", forearm_r = "ry(0.8) rz(7.5)", hand_r = "ry(49.2) rz(-19) rx(-9.8)" },
-    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
-    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
-    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
-    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.00, upper_arm_r = "rz(3) ry(-82) rx(71.5)", forearm_r = "ry(0) rz(5)", hand_r = "ry(15) rz(-3) rx(-1.5) rz(20)" },
+    { at = 0.20, upper_arm_r = "rz(2.2) ry(-49.5) rx(91.5)", forearm_r = "ry(18) rz(12)", hand_r = "ry(50.2) rz(-37.8) rx(-1.5) rz(20)" },
+    { at = 0.46, upper_arm_r = "rz(0) ry(-36.7) rx(83)", forearm_r = "ry(0.8) rz(7.5)", hand_r = "ry(49.2) rz(-19) rx(-9.8) rz(20)" },
+    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12) rz(20)" },
+    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6) rz(20)" },
+    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8) rz(20)" },
+    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
 ]
 
 # The Fireball, the Seal of Silence and every long staff spell: the library's long cast,
@@ -311,16 +316,16 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 strike = 0.57
 rest = 0.70
 pose = [
-    { at = 0.00, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
-    { at = 0.12, upper_arm_r = "rz(6) ry(-25) rx(84.8)", forearm_r = "ry(8) rz(49)", hand_r = "ry(-1) rz(-7) rx(44.8)" },
-    { at = 0.33, upper_arm_r = "ry(-82) rx(77)", forearm_r = "rz(2)", hand_r = "ry(15) rz(0)" },
-    { at = 0.57, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15)" },
-    { at = 0.67, upper_arm_r = "rz(-4) ry(-21.5) rx(64)", forearm_r = "ry(25) rz(22.8)", hand_r = "ry(12) rz(-10.5) rx(-4.5)" },
-    { at = 0.77, upper_arm_r = "rz(-6.3) ry(-20.8) rx(62.5)", forearm_r = "ry(26.5) rz(25.8)", hand_r = "ry(13.5) rz(-10.5) rx(-1.5)" },
-    { at = 1.10, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
-    { at = 1.30, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
-    { at = 1.40, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
-    { at = 1.47, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.00, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
+    { at = 0.12, upper_arm_r = "rz(6) ry(-25) rx(84.8)", forearm_r = "ry(8) rz(49)", hand_r = "ry(-1) rz(-7) rx(44.8) rz(20)" },
+    { at = 0.33, upper_arm_r = "ry(-82) rx(77)", forearm_r = "rz(2)", hand_r = "ry(15) rz(0) rz(20)" },
+    { at = 0.57, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15) rz(20)" },
+    { at = 0.67, upper_arm_r = "rz(-4) ry(-21.5) rx(64)", forearm_r = "ry(25) rz(22.8)", hand_r = "ry(12) rz(-10.5) rx(-4.5) rz(20)" },
+    { at = 0.77, upper_arm_r = "rz(-6.3) ry(-20.8) rx(62.5)", forearm_r = "ry(26.5) rz(25.8)", hand_r = "ry(13.5) rz(-10.5) rx(-1.5) rz(20)" },
+    { at = 1.10, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12) rz(20)" },
+    { at = 1.30, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6) rz(20)" },
+    { at = 1.40, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8) rz(20)" },
+    { at = 1.47, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
 ]
 
 # Ember Flick and every empty hand's flick: the quick bolt mirrored, so that the right palm
@@ -1006,8 +1011,10 @@ pose = [
 ]
 
 # The bow's draw and loose, keyed on the idle (the free tiers have no bow): the body
-# turned side on, the bow arm out and the bow upright, the left hand drawing the string to
-# the cheek and letting go.
+# turned side on, the bow arm out and the bow upright, the other hand drawing the string to
+# the cheek and letting go. Keyed with the bow in the right hand and exchanged at the end
+# (`flip`, 2026-12-27): the bow is the left hand's (LOOK.md 6.3) and the right draws. (Its
+# string is to the wrist's side in the fist by the hold's own roll, so the wrist's is gone.)
 [[clip]]
 key = "draw"
 source = "ual1:Idle_Loop"
@@ -1018,35 +1025,13 @@ pose = [
     { at = 0.20, spine = "rz(30)", chest = "rz(35)", neck = "rz(-22)", head = "rz(-40)", upper_arm_r = "rz(-65) ry(-88) rx(90)", forearm_r = "rz(4)" },
     { at = 0.60, spine = "rz(30)", chest = "rz(35)", neck = "rz(-22)", head = "rz(-40)", upper_arm_r = "rz(-65) ry(-84) rx(90)", forearm_r = "rz(4)" },
 ]
-point = { on = "across", at = 0.20, to = [0.0, 0.0, 1.0], roll = 180 }
+point = { on = "across", at = 0.20, to = [0.0, 0.0, 1.0] }
 left_hand = { on = "along", at = [[0.0, -3], [0.20, -19], [0.24, -19], [0.33, -26]], elbow = [-0.4, 0.9, 0.2] }
+flip = true
 
-# The armed idles, keyed on the idle (the library's own armed stance is half a crouch,
-# MODELS.md 9.1). A blade at the ready: the forearm raised, the point up and forward.
-[[clip]]
-key = "idle_blade"
-source = "ual1:Idle_Loop"
-loop = true
-turn = { upper_arm_l = "rx(-13)" }
-pose = [{ at = 0.0, upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)" }]
-
-# A two-hander carried across the body in both hands, its head over the left shoulder.
-[[clip]]
-key = "idle_heavy"
-source = "ual1:Idle_Loop"
-loop = true
-pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(70)" }]
-point = { on = "across", at = 0.0, to = [0.2, 0.92, 0.34] }
-left_hand = { on = "across", at = 11 }
-
-# A spear in both hands, its point up and forward.
-[[clip]]
-key = "idle_spear"
-source = "ual1:Idle_Loop"
-loop = true
-pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(60)" }]
-point = { on = "along", at = 0.0, to = [0.6, 0.35, 0.7] }
-left_hand = { on = "along", at = 10 }
+# (No armed idles since 2026-12-27: what a hold does with its weapon while nothing is done
+# with it is the hold's stance of grips.toml (LOOK.md 6.3), laid over whatever the legs
+# play: a blade low at the ready, a great weapon on the shoulder, a spear at the low port.)
 
 # How people stand who are not fighting (2026-12-24): the town's and the squad's at ease.
 # Arms folded, and a seller talking, are the library's; hands on the hips is keyed on the
@@ -1229,6 +1214,13 @@ state = "cast"
 hold = "gun"
 clip = "shoot"
 
+# A pistol is one hand's (its own hold since 2026-12-27, grips.toml): the hand that holds it
+# is its stance's, and the rest of the body stands as it stood, or strides.
+[[play]]
+state = "cast"
+hold = "pistol"
+clip = "idle"
+
 # A staff casts in the right hand (2026-12-24): the quick push or the long raise, whichever
 # strike is nearer the spell's time (a cast of 200 ms the push, of 400 ms the raise).
 [[play]]
@@ -1367,31 +1359,6 @@ state = "parry"
 hold = "shield"
 clip = "shield_up"
 
-# The armed idles. `carry`: the arms keep the hold while the body strides or jumps, so a
-# two-hander stays in two hands and what is aimed stays levelled.
-[[play]]
-state = "idle"
-hold = "blade"
-clip = "idle_blade"
-
-[[play]]
-state = "idle"
-hold = "heavy"
-clip = "idle_heavy"
-carry = true
-
-[[play]]
-state = "idle"
-hold = "spear"
-clip = "idle_spear"
-carry = true
-
-[[play]]
-state = "idle"
-hold = "gun"
-clip = "aim"
-carry = true
-
 # Nobody in town stands in a fighting stance (2026-12-24): the rows that go by the look.
 # The smith and the traders, whatever is in their hands; the sparring master while his
 # sword rests on his back (`hold = "empty"`: the zone sheathes him out of a fight, LOOK.md
@@ -1516,6 +1483,7 @@ spear = ["spear"]
 staff = ["staff", "thorn_staff"]
 wand = ["wand"]
 bow = ["bow"]
-gun = ["crossbow", "musket", "pistol"]
+gun = ["crossbow", "musket"]
+pistol = ["pistol"]
 shield = ["shield", "buckler", "tower_shield"]
 focus = ["focus"]

@@ -9,6 +9,7 @@ use glam::{Quat, Vec3};
 use gm_core::sim::anim;
 
 use crate::clips::{Clip, ClipSet, hold};
+use crate::grip::{Grip, Rig};
 use crate::pose::Pose;
 use crate::rig::bone::*;
 
@@ -360,6 +361,20 @@ pub struct Motion<'a> {
     /// stands as it was made, neither breathing nor striding, and is moved only by what
     /// is done to it: a blow rocks it, and what kills a body lays it down.
     pub rigid: bool,
+    /// What the hands hold, as rows of the grips' table, and the body they are solved on
+    /// (LOOK.md 6.3): the hold's stance is laid over whatever the legs play, and the second
+    /// hand is brought to a two-hander's haft. None: the arms are the clip's.
+    pub held: Option<Held<'a>>,
+}
+
+/// The grips of what a body holds in its hands out of the sheath, and the body.
+#[derive(Clone, Copy, Debug)]
+pub struct Held<'a> {
+    pub rig: Rig<'a>,
+    /// The right hand's prop (drawn in the left when its row says so: a bow).
+    pub right: Option<&'a Grip>,
+    /// What is worn in the off hand: a shield, a second blade.
+    pub off: Option<&'a Grip>,
 }
 
 impl Motion<'_> {
@@ -372,6 +387,7 @@ impl Motion<'_> {
         ability: None,
         look: None,
         rigid: false,
+        held: None,
     };
 }
 
@@ -399,6 +415,21 @@ fn own_over(set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> bool {
     let windup = motion.act.map(|a| a.windup);
     set.play(i.state, held, motion.ability, motion.look, windup)
         .is_some_and(|p| p.flags & crate::clips::play::OVER != 0)
+}
+
+/// Whether the stance is a guard or a parry of the off hand's (a shield, a book).
+fn shielded(i: &AnimInput, motion: &Motion<'_>) -> bool {
+    matches!(i.state, anim::GUARD | anim::PARRY) && motion.off != hold::EMPTY
+}
+
+/// Whether the stance plays a row that is a look's own or an ability's (a smith's folded
+/// arms, a kick): the hold's stance is not laid over those.
+fn own_row(i: &AnimInput, motion: &Motion<'_>) -> bool {
+    let windup = motion.act.map(|a| a.windup);
+    motion.clips.is_some_and(|set| {
+        set.play(i.state, motion.hold, motion.ability, motion.look, windup)
+            .is_some_and(|p| p.model != crate::clips::NONE || p.ability != crate::clips::NONE)
+    })
 }
 
 /// Ground speeds (units a second) between which the stride takes over the legs of a
@@ -682,6 +713,9 @@ pub struct Animator {
     /// The getting up from a knockdown, played in place of the idle or the stride it ended
     /// in, while it lasts.
     rising: Option<Beside>,
+    /// How far the second hand is on the haft of what is held in two, 0 to 1; none before
+    /// the first pose (a body appears with its hands where they belong).
+    two: Option<f32>,
 }
 
 impl Default for Animator {
@@ -709,6 +743,7 @@ impl Animator {
             hold: Hold::default(),
             flinch: None,
             rising: None,
+            two: None,
         }
     }
 
@@ -910,6 +945,17 @@ impl Animator {
         if let (Some(set), true, anim::RUN | anim::AIR) = (set, clipped, i.state) {
             p = self.carried(set, i, motion.hold, p);
         }
+        // The hold's stance over whatever the legs and the trunk play (LOOK.md 6.3).
+        if let Some(held) = motion.held.filter(|_| !own_row(i, motion)) {
+            // (A guard with something in the off hand is that hand's: the other keeps
+            // the clip's arm, beside the shield.)
+            let right = held.right.filter(|_| !shielded(i, motion));
+            for (grip, off) in [(right, false), (held.off, true)] {
+                if let Some((grip, stance)) = grip.and_then(|g| Some((g, g.stance_in(i.state)?))) {
+                    crate::grip::carry(&mut p, &held.rig, grip, &stance, grip.hand(off), 1.0);
+                }
+            }
+        }
         // The squat is measured from hips that stand level over the feet: a clip's own
         // sunk or turned hips under it would put the feet through the floor and the
         // head off the crouched hitbox.
@@ -1061,7 +1107,35 @@ impl Animator {
             let eased = if self.struck { ease_out } else { ease };
             self.from.blend(&target, eased(self.fade))
         };
+        self.second_hand(&input, dt, motion);
         self.current
+    }
+
+    /// Whether the second hand is on a two-hander's haft in the pose last drawn: its
+    /// fingers close round the haft then, at the haft's radius there.
+    pub fn second_on(&self) -> bool {
+        self.two.is_some_and(|two| two > 0.5)
+    }
+
+    /// The second hand on the haft of what is held in two (EQUIPMENT.md 5.3), solved on
+    /// the pose that is drawn, after the fade: it comes to the haft and leaves it over
+    /// `FADE_SECS`, and is on it in every frame between.
+    fn second_hand(&mut self, i: &AnimInput, dt: f32, motion: &Motion<'_>) {
+        let held = motion.held.and_then(|h| Some((h.rig, h.right?)));
+        let on = held.is_some_and(|(_, grip)| {
+            let carried = grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion);
+            !motion.rigid && !lies(i.state) && grip.two_handed(i.state, carried)
+        });
+        let step = dt / FADE_SECS;
+        let two = match self.two {
+            None => on as u8 as f32,
+            Some(two) if on => (two + step).min(1.0),
+            Some(two) => (two - step).max(0.0),
+        };
+        self.two = Some(two);
+        if let Some((rig, grip)) = held.filter(|_| two > 0.0) {
+            crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, ease(two));
+        }
     }
 }
 
@@ -1338,6 +1412,7 @@ mod tests {
             holds: vec![("sword".into(), BLADE), ("staff".into(), STAFF)],
             abilities: Vec::new(),
             models: Vec::new(),
+            grips: Vec::new(),
         }
     }
 

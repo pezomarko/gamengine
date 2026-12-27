@@ -28,6 +28,7 @@ impl Run {
         self.practice_bounds();
         self.expire_hires();
         self.lend_by_place();
+        self.deep_water();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
@@ -187,7 +188,7 @@ impl Run {
                 if slot.ghost_since.is_none()
                     && now.duration_since(slot.last_save) >= SAVE_EVERY
                     && let Some(state) =
-                        character_state(&self.zone, link, id, slot, &self.fell_rest)
+                        character_state(&self.zone, link, id, slot, &self.fell_rest, &self.wading)
                 {
                     slot.last_save = now;
                     let link = link.clone();
@@ -224,7 +225,7 @@ impl Run {
                 );
                 if let Some(slot) = slot
                     && let Some(state) =
-                        character_state(&self.zone, link, id, &slot, &self.fell_rest)
+                        character_state(&self.zone, link, id, &slot, &self.fell_rest, &self.wading)
                 {
                     let (link, tx) = (link.clone(), self.event_tx.clone());
                     let character = slot.character;
@@ -309,6 +310,19 @@ impl Run {
                 solids: &open,
             };
             self.director.renew_tiles(&self.zone, &ways);
+            // The renewal took in the tiles its worker built since the last one, and waited
+            // for them if they were not finished: a stall (docs/WORLD.md 7, "As built: tiles
+            // built off the tick's thread", rule 4).
+            if let Some(stats) = self.director.land().map(|l| l.stats)
+                && stats.wait_last_ms > 5.0
+            {
+                warn!(
+                    tick = self.zone.tick,
+                    wait_ms = format_args!("{:.1}", stats.wait_last_ms),
+                    waits = stats.waits,
+                    "a renewal waited for its tiles"
+                );
+            }
         }
         self.director
             .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
@@ -502,6 +516,8 @@ impl Run {
             self.report.tiles_built = stats.built;
             self.report.tiles_unheld = grid.stats.unheld;
             self.report.tiles_renew_max_ms = grid.stats.renew_max_ms;
+            self.report.tiles_waits = grid.stats.waits;
+            self.report.tiles_wait_max_ms = grid.stats.wait_max_ms;
             self.report.mind_searches = grid.stats.searches;
             self.report.mind_searches_gave_up = grid.stats.gave_up;
             self.report.mind_searches_held_back = grid.stats.held_back;
@@ -543,6 +559,8 @@ impl Run {
             tiles_built = self.report.tiles_built,
             tiles_unheld = self.report.tiles_unheld,
             tiles_renew_ms = format_args!("{:.0}", self.report.tiles_renew_max_ms),
+            tiles_waits = self.report.tiles_waits,
+            tiles_wait_ms = format_args!("{:.0}", self.report.tiles_wait_max_ms),
             searches = self.report.mind_searches,
             gave_up = self.report.mind_searches_gave_up,
             held_back = self.report.mind_searches_held_back,
