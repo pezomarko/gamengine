@@ -4678,28 +4678,20 @@ impl App {
             None if own_look.sheathed => None,
             None => o.props.get(own_look.held as usize).cloned(),
         };
-        let fit = key
-            .as_deref()
-            .map_or(Mat4::IDENTITY, |k| view_fit_of(&self.content, k));
-        let prop = key.and_then(|key| {
-            let active = self.active.as_mut()?;
-            let (gpu, characters) = (&active.gpu, &mut active.renderer.characters);
-            self.content
-                .prop(&key, |model| Some(characters.add_model(gpu, model)))
-        });
         let reload = reload_progress(c);
+        let on_ground = c.mover.mv.on_ground;
+        let Some(mut body) = self.own_drawn(own_anim, self.sim.yaw, seen.centre) else {
+            return (eye, self.sim.yaw, self.sim.pitch);
+        };
+        body.prop = key.and_then(|key| prop_of(&mut self.content, self.active.as_mut(), &key));
         // (Not while the scope is up, MODES.md 3.2.)
-        self.view.model = prop.filter(|_| !self.input.scoped).map(|slot| ViewModel {
-            slot,
-            fit,
+        let shown = body.prop.is_some() && !self.input.scoped;
+        self.view.model = shown.then_some(ViewModel {
+            body,
             eye,
             yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
             pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
-            stride: if c.mover.mv.on_ground {
-                self.view.stride
-            } else {
-                0.0
-            },
+            stride: if on_ground { self.view.stride } else { 0.0 },
             kick: self.view.kick,
             swing: self.view.swing,
             reload,
@@ -4710,6 +4702,55 @@ impl App {
             self.sim.yaw + self.view.punch.0 + jolt.0,
             (self.sim.pitch - self.view.punch.1 + jolt.1).clamp(-89.0, 89.0),
         )
+    }
+
+    /// The own body as it is drawn, in the third person whole and in the first by its arms:
+    /// its look, what it wears and what its hands hold, in the stance `anim`, turned to `yaw`.
+    fn own_drawn(&mut self, anim: u8, yaw: f32, origin: Vec3) -> Option<Body> {
+        let o = self.online.as_ref()?;
+        let c = o.client.as_ref()?;
+        let build = &c.sheet.build;
+        let look = o.looks.get(&c.my_id).copied().unwrap_or_default();
+        let frame = gm_model::rig::frame_index(build.frame);
+        let worn = worn_overlay(
+            &mut self.content,
+            self.active.as_mut(),
+            &o.props,
+            look,
+            body_key(o.pack.as_ref(), build.body),
+            frame,
+        );
+        Some(Body {
+            key: OWN,
+            origin,
+            yaw,
+            // (The RPG body looks where its frames do, as everybody else sees it, and not
+            // down with the camera.)
+            pitch: if c.sheet.kit.mode == gm_core::vocab::Mode::Rpg {
+                self.view.aim.1
+            } else {
+                self.sim.pitch
+            },
+            anim,
+            body: build.body,
+            named: None,
+            // The own body squats from the first frame of a crouch under way, as its eye
+            // begins to sink; others see it stand until it is done, as its hitbox does
+            // (MODES.md 12).
+            crouched: c.mover.crouched || c.mover.duck > 0.0,
+            frame,
+            aspects: build.aspects.0,
+            status: c.mover.statuses.mask(),
+            model: o.names.get(&c.my_id).and_then(|n| n.2),
+            distance: 0.0,
+            lit: self.scene.effects.flash(OWN),
+            prop: held_prop(&mut self.content, self.active.as_mut(), &o.props, look),
+            off: off_prop(&mut self.content, self.active.as_mut(), &o.props, look),
+            worn: worn.0,
+            hide: worn.1,
+            patches: worn.2,
+            sheathed: look.sheathed,
+        })
     }
 
     /// The own body, posed by the server's animation state. It faces where the mover
@@ -4736,7 +4777,6 @@ impl App {
         let Some(c) = o.client.as_ref() else {
             return camera;
         };
-        let build = &c.sheet.build;
         let ahead = self.rpg.turned(c.mover.eye()).unwrap_or(self.sim.yaw);
         let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, ahead);
         // Locked on (MODES.md 16), a Classic body looks at whom the view is held on, and
@@ -4758,55 +4798,9 @@ impl App {
         let stance = facing.stance(own_anim, travel, frame_dt);
         let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
-        let worn = worn_overlay(
-            &mut self.content,
-            self.active.as_mut(),
-            &o.props,
-            o.looks.get(&c.my_id).copied().unwrap_or_default(),
-            body_key(o.pack.as_ref(), build.body),
-            gm_model::rig::frame_index(build.frame),
-        );
-        self.scene.bodies.push(Body {
-            key: OWN,
-            origin: seen.centre,
-            yaw,
-            // (The RPG body looks where its frames do, as everybody else sees it, and not
-            // down with the camera.)
-            pitch: if c.sheet.kit.mode == gm_core::vocab::Mode::Rpg {
-                self.view.aim.1
-            } else {
-                self.sim.pitch
-            },
-            anim: stance,
-            body: build.body,
-            named: None,
-            // The own body squats from the first frame of a crouch under way, as its eye
-            // begins to sink; others see it stand until it is done, as its hitbox does
-            // (MODES.md 12).
-            crouched: c.mover.crouched || c.mover.duck > 0.0,
-            frame: gm_model::rig::frame_index(build.frame),
-            aspects: build.aspects.0,
-            status: c.mover.statuses.mask(),
-            model: o.names.get(&c.my_id).and_then(|n| n.2),
-            distance: 0.0,
-            lit: self.scene.effects.flash(OWN),
-            prop: held_prop(
-                &mut self.content,
-                self.active.as_mut(),
-                &o.props,
-                o.looks.get(&c.my_id).copied().unwrap_or_default(),
-            ),
-            off: off_prop(
-                &mut self.content,
-                self.active.as_mut(),
-                &o.props,
-                o.looks.get(&c.my_id).copied().unwrap_or_default(),
-            ),
-            worn: worn.0,
-            hide: worn.1,
-            patches: worn.2,
-            sheathed: o.looks.get(&c.my_id).is_some_and(|l| l.sheathed),
-        });
+        if let Some(body) = self.own_drawn(stance, yaw, seen.centre) {
+            self.scene.bodies.push(body);
+        }
         camera
     }
 

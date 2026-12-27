@@ -341,6 +341,9 @@ on a land only (a map has no water and asks nothing); the mover knows no water, 
   body stands on the dry place it is the nearest free spot round it that is not deep; for a
   body with no dry place (it arrived deep) and where no such spot is, the rest place nearest
   to it (5).
+- **Held on no floor (2026-12-27).** The same look and the same dry place serve a body at
+  rest on no floor for three seconds, wedged between faces or hung on one: it is set down at
+  its dry place and told `said.no_footing` (4, "What the cure took from a body").
 - **Saved.** While a body is deep the hub is told its dry place, not where it is: who leaves
   the game in the deep comes back on the strand.
 - **In a fight.** A body knocked into the deep is carried back as any other, after the same
@@ -976,6 +979,61 @@ in the air alone (a body walking into a face of 56 degrees still rose 40 units: 
 frame's clip launched it, then it fell), and a floor's limit raised for the flood instead
 (closing the valley by land would mean cutting its whole ring of mountains to faces over 67
 degrees).
+
+**What the cure took from a body, and what holds it now (2026-12-27, review RV15, board card
+TB-79).** The sentence above is corrected: a body that presses nothing, or presses at 60
+degrees or more to the face, slides down or along it; a body that holds forward *into* a face
+of 50 to 67 degrees stops and hangs on it (let fall from 150 units over the face it stops 36
+units under where it met one of 50 degrees and 55 under one of 60, creeping up 0.5 to 2.4
+units a second), and is on the floor within half a second of letting go. And between faces
+steeper than a floor (a pit, a gully, the gap behind a building set against a bank) a body
+has no way out of its own: it is never on ground there, so it cannot jump, and the air's
+climb was the way out. Three things hold it.
+*The zone.* A body at rest on no floor for three seconds (two looks of the water's, 2.3,
+less than a unit apart; not deep) is set down at its dry place, where it last stood, and
+told `said.no_footing`, at most once in five seconds; while it is held the hub is told that
+place, as for the deep. It is not at rest in a fall or on a slide (the slowest slide
+measured, forward held into a face of 70 degrees, goes 12 units a second; the line is 4).
+This is the rule for every zone and for the hang (nobody stands on a cliff out of a
+fight's reach for longer than three seconds). A test walks a body by the mover's own steps
+into a made pit of four faces of 56 degrees: it rests at the point, and is set down on the
+level it left (`gm-server` `zone/water.rs`).
+*`land check`.* The shut valley's flood (16) followed a slide off reached ground to where a
+body stands and let the slides that end in a low place between faces drop without a word.
+Now gm-core's mover is asked at each such cell: a body let down there slides on to a floor
+(from where the flood goes on, if it had not been there), or a walk or a jump takes it to
+one (forward held in eight headings, with and without a jump every 20 frames, 6 s each), or
+it is held, and a held cell is a fault. On the country (pin `0x2dcb96d5ee8800cd`): 1,375
+cells; from 1,364 the body slides on to a floor, none where the flood had not been; from 2 it
+walks out; in 9 it was held, one place: behind the Dungeon's door in the Old Quarry, between
+the door's back and the cut face of 56 degrees, 238 units long (a body that walked down from
+the quarry's top slid in, its feet at 8,208 u, and stayed). Cured in the land: a block
+behind the door's front, built into the face, its top level with the door's (`boxes.csv`,
+"back; built into the face", 448 by 192 units): 1,366 cells, none held, on first, lake and
+country; the three counts of solids one more; the pins taken again.
+*The land's tools walk as the zone does.* `gm_core::sim::keys_move` is `step_mover`'s own
+movement of a body with nothing but its keys, and `land check`'s walk out of the water,
+`land nav`'s walk and the probes' shots call it (they called `player_move` bare, and still
+climbed what a body no longer climbs: review RV15, 3). A test holds it to the zone's body
+frame for frame (`gm-land` `tests/held_move.rs`). `land check` on the country says the lines
+it said, to the number.
+The review's three scans, run on the country (release, the valley's zone): `rv15_5` (grid
+256 u): 106,187 places, 8,904 on a face, 7,636 slid to a floor in 20 s, 459 places of rest
+on no floor, 448 of them with no way out in sixteen ways now and 441 before the cure (the
+mountains' own folds, which no body reaches; what a body reaches is the check's rule
+above). `rv15_4` (grid 600 u): of 133,544 links of the minds' net that are no drop, 1 is
+walked as on a map and not now, 1 the other way, 21 by neither: the review's guess 5 (a
+ridge between two floors met as a wall) is one link. `rv15_8`: an old client's prediction
+against the new zone on 69,312 walks of 4 s: 11,827 of 17.9 million frames more than 4 units
+apart (0.07%), the farthest 98.8: corrections only, and the switch-over ships one build.
+Rejected: the review's cure of the hang in the mover (the bump after a laid-level one given
+its true plane: it changes every frame against a face on the zone and in the prediction, and
+the K19 record, for a case the zone's rule ends in three seconds); a jump from a rest on a
+face (it climbs 43 units a jump); filling the fold by the ground (at 128 units between the
+ground's corners the ramp behind the door's back leaves a wedge 64 units wide at any
+height); the rule for clients' bodies only (a creature knocked into a fold would stay).
+Not done: finding 4 (the fastest body leaves the ground on floors of 37 to 44 degrees and
+climbs them slower than a slower body) is the owner's call (TB-95).
 
 ## 5. The border between zones (proposed)
 
@@ -5161,6 +5219,11 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     a fault once that cure is on `main`. Rejected: closing it by land (every face of the ring
     cut over 67 degrees); the reviewer's flood (any step of 0.9 per cell, standing where the
     hull is not in a solid), which walks across faces no body stands on.
+    2026-12-27, later (board card TB-79): the flood's slides that end in a low place between
+    faces are put to gm-core's mover, and a cell where a body is held is a fault ("the
+    valley's low places", 4): 1,375 cells, 9 held, behind the Dungeon's door; with the block
+    behind the door 1,366 and none. The flood's count is 6,000,974 cells (23 fewer: the
+    block's footprint).
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh

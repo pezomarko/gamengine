@@ -704,6 +704,31 @@ fn move_unlifted<W: CollisionWorld + ?Sized>(
     }
 }
 
+/// One frame of a body moved by its keys (no dash, no script): gm-core's movement as
+/// [`step_mover`] runs it, with what a land asks of it (docs/WORLD.md 4). The land's tools
+/// walk their bodies by this, so that where they say a body walks the zone moves it (review
+/// RV15, 3: they called `player_move` bare and still climbed what a body no longer climbs).
+pub fn keys_move<W: CollisionWorld + ?Sized>(
+    world: &W,
+    vars: &MoveVars,
+    mv: &mut PlayerState,
+    mi: &MoveInput,
+    dt: f32,
+) {
+    // What a held move leaves is spent along the ground, not up it.
+    let lift = LIFT_SPEED.max(vars.max_speed * TURN_OVERSHOOT);
+    if holds_to_ground(world) && mv.velocity.truncate().length() > lift {
+        move_unlifted(world, vars, mv, mi, dt, false);
+    } else if holds_to_ground(world) {
+        // On a land no face steeper than a floor turns a sweep upward, on foot or in
+        // the air (docs/WORLD.md 4, 2026-12-27): the air control clipped into such a
+        // face climbed it at 64 frames a second.
+        player_move(&Held(world), vars, mv, mi, dt);
+    } else {
+        player_move(&world, vars, mv, mi, dt);
+    }
+}
+
 /// Advance one mover by one tick: statuses, guard, ability activation, script steps, movement,
 /// regeneration. `now` is the **client tick of the frame** on both sides (the server passes the
 /// frame's tick, never its own), so cooldowns, scripts, statuses and dashes elapse identically
@@ -944,18 +969,7 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 side: input.side.clamp(-1.0, 1.0) * scale,
                 jump,
             };
-            // What a held move leaves is spent along the ground, not up it.
-            let lift = LIFT_SPEED.max(vars.max_speed * TURN_OVERSHOOT);
-            if holds_to_ground(world) && m.mv.velocity.truncate().length() > lift {
-                move_unlifted(world, &vars, &mut m.mv, &mi, dt, false);
-            } else if holds_to_ground(world) {
-                // On a land no face steeper than a floor turns a sweep upward, on foot or in
-                // the air (docs/WORLD.md 4, 2026-12-27): the air control clipped into such a
-                // face climbed it at 64 frames a second.
-                player_move(&Held(world), &vars, &mut m.mv, &mi, dt);
-            } else {
-                player_move(&world, &vars, &mut m.mv, &mi, dt);
-            }
+            keys_move(world, &vars, &mut m.mv, &mi, dt);
         }
     }
 

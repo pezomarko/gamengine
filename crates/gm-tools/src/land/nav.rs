@@ -6,8 +6,9 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow};
 use glam::{Vec2, Vec3};
-use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+use gm_core::movement::{MoveInput, MoveVars, PlayerState};
 use gm_core::rng::Rng;
+use gm_core::sim::keys_move;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::LandWorld;
 use gm_nav::coarse::{Coarse, LongWay};
@@ -379,7 +380,7 @@ pub fn walk(
         };
         let was = st.origin;
         let was_on_ground = st.on_ground;
-        player_move(world, &MoveVars::QUAKE, &mut st, &input, dt);
+        keys_move(world, &MoveVars::QUAKE, &mut st, &input, dt);
         if trace && was_on_ground && !st.on_ground {
             println!(
                 "fall {:.2} s: left the ground at {was:?} steering at {:?} (leg to {goal:?}), \

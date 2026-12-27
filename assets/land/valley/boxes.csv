@@ -772,6 +772,7 @@ the Dungeon's door,front; pier,box,72384,110464,128,160,90,8032,8352,bo_dungeon,
 the Dungeon's door,front; pier,box,72096,110464,128,160,90,8032,8352,bo_dungeon,,,,
 the Dungeon's door,front; over the opening,box,72240,110464,128,128,90,8224,8352,bo_dungeon,,,,
 the Dungeon's door,the dark mouth (shut),box,72240,110472,112,128,90,8032,8224,bo_dark,,,,
+the Dungeon's door,back; built into the face,box,72240,110624,192,448,90,8032,8352,bo_dungeon,,,,
 terrace wall 1,wall stretch,wall stretch,110405,91444,503,26,134.29,7560,7672,bo_stone,,,110580 91264,110229 91624
 terrace wall 1,wall stretch,wall stretch,110055,91805,503,26,133.87,7560,7672,bo_stone,,,110229 91624,109881 91986
 terrace wall 1,wall stretch,wall stretch,109711,92172,503,26,132.41,7560,7672,bo_stone,,,109881 91986,109542 92358
