@@ -464,7 +464,7 @@ impl Run {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use gm_hub_proto::protocol::StackReading;
     use gm_net::transport::{Identity, server_config};
@@ -480,6 +480,13 @@ mod tests {
     /// a musketeer of the test content with a hub's slot (thirty balls and three kits in
     /// its last reading, number 10): what the hub's answers to a change of build meet.
     fn a_zone() -> (Run, EntityId, Build) {
+        a_zone_of(ZoneConfig {
+            wild: true,
+            ..ZoneConfig::default()
+        })
+    }
+
+    pub(in crate::zone) fn a_zone_of(cfg: ZoneConfig) -> (Run, EntityId, Build) {
         let world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room is built");
         let identity = Identity::generate(&["localhost"]).unwrap();
         let endpoint = quinn::Endpoint::server(
@@ -487,10 +494,6 @@ mod tests {
             "127.0.0.1:0".parse().unwrap(),
         )
         .unwrap();
-        let cfg = ZoneConfig {
-            wild: true,
-            ..ZoneConfig::default()
-        };
         let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
         let build = run.zone.content.build("musketeer").unwrap().clone();
         let id = a_body(&mut run, &build, 0);
