@@ -1,0 +1,431 @@
+//! The grips' table (`grips.toml`; LOOK.md 6.3, CONTENT.md 3.1): how each hold is held
+//! and carried, and one row a prop with what is that prop's own: how its file is brought
+//! into the props' convention, where the palm sits along its haft, how thick the haft is
+//! there, and the second hand's point. Read with the holds of `anims.toml` (which prop is
+//! of which hold) into [`gm_model::grip::Grip`] rows, which the bundle's `clips.gmk`
+//! carries to every client.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use glam::Vec3;
+use gm_core::sim::anim;
+use gm_model::grip::{CARRIED, GUARDED, Grip, Second, Shape, Stance};
+use serde::Deserialize;
+
+use crate::ContentError;
+use crate::items::Fit;
+
+pub const FILE: &str = "grips.toml";
+
+/// The states a row may name.
+const STATES: [(&str, u8); 12] = [
+    ("idle", anim::IDLE),
+    ("run", anim::RUN),
+    ("air", anim::AIR),
+    ("dash", anim::DASH),
+    ("windup", anim::WINDUP),
+    ("swing", anim::SWING),
+    ("recover", anim::RECOVER),
+    ("guard", anim::GUARD),
+    ("parry", anim::PARRY),
+    ("cast", anim::CAST),
+    ("stagger", anim::STAGGER),
+    ("reload", anim::RELOAD),
+];
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GripsToml {
+    #[serde(default)]
+    hold: BTreeMap<String, HoldRow>,
+    #[serde(default)]
+    prop: BTreeMap<String, PropRow>,
+}
+
+/// `[hold.NAME]`: what every prop of the hold shares.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HoldRow {
+    /// `"left"`: the hold's own hand is the left (a bow).
+    #[serde(default)]
+    pub hand: Option<String>,
+    /// How the convention's axes lie in the fist, degrees (`gm_model::grip::Grip`).
+    #[serde(default)]
+    pub turn: f32,
+    #[serde(default)]
+    pub roll: f32,
+    /// What the hold's props are for the convention: `"haft"` (without), `"stock"` (what
+    /// is aimed), `"plate"` (a shield, a book: no haft is asked of it).
+    #[serde(default)]
+    pub shape: Option<String>,
+    /// The states of a clip in which the second hand is on the haft.
+    #[serde(default)]
+    pub two: Vec<String>,
+    #[serde(default)]
+    pub stance: Option<StanceRow>,
+    /// Where the weapon is held to guard and to parry: a stance in the same terms.
+    #[serde(default)]
+    pub guard: Option<StanceRow>,
+}
+
+/// A hold's stance: `at` the palm from the shoulder in arm lengths, `to` the haft's and
+/// `edge` the edge's direction, all as (forward, outward, up) in the body's own frame.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StanceRow {
+    pub at: [f32; 3],
+    pub to: [f32; 3],
+    #[serde(default)]
+    pub edge: Option<[f32; 3]>,
+    /// The second hand is on the haft in it.
+    #[serde(default)]
+    pub two: bool,
+    /// The trunk turned in it, degrees: the holding hand's shoulder drawn back.
+    #[serde(default)]
+    pub turn: f32,
+    /// The states it is held in; standing, striding, in the air and dashing without.
+    #[serde(default)]
+    pub states: Option<Vec<String>>,
+}
+
+/// `[prop.KEY]`: what is one prop's own.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropRow {
+    /// How the model's file is brought into the convention (CONTENT.md 3.1): only where
+    /// the file breaks it.
+    #[serde(default)]
+    pub fit: Option<Fit>,
+    /// Where the palm sits: units along the haft from the origin, or that and how far off
+    /// the axis towards the edge (a handle under a bore).
+    #[serde(default)]
+    pub palm: Option<Reach>,
+    /// The haft's radius in the fist, units.
+    pub radius: f32,
+    /// The second hand's point: units along the haft from the palm, or that and how far
+    /// off the axis towards the edge.
+    #[serde(default)]
+    pub second: Option<Reach>,
+    /// The haft's radius there (the palm's without).
+    #[serde(default)]
+    pub radius2: Option<f32>,
+    /// Turned in the fist beside the hold's `turn` and `roll`, degrees.
+    #[serde(default)]
+    pub turn: f32,
+    #[serde(default)]
+    pub roll: f32,
+}
+
+impl Reach {
+    fn pair(self) -> (f32, f32) {
+        match self {
+            Reach::Along(at) => (at, 0.0),
+            Reach::Off([at, off]) => (at, off),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Reach {
+    Along(f32),
+    Off([f32; 2]),
+}
+
+/// The table as read.
+#[derive(Clone, Debug, Default)]
+pub struct Grips {
+    pub holds: BTreeMap<String, HoldRow>,
+    pub props: BTreeMap<String, PropRow>,
+    /// `anims.toml`'s `[holds]`: the props of each hold.
+    pub of: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct HoldsOnly {
+    #[serde(default)]
+    holds: BTreeMap<String, Vec<String>>,
+}
+
+fn states(names: &[String], owner: &str, problems: &mut Vec<String>) -> u32 {
+    let mut bits = 0;
+    for n in names {
+        match STATES.iter().find(|(name, _)| name == n) {
+            Some((_, s)) => bits |= 1 << s,
+            None => problems.push(format!(
+                "{FILE}: {owner}: `{n}` is no state ({})",
+                STATES.map(|(n, _)| n).join(", ")
+            )),
+        }
+    }
+    bits
+}
+
+fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, ContentError> {
+    if !path.is_file() {
+        return Ok(T::default());
+    }
+    let text = std::fs::read_to_string(path).map_err(|source| ContentError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    toml::from_str(&text).map_err(|source| ContentError::Toml {
+        path: path.display().to_string(),
+        source,
+    })
+}
+
+impl Grips {
+    /// `dir/grips.toml` with the holds of `dir/anims.toml`; an empty table for a content
+    /// directory without the file.
+    pub fn load(dir: &Path) -> Result<Grips, ContentError> {
+        let table: GripsToml = read(&dir.join(FILE))?;
+        let anims: HoldsOnly = read(&dir.join("anims.toml"))?;
+        Ok(Grips {
+            holds: table.hold,
+            props: table.prop,
+            of: anims.holds,
+        })
+    }
+
+    /// How a prop's file is brought into the convention: as it is without a row.
+    pub fn fit(&self, prop: &str) -> Fit {
+        self.props.get(prop).and_then(|p| p.fit).unwrap_or_default()
+    }
+
+    /// The hold a prop is of.
+    pub fn hold_of(&self, prop: &str) -> Option<&str> {
+        self.of
+            .iter()
+            .find(|(_, props)| props.iter().any(|p| p == prop))
+            .map(|(hold, _)| hold.as_str())
+    }
+
+    /// What a prop is for the convention (its hold's `shape`).
+    pub fn shape(&self, prop: &str) -> Shape {
+        let hold = self.hold_of(prop).and_then(|h| self.holds.get(h));
+        match hold.and_then(|h| h.shape.as_deref()) {
+            Some("plate") => Shape::Plate,
+            Some("stock") => Shape::Stock,
+            _ => Shape::Haft,
+        }
+    }
+
+    /// What is wrong with the table: a prop of a hold without a row, a row for no prop,
+    /// a hold without a row, numbers out of their ranges.
+    pub fn problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        for (hold, props) in &self.of {
+            if !self.holds.contains_key(hold) {
+                problems.push(format!(
+                    "{FILE}: the hold `{hold}` has no row ([hold.{hold}])"
+                ));
+            }
+            for prop in props {
+                if !self.props.contains_key(prop) {
+                    problems.push(format!(
+                        "{FILE}: the prop `{prop}` (a {hold}) has no row ([prop.{prop}]): its \
+                         radius, and its second hand's point when it is held in two"
+                    ));
+                }
+            }
+        }
+        for hold in self.holds.keys().filter(|h| !self.of.contains_key(*h)) {
+            problems.push(format!("{FILE}: [hold.{hold}] is no hold of anims.toml"));
+        }
+        for (key, row) in &self.props {
+            let owner = format!("prop {key}");
+            let ok = row.radius.is_finite() && row.radius > 0.05 && row.radius <= 8.0;
+            let ok2 = row
+                .radius2
+                .is_none_or(|r| r.is_finite() && r > 0.05 && r <= 8.0);
+            if !ok || !ok2 {
+                problems.push(format!(
+                    "{FILE}: {owner}: a radius is within 0.05 to 8 units"
+                ));
+            }
+            let (palm, drop) = row.palm.map_or((0.0, 0.0), Reach::pair);
+            let turns = row.roll.abs() <= 360.0 && row.turn.abs() <= 360.0;
+            if !(palm.abs() <= 64.0 && drop.abs() <= 16.0 && turns) {
+                problems.push(format!(
+                    "{FILE}: {owner}: `palm` is within 64 units, `turn` and `roll` within a turn"
+                ));
+            }
+            if let Some(fit) = row.fit {
+                let finite = fit.mov.iter().chain(&fit.turn).all(|v| v.is_finite())
+                    && fit.scale.is_finite()
+                    && fit.scale > 0.0
+                    && fit.scale <= 100.0;
+                if !finite {
+                    problems.push(format!(
+                        "{FILE}: {owner}: a fit must be finite with a scale in (0, 100]"
+                    ));
+                }
+            }
+        }
+        for (hold, row) in &self.holds {
+            if !matches!(row.hand.as_deref(), None | Some("left") | Some("right")) {
+                problems.push(format!(
+                    "{FILE}: hold {hold}: `hand` is \"left\" or \"right\""
+                ));
+            }
+            if !matches!(
+                row.shape.as_deref(),
+                None | Some("haft" | "stock" | "plate")
+            ) {
+                problems.push(format!(
+                    "{FILE}: hold {hold}: `shape` is \"haft\", \"stock\" or \"plate\""
+                ));
+            }
+            states(&row.two, &format!("hold {hold}"), &mut problems);
+            for s in [&row.stance, &row.guard].into_iter().flatten() {
+                let unit =
+                    |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
+                let near = Vec3::from(s.at).length() <= 1.2 && s.turn.abs() <= 60.0;
+                if !unit(s.to) || s.edge.is_some_and(|e| !unit(e)) || !near {
+                    problems.push(format!(
+                        "{FILE}: hold {hold}: a stance's `to` and `edge` are directions, its `at` \
+                         within the arm's reach (lengths of the arm), its `turn` within 60 degrees"
+                    ));
+                }
+                if let Some(names) = &s.states {
+                    states(names, &format!("hold {hold}: stance"), &mut problems);
+                }
+            }
+        }
+        problems
+    }
+
+    /// A prop's row for the bundle: its own numbers on its hold's. None for a prop of no
+    /// hold or without its rows (`problems` says which).
+    pub fn grip(&self, prop: &str) -> Option<Grip> {
+        let hold = self.holds.get(self.hold_of(prop)?)?;
+        let row = self.props.get(prop)?;
+        let mut unused = Vec::new();
+        let second = row.second.map(|reach| {
+            let (at, off) = reach.pair();
+            Second {
+                at,
+                off,
+                radius: row.radius2.unwrap_or(row.radius),
+                states: states(&hold.two, "", &mut unused),
+            }
+        });
+        let mut stance = |row: &Option<StanceRow>, held: u32| {
+            row.as_ref().map(|s| Stance {
+                at: Vec3::from(s.at),
+                to: Vec3::from(s.to),
+                edge: s.edge.map_or(Vec3::ZERO, Vec3::from),
+                states: s
+                    .states
+                    .as_ref()
+                    .map_or(held, |names| states(names, "", &mut unused)),
+                two: s.two && second.is_some(),
+                turn: s.turn,
+            })
+        };
+        let (stance, guard) = (stance(&hold.stance, CARRIED), stance(&hold.guard, GUARDED));
+        Some(Grip {
+            left: hold.hand.as_deref() == Some("left"),
+            turn: hold.turn + row.turn,
+            roll: hold.roll + row.roll,
+            palm: row.palm.map_or(0.0, |p| p.pair().0),
+            drop: row.palm.map_or(0.0, |p| p.pair().1),
+            radius: row.radius,
+            second,
+            stance,
+            guard,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn committed() -> Grips {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+        Grips::load(&dir).expect("grips.toml")
+    }
+
+    /// LOOK.md 6.3: the table loads, every hold and every prop of `[holds]` has its row,
+    /// and what is held in two hands has its second point.
+    #[test]
+    fn every_prop_of_a_hold_has_a_row() {
+        let grips = committed();
+        assert_eq!(grips.problems(), Vec::<String>::new());
+        assert!(grips.of.len() >= 10, "the ten holds");
+        let mut props = 0;
+        for (hold, keys) in &grips.of {
+            for key in keys {
+                let grip = grips.grip(key).unwrap_or_else(|| panic!("{hold}: {key}"));
+                assert!(grip.radius > 0.0, "{key}");
+                props += 1;
+            }
+        }
+        assert!(props >= 25, "{props} props");
+        for two in [
+            "greataxe",
+            "greatsword",
+            "claymore",
+            "warhammer",
+            "scythe",
+            "maul",
+            "spear",
+            "staff",
+            "crossbow",
+            "musket",
+        ] {
+            assert!(grips.grip(two).unwrap().second.is_some(), "{two}");
+        }
+        // The bow is the left hand's; the right draws its string, which no reach holds.
+        assert!(grips.grip("bow").unwrap().left);
+    }
+
+    /// CONTENT.md 3.1: every built prop of a hold is in the props' convention and on its
+    /// row: its haft along +X with the business end there, its flat across Z, and the
+    /// palm's and the second hand's points on its mesh with the radius the row gives.
+    #[test]
+    fn every_built_prop_is_in_the_convention_and_on_its_row() {
+        let grips = committed();
+        let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/built/content/props");
+        let mut looked = 0;
+        for key in grips.of.values().flatten() {
+            let bytes = std::fs::read(built.join(format!("{key}.gmm"))).expect(key);
+            let model = gm_model::Model::decode(&bytes).expect(key);
+            let grip = grips.grip(key).expect(key);
+            let wrong = gm_model::grip::off_convention(key, &model, &grip, grips.shape(key));
+            assert_eq!(wrong, Vec::<String>::new());
+            looked += 1;
+        }
+        assert!(looked >= 25, "{looked} props");
+        // A prop off the convention is told so: the sword laid along the edge's side.
+        let bytes = std::fs::read(built.join("sword.gmm")).unwrap();
+        let mut sword = gm_model::Model::decode(&bytes).unwrap();
+        for v in &mut sword.vertices {
+            v.pos = [v.pos[1], v.pos[0], v.pos[2], 0];
+        }
+        sword.scale = [sword.scale[1], sword.scale[0], sword.scale[2]];
+        let grip = grips.grip("sword").unwrap();
+        let wrong = gm_model::grip::off_convention("sword", &sword, &grip, Shape::Haft).join("\n");
+        assert!(wrong.contains("its length is not along +X"), "{wrong}");
+    }
+
+    #[test]
+    fn a_table_with_a_prop_without_a_row_is_refused() {
+        let mut grips = committed();
+        grips.props.remove("sword");
+        grips.holds.remove("spear");
+        let problems = grips.problems().join("\n");
+        assert!(
+            problems.contains("the prop `sword` (a blade) has no row"),
+            "{problems}"
+        );
+        assert!(
+            problems.contains("the hold `spear` has no row"),
+            "{problems}"
+        );
+        assert!(grips.grip("sword").is_none());
+    }
+}

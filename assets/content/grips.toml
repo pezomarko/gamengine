@@ -1,0 +1,245 @@
+# The grips (LOOK.md 6.3, EQUIPMENT.md 5.3): how each hold is held and carried, and one row
+# a prop. Read by gm-content (`grips.rs`) with the holds of anims.toml, checked against the
+# built props by `gm-tools content build`, and carried to every client in clips.gmk.
+#
+# THE PROPS' CONVENTION (CONTENT.md 3.1). A prop's model, as built, has
+#   its grip at the origin: the middle of the fist that holds it;
+#   its haft along +X, towards the business end (a blade's point, an axe's head, a
+#       muzzle, a staff's head, a bow's upper limb);
+#   its edge towards +Y (a blade's edge, an axe's bit, a hammer's face, a scythe's blade,
+#       a gun's sights, a bow's string);
+#   its flat across Z (a shield's face is +Z, its top +X).
+# A file that comes otherwise is brought into it by its row's `fit` (metres, degrees about
+# glTF's X, then Y, then Z, a scale: scaled, turned, moved; glTF's +Z is the haft, +X the
+# edge). The build refuses a prop that is off the convention or off its row.
+#
+# [hold.NAME]  what every prop of the hold shares (the holds are anims.toml's):
+#   hand    "left": the hold's own hand is the left (a bow; what the right hand "holds"
+#           is drawn in the left)
+#   turn    how the convention's axes lie in the fist, degrees about the palm's normal: 0,
+#           the haft through the fist across the forearm; 90, the haft along the knuckles
+#           (a gun's bore over the fist that holds its stock)
+#   roll    then turned about the haft: 0, the edge to the knuckles
+#   shape   what its props are for the convention: "haft" (without), "stock" (what is
+#           aimed: a prod or a lock may stand across it), "plate" (a shield, a book: a
+#           board and no haft)
+#   two     the states of a clip in which the second hand is on the haft (idle run air
+#           dash windup swing recover guard parry cast stagger reload)
+#   stance  where the weapon is while nothing is done with it, whatever the legs play:
+#           `at` the palm from the shoulder of the arm that holds, in lengths of that arm;
+#           `to` where the haft points, `edge` where the edge does (left out: turned
+#           about the haft as the wrist finds easiest), each as [forward, outward, up] in
+#           the body's own frame (where it faces and its up: what stands upright stays
+#           upright while the trunk leans and turns in a stride), outward being away from
+#           the body's middle on the holding side; `two`: the second hand is on the haft
+#           in it; `turn`: the trunk turned in it, degrees (the holding hand's shoulder
+#           drawn back, the other brought forward, the head left looking ahead: a long
+#           gun at the hip); `states`: the states it is held in (idle, run, air, dash
+#           without)
+#   guard   where the weapon is held to guard and to parry: a stance in the same terms
+#           (its states: guard, parry). Not laid while the off hand holds something: the
+#           guard is then that hand's (a shield raised, a book)
+# [prop.KEY]   what is one prop's own:
+#   fit      how its file is brought into the convention, where it breaks it
+#   palm     where the palm sits along the haft from the origin, units (32 a metre), or
+#            [along, off the axis towards the edge]: a handle under a bore
+#   radius   the haft's radius in the fist, units
+#   second   the second hand's point, units along the haft from the palm (negative:
+#            towards the butt), or [along, off the axis towards the edge]
+#   radius2  the haft's radius there (the palm's without)
+#   turn, roll  beside its hold's, degrees (a musket's stock is held through the fist)
+# Every prop of a hold has a row; a body has none (everything is measured from its own
+# palms and shoulders).
+
+[hold.blade]
+stance = { at = [0.34, 0.12, -0.70], to = [0.82, 0.0, 0.57] }
+guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
+
+[hold.dagger]
+stance = { at = [0.30, 0.08, -0.80], to = [0.92, 0.0, 0.38] }
+guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
+
+# A wand is carried before the hip on the move (standing, its bearer's own idle has it).
+[hold.wand]
+stance = { at = [0.35, 0.08, -0.70], to = [0.75, 0.0, 0.66], states = ["run", "air", "dash"] }
+guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
+
+# A great weapon is up beside the right shoulder in both hands, its head over and behind the
+# shoulder, its flat to the front. To guard, its haft is a bar across the body, the head
+# beside the left shoulder and before it.
+[hold.heavy]
+two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
+stance = { at = [0.56, 0.22, -0.22], to = [-0.38, 0.48, 0.80], edge = [0.0, 1.0, 0.1], two = true }
+guard = { at = [0.72, 0.04, -0.50], to = [0.45, -0.66, 0.60], edge = [0.0, 0.67, 0.74], two = true }
+
+# A spear at the low port: the right hand at the hip, the point forward, up and across.
+# To guard, its shaft is a bar across the body, the point over the left shoulder.
+[hold.spear]
+two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
+stance = { at = [0.36, 0.04, -0.78], to = [0.72, -0.50, 0.48], two = true }
+guard = { at = [0.55, 0.0, -0.60], to = [0.25, -0.70, 0.66], two = true }
+
+# A staff upright at the side in one hand; both hands on it to strike and to guard, a bar
+# across the body.
+[hold.staff]
+two = ["windup", "swing", "recover", "guard", "parry"]
+stance = { at = [0.38, 0.38, -0.58], to = [0.04, 0.16, 1.0] }
+guard = { at = [0.55, 0.0, -0.55], to = [0.20, -0.60, 0.77], two = true }
+
+# The bow is the left hand's: low at the side, its limbs fore and aft, its string up.
+[hold.bow]
+hand = "left"
+roll = 180
+stance = { at = [0.22, 0.34, -0.82], to = [0.85, 0.0, 0.52], edge = [-0.52, 0.0, 0.85] }
+guard = { at = [0.62, 0.0, -0.30], to = [0.10, 0.10, 1.0], edge = [-1.0, 0.0, 0.1] }
+
+# What is aimed in two hands is shouldered: the trunk turned, the stock at the shoulder, the
+# bore level and ahead, the second hand under the fore-end.
+[hold.gun]
+shape = "stock"
+turn = 90
+roll = 180
+two = ["reload", "stagger"]
+stance = { at = [0.64, 0.14, -0.50], to = [0.96, -0.24, 0.08], edge = [0.0, 0.0, 1.0], two = true, turn = 30, states = ["idle", "run", "air", "dash", "cast"] }
+guard = { at = [0.50, 0.0, -0.50], to = [0.20, -0.70, 0.68], edge = [0.0, 0.7, 0.7], two = true }
+
+# A pistol in one hand before the chest, level.
+[hold.pistol]
+shape = "stock"
+turn = 90
+roll = 180
+stance = { at = [0.60, 0.08, -0.44], to = [1.0, 0.0, 0.02], edge = [0.0, 0.0, 1.0], states = ["idle", "run", "air", "dash", "cast"] }
+
+[hold.shield]
+shape = "plate"
+stance = { at = [0.54, 0.06, -0.86], to = [0.20, 0.28, 1.0], edge = [0.75, -0.55, 0.25] }
+guard = { at = [0.64, -0.08, -0.52], to = [0.16, 0.22, 1.0], edge = [0.75, -0.55, 0.25] }
+
+# A book is carried before the hip on the move (standing, its bearer's own idle has it).
+[hold.focus]
+shape = "plate"
+stance = { at = [0.40, 0.10, -0.75], to = [0.3, 0.2, 1.0], states = ["run", "air", "dash"] }
+
+# ---- blades ----
+[prop.sword]
+fit = { turn = [90, 0, 0], scale = 0.36 }   # Quaternius' warrior sword (LICENSES.md): 3.2 m along +Y as it comes
+radius = 0.5
+
+[prop.katana]
+fit = { turn = [0, 0, 90] }   # its blade's width to the edge's side
+radius = 0.95
+
+[prop.axe]
+fit = { turn = [90, 0, 180], scale = 0.6 }
+radius = 1.1
+
+[prop.mace]
+radius = 0.65
+
+[prop.hammer]
+radius = 0.65
+
+[prop.practice_sword]
+radius = 0.45
+
+[prop.dagger]
+fit = { turn = [90, 0, 0], scale = 0.55 }
+radius = 0.7
+
+[prop.wand]
+fit = { turn = [90, 0, 0], scale = 0.5 }
+radius = 0.85
+
+# ---- what is held in two hands ----
+[prop.greatsword]
+fit = { turn = [90, 0, 0], scale = 0.65 }   # KayKit's two-handed sword: 2.4 m along +Y as it comes
+radius = 1.0
+second = -4.5
+radius2 = 1.0
+
+[prop.claymore]
+radius = 0.55
+second = -4.0
+radius2 = 0.6
+
+[prop.greataxe]
+fit = { turn = [90, 0, 0], scale = 0.75 }
+radius = 1.65
+second = 10.0
+radius2 = 1.9
+
+[prop.warhammer]
+radius = 1.05
+second = 10.0
+radius2 = 1.05
+
+[prop.scythe]
+radius = 1.05
+second = 10.0
+radius2 = 0.8
+
+[prop.maul]
+fit = { turn = [-11.6, 0, 90] }   # as generated its haft lay 11.6 degrees off, its faces across Z
+radius = 1.5
+second = 10.0
+radius2 = 1.2
+
+[prop.spear]
+radius = 0.65
+second = 12.0
+radius2 = 0.65
+
+# The fist on the shaft a hand above its foot.
+[prop.staff]
+fit = { move = [0.0, 0.0, 0.2025], turn = [90, 0, 0], scale = 0.6 }
+radius = 1.05
+second = 9.0
+radius2 = 1.5
+
+[prop.thorn_staff]
+fit = { turn = [0, 20.4, 0] }   # as generated it stood as the staff's old hold did, 20 degrees off
+radius = 1.05
+second = 8.0
+radius2 = 1.3
+
+[prop.bow]
+radius = 0.7
+
+# ---- what is aimed ----
+[prop.crossbow]
+fit = { turn = [7.4, 0, -90], scale = 0.7 }   # its tiller level (it comes 7.4 degrees off), its prod across Z
+palm = [0.0, -2.0]
+radius = 1.4
+second = [7.0, 0.8]
+radius2 = 2.3
+
+# Its stock has no handle: the fist is round the stock's wrist behind the lock.
+[prop.musket]
+fit = { turn = [0, 0, -90] }   # the sights to the edge's side
+turn = -90
+palm = [-5.0, -0.1]
+radius = 0.85
+second = [9.0, 0.6]
+radius2 = 0.7
+
+[prop.pistol]
+fit = { turn = [0, 0, -90] }
+palm = [-2.5, -2.0]
+radius = 0.6
+
+# ---- the off hand's ----
+[prop.shield]
+radius = 0.8
+
+[prop.buckler]
+fit = { turn = [-90, 0, 0], scale = 0.7 }
+radius = 0.8
+
+[prop.tower_shield]
+fit = { turn = [-90, 0, 0], scale = 0.85 }
+radius = 0.8
+
+# Carried by its spine, a board out; a book of 26 by 20 by 6 cm, ours since 2026-12-24.
+[prop.focus]
+fit = { move = [0.09, 0.0, 0.0], turn = [90, 0, 90], scale = 1.0 }
+radius = 0.8

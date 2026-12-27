@@ -125,6 +125,26 @@ two-handed holds are "a later phase". Proposed, the fifth value and the rule for
   posed to it) is Phase 17's animation work (CONTENT.md 3.1 said so); until then a
   two-hander is drawn in the right fist and the left hand is empty. The rule can come
   first: it is a hub rule, a `held` value and a ghosted slot.
+  **Built 2026-12-27** (LOOK.md 6.3): each prop held in two has a **second point** on its
+  haft in its row of `grips.toml` (`second`: units along the haft from the first hand's
+  palm, towards the head for an axe, a hammer, a scythe, a maul, a spear and a staff,
+  towards the pommel for a greatsword and a claymore, under the fore-end for a musket and
+  a crossbow; `radius2` the haft's radius there), and the other arm is bent onto it **on
+  each body by its own reach, in every frame**: after the clip's pose and after the fade
+  between two stances (`gm_model::grip::second_hand`, called by the player,
+  `Animator::advance_motion`). The hand holds with its thumb to the business end and is
+  turned about the haft so that it runs on from its forearm. A point out of reach is
+  first slid towards the first hand (down to four tenths of the way: a broad body with
+  short arms holds its hands nearer together), and what is still out of reach draws the
+  weapon in, once. In a hold's stance of two hands the trunk is turned further instead,
+  the other shoulder brought forward, until the hand reaches (a weapon drawn in through
+  the chest would be worse). The hand is on the haft in the stance where the hold's row
+  says `two` and in the states its `two` list names (the wind-up, the blow, the recovery,
+  the guard, the stagger), comes to it and leaves it over a fade's length, and is the
+  clip's own otherwise: a hand that casts beside a great weapon, a staff's free palm. The
+  **bow** has no second point: it is the left hand's, and the right draws a string that
+  does not bend. A test holds the palm within 3 cm of the haft on every body of the
+  bundle in every frame of every such clip and under every stride.
 
 Which rows become two-handed, if the director takes it: staff, musket (the gun mode's
 hand still draws it as it does), crossbow, and the new claymore, maul, double axe, spear

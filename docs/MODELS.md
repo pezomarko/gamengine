@@ -534,7 +534,20 @@ and `[holds]`.
   procedural stagger reels for as long as the stagger lasts; together they flinch and reel.
 - **`carry = true`**, on an idle row: the arms (clavicles to hands) keep that idle's pose
   while the body strides or is in the air. A two-hander stays in two hands and a crossbow
-  stays levelled on the run; the stride's own torso and legs carry them.
+  stays levelled on the run; the stride's own torso and legs carry them. (No row has it
+  since 2026-12-27; the player still reads it.)
+
+**What a hand holds is not a row's business since 2026-12-27** (LOOK.md 6.3): a hold's
+**stance** of `grips.toml` is laid over the arm that holds, whatever the legs play
+(`Motion.held`, `gm_model::grip::carry`, in `Animator::target` before the fade), in the
+stance's states (standing, striding, in the air, dashing; a gun's also while it is shot;
+the hold's guard in the guard and the parry), unless the row played is a look's own or an
+ability's. So the armed idles and the held
+aim are gone (`idle_blade`, `idle_heavy`, `idle_spear`, `aim`, and their rows): a stride
+that exists or comes later carries every hold. The second hand of what is held in two is
+solved after the fade, on the pose that is drawn (EQUIPMENT.md 5.3). The set's file
+carries the grips (`ClipSet.grips`, one row a prop in the order of `holds`; the set's
+version is 4).
 
 **What a clip is made of** is in its `[[clip]]` row too, for the pipeline
 (`scripts/art/clips.py`, CONTENT.md 7.3): a `source` (a clip of a library, or several one
@@ -546,9 +559,12 @@ times and eased between, written as the procedural poses are, `ry(-82) rx(90)`),
 holds points forward, or where `to` says, turned about itself by `roll`) and `left_hand`
 (the left arm's two bones solved so that the hand reaches a point on the prop in the right
 hand, so many units along it from the grip, on the striker's skeleton: a two-hander held
-in two hands, a bowstring drawn). A prop lies `across` the forearm (a blade, an axe, a
-bow) or `along` it (a spear, a crossbow, a musket: ITEMS' `fit`), and `point` and
-`left_hand` are told which. **What the free library has no clip for is keyed this way on
+in two hands, a bowstring drawn), and last `flip` (left and right exchanged after all of
+it: a clip keyed on the right hand for what the left holds, the bow's draw). A prop lies
+`across` the forearm (every haft, through the fist: LOOK.md 6.3) or `along` it (a gun's
+bore, over the fist that holds its stock), and `point` and `left_hand` are told which.
+(Since 2026-12-27 the second hand of a two-hander is solved on each body when it is drawn,
+EQUIPMENT.md 5.3, which goes over what `left_hand` wrote for the striker's skeleton.) **What the free library has no clip for is keyed this way on
 the library's idle**: the kick, the bow's draw and loose, the armed idles.
 
 **The server owns the time** (`gm_model::anim::Animator::advance_motion`):
@@ -679,13 +695,13 @@ procedural pose for the same moments.
 | `kick` | keyed | the kick: the second move of the greataxe, the spear, the bow and the crossbow | the knee up, the leg out level, the body back; plainly a kick |
 | `bash` | library | no row since 2026-12-24 (the Shield Bash plays `bash_drawn`) | the shield punched forward |
 | `throw` | the overhand throw, to its release | the thrown knife | the arm back and the throw; the library's follow-through bends double to the ground and is cut off |
-| `shoot`, `aim` | the pistol's aim and shot, wrist levelled | what is aimed: the shot, and the idle (carried) | the Veteran stands and runs with the crossbow levelled in both hands, where it was two straight arms |
+| `shoot` | the pistol's shot | what is aimed in two hands: the shot's trunk and legs (the arms are the hold's stance, LOOK.md 6.3) | until 2026-12-27 with `aim`, the held aim: two straight arms before the eyes, the stock ending in open palms |
 | `draw` | keyed | the bow | the body side on, the bow upright on a straight arm, the left hand at the cheek; the string does not bend (the bow is a rigid prop) |
 | `block`, `block_two`, `block_spear` | the library's block from the spine up, on the idle's legs | the guard and the parry of a blade, of a two-hander, of a spear | the weapon across the body where the procedural guard raised an empty forearm; the block's own left arm, thrown out behind for its crouch, is keyed to the side |
 | `shield_up` | library | a shield's guard and parry | the shield before the chest, standing; the procedural one held it edge on beside the head |
 | `hit` | library, laid over | the stagger | a nod of the head over the procedural reel; a small gain |
 | `drink` | library | using an item | the left hand to the mouth, the weapon kept |
-| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run. Since 2026-12-24 the two-hander's head lies beside the left shoulder and not before the face (it hid the Brute's on the creation screen) |
+| (`idle_blade`, `idle_heavy`, `idle_spear`) | gone 2026-12-27 | were the armed idles | each hold's stance of `grips.toml` stands in their place, under every stride (LOOK.md 6.3) |
 | `arms_folded` | library | at ease: the smith (his hammer in his fist), the supplier, the second weapons' seller, the sparring master and nobody else | arms crossed on the chest, the weight on one leg; the smith's hammer stands over his shoulder out of the fold, which reads as a smith's |
 | `talk` | library | at ease: the weapons' seller and the fine goods' seller | the hands before the body, turning as somebody's who is telling a price; it loops in three seconds and is the same sentence every time |
 | `akimbo` | keyed | at ease: the armour's seller (the lent Ironclad had it for an hour: with his tower shield on that arm it swung across his belly) | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |

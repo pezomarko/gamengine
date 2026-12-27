@@ -295,7 +295,8 @@ def changed(frames, row, fps):
     the moment `at` the prop points where the body faces, or `to`, a direction in model
     space: a blade that runs on from the arm of a stab, a wand that points at what it is
     cast at, a bow that stands upright; `roll` turns it about itself as well), `left_hand` (the left hand brought to the prop
-    in the right)."""
+    in the right), `flip` (left and right exchanged at the end: what was keyed on the right
+    hand is the left's)."""
     if row.get('mirror'):
         frames = mirrored(frames)
     for name, text in (row.get('turn') or {}).items():
@@ -335,6 +336,9 @@ def changed(frames, row, fps):
         frames = [([mul(r, q) if i == b else r for i, r in enumerate(rot)], off) for rot, off in frames]
     if 'left_hand' in row:
         frames = left_hand(frames, row['left_hand'], fps, row['key'])
+    if row.get('flip'):
+        # Keyed on the right hand, for what the left holds (a bow): exchanged at the end.
+        frames = mirrored(frames)
     return frames
 
 

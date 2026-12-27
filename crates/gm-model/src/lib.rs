@@ -4,6 +4,7 @@
 //! - [`format`]: the ingested `.gmm` container, its strict reader and its limits.
 //! - [`bc1`]: BC1 decoding for GPUs without it, previews and tests.
 //! - [`pose`]: poses and skinning matrices.
+//! - [`grip`]: how a prop lies in the hand, each hold's stance, the second hand's reach.
 //! - [`anim`]: the shared animation set: the procedural poses and the clips' player.
 //! - [`rest`]: the resting pose, solved for each body so that what touches the ground does.
 //! - [`clips`]: authored clips for that set (`clips.gmk`, MODELS.md 9.1) and their sampler.
@@ -34,6 +35,7 @@ pub mod envelope;
 pub mod etc;
 pub mod format;
 pub mod fx;
+pub mod grip;
 pub mod manifest;
 pub mod mannequin;
 pub mod music;
