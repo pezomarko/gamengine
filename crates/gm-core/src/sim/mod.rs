@@ -19,8 +19,8 @@ pub use mover::{
     Action, CAST_ANIM_NONE, CREEP_SPEED, CROUCH_DROP, CROUCH_TUCK, Company, DUCK_SECS, Dash,
     GuardState, GunState, Input, ItemRefusal, Mover, Nearby, Press, RUN_SPEED, SCOPED_CONE, Script,
     Seat, anim, bar_cell, buttons, capsule_at, command_exit_ticks, cone_deg, cost_of, crouch_step,
-    duck_curve, item_refusal, kit_use_ticks, melee_hit_point, move_share, press_now, sees,
-    step_mover, view_dir, yaw_toward,
+    duck_curve, item_refusal, kit_use_ticks, melee_hit_point, move_share, other_side, press_now,
+    sees, step_mover, view_dir, yaw_toward,
 };
 pub use spar::Sparring;
 pub use zone::{
@@ -64,8 +64,38 @@ pub const REST_MS: u32 = 3000;
 /// for this long with no fight: from then on what the rest gives doubles every
 /// `REST_DOUBLE_MS`, until it is `REST_DEEPEST` times the rest's own.
 pub const REST_DEEP_MS: u32 = 5000;
+/// A fight between people (SKILLS.md 2.3) keeps a rest from deepening for this long after
+/// its last blow: five minutes.
+pub const PVP_REST_MS: u32 = 300_000;
 pub const REST_DOUBLE_MS: u32 = 5000;
 pub const REST_DEEPEST: f32 = 16.0;
+
+/// A homing bolt (MODES.md 17) turns toward whom it follows at most this fast, degrees a
+/// second: a runner's sidestep it follows, a wall between them it does not go round.
+pub const HOMING_DEG_PER_S: f32 = 240.0;
+
+/// A homing bolt's velocity `dt` on: turned toward `to` (the way to whom it follows) by as
+/// much as `HOMING_DEG_PER_S` lets it, its pace kept.
+pub fn home(vel: glam::Vec3, to: glam::Vec3, dt: f32) -> glam::Vec3 {
+    let speed = vel.length();
+    let (from, to) = (vel.normalize_or_zero(), to.normalize_or_zero());
+    if speed <= 0.0 || to == glam::Vec3::ZERO {
+        return vel;
+    }
+    let angle = from.angle_between(to);
+    let most = (HOMING_DEG_PER_S * dt).to_radians();
+    if angle <= most {
+        return to * speed;
+    }
+    // Round the axis that takes one to the other; straight back, round any that is across.
+    let axis = from.cross(to);
+    let axis = if axis.length_squared() > 1.0e-10 {
+        axis.normalize()
+    } else {
+        from.any_orthonormal_vector()
+    };
+    glam::Quat::from_axis_angle(axis, most) * from * speed
+}
 
 /// How many times its own a rest gives that the party has shared for `secs` seconds
 /// (SKILLS.md 2.1): 1 for the first `REST_DEEP_MS`, then twice as much every

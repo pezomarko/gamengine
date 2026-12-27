@@ -8,7 +8,9 @@ use glam::Vec3;
 use gm_core::build::Sheet;
 use gm_core::collide::{Aabb, Composite};
 use gm_core::fixture::{FixtureWorld, Fixtures, Now};
-use gm_core::sim::{Action, Company, GuardState, Input, Mover, Nearby, step_mover, tick_delta};
+use gm_core::sim::{
+    Action, Company, GuardState, Input, Mover, Nearby, other_side, step_mover, tick_delta,
+};
 use gm_core::status::{StatusSlot, Statuses};
 use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};
@@ -238,6 +240,7 @@ pub struct ClientState {
     synced: bool,
     /// The own companions (`FromZone::Squad`): bodies the own one walks through.
     squad: Vec<EntityId>,
+    unhurt: Vec<EntityId>,
     /// The rooms shut to the own body (START.md 5, "In order"): walls to it alone, here as
     /// in the zone.
     wards: Vec<Aabb>,
@@ -290,6 +293,7 @@ impl ClientState {
             stats: ClientStats::default(),
             synced: false,
             squad: Vec::new(),
+            unhurt: Vec::new(),
             wards: Vec::new(),
             fixtures: Fixtures::default(),
             placed_yaw: None,
@@ -326,6 +330,18 @@ impl ClientState {
     /// walk through each other (PROTOCOL.md 7.5), and the prediction must do the same.
     pub fn set_squad(&mut self, ids: impl IntoIterator<Item = EntityId>) {
         self.squad = ids.into_iter().collect();
+    }
+
+    pub fn set_unhurt(&mut self, ids: impl IntoIterator<Item = EntityId>) {
+        self.unhurt = ids.into_iter().collect();
+    }
+
+    pub fn is_unhurt(&self, id: EntityId) -> bool {
+        self.unhurt.contains(&id)
+    }
+
+    pub fn is_enemy(&self, id: EntityId, team: u8) -> bool {
+        !self.is_unhurt(id) && other_side((self.sheet.team, 0), (team, 0))
     }
 
     /// The rooms of the map shut to the own body (`gm_bsp::shut_rooms`, from the journey the
@@ -1179,6 +1195,7 @@ impl ClientState {
                     velocity: Vec3::ZERO,
                     team,
                     party: 0,
+                    unhurt: self.unhurt.contains(&id),
                 }
             })
             .collect()
@@ -1361,6 +1378,43 @@ mod tests {
                 assert_eq!((c.mover.yaw, c.mover.lock_yaw), (0.0, None));
             }
         }
+    }
+
+    #[test]
+    fn a_classic_guard_is_not_predicted_toward_one_that_nothing_hurts() {
+        use gm_core::build::Sheet;
+        use gm_core::vocab::Mode;
+        let world = BoxWorld::floor();
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut build = pack.build("ironclad").unwrap().clone();
+        build.mode = Mode::Rpg;
+        let mut c = ClientState::new(1, TickRate::COMBAT, Sheet::new(build, &pack, 1));
+        let smith = EntityState {
+            id: 7,
+            spawn: SpawnInfo::Player {
+                frame: 1,
+                team: gm_core::sim::TEAM_WILD,
+                aspects: 1,
+            },
+            ..own_state(Vec3::new(0.0, 60.0, 24.0), Vec3::ZERO, true, true)
+        };
+        let own = own_state(Vec3::new(0.0, 0.0, 24.0), Vec3::ZERO, true, true);
+        let s = snap(10, 0, 0, vec![own, smith]);
+        c.on_snapshot(&world, &s.encode(None)).unwrap();
+        for (unhurt, target, faces) in [(None, 0, 90.0), (Some(7), 0, 0.0), (Some(7), 7, 0.0)] {
+            c.set_unhurt(unhurt);
+            assert_eq!(c.is_enemy(7, gm_core::sim::TEAM_WILD), unhurt.is_none());
+            let guard = Input {
+                buttons: buttons::GUARD,
+                target,
+                ..Default::default()
+            };
+            c.local_tick(&world, guard);
+            assert_eq!(c.mover.guard, GuardState::Block);
+            assert!((c.mover.yaw - faces).abs() < 0.5, "{unhurt:?} {target}");
+            c.local_tick(&world, Input::default());
+        }
+        assert!(c.is_enemy(8, 2) && !c.is_enemy(8, 1));
     }
 
     #[test]

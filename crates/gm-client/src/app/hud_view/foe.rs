@@ -33,6 +33,43 @@ fn target_lines<C: ui::Canvas>(
     })
 }
 
+/// What ails a foe, in rows of small print under its health (LOOK.md 3.4; the owner,
+/// 2026-12-26: "on or below or above his health bar, with duration and quick
+/// description"): per status its name and the time left, then what it does, wrapped to
+/// two rows at the most. Each row with how much of its beginning is the name and the time.
+/// None under fingers, where the banner hangs under the plate.
+fn harm_rows<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    t: &TargetFacts,
+    (left, right): (f32, f32),
+) -> Vec<(String, usize)> {
+    if ui.touch {
+        return Vec::new();
+    }
+    let mut rows = Vec::new();
+    for harm in &t.harms {
+        let head = match &harm.left {
+            Some(left) => format!("{} {left}", harm.name),
+            None => harm.name.clone(),
+        };
+        let all = match harm.line.is_empty() {
+            true => head.clone(),
+            false => format!("{head}{}{}", w(W::RulesJoin), harm.line),
+        };
+        let wrapped = ui::wrap_measured(&all, right - left, |t| ui.measure(Style::Small, t));
+        for (n, row) in wrapped.into_iter().take(2).enumerate() {
+            // (A row that does not begin with the whole of them is all theirs.)
+            let named = match (n, row.starts_with(&head)) {
+                (0, true) => head.len(),
+                (0, false) => row.len(),
+                _ => 0,
+            };
+            rows.push((row, named));
+        }
+    }
+    rows
+}
+
 /// The plate of the one fought this frame: as high as what is known of it.
 pub(super) fn target_plate<C: ui::Canvas>(
     ui: &Ui<'_, C>,
@@ -45,6 +82,7 @@ pub(super) fn target_plate<C: ui::Canvas>(
     if t.health.is_some() {
         h += 11.0 * s;
     }
+    h += harm_rows(ui, t, (left, right)).len() as f32 * ui.line_of(Style::Small);
     h += target_lines(ui, t, (left, right)).len() as f32 * ui.line_of(Style::Small);
     if matchup(t) {
         h += 18.0 * s;
@@ -113,6 +151,14 @@ pub(super) fn hud_target<C: HudCanvas>(
             None,
         );
         y += 11.0 * s;
+    }
+    // What ails it: the name and the time, and what it does dimmer. (Not in the ink of
+    // harm: red is 3.8 to 1 on this plate over the brightest sky.)
+    for (row, named) in harm_rows(ui, t, (x, right)) {
+        let (head, rest) = row.split_at(named);
+        let at = x + ui.text(Style::Small, Ink::Bone, x, y, head);
+        ui.text(Style::Small, Ink::Dim, at, y, rest);
+        y += ui.line_of(Style::Small);
     }
     for line in target_lines(ui, t, (x, right)) {
         ui.text(Style::Small, Ink::Dim, x, y, &line);

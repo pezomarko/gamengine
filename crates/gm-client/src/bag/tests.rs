@@ -1151,6 +1151,57 @@ fn the_keyboard_picks_and_enter_is_the_lead_action() {
     assert!(tip.contains("Drag it onto your bar first."), "{tip}");
 }
 
+#[test]
+fn the_count_follows_every_use_of_several() {
+    let hub = shop();
+    hub.0.borrow_mut().items.insert(0, kit());
+    hub.0.borrow_mut().items[0].quantity = 4;
+    hub.0.borrow_mut().bar = vec![Some("kit".into()), None, None, None];
+    let mut run = Run::new(false);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    let mut shown = Vec::new();
+    for step in 0..80 {
+        if step % 16 == 0 && step < 64 {
+            let used = run.click(&mut bag, "#bag.use", &hub);
+            assert_eq!(used, BagAction::Use { cell: 0 }, "{step}");
+        }
+        if step % 16 == 15 && step < 64 {
+            hub.0.borrow_mut().items[0].quantity -= 1;
+            if hub.0.borrow().items[0].quantity == 0 {
+                hub.0.borrow_mut().items.remove(0);
+            }
+        }
+        run.pass(Duration::from_millis(100));
+        run.look(&mut bag, &hub);
+        let left = (1..=4).find(|n| run.shows(&format!("Bandage \u{d7}{n}")));
+        shown.push(left.unwrap_or(0));
+    }
+    assert_eq!([shown[10], shown[30], shown[46], shown[62]], [4, 3, 2, 1]);
+    assert_eq!(shown[79], 0, "{shown:?}");
+}
+
+#[test]
+fn why_a_use_did_nothing_is_said_as_long_as_a_toast() {
+    let hub = shop();
+    let mut run = Run::new(false);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    let using = gm_words::w(gm_words::W::SaidItemUsingText);
+    bag.say_for_now(using);
+    run.pass(Duration::from_secs(4));
+    run.look(&mut bag, &hub);
+    assert!(run.shows(using), "{}", run.st.dump());
+    run.pass(Duration::from_secs(2));
+    run.look(&mut bag, &hub);
+    assert!(!run.shows(using), "{}", run.st.dump());
+    bag.say_for_now(using);
+    bag.say("The bar is set.", false);
+    run.pass(Duration::from_secs(20));
+    run.look(&mut bag, &hub);
+    assert!(run.shows("The bar is set."), "{}", run.st.dump());
+}
+
 /// With nothing carried the window says so in a sentence, and where to get something.
 #[test]
 fn an_empty_inventory_says_where_to_get_something() {
@@ -1245,6 +1296,57 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
         "{:?}",
         hub.0.borrow().asked
     );
+}
+
+/// ITEMS.md 6 (the owner, 2026-12-26: "At that action, also open the characters
+/// inventory"): a stall opens with the character's own inventory beside it, left of it,
+/// neither over the other; a thing of the inventory is picked and worn from there; the
+/// inventory's own button puts it away and the stall stays; a frame too narrow for both
+/// has the stall alone.
+#[test]
+fn the_inventory_stands_beside_a_stall() {
+    let hub = shop();
+    let mut run = Run::new(false);
+    let mut bag = Bag::stall(&hub, S, ME, 5, "Smith", run.t);
+    run.look(&mut bag, &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.on("stall.close") && run.on("bag.close"));
+    let (stall, pack) = (run.at("#stall.close"), run.at("#bag.close"));
+    let apart = stall.0 - pack.0;
+    assert!((270.0 * 2.0..290.0 * 2.0).contains(&apart), "{apart}");
+    assert!(
+        pack.0 > 270.0 * 2.0 - 40.0,
+        "the inventory is in the frame: {pack:?}"
+    );
+    assert!(run.shows("Smith's stall") && run.shows("You have 2 gold 15 silver"));
+    // What is carried is picked and worn from where it stands.
+    run.click(&mut bag, "#bag.item.sword.2", &hub);
+    run.click(&mut bag, "#bag.item.sword", &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.on("bag.wear"), "{}", run.st.dump());
+    let worn = run.click(&mut bag, "#bag.wear", &hub);
+    assert_eq!(worn, BagAction::Wear { item: 1 });
+    assert_eq!(bag.page, Page::Stall);
+    assert_eq!(bag.worn(&hub, 1, Ok(())), None);
+    // Its own button puts it away; the stall stays, and says so to nobody.
+    let closed = run.click(&mut bag, "#bag.close", &hub);
+    assert_eq!(closed, BagAction::None);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.close").is_none() && run.on("stall.close"));
+    assert_eq!(bag.page, Page::Stall);
+    // Shown again (the inventory's key), it is there as it was.
+    bag.show_grid = true;
+    run.look(&mut bag, &hub);
+    assert!(run.on("bag.close"));
+    // A frame too narrow for both has the stall alone, whole.
+    let mut narrow = Run {
+        size: (800.0, 720.0),
+        ..Run::new(false)
+    };
+    let mut bag = Bag::stall(&hub, S, ME, 5, "Smith", narrow.t);
+    narrow.look(&mut bag, &hub);
+    narrow.look(&mut bag, &hub);
+    assert!(narrow.on("stall.close") && narrow.st.find_id("bag.close").is_none());
 }
 
 #[test]

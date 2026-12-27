@@ -491,8 +491,11 @@ What every page shares:
   **Use** (`bag.use`, Enter or a double click on the stack): a stack that sits on the bar
   is used as its cell's key uses it (the client asks the next tick for that cell,
   `Input::use_asked`, MODES.md 11.3, and asks the hub for the inventory again two and a
-  half seconds later), and a refusal is said in the window's own line; off for a stack
-  that is on no cell (`Drag it onto your bar first. Its key then uses one.`), for gear and
+  half seconds later; pressed again before that, then too, and once more after the last
+  press: until 2026-12-27 each press put the one question off, and four uses in a row left
+  the old count standing), and a refusal is said in the window's own line for as long as a
+  toast is up (`Bag::say_for_now`: "You are using one already." is soon no longer true);
+  off for a stack that is on no cell (`Drag it onto your bar first. Its key then uses one.`), for gear and
   for a part.
   **Wear** / **Take off** (`bag.wear`; asked of the zone; one a second): off for
   supplies, for a part, and for a weapon these hands cannot use, with that sentence.
@@ -583,6 +586,18 @@ its price whole (`Price: 1 gold 20 silver`): that is the price a purchase is mad
 on the screen (a purchase refused for coin says what it costs and what one has), and the
 stall and the purse are asked for again. At one's own stall the button is **Take back**. A
 thing at a stall is bought by its button, never by Enter or a double click.
+
+**The inventory beside it** (2026-12-26). Josip: "When clicking e to talk with vendor, it
+opens vendors window of items what is he offering. At that action, also open the
+characters inventory". A stall opens with the character's own inventory left of its
+window (`Bag::beside_stall`): the same window as 6.1, with the purse, the bar and the same
+buttons, so what was bought is looked at and worn without leaving the stall. Its own
+button puts it away and the stall stays; the inventory's key (`I`) shows and hides it
+there; Escape and the stall's button close both. The gear's window is not opened from it
+(it stands beside the inventory's own page). Where a frame has no room for the two side by
+side (under 566 dots across: two windows of 270, the gap, the frame's edges), the stall
+stands alone as before. The smith's shop and the forge (6.6) are another screen and were
+not changed.
 
 ### 6.5 What is not a screen yet
 

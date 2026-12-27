@@ -182,6 +182,7 @@ mod tests {
             frame: crate::rpg::frame_of(0),
             crouched: false,
             enemy,
+            unhurt: false,
         }
     }
 

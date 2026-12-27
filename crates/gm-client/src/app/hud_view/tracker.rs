@@ -339,14 +339,14 @@ pub(super) enum Way {
 }
 
 /// The way to the objective this frame, clear of the plates that stand still (`still`);
-/// none within three metres.
+/// none where it is here.
 pub(super) fn way_of<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
     goal: &GoalFacts,
     still: &[Rect],
 ) -> Option<Way> {
-    if goal.dist <= HERE_UNITS {
+    if goal.here {
         return None;
     }
     goal_in_frame(ui, vp, goal, still).or_else(|| goal_at_edge(ui, vp, goal, still))

@@ -240,7 +240,7 @@ New in v7:
 | the hub would not open the trade | The trade did not open. WHY |
 | an accept of an offer that has changed | The offer just changed. Look at it first. |
 | an accept when the other has gone elsewhere | They are not here any more. The trade was called off. |
-| the coin or the room is not there when both accepted (whoever it is of: the one who is told may be the other) | One of you has less coin than was offered. Look at the offer again.; One of you has no room for what was offered. If that is you, make room and accept again. |
+| the coin or the room is not there, or the limit of a stack is passed, when both accepted (whoever it is of: the one who is told may be the other) | One of you has less coin than was offered. Look at the offer again.; One of you has no room for what was offered. Offer something back, or cancel and make room.; One of you cannot carry that many of one thing. Look at the offer again. |
 | the party is in a fight here, the joiner is not | Your party is in a fight. You join it when the fight is over. |
 | removed, or leaving, in the middle of a fight | Your party changes when this fight is over. |
 | entering a zone whose fight one left | The fight you left here is not over. Come back when it is. |
@@ -250,10 +250,15 @@ New in v7:
 ## 5. Channels
 
 - `/p TEXT` says a line to the party; `/w NAME TEXT` whispers to one character anywhere in
-  the game; `/r TEXT` whispers to whoever whispered last. The name is **one word**: a
-  name with a space in it is written without (`/w DeVil hello` finds `De Vil`: names are
-  told apart by their letters, not by what is between them), and the page's Whisper
-  button writes it so. A line without a command goes to
+  the game; `/r TEXT` whispers to whoever whispered last. The name is read **as it stands
+  over the head** where this client knows it (2026-12-27, TB-26: the zone's players, the
+  party, who whispered last): the longest of them that stands there whole, word for word
+  (`/w De Vil hello`); never the beginning of one, and `/w Iva no` is not `Ivano`. Of anybody
+  else it is **one word**: a name with a space in it is written without (`/w DeVil hello`
+  finds `De Vil`: names are told apart by their letters, not by what is between them), the
+  page's Whisper button writes it so, and where nobody of the first word is in the game and
+  the next could be the rest of a name, the line under the refusal says how. A whisper that
+  reached nobody is let go: the chat's key does not open on that name (`Chat::asked`). A line without a command goes to
   the zone, as before. `/invite NAME` and `/leave` do what the page's buttons do.
 - All three are **chat**: a line is checked as a line is (PROTOCOL.md 8), and it is taken
   from the same account's bucket, in the connection's own task, before the tick loop or
@@ -310,7 +315,8 @@ New in v7:
     cannot be accepted, whatever the hub's clock says.
 - **The hub's view** (`PlayerEcon::TradeView`) says the state (`open`, `committed`,
   `cancelled`), the version, the milliseconds until an accept is taken, the other's name,
-  whether both still play in one zone, and both offers in the hub's words (ITEMS.md 3.2).
+  whether both still play in one zone, why the last swap of these same offers was not done
+  (ECONOMY.md 6), and both offers in the hub's words (ITEMS.md 3.2).
   An item that is worn cannot be offered. The marks are kept by the client: a window that
   is opened again has agreed to nothing, and marks everything.
 - The marks are said in a word as well as in a colour (`new`, `changed`; `taken back`,
@@ -404,7 +410,10 @@ under the pointer, but that somebody who joins the party moves to its list.
 
 An invitation or a request to trade is also a line of the chat (`* Ana invites you to a
 party: P`), so that it is seen without the page; an invitation lapses after a minute, a
-request to trade after half of one.
+request to trade after half of one. The line in the corner lasts no longer than what it is
+about (`Social::is_over`): answered, lapsed, or with the trade's window open, it is gone. Its
+clock stands still behind a window, so that until 2026-12-27 "Ana wants to trade" came up again
+when the trade she had been answered with was over.
 
 ### 8.2 The party on the HUD
 
@@ -426,12 +435,13 @@ sent by **Set coin**. A thing's mark is a sign on its cell and a word in its tip
 The two lines above the buttons say what matters most at the moment: how it ended; that the
 other is not here any more; the hub's answer to the last thing done (which the next version of
 the offer clears, it was about the one before; the answer to one's own change stays through the
-version that change made, and why an accept was refused stays for as long as the same things and
-the same coin are offered on both sides); that the other changed the offer since it was looked
-at; how long until the offer can be accepted; that one's own accept waits for the other's; else
+version that change made); why both accepts came to nothing, said to both for as long as the same
+offers stand, but for the one who has accepted again and waits; that the other changed the offer
+since it was looked at; how long until the offer can be accepted; that one's own accept waits for the other's; else
 how a thing is offered. (2026-12-26: a swap that fails at the commit leaves both offers and makes
 a new version, ECONOMY.md 6, so its own reason, too little coin, no room or a thing that is gone,
-was cleared before anybody read it.) **Accept**, while off, says the same of itself. When it is
+was cleared before anybody read it. 2026-12-27: the reason is the hub's view's to say, so that
+whoever accepted first, often the very one who is short, reads it too.) **Accept**, while off, says the same of itself. When it is
 over only **Close** is left. The window's × and Escape cancel, as **Cancel** does. The window
 opens over an open chat line (which is dropped), and a second word of the same trade does not
 open it again.
@@ -559,7 +569,7 @@ split, the numbered readings and "one open trade" sound. All but two points were
 | A trade's end was left to a zone request that does not exist; two openings for one character could both pass; a trade accepted on one side waits for ever | **Accepted.** The hub calls a character's open trades off at every claim, and any trade untouched for ten minutes; opening takes both characters' rows whole. *Rejected:* refusing to open a trade within ten seconds of a fight (both asked for the window; nobody has it put on them) |
 | The tavern page makes old holes reachable: the build sold can be changed after the sale; an owner enters for a second, keeps the 70% and the listing; two hundred listings at a copper are the whole list | **Accepted in part.** A hire keeps the build it was bought with, and names its price. The owner's taking back is ECONOMY.md 11's rule: the page says it before anybody pays, and paying by time served is put to the director (11). The list's pages: written down (10) |
 | Two people who clear the tutorial together pass no trial, and learn it after the kill | **Accepted.** Said when the fight begins (2); whether a party should pass is the director's (11) |
-| `/w De Vil hello` goes to "De" | **Accepted.** One word; names are found without what is between their letters (5) |
+| `/w De Vil hello` goes to "De" | **Accepted.** One word; names are found without what is between their letters (5). Since 2026-12-27 a name this client knows is taken with its space |
 | An invitation for a character between two zones finds no body and is not kept | **Accepted.** Kept for the body (4) |
 | `Party` is names only: a hired copy bears a real character's name | **Accepted in part.** The client matches the names among the bodies that are people. (A hired copy's owner is offline; the two overlap only for the moment a hire ends) |
 | The People page moves by itself | **Accepted.** The rows keep their places while it is up (8.1) |

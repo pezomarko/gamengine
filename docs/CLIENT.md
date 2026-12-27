@@ -556,7 +556,10 @@ the trimmed name, never the same name twice; an answer about a name since change
 dropped; a hub that is busy is not asked about that name again). `Enter` before the answer is
 there is kept until it is: free, and the character is made; taken, and that is said; a letter
 more, and the press is forgotten. The line under the field
-says "Checking...", "Vesna is free." or why not. Under it: **what you begin as** (the face,
+says "Checking...", "Vesna is free." or why not; and when a letter found no room (24 bytes:
+`č ć đ š ž` count for two), that no more fits and why, until the name changes. Until
+2026-12-27 the field only stopped, at 19 letters of a name the hint had promised 24. Under
+it: **what you begin as** (the face,
 the name, body and style) and **what you arrive with** (what is held, what is carried, the
 bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
 grant does not give; a test holds it to the table of the hub's own test); the purse stands
@@ -654,6 +657,17 @@ The HUD as before, and:
   game it closes to the game. Where the menu cannot open (before the game, over a card, in the
   chat's line) it does nothing. (Until 2026-12-23 it was one list
   of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
+  **The style's own switch** (2026-12-26; Josip: "In menu,controls should be able to
+  switch control style. When out of combat"): at the foot of the page, beside the lock's
+  box (MODES.md 16) where the page has two columns and under it in one, the three styles
+  side by side with the one played picked (`keys.style.<style>`). A click on another asks
+  the zone for the build as it is in that style, the way my character's window asks
+  (`BuildLink::change`, MATRIX.md 25): the keys, the camera and the hands follow when the
+  zone has taken it. Where it cannot be changed the reason stands in its place: in a
+  fight ("out of combat" is the ten seconds of MATRIX.md 25), while an answer is waited
+  for, and after the rite, which binds the style with the rest of the build ("The Rite
+  bound your control style."). Where nobody can be asked (an offline walk, a zone without
+  a hub) there is neither.
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
   3.2, arranged by drag) and **E** the stall the body stands at (ITEMS.md 6): screens like
@@ -822,14 +836,15 @@ at the end, dim until the build is bound: the pack's `after` rows, in the table'
 
 **The picked one** (as it opens: the stage asked for, else the one the character stands at,
 else, with all done, what comes after): "Stage 3 of 7 · Now", "· Done" or "· Opens after the
-Gate."; its name, its task (`stage.<key>.do`), its face; what it gives, with the ability
+Gate.", in two lines where one would run under the face; its name, its task
+(`stage.<key>.do`), its face; what it gives, with the ability
 these hands would get and that ability's line; how it is won (`stage.<key>.win`: true of
 every body and naming no key; under it, where the trial asks for an own part, the sentence
 the tracker says of taking part); and where. **Where** is the map's word (`gm_goal`, never a
 coordinate): the stage's own mark in this map with how far, or "Here"; for a stage this raid
 can no longer give (START.md 5) the way out with how far ("Town · 72 m"), its task then being
 the tracker's ("The Hall fell without your part. ...") and its *To win it* when the dungeon is
-new; else the place of the
+new, without how it is earned; else the place of the
 world it is in and how far the way there is (the mark `to:<zone>`); else, in a map with
 neither, that Travel takes one there. The Rite is at an altar: the altar of the map one
 stands in counts, whatever place the pack names. With the Antechamber's fight won and its wash
@@ -1022,6 +1037,15 @@ The rules, each held by a test of `notice/tests.rs`:
 - **A lane's clock runs only while the lane is drawn.** With a window up (the menu, the
   bag, a page) only a card is drawn; under a card, only the card; before the body is in the
   world (4.4: the first snapshot) nothing. What was not drawn has its whole time when it is.
+- **What is about the place goes with it** (2026-12-27). Whoever says a notice says whether it
+  is about the place one is in (`Notice::local`, `App::toast_here`: who killed you and when you
+  get up, a room that fills again, why a key, an order or a door did nothing here, who asks to
+  trade, the place's name) or about the player (bought, earned, what is in the hands, the way
+  to go). At the next zone's Welcome the first kind goes, up or waiting, with the line over the
+  bar (`Notices::in_another_zone`, beside `HudState::in_another_zone`); the chat log keeps it.
+  Until then "You get up in 3 s." was still read in the Town by one who stood there whole. A
+  line of the zone's own (`Notices::echo`) stays its five seconds: "You are taken to the Town."
+  is read on arrival.
 - **What happened is in the chat log too** (5), once, as the game's own line
   (`Chat::told`): a toast and a banner when they are said, a card by the line its owner
   gives it. A prompt is of the moment and is not; nor is a lesson (4.10), which is no event
@@ -1496,6 +1520,22 @@ and are not counted against the zone's ten lines a second. `/ignore` holds for a
 an ignored name's lines and whispers are not shown, its invitation is declined by the
 client, its request to trade is not shown.
 
+**A whisper goes on** (2026-12-26). Josip: "In chat when whispering someone, then want to
+continu conversation, the hitting enter again, it will open that whisper again. So i dont
+need to write /w Iva or similar every time i wanna wisper. Returning to normal chat, i
+should hit /s". After a whisper of one's own (by `/w` or by `/r`) the chat's key opens the
+line with `/w NAME ` on it (`Chat::open_line`): what is typed goes to the same character,
+and the name can still be typed over. `/s` ends it: `/s ` is taken off the line as it is
+typed and the line is everybody's again, `/s TEXT` says the text aloud, and `/s` alone is
+answered "You speak to everybody again." Another character's chat begins with nobody.
+**A command is never whispered** (2026-12-27: `/s` was, behind the name that stands there
+already, and so was every other). What stands behind `/w NAME ` and begins with `/` is taken as
+if it stood alone: `/s `, `/p `, `/w ` and `/r ` begin the line anew as they are typed, and on
+Enter every command is that command, an unknown one is answered as ever, and nothing of it is
+sent to NAME. All but `/s` and another whisper leave the talk as it was. A `/` further inside
+the text is text. The name is read as it stands over the head, space and all, where this
+client knows it (PARTY.md 5), and a whisper that reached nobody is not the talk that goes on.
+
 ## 6. Who gets a key
 
 Decided once per frame, in this order:
@@ -1591,6 +1631,8 @@ client itself:
 | `keyboard_only` | the keyboard alone, for who has no mouse: the arrows turn the view and `1` and `2` are the mouse's buttons (4.6, MODES.md 13.1): `false` to begin with |
 | `target_lock` | the lock: `Tab` holds the view, and the body with it, on the enemy in front, and `Tab` lets it go; the box is on the Controls page (MODES.md 16): `false` to begin with |
 | `meter` | the count: damage dealt and healing done by the own hand, in the fight and in the stay, on the HUD and said as each ends (4.7): `false` to begin with |
+| `homing` | the weapon's homing upgrade as a switch of the player's own, for testing: the first move's bolts follow whom they were let go at (MODES.md 17): `false` to begin with |
+| `spare` | no friendly fire: the own blows, bolts, areas and harmful statuses do nothing to the own side (MATRIX.md 26): `false` to begin with |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 | `taught` | the lessons each character has had here (4.10), the hands' by control style: `Ana: look.action move.action weak; Brann: look.classic` |
 

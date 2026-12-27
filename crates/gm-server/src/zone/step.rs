@@ -278,8 +278,24 @@ impl Run {
         }
     }
 
+    /// Who stands on friendly ground (SKILLS.md 2.2), told to the simulation once a second:
+    /// everybody in a zone that is a town, else whoever is at a place the map marks so.
+    pub(super) fn friendly_ground(&mut self) {
+        if !self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
+            return;
+        }
+        for s in self.sessions.values() {
+            let Some(at) = self.zone.player(s.id).map(|p| p.mover.mv.origin) else {
+                continue;
+            };
+            let friendly = self.cfg.friendly || self.world.friendly_at(at);
+            self.zone.set_friendly(s.id, friendly);
+        }
+    }
+
     /// The minds' pre-step, the simulation step, and the looks that follow it: the gun hand (MODES.md 3.7) and the sheath (LOOK.md 6.7).
     pub(super) fn simulate(&mut self) {
+        self.friendly_ground();
         let t_minds = Instant::now();
         if self.world.land().is_some() && self.director.renewal_due(&self.zone) {
             // On land the tiles a renewal builds are flooded as the posts' were at the start,

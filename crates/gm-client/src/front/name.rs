@@ -95,11 +95,13 @@ impl Front {
             self.screen = Screen::Create(CreateStep::Style);
             self.notice.clear();
             self.check.entered = None;
+            self.check.full = false;
         } else if let Some(step) = step {
             // (The name typed stays, as it does on the way through Back.)
             self.screen = Screen::Create(step);
             self.notice.clear();
             self.check.entered = None;
+            self.check.full = false;
         } else if begin || entered {
             self.begin();
         }
@@ -159,8 +161,10 @@ impl Front {
             field,
         );
         // What the hub said of the name that was sent is not said of another.
-        if typed {
+        let dropped = ui.text_dropped();
+        if typed || dropped {
             self.notice.clear();
+            self.check.full = dropped;
         }
         y += fh + 3.0 * s;
         let verdict = self.verdict();
@@ -218,6 +222,9 @@ impl Front {
         let line = ui.line_of(Style::Text);
         if !self.notice.is_empty() || (self.waiting() && !self.busy.is_empty()) {
             return self.notice_line(ui, r).max(line);
+        }
+        if self.check.full {
+            return stage::para(ui, Style::Text, Ink::Bad, r, w(W::UiCreateNameFull)).max(line);
         }
         let free;
         let (ink, words) = match verdict {

@@ -325,7 +325,9 @@ line), not at the line. The sun's direction is the country's, because shadows ar
 map's worldspawn has today (docs/HANDOVER.md 1.6: `gm_sky_zenith`, `gm_sky_horizon`,
 `_sunlight*`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color`, `gm_ambience`), any key
 kept, so `Zone::worldspawn` hands them to the reader of a map's air
-(`gm_bsp::atmosphere::atmosphere_in`) unchanged. `LandWorld::zone_at` gives the first zone
+(`gm_bsp::atmosphere::atmosphere_in`) unchanged. (2026-12-26: `gm_friendly "1"` among them
+says the zone is friendly ground, SKILLS.md 2.2: the zone's keeper reads it,
+`ZoneWorld::friendly_at`; no land says it yet.) `LandWorld::zone_at` gives the first zone
 whose outline holds a point and the point's distance from that zone's line. Whether a
 point is inside is decided exactly (the point taken to 1/256 of a unit, each crossing of
 the outline by the sign of a product of whole numbers), so a point on the line two zones
@@ -2054,6 +2056,13 @@ and the world is made of the rest; a neighbour that cannot be read is as the lan
 to a tile meshed beside it (one damaged tile stopped every world from being made, with a
 warning every frame, and kept its eight neighbours from being meshed).
 
+**A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
+from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
+only its top showed, a blue notch (the Spring's 30 m fall, V35). Its foot now stands out
+from the edge as far as a straight sheet down to the lower water must to clear the ground
+under it, a quarter, a half and three quarters down (the nearest of none, half and all the
+way to where that water was found, and 64 and 128 units past it); a weir's stays upright.
+
 **Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
 that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
 instances of the land: the client grows them from the kind of ground under each cell of
@@ -2075,6 +2084,36 @@ land's instances of those models undrawn. Measured once, V06 on the integrated G
 12.19 ms (p99 16.05) with 440 things drawn of 5,354 held, at the designer's density.
 Rejected: a denser stored rule or a wider index (the decision); growing on the GPU (a pass
 of its own for 0.3 ms).
+
+**The switch turned (2026-12-26, package G9).** No land's rule strews the five models now:
+the valley's `cover_meadows`, `cover_woods` and `cover_verges` left `dressing-rules.toml`
+(the pair's and the six zones' rules never strewed them; the banks' reeds stay a rule, for
+they need the water's edge the generator knows), and `on` is true. The valley's instances
+went from 62,016 to 37,714 in the country's build (24,302 of the zone's 65,536 given back),
+the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, the country
+10,090,054 to 9,781,929); the first build's, the lake's and the country's pins were taken
+again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
+cover's reach (the same models twice on a meadow, and the cap kept full).
+
+**The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
+palettes has a row or is named bare in the table's last comment (the night's review: the
+moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its
+neighbours' cover 1.5 m off). The moor grows dry tall grass and tufts in its heather (0.15 a
+square metre), the marsh rushes (the tall grass, 0.3), the reed beds tall grass (0.4), the
+dry beck pebbles; the yards, the sand, the fields, the peat, the hearths, the ways and the
+banks stay bare (a path and a yard stay bare: G5's sprinkle on the yards went). The meadow
+takes 0.45, a tenth of it tall grass and smaller flowers (0.6 to 1.0); a wood's floor 0.15
+of tufts, pebbles and smaller mushrooms, not a meadow's. `feet` equals `at_30` in every row
+(the review: a thing appears whole the frame the density at its distance passes its share):
+nothing comes or goes within 30 m as the eye moves, where the old meadow changed 7.6 things
+a metre within 20 m (76 a second at a run); what changes is past 30 m. Measured once at the
+meadow by the stream (90,400, 76,800 units, yaw 10), release builds, 600 frames turning, the
+GTX 1070 Ti, load 5 to 9: 2.43 ms a frame without the cover, 2.49 with the old table (621
+things drawn), 2.53 with this one (1,319 drawn of 6,432 held): +0.10 ms. On the software
+adapter (llvmpipe, 120 frames): 12.1, 22.8 and 27.9 ms. Rejected: the meadow at 0.7 (fuller
+at 30 m, about +0.2 ms by its count, but `bo_grass` is also the Green and the City's Green,
+where it stood as a wall of hay; a kind of their own would let the meadows take it); the
+`reeds` model in the table (the client would hide the banks' reeds the land strews).
 
 ## 9. Budgets (to be proposed with their measurements)
 
@@ -3237,8 +3276,8 @@ nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 | `walk-loop-valley.csv` | the loop through the valley, for the walk | `1462d724…ef66e220` |
 | `views.csv` | 37 standard views | `5df177f0…c4fcaa4e` |
 | `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
-| `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26) | `dbe224b3…64e4959f` |
-| `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26) | `38ef4418…f1a49fbc` |
+| `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26; the three rules of ground cover gone that night, G9) | `38dadb93…abb90cec` |
+| `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26; G9 as above) | `b52db22a…4ccbcaa7` |
 | `buildings.csv` | the houses' table: each building's model over its boxes, 30 rows (2026-12-26; the guest hall, the infirmary, the monastery's barn, the quarry's shelter, the footbridge and the bell tower added that evening: left out, and said, until their models are in the pack; the column `reach_m`, added here, empty but for the bell tower's 1,200) | `e3aa87e7…4267e13e` |
 | `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
 
@@ -3450,7 +3489,10 @@ frames of the headless bench turning 20 degrees a second, the client not honouri
 load 12 to 18): 12.1 and 12.4 ms at the median before the strewn things, 17.6 and 17.6 ms
 after, turn about; 9.1 million triangles a frame before, 14.9 million after. Rejected: the
 rules' 3 m about the sills (half the banks' reeds go); the rocks kept as the designer had them
-and the cover over them dropped by the check alone (the land would fail it).
+and the cover over them dropped by the check alone (the land would fail it). Since 2026-12-26
+(package G9) the meadows', the woods' and the verges' ground cover is no rule here (section 8,
+"Ground cover grown round the eye": the client grows it); the rules left draw 4,265 things
+with the designer's trees, the table's 4,267 less the two rocks above.
 
 **The buildings (2026-12-26, package K4; the houses' table, the orchestrator's decision of that
 day).** `buildings.csv` row for row, its columns `dressing.csv`'s but for `hides`: each

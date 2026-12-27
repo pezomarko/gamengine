@@ -100,6 +100,7 @@ fn cast_at(
             frame: p.frame(),
             crouched: false,
             enemy: true,
+            unhurt: false,
         }];
         let p = zone.player(me).unwrap();
         let (mover, sheet) = (p.mover, p.sheet.clone());
@@ -329,6 +330,7 @@ fn blows_land_from_wherever_the_walk_up_ended() {
                     frame: p.frame(),
                     crouched: false,
                     enemy: true,
+                    unhurt: false,
                 }];
                 let p = zone.player(me).unwrap();
                 let (mover, sheet) = (p.mover, p.sheet.clone());

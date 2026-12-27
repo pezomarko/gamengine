@@ -319,8 +319,8 @@ pub(crate) fn damage_ink(damage: &gm_core::vocab::DamagePacket) -> [f32; 4] {
 }
 
 /// The other bodies as the RPG mode reads them (MODES.md 5): where they stand now, their
-/// frame, and whether they are enemies (another team; in the wild, everyone).
-pub(super) fn rpg_bodies_of(c: &ClientState, my_team: u8) -> Vec<crate::rpg::Body> {
+/// frame, and whether they are enemies (`Company::is_enemy`).
+pub(super) fn rpg_bodies_of(c: &ClientState) -> Vec<crate::rpg::Body> {
     c.others_at(c.render_tick(0.0))
         .iter()
         .filter(|e| e.kind == EntityKind::Player && e.alive())
@@ -330,7 +330,8 @@ pub(super) fn rpg_bodies_of(c: &ClientState, my_team: u8) -> Vec<crate::rpg::Bod
                 origin: e.pos,
                 frame: crate::rpg::frame_of(frame),
                 crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
-                enemy: team != my_team || team == gm_core::sim::TEAM_WILD,
+                enemy: c.is_enemy(e.id, team),
+                unhurt: c.is_unhurt(e.id),
             }),
             _ => None,
         })
