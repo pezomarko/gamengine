@@ -1321,10 +1321,12 @@ The bodies turn each where it stands, and the camera stays before the row: from 
 three bodies in a row would hide one another. Rejected: a camera round the row (that is why);
 sliders over the vectors' own numbers (three that must be turned together to turn one thing);
 a copy of the solver that skips the animator (the bench would then show what the game does
-not). Not here yet: handles on the weapon itself, drawn in the picture; the press on the
+not). Not here yet: a hold's `view` (6.4: how it is held up into the first person), which the
+bench reads and keeps but does not set; handles on the weapon itself, drawn in the picture; the press on the
 bodies that turns them is where they will be asked first.
 
-The browser builds hold none of it. Tests: `pose::tests`.
+The browser builds hold none of it; the native client is 272,720 bytes larger by it
+(13,917,352 to 14,190,072, measured 2026-12-27 on main at 03c5eb7e). Tests: `pose::tests`.
 
 ## 7. The purse: silver and gold
 
