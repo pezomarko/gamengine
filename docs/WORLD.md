@@ -1718,6 +1718,9 @@ nothing of gm-land changed).** What the first walk met and did not see.
   lies beyond it (looked for 4 to 512 units out, past the ramp a weir's sill makes of the
   bed): a face from the body's level down to the lower one's, lit as a wall is (W5 2.13:
   "a vertical fall at each weir"). No wave, no reflection, no colour by depth.
+  *Amended 2026-12-27 (G23, LOOK.md 15.9):* water is seen through, its colour by the depth
+  of the bed under it (the tile's heights, read within 1 km), nothing of it at the bank, and
+  the ground beside it darker where it is wet.
 - **Trees** (14: a tile's `inst`, the manifest's `modl`): a model of the land's list is the
   pack's scenery model of that key, and **its crown is the pack's `<key>_crown`** where
   there is one (an opaque stand-in of a few dozen triangles; a model without one, as the
