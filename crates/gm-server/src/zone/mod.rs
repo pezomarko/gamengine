@@ -371,6 +371,7 @@ fn consume_stack(
 
 fn look_of(
     looks: &gm_content::looks::Looks,
+    pack: &ContentPack,
     zone: &Zone,
     hub_slots: &std::collections::BTreeMap<u32, HubSlot>,
     sheaths: &HashMap<EntityId, bool>,
@@ -384,13 +385,16 @@ fn look_of(
             .mover
             .in_hand(&p.sheet.kit)
             .and_then(|slot| p.sheet.kit.abilities.get(slot as usize))
-            .map(|a| a.id.0.saturating_sub(1) as usize);
+            .map(|a| a.id.0.saturating_sub(1));
+        let dressed = hub_slots.get(&body).map_or(Look::EMPTY, |slot| Look {
+            off: gm_content::worn::left_beside(looks, pack, in_hand, &slot.templates()[1]),
+            body: slot.look,
+            ..worn_look(looks, slot.templates(), false)
+        });
         return Look {
-            held: looks.held(None, in_hand),
-            worn: [Look::NONE; gm_net::control::BODY_PLACES],
-            off: Look::NONE,
+            held: looks.held(None, in_hand.map(usize::from)),
             sheathed: false,
-            body: Look::NONE,
+            ..dressed
         };
     }
     // Out of a fight the weapon rests on the back (LOOK.md 6.7): the sheath pass of the

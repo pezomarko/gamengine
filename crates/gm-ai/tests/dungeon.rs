@@ -318,7 +318,8 @@ fn every_starter_who_plays_his_part_passes_every_stage() {
     ];
     for (body, how, leader) in fighters.chain(others) {
         let mut line = format!("{body} {how}:");
-        let runs: Vec<Outcome> = (1..=8)
+        let seeds = if leader == Leader::Fights { 8 } else { 64 };
+        let runs: Vec<Outcome> = (1..=seeds)
             .map(|seed| run_as(&REFERENCE, &format!("body:{body}"), leader, seed, 900))
             .collect();
         for step in STEPS {
@@ -328,7 +329,7 @@ fn every_starter_who_plays_his_part_passes_every_stage() {
             line.push_str(&format!(" {step} {passed} of {}", won.len()));
             // (A squad whose commander never strikes is a fighter short and seldom fells the
             // Warden: the three rooms before him are won in every run.)
-            let few = step != "warden" && won.len() < 7;
+            let few = step != "warden" && won.len() * 8 < runs.len() * 7;
             if few || passed * 8 < won.len() * 7 {
                 short.push(format!("{body} {how} {step}: {passed} of {}", won.len()));
             }
@@ -477,6 +478,16 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
     assert!(
         (45..=300).contains(&slowest),
         "the slowest kill took {slowest} s"
+    );
+}
+
+#[test]
+fn a_squad_minds_a_commander_who_fights_beside_it() {
+    let runs = |seed| run_as(&REFERENCE, "body:soldier", Leader::Fights, seed, 900);
+    let blows: Vec<u32> = (1..=4).map(|seed| runs(seed).squad_on_commander).collect();
+    assert!(
+        blows.iter().sum::<u32>() <= 8,
+        "its blows on him: {blows:?}"
     );
 }
 

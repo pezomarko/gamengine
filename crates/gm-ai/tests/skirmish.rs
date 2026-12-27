@@ -120,9 +120,8 @@ fn other_squads_and_other_leaders() {
         }
         assert!(kills >= 2, "{label}: {kills} kills of 3");
     }
-    // No tank and no healer: no kill. With a tank and no healer hardly ever: 3 seeds of the
-    // first 24, after 2 to 9 deaths, before a body's run followed its agility twice as much
-    // (MATRIX.md 6, 2026-12-27) and 3 of them since; seed 3 is one of today's.
+    // No tank and no healer: no kill. No healer: one in ten (9 of 120, 13 of 120 before
+    // 2026-12-27).
     for (label, squad, most) in [
         ("no healer", ["ironclad", "blade", "frostweaver"], 1),
         ("three blades", ["blade", "blade", "blade"], 0),

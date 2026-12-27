@@ -318,6 +318,7 @@ impl Run {
         // changed and nobody was told).
         let before = look_of(
             &self.cfg.looks,
+            &self.pack,
             &self.zone,
             &self.hub_slots,
             &self.sheaths,
@@ -388,6 +389,7 @@ impl Run {
         // What it holds may have changed with it (LOOK.md 6.2).
         let look = look_of(
             &self.cfg.looks,
+            &self.pack,
             &self.zone,
             &self.hub_slots,
             &self.sheaths,

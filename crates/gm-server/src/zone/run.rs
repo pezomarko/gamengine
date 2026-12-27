@@ -17,7 +17,7 @@ pub(super) struct Run {
     /// Hub bookkeeping per body.
     pub(super) hub_slots: BTreeMap<EntityId, HubSlot>,
     /// The gun hand each player was last seen with (MODES.md 3.7): a change is a `Look`.
-    pub(super) hands_seen: HashMap<EntityId, u8>,
+    pub(super) hands_seen: HashMap<EntityId, Option<u8>>,
     /// Whether each player's weapon rests on its back (LOOK.md 6.7), and the tick it last
     /// fought or swung: a change of the first is a `Look`.
     pub(super) sheaths: HashMap<EntityId, bool>,

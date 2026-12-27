@@ -91,6 +91,7 @@ pub(crate) struct Blows {
     taken: VecDeque<Blow>,
     /// By body: the abilities, the last first, and when each was last seen.
     acts: HashMap<u32, Vec<(u16, f32)>>,
+    who: HashMap<u32, Who>,
 }
 
 impl Blows {
@@ -116,6 +117,16 @@ impl Blows {
         if let Some(ability) = last.filter(|_| track.removed_at.is_none()) {
             self.acting(body, ability, now);
         }
+    }
+
+    pub(crate) fn struck_by(&mut self, body: u32, who: Option<Who>) {
+        if let Some(who) = who {
+            self.who.insert(body, who);
+        }
+    }
+
+    pub(crate) fn who(&self, body: u32) -> Option<Who> {
+        self.who.get(&body).cloned()
     }
 
     /// `body` was at an ability (its index in the pack) at `now`.
@@ -187,6 +198,7 @@ impl Blows {
     pub(crate) fn clear(&mut self) {
         self.taken.clear();
         self.acts.clear();
+        self.who.clear();
     }
 }
 
