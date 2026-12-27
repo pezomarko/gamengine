@@ -201,6 +201,9 @@ pub enum Palm {
     Under,
     /// As the first hand: its palm over the haft too, the two thumbs facing.
     Over,
+    /// Brought round beneath it, against the side away from the edge: the hand under the
+    /// fore-end of what is aimed, its sights clear.
+    Beneath,
 }
 
 impl Second {
@@ -232,6 +235,24 @@ impl Second {
     }
 }
 
+/// How far round the haft a palm is brought beneath it from where the forearm lays it
+/// ([`Palm::Beneath`]), degrees: half the way, as far as a wrist follows.
+const BENEATH: f32 = 45.0;
+
+impl Stance {
+    /// How a weapon is held up into the view by a hold without a row for it: the haft along
+    /// the look and a little up, the forearm coming to it from below and outside, its elbow
+    /// under the frame's edge.
+    pub const VIEW: Stance = Stance {
+        at: Vec3::new(0.55, -0.22, 0.55),
+        to: Vec3::new(0.95, -0.06, 0.22),
+        edge: Vec3::ZERO,
+        states: 0,
+        two: false,
+        turn: 0.0,
+    };
+}
+
 /// One prop's row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grip {
@@ -255,6 +276,10 @@ pub struct Grip {
     /// its own states.
     pub stance: Option<Stance>,
     pub guard: Option<Stance>,
+    /// How it is held up into the first person's view (LOOK.md 6.4): a stance in the same
+    /// terms, of which only the arm's bend and the weapon's lay are read ([`in_view`]).
+    /// [`Stance::VIEW`] for a hold that says nothing.
+    pub view: Option<Stance>,
     /// What a shot does to its stance (what is aimed; nothing otherwise).
     pub kick: Kick,
     /// Its shape along its haft, measured from its model when the bundle is built: what
@@ -317,6 +342,7 @@ impl Grip {
         second: None,
         stance: None,
         guard: None,
+        view: None,
         kick: Kick {
             back: 0.0,
             up: 0.0,
@@ -785,6 +811,16 @@ fn second_short(
             Palm::Under => with.slerp(nearest, slid.clamp(0.0, 1.0)),
             Palm::Over => against.slerp(nearest, slid.clamp(0.0, 1.0)),
             Palm::Nearest => nearest,
+            Palm::Beneath => {
+                let edge = attach.transform_vector3(Vec3::Y);
+                let out = rig.seat(!left, second.radius).normalize_or(Vec3::NEG_Z);
+                let by = |way: f32| {
+                    (Quat::from_axis_angle(haft, way * BENEATH.to_radians()) * with).normalize()
+                };
+                let faces = |hand: Quat| (hand * out).dot(edge);
+                let (a, b) = (by(1.0), by(-1.0));
+                if faces(a) > faces(b) { a } else { b }
+            }
         };
         (wrist(hand), hand, want, far(hand) - most)
     };
@@ -814,6 +850,77 @@ const PULL_BEFORE: f32 = 0.6;
 /// slid to along the haft when its point is out of reach (a broad body with short arms
 /// holds its hands nearer together).
 pub const SLIDE_LEAST: f32 = 0.4;
+
+/// A body holding a weapon up into its own eyes' view (LOOK.md 6.4).
+#[derive(Clone, Copy, Debug)]
+pub struct InView {
+    /// The body's pose; its arms are what the view shows.
+    pub pose: Pose,
+    /// The prop in the body's space (`Grip::attach`).
+    pub prop: Mat4,
+    /// Where on it the fist is closed, in the body's space: what the view places.
+    pub palm: Vec3,
+    /// Which arms hold it, the right one and the left one.
+    pub arms: [bool; 2],
+}
+
+/// The first person's hold: the row's `view` stance on this body's own arms, by the same
+/// solver and the same seat as in the world. The body is then placed about its `palm`, so
+/// that neither a weapon nor a body needs a number of the view's own.
+pub fn in_view(rig: &Rig, grip: &Grip) -> InView {
+    // (The view shows no trunk for a broad body to hold its weapon clear of.)
+    let rig = Rig {
+        hull: Hull::default(),
+        ..*rig
+    };
+    let stance = grip.view.unwrap_or(Stance::VIEW);
+    let mut pose = Pose::REST;
+    carry(&mut pose, &rig, grip, &stance, grip.left, 1.0);
+    let two = stance.two && grip.second.is_some();
+    if two {
+        second_hand(&mut pose, &rig, grip, grip.left, 1.0, 0.0, Gives::Trunk);
+    }
+    let prop = grip.attach(grip.left, &rig, &skin_matrices(rig.pivots, rig.mask, &pose));
+    InView {
+        pose,
+        prop,
+        palm: prop.transform_point3(Vec3::new(grip.palm, grip.drop, 0.0)),
+        arms: [two || !grip.left, two || grip.left],
+    }
+}
+
+/// The same hold with the weapon carried to `prop` (in the space of the body at rest): the arm
+/// bent after it with its shoulder where it was, or drawn after it by as much as it is out of
+/// reach, and the second hand brought along. So a blow across the view moves an arm, and does
+/// not swing the elbow through the frame. Returns the pose and the prop in the posed body's own
+/// space, by which the body is to be placed.
+pub fn in_view_at(rig: &Rig, grip: &Grip, rest: &InView, prop: Mat4) -> (Pose, Mat4) {
+    let rig = Rig {
+        hull: Hull::default(),
+        ..*rig
+    };
+    let limb = Limb::of(&rig, &rest.pose, grip.left);
+    let fist = prop * grip.in_hand(grip.left).inverse();
+    let hand = turn_of(&fist);
+    let out = limb.palm + rig.seat(grip.left, grip.radius);
+    let wrist = fist.transform_point3(Vec3::ZERO) - hand * out;
+    let reach = wrist - limb.shoulder;
+    let short = (reach.length() - limb.span().1).max(0.0);
+    let mut pose = rest.pose;
+    limb.bend(
+        &rig,
+        &mut pose,
+        wrist - reach.normalize_or_zero() * short,
+        hand,
+        1.0,
+    );
+    if rest.arms == [true; 2] {
+        // (No step of the trunk: the arms would jump by it.)
+        second_hand(&mut pose, &rig, grip, grip.left, 1.0, 0.0, Gives::Weapon);
+    }
+    let skin = skin_matrices(rig.pivots, rig.mask, &pose);
+    (pose, grip.attach(grip.left, &rig, &skin))
+}
 
 /// How far the second hand's palm is from the haft in a pose, units: from the stretch of
 /// the haft it may hold (its place on this body, or nearer the first hand: slid down in a

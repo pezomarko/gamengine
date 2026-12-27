@@ -202,15 +202,12 @@ and twice). What is aimed (`shape = "stock"`) may be broader across Z (a crossbo
 a board (`shape = "plate"`: a shield, a book) is asked only for its points. Every prop a
 hold names has a row, and the build says which has none. **A new weapon is a model in the
 convention, its key in a hold's list of anims.toml, and one row.** `gm-tools content look
-sword --out x.png` (9) shows the result on the mannequin.
+sword --out x.png` (9) shows the result on a body.
 
-An item's row may carry a `fit_view`: a fit in the same terms (metres, degrees about
-glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop and
-nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit` turns
-it into model space): what is aimed is rolled a quarter to have its sights up
-(`fit_view = { turn = [0, 0, 90] }` for the musket), the pistol's also moved 0.3 m nearer
-the eye. `gm-client --offline --prop KEY` in the first person shows it (`R` held: the
-reload).
+In the first person the same row holds it, in the own body's hands (LOOK.md 6.4); the
+`fit_view` an item's row had for it until 2026-12-27 is gone (manifest format 13, clip format
+8). `gm-client --offline --prop KEY [--avatar FILE.gmm]` in the first person shows it (`R`
+held: the reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
 character pipeline's uniform block (MODELS.md 9: 54 matrices, the scale, a tint, the light)
@@ -737,9 +734,10 @@ gm-tools content synth sword|hammer|musket --out FILE.glb
 gm-tools content atlas [DIR] [--density 1..4] --out FILE.png
     a built atlas as a picture, to look at
 gm-tools content look KEY [--dir DIR] --out FILE.png
-    the fitting room: the mannequin holding the prop KEY in nine stances (standing,
-    running, the windup, the swing, the recovery, the guard, the parry, the cast, the
-    dash), from the front and from its right
+    the fitting room: a body (`--body KEY`, the soldier without) holding the prop KEY as the
+    game has it held, through the client's own player: standing, the guard, its first blow in
+    three moments, running, at rest, the parry, a cast, a dash, crouched and creeping, from
+    the front and from its right; `--back` on the back, `--clip NAME` twelve moments of a clip
 gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back | --rest] [--count-only]
     every weapon of the built bundle in the hands of every body, in each stance, from three
     sides, and in counts.tsv the frames in which it goes through its holder or a hand is off
@@ -1870,13 +1868,13 @@ assets/maps/built/town.bsp --prop sword` (CLIENT.md 2) stands the own body in th
 holding the prop of that key from the bundle, and arms the crowd with it (`--crowd N
 --crowd-dir DIR`): walk, swing, look in third person (`V`). Change the row's `fit`, run
 `gm-tools content build`, run again. Faster, and without a GPU: `gm-tools content look
-sword --out sword.png` draws the mannequin holding the prop in nine stances from the front
-and from its right (the CPU rasteriser that bakes the icons), which is how the grip and
-the fits of LOOK.md 6.3 were chosen. The orbiting camera and the animation cycling are
+sword --out sword.png` draws a body holding the prop from the front and from its right (the
+CPU rasteriser that bakes the icons), by the row, the stance, the seat and the closed hands
+of the game (since 2026-12-27; until then the mannequin, its arms its own poses). The orbiting camera and the animation cycling are
 Phase 15's, with the editor.
 
 **Motion** (2026-12-23, MODELS.md 9.1). `gm-tools content look sword --clip slash --out
-x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
+x.png` draws the same body in twelve moments of a clip instead of the stances: how a
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
 one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,

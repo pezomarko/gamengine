@@ -881,7 +881,7 @@ off). Now:
 | spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third; the leading hand as a hafted weapon's: apart by the shoulders, its palm under the shaft | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
 | staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn); in its guard the leading hand as a hafted weapon's | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
 | bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up and turned in: it runs between the arm and the body, the belly outward (a quarter of the way in: flat to the body it ran through a slim body's waist in a stride) | "its lower limb and the string go through the thigh and the boot": clear of the leg; "bow string is on the wrong side of arm" (27 December): between the arm and the body |
-| gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
+| gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end, its palm beneath it (`second = { palm = "beneath" }`: brought 45° round from where the forearm lays it) | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
 | pistol | its handle in the fist, the bore over the knuckles | before the chest, level, also while it is shot | |
 | shield (shield, buckler, tower shield) | the left grip | before the left side, its face forward | |
 | focus (the book) | the left grip | before the left hip on the move; standing, its bearer's own idle | |
@@ -903,8 +903,8 @@ the windup carries a blade back over the shoulder and the swing brings it across
 crossbow's bolt already leaves `spawn.weapon` = 16 u ahead of the hand, VOCABULARY.md; the
 musket's the same.) A long gun in one hand is a compromise until a two-handed hold exists
 (its muzzle is near the ground at rest and a little high when levelled).
-`gm-tools content look KEY --out x.png` draws the mannequin holding a prop in nine stances
-from the front and from its right: the fitting room on paper (CONTENT.md 9).
+`gm-tools content look KEY --out x.png` draws a body holding a prop as the game has it held, in
+thirteen moments from the front and from its right: the fitting room on paper (CONTENT.md 9).
 
 **The grip sheet and its count** (2026-12-27; the director: weapons "not grabbed by hand and
 moving through head when running and such"). `gm-tools content grips --out DIR` draws every
@@ -924,32 +924,55 @@ second hand is said by the content (a hold whose idle row is a `carry`: always b
 in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
 whether fingers close, and takes a quiver for part of the trunk.
 
-**The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
-what it was on the day it was made, and a weapon without a line there to nothing at all: lower
-the numbers when a grip is mended, never raise them.
+**The ceilings** (`grips::ceilings` in `gm-tools`) hold the count, weapon by weapon, under what
+it was on the day it was made, and a weapon without a line there to nothing at all: lower the
+numbers when a grip is mended, never raise them. **`content check` and `content build` run the
+count** since the evening of 2026-12-27 (`grips::check`, on the bundle as it was just built; 2.3 to 3.6 s
+of the check's 57) and refuse a bundle over them, so a prop, a body, a clip or a row that breaks a
+grip breaks CI; the build writes the bundle first, for `content grips` to show what is wrong.
+
+**Crouched** (the same day): the squat is laid before the stance. After it, as it was, the arms the
+squat hangs over the knees took the weapon out of the stance's hands: a musketeer crouched and
+still pointed the musket to the side. `content look` found it.
 
 ### 6.4 The view model (first person)
 
 Counter-Strike's root (the director, 2026-10-03): in the FPS viewport the own body is not
-drawn, and the held prop is drawn as a **view model**: the same `.gmm`, placed in view
-space (`Avatars::view_model`: 26 units out, 11 to the right, 10 under the eye (14, 7 and 6 until it was seen to fill half the view in a swing, 13), its business
-end along the look, turned 8° inward and tipped 4° up), with a bob read from the own
-travel (a figure of eight a stride of 64 units long) and a kick on a launch or a swing
-(the own predicted actions: back 3 units and up 14°, decaying over a sixth of a second).
-It is drawn in the world pass with the world's depth: a weapon can clip into a wall one is
-pressed against (the near plane is 4 units); a pass of its own is written down for Phase
-15 with `fit_view` per template, which the manifest already carries. Third person shows
-the prop in the hand as everybody sees it.
+drawn, and what it holds is drawn as a **view model** in view space
+(`Avatars::view_model`, `avatars/view.rs`), with a bob read from the own travel (a figure of
+eight a stride of 64 units long) and a kick on a launch or a swing (the own predicted
+actions: back 4 units and up 14°, decaying over a sixth of a second). It is drawn in the
+world pass with the world's depth: a weapon can clip into a wall one is pressed against (the
+near plane is 4 units). Third person shows the prop in the hand as everybody sees it.
 
-**The view fit** (2026-10-07, 13.10): a template's `fit_view` (CONTENT.md 3.1) is a fit
-applied to the built prop in the view only (`gm_model::pose::view_fit`: the same matrix
-in model space, after the attach). Since 2026-12-27 every prop is built in the props'
-convention (6.3), its haft along the look as it comes, so nothing is turned back any more
-(until then the crossbow, the musket and the pistol, which their `fit` laid along the arm,
-were turned back by their 100° and 88°); what is aimed has its sights to the edge's side
-in the convention and is rolled a quarter to have them up in the view, the crossbow is a
-little lower and further out, the pistol 0.3 m nearer the eye, a short thing. A prop no
-template fits is drawn as built.
+**In the own body's hands** (2026-12-27; until then the prop alone was drawn, afloat, and each
+thing that is aimed had a `fit_view` of its own in items.toml: the field, its place in the
+manifest and `pose::view_fit` are gone). The view model is the own body, with its skin, its
+sleeves and its gloves, what it wears laid over it, and of it only the arms that hold: the
+upper arm with the shoulder's cap, the forearm, the hand. The hold is the weapon's row (6.3)
+solved on that body by the same solver, `gm_model::grip::in_view`: the same lay in the fist,
+the same seat on the palm, the same fingers round the row's radius, the second hand on its
+point. What differs from the world is one stance more, a hold's `view` in grips.toml, in the
+terms of the others: how the arm is bent and where the weapon points when it is held up
+before the eyes. A hold without one has `Stance::VIEW` (the haft along the look and a little up,
+the forearm to it from below and outside); heavy, spear, bow, gun and pistol have their own.
+**A new weapon, a new body and a new hold need no number for the first person.**
+
+- **Where**: the view puts the fist, and nothing else, at a place of the frame: 1.37 lengths of
+  the body's own arm out, 0.58 to the right (to the left for a bow, which is the left hand's),
+  0.53 under the eye (26, 11 and 10 units for the soldier), turned 8° inward and tipped 4° up.
+  In lengths of the arm, so that a boy's fist and a brute's stand in the same place of the
+  frame and the ends of their arms stay out of it.
+- **A blow and a reload** move the weapon (below, and 13.3), and the arm goes after it with its
+  shoulder where it was, drawn along by as much as the weapon is out of reach
+  (`grip::in_view_at`). Moved whole, the body swung its elbow and the cut of its sleeve through
+  the frame.
+- **Not there yet**: what the off hand holds (a shield, a book) is not shown, nor an empty
+  hand. The bow's string is not drawn back.
+
+A test holds it (`avatars::view::tests`): every body of the bundle with every weapon of the
+table, at rest and through a blow, has the second hand within a unit of the haft and its
+shoulders under the frame's edge.
 
 **The hand in the gun mode** (MODES.md 3.7): the view model is the weapon switched to,
 `1 2 3`, read from the own mover and the manifest (the ability in hand, its `prop`) the

@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use crate::items::{self, Fit};
+use crate::items;
 use crate::{AbilitiesFile, BuildsFile, ContentError, CreaturesFile};
 
 /// `Look.held` for a hand with nothing in it (LOOK.md 6.2).
@@ -41,7 +41,6 @@ pub struct TemplateLook {
     pub icon: Option<String>,
     /// `right` (the default), `left`, `either` or `back` (CONTENT.md 3).
     pub held: String,
-    pub fit_view: Option<Fit>,
     /// An armour's overlay: the standard bones whose part of the body it covers
     /// (CONTENT.md 3.3), as a mask over the rig.
     pub covers: u32,
@@ -332,18 +331,6 @@ impl Looks {
                     t.id
                 )));
             }
-            if let Some(fit) = &t.fit_view {
-                let finite = fit.mov.iter().chain(&fit.turn).all(|v| v.is_finite())
-                    && fit.scale.is_finite()
-                    && fit.scale > 0.0
-                    && fit.scale <= 100.0;
-                if !finite {
-                    return Err(ContentError::Invalid(format!(
-                        "template {}: a fit must be finite with a scale in (0, 100]",
-                        t.id
-                    )));
-                }
-            }
             for (what, key) in [("guard", &t.guard), ("secondary", &t.secondary)] {
                 if let Some(key) = key
                     && !it_abilities.contains(key)
@@ -360,7 +347,6 @@ impl Looks {
                 model: t.model.clone(),
                 icon: t.icon.clone(),
                 held,
-                fit_view: t.fit_view,
                 covers: items::covers_mask(&t.covers),
                 patch: t.is_patch(),
                 guard: t.guard.clone(),
@@ -635,7 +621,6 @@ kind = "weapon"
 strikes = "slash"
 layers = ["core", "frame"]
 model = "sword_iron"
-fit_view = { move = [0.0, -0.02, 0.0], turn = [0, 90, 0], scale = 1.0 }
 [[template]]
 id = "hammer"
 kind = "weapon"
@@ -696,7 +681,6 @@ tint = [0.8, 0.8, 0.85]
         assert_eq!(looks.worn(None), NONE);
         assert_eq!(looks.templates[1].held, "back");
         assert_eq!(looks.templates[3].covers, (1 << 1) | (1 << 2));
-        assert_eq!(looks.templates[0].fit_view.unwrap().turn, [0.0, 90.0, 0.0]);
         assert_eq!(looks.materials[0].tint, Some([0.8, 0.8, 0.85]));
         assert_eq!(looks.abilities[2].sound.as_deref(), Some("whoosh"));
     }

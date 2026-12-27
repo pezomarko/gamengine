@@ -40,6 +40,10 @@
 #   guard   where the weapon is held to guard and to parry: a stance in the same terms
 #           (its states: guard, parry). Not laid while the off hand holds something: the
 #           guard is then that hand's (a shield raised, a book)
+#   view    how it is held up into the first person's view: a stance in the same terms
+#           (no states), of which only the arm's bend and the weapon's lay are read: the
+#           view itself puts the fist in the frame. Without: the haft along the look and a
+#           little up, in one hand
 #   back    how it lies when it is put away (LOOK.md 6.7), the same words on every body: `way`,
 #           "down": slung, the grip over the shoulder and the business end down to the other
 #           hip (without); "up": slung, the business end up over the shoulder; "flat": on the
@@ -55,7 +59,8 @@
 #           `palm`   "under": turned the other way than the first hand, whose palm is
 #                    over the haft: its own palm under it, its fingers closing up round
 #                    it, both thumbs to the business end (a felling axe, a sledge);
-#                    "over": as the first hand, the thumbs facing
+#                    "over": as the first hand, the thumbs facing; "beneath": brought
+#                    round under it, away from the edge (the fore-end of what is aimed)
 #           `slide`  the share of that spacing left when the leading hand has slid down
 #                    the haft to the rear one, as it does in a blow (it goes back up
 #                    after)
@@ -120,6 +125,7 @@ guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
 stance = { at = [0.40, 0.18, -0.54], to = [0.52, -0.76, 0.40], edge = [0.0, 0.6, 0.8], two = true }
 guard = { at = [0.72, 0.42, -0.50], to = [0.45, -0.66, 0.60], edge = [0.0, 0.67, 0.74], two = true }
+view = { at = [0.40, -0.40, 0.75], to = [0.92, 0.05, 0.28], two = true, turn = 20 }
 
 # What has a long haft and a heavy head (a great axe, a war hammer, a maul, a scythe) is
 # carried as a felling axe or a sledge is (the owner, 2026-12-27: "both hands from upper
@@ -133,6 +139,7 @@ two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
 second = { apart = 1.0, palm = "under", slide = 0.4 }
 stance = { at = [0.34, 0.22, -0.56], to = [0.30, -0.84, 0.45], edge = [0.0, 0.6, 0.8], two = true }
 guard = { at = [0.50, 0.40, -0.42], to = [0.12, -0.86, 0.50], edge = [0.0, 0.67, 0.74], two = true }
+view = { at = [0.40, -0.40, 0.75], to = [0.92, 0.05, 0.28], two = true, turn = 20 }
 
 # A spear at the low port: the right hand at the hip, the point forward, up and across.
 # To guard, its shaft is a bar across the body, the point over the left shoulder. Its
@@ -142,6 +149,7 @@ two = ["guard", "parry", "stagger"]
 second = { apart = 1.0, palm = "under", slide = 0.5 }
 stance = { at = [0.50, 0.30, -0.74], to = [0.72, -0.50, 0.48], two = true }
 guard = { at = [0.55, 0.38, -0.60], to = [0.25, -0.70, 0.66], two = true }
+view = { at = [0.40, 0.0, 0.60], to = [0.95, -0.06, 0.18], two = true, turn = 40 }
 back = { way = "up" }
 
 # A staff upright at the side in one hand; both hands on it to strike and to guard, a bar
@@ -163,6 +171,7 @@ hand = "left"
 roll = 180
 stance = { at = [0.22, 0.40, -0.82], to = [0.85, 0.0, 0.52], edge = [-0.3, -0.40, 0.87] }
 guard = { at = [0.64, 0.0, -0.58], to = [0.15, -0.95, 0.2], edge = [0.0, 0.0, 1.0] }
+view = { at = [0.80, -0.10, 0.40], to = [0.10, -0.30, 1.0], edge = [-0.8, -0.7, 0.1] }
 back = { way = "up" }
 
 # What is aimed in two hands is at the hip: the trunk turned, the stock beside the ribs, the
@@ -172,8 +181,10 @@ shape = "stock"
 turn = 90
 roll = 180
 two = ["reload", "stagger"]
+second = { palm = "beneath" }
 stance = { at = [0.62, 0.42, -0.52], to = [0.96, -0.24, 0.08], edge = [0.0, 0.0, 1.0], two = true, turn = 30, states = ["idle", "run", "air", "dash", "cast"] }
 guard = { at = [0.70, 0.40, -0.48], to = [0.30, -0.68, 0.66], edge = [0.0, 0.7, 0.7], two = true }
+view = { at = [0.40, 0.0, 0.60], to = [1.0, 0.0, 0.03], edge = [0.0, 0.0, 1.0], two = true, turn = 20 }
 kick = { back = 0.12, up = 11, secs = 0.32 }
 
 # A pistol in one hand before the chest, level.
@@ -182,6 +193,7 @@ shape = "stock"
 turn = 90
 roll = 180
 stance = { at = [0.60, 0.08, -0.44], to = [1.0, 0.0, 0.02], edge = [0.0, 0.0, 1.0], states = ["idle", "run", "air", "dash", "cast"] }
+view = { at = [0.72, -0.10, 0.35], to = [1.0, 0.0, 0.03], edge = [0.0, 0.0, 1.0] }
 kick = { back = 0.06, up = 16, secs = 0.28 }
 
 # A shield stays where it is carried while its bearer casts (the other hand casts:
