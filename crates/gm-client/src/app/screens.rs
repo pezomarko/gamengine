@@ -131,7 +131,8 @@ impl App {
             return Some(at(word("name"), word("prompt").to_string()));
         }
         if let Some(way) = self.way_in_reach() {
-            return Some(Self::way_prompt(way.as_deref()));
+            let home = self.online.as_ref().and_then(|o| o.home.as_deref());
+            return Some(Self::way_prompt(way.as_deref(), home));
         }
         // (A stall's sentence names whose it is: it needs no name before it.)
         Self::stall_in_reach(self.online.as_ref())
@@ -153,18 +154,24 @@ impl App {
     }
 
     /// The prompt at a way out: the key that takes it, and what it does (the sentence
-    /// names where it leads).
-    fn way_prompt(to: Option<&str>) -> Prompt {
-        let does = match to {
-            Some("dungeon") => W::UseDoorDungeon,
-            Some("arena") => W::UseDoorArena,
-            Some("town") => W::UseDoorTown,
-            _ => W::UseSignpost,
+    /// names where it leads). The door to the Town takes one home to where its journey
+    /// began (HUB.md 3.12), so it names that place when this connection knows it
+    /// (`home`, CLIENT.md 4.2): "Back to Monastery Valley" for one from the valley.
+    fn way_prompt(to: Option<&str>, home: Option<&str>) -> Prompt {
+        let does = match (to, home) {
+            (Some("dungeon"), _) => w(W::UseDoorDungeon).to_string(),
+            (Some("arena"), _) => w(W::UseDoorArena).to_string(),
+            (Some("town"), Some(home)) => {
+                let the = crate::words::place(home).1;
+                say(W::UseDoorHome, &[("place", the.into())])
+            }
+            (Some("town"), None) => w(W::UseDoorTown).to_string(),
+            _ => w(W::UseSignpost).to_string(),
         };
         Prompt {
             action: keys::Action::Use,
             name: String::new(),
-            does: w(does).to_string(),
+            does,
             why_not: None,
         }
     }
@@ -1810,5 +1817,27 @@ impl App {
             }
             None => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Dungeon's stairs name the place the traveller goes home to (CLIENT.md 4.2):
+    /// the valley for one whose journey began there, the Town for one of the Town, and
+    /// today's words for one the client does not know the home of.
+    #[test]
+    fn the_stairs_name_the_place_the_traveller_goes_home_to() {
+        let does = |home| App::way_prompt(Some("town"), home).does;
+        assert_eq!(does(Some("monastery_valley")), "Back to Monastery Valley");
+        assert_eq!(does(Some("town")), "Back to the Town");
+        assert_eq!(does(None), "Back to the Town");
+        assert_eq!(does(None), w(W::UseDoorTown));
+        // The other ways are as they were, whatever the home.
+        let other = |to| App::way_prompt(to, Some("monastery_valley")).does;
+        assert_eq!(other(Some("dungeon")), w(W::UseDoorDungeon));
+        assert_eq!(other(Some("arena")), w(W::UseDoorArena));
+        assert_eq!(other(None), w(W::UseSignpost));
     }
 }
