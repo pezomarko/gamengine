@@ -2515,6 +2515,9 @@ pictures). A zone differs by a few kinds and by its air, not by a set of tiles o
   the wading strip.
 - **The Standing Stones and the Dead Oak** (`bo_bone`) wear pale rock, not coursed stone.
 
+Since 2026-12-27 (G10, CONTENT.md 15.10) the downs wear a pale short turf of their own:
+the meadow tinted could only come out yellow.
+
 Rejected: a tile for every kind the palettes name (the peat, the beck's stones, the downs,
 the hills are tints of the valley's; each new tile is 175 KB on a desktop); coals on the
 charcoal hearths (fire in their gaps: the hearths are cold); a sand of its own for the flats.
