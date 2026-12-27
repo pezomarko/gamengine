@@ -2127,7 +2127,11 @@ Both browser builds draw and walk a land; the native client does what it did.
   again is never fetched over the network again. What comes is checked by
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
-  where it lies and is asked again four seconds later.
+  where it lies and is asked again four seconds later. The tiles read are kept, 256 of
+  them, trimmed once a frame and never inside a job, and a world made without a tile that
+  may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
+  own window go as it read the tiles that had come, walled them off under the body, and
+  asked no new world until the body had moved a tile's side, which the wall kept it from).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,

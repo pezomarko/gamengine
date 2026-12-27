@@ -292,15 +292,29 @@ impl Raw {
         let mut kept = self.kept.lock().expect("the kept tiles' lock");
         let (tiles, clock) = &mut *kept;
         tiles.insert(at, (tile.clone(), *clock));
-        if tiles.len() > RAW_KEPT
-            && let Some(oldest) = tiles
-                .iter()
-                .min_by_key(|(_, (_, used))| *used)
-                .map(|(k, _)| *k)
-        {
-            tiles.remove(&oldest);
-        }
         Ok(Some(tile))
+    }
+
+    /// The kept tiles past `RAW_KEPT` let go, those read longest ago first: once a frame
+    /// (`Stream::tend`), never inside a job (review RV7: in a browser a world's job read
+    /// tiles that had come, each read let a kept tile of its own window go, and that tile,
+    /// neither kept nor come, was left out of the world as a wall under the body).
+    fn trim(&self) {
+        let mut kept = self.kept.lock().expect("the kept tiles' lock");
+        let tiles = &mut kept.0;
+        let over = tiles.len().saturating_sub(RAW_KEPT);
+        if over == 0 {
+            return;
+        }
+        // (The land's one sort by a number: no second copy of a sort's code.)
+        let mut by_age: Vec<(f64, [i32; 2], ())> = tiles
+            .iter()
+            .map(|(at, (_, u))| (*u as f64, *at, ()))
+            .collect();
+        nearest_first(&mut by_age);
+        for (_, at, ()) in &by_age[..over] {
+            tiles.remove(at);
+        }
     }
 
     /// The tile at `at` and those of its eight neighbours the land lists and that can be
@@ -372,6 +386,23 @@ fn world_of(
     })
     .map(|w| (w.with_listed(making.listed.iter().copied()), unread))
     .map_err(|e| format!("the land {}: {e}", making.name))
+}
+
+/// The tiles a world was made without, as walls (those for which `walls` says so) and as
+/// tiles that may yet come.
+fn split_unread(unread: Unread, walls: impl Fn([i32; 2]) -> bool) -> (Unread, Vec<[i32; 2]>) {
+    let mut coming = Vec::new();
+    let walls = unread
+        .into_iter()
+        .filter(|(at, _)| {
+            let wall = walls(*at);
+            if !wall {
+                coming.push(*at);
+            }
+            wall
+        })
+        .collect();
+    (walls, coming)
 }
 
 /// The tiles a job reads: a tile's and its neighbours' the land lists, or a world's.
@@ -505,9 +536,9 @@ pub struct Stream {
     done: mpsc::Receiver<Done>,
     #[cfg(not(target_arch = "wasm32"))]
     workers: Vec<std::thread::JoinHandle<()>>,
-    /// In a browser: the tiles read (natively the threads' own), the tiles asked for and
-    /// not come, and when the failed were last given another chance.
-    #[cfg(target_arch = "wasm32")]
+    /// The tiles read (shared with the threads natively), trimmed once a frame; in a
+    /// browser the tiles asked for and not come, and when the failed were last given
+    /// another chance.
     raw: Arc<Raw>,
     #[cfg(target_arch = "wasm32")]
     fetch: super::fetch::Fetch,
@@ -574,7 +605,6 @@ impl Stream {
             done,
             #[cfg(not(target_arch = "wasm32"))]
             workers,
-            #[cfg(target_arch = "wasm32")]
             raw,
             #[cfg(target_arch = "wasm32")]
             fetch: Default::default(),
@@ -649,8 +679,7 @@ impl Stream {
                 .map_err(|e| format!("the land {}: {e}", making.name)),
             None => Ok(None),
         })?;
-        self.unread(unread);
-        self.world_holds = window;
+        self.world_holds = self.held_by(window, unread);
         self.world_asked = false;
         self.counts.worlds += 1;
         self.took.world_ms = began.elapsed().as_secs_f32() * 1000.0;
@@ -752,9 +781,19 @@ impl Stream {
                 self.retried = now;
                 let before = self.failed.len();
                 let files = &self.making.land;
-                self.failed.retain(|&at| !files.retry(at));
+                let mut retried = Vec::new();
+                self.failed.retain(|&at| {
+                    let again = files.retry(at);
+                    if again {
+                        retried.push(at);
+                    }
+                    !again
+                });
                 if self.failed.len() < before {
                     self.planned = None;
+                    // A world made without it holds it no longer: one is asked again,
+                    // and made when it has come.
+                    self.world_holds.retain(|h| !retried.contains(h));
                 }
             }
         }
@@ -866,7 +905,7 @@ impl Stream {
                 }
                 Done::World(window, Ok((w, unread))) => {
                     self.world_asked = false;
-                    self.unread(unread);
+                    let window = self.held_by(window, unread);
                     let has = |at: &[i32; 2]| {
                         window
                             .binary_search_by_key(&(at[1], at[0]), |h| (h[1], h[0]))
@@ -891,6 +930,7 @@ impl Stream {
         }
         #[cfg(target_arch = "wasm32")]
         self.ask_tiles();
+        self.raw.trim();
         let spent = began.elapsed().as_secs_f32() * 1000.0;
         if !arrival {
             self.counts.longest_ms = self.counts.longest_ms.max(spent);
@@ -980,6 +1020,22 @@ impl Stream {
     #[cfg(test)]
     pub fn failed_tiles(&self) -> &std::collections::HashSet<[i32; 2]> {
         &self.failed
+    }
+
+    /// What a world made of `window` without the tiles `unread` holds (review RV7): every
+    /// tile of the window but those that may yet come, which are not held, so that a new
+    /// world is asked and made once they have come. A tile that cannot be read (a damaged
+    /// file; in a browser one that failed to come) is held as the wall it is, said once,
+    /// until it is asked for again.
+    fn held_by(&mut self, mut window: Vec<[i32; 2]>, unread: Unread) -> Vec<[i32; 2]> {
+        #[cfg(target_arch = "wasm32")]
+        let walls = |at: [i32; 2]| self.making.land.failing(at);
+        #[cfg(not(target_arch = "wasm32"))]
+        let walls = |_: [i32; 2]| true;
+        let (walls, coming) = split_unread(unread, walls);
+        window.retain(|at| !coming.contains(at));
+        self.unread(walls);
+        window
     }
 
     /// Tiles a world was made without, said once each; not asked to be meshed again.
@@ -1152,4 +1208,62 @@ fn read_all(making: &Making, ask: &[[i32; 2]]) -> (HashMap<[i32; 2], RawTile>, U
         }
     }
     (kept, unread)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Review RV7: a job never lets a kept tile go. Reading a tile that is not kept kept it
+    /// beside the others and let the one read longest ago go, so a world's job that read
+    /// the tiles that had come pushed out kept tiles of its own window, and in a browser,
+    /// where a tile let go is a tile not there, walled them off. Now the kept tiles grow
+    /// within a frame and are trimmed once a frame, the oldest first.
+    #[test]
+    fn a_job_keeps_every_tile_it_has_and_the_frame_trims_the_oldest() {
+        let (dir, land, _) = super::super::tests::rv5_strip("rv7-trim", RAW_KEPT as i32 + 40);
+        let (raw, making) = (&land.stream.raw, land.stream.making());
+        let kept = |raw: &Raw| raw.kept.lock().unwrap().0.len();
+        for c in 0..RAW_KEPT as i32 {
+            raw.get(making, [c, 0]).unwrap().unwrap();
+        }
+        raw.trim();
+        assert_eq!(kept(raw), RAW_KEPT);
+        // A job reads twenty tiles that are not kept: every kept tile stays.
+        for c in RAW_KEPT as i32..RAW_KEPT as i32 + 20 {
+            raw.get(making, [c, 0]).unwrap().unwrap();
+        }
+        assert_eq!(kept(raw), RAW_KEPT + 20, "a job let kept tiles go");
+        // The frame trims to the kept number: the twenty read longest ago go.
+        raw.trim();
+        assert_eq!(kept(raw), RAW_KEPT);
+        let held = raw.kept.lock().unwrap();
+        assert!((0..20).all(|c| !held.0.contains_key(&[c, 0])));
+        assert!((20..RAW_KEPT as i32 + 20).all(|c| held.0.contains_key(&[c, 0])));
+        drop(held);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review RV7: a world made without a tile that may yet come does not hold it, so that
+    /// a new world is asked and made once it has come; a tile that cannot be read is held
+    /// as the wall it is.
+    #[test]
+    fn a_world_holds_no_tile_it_was_made_without_that_may_yet_come() {
+        let unread: Unread = vec![
+            ([1, 0], "it has not come yet".into()),
+            ([2, 0], "it failed to come".into()),
+        ];
+        let (walls, coming) = split_unread(unread, |at| at == [2, 0]);
+        assert_eq!(coming, vec![[1, 0]]);
+        assert_eq!(walls.iter().map(|w| w.0).collect::<Vec<_>>(), vec![[2, 0]]);
+        let (dir, mut land, _) = super::super::tests::rv5_strip("rv7-held", 8);
+        let held = land.stream.held_by(
+            vec![[0, 0], [1, 0], [2, 0], [3, 0]],
+            vec![([1, 0], "damaged".into())],
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        // Natively a tile that cannot be read is a damaged file: a wall, held.
+        assert_eq!(held, vec![[0, 0], [1, 0], [2, 0], [3, 0]]);
+        assert!(land.stream.failed.contains(&[1, 0]));
+    }
 }

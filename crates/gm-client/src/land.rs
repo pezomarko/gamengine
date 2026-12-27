@@ -4969,7 +4969,7 @@ mod tests {
 
     /// A frame's record of what the stream brings and takes away, in place of the GPU's.
     #[derive(Default)]
-    struct Record {
+    pub(super) struct Record {
         held: HashMap<[i32; 2], bool>,
     }
 
@@ -5099,7 +5099,7 @@ mod tests {
 
     /// A strip of `n` flat tiles of 256 units, its first spawn on the first, opened as the
     /// test above opens it (every step to 256 units, at all to 768, the world to 512).
-    fn rv5_strip(name: &str, n: i32) -> (std::path::PathBuf, Land, Record) {
+    pub(super) fn rv5_strip(name: &str, n: i32) -> (std::path::PathBuf, Land, Record) {
         let tiles = (0..n)
             .map(|c| {
                 let tile = Tile::from_fn([c, 0], 256, 32, |_, _| 0).unwrap();
