@@ -14,7 +14,8 @@
 use std::collections::HashMap;
 
 use glam::{Affine3A, Mat4, Vec3, Vec4};
-use gm_bsp::{Bsp, When};
+use gm_bsp::scenery::props_in;
+use gm_bsp::{Bsp, Entity, PropPost, When};
 use gm_core::trace::{Contents, Hull};
 use gm_model::Model;
 use gm_model::format::{TextureFormat, Vertex};
@@ -238,6 +239,43 @@ impl Placed {
         let m = shape.centre * self.scale;
         let centre = self.at + Vec3::new(c * m.x - s * m.y, s * m.x + c * m.y, m.z);
         (centre, shape.radius * self.scale)
+    }
+}
+
+fn place(keys: &mut Vec<String>, placed: &mut Vec<Placed>, posts: Vec<PropPost>, bsp: &Bsp) {
+    let mut all = keys.clone();
+    all.extend(posts.iter().map(|p| p.model.clone()));
+    all.sort();
+    all.dedup();
+    let of = |key: &String| all.binary_search(key).unwrap_or(0);
+    for p in placed.iter_mut() {
+        p.model = of(&keys[p.model]);
+    }
+    placed.extend(posts.into_iter().map(|p| Placed {
+        model: of(&p.model),
+        at: p.origin,
+        yaw: p.yaw,
+        scale: p.scale,
+        detail: p.detail,
+        light: light_around(bsp, p.origin, &LIGHT_RINGS),
+        light_wide: light_around(bsp, p.origin, &LIGHT_RINGS_WIDE),
+        when: p.when,
+        dye: None,
+    }));
+    // By model, so that a model's instances are one run of the buffer; a stable sort,
+    // so that the same map gives the same order.
+    placed.sort_by_key(|p| p.model);
+    *keys = all;
+}
+
+fn light_from(placed: &mut [Placed], piece: &gm_land::Piece) {
+    let offset = Vec3::from(piece.offset.map(|v| v as f32));
+    for p in placed {
+        let own = p.at - offset;
+        if (0..3).all(|a| own[a] >= piece.mins[a] as f32 && own[a] <= piece.maxs[a] as f32) {
+            p.light = light_around(&piece.bsp, own, &LIGHT_RINGS);
+            p.light_wide = light_around(&piece.bsp, own, &LIGHT_RINGS_WIDE);
+        }
     }
 }
 
@@ -744,8 +782,8 @@ impl Scenery {
     pub fn set_map(&mut self, gpu: &Gpu, bsp: &Bsp, base: &str) {
         self.base = base.to_string();
         self.things.clear();
-        let posts = bsp.props();
-        let mut keys: Vec<String> = posts.iter().map(|p| p.model.clone()).collect();
+        self.keys.clear();
+        self.placed.clear();
         // A market's stalls stand where their keepers open them: the light of every tile
         // is read now, and the stalls' models are the map's as its props' are.
         self.spots.clear();
@@ -760,30 +798,24 @@ impl Scenery {
             }
         }
         if !self.spots.is_empty() {
-            keys.extend(STALLS.map(String::from));
+            self.keys.extend(STALLS.map(String::from));
         }
-        keys.sort();
-        keys.dedup();
-        let mut placed: Vec<Placed> = posts
-            .into_iter()
-            .map(|p| Placed {
-                model: keys.binary_search(&p.model).unwrap_or(0),
-                at: p.origin,
-                yaw: p.yaw,
-                scale: p.scale,
-                detail: p.detail,
-                light: light_around(bsp, p.origin, &LIGHT_RINGS),
-                light_wide: light_around(bsp, p.origin, &LIGHT_RINGS_WIDE),
-                when: p.when,
-                dye: None,
-            })
-            .collect();
-        // By model, so that a model's instances are one run of the buffer; a stable sort,
-        // so that the same map gives the same order.
-        placed.sort_by_key(|p| p.model);
-        self.sight = Sight::of(bsp, &placed);
-        self.placed = placed;
-        self.keys = keys;
+        place(&mut self.keys, &mut self.placed, bsp.props(), bsp);
+        self.show(gpu, bsp);
+    }
+
+    /// On land (WORLD.md 8) a piece's props stand with it, whether it is there when the land
+    /// opens or comes later (in a browser). They take their light from the piece's own map,
+    /// as a map's props do from theirs: the land's map of nothing (`map`, which holds them
+    /// already) has no light to give them.
+    pub fn stand(&mut self, gpu: &Gpu, map: &Bsp, came: &[Entity], piece: &gm_land::Piece) {
+        place(&mut self.keys, &mut self.placed, props_in(came), map);
+        light_from(&mut self.placed, piece);
+        self.show(gpu, map);
+    }
+
+    fn show(&mut self, gpu: &Gpu, bsp: &Bsp) {
+        self.sight = Sight::of(bsp, &self.placed);
         self.uploaded.clear();
         for (i, key) in self.keys.clone().iter().enumerate() {
             // A model that only `detail` props are of is never drawn where none is (a
@@ -796,21 +828,6 @@ impl Scenery {
                 self.ask(gpu, key);
             }
         }
-    }
-
-    /// On land (WORLD.md 8) the props that stand within a piece take their light from the
-    /// piece's own map, as a map's props do from theirs: the land's map of nothing has no
-    /// light to give them.
-    pub fn light_from(&mut self, piece: &gm_land::Piece) {
-        let offset = Vec3::from(piece.offset.map(|v| v as f32));
-        for p in &mut self.placed {
-            let own = p.at - offset;
-            if (0..3).all(|a| own[a] >= piece.mins[a] as f32 && own[a] <= piece.maxs[a] as f32) {
-                p.light = light_around(&piece.bsp, own, &LIGHT_RINGS);
-                p.light_wide = light_around(&piece.bsp, own, &LIGHT_RINGS_WIDE);
-            }
-        }
-        self.uploaded.clear();
     }
 
     /// Start a model's load: read and put on the GPU natively, fetched in a browser.
@@ -1147,6 +1164,49 @@ mod tests {
             light_wide: [0.9, 0.8, 0.7],
             dye: None,
         }
+    }
+
+    #[test]
+    fn a_piece_that_comes_later_stands_its_props_as_one_that_was_there() {
+        let (dir, land) = crate::land::tests::land_with_the_gate("later");
+        let piece = &land.world.pieces()[0];
+        let tree = |model: &str, x: f32| PropPost {
+            model: model.into(),
+            origin: Vec3::new(x, 7000.0, 1088.0),
+            yaw: 0.0,
+            scale: 1.0,
+            detail: false,
+            when: None,
+        };
+        let own = [
+            tree("zelkova", 100.0),
+            tree("banner", 200.0),
+            tree("oak", 300.0),
+        ];
+        let mut map = land.bare_map();
+        let came = crate::land::stand(&mut map, piece);
+        let gates = props_in(&came);
+        assert_eq!(gates.len(), 12);
+
+        let (mut keys, mut placed) = (Vec::new(), Vec::new());
+        place(&mut keys, &mut placed, own.to_vec(), &map);
+        place(&mut keys, &mut placed, gates.clone(), &map);
+        light_from(&mut placed, piece);
+
+        let (mut all, mut at_once) = (Vec::new(), Vec::new());
+        place(&mut all, &mut at_once, [&own[..], &gates].concat(), &map);
+        light_from(&mut at_once, piece);
+        assert_eq!((&keys, &placed), (&all, &at_once));
+
+        let mut stands: Vec<_> = placed.iter().map(|p| (&keys[p.model], p.at)).collect();
+        for p in own.iter().chain(&gates) {
+            let i = stands.iter().position(|s| *s == (&p.model, p.origin));
+            stands.remove(i.unwrap_or_else(|| panic!("{} is missing", p.model)));
+        }
+        assert_eq!(stands, []);
+        let dark = |p: &&Placed| keys[p.model] == "portcullis" && p.light != [1.0; 3];
+        assert!(placed.iter().any(|p| dark(&p)), "in the gate's own light");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A view from the origin's side along +X, wide enough for what the tests place.

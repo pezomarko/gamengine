@@ -79,10 +79,6 @@ impl App {
             renderer
                 .scenery
                 .set_map(&gpu, &self.bsp, self.content.base());
-            // A piece's props stand in its own baked light (WORLD.md 8).
-            for piece in self.land.iter().flat_map(|land| land.world.pieces()) {
-                renderer.scenery.light_from(piece);
-            }
         }
         crate::marks::mark("scenery");
         // The bundle's atlas is the HUD's texture from here on (LOOK.md 2.2).
@@ -118,6 +114,10 @@ impl App {
             avatars,
             drawn_from: vec![usize::MAX],
         });
+        if let Some(land) = self.land.take() {
+            self.stand_pieces(land.world.pieces());
+            self.land = Some(land);
+        }
         #[cfg(not(target_arch = "wasm32"))]
         self.fitting_room();
         // A browser gives the pointer only to a click (WEB.md 3.4): there the first click grabs.
@@ -380,12 +380,8 @@ impl App {
                 &self.world.palette,
                 self.opts.land_cell,
             );
-            if !self.opts.no_scenery {
-                for piece in land.world.pieces() {
-                    a.renderer.scenery.light_from(piece);
-                }
-            }
             a.avatars.land_light = Some(land.body_light());
+            self.stand_pieces(land.world.pieces());
         }
         log::info!(
             "switched to the land ({} tiles, {} pieces, drawn to {} units)",
@@ -394,6 +390,34 @@ impl App {
             land.far
         );
         self.land = Some(land);
+    }
+
+    fn stand_pieces(&mut self, pieces: &[gm_land::Piece]) {
+        let Some(a) = &mut self.active else { return };
+        for piece in pieces {
+            let came = crate::land::stand(&mut self.bsp, piece);
+            self.sound.air.join(&came);
+            if !self.opts.no_scenery {
+                let scenery = &mut a.renderer.scenery;
+                scenery.stand(&a.gpu, &self.bsp, &came, piece);
+            }
+        }
+        self.waters = super::shrine::Shrines::of(&self.bsp);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn pieces_come(&mut self) {
+        let (Some(a), Some(land)) = (&mut self.active, &mut self.land) else {
+            return;
+        };
+        let pieces = land.take_pieces();
+        for piece in &pieces {
+            let (place, mesh) = crate::land::piece_mesh(piece, &self.world.palette);
+            a.renderer.add_piece(&a.gpu, place, &mesh);
+        }
+        if !pieces.is_empty() {
+            self.stand_pieces(&pieces);
+        }
     }
 
     /// The map that is loaded becomes `bsp`: its mesh, its props, what is read of its

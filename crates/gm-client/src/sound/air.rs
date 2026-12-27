@@ -383,6 +383,18 @@ impl Air {
         self.place(&fires, &forges, rooms);
     }
 
+    pub fn join(&mut self, came: &[gm_bsp::Entity]) {
+        let fires = gm_bsp::marks::flames_in(came)
+            .into_iter()
+            .filter(|f| f.size >= FIRE_SIZE);
+        self.things.extend(fires.map(|f| Placed {
+            thing: &table::FIRE,
+            at: f.origin,
+            next: None,
+            blows: 0,
+        }));
+    }
+
     /// A zone left: the place is forgotten; the mixer's `Quiet` takes the voices out over
     /// its `STOP_SECS`, and a voice is taken again only once it is quiet.
     pub fn quiet(&mut self) {

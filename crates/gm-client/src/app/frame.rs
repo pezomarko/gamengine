@@ -716,6 +716,10 @@ impl App {
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
         // Online the land is held about the body once the zone has placed it.
         let placed = self.online.is_none() || self.in_zone();
+        // In a browser a piece comes behind the first frame: drawn from now on, its props
+        // with it and in its own light.
+        #[cfg(target_arch = "wasm32")]
+        self.pieces_come();
         // The air is the room's the eye is in (LOOK.md 14.7).
         if let Some(a) = &mut self.active {
             a.renderer.air_at(camera, frame_dt);
@@ -796,14 +800,6 @@ impl App {
             if let Some(drawn) = a.renderer.land.as_mut().filter(|_| placed) {
                 let mut shown = crate::land::OnGpu { drawn, gpu: &a.gpu };
                 land.tend(&mut shown, own, frame_dt);
-            }
-            // In a browser a piece comes behind the first frame: drawn from now on, its
-            // props in its own light.
-            #[cfg(target_arch = "wasm32")]
-            for piece in land.take_pieces() {
-                let (place, mesh) = crate::land::piece_mesh(&piece, &self.world.palette);
-                a.renderer.add_piece(&a.gpu, place, &mesh);
-                a.renderer.scenery.light_from(&piece);
             }
             a.avatars.land_light = Some(land.body_light_at(own));
         }

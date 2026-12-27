@@ -1631,6 +1631,10 @@ nothing of gm-land changed).** What the first walk met and did not see.
   in the map of nothing where they stand on the land (its spawns and lights do not: the
   land's places are the land's), the props lit by the piece's own lightmap about their feet
   as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
+  They join it with the piece (`App::stand_pieces`), one that is there when the land opens
+  and one that comes later by the same way: until 2026-12-27 a piece that came later, as
+  they do in a browser, stood without them, and the workbench of the smithy stopped a body
+  that did not see it.
   No leaf's sight is used: a piece is drawn whole when its bounds are in view.
 - **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
   (the lake has 843 corners; its areas in i128 since 2026-12-26, the review: an outline at
