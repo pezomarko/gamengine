@@ -3693,6 +3693,27 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
   client is not the rule).
+- **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
+  Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
+  directory of the run's own, judged on the hub's books and on what the zone told the bot as the
+  Town's gate judges, which is not changed: the starter kit, the Dungeon shut to a newcomer, the
+  first blow at the Gateway, the rack, the Yard's master, the Dungeon Road to the door, the
+  travel in, the Dungeon's four fights, the bind at its altar and the Signature, the Dungeon's
+  clock taking it home, and the arrival at the Dungeon's door. The Town's 300 s for a try in the
+  Town is not this one's: the valley may take 600 s (`LAND_LIMIT`), its walk being 1.3 km where
+  the Town's was 88 m. Run once on the tree of main a2a1bc37 with this package (release, load 8
+  to 27 from other work, Ryzen 9 9950X): 39 of 39 steps; 667 s in all, 1.54 km walked in the
+  valley before the Dungeon, the Warden felled at the first go in 129 s of fight, back at the
+  Dungeon's door 201 units from its middle.
+  On a base before main's pull request 344 the Warden reset four times in 700 s; the Town's gate
+  for the Soldier alone, on the same tree as the land's, passed every step (503 s).
+- **The church's altar binds** (W6's D1; the Rite's pointer moves to it at the switch-over, not
+  now). The zone and the hub read no map for an altar: a character with the journey to the
+  Warden behind it, stood in the nave, walks to the church's `gm_altar`, is given a ready card
+  and binds there (the Rite on the books, its Signature woken, the Arena opened). Not yet: a
+  way into the church for the minds' navigation (and so for the bot) from outside; the tiles'
+  flood finds no floor in the nave's west end, so from the Gateway the long way gives up at its
+  2,000,000 nodes, though `land check`'s own flood reaches the altar. The switch-over needs it.
 - **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
   newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
   `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever

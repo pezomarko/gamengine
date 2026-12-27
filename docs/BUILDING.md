@@ -1839,6 +1839,20 @@ scripts/dev/land-stack.sh bot --slot 22 -- --user nova@bots.test --register --ch
 scripts/dev/land-stack.sh stop --slot 22
 ```
 
+`scripts/check-land-journey.sh` is the journey's gate on land: the journey's stack fresh in a
+directory of the run's own (its own Postgres; `PORT`, drawn unless named, and the nineteen after
+it), one fresh character (`BODY`, the Soldier) from creation to the Rite and back out: the first
+blow, the rack, the Yard's master and the Dungeon Road to the Dungeon's door in the valley, the
+Dungeon as the Town's gate plays it (`--behaviour home`: bound at the Dungeon's altar, taken
+home by the Dungeon's clock), and the arrival at the Dungeon's door. Each step is judged on the
+hub's books and on what the zone told the bot, as `check-journey.sh` judges the Town's, which is
+not changed; it prints the walked distance and the time. `LAND_LIMIT` (600 s) is the most the
+valley may take, the walk being 1.3 km where the Town's was 88 m.
+
+```sh
+scripts/check-land-journey.sh                 # about 10 to 15 minutes; KEEP=DIR keeps the logs
+```
+
 `scripts/check-land-stack.sh` is the check of a return: the stack fresh in a directory of the
 run's own (`PORT`, 26440 by default, and the nineteen after it), a bot that logs in as a player
 does, arrives at the West Pass, walks the first 200 m of the designer's walk and leaves, then
