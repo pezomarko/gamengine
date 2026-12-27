@@ -1245,7 +1245,13 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   `Advice` by its code, then the creature's own `tip`; "a guard stops that" in the words of the
   guard the body has, as the Sparring Master asks it: who blocks holds, who parries taps just
   before the blow, who has none reads the lesson's "Step back"; the bandage by the key of the
-  cell it is in, as the lesson names it), where one gets up and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
+  cell it is in, as the lesson names it). **An advice is given only where it is true of the
+  blow that killed**, which the content is asked, not the creature: a blow no parry turns is
+  said to be one, "leave the marked ground" only of an area that marks it before it lands, a
+  creature's `tip_<status>` in place of its `tip` only when that effect was the last blow.
+  Where no ability is known to be the blow's it has to be true of all the killer's that can
+  be (`death::blows_of`), else the `tip` or the default stands alone. Then where one gets up
+  and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
   dead; Close puts the card away before. "Change my build" is there while unbound. The zone
   does not say which ability a blow was of: it is one the zone's snapshots had its body
   acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a

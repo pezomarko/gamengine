@@ -1,11 +1,13 @@
 //! The cards on the real faces and the real skin at every frame, and what they say.
 
 use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
-use gm_core::vocab::{DamageType, Guard, Mode, Status};
-use gm_net::control::{Acts, Advice, Did, OfSide, PartMix, TrialFailure, TrialResult, Wash};
+use gm_core::vocab::{Ability, DamageType, Guard, Mode, Status, Trigger, Verb};
+use gm_net::control::{
+    Acts, Advice, Delivery, Did, OfSide, PartMix, TrialFailure, TrialResult, Wash,
+};
 use gm_words::{W, lint, part, w};
 
-use super::death::{Blows, By, Own, Rise, Row, Who};
+use super::death::{Blows, By, Last, Own, Rise, Row, Who};
 use super::*;
 use crate::keys::{Action, Platform, Style as Keys};
 use crate::notice::{HudLayout, Notices};
@@ -177,6 +179,10 @@ fn guard(pack: &ContentPack, off_hand: Option<&str>) -> Option<Guard> {
     kit.guard_verb().cloned()
 }
 
+fn ability(pack: &ContentPack, key: &str) -> Ability {
+    pack.abilities[index(pack, key) as usize].ability.clone()
+}
+
 fn own(style: Keys, platform: Platform) -> Own<'static> {
     Own {
         cleanse: None,
@@ -225,7 +231,10 @@ fn death_facts() -> death::Facts {
         ],
         tries: death::tries(
             Advice::Guard,
-            "",
+            Last {
+                of: &[&ability(&pack(), "maul")],
+                ..Last::default()
+            },
             Some(&who),
             Own {
                 guard: guard(&pack(), None).as_ref(),
@@ -1482,7 +1491,7 @@ fn the_killing_blow_is_of_an_ability_that_can_have_dealt_it() {
         ("firebolt", Delivery::Projectile, DamageType::Blunt, false),
     ] {
         assert_eq!(
-            death::can_be(def(key), by, kind),
+            death::can_be(&def(key).ability, by, kind),
             can,
             "{key} {by:?} {kind:?}"
         );
@@ -1543,6 +1552,11 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
         Advice::CloseIn,
     ];
     let person = Who::person("Mirela");
+    let maul = ability(&pack, "maul");
+    let last = Last {
+        effect: Some(Status::Bleed),
+        of: &[&maul],
+    };
     for who in creatures.iter().chain([&person]) {
         for advice in advices {
             for style in [Keys::Action, Keys::Rpg, Keys::Fps] {
@@ -1556,7 +1570,7 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
                             kit: guard.map(|_| Action::Item(3)),
                             ..own(style, platform)
                         };
-                        let lines = death::tries(advice, "Bleeding", Some(who), own);
+                        let lines = death::tries(advice, last, Some(who), own);
                         assert!((1..=2).contains(&lines.len()), "{lines:?}");
                         for line in &lines {
                             let drawn = crate::words::caps(line, style, platform);
@@ -1575,13 +1589,18 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
         cleanse: Some("Purify"),
         ..own(Keys::Rpg, Platform::Native)
     };
-    let own = death::tries(Advice::Cleanse, "Bleeding", Some(venomer), washes);
+    let own = death::tries(Advice::Cleanse, last, Some(venomer), washes);
     assert!(own[0].starts_with("Your Purify"), "{own:?}");
 }
 
 #[test]
 fn a_guard_is_advised_the_way_its_own_words_say() {
     let pack = pack();
+    let maul = ability(&pack, "maul");
+    let last = Last {
+        of: &[&maul],
+        ..Last::default()
+    };
     for (off_hand, key) in [
         (None, "parry"),
         (Some("shield_wall"), "shield_wall"),
@@ -1602,7 +1621,7 @@ fn a_guard_is_advised_the_way_its_own_words_say() {
                     guard,
                     ..own(style, platform)
                 };
-                death::tries(Advice::Guard, "", None, own).remove(0)
+                death::tries(Advice::Guard, last, None, own).remove(0)
             };
             let line = tries(guard.as_ref());
             let said = [" Hold ", " Tap ", " just before it lands."].map(|s| line.contains(s));
@@ -1610,6 +1629,105 @@ fn a_guard_is_advised_the_way_its_own_words_say() {
             assert_eq!(line.contains("{k.guard}"), platform != Platform::Touch);
             assert_eq!(tries(None), w(W::TeachDodgeText));
         }
+    }
+}
+
+fn deliveries(blow: &Ability) -> Vec<(Delivery, DamageType, Option<Status>)> {
+    let kinds = [
+        DamageType::Slash,
+        DamageType::Pierce,
+        DamageType::Blunt,
+        DamageType::Ground,
+        DamageType::Grass,
+    ];
+    let mut out = Vec::new();
+    for by in [Delivery::Melee, Delivery::Projectile, Delivery::Area] {
+        let kind = kinds.into_iter().find(|k| death::can_be(blow, by, *k));
+        out.extend(kind.map(|kind| (by, kind, None)));
+    }
+    let left = blow.steps.iter().filter_map(|step| match &step.verb {
+        Verb::Projectile(bolt) => bolt.on_hit.iter().find_map(|t| match t {
+            Trigger::Status(s) if s.status == Status::Venom => Some(s.status),
+            _ => None,
+        }),
+        _ => None,
+    });
+    out.extend(left.map(|status| (Delivery::Dot, DamageType::Grass, Some(status))));
+    out
+}
+
+#[test]
+fn no_creature_s_blow_is_answered_with_what_is_not_true_of_it() {
+    let pack = pack();
+    let guards = [None, guard(&pack, None), guard(&pack, Some("shield_wall"))];
+    let mut said = std::collections::BTreeSet::new();
+    let killers = pack.creatures.iter().filter(|c| !c.npc && c.spares == 0.0);
+    for creature in killers {
+        let who = Who::creature(&creature.key, &creature.name);
+        let kit = Kit::from_build(&creature.build, &Worn::default(), &pack).abilities;
+        for blow in &kit {
+            let arcs = || {
+                blow.steps.iter().filter_map(|step| match &step.verb {
+                    Verb::MeleeArc(arc) => Some(arc),
+                    _ => None,
+                })
+            };
+            let areas = || {
+                blow.steps.iter().filter_map(|step| match &step.verb {
+                    Verb::AreaEffect(area) => Some(area),
+                    _ => None,
+                })
+            };
+            for (by, kind, effect) in deliveries(blow) {
+                let advice = match by {
+                    Delivery::Melee if blow.heavy => Advice::DodgeHeavy,
+                    Delivery::Melee => Advice::Guard,
+                    Delivery::Projectile => Advice::CloseIn,
+                    Delivery::Area => Advice::StepOut,
+                    Delivery::Dot => Advice::Cleanse,
+                };
+                for seen in [Some(blow), None] {
+                    let of = death::blows_of(seen, &kit, by, kind);
+                    for guard in &guards {
+                        let own = Own {
+                            guard: guard.as_ref(),
+                            ..own(Keys::Rpg, Platform::Browser)
+                        };
+                        let lines = death::tries(advice, Last { effect, of: &of }, Some(&who), own);
+                        let of_it = format!("{} {by:?} {seen:?} {lines:?}", creature.key);
+                        assert!((1..=2).contains(&lines.len()), "{of_it}");
+                        let has = |key: W| lines.iter().any(|l| l == w(key));
+                        let parries = matches!(guard, Some(Guard::Parry(_)));
+                        if has(W::AdviceNoParry) {
+                            assert!(parries && arcs().all(|arc| arc.parryable), "{of_it}");
+                        }
+                        if has(W::AdviceUnparried) {
+                            assert!(parries && arcs().all(|arc| !arc.parryable), "{of_it}");
+                        }
+                        if has(W::AdviceStoodInRing) {
+                            assert!(areas().all(|area| area.delay > 0), "{of_it}");
+                        }
+                        if has(W::AdviceHitAllRound) {
+                            assert!(areas().all(|area| area.delay == 0), "{of_it}");
+                        }
+                        let venom = lines.iter().any(|l| l.contains("venom killed you"));
+                        assert_eq!(venom, effect == Some(Status::Venom), "{of_it}");
+                        if seen.is_some() {
+                            said.extend(lines);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for key in [
+        W::AdviceNoParry,
+        W::AdviceUnparried,
+        W::AdviceStoodInRing,
+        W::AdviceHitAllRound,
+        W::CreatureVenomerTipVenom,
+    ] {
+        assert!(said.contains(w(key)), "nobody is told {:?}", w(key));
     }
 }
 
@@ -1623,7 +1741,7 @@ fn an_ordinary_blow_is_not_called_a_heavy_one() {
                 guard,
                 ..own(Keys::Fps, platform)
             };
-            let first = |advice| death::tries(advice, "", None, own).remove(0);
+            let first = |advice| death::tries(advice, Last::default(), None, own).remove(0);
             assert_eq!(first(Advice::Guard), w(W::TeachDodgeText));
             assert_eq!(first(Advice::DodgeHeavy), w(W::AdviceDodgeHeavy));
         }
@@ -1637,7 +1755,7 @@ fn the_bandages_key_is_the_one_of_the_cell_they_are_in() {
             kit,
             ..own(style, platform)
         };
-        let line = death::tries(Advice::UseKit, "", None, own).remove(0);
+        let line = death::tries(Advice::UseKit, Last::default(), None, own).remove(0);
         crate::words::caps(&line, style, platform)
     };
     for (cell, cap) in [(1, "F"), (2, "8"), (3, "9"), (4, "0")] {

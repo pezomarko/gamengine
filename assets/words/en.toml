@@ -1411,6 +1411,7 @@ permanent = "Body and name are for good. The rest can change until the Rite, the
 #       a      the form inside a sentence, with its article ("Killed by {a}": "a cutthroat", "the Warden")
 #       line   one sentence for the target frame's tooltip and the journey map (at most 90, no numbers)
 #       tip    the death card's advice when this creature killed you (cards.toml [death]); at most 90
+#       tip_<status>   the same in its place when its bleed, burn or venom was the last blow
 #   [person.<role>]   townspeople: name, a, line (what they are for), hello (what they say first, at most 90),
 #                     prompt (the words after the key at their side: "E  Talk to the smith")
 #   [companion.<preset name of builds.toml>]   the lent squad: name, line (the two-line introduction at the door)
@@ -1445,7 +1446,8 @@ tip = "Three at once is too many. Stay with your squad and drop them one at a ti
 name = "Venomer"
 a = "a venomer"
 line = "Spits thorns that leave venom in you. It stays until you wash it off."
-tip = "The venom killed you, not the thorn. Wash it off at the shrine, and guard the stones."
+tip = ""
+tip_venom = "The venom killed you, not the thorn. Wash it off at the shrine, and guard the stones."
 
 [creature.warden]
 name = "The Warden"
@@ -2714,6 +2716,7 @@ no_guard = "A guard stops a blow like that. Hold {k.guard} when one is coming."
 no_guard_touch = "A guard stops a blow like that. Hold the guard on your bar when one is coming."
 no_parry = "A guard stops a blow like that. Tap {k.guard} just before it lands."
 no_parry_touch = "A guard stops a blow like that. Tap the guard on your bar just before it lands."
+unparried = "That blow cannot be parried. Stay out of its reach between your own blows."
 no_stamina = "You ran out of stamina and your guard dropped. Step back and let it return."
 no_mana = "You ran out of mana. Sit by the fire before the next room: {k.sit}."
 never_healed = "You still had bandages. {k.item} uses one."
@@ -2723,14 +2726,16 @@ alone = "You were ahead of your squad. Let your vanguard go in first."
 effect = "{effect} did most of it. A shrine or Purify washes it off."
 weak_element = "{element} hits you hard. A second element or a cape changes that."
 stood_in_ring = "You stood in the ring. When the ground is marked, leave it."
+hit_all_round = "That hits all round it with no ring first. Stay back between your own blows."
 low_health_start = "You went in hurt. Sit and rest before a fight."
 unbound = "Your build is still free. Try another weapon or spread in the Yard."
 dodge_heavy = "That was a heavy blow. When you see the long windup, step out of it."
 close_in = "It hit you from range. Close the distance, or put a wall between you."
 town_altar = "The altar in the Town will do as well."   # first, to one who fell in the Dungeon with nothing but the Rite before him
 # The zone picks the advice and sends its code (`Death`): UseKit -> never_healed,
-# Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard
-# or no_parry (what the body's own guard is) or teach.dodge (it has none),
+# Cleanse -> effect, StepOut -> stood_in_ring or hit_all_round (it marks nothing first),
+# DodgeHeavy -> dodge_heavy, Guard -> no_guard, no_parry or unparried (what the body's own
+# guard is, and whether the blow can be parried) or teach.dodge (it has none),
 # CloseIn -> close_in. The others are the client's own, from what it saw.
 default = "Watch what it does before it hits. Every blow here can be seen coming."
 
