@@ -15,6 +15,11 @@
 //! (a post of one creature held by another: the other leader): make-ups tried.
 //! Lines that begin with `F` are for a script: `F <fight> <who> <seed> <passed 0|1>
 //! <seconds of the fight> <deaths> <resets> <won after a reset 0|1>`.
+//!
+//! One short test runs in the suite and asserts (2026-12-27, package K15; COMPANIONS.md 11,
+//! "The Captain with the lent squad, in the suite"): the Captain as the content has him, on a
+//! level ground standing for his hollow, falls to a Soldier with the lent squad in most of a
+//! fixed handful of seeds, inside the Warden's line.
 
 mod common;
 
@@ -25,7 +30,7 @@ use glam::Vec3;
 use gm_ai::director::CreatureSpawn;
 use gm_ai::encounter_base;
 use gm_core::build::ContentPack;
-use gm_land::LandWorld;
+use gm_land::{Ground, LandWorld, Tile};
 
 /// The eight bodies a new character is one of.
 const BODIES: &str = "brute,veteran,soldier,huntress,sorceress,elder,whelp,thief";
@@ -110,15 +115,17 @@ struct Run {
     late: bool,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run(
+    on: OnLand,
     fight: &Fight,
     encounter: &str,
     who: &[String],
     squad: &[&str],
     seed: u64,
     captain: Option<(u16, f32, u16)>,
+    kits: u32,
 ) -> Run {
-    let on = land();
     let tune = move |pack: &mut ContentPack| {
         if let Some((health, might, stagger)) = captain {
             for c in pack.creatures.iter_mut().filter(|c| c.key == "captain") {
@@ -158,7 +165,7 @@ fn run(
         late_ms: 0,
         land: Some(on),
         bound: true,
-        kits: kits(),
+        kits,
     });
     let secs = o.cleared_in(encounter);
     Run {
@@ -222,7 +229,7 @@ fn the_valley_s_three_fights_for_a_bound_newcomer() {
             }
             let (mut passed, mut late, mut times) = (0, 0, Vec::new());
             for seed in 1..=seeds {
-                let r = run(&f, encounter, &who, &squad, seed, captain);
+                let r = run(land(), &f, encounter, &who, &squad, seed, captain, kits());
                 println!(
                     "F {name} {} {seed} {} {} {} {} {}",
                     who.join("+").replace("body:", ""),
@@ -252,4 +259,82 @@ fn the_valley_s_three_fights_for_a_bound_newcomer() {
     for line in table {
         println!("{line}");
     }
+}
+
+/// The Dungeon's three, the squad the valley lends (COMPANIONS.md 3.4).
+const LENT: [&str; 3] = ["ironclad", "mender", "frostweaver"];
+/// The Warden's line a boss's fight is held to, engaged to cleared, in seconds (COMPANIONS.md
+/// 11).
+const LINE_S: (u32, u32) = (45, 300);
+/// The Captain's post on the level ground, and where the newcomer starts: the Spring's goal is
+/// 992 and 864 units off his post on the first build (`assets/land/valley/entities.map.txt`).
+const POST: Vec3 = Vec3::new(4096.0, 4096.0, 0.0);
+const FROM_POST: Vec3 = Vec3::new(-992.0, -864.0, 0.0);
+
+/// A level ground of two by two tiles of 4,096 units, 64 units up: the Captain's hollow is
+/// level (`assets/land/valley/params.toml`, `hollow`), about 60 m across, its banks and the
+/// pool behind him left out.
+fn level() -> OnLand {
+    static LEVEL: OnceLock<LandWorld> = OnceLock::new();
+    let world = LEVEL.get_or_init(|| {
+        let tiles = [[0, 0], [1, 0], [0, 1], [1, 1]]
+            .map(|at| Tile::from_fn(at, 4096, 64, |_, _| 4 * 64).unwrap())
+            .to_vec();
+        LandWorld::new(Ground::new(tiles).unwrap(), Vec::new()).unwrap()
+    });
+    OnLand { side: 4096, world }
+}
+
+/// The Captain alone at his post on the level ground, the newcomer at the Spring's goal.
+fn the_captain_on_level_ground() -> Fight {
+    let z = |p: Vec3| p.truncate().extend(64.0 + 40.0);
+    let start = z(POST + FROM_POST);
+    Fight {
+        posts: vec![CreatureSpawn {
+            creature: "captain".into(),
+            encounter: "spring".into(),
+            origin: z(POST),
+            yaw: 270.0,
+        }],
+        start,
+        yaw: (-FROM_POST.y).atan2(-FROM_POST.x).to_degrees(),
+        shrines: Vec::new(),
+    }
+}
+
+/// Seeds of the suite's fight, and how many of them must be won.
+const SEEDS: u64 = 6;
+const WON: u32 = 4;
+
+/// The measure asserts (a cold review's finding: the sweep above is ignored and asserts
+/// nothing). One body, the Soldier (the journey's gate's), with the lent squad and no
+/// bandages, against the Captain as the content has him, six seeds: the fight is won at its
+/// first go inside the Warden's line in at least four of them. Measured on the first build
+/// (COMPANIONS.md 11): 8 of 8 for the Soldier, median 152 s; 7 or 8 of 8 for every body. On
+/// this ground 5 of these 6 (11 of the first 12 seeds, 98 to 166 s): COMPANIONS.md 11, "The
+/// Captain with the lent squad, in the suite". No wall clock: the fight's seconds are the
+/// zone's ticks.
+#[test]
+fn the_captain_falls_to_a_soldier_with_the_lent_squad() {
+    let fight = the_captain_on_level_ground();
+    let who = ["body:soldier".to_string()];
+    let mut won = 0;
+    let mut seen = Vec::new();
+    for seed in 1..=SEEDS {
+        let r = run(level(), &fight, "spring", &who, &LENT, seed, None, 0);
+        let inside = r.secs.is_some_and(|s| (LINE_S.0..=LINE_S.1).contains(&s));
+        println!(
+            "seed {seed}: passed {}, {} s, deaths {}, resets {}",
+            r.passed,
+            r.secs.map_or("-".into(), |s| s.to_string()),
+            r.deaths,
+            r.resets
+        );
+        seen.push((seed, r.passed, r.secs));
+        won += (r.passed && inside) as u32;
+    }
+    assert!(
+        won >= WON,
+        "the Captain fell inside {LINE_S:?} s in {won} of {SEEDS}: {seen:?}"
+    );
 }

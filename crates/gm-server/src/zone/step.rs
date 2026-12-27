@@ -27,6 +27,7 @@ impl Run {
         self.step_raid();
         self.practice_bounds();
         self.expire_hires();
+        self.lend_by_place();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
@@ -148,6 +149,7 @@ impl Run {
                     s.kick(w(W::SaidKickedIdleText), 5);
                 }
             }
+            self.keep_inside();
         }
     }
 

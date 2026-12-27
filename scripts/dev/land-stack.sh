@@ -31,7 +31,8 @@
 # names another) and so is its map's name, the land's directory's (a trial's `map` is read
 # against it: target/land/town, a link to target/land/first, built when missing; --land DIR names
 # another directory called `town`), with the Dungeon and the Arena beside it as map zones,
-# started as play.sh starts them. A new character arrives at the Gateway, among the valley's
+# started as play.sh starts them; the land's zone lends the Dungeon's three in Monastery Valley
+# to a bound character (docs/COMPANIONS.md 3.4). A new character arrives at the Gateway, among the valley's
 # people (its places); --people N > 0 brings play.sh's five sellers to the Green's stall grid
 # (any N; 0: nobody). The stack remembers it was started so: status, people and bot know.
 #
@@ -307,27 +308,30 @@ start() {
   [[ -s "$D/hub.der" ]] || { tail -5 "$D/log/hub.log"; echo "the hub did not come up"; "$PLAY" stop; exit 1; }
   local arrive=(); [[ -n "$ARRIVE" ]] && arrive=(--arrive-at "$ARRIVE")
   # The journey's traders are drawn as traders, by their names (play.sh's, of a fresh database).
-  local looks=()
+  local looks=() lend=() arena_door="" dungeon_door=""
   if [[ "$JOURNEY" == 1 ]]; then
     local who
     for who in "${SELLERS[@]}"; do looks+=(--keeper-look "${who#*=}=${who%%=*}"); done
+    # The Arena's and the Dungeon's doors, read from play.sh as scripts/check-journey.sh reads
+    # them. The valley lends the Dungeon's three to a bound character (its journey past the
+    # Rite) while he stands in it (docs/COMPANIONS.md 3.4).
+    arena_door="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
+    dungeon_door="$(sed -n 's/^ *zone dungeon .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
+    [[ -n "$arena_door" && -n "$dungeon_door" ]] || { echo "land-stack: no 'zone arena|dungeon ... --requires' in $PLAY"; "$PLAY" stop; exit 1; }
+    lend=(--squads --recruits ironclad,mender,frostweaver --lend-in monastery_valley --lend-after rite)
   fi
   # The country in one process (WORLD.md 5): a wild zone (every human of one team, as the
   # town is not), the land read once.
   GM_ZONE_SECRET="$(secret zone-secret)" "$B/gm-server" --land "$land" "${arrive[@]}" --wild \
     --listen "127.0.0.1:$((P + 2))" --cert-out "$D/$ZONE.der" --hub "$HUB" --hub-cert "$D/hub.der" \
     --zone-id "$ZONE" --report-secs 30 --max-players 256 --web-listen "127.0.0.1:$((P + 3))" \
-    --tuning "$D/tuning.toml" "${looks[@]}" >"$D/log/$ZONE.log" 2>&1 &
+    --tuning "$D/tuning.toml" "${looks[@]}" "${lend[@]}" >"$D/log/$ZONE.log" 2>&1 &
   echo $! >>"$D/pids"
   local zones=("$ZONE")
   if [[ "$JOURNEY" == 1 ]]; then
     # The Arena and the Dungeon beside it, as play.sh starts them (their doors read from it,
     # as scripts/check-journey.sh reads them): the Arena for the bound, the Dungeon for whoever
     # has beaten the Yard's master, its lent squad, its arrivals at its entry.
-    local arena_door dungeon_door
-    arena_door="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
-    dungeon_door="$(sed -n 's/^ *zone dungeon .*--requires \([a-z_,]*\).*/\1/p' "$PLAY")"
-    [[ -n "$arena_door" && -n "$dungeon_door" ]] || { echo "land-stack: no 'zone arena|dungeon ... --requires' in $PLAY"; "$PLAY" stop; exit 1; }
     map_zone arena $((P + 4)) --replay-dir "$D/replays" --requires "$arena_door" --behind-a-door
     map_zone dungeon $((P + 6)) --requires "$dungeon_door" --peace-for-unbound --behind-a-door --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
     zones+=(arena dungeon)

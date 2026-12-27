@@ -823,6 +823,34 @@ impl Director {
         self.events.push(DirectorEvent::Removed { id });
     }
 
+    /// The recruits a zone lent `commander` leave (it walked out of where the land lends,
+    /// COMPANIONS.md 3.4); its hires stay. How many left. Whoever calls sees to it that the
+    /// commander is in no engaged encounter ([`Director::engaged`]): a ledger never loses a
+    /// participant in the middle of a fight.
+    pub fn dismiss_recruits(&mut self, zone: &mut Zone, commander: EntityId) -> usize {
+        let Some(members) = self.squads.get_mut(&commander) else {
+            return 0;
+        };
+        let (lent, kept): (Vec<Member>, Vec<Member>) =
+            std::mem::take(members).into_iter().partition(|m| m.recruit);
+        *members = kept;
+        if members.is_empty() {
+            self.squads.remove(&commander);
+        }
+        for m in &lent {
+            self.drop_member(zone, m.id);
+        }
+        if !lent.is_empty() {
+            self.events.push(DirectorEvent::Squad { commander });
+        }
+        lent.len()
+    }
+
+    /// Whether `commander` has a recruit in its squad, standing or down.
+    pub fn has_recruits(&self, commander: EntityId) -> bool {
+        self.squad(commander).iter().any(|m| m.recruit)
+    }
+
     /// One companion leaves (its hire ended).
     pub fn remove_companion(&mut self, zone: &mut Zone, id: EntityId) {
         let Some(commander) = self.owners.get(&id).copied() else {
@@ -1085,10 +1113,38 @@ impl Director {
     }
 
     /// An order from `commander` for the squad slots in `slots` (COMPANIONS.md 5.3).
-    /// `visible`: whether the commander's client is being sent that body.
+    /// `visible`: whether the commander's client is being sent that body. With no world: on
+    /// land a `MoveTo` is refused, as it always was there ([`Director::order_on`] asks the
+    /// land's tiles).
     pub fn order(
         &mut self,
         zone: &Zone,
+        commander: EntityId,
+        slots: u8,
+        order: Order,
+        visible: &dyn Fn(EntityId) -> bool,
+    ) -> Result<(), String> {
+        self.order_in(zone, None, commander, slots, order, visible)
+    }
+
+    /// [`Director::order`] with the zone's world: on land a `MoveTo` is checked and snapped on
+    /// the held tiles (docs/WORLD.md 7, "Orders on land"); on a map as `order`.
+    pub fn order_on(
+        &mut self,
+        zone: &Zone,
+        world: &dyn CollisionWorld,
+        commander: EntityId,
+        slots: u8,
+        order: Order,
+        visible: &dyn Fn(EntityId) -> bool,
+    ) -> Result<(), String> {
+        self.order_in(zone, Some(world), commander, slots, order, visible)
+    }
+
+    fn order_in(
+        &mut self,
+        zone: &Zone,
+        world: Option<&dyn CollisionWorld>,
         commander: EntityId,
         slots: u8,
         order: Order,
@@ -1117,26 +1173,39 @@ impl Director {
         if addressed.is_empty() {
             return Err("no such companion".into());
         }
+        // On land, the floor of the held tiles a `MoveTo` goes to.
+        let mut on_tiles: Option<Vec3> = None;
         match order {
             Order::MoveTo(point) => {
                 if !point.is_finite() || (point - c.mover.mv.origin).length() > MOVE_TO_RANGE {
                     return Err("too far".into());
                 }
-                let node = self
-                    .nav
-                    .nearest(point)
-                    .filter(|&n| (self.nav.pos(n) - point).truncate().length() <= MOVE_TO_SNAP)
-                    .ok_or("nobody can stand there")?;
-                for &i in &addressed {
-                    let from = zone
-                        .player(members[i].id)
-                        .map_or(point, |p| p.mover.mv.origin);
-                    let reachable = self
+                if let (Some(land), Some(world)) = (&self.land, world) {
+                    let from: Vec<Vec3> = addressed
+                        .iter()
+                        .map(|&i| {
+                            zone.player(members[i].id)
+                                .map_or(point, |p| p.mover.mv.origin)
+                        })
+                        .collect();
+                    on_tiles = Some(land.move_to(world, point, &from)?);
+                } else {
+                    let node = self
                         .nav
-                        .nearest(from)
-                        .is_some_and(|a| self.nav.reachable_node(a, node));
-                    if !reachable {
-                        return Err("there is no way there".into());
+                        .nearest(point)
+                        .filter(|&n| (self.nav.pos(n) - point).truncate().length() <= MOVE_TO_SNAP)
+                        .ok_or("nobody can stand there")?;
+                    for &i in &addressed {
+                        let from = zone
+                            .player(members[i].id)
+                            .map_or(point, |p| p.mover.mv.origin);
+                        let reachable = self
+                            .nav
+                            .nearest(from)
+                            .is_some_and(|a| self.nav.reachable_node(a, node));
+                        if !reachable {
+                            return Err("there is no way there".into());
+                        }
                     }
                 }
             }
@@ -1163,13 +1232,15 @@ impl Director {
             let frame_now = zone
                 .player(m.id)
                 .map_or(now, |p| p.last_input_tick.wrapping_add(1));
-            // A `MoveTo` goes to the standable spot nearest the point.
-            let order = match order {
-                Order::MoveTo(point) => {
-                    Order::MoveTo(self.nav.nearest(point).map_or(point, |n| self.nav.pos(n)))
-                }
-                o => o,
-            };
+            // A `MoveTo` goes to the standable spot nearest the point (on land, the held
+            // tiles' floor found above).
+            let order =
+                match order {
+                    Order::MoveTo(point) => Order::MoveTo(on_tiles.unwrap_or_else(|| {
+                        self.nav.nearest(point).map_or(point, |n| self.nav.pos(n))
+                    })),
+                    o => o,
+                };
             m.mind.set_order(order, here, frame_now);
         }
         self.events.push(DirectorEvent::Squad { commander });

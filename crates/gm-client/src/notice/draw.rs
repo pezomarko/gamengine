@@ -127,7 +127,7 @@ impl Notices {
         self.answer = self.answer.take().filter(|(_, left)| *left > 0.0);
         if open {
             if !f.typing {
-                corner(ui, at, f);
+                corner(ui, at, f, &self.area);
             }
             // The count stands on the foot of the toasts' lane, and the lane ends over it.
             let mut lanes = *at;
@@ -571,19 +571,21 @@ fn toast_plate<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, rows: &[Vec<(Ink, String)
 }
 
 /// The corner plate: where this is, and the two keys nothing else tells of.
-fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
+fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>, area: &str) {
     let Some((right, foot)) = at.corner else {
         return;
     };
     let s = ui.scale;
     let (gap, pad, h) = (4.0 * s, 6.0 * s, 22.0 * s);
+    // The zone, and the named place of it the body stands in beside it.
+    let mut place = crate::words::place(f.here).0.to_string();
+    if !area.is_empty() {
+        place = format!("{place}{}{}", w(W::RulesJoin), crate::words::place(area).0);
+    }
     let here = if f.here.is_empty() {
         String::new()
     } else {
-        say(
-            W::CornerHere,
-            &[("place", crate::words::place(f.here).0.into())],
-        )
+        say(W::CornerHere, &[("place", place.as_str().into())])
     };
     let keys = [w(W::CornerMenu), w(W::CornerChat)].map(|k| pieces(k, f.keys, f.platform));
     // The parts stand three gaps apart, the words of one a gap from its key.
@@ -605,7 +607,11 @@ fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
     for sentence in &keys {
         x = run(ui, Style::Small, Ink::Dim, sentence, x, r.y, h, gap) + apart;
     }
-    let said = crate::words::corner(f.here, f.keys, f.platform);
+    let said = crate::words::corner(
+        if f.here.is_empty() { "" } else { &place },
+        f.keys,
+        f.platform,
+    );
     saw(ui, id!("notice.corner"), &said, r, Style::Small);
 }
 

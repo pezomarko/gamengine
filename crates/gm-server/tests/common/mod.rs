@@ -216,6 +216,8 @@ pub fn zone_of(
                 peace_for_unbound: false,
                 squads,
                 recruits,
+                lend_in: Vec::new(),
+                lend_after: Vec::new(),
                 arrive_at_entry: false,
                 arrive_at: Vec::new(),
                 sky: Default::default(),

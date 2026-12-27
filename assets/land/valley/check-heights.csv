@@ -108,7 +108,7 @@ x_u,y_u,height_quarter_units,shaped_by,where
 103808,116608,38333,natural,mv
 127232,49664,30787,natural,mv
 80384,77184,26281,natural,mv
-72704,124288,37504,natural,mv
+72704,124288,37540,natural,mv
 130048,111232,38885,natural,mv
 50944,123392,75596,natural,mv
 97792,124544,39760,natural,mv
@@ -266,10 +266,10 @@ x_u,y_u,height_quarter_units,shaped_by,where
 85376,78720,26548,natural,mv
 66816,97408,30938,natural,mv
 47744,131840,57045,natural,mv
-66304,122880,38058,natural,mv
+66304,122880,38402,natural,mv
 128384,66944,30799,natural,mv
 129152,60032,30714,natural,mv
-69888,124032,37740,natural,mv
+69888,124032,37901,natural,mv
 85248,108288,34471,natural,mv
 125440,117888,39825,natural,mv
 119424,124416,42110,natural,mv
@@ -352,7 +352,7 @@ x_u,y_u,height_quarter_units,shaped_by,where
 63488,49664,36391,natural,mv
 119552,48640,32861,natural,mv
 77056,86272,27902,natural,mv
-61184,119808,37733,natural,mv
+61184,119808,39482,natural,mv
 100480,131584,44663,natural,mv
 106240,127616,41561,natural,mv
 106112,128640,41438,natural,mv
@@ -434,7 +434,7 @@ x_u,y_u,height_quarter_units,shaped_by,where
 115584,102912,34519,v_road,mv
 83840,113792,35665,natural,mv
 90752,126592,39221,natural,mv
-68864,123008,37566,natural,mv
+68864,123008,38789,natural,mv
 97280,58112,26403,natural,mv
 62208,97280,31233,natural,mv
 92800,66304,25360,natural,mv
@@ -515,7 +515,7 @@ x_u,y_u,height_quarter_units,shaped_by,where
 111488,87552,29873,natural,mv
 109056,116992,38057,natural,mv
 99456,89344,27599,natural,mv
-60800,118400,36806,natural,mv
+60800,118400,38016,v_quarry,mv
 132864,105216,36180,natural,mv
 93952,109312,35840,v_monastery,mv
 104448,94208,30042,natural,mv
@@ -679,8 +679,8 @@ x_u,y_u,height_quarter_units,shaped_by,where
 65664,116352,35200,v_quarry,across the Old Quarry and the door's cutting
 65792,116352,35200,v_quarry,across the Old Quarry and the door's cutting
 65920,116224,35200,v_quarry,across the Old Quarry and the door's cutting
-66048,116096,34475,v_quarry,across the Old Quarry and the door's cutting
-66048,116096,34475,v_quarry,across the Old Quarry and the door's cutting
+66048,116096,34176,v_quarry,across the Old Quarry and the door's cutting
+66048,116096,34176,v_quarry,across the Old Quarry and the door's cutting
 66176,115968,34176,v_quarry,across the Old Quarry and the door's cutting
 66304,115840,34176,v_quarry,across the Old Quarry and the door's cutting
 66432,115840,34176,v_quarry,across the Old Quarry and the door's cutting
@@ -759,27 +759,27 @@ x_u,y_u,height_quarter_units,shaped_by,where
 73344,109568,33234,natural,across the Old Quarry and the door's cutting
 73472,109568,33244,natural,across the Old Quarry and the door's cutting
 73600,109440,33213,natural,across the Old Quarry and the door's cutting
-73344,107520,32682,v_road,the Dungeon Road into the cutting
-73216,107648,32694,v_road,the Dungeon Road into the cutting
-73216,107776,32674,v_road,the Dungeon Road into the cutting
-73216,107904,32655,v_road,the Dungeon Road into the cutting
-73088,108032,32628,v_road,the Dungeon Road into the cutting
-73088,108160,32609,v_road,the Dungeon Road into the cutting
-73088,108288,32599,v_cutting,the Dungeon Road into the cutting
-72960,108416,32563,v_road,the Dungeon Road into the cutting
-72960,108544,32543,v_road,the Dungeon Road into the cutting
-72960,108672,32538,v_cutting,the Dungeon Road into the cutting
-72832,108672,32516,v_road,the Dungeon Road into the cutting
-72832,108800,32497,v_road,the Dungeon Road into the cutting
-72832,108928,32487,v_road,the Dungeon Road into the cutting
-72704,109056,32451,v_road,the Dungeon Road into the cutting
-72704,109184,32431,v_road,the Dungeon Road into the cutting
-72704,109312,32435,v_cutting,the Dungeon Road into the cutting
-72576,109440,32385,v_road,the Dungeon Road into the cutting
-72576,109568,32372,v_road,the Dungeon Road into the cutting
-72576,109696,32375,v_cutting,the Dungeon Road into the cutting
+73344,107520,32320,v_road,the Dungeon Road into the cutting
+73216,107648,32320,v_road,the Dungeon Road into the cutting
+73216,107776,32320,v_road,the Dungeon Road into the cutting
+73216,107904,32320,v_road,the Dungeon Road into the cutting
+73088,108032,32320,v_road,the Dungeon Road into the cutting
+73088,108160,32320,v_road,the Dungeon Road into the cutting
+73088,108288,32320,v_cutting,the Dungeon Road into the cutting
+72960,108416,32320,v_road,the Dungeon Road into the cutting
+72960,108544,32320,v_road,the Dungeon Road into the cutting
+72960,108672,32320,v_cutting,the Dungeon Road into the cutting
+72832,108672,32320,v_road,the Dungeon Road into the cutting
+72832,108800,32320,v_road,the Dungeon Road into the cutting
+72832,108928,32320,v_road,the Dungeon Road into the cutting
+72704,109056,32320,v_road,the Dungeon Road into the cutting
+72704,109184,32320,v_road,the Dungeon Road into the cutting
+72704,109312,32320,v_cutting,the Dungeon Road into the cutting
+72576,109440,32320,v_road,the Dungeon Road into the cutting
+72576,109568,32320,v_road,the Dungeon Road into the cutting
+72576,109696,32320,v_cutting,the Dungeon Road into the cutting
 72448,109824,32319,v_road,the Dungeon Road into the cutting
-72448,109952,32332,v_cutting,the Dungeon Road into the cutting
+72448,109952,32320,v_cutting,the Dungeon Road into the cutting
 72448,110080,32314,v_cutting,the Dungeon Road into the cutting
 72320,110208,32256,v_road,the Dungeon Road into the cutting
 72320,110336,32266,v_cutting,the Dungeon Road into the cutting

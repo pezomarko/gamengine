@@ -520,14 +520,17 @@ struct SolidVertex {
     uv: [f32; 2],
 }
 
-/// A tile as the shader is told of it, an instance: 32 bytes.
+/// A tile as the shader is told of it, an instance: 48 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 struct TileInstance {
     /// Its corner's x and y, its base and its height step, units.
     corner: [f32; 4],
-    /// How far its skirts hang, and how far apart its nodes are.
+    /// How far its skirts hang, and how far apart its nodes are; where its kinds' block
+    /// begins.
     more: [f32; 4],
+    /// Where its relief's block begins (`relief_block`), texels, and 1 where it has one.
+    relief: [f32; 4],
 }
 
 /// A solid drawn only when the eye is farther than its distance (WORLD.md 14, "Drawn near,
@@ -638,6 +641,9 @@ pub struct TileMesh {
     /// Its cells' kinds with a ring of its neighbours' round them, (cells + 2) a side,
     /// row by row from the south-west (a kind of no tile held: the nearest of its own).
     kinds: Vec<u8>,
+    /// Its relief from the full heights, a texel every second node with a ring
+    /// (`relief_block`).
+    relief: Vec<u8>,
     /// A tile of the last ring: meshed and drawn at its coarsest step alone.
     coarse: bool,
 }
@@ -647,6 +653,8 @@ pub struct Mesh {
     side: u32,
     spacing: u32,
     tiles: Vec<TileMesh>,
+    /// How many tiles the land has: the most that are ever held at once.
+    tiles_of_land: usize,
     /// The scenery models the tiles' instances index (the manifest's `modl`), the pack's
     /// scenery they are read from (none: no tree is drawn), and the bands' ends where
     /// they are not the adapter's own (`--land-trees`).
@@ -766,12 +774,14 @@ impl Land {
         self.coming.waiting = waiting;
     }
 
+    /// Whether the world holds the tiles and the pieces about `body`: one that failed to
+    /// come is not held, a tile as a piece (review RV11, finding 10), and keeps a placed
+    /// body's wait to its end.
     #[cfg(target_arch = "wasm32")]
     pub fn holds_about(&self, body: Vec3) -> bool {
         self.stream.holds_about(body)
             && pieces_held(&self.stream.making().land.manifest.pieces, body, |name| {
                 self.world.pieces().iter().any(|w| w.name == name)
-                    || self.coming.failed.contains(name)
             })
     }
 
@@ -914,6 +924,7 @@ impl Land {
             side: making.land.manifest.side,
             spacing: making.land.manifest.spacing,
             tiles,
+            tiles_of_land,
             models: making.land.manifest.models.clone(),
             pack: None,
             bands: None,
@@ -1709,6 +1720,59 @@ fn step_indices(cells: u32, hole: impl Fn(u32, u32) -> bool) -> Vec<u16> {
     out
 }
 
+/// The units of a hollow a step of `relief_block`'s third byte is: 128 steps either way
+/// hold 32 m.
+const HOLLOW_UNIT: f32 = 8.0;
+
+/// A tile's relief from the full heights, which the far ground is lit by (land.wgsl
+/// `relief_at`; LOOK.md 15.5, "The far faces"): the coarsest step draws a node every
+/// 32 m, and its normals are smoothed over 64 m, so a buttress or a gully finer than that
+/// did not light. A texel every second node of a tile of `n` cells and a ring of them
+/// round it (a read between two tiles finds both), RGBA bytes row by row from the
+/// south-west, texel `a` at node `2a - 1`: the normal's x and y across four nodes, how far
+/// the node lies under the mean of a ring of eight nodes four off (a hollow above 128, a
+/// rib below, `HOLLOW_UNIT` a step), and 255. `height` gives a node's height by its place
+/// from the tile's south-west corner where a tile holding it is held; elsewhere the
+/// nearest of the tile's own stands in.
+fn relief_block(n: u32, spacing: f32, height: impl Fn(i64, i64) -> Option<f32>) -> Vec<u8> {
+    let side = n.div_ceil(2) as i64 + 2;
+    let last = n as i64;
+    let h = |i: i64, j: i64| {
+        height(i, j)
+            .or_else(|| height(i.clamp(0, last), j.clamp(0, last)))
+            .unwrap_or(0.0)
+    };
+    const RING: [(i64, i64); 8] = [
+        (4, 0),
+        (-4, 0),
+        (0, 4),
+        (0, -4),
+        (3, 3),
+        (-3, 3),
+        (3, -3),
+        (-3, -3),
+    ];
+    let byte = |v: f32| (v.clamp(-1.0, 1.0) * 127.5 + 127.5).round() as u8;
+    let mut out = Vec::with_capacity((side * side * 4) as usize);
+    for b in 0..side {
+        for a in 0..side {
+            let (i, j) = (2 * a - 1, 2 * b - 1);
+            let run = 4.0 * spacing;
+            let (nx, ny) = (
+                (h(i - 2, j) - h(i + 2, j)) / run,
+                (h(i, j - 2) - h(i, j + 2)) / run,
+            );
+            let length = (nx * nx + ny * ny + 1.0).sqrt();
+            let mean = RING.iter().map(|&(di, dj)| h(i + di, j + dj)).sum::<f32>() / 8.0;
+            let hollow = ((mean - h(i, j)) / HOLLOW_UNIT + 128.0)
+                .round()
+                .clamp(0.0, 255.0);
+            out.extend([byte(nx / length), byte(ny / length), hollow as u8, 255]);
+        }
+    }
+    out
+}
+
 /// How far a tile's skirts hang: the most any of its four edges stands off the straight
 /// lines a coarser step draws between every second, fourth or eighth of its nodes, and a
 /// margin. Two tiles that share an edge find the same there, so whichever stands higher
@@ -1977,6 +2041,15 @@ impl TileMesh {
                 kind_block.push(around_kind[around(i, j)].unwrap_or_else(own));
             }
         }
+        // The relief the far ground is lit by: from the full heights, the tile's own and
+        // its neighbours' where they are held, else the nearest of its own.
+        let relief = relief_block(n, tile.spacing() as f32, |i, j| {
+            if (0..=n as i64).contains(&i) && (0..=n as i64).contains(&j) {
+                Some(tile.height(i as u32, j as u32))
+            } else {
+                heights.at(node_x + i, node_y + j)
+            }
+        });
         let mut ground = Vec::new();
         let mut first = [0u32; STEPS];
         let mut holes: [Vec<bool>; STEPS] = Default::default();
@@ -2292,6 +2365,7 @@ impl TileMesh {
                     tile.scale().units(),
                 ],
                 more: [drop, tile.spacing() as f32, 0.0, 0.0],
+                relief: [0.0; 4],
             },
             low: low - drop,
             high,
@@ -2308,6 +2382,7 @@ impl TileMesh {
             falls: falls.len(),
             grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances, &data.within_m),
             kinds: kind_block,
+            relief,
             coarse,
         }
     }
@@ -2453,6 +2528,10 @@ pub struct Drawn {
     atlas: KindAtlas,
     kinds_texture: wgpu::Texture,
     kinds_free: Vec<u32>,
+    /// The tiles' relief (`relief_block`): a block a tile's slot, as many as the land has
+    /// tiles where they fit.
+    relief: KindAtlas,
+    relief_texture: wgpu::Texture,
     /// Where the last frame drew its coarsest step from, units.
     fine_to: Option<f64>,
     side: f64,
@@ -2722,13 +2801,19 @@ fn noise_texture(gpu: &Gpu) -> wgpu::Texture {
 
 /// The near tiles' kinds in one picture of bytes: a block of (cells + 2) a side a slot, in
 /// rows of `columns` blocks (WORLD.md 8, "The land wears its tiles"); a tile takes a slot
-/// while it is near enough for its tiles to be read (`Drawn::prepare`).
+/// while it is near enough for its tiles to be read (`Drawn::prepare`). And the tiles'
+/// relief in one picture of RGBA bytes laid out alike (`KindAtlas::relief`), a slot by the
+/// tile's own slot.
 struct KindAtlas {
     columns: u32,
     block: u32,
     width: u32,
     height: u32,
     count: u32,
+    format: wgpu::TextureFormat,
+    /// The bytes of a texel, and what a texel is before a block is written.
+    texel: u32,
+    fill: u8,
 }
 
 /// The slots of the kinds' picture: tiles within the tiles' reach and two tiles' sides
@@ -2755,6 +2840,9 @@ impl KindAtlas {
                 width: 1,
                 height: 1,
                 count: 0,
+                format: wgpu::TextureFormat::R8Uint,
+                texel: 1,
+                fill: NO_KIND,
             };
         }
         KindAtlas {
@@ -2763,6 +2851,21 @@ impl KindAtlas {
             width,
             height,
             count,
+            format: wgpu::TextureFormat::R8Uint,
+            texel: 1,
+            fill: NO_KIND,
+        }
+    }
+
+    /// `count` blocks of the relief of tiles of `cells` a side (`relief_block`), within a
+    /// side of `max_side`; none where they do not fit (the far ground is then lit by its
+    /// vertices' normals).
+    fn relief(count: u32, cells: u32, max_side: u32) -> KindAtlas {
+        KindAtlas {
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            texel: 4,
+            fill: 128,
+            ..KindAtlas::slots(count, cells.div_ceil(2), max_side)
         }
     }
 
@@ -2788,16 +2891,16 @@ impl KindAtlas {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R8Uint,
+            format: self.format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
         gpu.queue.write_texture(
             tex.as_image_copy(),
-            &vec![NO_KIND; (self.width * self.height) as usize],
+            &vec![self.fill; (self.width * self.height * self.texel) as usize],
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(self.width),
+                bytes_per_row: Some(self.width * self.texel),
                 rows_per_image: Some(self.height),
             },
             size,
@@ -2807,7 +2910,7 @@ impl KindAtlas {
 
     /// A tile's block of `kinds` written into slot `k` of `texture`.
     fn write(&self, gpu: &Gpu, texture: &wgpu::Texture, k: usize, kinds: &[u8]) {
-        if self.block == 0 || kinds.len() != (self.block * self.block) as usize {
+        if self.block == 0 || kinds.len() != (self.block * self.block * self.texel) as usize {
             return;
         }
         let [x, y] = self.origin(k);
@@ -2821,7 +2924,7 @@ impl KindAtlas {
             kinds,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(self.block),
+                bytes_per_row: Some(self.block * self.texel),
                 rows_per_image: Some(self.block),
             },
             wgpu::Extent3d {
@@ -2920,6 +3023,17 @@ impl Drawn {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
                     count: None,
                 },
+                // The tiles' relief, which the far ground is lit by.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: both,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let block = device.create_buffer(&wgpu::BufferDescriptor {
@@ -2986,6 +3100,13 @@ impl Drawn {
         });
         let kinds_texture = atlas.texture(gpu);
         let kinds_view = kinds_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let relief = KindAtlas::relief(
+            mesh.tiles_of_land as u32,
+            cells,
+            device.limits().max_texture_dimension_2d,
+        );
+        let relief_texture = relief.texture(gpu);
+        let relief_view = relief_texture.create_view(&wgpu::TextureViewDescriptor::default());
         let noise_view = noise_texture(gpu).create_view(&wgpu::TextureViewDescriptor::default());
         let kind_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("land kinds"),
@@ -3023,6 +3144,10 @@ impl Drawn {
                     binding: 6,
                     resource: wgpu::BindingResource::Sampler(&kind_sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(&relief_view),
+                },
             ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -3033,7 +3158,7 @@ impl Drawn {
         let tile_layout = wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<TileInstance>() as u64,
             step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4],
+            attributes: &wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 6 => Float32x4],
         };
         let target = [Some(wgpu::ColorTargetState {
             format: color_format,
@@ -3242,6 +3367,8 @@ impl Drawn {
             atlas,
             kinds_texture,
             kinds_free,
+            relief,
+            relief_texture,
             fine_to: None,
             side: mesh.side as f64,
             spacing: mesh.spacing as f32,
@@ -3304,6 +3431,14 @@ impl Drawn {
         }
         let mut instance = t.instance;
         (instance.more[2], instance.more[3]) = (0.0, 0.0);
+        // Its relief in the block of its slot, where the land's blocks fit.
+        instance.relief = if (k as u32) < self.relief.slots_count() && !t.relief.is_empty() {
+            self.relief.write(gpu, &self.relief_texture, k, &t.relief);
+            let at = self.relief.origin(k);
+            [at[0] as f32, at[1] as f32, 1.0, 0.0]
+        } else {
+            [0.0; 4]
+        };
         self.instance_data[k] = instance;
         self.write_instance(gpu, k);
         let side = self.side;
@@ -5377,6 +5512,38 @@ mod tests {
         );
         assert!(shown.held.contains_key(&[11, 0]) && shown.held.contains_key(&[13, 0]));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The far ground's relief (LOOK.md 15.5, "The far faces"): a plane's normal and no
+    /// hollow; a bowl's floor a hollow and a dome's top a rib; past the tiles held, the
+    /// tile's own edge stands in.
+    #[test]
+    fn a_tiles_relief_is_its_full_heights_normal_and_hollow() {
+        let (n, side) = (16u32, 10usize);
+        let texel = |b: &[u8], a: usize, c: usize| -> [u8; 4] {
+            b[(c * side + a) * 4..(c * side + a) * 4 + 4]
+                .try_into()
+                .unwrap()
+        };
+        // A plane rising two units a node (four apart) along x: its normal is (-0.5, 0, 1)
+        // made unit, and it lies under its ring by nothing.
+        let plane = relief_block(n, 4.0, |i, _| Some(i as f32 * 2.0));
+        assert_eq!(plane.len(), side * side * 4);
+        assert!(plane.chunks(4).all(|t| t == [70, 128, 128, 255]));
+        // A bowl about node (7, 7), texel 4's: under its ring by 8.5 steps; a dome: over it
+        // (rounded away from nothing).
+        let bowl = |i: i64, j: i64| ((i - 7).pow(2) + (j - 7).pow(2)) as f32 * 4.0;
+        let hollow = relief_block(n, 4.0, |i, j| Some(bowl(i, j)));
+        let rib = relief_block(n, 4.0, |i, j| Some(-bowl(i, j)));
+        assert_eq!(texel(&hollow, 4, 4), [128, 128, 128 + 9, 255]);
+        assert_eq!(texel(&rib, 4, 4), [128, 128, 128 - 8, 255]);
+        // Held alone: within the tile as the plane; the ring from the tile's own edge.
+        let lone = relief_block(n, 4.0, |i, j| {
+            ((0..=16).contains(&i) && (0..=16).contains(&j)).then_some(i as f32 * 2.0)
+        });
+        assert_eq!(texel(&lone, 4, 4), [70, 128, 128, 255]);
+        assert_eq!(texel(&lone, 0, 4)[1..], [128, 128, 255]);
+        assert!(texel(&lone, 0, 4)[0] > 70);
     }
 
     /// WebGL2 has no gather (WORLD.md 8, "The land in a browser"): the GL backend's land
