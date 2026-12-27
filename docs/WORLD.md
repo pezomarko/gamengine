@@ -4188,7 +4188,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the valley's rest places lie at most 816 m from their nearest neighbour (r9), so no walked
   ground of the valley's middle is more than about 408 m from one. The first cure, clearing the
   saved place of every character whose `pos_zone` is `town` before the land is served as `town`,
-  is the switch-over's.
+  is the switch-over's. 2026-12-27 (package K15; review RV12, finding 2): the bound holds only
+  outside every zone of the land. Inside a zone a saved place that is no open ground is put at
+  the rest place nearest to it, however far: the "408 m" above did not follow from the gap
+  between rest places (the Lower Farm lies whole up to 631 m from every rest place, 53 % of the
+  Old Quarry, where the Dungeon's door stands, up to 802 m, and each outer zone has one rest
+  place), and the Gateway is no place to send a character that lost its ground in the quarry.
+  The Town map's coordinates lie inside the City's zone (it spans about 48,000 units each way
+  round the land's origin), within 512 m of the Great Square's rest places for the most part,
+  so the bound never kept them out of the City: clearing them at the switch-over is their cure.
+  Rejected: a larger bound (an outer zone's single rest place is kilometres from its edges).
 - **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
   a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
   from within that door's reach on the ground's plane, the rule the client's prompt reads;
@@ -4217,7 +4226,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   2026-12-27 (package K13; review RV8, finding 6): a companion follows its commander's peace. It
   is at peace while its commander is (`commander != 0`), read in the same check: no flag of its
   own to keep in step. Until now a bound player's blow on an unbound leader's companion landed,
-  the squad's grievance followed, and the leader stood by untouched.
+  the squad's grievance followed, and the leader stood by untouched. 2026-12-27 (package K15;
+  review RV12, finding 4): in who hurts whom, not in who walks through whom. Only players' own
+  bodies walk through each other for peace; companions collide with each other (one squad's
+  too, PROTOCOL.md 7.5) and with every body but their own commander, at peace or not, so a
+  newcomer's lent squad stands as four bodies and not in one spot. Party mates' own bodies, one
+  of them at peace, still walk through each other. Rejected: only one squad's companions
+  colliding again (another newcomer's squad would then stand inside this one's).
   2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
   for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
   fire" too, where until now Purify and Healing Spring washed nobody but the caster.
@@ -4244,7 +4259,14 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
   harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
   does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
-  the first body's feet as before.
+  the first body's feet as before. 2026-12-27 (package K15; review RV12, finding 3): a squad is
+  one side in the help rule. A companion's hit on another player's body marks its commander too,
+  and a companion counts as having fought lately when its commander has, so a body at peace
+  heals neither the commander whose squad fights a person nor the squad of a commander who does.
+  A bane that lands between two players' bodies marks who laid it, as a blow does, though it
+  does no damage (a Taunt, a Weaken); the one it is laid on is not marked. Rejected: asking every
+  companion of a commander at each help (a walk over the squad for every boon, where one mark at
+  the hit does it).
 - **Peace in the Dungeon, behind a switch** (2026-12-27, package K13; review RV8, finding 5). A
   wild zone that is a map keeps peace for the unbound too when it is started with
   `--peace-for-unbound`: the Dungeon on the land's journey stack (`land-stack.sh --journey`) is,
