@@ -532,7 +532,7 @@ her idle with both) the 65 are 2,517 frames and **152,626 bytes**.
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
 
-- **A hold** is a name and the props that are it: blade, dagger, heavy, spear, staff, wand,
+- **A hold** is a name and the props that are it: blade, dagger, heavy, hafted (2026-12-27), spear, staff, wand,
   bow, gun, shield, focus (the Elder's book, 2026-12-25). The names are the table's; the code knows only *empty*, *other* (a
   prop in no list) and *any*. A body's hold is its right hand's prop, or empty when the
   hand is empty or the weapon is sheathed. A guard and a parry go by the **left** hand's
