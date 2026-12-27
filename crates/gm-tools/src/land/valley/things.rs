@@ -46,6 +46,9 @@ pub struct Rule {
     /// way into the valley there (`[passes] <pass> inside`): a way out's barrier counts the
     /// floors on the valley's side of it (`[barrier_moves] side`).
     pub insides: Vec<([f64; 4], P)>,
+    /// A pass's barrier's own height over the ground at its middle (units; `[passes] wall
+    /// height_m`), in place of its table's top (G22, with `[pass_glacis]`).
+    pub way_out_over_u: Option<f64>,
 }
 
 /// A way a body leaves the ground at a barrier (`[barrier_moves] moves`): its speed towards
@@ -152,6 +155,11 @@ impl Rule {
             moves_reach_m,
             moves_margin_u,
             insides,
+            way_out_over_u: if v.params.contains_key("pass_glacis") {
+                Some(v.f64(&["passes", "wall", "height_m"])? * 32.0)
+            } else {
+                None
+            },
         })
     }
 
@@ -172,31 +180,53 @@ impl Rule {
     }
 }
 
-/// The highest point of a floor on the valley's side of a footprint: of its corners and the
-/// points where its edges cross the footprint's face on that side (`n` into the valley), the
-/// ground under the barrier and beyond it left out (a body stands on neither); none if the
-/// floor lies wholly there. Without a side: its highest corner.
+/// The ground (metres) at a point, on the sheet's triangles.
+fn ground_at(sheet: &Sheet, h: &Heights, p: P) -> f64 {
+    let s = sheet;
+    let (fx, fy) = ((p[0] - s.x0) / s.step, (p[1] - s.y0) / s.step);
+    let (i, j) = (fx.floor().max(0.0) as usize, fy.floor().max(0.0) as usize);
+    let (i, j) = (i.min(s.w - 2), j.min(s.h - 2));
+    let (u, v) = (fx - i as f64, fy - j as f64);
+    let q = |a: usize, b: usize| f64::from(h.q[s.idx(i + a, j + b)]) / 128.0;
+    let (h00, h10, h01, h11) = (q(0, 0), q(1, 0), q(0, 1), q(1, 1));
+    if u >= v {
+        h00 + (h10 - h00) * u + (h11 - h10) * v
+    } else {
+        h00 + (h11 - h01) * u + (h01 - h00) * v
+    }
+}
+
+/// The highest point of a floor beside a pass's barrier, the ground under the barrier left
+/// out (a body stands on neither the barrier's ground nor its neighbours' under the same
+/// line): of its corners clear of the barrier's band (`n` square to it) and the points where
+/// its edges cross the band's two faces; none if the floor lies wholly in the band. Without
+/// a band: its highest corner.
 fn side_top(pts: &[P; 3], hs: &[f64; 3], fp: &Footprint, n: Option<P>) -> Option<f64> {
     let Some(n) = n else {
         return Some(hs[0].max(hs[1]).max(hs[2]));
     };
-    // The face: the footprint's extent along n from its middle.
+    // The faces: the footprint's extent along n from its middle.
     let off = (n[0] * fp.cos + n[1] * fp.sin).abs() * fp.hl
         + (-n[0] * fp.sin + n[1] * fp.cos).abs() * fp.hw;
     let sd: Vec<f64> = pts
         .iter()
-        .map(|p| (p[0] - fp.c[0]) * n[0] + (p[1] - fp.c[1]) * n[1] - off)
+        .map(|p| (p[0] - fp.c[0]) * n[0] + (p[1] - fp.c[1]) * n[1])
         .collect();
     let mut top: Option<f64> = None;
     let mut keep = |z: f64| top = Some(top.map_or(z, |t: f64| t.max(z)));
-    for k in 0..3 {
-        if sd[k] >= 0.0 {
-            keep(hs[k]);
+    for face in [off, -off] {
+        for k in 0..3 {
+            let l = (k + 1) % 3;
+            let (a, b) = (sd[k] - face, sd[l] - face);
+            if a * b < 0.0 {
+                let t = a / (a - b);
+                keep(hs[k] + t * (hs[l] - hs[k]));
+            }
         }
-        let l = (k + 1) % 3;
-        if sd[k] * sd[l] < 0.0 {
-            let t = sd[k] / (sd[k] - sd[l]);
-            keep(hs[k] + t * (hs[l] - hs[k]));
+    }
+    for k in 0..3 {
+        if sd[k].abs() >= off {
+            keep(hs[k]);
         }
     }
     top
@@ -489,7 +519,7 @@ pub fn closing_top(
     tops: &[(Footprint, f64)],
     way_out: bool,
 ) -> f64 {
-    // A way out is left from the valley: its floors on the valley's side (G22).
+    // A pass's barrier: the ground under its line is no floor (G22).
     let side = if way_out { rule.inside_of(fp) } else { None };
     let mut high =
         highest_floor_side(sheet, h, fp, rule.reach_m, side).unwrap_or(f64::NEG_INFINITY);
@@ -504,6 +534,13 @@ pub fn closing_top(
     let moves: &[Move] = if way_out { &rule.moves } else { &[] };
     let arrival = move_arrival(sheet, h, fp, rule.moves_reach_m, moves, side).0;
     let by_moves = (arrival + rule.moves_margin_u).ceil();
+    // A pass's barrier on a way out stands by the rule over the ground as it is now; the
+    // table's own top (W13's, over the ground of its day) counts as its height over the
+    // ground at its middle (G22: a glacis lowers the ground beside a climbing wall).
+    let floor = match (side, rule.way_out_over_u) {
+        (Some(_), Some(over)) => floor.min((ground_at(sheet, h, fp.c) * 32.0 + over).ceil()),
+        _ => floor,
+    };
     floor.max(by_rule).max(by_jump).max(by_moves)
 }
 

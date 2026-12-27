@@ -4605,16 +4605,16 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     45.6 u. Since K18's cure (docs/SKILLS.md 3.1) a dashing body follows the ground, so the
     Dash and the Bull Rush ask what the jump before them asks. That is what the `held` case
     was for, and it is gone. The Leap asks more from every floor, so neither decides a top.
-    A way out is left from the valley, so its barrier now counts only the floors on the
-    valley's side of it: the corners there, and where a floor's edges cross the barrier's
-    face. The ground under the wall's other stretches is no floor. W13's own text says "on
-    the zone's side and along it". The code had counted every floor round a stretch,
-    including the ground under the stretches beside it and the steeper ground beyond the
-    line. Measured (`land build country`, solids standing 3 m or more over their ground):
-    the Narrows' tallest stretch 26.0 m before, 23.2 m now; the climbing parts' middles 3
-    to 5 m lower. By the gates the walls and piers stand 3.5 to 4 m higher, from the
+    A pass's barrier no longer counts the ground under its own line as a floor (the code had
+    counted the ground under the stretches beside it). It counts the floors on both its
+    sides: `land check` shoots into the valley as well as out of it. A first version counted
+    the valley's side alone (W13's text: "on the zone's side and along it"). It held only
+    because the table's old tops still stood over the outside's floors, so it was withdrawn
+    the same day. Whether a way out need hold a body coming in is the architect's to say.
+    Measured (`land build country`, solids standing 3 m or more over their ground): the
+    Narrows' tallest stretch stays 26.0 m. By the gates the walls and piers stand 3.5 to 4 m higher, from the
     raised road's banks (1 in 2, rising along the walls to the gateways). The piers now
-    reach 8,133 u at the West Pass and 6,174 u at the Narrows, so the switch-over's bars
+    reach 8,133 u at the West Pass and 6,172 u at the Narrows, so the switch-over's bars
     must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
     held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
     a slope that falls towards the barrier (the walk's lift points away from it).
