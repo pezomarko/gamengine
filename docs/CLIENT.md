@@ -1045,7 +1045,9 @@ The rules, each held by a test of `notice/tests.rs`:
   bar (`Notices::in_another_zone`, beside `HudState::in_another_zone`); the chat log keeps it.
   Until then "You get up in 3 s." was still read in the Town by one who stood there whole. A
   line of the zone's own (`Notices::echo`) stays its five seconds: "You are taken to the Town."
-  is read on arrival.
+  is read on arrival. Who killed you and when you get up goes in the same zone too, up or
+  waiting, as the body gets up (`Moments::rises`): with a window up the lane's clock stands, and
+  it came up whole when the window was shut, long after.
 - **What happened is in the chat log too** (5), once, as the game's own line
   (`Chat::told`): a toast and a banner when they are said, a card by the line its owner
   gives it. A prompt is of the moment and is not; nor is a lesson (4.10), which is no event
