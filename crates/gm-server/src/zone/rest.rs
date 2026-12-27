@@ -729,6 +729,13 @@ mod tests {
             assert!(!run.at_its_door(far, to), "{to} 200 units off");
         }
         assert!(run.at_its_door(far, "arena"), "a zone with no door here");
+        // The refusal names the door's place, not a copy's id (review RV8, finding 8).
+        let door = run
+            .doors_to("dungeon-soldier")
+            .into_iter()
+            .next()
+            .map(|t| t.to);
+        assert_eq!(door.as_deref(), Some("dungeon"));
     }
 
     /// A creature that falls on land has no rest spot worked out or kept for it; a human's

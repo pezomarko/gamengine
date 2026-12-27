@@ -53,7 +53,12 @@ load_before="$(cut -d' ' -f1-3 /proc/loadavg)"
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$@"; }
 field() { echo "$1" | sed -n "s/.*[ :]$2=\([^ ]*\).*/\1/p"; }
-q() { "$STACK" play -- psql -Atqc "$1"; }
+# (A query that fails is written down and answers "?", so that every step after it fails in
+# the table and the run still ends on it, rather than on `set -e` with no table: review RV8.)
+q() {
+  "$STACK" play -- psql -Atqc "$1" 2>>"$LOGS/psql.log" \
+    || { echo "${1:0:80}: $(tail -1 "$LOGS/psql.log")" >>"$tmp/psql-failed"; echo "?"; }
+}
 # A newcomer's own account, as check-journey.sh's (a bots' account is made a preset, with no
 # starter kit), through the stack's hub, on the stack's land.
 BIN=target/release
@@ -201,6 +206,9 @@ audit="$(target/release/gm-hub --database-url "postgres://gm@localhost:$GM_PLAY_
 check "the hub's books are sound" "$([[ "$audit" == *" unsound=0 "* ]] && echo 1 || echo 0)" "${audit:-no audit}"
 
 # ---- what came of it ----
+if [[ -s "$tmp/psql-failed" ]]; then
+  check "the hub's books could be read" 0 "$(wc -l <"$tmp/psql-failed") queries failed, the first: $(head -1 "$tmp/psql-failed")"
+fi
 echo "== $WHO on land ($(cat "$tmp/tries") of $TRIES tries at the Dungeon), port $PORT =="
 while IFS=$'\t' read -r how step detail; do printf '%-6s %-56s %s\n' "$how" "$step" "$detail"; done <"$tmp/steps"
 first="$(awk -F'\t' '$1 == "FAIL" { print $2; exit }' "$tmp/steps")"
