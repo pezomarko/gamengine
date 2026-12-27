@@ -334,7 +334,8 @@ impl Reader<'_> {
                 turn: n[27],
             }),
             back: Lay {
-                station: *(Station::ALL.get(n[28] as usize)).ok_or(ClipError::Range("a station"))?,
+                station: *(Station::ALL.get(n[28] as usize))
+                    .ok_or(ClipError::Range("a station"))?,
                 lean: n[29],
                 roll: n[30],
             },

@@ -86,7 +86,8 @@ pub struct Sheet {
 pub fn sheets(world: &World, shows: Shows) -> Vec<Sheet> {
     let mut out = Vec::new();
     for (weapon, w) in world.weapons.iter().enumerate() {
-        if shows == Shows::Back && !(world.stances(&world.bodies[0], w).iter()).any(|s| s.sheathed) {
+        if shows == Shows::Back && !(world.stances(&world.bodies[0], w).iter()).any(|s| s.sheathed)
+        {
             continue;
         }
         let mut add = |rows: Vec<(usize, usize)>, what: String| {
@@ -263,10 +264,7 @@ fn show(
             count::palm(body, frame, weapon.on_arm(), gm_model::hand::HAFT),
         ),
         Shows::Rest(None) => (74.0, Vec3::Z * 34.0),
-        Shows::Rest(Some(palm)) => (
-            20.0,
-            frame.skin[palm].transform_point3(body.pivots[palm]),
-        ),
+        Shows::Rest(Some(palm)) => (20.0, frame.skin[palm].transform_point3(body.pivots[palm])),
         _ => (60.0, Vec3::Z * 37.0),
     };
     let tall = wide * cell.h as f32 / cell.w as f32;

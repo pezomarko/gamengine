@@ -123,6 +123,9 @@ struct Stance {
     shots: Vec<(String, f32)>,
 }
 
+/// The hands of a body on the ground, and which of them has let go of what it put away.
+type OnGround = ([HandShape; 2], [bool; 2]);
+
 /// One drawn frame.
 struct Frame {
     skin: [Mat4; BONES],
@@ -387,7 +390,7 @@ impl World {
         body: &Body,
         weapon: &Weapon,
         p: &Pose,
-        (sheathed, down, second): (bool, Option<([HandShape; 2], [bool; 2])>, bool),
+        (sheathed, down, second): (bool, Option<OnGround>, bool),
         stowed: Option<[Mat4; 2]>,
     ) -> Frame {
         // (The hands closed as the client closes them: MODELS.md 9.2. Round what they hold,
@@ -753,41 +756,38 @@ mod tests {
     /// prop, a stance a hold, the second hand solved on each body and the haft seated on the palm
     /// (LOOK.md 6.3): over all weapons 10,032 frames in the head became 1,015, 26,442 in the
     /// trunk 6,032, and 26,752 with the left hand off 509. Against that before set these are
-    /// HIGHER, and are named so that nobody takes it for the rule: mace in the trunk 466 to 543,
-    /// hammer in the trunk 420 to 433, practice_sword in the trunk 6 to 11, crossbow in the trunk
-    /// 0 to 125, musket in the trunk 0 to 6, pistol in the trunk 0 to 5, greatsword in the head
-    /// 10 to 112, claymore in the head 0 to 59, claymore in the trunk 103 to 219, warhammer in
-    /// the head 1 to 11, warhammer in the trunk 37 to 65, scythe in the head 0 to 15, scythe in
-    /// the trunk 45 to 49. Both hands are on a great weapon through its whole blow now, which
-    /// draws it nearer in the wind-up, and its blade is in the head or the trunk for a few frames
-    /// more than it was in one hand; a body sitting down holds what it holds low until it is on
-    /// its back, through its lap for some frames; and a crossbow on a seated back lies as its new
-    /// model's box lays it.)
+    /// HIGHER, and are named so that nobody takes it for the rule: greatsword in the head 10 to
+    /// 102, claymore in the head 0 to 59, claymore in the trunk 103 to 212, warhammer in the head
+    /// 1 to 11, warhammer in the trunk 37 to 42, scythe in the head 0 to 15, maul in the head 17
+    /// to 19. Both hands are on a great weapon through its whole blow now, which draws it nearer in the wind-up, and its
+    /// blade is in the head or the trunk for a few frames more than it was in one hand. What is
+    /// put away, and what is on its way there or back, is in nobody since `gm_model::stow` (LOOK.md
+    /// 6.7): `nothing_put_away_is_in_the_ground_the_head_or_the_trunk`.)
     const CEILINGS: &[(&str, [usize; 4])] = &[
         ("sword", [71, 83, 0, 0]),
-        ("katana", [45, 36, 0, 0]),
-        ("axe", [115, 609, 0, 0]),
-        ("mace", [0, 543, 0, 0]),
-        ("hammer", [0, 433, 0, 0]),
-        ("practice_sword", [0, 11, 0, 0]),
-        ("bow", [0, 216, 0, 0]),
-        ("dagger", [26, 10, 0, 0]),
+        ("katana", [45, 23, 0, 0]),
+        ("axe", [115, 87, 0, 0]),
+        ("mace", [0, 0, 0, 0]),
+        ("hammer", [0, 0, 0, 0]),
+        ("practice_sword", [0, 0, 0, 0]),
+        ("bow", [0, 0, 0, 0]),
+        ("dagger", [26, 0, 0, 0]),
         ("focus", [0, 0, 0, 0]),
-        ("crossbow", [149, 125, 0, 0]),
-        ("musket", [0, 6, 0, 0]),
-        ("pistol", [0, 5, 0, 0]),
-        ("greatsword", [112, 1161, 0, 0]),
-        ("claymore", [59, 219, 0, 0]),
-        ("greataxe", [380, 862, 0, 0]),
-        ("warhammer", [11, 65, 0, 0]),
-        ("scythe", [15, 49, 0, 0]),
-        ("maul", [19, 578, 0, 0]),
-        ("shield", [0, 2, 0, 0]),
-        ("buckler", [0, 207, 0, 0]),
-        ("tower_shield", [10, 579, 0, 0]),
-        ("spear", [0, 2, 0, 0]),
-        ("staff", [3, 198, 0, 472]),
-        ("thorn_staff", [0, 33, 0, 37]),
+        ("crossbow", [0, 0, 0, 0]),
+        ("musket", [0, 0, 0, 0]),
+        ("pistol", [0, 0, 0, 0]),
+        ("greatsword", [102, 439, 0, 0]),
+        ("claymore", [59, 212, 0, 0]),
+        ("greataxe", [379, 234, 0, 0]),
+        ("warhammer", [11, 42, 0, 0]),
+        ("scythe", [15, 39, 0, 0]),
+        ("maul", [19, 126, 0, 0]),
+        ("shield", [0, 0, 0, 0]),
+        ("buckler", [0, 2, 0, 0]),
+        ("tower_shield", [10, 227, 0, 0]),
+        ("spear", [0, 0, 0, 0]),
+        ("staff", [0, 0, 0, 472]),
+        ("thorn_staff", [0, 0, 0, 37]),
         ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.

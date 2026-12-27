@@ -1164,8 +1164,13 @@ mod tests {
                     fit.resting(u, t, 3.0, false, &Ground::LEVEL)
                 });
                 let at = &[&back];
-                let [blade, _] =
-                    rest.put_away(&mut p, &under, (&rig, at), &Ground::LEVEL, [Some(held), None]);
+                let [blade, _] = rest.put_away(
+                    &mut p,
+                    &under,
+                    (&rig, at),
+                    &Ground::LEVEL,
+                    [Some(held), None],
+                );
                 let palm = joint(&fit, &p, PROP_R);
                 let off = palm.distance(blade.w_axis.truncate());
                 let u = rest.u;

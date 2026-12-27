@@ -66,14 +66,17 @@ impl Lay {
 }
 
 /// The side of a square of a body's back, and the length of a slice of a prop, units.
+const SQUARE: f32 = 2.0;
 const CELL: f32 = 1.5;
 /// What is put away stands this far off the back (cloth lies over it, and a spine bends
 /// between its joints), and this far off the ground.
-const OFF: f32 = 1.2;
+const OFF: f32 = 1.4;
 const CLEAR: f32 = 0.5;
 /// Beside a thing the back may stand out past its face by so much a unit: the back's edge
 /// comes under it slowly and not at once.
 const BESIDE: f32 = 2.5;
+/// Along the haft nothing further off than this is looked at.
+const NEAR: f32 = 4.0;
 /// The furthest a thing is tipped to lie along the back, as a slope; and what a slope costs
 /// beside standing off (units for a slope of one).
 const TIP_MOST: f32 = 0.35;
@@ -143,7 +146,10 @@ impl Back {
                 if !trunk && !shoulder && !seat {
                     return;
                 }
-                let cell = ((at.y / CELL).floor() as i32, (at.z / CELL).floor() as i32);
+                let cell = (
+                    (at.y / SQUARE).floor() as i32,
+                    (at.z / SQUARE).floor() as i32,
+                );
                 let spot = Spot {
                     at,
                     joints,
@@ -348,7 +354,11 @@ impl Laying<'_> {
         let mut needs = vec![f32::MIN; self.outline.slices.len()];
         for p in self.under {
             let p = to.transform_point3(*p);
-            for (need, s) in needs.iter_mut().zip(&self.outline.slices) {
+            // (Only the slices it is near: what is further off along the haft asks nothing.)
+            let slices = &self.outline.slices;
+            let from = slices.partition_point(|s| s.1.x < p.x - NEAR);
+            let near = needs[from..].iter_mut().zip(&slices[from..]);
+            for (need, s) in near.take_while(|(_, s)| s.0.x <= p.x + NEAR) {
                 *need = need.max(Outline::under(s, p));
             }
         }
@@ -500,8 +510,8 @@ fn swung(a: Quat, b: Quat, t: f32) -> Quat {
     let arc = Quat::from_rotation_arc(a * Vec3::X, b * Vec3::X);
     let rest = (arc * a).inverse() * b;
     let about = 2.0 * rest.x.atan2(rest.w);
-    let about = (about + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
-        - std::f32::consts::PI;
+    let about =
+        (about + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
     (Quat::IDENTITY.slerp(arc, t) * a * Quat::from_rotation_x(about * t)).normalize()
 }
 
@@ -522,7 +532,7 @@ impl Way {
             Station::Flat => (Vec3::new(0.0, 1.2, -0.4), Vec3::new(-0.7, 1.2, -0.1)),
             Station::Up => (
                 Vec3::new(0.6, 1.2, 0.0),
-                Vec3::new(-1.7 - 1.5 * plates, 1.5, 0.1),
+                Vec3::new(-1.8 - 1.5 * plates, 1.5, 0.1),
             ),
             Station::Down => (Vec3::new(0.6, 1.2, 0.2), Vec3::new(0.1, 1.5, 0.6)),
         };
@@ -534,7 +544,11 @@ impl Way {
             swung(a, c, 0.5)
         } else {
             // Its flat beside the head: thin where the head is.
-            let back = if self.station == Station::Up { 0.0 } else { -0.5 };
+            let back = if self.station == Station::Up {
+                0.0
+            } else {
+                -0.5
+            };
             let up = Vec3::new(back, 0.25 * out, 0.85).normalize();
             let flat = Vec3::Y * (a * Vec3::Z).y.signum();
             let flat = (flat - up * flat.dot(up)).normalize();
@@ -700,7 +714,11 @@ mod tests {
                         let [a, b] = [k, k + 1].map(|k| way.at(k as f32 / 40.0));
                         let [p, q] = [a, b].map(|m| m.w_axis.truncate());
                         assert!(p.distance(q) < 6.0, "{who}, {what}: step {k}");
-                        let turned = a.x_axis.truncate().angle_between(b.x_axis.truncate()).to_degrees();
+                        let turned = a
+                            .x_axis
+                            .truncate()
+                            .angle_between(b.x_axis.truncate())
+                            .to_degrees();
                         assert!(turned < 20.0, "{who}, {what}: turns {turned} at {k}");
                     }
                 }

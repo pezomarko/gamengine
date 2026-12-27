@@ -1112,7 +1112,7 @@ the ground under a sitting body. Now:
   back, top up, face out: shields and the book); `lean` from the upright (32 degrees); `roll`
   about its own haft (the crossbow's prod lies along the back).
 - **A body has a back** (`stow::Back`, measured once from its mesh: the rearmost skin of trunk,
-  shoulders, seat and head in every square of 1.5 units, posed with the body; what it wears has
+  shoulders, seat and head in every square of 2 units, posed with the body; what it wears has
   one too). A thing is laid against it as a plank against a wall: out until nothing of the back
   is in it, and tipped (to a slope of 0.35) to lie along it. So a head that turns in a run, a
   pauldron and a cape push it off and go through nothing. The off hand's thing is laid on the
