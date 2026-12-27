@@ -35,6 +35,42 @@ pub struct Land {
     /// The ground's kinds (its palette's indices) that are a road's
     /// (`gm_nav::tiles::ROAD_KINDS`): a newcomer's ways pay less along them, as the minds'.
     pub road_kinds: Vec<u8>,
+    /// The market a keeper of a stall walks to (`gm-bot --market X,Y`): the stall grid
+    /// nearest this point, from its tile nearest it on; `None`, the grid nearest where
+    /// newcomers arrive (`bot.rs`, `market_of`).
+    pub market: Option<Vec2>,
+}
+
+/// The grid a bot walks by (docs/WORLD.md 7): a map's, flooded whole, or a land's tiles, built
+/// as a way asks for them (`land_grid`).
+pub enum Grid {
+    Map(gm_ai::NavGrid),
+    Land(Box<gm_ai::LandGrid>),
+}
+
+/// The height of a land's ground at a point, where it has ground.
+pub type GroundAt<'a> = &'a dyn Fn(f32, f32) -> Option<f32>;
+
+impl Grid {
+    /// `f` on the grid as the minds walk it in `world` (a land's tiles at the land's cost of
+    /// an edge, `EDGE_COST`), and on a land its ground's height.
+    pub fn walk<R>(
+        &self,
+        world: &dyn CollisionWorld,
+        f: impl FnOnce(&dyn gm_ai::nav::Nav, Option<GroundAt<'_>>) -> R,
+    ) -> R {
+        match self {
+            Grid::Map(grid) => f(grid, None),
+            Grid::Land(land) => {
+                let tiled = gm_ai::nav::tiles::TiledNav {
+                    tiles: land.tiles(),
+                    land: land.land(world),
+                    edges: gm_ai::nav::tiles::EDGE_COST,
+                };
+                f(&tiled, Some(tiled.land.ground))
+            }
+        }
+    }
 }
 
 /// The grid a bot walks on a land as the zone's minds walk it (docs/WORLD.md 7): the land's
@@ -81,6 +117,7 @@ impl std::fmt::Debug for Land {
             .field("walk_gap", &self.walk_gap)
             .field("lane", &self.lane)
             .field("road_kinds", &self.road_kinds)
+            .field("market", &self.market)
             .finish_non_exhaustive()
     }
 }
@@ -97,6 +134,7 @@ impl Land {
             walk_gap: 0.0,
             lane: 48.0,
             road_kinds: Vec::new(),
+            market: None,
         }
     }
 }
