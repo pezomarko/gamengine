@@ -1016,7 +1016,9 @@ impl Land {
         if depth {
             Depth::land(detail * RING);
         }
-        crate::web::keep_resource_timings();
+        if opts.report {
+            crate::web::keep_resource_timings();
+        }
         crate::art::fetch_index(&opts.assets).await;
         let files = fetch::Files::open(&opts.assets, name, hash).await?;
         let (fine, held) = Land::reach_of(&files.manifest, detail, cpu);

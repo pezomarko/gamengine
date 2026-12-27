@@ -2146,7 +2146,12 @@ Both browser builds draw and walk a land; the native client does what it did.
   every later world, review RV7, finding 3), and bytes that are not the manifest's make a
   tile one that failed, asked again after the pause. When a tile that had failed comes, the
   tiles held beside it are meshed again: they were meshed with the land's edge on its side
-  (review RV7, finding 7).
+  (review RV7, finding 7). What a long walk would grow is not kept (finding 9): the bytes of
+  tiles that came and that no job reads any longer are let go at the next plan (the
+  browser's cache keeps them); a page reads the resource timings (`land_net_bytes`) only
+  with `report`; offline the manifest is asked at its own address and checked with the site
+  (`no-cache`), one entry in the cache and not one a visit. A connection that failed with no
+  answer at all is asked once more at once (a page server's reset is not a failed file).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,

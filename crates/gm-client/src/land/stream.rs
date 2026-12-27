@@ -1180,6 +1180,13 @@ impl Stream {
             kept.push_back(Job::Mesh(at, want));
         }
         jobs.0 = kept;
+        // In a browser the bytes of tiles no job reads any longer are let go.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let read: HashSet<[i32; 2]> =
+                jobs.0.iter().flat_map(|j| needs(&self.making, j)).collect();
+            self.making.land.keep_came(|at| read.contains(&at));
+        }
         drop(jobs);
         self.queue.ready.notify_all();
         done
