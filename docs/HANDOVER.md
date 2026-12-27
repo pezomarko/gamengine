@@ -201,6 +201,8 @@ The dungeon, the arena and the title scene are maps of their own (`dungeon`, `ar
   `info_player_start`, not at `--start`. For the raised camera use a stage
   (`scripts/dev/stage.sh run`, BUILDING.md). Judge pictures at native pixels: a small sheet
   hides shadows and tiling.
+  2026-12-27 (G21): a headless frame draws the map's fires since then, as the windowed client
+  does (`fx::fire`, LOOK.md 13.16); earlier headless pictures show none.
 
 ### 1.8 Scenery: from a model to a placed prop, and what exists
 
