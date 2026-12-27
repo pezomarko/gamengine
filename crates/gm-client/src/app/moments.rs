@@ -12,7 +12,7 @@ mod squad;
 use super::*;
 use crate::cards::later::{self, Later, Now, Tell};
 use crate::cards::{self, Blows, CardAction, Rise, Who, death, pay, result, rite, unlock};
-use crate::notice::{Banner, CARD_DEATH, CARD_RESULT, CARD_RITE, Card, Tone};
+use crate::notice::{Banner, CARD_DEATH, CARD_RESULT, CARD_RITE, Card, Notices, Tone};
 use gm_core::build::opens;
 use gm_core::sim::RESPAWN_MS;
 use gm_core::vocab::{DamageType, Status};
@@ -28,6 +28,7 @@ const CALM_SECS: f32 = 2.5;
 /// After a death the own body is still standing in the snapshots that are on their way: it
 /// counts as up again once it was seen down, or this long after.
 const DOWN_SEEN_SECS: f32 = 1.5;
+const DEATH_LINE: &str = "death";
 /// How long what a fight gave is kept for the card of its stage: it is told as the fight
 /// ends, the verdict once the hub has the pass.
 const DROPPED_SECS: f32 = 30.0;
@@ -37,7 +38,7 @@ const CELLS: u8 = opens::SECOND | opens::SPELL;
 
 /// The own death, until the body stands again.
 struct Fallen {
-    card: Card,
+    card: Option<Card>,
     at: f32,
     seen_down: bool,
 }
@@ -86,6 +87,34 @@ impl Moments {
     /// An encounter the own body is in goes on.
     pub(super) fn fight_on(&self) -> bool {
         !self.fights.is_empty()
+    }
+
+    fn fell(&mut self, card: Option<Card>, at: f32) {
+        self.fallen = Some(Fallen {
+            card,
+            at,
+            seen_down: false,
+        });
+    }
+
+    fn rises(&mut self, notices: &mut Notices, alive: bool, now: f32) -> Option<(bool, Rise)> {
+        let fallen = self.fallen.as_mut()?;
+        fallen.seen_down |= !alive;
+        let has_card = fallen.card.is_some();
+        if alive && (fallen.seen_down || now - fallen.at > DOWN_SEEN_SECS) {
+            // A new life: its blows are its own.
+            self.blows.clear();
+            self.fallen = None;
+            notices.withdraw(DEATH_LINE);
+            return Some((has_card, Rise::Up));
+        }
+        let rise = if self.fights.is_empty() {
+            let from = fallen.at.max(self.fight_over);
+            Rise::In(RESPAWN_MS as f32 / 1000.0 - (now - from))
+        } else {
+            Rise::AfterFight
+        };
+        Some((has_card, rise))
     }
 }
 
@@ -413,27 +442,45 @@ impl App {
             self.screens.moments.later.wait(facts);
         }
         self.later_frame();
-        let m = &mut self.screens.moments;
-        let Some(fallen) = &mut m.fallen else {
-            return;
-        };
-        fallen.seen_down |= !alive;
-        let up = alive && (fallen.seen_down || now - fallen.at > DOWN_SEEN_SECS);
-        let rise = if up {
-            Rise::Up
-        } else if !m.fights.is_empty() {
-            Rise::AfterFight
-        } else {
-            let from = fallen.at.max(m.fight_over);
-            Rise::In(RESPAWN_MS as f32 / 1000.0 - (now - from))
-        };
-        if let Some(facts) = self.screens.cards.death() {
+        let s = &mut self.screens;
+        if let Some((true, rise)) = s.moments.rises(&mut s.notices, alive, now)
+            && let Some(facts) = s.cards.death()
+        {
             facts.rise = rise;
         }
-        // A new life: its blows are its own.
-        if up {
-            m.blows.clear();
-            m.fallen = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::notice::Lane;
+
+    fn told(notices: &Notices) -> usize {
+        let up = notices.shown(Lane::Toast);
+        up.filter(|(n, _)| n.id == DEATH_LINE).count() + notices.waiting(Lane::Toast)
+    }
+
+    #[test]
+    fn who_killed_one_is_said_until_one_gets_up_and_no_longer() {
+        for window in [true, false] {
+            let (mut m, mut notices) = (Moments::default(), Notices::default());
+            let free = |_: Lane| !window;
+            notices.toast_here(DEATH_LINE, Tone::Bad, "Jelena killed you.");
+            m.fell(None, 10.0);
+            let mut step = |alive: bool, now: f32| {
+                let rise = m.rises(&mut notices, alive, now);
+                notices.tick(0.1, free);
+                (rise, told(&notices))
+            };
+            for (alive, now) in [(true, 10.1), (false, 10.3), (false, 12.9)] {
+                let (rise, told) = step(alive, now);
+                assert!(matches!(rise, Some((false, Rise::In(_)))), "{rise:?}");
+                assert_eq!(told, 1, "window {window}: while one lies there");
+            }
+            assert_eq!(step(true, 13.1), (Some((false, Rise::Up)), 0));
+            assert_eq!(step(true, 33.0), (None, 0));
+            assert_eq!(notices.take_said(), ["Jelena killed you."]);
         }
     }
 }
