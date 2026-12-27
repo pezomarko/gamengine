@@ -2138,15 +2138,34 @@ Both browser builds draw and walk a land; the native client does what it did.
 
 - **Named and served.** A page names a land as it names a map (`land=NAME`, offline, with
   `start=X,Y,Z,YAW`; `land-cpu=1` on a software page, which holds and draws it as near as an
-  adapter that is a CPU does natively). `scripts/build-web.sh` copies each land built under
-  `target/land` to `assets/lands/NAME/` beside the maps, as written: a file a tile.
+  adapter that is a CPU does natively). `scripts/build-web.sh` copies the lands a page is meant
+  to name (`country`, or what `LANDS` names; built when missing) to `assets/lands/NAME/`
+  beside the maps, as written: a file a tile.
 - **Fetched one by one.** The manifest comes once; each tile at its own address with the
   manifest's hash of it (`tiles/c3_r-2.gmlt?h=...`), from the browser's cache when it has it
   (`force-cache`): a cache cannot hand an old tile to a new manifest (14, RW1), and a tile met
   again is never fetched over the network again. What comes is checked by
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
-  where it lies and is asked again four seconds later.
+  where it lies and is asked again four seconds later (one that fails again twice as long
+  after, up to a minute: review RV7, finding 6), of the site and not of the cache
+  (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
+  `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
+  not the manifest's, and a piece that fails (once more at the start, then every four
+  seconds behind it, its ground open until it comes). A file that has not come in 10 s is
+  given up (its request aborted) and counts as failed, so one that never answers delays the
+  first frame by 10 s and does not hold it, nor a world nor the pieces (review RV7, finding
+  5: no frame in 60 s); the manifest is waited for 45 s, as a map is. The tiles read are kept, 256 of
+  them, trimmed once a frame and never inside a job, and a world made without a tile that
+  may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
+  own window go as it read the tiles that had come, walled them off under the body, and
+  asked no new world until the body had moved a tile's side, which the wall kept it from).
+  A tile that failed to come is not prepared for a world: it is a wall in it until it has
+  come, its solids read from it then (an empty list prepared for it stood for its solids in
+  every later world, review RV7, finding 3), and bytes that are not the manifest's make a
+  tile one that failed, asked again after the pause. When a tile that had failed comes, the
+  tiles held beside it are meshed again: they were meshed with the land's edge on its side
+  (review RV7, finding 7).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,
@@ -2161,7 +2180,8 @@ Both browser builds draw and walk a land; the native client does what it did.
   the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
   until one has come its ground is open where it stands. The trees' models (3.7 MB for the
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
-  (the site lists the scenery's files, `files.txt`).
+  (the site lists the scenery's files, `files.txt`); a model that fails is asked again after
+  4 s, three times at the most (review RV7, finding 4: it was never asked again).
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
