@@ -729,7 +729,7 @@ fn style<C: Canvas>(
         Style::Small,
         Ink::Dim,
         Rect::new(rest.x, rest.y, rest.w, 0.0),
-        like,
+        &like,
     );
     if !v.bound() {
         let at = Rect::new(rest.x, rest.y + used, rest.w, 0.0);

@@ -504,8 +504,12 @@ fn the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs() {
             set_keyboard_only(false);
             let before = twice(style, platform);
             let could: Vec<Action> = binds(style, platform).map(|b| b.action).collect();
+            let walks: Vec<&str> = caps(Action::Forward, style, platform).collect();
+            assert_eq!(walks, ["W", "Up"]);
             set_keyboard_only(true);
             let what = format!("{style:?} on {platform:?}");
+            assert_eq!(cap(Action::Look, style, platform), "Arrows", "{what}");
+            assert!(caps(Action::Look, style, platform).all(|cap| cap == "Arrows"));
             assert!(
                 binds(style, platform).all(|b| matches!(b.input, Input::Key(_))),
                 "{what}"
