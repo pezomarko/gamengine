@@ -4,6 +4,11 @@
 use super::*;
 
 impl App {
+    fn who_struck(&self, id: u32) -> Option<Who> {
+        let here = self.who(id);
+        here.or_else(|| self.screens.moments.blows.who(id))
+    }
+
     /// Who a body is, in words.
     fn who(&self, id: u32) -> Option<Who> {
         let o = self.online.as_ref()?;
@@ -46,6 +51,7 @@ impl App {
     /// A blow landed on the own body: kept for the death card.
     fn took_blow(&mut self, attacker: u32, amount: u16) {
         let now = self.seconds();
+        let who = self.who(attacker);
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return;
         };
@@ -65,6 +71,7 @@ impl App {
             })
             .collect();
         let blows = &mut self.screens.moments.blows;
+        blows.struck_by(attacker, who);
         blows.told(attacker, c, now);
         blows.took(attacker, amount as u32, &effects, now);
     }
@@ -107,7 +114,7 @@ impl App {
             self.screens.cards.forget(card);
         }
         let Some(o) = &self.online else { return };
-        let killer = self.who(d.killer);
+        let killer = self.who_struck(d.killer);
         let secs = death::whole(RESPAWN_MS as f32 / 1000.0);
         let stages = o.pack.as_ref().map_or(&[][..], |pack| &pack.stages);
         if !death::is_a_card(stages, &o.zone_name) {
@@ -247,7 +254,7 @@ impl App {
         let over_time = matches!(by, death::By::Effect(_));
         death::Row {
             who: self
-                .who(blow.from)
+                .who_struck(blow.from)
                 .map_or_else(|| w(W::DeathNobody).to_string(), |who| who.name),
             what,
             icon,

@@ -53,6 +53,7 @@ pub struct Outcome {
     pub party_deaths: u32,
     /// Hits by the party on the party.
     pub friendly_hits: u32,
+    pub squad_on_commander: u32,
     pub loot: Vec<(EntityId, Vec<String>, u32)>,
     pub trials: Vec<(String, bool, String)>,
     /// The same by whom it was of; one who was not in the fight at all failed for that.
@@ -658,6 +659,8 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     && !matches!(director.kind_of(*target), BodyKind::Creature { .. }) =>
                 {
                     out.friendly_hits += 1;
+                    let by_the_squad = director.squad(commander).iter().any(|m| m.id == *attacker);
+                    out.squad_on_commander += (*target == commander && by_the_squad) as u32;
                     if verbose {
                         println!(
                             "[{now:6.1}s] friendly fire: {attacker} hit {target} for {amount} ({kind:?})"

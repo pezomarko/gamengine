@@ -82,7 +82,7 @@ waits for the acting director's word, because it changes the dungeon's balance.
 | Turn rate | 720°/s | no instant snap-aim |
 | Aim error | 1.5° standard deviation on every projectile, on top of the weapon's spread | leading a target is the hard part (PLAN.md 4.2) |
 | Decision rate | targets re-chosen every 8 ticks, a follower's place too (six companions of a zone a tick, section 14); line of sight to one body looked at every 4; a path planned again when its goal has moved 64 u or the body is stuck; steering every tick | the budget of section 14 |
-| Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc | friendly fire is always on; a companion that shoots its tank is worse than none |
+| Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc; a companion asks that of the moment the blow lands (2026-12-27, section 9) | friendly fire is always on; a companion that shoots its tank is worse than none |
 
 The limits are the same for companions and creatures. Content tunes creatures by their stat
 block and kit, never by cheating minds.
@@ -648,6 +648,22 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   a commander at one foe the caster found no line at all: her share of the harm fell from 59% to
   33% when the commander fought, which is most of why a squad did no better with him than
   without (B-24).
+- **A blow is asked for where it lands** (2026-12-27; `Fighter::careful`, a companion's
+  alone: creatures' fights are balanced on the older question). A companion struck its
+  commander 3.3 times a raid, a newcomer with 74 health among them. It asked for the
+  angle to a friend's middle: one shoulder to shoulder with it was outside the arc by
+  that and inside it by the zone's, which counts the body's width. Now it asks as the
+  zone does, with 8 units more on each side and 10 more in reach, for now, half the
+  windup and the landing, everybody carried on as he moves; in a swing it takes no step
+  that brings a friend into the arc; a bolt is asked for along the friend's whole height
+  and where he will be when it comes by; and a rush (Bull Rush: 280 units, and whom it
+  meets first is knocked down) is not begun where a friend is on its way or where it
+  ends. Over 600 raids of a commander who fights: 0.8 blows a raid on him and 0.1 on its
+  mates (1.1), the Warden down in 121 s (118), the whole raid 280 s (278), 247 deaths
+  (235). Whoever is no foe is spared like a friend, a stranger at the same boss and his
+  squad as well. It does not walk round to a free side: tried with steps of 0, 20, 40
+  and up to 180 degrees, every one cost lives and time (the one who walks is the tank,
+  the Warden turns after it, and his sweeps go through the others).
 - **Nobody rests on the commander's line** (2026-12-25, B-48): friendly fire is always on
   (VOCABULARY.md 8), so a companion that fights stands a shoulder off the way between its
   commander and the foe he faces (`Engage::lane`, 34 units).
