@@ -151,9 +151,3 @@ impl Camera {
         view_proj_zoomed(eye, 180.0, self.over, size.0 / size.1.max(1.0), zoom)
     }
 }
-
-/// Where a point of the world is in a frame of `size` pixels.
-pub fn seen_at(vp: Mat4, size: (f32, f32), at: Vec3) -> (f32, f32) {
-    let p = vp.project_point3(at);
-    ((p.x + 1.0) * 0.5 * size.0, (1.0 - p.y) * 0.5 * size.1)
-}

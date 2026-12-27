@@ -24,7 +24,7 @@ const RUN: f32 = 290.0;
 const STEP: f32 = 0.25;
 const SETTLE: usize = 3;
 /// Centimetres in a unit.
-const CM: f32 = 100.0 / 32.0;
+pub const CM: f32 = 100.0 / 32.0;
 /// A weapon moved by less than this out of its holder was only grazing, centimetres.
 pub const GRAZE: f32 = 0.5;
 

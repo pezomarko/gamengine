@@ -15,10 +15,11 @@ use winit::window::{Window, WindowId};
 
 use super::bodies::{Body, Drawn};
 use super::desk::Desk;
+use super::keys::{For, Keys, Press};
 use super::panel::{self, Panel};
 use super::table::Table;
-use super::view::{Camera, View, seen_at};
-use super::{NAME, moves};
+use super::view::{Camera, View};
+use super::{NAME, NO_CLIPS, moves};
 use crate::characters::{CharacterDraw, Veil};
 use crate::content::Content;
 use crate::render::{EntityDraw, Gpu, Renderer};
@@ -63,10 +64,7 @@ pub struct Bench {
     shot: Option<String>,
     drawn_once: bool,
     pulls: Pulls,
-    shift: bool,
-    ctrl: bool,
-    /// The key that shows the rows as they were saved is held.
-    compares: bool,
+    keys: Keys,
     free: Rect,
     /// The button went down and up between two frames: it is let go in the next.
     late: bool,
@@ -76,8 +74,6 @@ pub struct Bench {
     frames: u64,
     /// Milliseconds spent on solving the bodies: all of them, and the longest frame's.
     solved: (f32, f32),
-    /// The window was asked to close with something unsaved: once more closes it.
-    asked: bool,
     failed: Option<String>,
 }
 
@@ -99,9 +95,7 @@ pub fn run(opts: Options, grips: PathBuf) -> Result<(), Error> {
         shot: None,
         drawn_once: false,
         pulls: Pulls::Nothing,
-        shift: false,
-        ctrl: false,
-        compares: false,
+        keys: Keys::default(),
         free: Rect::new(0.0, 0.0, 1.0, 1.0),
         late: false,
         last_press: None,
@@ -109,7 +103,6 @@ pub fn run(opts: Options, grips: PathBuf) -> Result<(), Error> {
         last: now,
         frames: 0,
         solved: (0.0, 0.0),
-        asked: false,
         failed: None,
     };
     let event_loop = EventLoop::new()?;
@@ -183,7 +176,7 @@ impl Bench {
         self.content.prefer(gpu.wanted);
         let bodies = bodies(&mut self.content, &gpu, &mut renderer, &self.opts)?;
         let set = self.content.take_clips();
-        let set = set.ok_or("no clips in the content bundle: build the content first")?;
+        let set = set.ok_or(NO_CLIPS)?;
         let content = crate::install_root()
             .join(&self.opts.assets)
             .join("content");
@@ -253,11 +246,8 @@ impl Bench {
 
     fn close(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(d) = &mut self.drawing
-            && d.desk.table.changed()
-            && !std::mem::replace(&mut self.asked, true)
+            && !d.desk.closes()
         {
-            let words = "Not saved yet. Save, or close the window once more to throw it away";
-            d.desk.said = (words.into(), true);
             return;
         }
         event_loop.exit();
@@ -299,7 +289,9 @@ impl Bench {
     }
 
     fn press(&mut self, button: MouseButton) {
-        self.asked = false;
+        if let Some(d) = &mut self.drawing {
+            d.desk.goes_on();
+        }
         match button {
             MouseButton::Left => {
                 let twice = (self.last_press).is_some_and(|at| at.elapsed().as_secs_f32() < 0.35);
@@ -318,7 +310,7 @@ impl Bench {
         self.input.double = twice;
         if self.in_the_open() {
             self.pulls = Pulls::Turns;
-            self.panel.let_go = true;
+            self.panel.leaves = true;
         }
     }
 
@@ -352,34 +344,29 @@ impl Bench {
             winit::keyboard::Key::Character(c) => letter(c).unwrap_or(place),
             _ => place,
         };
-        let down = event.state == ElementState::Pressed;
-        if code == KeyCode::KeyX && !self.writes() {
-            self.compares = down;
-        }
-        if !down {
-            return;
-        }
-        if self.writes() {
-            match crate::app::toolkit_key(Some(code), self.shift, self.ctrl) {
-                Some(key) => self.toolkit(key),
-                None if self.ctrl && code == KeyCode::KeyA => self.toolkit(Key::PickAll),
-                None if self.ctrl => {}
-                None => self.input.text += event.text.as_deref().unwrap_or(""),
+        match event.state {
+            ElementState::Pressed => {
+                let text = event.text.as_deref().unwrap_or("");
+                self.down(code, event.repeat, text);
             }
-            return;
+            ElementState::Released => self.keys.up(code),
         }
-        self.code(code, event.repeat);
     }
 
-    /// A key while a field is written in: the field's, and Enter and Escape leave it.
-    fn toolkit(&mut self, key: Key) {
-        if self.writes() {
-            match key {
-                Key::Enter | Key::Escape | Key::Tab | Key::BackTab => self.panel.let_go = true,
-                key => self.input.keys.push(key),
-            }
-            return;
+    /// A key goes down, a person's or a script's: the bench's, or the field's that is
+    /// written in.
+    fn down(&mut self, code: KeyCode, repeat: bool, text: &str) {
+        let writes = self.writes();
+        match (self.keys).down(code, repeat, writes, &mut self.panel.leaves) {
+            For::Bench(press) => self.act(press),
+            For::Field(key) => self.input.keys.push(key),
+            For::Letters => self.input.text += text,
+            For::Nobody => {}
         }
+    }
+
+    /// An editing key of a script's.
+    fn toolkit(&mut self, key: Key) {
         let code = match key {
             Key::Left => KeyCode::ArrowLeft,
             Key::Right => KeyCode::ArrowRight,
@@ -388,18 +375,29 @@ impl Bench {
             Key::PageUp => KeyCode::PageUp,
             Key::PageDown => KeyCode::PageDown,
             Key::Delete => KeyCode::Delete,
+            Key::Enter => KeyCode::Enter,
+            Key::Escape => KeyCode::Escape,
+            Key::Tab => KeyCode::Tab,
+            key if self.writes() => return self.input.keys.push(key),
             _ => return,
         };
-        self.code(code, false);
+        self.down(code, false, "");
     }
 
-    fn code(&mut self, code: KeyCode, repeat: bool) {
+    /// What a key does on the bench.
+    fn act(&mut self, press: Press) {
         let Some(d) = &mut self.drawing else { return };
         let desk = &mut d.desk;
-        let (one, by) = if self.shift { (-1, 10.0) } else { (1, 1.0) };
-        if self.ctrl {
+        let Press {
+            code,
+            repeat,
+            shift,
+            ctrl,
+        } = press;
+        let (one, by) = if shift { (-1, 10.0) } else { (1, 1.0) };
+        if ctrl {
             match code {
-                KeyCode::KeyZ => desk.undo(self.shift),
+                KeyCode::KeyZ => desk.undo(shift),
                 KeyCode::KeyY => desk.undo(true),
                 KeyCode::KeyS if !repeat => desk.save(),
                 _ => {}
@@ -407,8 +405,8 @@ impl Bench {
             return;
         }
         match code {
-            KeyCode::ArrowLeft if self.shift => desk.jump(-1),
-            KeyCode::ArrowRight if self.shift => desk.jump(1),
+            KeyCode::ArrowLeft if shift => desk.jump(-1),
+            KeyCode::ArrowRight if shift => desk.jump(1),
             KeyCode::ArrowLeft => desk.step(-1),
             KeyCode::ArrowRight => desk.step(1),
             KeyCode::ArrowUp => desk.nudge(desk.param, by),
@@ -467,10 +465,14 @@ impl Bench {
                 Event::Key(key) => self.toolkit(key),
                 Event::Say(text) => println!("ui-script: {text}"),
                 Event::Look(turn, over) => (self.camera.turn, self.camera.over) = (turn, over),
-                Event::Hold(stage::Held::Key(KeyCode::KeyX), down) => self.compares = down,
-                Event::Hold(stage::Held::Key(KeyCode::ShiftLeft), down) => self.shift = down,
-                Event::Hold(stage::Held::Key(KeyCode::ControlLeft), down) => self.ctrl = down,
-                Event::Hold(stage::Held::Key(code), true) => self.code(code, false),
+                Event::Hold(stage::Held::Key(code), false)
+                    if !matches!(code, KeyCode::ShiftLeft | KeyCode::ControlLeft) =>
+                {
+                    self.keys.up(code);
+                }
+                Event::Hold(stage::Held::Key(KeyCode::ShiftLeft), down) => self.keys.shift = down,
+                Event::Hold(stage::Held::Key(KeyCode::ControlLeft), down) => self.keys.ctrl = down,
+                Event::Hold(stage::Held::Key(code), true) => self.down(code, false, ""),
                 Event::Shot(name) if self.opts.shots.is_some() => self.shot = Some(name),
                 Event::Shot(_) | Event::Burst(..) => {
                     let why = "a picture needs --shots DIR, and the bench takes one at a time";
@@ -514,30 +516,34 @@ impl Bench {
             d.renderer.hud.set_atlas(&d.gpu, atlas);
         }
         d.desk.tick(dt);
-        // The panel first: what it changes is in this very picture. (The bodies' names go by
-        // where the camera has their places.)
+        // The panel first: what it changes is in this very picture.
         self.free = panel::free_of(size, f32::from(scale));
         let row = panel::row_of(self.free, f32::from(scale));
-        let vp = self.camera.sees(size, row);
-        let places = [-1.0f32, 0.0, 1.0];
-        let feet = places.map(|i| seen_at(vp, size, self.camera.place(i)));
         d.renderer.hud.begin((d.config.width, d.config.height));
         self.input.time = self.began.elapsed().as_secs_f32();
         if self.free.contains(self.input.cursor) {
             self.camera.wheel(self.input.wheel);
         }
-        let input = std::mem::take(&mut self.input);
+        let mut input = std::mem::take(&mut self.input);
+        let writes = self.writes();
         let Some(d) = &mut self.drawing else { return };
+        if writes {
+            Panel::letters(&mut input.text, &mut d.desk);
+        }
         let mut ui = Ui::begin_at(&mut d.renderer.hud, &mut self.ui, &input, "pose", 640.0, 0);
         self.panel.frame(
             &mut ui,
             &input,
             &mut d.desk,
             &mut self.camera,
-            self.compares,
-            feet,
+            self.keys.compares,
         );
         ui.end();
+        // (What was pressed to leave a field is done once the field's number is taken.)
+        for press in self.keys.waited() {
+            self.act(press);
+        }
+        let Some(d) = &mut self.drawing else { return };
         self.input = UiInput {
             cursor: input.cursor,
             last_cursor: input.cursor,
@@ -546,7 +552,7 @@ impl Bench {
             ..Default::default()
         };
         let solving = Instant::now();
-        let drawn = d.desk.drawn(self.compares);
+        let drawn = d.desk.drawn(self.keys.compares);
         let took = solving.elapsed().as_secs_f32() * 1000.0;
         self.solved = (self.solved.0 + took, self.solved.1.max(took));
         d.desk.look(LOOK);
@@ -663,11 +669,11 @@ impl ApplicationHandler for Bench {
             WindowEvent::Resized(_) => self.resized(),
             WindowEvent::Focused(false) => {
                 self.release();
-                (self.compares, self.shift, self.ctrl) = (false, false, false);
+                self.keys.let_go();
             }
             WindowEvent::ModifiersChanged(held) => {
-                self.shift = held.state().shift_key();
-                self.ctrl = held.state().control_key();
+                self.keys.shift = held.state().shift_key();
+                self.keys.ctrl = held.state().control_key();
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.moved((position.x as f32, position.y as f32));

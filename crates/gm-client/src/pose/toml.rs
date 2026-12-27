@@ -118,6 +118,9 @@ pub fn read(text: &str) -> Result<Vec<Section>, String> {
         let entry = r.entry()?;
         r.line_end()?;
         if let Some(section) = out.last_mut() {
+            if section.get(&entry.0).is_some() {
+                return r.fail("a key that is written twice");
+            }
             section.entries.push(entry);
         }
     }
@@ -234,6 +237,11 @@ impl Reader<'_> {
             Some(b'{') => Value::Map(self.several(b'}', Self::entry)?),
             _ => self.word()?,
         };
+        if let Value::Map(entries) = &value
+            && (entries.iter().enumerate()).any(|(i, (k, _))| find(&entries[..i], k).is_some())
+        {
+            return self.fail("a key that is written twice");
+        }
         Ok(Item {
             value,
             span: from..self.at,
@@ -302,7 +310,7 @@ impl Reader<'_> {
             "true" => Ok(Value::Bool(true)),
             "false" => Ok(Value::Bool(false)),
             _ => match word.replace('_', "").parse::<f64>() {
-                Ok(n) if n.is_finite() => Ok(Value::Num(n)),
+                Ok(n) if (n as f32).is_finite() => Ok(Value::Num(n)),
                 _ => self.fail("a value was expected"),
             },
         }

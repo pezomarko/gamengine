@@ -13,7 +13,7 @@ use crate::ui::{
 
 /// The bars at the top and at the bottom and the panel at the right, in dots.
 const TOP: f32 = 34.0;
-const BOTTOM: f32 = 112.0;
+const BOTTOM: f32 = 122.0;
 const RIGHT: f32 = 232.0;
 
 /// The bars' own wood: nothing of the bodies shows through it.
@@ -40,8 +40,15 @@ pub struct Panel {
     moves: Option<(usize, f32, bool)>,
     /// The field that is written in, and what is in it.
     field: Option<(Param, String)>,
-    /// The keyboard is taken from whatever has it.
-    pub let_go: bool,
+    /// The field that is written in is left at the end of this frame: what was written in
+    /// the same frame is taken first.
+    pub leaves: bool,
+}
+
+/// What is written in a number's field, as a number.
+fn number(text: &str) -> Option<f32> {
+    let v = text.trim().replace(',', ".").parse::<f32>().ok()?;
+    v.is_finite().then_some(v)
 }
 
 pub fn words_of(key: &str) -> String {
@@ -79,6 +86,35 @@ fn keyed<C: Canvas>(ui: &mut Ui<'_, C>, id: Id, r: Rect, words: &str, cap: &str,
 }
 
 impl Panel {
+    /// The letters a frame brings a field that is written in: those of a number go on to it,
+    /// and whoever wrote another is told.
+    pub fn letters(text: &mut String, desk: &mut Desk) {
+        let all = text.len();
+        text.retain(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-'));
+        if text.len() != all {
+            desk.say(
+                "Only a number goes here: digits, a point or a comma, a minus",
+                true,
+            );
+        }
+    }
+
+    /// The field that is written in is left: what stands in it was taken letter by letter,
+    /// and what is no number is said.
+    fn leave(&mut self, desk: &mut Desk) {
+        let Some((param, text)) = self.field.take() else {
+            return;
+        };
+        desk.let_go();
+        if !text.trim().is_empty() && number(&text).is_none() {
+            let name = param.name();
+            desk.say(
+                format!("\u{201c}{text}\u{201d} is no number: {name} is not changed by it"),
+                true,
+            );
+        }
+    }
+
     pub fn frame<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -86,18 +122,14 @@ impl Panel {
         desk: &mut Desk,
         camera: &mut Camera,
         saved: bool,
-        feet: [(f32, f32); 3],
     ) {
         let s = ui.scale;
         let (w, h) = ui.size();
-        if std::mem::take(&mut self.let_go) {
-            ui.focus(&id!("pose.nothing"));
-            self.field = None;
-        }
         if input.released || input.pressed {
             desk.let_go();
         }
-        desk.pulled = input.down;
+        // (What is written into a field is one step, as a pull at a slider is.)
+        desk.pulled = input.down || self.field.is_some();
         let free = free_of((w, h), s);
         self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
         self.numbers(
@@ -113,7 +145,7 @@ impl Panel {
             Rect::new(0.0, h - BOTTOM * s, w, BOTTOM * s),
         );
         views(ui, camera, free);
-        names(ui, desk, free, feet);
+        names(ui, desk, free);
         if saved {
             let r = Rect::new(
                 free.x + free.w * 0.5 - 90.0 * s,
@@ -130,6 +162,10 @@ impl Panel {
                 r.y + 3.0 * s,
                 "As it was saved",
             );
+        }
+        if std::mem::take(&mut self.leaves) {
+            self.leave(desk);
+            ui.focus(&id!("pose.nothing"));
         }
     }
 
@@ -204,7 +240,18 @@ impl Panel {
         ui.text(Style::Head, Ink::Gold, head.x, head.y, &title);
         let high = ui.line() + 14.0 * s;
         let mut y = inner.y;
+        let mut whose = None;
         for param in desk.params() {
+            // (The grip in the fist: whose each number is stands over it.)
+            let own = param.is_the_weapon_s();
+            if desk.what == What::Fist && whose.replace(own) != Some(own) {
+                let words = match own {
+                    true => format!("Of the {} alone", words_of(&desk.weapon).to_lowercase()),
+                    false => format!("Of every weapon of the hold: {}", desk.hold),
+                };
+                ui.text(Style::Text, Ink::Gold, inner.x, y + 4.0 * s, &words);
+                y += ui.line() + 8.0 * s;
+            }
             let at = Rect::new(inner.x, y, inner.w, high);
             self.number(ui, input, desk, *param, at);
             y += high + 3.0 * s;
@@ -221,7 +268,11 @@ impl Panel {
             }
         }
         let told = match desk.what {
-            What::Fist => "How the weapon lies in the closed hand: every weapon of this hold.",
+            What::Fist if desk.params().contains(&Param::Apart) => {
+                "Along the weapon: from its butt towards its head. The hands are apart by the \
+                 shoulders' breadth (100%), and the second goes no farther than its own number."
+            }
+            What::Fist => "Along the weapon: from its butt towards its head.",
             What::Carry => "Where it is while nothing is done with it, standing and on the move.",
             What::Guard => "Where it is held to guard and to parry.",
             What::Blow(_) => "Every weapon that strikes this blow takes this way.",
@@ -256,6 +307,9 @@ impl Panel {
         let (field_w, side, gap) = (52.0 * s, 14.0 * s, 3.0 * s);
         let track = r.y + ui.line();
         let Some(value) = desk.get(param) else {
+            if param != Param::Edge {
+                return;
+            }
             // An edge left to the wrist has no number until it is taken.
             ui.text(Style::Text, Ink::Dim, r.x, r.y, shown.words);
             let at = Rect::new(r.x, track, r.w, side);
@@ -268,11 +322,20 @@ impl Panel {
         let mut moved = value;
         let said = match param {
             Param::When => format!("{value:.2}"),
+            // (Their names take the line; the field has the number.)
+            _ if param.is_the_weapon_s() => String::new(),
             _ => format!("{}{}", short(value), shown.unit),
         };
         let slider = Rect::new(r.x, r.y, wide, r.h);
         let id = Id::of("pose.slider", shown.key);
-        if ui.slider(id, slider, shown.words, &mut moved, shown.range, &said) {
+        if ui.slider(
+            id,
+            slider,
+            shown.words,
+            &mut moved,
+            desk.whole(param),
+            &said,
+        ) {
             desk.set(param, (moved / shown.step).round() * shown.step);
         }
         let mut x = r.x + wide + gap;
@@ -285,6 +348,13 @@ impl Panel {
         }
         let at = Rect::new(x, r.y, field_w, r.h);
         self.written(ui, input, desk, param, at);
+        if param == Param::Edge {
+            // (Over the two steps and the field: the edge's way back.)
+            let at = Rect::new(r.x + wide + gap, r.y - 1.0 * s, r.w - wide - gap, side - s);
+            if ui.button(id!("pose.give_edge"), at, "To the wrist") {
+                desk.give_edge();
+            }
+        }
     }
 
     /// A number written by hand: taken as it is written, letter by letter.
@@ -296,14 +366,15 @@ impl Panel {
         param: Param,
         r: Rect,
     ) {
-        let now = desk.get(param).map_or(String::new(), |v| match param {
+        let at = |v: f32| match param {
             Param::When => format!("{v:.2}"),
             _ => short(v),
-        });
+        };
+        let now = desk.get(param).map_or(String::new(), at);
         if input.pressed {
             let here = r.contains(input.cursor);
             match (&self.field, here) {
-                (Some((p, _)), false) if *p == param => self.field = None,
+                (Some((p, _)), false) if *p == param => self.leave(desk),
                 (Some((p, _)), true) if *p == param => {}
                 (_, true) => self.field = Some((param, now.clone())),
                 _ => {}
@@ -315,8 +386,15 @@ impl Panel {
         };
         let id = Id::of("pose.field", param.shown().key);
         if ui.text_field(id, r, "", &mut text, Field::text(7)) {
-            if let Ok(v) = text.trim().replace(',', ".").parse::<f32>() {
+            if let Some(v) = number(&text) {
                 desk.set(param, v);
+                let (lo, hi) = desk.range(param);
+                if v < lo - 0.05 || v > hi + 0.05 {
+                    let (name, unit) = (param.name(), param.shown().unit);
+                    let words =
+                        format!("{name} goes from {}{unit} to {}{unit} here", at(lo), at(hi));
+                    desk.say(words, true);
+                }
             }
             self.field = Some((param, text));
         }
@@ -334,7 +412,7 @@ impl Panel {
         let track = Rect::new(left, row.y + h + 20.0 * s, r.w - left - 20.0 * s, 14.0 * s);
         self.track(ui, input, desk, track);
         let y = r.y + r.h - 13.0 * s;
-        lanes(ui, desk, track, y);
+        lanes(ui, desk, track, y - 12.0 * s);
         let (said, bad) = &desk.said;
         let help = "Left, Right: a frame (Shift: a moment)   Up, Down: the lit number (Shift: ten steps)   \
                     Page Up, Page Down: another number   Hold X: as saved";
@@ -342,7 +420,8 @@ impl Panel {
             true => ui.text(Style::Small, Ink::Dim, 8.0 * s, y, help),
             false => {
                 let ink = if *bad { Ink::Bad } else { Ink::Good };
-                ui.text(Style::Small, ink, 8.0 * s, y, said)
+                let said = fitting(ui, said, r.w - 16.0 * s);
+                ui.text(Style::Small, ink, 8.0 * s, y, &said)
             }
         };
     }
@@ -447,6 +526,19 @@ pub fn free_of((w, h): (f32, f32), s: f32) -> Rect {
     Rect::new(0.0, top, (w - right).max(1.0), (h - top - low).max(1.0))
 }
 
+/// What of a line of small words fits into `room`, the rest cut.
+fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
+    let mut out = words.to_string();
+    while !out.is_empty() && ui.measure(Style::Small, &out) > room {
+        let kept = out.trim_end_matches('…').chars().count().saturating_sub(4);
+        out = out.chars().take(kept).chain(['…']).collect();
+        if kept == 0 {
+            break;
+        }
+    }
+    out
+}
+
 fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     let s = ui.scale;
     let mut row = Row::new(r, 6.0 * s);
@@ -512,7 +604,7 @@ fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
 }
 
 /// Under the time line, a lane a body: where the weapon had to be moved out of it, the
-/// farther the stronger.
+/// farther the stronger; and in the line `low` what the lanes say, and how far it is here.
 fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
     let s = ui.scale;
     let blow = desk.strikes().is_some();
@@ -545,6 +637,17 @@ fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
             said.push(format!("{far:.0} cm {between} the {name}"));
         }
     }
+    let what = match blow {
+        true => {
+            "Coloured: the weapon would be in that body there, and the game moves it out. \
+             The stronger, the farther."
+        }
+        false => {
+            "Coloured: the weapon is in that body there, or too near it, and the game leaves \
+             it so."
+        }
+    };
+    ui.text(Style::Small, Ink::Dim, 8.0 * s, low, what);
     if !said.is_empty() {
         let words = format!(
             "Weapon {}{}",
@@ -574,14 +677,16 @@ fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, free: Rect) {
     ui.words(Style::Small, Ink::Dim, at, words);
 }
 
-/// The bodies' names under their feet, each with another before and after it.
-fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, free: Rect, feet: [(f32, f32); 3]) {
+/// The bodies' names in a row at the foot of the picture, each with another before and after
+/// it: where they are whatever the camera does, as every button here is.
+fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, free: Rect) {
     let s = ui.scale;
     let h = ui.button_height();
     let low = free.y + free.h - h - 6.0 * s;
-    for (place, (x, _)) in feet.into_iter().enumerate() {
+    let row = row_of(free, s);
+    for place in 0..3 {
         let w = 124.0 * s;
-        let x = (x - w * 0.5).clamp(free.x, (free.x + free.w - w).max(free.x));
+        let x = row.x + row.w * (place as f32 + 0.5) / 3.0 - w * 0.5;
         let name = format!("{} {}", place + 1, words_of(&desk.shown()[place].key));
         let at = Rect::new(x.round(), low, w, h);
         match choose(ui, &Id::n("pose.body", place + 1), at, &name) {

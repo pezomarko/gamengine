@@ -273,7 +273,7 @@ const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--la
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
 [--maps-dir DIR] [--lands-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
-       gm-client --pose [--grips FILE.toml] [--size WxH] [--ui-script FILE [--shots DIR]]\n\
+       gm-client --pose|--pose-check [--grips FILE.toml] [--size WxH] [--ui-script FILE [--shots DIR]]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -620,6 +620,7 @@ fn parse_args() -> Result<Options, String> {
                     (o.width, o.height) = (1920, 1080);
                 }
             }
+            "--pose-check" => (o.pose.open, o.pose.check) = (true, true),
             "--grips" => o.pose.grips = Some(PathBuf::from(value("--grips")?)),
             "--ui-script" => {
                 let path = value("--ui-script")?;

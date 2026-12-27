@@ -209,7 +209,7 @@ pub struct StanceRow {
 }
 
 /// `[prop.KEY]`: what is one prop's own.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PropRow {
     /// How the model's file is brought into the convention (CONTENT.md 3.1): only where
@@ -240,7 +240,8 @@ pub struct PropRow {
 }
 
 impl Reach {
-    fn pair(self) -> (f32, f32) {
+    /// Along the haft, and off its axis towards the edge.
+    pub fn pair(self) -> (f32, f32) {
         match self {
             Reach::Along(at) => (at, 0.0),
             Reach::Off([at, off]) => (at, off),
@@ -248,7 +249,7 @@ impl Reach {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum Reach {
     Along(f32),

@@ -1,9 +1,9 @@
 //! The grips' table as the bench holds it: read with the holds of `anims.toml`, changed in
-//! memory, and written back over the places of the numbers that changed. Every other byte
-//! of the file stays as it was, its comments and its spacing with it.
+//! memory, and saved ([`super::write`] makes the text). What is saved is read back before it
+//! takes the old file's place, and nothing that somebody else wrote is written over.
 
 use std::collections::BTreeMap;
-use std::ops::Range;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use gm_content::grips::{
@@ -11,23 +11,74 @@ use gm_content::grips::{
 };
 
 use super::toml::{self, Item, Section};
+use super::write::written;
 
-/// What the bench changes: the holds' rows and the blows' paths.
+/// What the bench changes: the holds' rows, the weapons' own and the blows' paths.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rows {
     pub holds: BTreeMap<String, HoldRow>,
+    pub props: BTreeMap<String, PropRow>,
     pub blows: BTreeMap<String, BlowRow>,
 }
 
+/// The names of the rows of `now` that are not the same in `was`, and of those it lost.
+fn apart<R: PartialEq>(
+    kind: &str,
+    was: &BTreeMap<String, R>,
+    now: &BTreeMap<String, R>,
+) -> Vec<String> {
+    let gone = was.keys().filter(|k| !now.contains_key(*k));
+    let other = (now.iter())
+        .filter(|(k, row)| was.get(*k) != Some(row))
+        .map(|(k, _)| k);
+    other.chain(gone).map(|k| format!("{kind} {k}")).collect()
+}
+
+impl Rows {
+    fn of(grips: &Grips) -> Rows {
+        Rows {
+            holds: grips.holds.clone(),
+            props: grips.props.clone(),
+            blows: grips.blows.clone(),
+        }
+    }
+
+    /// The names of the rows that differ from those of `was`.
+    pub fn apart(&self, was: &Rows) -> Vec<String> {
+        let mut out = apart("hold", &was.holds, &self.holds);
+        out.extend(apart("weapon", &was.props, &self.props));
+        out.extend(apart("blow", &was.blows, &self.blows));
+        out
+    }
+}
+
 pub struct Table {
+    /// Where it is saved.
     pub path: PathBuf,
+    /// The file as the bench last read or wrote it.
     text: String,
     /// The rows as the file has them.
     pub saved: Rows,
     /// The rows as they are now.
     pub rows: Rows,
-    /// The rest of the table: the props' rows, and which prop is of which hold.
-    rest: Grips,
+    /// Which prop is of which hold.
+    of: BTreeMap<String, Vec<String>>,
+    /// The blows of the file that named their edge at some moments only, which nothing
+    /// reads: their rows here leave it to the wrist.
+    pub mended: Vec<String>,
+}
+
+/// Where a save went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saved {
+    /// Nothing was to be written.
+    Nothing,
+    /// Into the file that was opened.
+    There,
+    /// The file was gone: written there anew.
+    Anew,
+    /// Somebody else had changed the file: beside it, and the bench goes on with that one.
+    Beside,
 }
 
 /// As a number is kept and written: four decimals (a direction's angle to a hundredth of a
@@ -38,31 +89,44 @@ pub fn tidy(v: f32) -> f32 {
     v as f32 + 0.0
 }
 
+/// A blow that names its edge at some of its moments and not at the others.
+fn half_edged(row: &BlowRow) -> bool {
+    let edged = row.keys.iter().filter(|k| k.edge.is_some()).count();
+    edged != 0 && edged != row.keys.len()
+}
+
 impl Table {
     /// The table at `path`, with the holds of the `anims.toml` beside it, or of `content`
     /// where there is none beside it.
     pub fn open(path: &Path, content: &Path) -> Result<Table, String> {
-        let text = read_file(path)?;
+        // (Whole: it is found again when the directory the bench was started in is gone.)
+        let path = std::path::absolute(path).unwrap_or(path.to_path_buf());
+        let text = read_file(&path)?;
         let beside = path.with_file_name("anims.toml");
         let anims = match beside.is_file() {
             true => read_file(&beside)?,
             false => read_file(&content.join("anims.toml"))?,
         };
-        let grips = grips(&text, &anims).map_err(|e| format!("{}: {e}", path.display()))?;
+        let bad = |e: String| format!("{}: {e}", path.display());
+        let mut grips = grips(&text, &anims).map_err(bad)?;
+        let saved = Rows::of(&grips);
+        // (The bench wrote such a table until 2026-12-28; whoever has one is not shut out.)
+        let mut mended = Vec::new();
+        for (name, row) in grips.blows.iter_mut().filter(|(_, row)| half_edged(row)) {
+            row.keys.iter_mut().for_each(|k| k.edge = None);
+            mended.push(name.clone());
+        }
         let problems = grips.problems();
         if !problems.is_empty() {
-            return Err(format!("{}: {}", path.display(), problems.join("; ")));
+            return Err(bad(problems.join("; ")));
         }
-        let rows = Rows {
-            holds: grips.holds.clone(),
-            blows: grips.blows.clone(),
-        };
         Ok(Table {
-            path: path.to_path_buf(),
             text,
-            saved: rows.clone(),
-            rows,
-            rest: grips,
+            saved,
+            rows: Rows::of(&grips),
+            of: grips.of,
+            mended,
+            path,
         })
     }
 
@@ -70,14 +134,15 @@ impl Table {
     pub fn with(&self, rows: &Rows) -> Grips {
         Grips {
             holds: rows.holds.clone(),
+            props: rows.props.clone(),
             blows: rows.blows.clone(),
-            ..self.rest.clone()
+            of: self.of.clone(),
         }
     }
 
     /// The props of each hold.
     pub fn of(&self) -> &BTreeMap<String, Vec<String>> {
-        &self.rest.of
+        &self.of
     }
 
     pub fn changed(&self) -> bool {
@@ -86,38 +151,94 @@ impl Table {
 
     /// The names of the rows that differ from the file's.
     pub fn changes(&self) -> Vec<String> {
-        let holds = (self.rows.holds.iter())
-            .filter(|(k, row)| self.saved.holds.get(*k) != Some(row))
-            .map(|(k, _)| format!("hold {k}"));
-        let blows = (self.rows.blows.iter())
-            .filter(|(k, row)| self.saved.blows.get(*k) != Some(row))
-            .map(|(k, _)| format!("blow {k}"));
-        holds.chain(blows).collect()
+        self.rows.apart(&self.saved)
     }
 
-    /// The changed rows written into the file; which. Refused where a row is out of the
-    /// table's ranges, and where somebody else changed the file since it was opened.
-    pub fn save(&mut self) -> Result<Vec<String>, String> {
+    /// A text that is about to take the file's place, read back: refused where its rows are
+    /// not the bench's, or are none that gm-content takes. Whatever the writer does wrong,
+    /// the old file stays and the bench says so.
+    pub fn check(&self, text: &str) -> Result<(), String> {
+        let back = rows_of(text).map_err(|e| {
+            let rows = self.changes().join(", ");
+            format!("{rows} cannot be written into this file ({e}); the file is as it was")
+        })?;
+        let wrong = back.apart(&self.rows);
+        if !wrong.is_empty() {
+            let rows = wrong.join(", ");
+            return Err(format!(
+                "{rows} would not be in the file as it is here; the file is as it was"
+            ));
+        }
+        match self.with(&back).problems().into_iter().next() {
+            Some(first) => Err(first),
+            None => Ok(()),
+        }
+    }
+
+    /// The changed rows written into the file; which, and where. Never over what somebody
+    /// else wrote there meanwhile, and never a text that does not read back as it is here.
+    pub fn save(&mut self) -> Result<(Vec<String>, Saved), String> {
         let changes = self.changes();
-        if changes.is_empty() {
-            return Ok(changes);
-        }
-        let problems = self.with(&self.rows).problems();
-        if let Some(first) = problems.first() {
-            return Err(first.clone());
-        }
-        if read_file(&self.path)? != self.text {
-            return Err("the file was changed by somebody else since the bench opened it".into());
+        let file = end_of_links(&self.path);
+        let there = std::fs::read(&file);
+        let gone = (there.as_ref()).is_err_and(|e| e.kind() == ErrorKind::NotFound);
+        if changes.is_empty() && !gone {
+            return Ok((changes, Saved::Nothing));
         }
         let text = written(&self.text, &self.saved, &self.rows)?;
-        // (Beside the file, then renamed: a full disk leaves the table whole.)
-        let part = self.path.with_extension("toml.part");
-        std::fs::write(&part, &text).map_err(|e| format!("{}: {e}", part.display()))?;
-        std::fs::rename(&part, &self.path).map_err(|e| format!("{}: {e}", self.path.display()))?;
+        self.check(&text)?;
+        let (to, saved) = match there {
+            _ if gone => (file, Saved::Anew),
+            Ok(bytes) if bytes == self.text.as_bytes() => (file, Saved::There),
+            _ => (free_name(&self.path), Saved::Beside),
+        };
+        put(&to, &text).map_err(|e| format!("{}: {e}", to.display()))?;
+        if saved == Saved::Beside {
+            self.path = to;
+        }
         self.text = text;
         self.saved = self.rows.clone();
-        Ok(changes)
+        Ok((changes, saved))
     }
+}
+
+/// The file a path leads to, through whatever links: that one is written, and the link stays
+/// a link.
+fn end_of_links(path: &Path) -> PathBuf {
+    let mut at = path.to_path_buf();
+    for _ in 0..16 {
+        let Ok(to) = std::fs::read_link(&at) else {
+            break;
+        };
+        at = at.parent().unwrap_or(Path::new("")).join(to);
+    }
+    at
+}
+
+/// A name beside `path` that no file has: `my-grips.mine-1.toml`.
+fn free_name(path: &Path) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let name = |n: u32| path.with_file_name(format!("{stem}.mine-{n}.toml"));
+    let free = (1..).map(name).find(|p| !p.exists());
+    free.unwrap_or_else(|| name(0))
+}
+
+/// A file written whole: beside its place, onto the disk, then renamed. (A full disk or a
+/// lost current leaves the old one.)
+fn put(to: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let part = to.with_extension("toml.part");
+    let done = std::fs::File::create(&part).and_then(|mut file| {
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(&part, to)
+    });
+    if done.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    done
 }
 
 fn read_file(path: &Path) -> Result<String, String> {
@@ -126,8 +247,8 @@ fn read_file(path: &Path) -> Result<String, String> {
 
 /// The rows of a table's text, as gm-content reads them. A prop's `fit` is left out: it is
 /// the built model's, and the bench draws those.
-pub fn grips(text: &str, anims: &str) -> Result<Grips, String> {
-    let mut out = Grips::default();
+fn rows_of(text: &str) -> Result<Rows, String> {
+    let mut out = Rows::default();
     for s in toml::read(text)? {
         let (kind, name) = match s.path.as_slice() {
             [] => continue,
@@ -135,13 +256,28 @@ pub fn grips(text: &str, anims: &str) -> Result<Grips, String> {
             other => return Err(format!("[{}] is no row of this table", other.join("."))),
         };
         let bad = |e: String| format!("[{kind}.{name}]: {e}");
-        match kind {
-            "hold" => _ = out.holds.insert(name.clone(), hold(&s).map_err(bad)?),
-            "prop" => _ = out.props.insert(name.clone(), prop(&s).map_err(bad)?),
-            "blow" => _ = out.blows.insert(name.clone(), blow(&s).map_err(bad)?),
+        let twice = match kind {
+            "hold" => (out.holds.insert(name.clone(), hold(&s).map_err(bad)?)).is_some(),
+            "prop" => (out.props.insert(name.clone(), prop(&s).map_err(bad)?)).is_some(),
+            "blow" => (out.blows.insert(name.clone(), blow(&s).map_err(bad)?)).is_some(),
             _ => return Err(format!("[{kind}.{name}] is no row of this table")),
+        };
+        if twice {
+            return Err(format!("[{kind}.{name}] is written twice"));
         }
     }
+    Ok(out)
+}
+
+/// The whole table: its rows, with the holds of an `anims.toml`.
+pub fn grips(text: &str, anims: &str) -> Result<Grips, String> {
+    let rows = rows_of(text)?;
+    let mut out = Grips {
+        holds: rows.holds,
+        props: rows.props,
+        blows: rows.blows,
+        ..Grips::default()
+    };
     let anims = toml::read(anims).map_err(|e| format!("anims.toml: {e}"))?;
     for s in anims.iter().filter(|s| s.path == ["holds"]) {
         for (hold, props) in &s.entries {
@@ -253,265 +389,4 @@ fn blow(s: &Section) -> Result<BlowRow, String> {
         two: s.get("two").is_some_and(Item::yes),
         keys: keys.iter().map(key).collect::<Result<_, _>>()?,
     })
-}
-
-/// A number as the table writes one: `16`, `-0.3`.
-fn num(v: f32) -> String {
-    format!("{}", tidy(v))
-}
-
-/// A number of a list or a time, with its point: `1.0`, `0.48`.
-fn real(v: f32) -> String {
-    let text = num(v);
-    match text.contains('.') {
-        true => text,
-        false => format!("{text}.0"),
-    }
-}
-
-fn vector(v: [f32; 3]) -> String {
-    format!("[{}]", v.map(real).join(", "))
-}
-
-fn key_text(k: &KeyRow) -> String {
-    let mut out = format!(
-        "{{ t = {:.2}, at = {}, to = {}",
-        k.t,
-        vector(k.at),
-        vector(k.to)
-    );
-    if let Some(edge) = k.edge {
-        out += &format!(", edge = {}", vector(edge));
-    }
-    out += &format!(", turn = {}", num(k.turn));
-    for (name, v) in [("lean", k.lean), ("slide", k.slide)] {
-        if v != 0.0 {
-            out += &format!(", {name} = {}", num(v));
-        }
-    }
-    out + " }"
-}
-
-/// Places of the text and what is written over them.
-type Edits = Vec<(Range<usize>, String)>;
-
-/// The text with the rows `now` where it had the rows `was`.
-pub fn written(text: &str, was: &Rows, now: &Rows) -> Result<String, String> {
-    let sections = toml::read(text)?;
-    let mut edits = Edits::new();
-    for s in &sections {
-        let [kind, name] = s.path.as_slice() else {
-            continue;
-        };
-        match kind.as_str() {
-            "hold" => {
-                if let (Some(a), Some(b)) = (was.holds.get(name), now.holds.get(name)) {
-                    hold_edits(s, a, b, &mut edits);
-                }
-            }
-            "blow" => {
-                if let (Some(a), Some(b)) = (was.blows.get(name), now.blows.get(name)) {
-                    let keys = s.get("keys").ok_or("a blow without `keys`")?;
-                    keys_edits(text, keys.list(), (&a.keys, &b.keys), &mut edits);
-                }
-            }
-            _ => {}
-        }
-    }
-    // From the end to the front, so that the places before stay where they are.
-    edits.sort_by_key(|(at, _)| (at.start, at.end));
-    let mut out = text.to_string();
-    for (at, with) in edits.into_iter().rev() {
-        out.replace_range(at, &with);
-    }
-    Ok(out)
-}
-
-fn hold_edits(s: &Section, was: &HoldRow, now: &HoldRow, edits: &mut Edits) {
-    for (key, a, b) in [("turn", was.turn, now.turn), ("roll", was.roll, now.roll)] {
-        if a == b {
-            continue;
-        }
-        match s.get(key) {
-            Some(item) => edits.push((item.span.clone(), num(b))),
-            None => edits.push((s.body..s.body, format!("{key} = {}\n", num(b)))),
-        }
-    }
-    let stances = [
-        ("stance", &was.stance, &now.stance),
-        ("guard", &was.guard, &now.guard),
-    ];
-    for (key, a, b) in stances {
-        let (Some(item), Some(a), Some(b)) = (s.get(key), a, b) else {
-            continue;
-        };
-        let fields = [
-            ("at", a.at != b.at, Some(vector(b.at))),
-            ("to", a.to != b.to, Some(vector(b.to))),
-            ("edge", a.edge != b.edge, b.edge.map(vector)),
-            ("turn", a.turn != b.turn, Some(num(b.turn))),
-        ];
-        field_edits(item, fields, edits);
-    }
-}
-
-/// The fields of an inline table that changed: written over, or put after its last one.
-fn field_edits<const N: usize>(
-    item: &Item,
-    fields: [(&str, bool, Option<String>); N],
-    edits: &mut Edits,
-) {
-    let mut added = String::new();
-    for (key, changed, value) in fields {
-        let Some(value) = value.filter(|_| changed) else {
-            continue;
-        };
-        match item.get(key) {
-            Some(at) => edits.push((at.span.clone(), value)),
-            None => added += &format!(", {key} = {value}"),
-        }
-    }
-    if let (false, Some((_, last))) = (added.is_empty(), item.map().last()) {
-        edits.push((last.span.end..last.span.end, added));
-    }
-}
-
-/// How many fields of two keys differ: what writing one over the other changes.
-fn apart(a: &KeyRow, b: &KeyRow) -> u32 {
-    [
-        a.t != b.t,
-        a.at != b.at,
-        a.to != b.to,
-        a.edge != b.edge,
-        a.turn != b.turn,
-        a.lean != b.lean,
-        a.slide != b.slide,
-    ]
-    .map(u32::from)
-    .iter()
-    .sum()
-}
-
-/// Which key now was which: pairs in order that change the fewest fields, a key put in or
-/// taken out counted as five.
-fn paired(was: &[KeyRow], now: &[KeyRow]) -> Vec<(Option<usize>, Option<usize>)> {
-    const WHOLE: u32 = 5;
-    let (n, m) = (was.len(), now.len());
-    let mut cost = vec![vec![0u32; m + 1]; n + 1];
-    for i in (0..=n).rev() {
-        for j in (0..=m).rev() {
-            let gone = (i < n).then(|| cost[i + 1][j] + WHOLE);
-            let new = (j < m).then(|| cost[i][j + 1] + WHOLE);
-            let kept = (i < n && j < m).then(|| cost[i + 1][j + 1] + apart(&was[i], &now[j]));
-            cost[i][j] = [kept, gone, new].into_iter().flatten().min().unwrap_or(0);
-        }
-    }
-    let (mut i, mut j) = (0, 0);
-    let mut out = Vec::new();
-    while i < n || j < m {
-        let least = cost[i][j];
-        if i < n && j < m && least == cost[i + 1][j + 1] + apart(&was[i], &now[j]) {
-            out.push((Some(i), Some(j)));
-            (i, j) = (i + 1, j + 1);
-        } else if i < n && least == cost[i + 1][j] + WHOLE {
-            out.push((Some(i), None));
-            i += 1;
-        } else {
-            out.push((None, Some(j)));
-            j += 1;
-        }
-    }
-    out
-}
-
-fn keys_edits(text: &str, items: &[Item], (was, now): (&[KeyRow], &[KeyRow]), edits: &mut Edits) {
-    let pairs = paired(was, now);
-    let first = pairs.iter().find_map(|(i, j)| i.filter(|_| j.is_some()));
-    let mut last: Option<usize> = None;
-    let mut added: Vec<(Option<usize>, Vec<String>)> = Vec::new();
-    for (i, j) in pairs {
-        match (i, j) {
-            (Some(i), Some(j)) => {
-                last = Some(i);
-                let (a, b, item) = (&was[i], &now[j], &items[i]);
-                let fields = [
-                    ("t", a.t != b.t, Some(format!("{:.2}", b.t))),
-                    ("at", a.at != b.at, Some(vector(b.at))),
-                    ("to", a.to != b.to, Some(vector(b.to))),
-                    ("edge", a.edge != b.edge, b.edge.map(vector)),
-                    ("turn", a.turn != b.turn, Some(num(b.turn))),
-                    ("lean", a.lean != b.lean, Some(num(b.lean))),
-                    ("slide", a.slide != b.slide, Some(num(b.slide))),
-                ];
-                field_edits(item, fields, edits);
-            }
-            (Some(i), None) => edits.push((taken_out(text, items, i), String::new())),
-            (None, Some(j)) => match added.last_mut() {
-                Some((after, rows)) if *after == last => rows.push(key_text(&now[j])),
-                _ => added.push((last, vec![key_text(&now[j])])),
-            },
-            (None, None) => {}
-        }
-    }
-    for (after, rows) in added {
-        match after {
-            Some(i) => edits.push(put_after(text, &items[i], &rows)),
-            None => {
-                if let Some(item) = first.map(|i| &items[i]) {
-                    let before = item.span.start;
-                    let indent = indent(text, before);
-                    let rows: String = rows.iter().map(|r| format!("{r},\n{indent}")).collect();
-                    edits.push((before..before, rows));
-                }
-            }
-        }
-    }
-}
-
-fn line_of(text: &str, at: &Range<usize>) -> Range<usize> {
-    let from = text[..at.start].rfind('\n').map_or(0, |n| n + 1);
-    let to = text[at.end..]
-        .find('\n')
-        .map_or(text.len(), |n| at.end + n + 1);
-    from..to
-}
-
-fn indent(text: &str, at: usize) -> &str {
-    let line = text[..at].rfind('\n').map_or(0, |n| n + 1);
-    let end = text[line..at].find(|c: char| !c.is_whitespace());
-    &text[line..end.map_or(at, |n| line + n)]
-}
-
-/// The place of a key and its comma: its whole line where it stands alone on it.
-fn taken_out(text: &str, items: &[Item], i: usize) -> Range<usize> {
-    let span = &items[i].span;
-    let line = line_of(text, span);
-    let after = text[span.end..line.end].trim_start();
-    let alone = text[line.start..span.start].trim().is_empty()
-        && !after.starts_with(']')
-        && !items
-            .iter()
-            .enumerate()
-            .any(|(k, other)| k != i && line.contains(&other.span.start));
-    match (alone, items.get(i + 1)) {
-        (true, _) => line,
-        (false, Some(next)) => span.start..next.span.start,
-        (false, None) => i.checked_sub(1).map_or(span.start, |k| items[k].span.end)..span.end,
-    }
-}
-
-/// New keys after one that stays: each on a line of its own, as the one before them is; a
-/// comment behind that one stays behind it.
-fn put_after(text: &str, item: &Item, rows: &[String]) -> (Range<usize>, String) {
-    let end = item.span.end;
-    let indent = indent(text, item.span.start);
-    let line = line_of(text, &item.span);
-    let rest = text[end..line.end].trim_end();
-    if rest.starts_with(',') && (rest.len() == 1 || rest[1..].trim_start().starts_with('#')) {
-        let at = end + rest.len();
-        let rows: String = rows.iter().map(|r| format!("\n{indent}{r},")).collect();
-        return (at..at, rows);
-    }
-    let rows: String = rows.iter().map(|r| format!(",\n{indent}{r}")).collect();
-    (end..end, rows)
 }

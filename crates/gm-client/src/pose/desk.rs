@@ -2,7 +2,7 @@
 //! the numbers with their undo. No window and no picture: the tests work here.
 
 use glam::Vec3;
-use gm_content::grips::KeyRow;
+use gm_content::grips::{HoldRow, KeyRow, PropRow, Reach};
 use gm_core::sim::anim;
 use gm_model::anim::Motion;
 use gm_model::blow::PHASES;
@@ -10,9 +10,9 @@ use gm_model::clips::ClipSet;
 use gm_model::grip::Grip;
 
 use super::angles;
-use super::bodies::{Arms, Body, Doing, Marks, Scene};
+use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
 use super::moves::{self, Ability, Move};
-use super::table::{Rows, Table, tidy};
+use super::table::{Rows, Saved, Table, tidy};
 
 /// What of a weapon is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +37,13 @@ pub enum Param {
     Turn,
     Lean,
     Slide,
+    /// Where the hand holds the weapon, from its butt; and the second hand.
+    Along,
+    Second,
+    /// How thick what the hand closes round is.
+    Round,
+    /// How far apart the hands are: the hold's.
+    Apart,
     FistTurn,
     FistRoll,
 }
@@ -54,7 +61,26 @@ pub struct Shown {
 const DEG: &str = "°";
 
 impl Param {
-    const FIST: [Param; 2] = [Param::FistTurn, Param::FistRoll];
+    /// The grip in the fist: first what is the weapon's own, then what every weapon of the
+    /// hold has. For a hold that spreads two hands on the haft, one that has the second at its
+    /// place, a weapon of one hand, and what has no haft.
+    const SPREAD: [Param; 6] = [
+        Param::Along,
+        Param::Second,
+        Param::Round,
+        Param::Apart,
+        Param::FistTurn,
+        Param::FistRoll,
+    ];
+    const TWO: [Param; 5] = [
+        Param::Along,
+        Param::Second,
+        Param::Round,
+        Param::FistTurn,
+        Param::FistRoll,
+    ];
+    const ONE: [Param; 4] = [Param::Along, Param::Round, Param::FistTurn, Param::FistRoll];
+    const PLATE: [Param; 3] = [Param::Along, Param::FistTurn, Param::FistRoll];
     const STANCE: [Param; 7] = [
         Param::Forward,
         Param::Outward,
@@ -96,10 +122,65 @@ impl Param {
             Param::Turn => of("turn", "Body turned", DEG, (-75.0, 75.0), 1.0),
             Param::Lean => of("lean", "Body leaned", DEG, (-75.0, 75.0), 1.0),
             Param::Slide => of("slide", "Front hand down", "%", (0.0, 100.0), 1.0),
+            Param::Along => of(
+                "along",
+                "Hand along the weapon, cm",
+                " cm",
+                (0.0, 100.0),
+                1.0,
+            ),
+            Param::Second => of(
+                "second",
+                "Second hand along the weapon, cm",
+                " cm",
+                (0.0, 100.0),
+                1.0,
+            ),
+            Param::Round => of(
+                "round",
+                "Thickness in the hand, cm",
+                " cm",
+                (0.5, 20.0),
+                0.1,
+            ),
+            Param::Apart => of("apart", "Hands apart", "%", (0.0, 300.0), 5.0),
             Param::FistTurn => of("fist_turn", "Turned in the palm", DEG, (-180.0, 180.0), 1.0),
             Param::FistRoll => of("fist_roll", "Rolled in the fist", DEG, (-180.0, 180.0), 1.0),
         }
     }
+}
+
+impl Param {
+    /// Its name in a sentence: without the unit some have behind it.
+    pub fn name(self) -> &'static str {
+        let words = self.shown().words;
+        words.strip_suffix(", cm").unwrap_or(words)
+    }
+
+    /// Of the grip in the fist: the weapon's own, and no other weapon's.
+    pub fn is_the_weapon_s(self) -> bool {
+        matches!(self, Param::Along | Param::Second | Param::Round)
+    }
+
+    /// Of the grip in the fist, which is not a stance's.
+    fn is_the_fist_s(self) -> bool {
+        self.is_the_weapon_s() || matches!(self, Param::Apart | Param::FistTurn | Param::FistRoll)
+    }
+}
+
+/// What closing the window with something unsaved is answered with.
+const UNSAVED: &str = "Not saved yet. Save, or close the window once more to throw it away";
+
+/// A point of a haft moved along it; what it is off the axis stays.
+fn moved(of: Option<Reach>, to: f32) -> Option<Reach> {
+    Some(match of {
+        Some(Reach::Off([_, off])) => Reach::Off([tidy(to), off]),
+        _ => Reach::Along(tidy(to)),
+    })
+}
+
+fn along(of: Option<Reach>) -> f32 {
+    of.map_or(0.0, |r| r.pair().0)
 }
 
 /// The numbers of a carry, a guard or a moment of a blow, whichever is picked.
@@ -137,6 +218,7 @@ const APART: f32 = 0.02;
 /// A run of small steps of one number within this many seconds is undone as one.
 const RUN: f32 = 0.8;
 const UNDOS: usize = 500;
+const NO_BLOW: &str = "Moments are a blow's: pick one of the blows at the top";
 
 pub struct Desk {
     pub table: Table,
@@ -199,6 +281,15 @@ fn lay(set: &mut ClipSet, table: &Table, rows: &Rows) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the table's blows are those the content was built with (a path is known there by
+/// its place among them).
+pub fn fits(table: &Table, set: &ClipSet) -> Result<(), String> {
+    match table.rows.blows.len() == set.blows.len() {
+        true => Ok(()),
+        false => Err("the table has other blows than the built content: build the content".into()),
+    }
+}
+
 impl Desk {
     pub fn new(
         table: Table,
@@ -210,11 +301,7 @@ impl Desk {
         if bodies.is_empty() {
             return Err("the content bundle has no bodies".into());
         }
-        if table.rows.blows.len() != set.blows.len() {
-            return Err(
-                "the table has other blows than the built content: build the content".into(),
-            );
-        }
+        fits(&table, &set)?;
         lay(&mut set, &table, &table.rows)?;
         let at = |key: &str| bodies.iter().position(|b| b.key == key).unwrap_or(0);
         let mut desk = Desk {
@@ -255,6 +342,14 @@ impl Desk {
         };
         desk.take_hold(&begin);
         desk.set_what(What::Blow(0));
+        if !desk.table.mended.is_empty() {
+            let rows = desk.table.mended.join(", ");
+            let words = format!(
+                "{rows}: the edge was set at some moments only, which the game cannot read. \
+                 It is left to the wrist again: Save keeps that"
+            );
+            desk.say(words, true);
+        }
         Ok(desk)
     }
 
@@ -289,6 +384,8 @@ impl Desk {
 
     pub fn take_weapon(&mut self, weapon: &str) {
         self.weapon = weapon.to_string();
+        // (Another weapon's numbers: a step of their own.)
+        self.last = None;
         // (What the left arm wears is carried beside a weapon of its own.)
         let beside = match self.hold.as_str() {
             "shield" => Some("sword"),
@@ -354,8 +451,18 @@ impl Desk {
         self.marks.stale();
     }
 
-    fn hold_row(&self) -> Option<&gm_content::grips::HoldRow> {
+    fn hold_row(&self) -> Option<&HoldRow> {
         self.table.rows.holds.get(&self.hold)
+    }
+
+    fn prop_row(&self) -> Option<&PropRow> {
+        self.table.rows.props.get(&self.weapon)
+    }
+
+    /// Where the weapon begins and ends along its haft, units from its model's origin.
+    fn ends_of_it(&self) -> (f32, f32) {
+        let grip = self.set.grip_of(&self.weapon);
+        grip.map_or((0.0, 0.0), |g| (g.outline.lo, g.outline.hi))
     }
 
     /// Whether the hold has a guard of its own to set.
@@ -380,7 +487,16 @@ impl Desk {
 
     pub fn params(&self) -> &'static [Param] {
         match self.what {
-            What::Fist => &Param::FIST,
+            What::Fist => {
+                let spreads = self.hold_row().and_then(|h| h.second.as_ref());
+                let plate = self.hold_row().and_then(|h| h.shape.as_deref()) == Some("plate");
+                match self.prop_row().and_then(|p| p.second) {
+                    _ if plate => &Param::PLATE,
+                    Some(_) if spreads.is_some_and(|s| s.apart > 0.0) => &Param::SPREAD,
+                    Some(_) => &Param::TWO,
+                    None => &Param::ONE,
+                }
+            }
             What::Carry | What::Guard => &Param::STANCE,
             What::Blow(_) => &Param::KEY,
         }
@@ -640,10 +756,17 @@ impl Desk {
 
     /// A number as it is shown; none where the row has it not (an edge left to the wrist).
     pub fn get(&self, param: Param) -> Option<f32> {
-        if let Param::FistTurn | Param::FistRoll = param {
-            let hold = self.hold_row()?;
-            let turned = param == Param::FistTurn;
-            return Some(if turned { hold.turn } else { hold.roll });
+        if param.is_the_fist_s() {
+            let (hold, row) = (self.hold_row()?, self.prop_row()?);
+            let butt = self.ends_of_it().0;
+            return Some(match param {
+                Param::Along => (along(row.palm) - butt) * CM,
+                Param::Second => (along(row.palm) + row.second?.pair().0 - butt) * CM,
+                Param::Round => row.radius * 2.0 * CM,
+                Param::Apart => hold.second.as_ref()?.apart * 100.0,
+                Param::FistTurn => hold.turn,
+                _ => hold.roll,
+            });
         }
         let n = self.nums()?;
         let a = self.angles(&n);
@@ -658,7 +781,7 @@ impl Desk {
             Param::Turn => n.turn,
             Param::Lean => n.lean,
             Param::Slide => n.slide * 100.0,
-            Param::FistTurn | Param::FistRoll => return None,
+            _ => return None,
         })
     }
 
@@ -671,13 +794,8 @@ impl Desk {
         }
         self.param = param;
         self.remember(param);
-        if let Param::FistTurn | Param::FistRoll = param {
-            if let Some(h) = self.table.rows.holds.get_mut(&self.hold) {
-                match param {
-                    Param::FistTurn => h.turn = tidy(value),
-                    _ => h.roll = tidy(value),
-                }
-            }
+        if param.is_the_fist_s() {
+            self.set_fist(param, value);
             self.changed();
             return;
         }
@@ -694,7 +812,7 @@ impl Desk {
             Param::Turn => n.turn = tidy(value),
             Param::Lean => n.lean = tidy(value),
             Param::Slide => n.slide = tidy(value / 100.0),
-            Param::FistTurn | Param::FistRoll => {}
+            _ => {}
         }
         if let Param::PointUp | Param::PointOut = param {
             n.to = angles::kept(angles::to_of(a.up, a.out));
@@ -711,12 +829,68 @@ impl Desk {
         }
     }
 
+    /// A number of the grip in the fist: the weapon's own row's, or its hold's.
+    fn set_fist(&mut self, param: Param, value: f32) {
+        let place = value / CM + self.ends_of_it().0;
+        let hold = self.table.rows.holds.get_mut(&self.hold);
+        let row = self.table.rows.props.get_mut(&self.weapon);
+        let (Some(hold), Some(row)) = (hold, row) else {
+            return;
+        };
+        match param {
+            Param::Along => {
+                // (The table counts the second hand from the first: it stays where it is.)
+                let was = along(row.palm);
+                row.palm = moved(row.palm, place);
+                let by = along(row.palm) - was;
+                if let Some(second) = row.second {
+                    row.second = moved(row.second, second.pair().0 - by);
+                }
+            }
+            Param::Second => row.second = moved(row.second, place - along(row.palm)),
+            Param::Round => row.radius = tidy(value / CM * 0.5),
+            Param::Apart => {
+                if let Some(second) = &mut hold.second {
+                    second.apart = tidy(value / 100.0);
+                }
+            }
+            Param::FistTurn => hold.turn = tidy(value),
+            _ => hold.roll = tidy(value),
+        }
+    }
+
+    /// The ends of a number's slider: a place along the weapon has the weapon's own.
+    pub fn whole(&self, param: Param) -> (f32, f32) {
+        match param {
+            Param::Along | Param::Second => {
+                let (butt, head) = self.ends_of_it();
+                (0.0, (head - butt) * CM)
+            }
+            _ => param.shown().range,
+        }
+    }
+
     /// The ends a number has now: its slider's, and what the table's own rules leave of them.
+    /// Where they leave nothing (moments that stand as near as they may on both sides), the
+    /// number stays what it is.
     pub fn range(&self, param: Param) -> (f32, f32) {
-        let whole = param.shown().range;
+        let (lo, hi) = self.left_of(param);
+        match (lo <= hi, self.get(param)) {
+            (true, _) => (lo, hi),
+            (false, now) => now.map_or((lo, lo), |v| (v, v)),
+        }
+    }
+
+    fn left_of(&self, param: Param) -> (f32, f32) {
+        let whole = self.whole(param);
+        let within = |lo: f32, hi: f32| (whole.0.max(lo), whole.1.min(hi));
+        if param == Param::Along {
+            // (gm-content's: a palm within 64 units of the model's origin.)
+            let butt = self.ends_of_it().0;
+            return within((-64.0 - butt) * CM, (64.0 - butt) * CM);
+        }
         let Some(n) = self.nums() else { return whole };
         let blow = self.strikes().is_some();
-        let within = |lo: f32, hi: f32| (whole.0.max(lo), whole.1.min(hi));
         let axis = match param {
             Param::Forward => 0,
             Param::Outward => 1,
@@ -726,9 +900,10 @@ impl Desk {
                 let keys = self.keys();
                 let before = self.key.checked_sub(1).and_then(|k| keys.get(k));
                 let after = keys.get(self.key + 1);
+                let hundredths = |t: f32| (t * 100.0).round() / 100.0;
                 return within(
-                    before.map_or(whole.0, |k| k.t + APART),
-                    after.map_or(whole.1, |k| k.t - APART),
+                    before.map_or(whole.0, |k| hundredths(k.t + APART)),
+                    after.map_or(whole.1, |k| hundredths(k.t - APART)),
                 );
             }
             _ => return whole,
@@ -754,6 +929,14 @@ impl Desk {
                 (false, false) => on.ceil() + steps,
             };
             self.set(param, next * step);
+            if self.get(param) == Some(v) {
+                self.say("That is as far as it goes here", true);
+            }
+        } else if param == Param::Edge {
+            self.say(
+                "The edge is left to the wrist: press its button to set it",
+                true,
+            );
         }
     }
 
@@ -790,6 +973,28 @@ impl Desk {
         self.last = None;
     }
 
+    pub fn say(&mut self, words: impl Into<String>, bad: bool) {
+        self.said = (words.into(), bad);
+    }
+
+    /// The window is asked to close: whether it does. With something unsaved it does once
+    /// the question stands on the screen, and a change, a save or a press takes it off again.
+    pub fn closes(&mut self) -> bool {
+        if !self.table.changed() || self.said.0 == UNSAVED {
+            return true;
+        }
+        self.say(UNSAVED, true);
+        false
+    }
+
+    /// The mouse was pressed after the window was asked to close: it asks anew. (No key
+    /// does this: Alt+F4 begins with one.)
+    pub fn goes_on(&mut self) {
+        if self.said.0 == UNSAVED {
+            self.say("", false);
+        }
+    }
+
     fn changed(&mut self) {
         self.said = Default::default();
         if let Err(e) = lay(&mut self.set, &self.table, &self.table.rows) {
@@ -808,7 +1013,10 @@ impl Desk {
         } else {
             &mut self.undo
         };
-        let Some(rows) = from.pop() else { return };
+        let Some(rows) = from.pop() else {
+            let words = ["Nothing to undo", "Nothing to do again"][usize::from(forward)];
+            return self.say(words, false);
+        };
         let now = std::mem::replace(&mut self.table.rows, rows);
         if forward {
             self.undo.push(now);
@@ -854,11 +1062,32 @@ impl Desk {
         self.changed();
     }
 
+    /// The edge handed back to the wrist, at every moment of a blow: whether it was taken
+    /// just now or is in the file.
+    pub fn give_edge(&mut self) {
+        let Some(n) = self.nums().filter(|n| n.edge.is_some()) else {
+            return;
+        };
+        self.keep();
+        self.param = Param::Edge;
+        let name = self.strikes().map(|m| m.name.clone());
+        match name.and_then(|name| self.table.rows.blows.get_mut(&name)) {
+            Some(row) => row.keys.iter_mut().for_each(|k| k.edge = None),
+            None => self.put(Nums { edge: None, ..n }),
+        }
+        self.changed();
+        let words = match self.strikes() {
+            Some(_) => "The edge is left to the wrist again, at every moment of the blow",
+            None => "The edge is left to the wrist again",
+        };
+        self.say(words, false);
+    }
+
     /// A moment put in where the cursor stands, with the numbers the path has there.
     pub fn add(&mut self) {
         let moment = (self.moment() * 100.0).round() / 100.0;
         let Some(name) = self.strikes().map(|m| m.name.clone()) else {
-            return;
+            return self.say(NO_BLOW, true);
         };
         let keys = self.keys();
         let taken = keys.iter().any(|k| (k.t - moment).abs() < APART - 1e-4);
@@ -883,7 +1112,9 @@ impl Desk {
                     shoulder,
                 )
             });
-        let Some(led) = led else { return };
+        let Some(led) = led else {
+            return self.say("This blow has no way to put a moment into", true);
+        };
         let unit = |v: Vec3| angles::kept(v.normalize_or(Vec3::X));
         let row = KeyRow {
             t: moment,
@@ -909,14 +1140,14 @@ impl Desk {
     /// The picked moment taken out.
     pub fn remove(&mut self) {
         let Some(name) = self.strikes().map(|m| m.name.clone()) else {
-            return;
+            return self.say(NO_BLOW, true);
         };
         if self.keys().len() <= 2 {
             self.said = ("A blow keeps two moments at the least".into(), true);
             return;
         }
         self.keep();
-        let key = self.key;
+        let key = self.key.min(self.keys().len() - 1);
         if let Some(blow) = self.table.rows.blows.get_mut(&name) {
             blow.keys.remove(key);
         }
@@ -925,13 +1156,25 @@ impl Desk {
     }
 
     pub fn save(&mut self) {
-        self.said = match self.table.save() {
-            Ok(rows) if rows.is_empty() => ("Nothing to save".into(), false),
-            Ok(rows) => {
-                self.saved.grips = self.set.grips.clone();
-                self.saved.blows = self.set.blows.clone();
-                let path = self.table.path.display();
-                (format!("Saved {} in {path}", rows.join(", ")), false)
+        let saved = self.table.save();
+        if let Ok((_, Saved::There | Saved::Anew | Saved::Beside)) = saved {
+            self.saved.grips = self.set.grips.clone();
+            self.saved.blows = self.set.blows.clone();
+        }
+        let path = self.table.path.display();
+        self.said = match saved {
+            Ok((_, Saved::Nothing)) => ("Nothing to save".into(), false),
+            Ok((rows, Saved::There)) => (format!("Saved {} in {path}", rows.join(", ")), false),
+            Ok((_, Saved::Anew)) => {
+                let words = format!("Saved. The table was gone: it is written anew, whole, {path}");
+                (words, false)
+            }
+            Ok((_, Saved::Beside)) => {
+                let words = format!(
+                    "Saved beside it: somebody else changed the table meanwhile and theirs is left. \
+                     Yours goes on in {path}"
+                );
+                (words, true)
             }
             Err(e) => (format!("Not saved: {e}"), true),
         };
