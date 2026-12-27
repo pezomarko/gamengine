@@ -1968,7 +1968,7 @@ impl NodeBox {
 /// takes the relief alone, nothing within `fixed_m` of the border moving (the crest and the
 /// seam with the neighbour's ground), its nodes kept as the ring's are but for being the
 /// valley's, and every node within `solids_m` of a solid of the valley's table kept too.
-fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
+pub(crate) fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
     let mut out = Mountains::default();
     if !v.params.contains_key("mountains") {
         return Ok(out);

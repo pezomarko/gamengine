@@ -107,6 +107,21 @@ side_run_per_rise = 1.5           # the gap's sides (cut only)
 beach_m = 0.8                     # the gap's floor at the cliffs line; a level beach from there to the coast line
 beach_half_width_m = 30           # along the cliffs line either side of the gap's middle: the face is not cut there
 
+[mountains]                       # G16 (2026-12-27): the world's-edge mountains beyond edge.mountains outside the valley's stretch were smooth plaster (the country look's item 9): the valley's rule of G13 (its [mountains], docs/WORLD.md 16) with its numbers, on two stretches of the line, each fading to nothing over its ends; last of the country's rules, after the valley's. Nothing a body may come to moves (docs/WORLD.md 17)
+line = "edge.mountains"
+stretches = [
+  { name = "east", ends_m = [[4335.7, -2588.8], [4200, 1275]] },     # 600 m up the line from its start by the sea (the chalk cliffs' corner keeps its faces and kinds) to the corner of the valley with Lake Country, where the valley's stretch begins
+  { name = "north-west", ends_m = [[1470, 4140], [-4980, 4155]] },    # the corner of the valley with Quarry Hills, where the valley's stretch ends, to the line's end over the gorge (High Moor)
+]
+end_fade_m = 300
+reach_m = 1100
+keep = { rise_per_run = 1.43, margin_m = 12, fade_m = 60 }
+skyline = { amplitude_m = 90, period_m = 360, octaves = 2, seed = 0x47313353, ridge = 0.5, round = 0.15, from_m = 550, full_m = 950 }
+relief = { amplitude_m = 80, spacing_m = 200, warp = 0.5, warp_period_m = 500, along = 3.0, vary = 0.3, vary_period_m = 700, seed = 0x47313352, foot_rise_m = 350, reach_m = 380, reach_fade_m = 120, keep_fade_m = 30, crest_from_rise_per_run = 0.62, crest_full_rise_per_run = 1.28 }
+strip_m = 60                      # outside every zone within this of a zone's node the rule moves nothing, and beyond it a node by at most strip_rise_per_run times its distance from it: W8 15.1's 48 m where a body may stand under the edge's faces, and three nodes round what it reaches
+strip_rise_per_run = 1.0
+cap = { rise_m = 511.0, rise_per_run = 2.0 }   # a tile holding a zone's ground that the rule would turn to half units (over 512 m of rise over its lowest node, edges included: every node of it rounded anew, the walked ones too) has the rule's raise capped under its lowest node + 511 m, the ceiling rising at 2 in 1 away from the tile (no step at its edge)
+
 # ------------------------------------------------------------------------------------------------ roads
 [roads]
 template = "W5 2.3: a formation level across, the profile at the plan's control points carried by length; banks 1 in 2 fill, 1 in 1.5 cut; at a junction the nearest road wins"

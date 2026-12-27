@@ -4407,3 +4407,27 @@ whole). `land check`: places 461 of 461 as before; 6 triangles fewer of 6,981,09
 City (a row's inner corners rounded to quarter units stand up to an eighth of a unit off the
 part's side). Rejected: a table of the 8,652 boxes in the repository (the rule keeps the plan
 the only source of the houses).
+
+**The country's mountains** (2026-12-27, package G16). Beyond `edge.mountains` outside the
+valley's stretch the world's-edge mountains were smooth plaster from every zone (the country
+look's item 9). The valley's rule of G13 (section 16) now also runs, with its numbers, on two
+more stretches of the line (the six zones' `params.toml [mountains]`): the east, from 600 m up
+the line from the sea (the chalk cliffs' corner keeps its faces and kinds) to the valley's
+corner with Lake Country, and the north-west, from the valley's corner with Quarry Hills to the
+line's end over the gorge; each fades to nothing over its ends and meets the valley's at the
+corners. Last of the country's rules, in `lake` and `country` only (`pair` and `first` do not
+change). Two holds of its own: outside every zone within 60 m of a zone's node (W8 15.1's 48 m
+where a body may stand under the faces, and three nodes round what it reaches) nothing moves,
+and a node beyond by at most its distance from there; and a tile that holds a zone's ground or
+another rule's never changes its height step (a tile rising over 512 m turns to half units and
+every node of it, the walked ones among them, is rounded anew): the raise is capped under the
+tile's lowest node and 511 m, the ceiling rising at 2 in 1 away from it, and where the tile was of
+half units its highest node is not lowered, nor the ground round it under a cone at 2 in 1.
+Without them the land check's flood changed on 5 cells along Quarry Hills' north edge. Measured:
+357,391 nodes move (east up 89 m, down 68 m; north-west up 123 m, down 95 m); the walked-ground
+test on the country (ignored, run by hand:
+`nothing_a_body_walks_on_moves_with_the_country_s_mountains`) keeps every node of the 3,638,710
+reached cells and three round them and the same flood; `land check` unchanged but the bytes
+(the country 10,027,322 to 10,099,135). The faces' lower part stays smooth near (the hold and the
+rule's growth over 350 m of height), as in the valley. Rejected: holding a whole turning tile as
+kept ground (its flood ran up the gentle upper faces and kept nine tenths of the rule's nodes).
