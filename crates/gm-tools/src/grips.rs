@@ -21,7 +21,7 @@ use gm_core::build::{AbilityDef, ContentPack, Slot};
 use gm_core::sim::anim;
 use gm_core::tick::TickRate;
 use gm_core::vocab::Ability;
-use gm_model::anim::{Act, Animator, Held, Motion};
+use gm_model::anim::{Act, Animator, Held, Motion, row_of};
 use gm_model::clips::{ClipSet, hold};
 use gm_model::grip::{Grip, Hull, Rig};
 use gm_model::hand::{self, HAFT, HandShape, Hands};
@@ -39,8 +39,9 @@ const RUN: f32 = 290.0;
 const WALK: f32 = 60.0;
 
 /// With this in the environment, the rows of `grips.toml` are read as they are now and laid
-/// over the bundle's (a stance, a second hand's point and way: not a prop's fit, nor which
-/// props a hold has): a number is tuned and counted without a build.
+/// over the bundle's (a stance, a path, a kick, a second hand's point and way: not a prop's fit,
+/// nor which props a hold has or which path a row of `anims.toml` plays): a number is tuned and
+/// counted without a build.
 const LIVE: &str = "GM_GRIPS_LIVE";
 
 /// The table's rows as the sources have them, in the place of the bundle's.
@@ -48,8 +49,17 @@ fn live(set: &mut ClipSet, content: &Path) -> Result<()> {
     let table = gm_content::grips::Grips::load(content)?;
     for ((key, _), grip) in set.holds.iter().zip(&mut set.grips) {
         let row = table.grip(key);
-        *grip = row.with_context(|| format!("grips.toml has no row for `{key}`"))?;
+        let row = row.with_context(|| format!("grips.toml has no row for `{key}`"))?;
+        *grip = Grip {
+            outline: grip.outline,
+            ..row
+        };
     }
+    let paths = table.paths();
+    if paths.len() != set.blows.len() {
+        bail!("grips.toml has other paths than the bundle: build the content");
+    }
+    set.blows = paths.into_iter().map(|(_, blow)| blow).collect();
     Ok(())
 }
 
@@ -151,6 +161,9 @@ struct Frame {
     left: Mat4,
     /// The right hand's prop is on the back.
     back: bool,
+    /// The second hand is asked to be on the haft in this frame: by its beat, and not
+    /// while the hand is on its way there (a fade's length after a beat begins to ask).
+    both: bool,
     /// The body is on the ground, or on its way there or up.
     laid: bool,
 }
@@ -256,16 +269,28 @@ impl World {
     /// great weapon always; a staff in a blow and in the guard, it stands in one hand between
     /// them and casts with one; a bow never, the right hand draws). Not on the way to the
     /// ground, and not on the back.
+    #[cfg(test)]
     fn both(&self, weapon: &Weapon, stance: &Stance) -> bool {
+        Self::does(stance).is_some_and(|beat| self.asked(weapon, stance, &beat))
+    }
+
+    /// The same for one beat of a stance: a staff's blow is both hands', the standing before
+    /// and after it one's.
+    fn asked(&self, weapon: &Weapon, stance: &Stance, beat: &Beat) -> bool {
         let sits = stance.beats.iter().any(|b| b.state == anim::SIT);
         let grip = self.grip(&weapon.key).filter(|g| g.second.is_some());
-        let does = Self::does(stance);
+        // (On a path, by the path's word: LOOK.md 6.8.)
+        let path = anim::acts(beat.state)
+            .then(|| row_of(&self.set, beat.state, &self.motion(None, weapon, stance)))
+            .flatten()
+            .and_then(|row| self.set.blows.get(row.path as usize));
         !weapon.on_arm()
             && !sits
             && !stance.sheathed
-            && grip
-                .zip(does)
-                .is_some_and(|(g, beat)| g.two_handed(beat.state, true))
+            && grip.is_some_and(|g| match path {
+                Some(blow) => blow.two,
+                None => g.two_handed(beat.state, true),
+            })
     }
 
     /// The clip a stance is drawn from, as `Animator` picks it.
@@ -280,16 +305,7 @@ impl World {
                 .and_then(|p| self.set.clip_of(p));
             return row.map_or("-", |c| &c.key).into();
         };
-        let shielded = beat.state == anim::GUARD && motion.off != hold::EMPTY;
-        let held = if shielded { motion.off } else { motion.hold };
-        let row = (self.set).play(
-            beat.state,
-            held,
-            motion.ability,
-            None,
-            motion.act.map(|a| a.windup),
-        );
-        let row = row.filter(|p| !shielded || p.hold == held);
+        let row = row_of(&self.set, beat.state, &motion);
         match row.and_then(|p| self.set.clip_of(p)) {
             _ if beat.state == anim::RUN => {
                 // (Under a stride the holding arm is its hold's stance, where it has one.)
@@ -353,11 +369,26 @@ impl World {
             })
             .collect();
         let frames = (ends.last().unwrap_or(&0.0) / DT).ceil() as usize;
+        // From when each beat asks for the second hand: the start of the run of beats that
+        // ask which it is in (a body appears with its hands where they belong: the first
+        // beat's are on at once).
+        let asks: Vec<bool> = (stance.beats.iter())
+            .map(|b| self.asked(weapon, stance, b))
+            .collect();
+        let since = |at: usize| {
+            let first = (0..=at).rev().take_while(|k| asks[*k]).last()?;
+            Some(match first {
+                0 => f32::MIN,
+                k => ends[k - 1] + gm_model::anim::FADE_SECS + DT,
+            })
+        };
         (0..frames)
             .map(|n| {
                 let t = (n as f32 + 0.5) * DT;
                 let at = ends.iter().position(|e| t < *e);
-                let beat = stance.beats[at.unwrap_or(stance.beats.len() - 1)];
+                let at = at.unwrap_or(stance.beats.len() - 1);
+                let beat = stance.beats[at];
+                let both = since(at).is_some_and(|from| t >= from);
                 let motion = if anim::acts(beat.state) {
                     &motion
                 } else {
@@ -394,7 +425,10 @@ impl World {
                 let free = |k: Option<&String>| laid && k.is_none_or(|k| rest.freed(station(k)));
                 let free = [free(Some(&weapon.right)), free(weapon.off.as_ref())];
                 let down = laid.then(|| (rest.hands(), free));
-                self.frame(body, weapon, &p, (stance.sheathed, down, second), stowed)
+                Frame {
+                    both,
+                    ..self.frame(body, weapon, &p, (stance.sheathed, down, second), stowed)
+                }
             })
             .collect()
     }
@@ -476,6 +510,7 @@ impl World {
             right,
             skin,
             back: on_back,
+            both: false,
             laid: stowed.is_some(),
         }
     }
@@ -556,7 +591,8 @@ impl World {
             let mut p = clip.sample(t, body.pivots[bone::HIPS].z);
             if let Some(g) = &two {
                 // (In a blow the leading hand has slid down.)
-                gm_model::grip::second_hand(&mut p, &body.rig(), g, g.left, 1.0, slid);
+                let gives = gm_model::grip::Gives::Trunk;
+                gm_model::grip::second_hand(&mut p, &body.rig(), g, g.left, 1.0, slid, gives);
             }
             let frame = self.frame(body, weapon, &p, (false, None, two.is_some()), None);
             (format!("{t:.2}"), frame)
@@ -888,34 +924,41 @@ mod ceilings {
     /// hand; the blow is a clip written for one hand, which the weapon's own path is to take the
     /// place of. What has a long haft is carried in a mixed grip, the hands apart (EQUIPMENT.md
     /// 3). What is put away, or on its way there or back, is in nobody since `gm_model::stow`
-    /// (LOOK.md 6.7): `nothing_put_away_is_in_the_ground_the_head_or_the_trunk`.)
-    /// (The same night, the men's gloves made of their own hands' skin: claymore in the trunk
-    /// 212 to 222, in its blow.)
+    /// (LOOK.md 6.7): `nothing_put_away_is_in_the_ground_the_head_or_the_trunk`.
+    /// Later that night, with the blows on their weapons' paths and what is held kept out of
+    /// its holder (LOOK.md 6.8), NOTHING is left in any stance of any weapon but the tower
+    /// shield's bash: its board's edge in a small body's trunk 38 frames and head 5 (227 and
+    /// 10 before). Sword 71 and 83, katana 45 and 23, axe 115 and 87, dagger 26, great sword
+    /// 102 and 439, claymore 59 and 212, great axe 130 and 31, war hammer 11 and 44, scythe
+    /// 15 and 35, maul 28 and 104, all to nothing; and the staves' left hand 465 and 32 to
+    /// nothing, which is the count's own mending as much as the staff's: it asks for the
+    /// second hand beat by beat now, and not while that hand is on its way (a staff stands
+    /// in one hand before and after its blow).)
     pub const CEILINGS: &[(&str, [usize; 4])] = &[
-        ("sword", [71, 83, 0, 0]),
-        ("katana", [45, 23, 0, 0]),
-        ("axe", [115, 87, 0, 0]),
+        ("sword", [0, 0, 0, 0]),
+        ("katana", [0, 0, 0, 0]),
+        ("axe", [0, 0, 0, 0]),
         ("mace", [0, 0, 0, 0]),
         ("hammer", [0, 0, 0, 0]),
         ("practice_sword", [0, 0, 0, 0]),
         ("bow", [0, 0, 0, 0]),
-        ("dagger", [26, 0, 0, 0]),
+        ("dagger", [0, 0, 0, 0]),
         ("focus", [0, 0, 0, 0]),
         ("crossbow", [0, 0, 0, 0]),
         ("musket", [0, 0, 0, 0]),
         ("pistol", [0, 0, 0, 0]),
-        ("greatsword", [102, 439, 0, 0]),
-        ("claymore", [59, 222, 0, 0]),
-        ("greataxe", [130, 31, 0, 0]),
-        ("warhammer", [11, 44, 0, 0]),
-        ("scythe", [15, 35, 0, 0]),
-        ("maul", [28, 104, 0, 0]),
+        ("greatsword", [0, 0, 0, 0]),
+        ("claymore", [0, 0, 0, 0]),
+        ("greataxe", [0, 0, 0, 0]),
+        ("warhammer", [0, 0, 0, 0]),
+        ("scythe", [0, 0, 0, 0]),
+        ("maul", [0, 0, 0, 0]),
         ("shield", [0, 0, 0, 0]),
-        ("buckler", [0, 2, 0, 0]),
-        ("tower_shield", [10, 227, 0, 0]),
+        ("buckler", [0, 0, 0, 0]),
+        ("tower_shield", [5, 38, 0, 0]),
         ("spear", [0, 0, 0, 0]),
-        ("staff", [0, 0, 0, 465]),
-        ("thorn_staff", [0, 0, 0, 32]),
+        ("staff", [0, 0, 0, 0]),
+        ("thorn_staff", [0, 0, 0, 0]),
         ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.
@@ -1019,13 +1062,17 @@ mod tests {
     use super::*;
 
     fn official(weapons: &[String]) -> World {
+        official_on(weapons, &[])
+    }
+
+    fn official_on(weapons: &[String], bodies: &[String]) -> World {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         World::load(&Asked {
             content: &root.join("content"),
             built: &root.join("built/content"),
             out: Path::new(""),
             weapons,
-            bodies: &[],
+            bodies,
             close: false,
             back: false,
             rest: false,
@@ -1043,6 +1090,66 @@ mod tests {
         let all = count::table(&count::totals(&rows));
         assert!(over.is_empty(), "{}\n{all}", over.join("\n"));
     }
+
+    /// The cast's bodies and the Warden: with the players' twelve, the 24 of the bundle that
+    /// have hands to hold with.
+    const CAST: [&str; 12] = [
+        "armourer",
+        "cutthroat",
+        "ironclad",
+        "keeper",
+        "outfitter",
+        "quartermaster",
+        "shieldbearer",
+        "smith",
+        "venomer",
+        "warden",
+        "weaponsmith",
+        "yard_master",
+    ];
+
+    /// LOOK.md 6.8: in no frame of any attack a weapon acts, standing or at a run, on any of
+    /// the 24 armed bodies, does a haft or a blade go through its holder's head or trunk,
+    /// and in none is a hand that should be on it off it. (A shield is a board on the arm
+    /// and no haft: the tower shield's bash still takes its edge into a small body's trunk,
+    /// and is held by its ceiling.)
+    #[test]
+    fn no_attack_takes_a_haft_or_a_blade_through_its_holder_on_any_body() {
+        let players = official(&["sword".into()]);
+        let mut bodies: Vec<String> = players.bodies.iter().map(|b| b.key.clone()).collect();
+        bodies.extend(CAST.map(String::from));
+        let world = official_on(&[], &bodies);
+        assert_eq!(world.bodies.len(), 24);
+        let rows = count::of(&world, |stance| stance.act.is_some());
+        assert!(rows.len() > 1500, "{} attacks", rows.len());
+        let wrong: Vec<String> = (rows.iter())
+            .filter(|r| {
+                !world
+                    .weapons
+                    .iter()
+                    .any(|w| w.key == r.weapon && w.on_arm())
+            })
+            .filter(|r| r.head + r.trunk + r.right + r.left > 0)
+            .map(|r| {
+                format!(
+                    "{} with {}, {} ({}): head {}, trunk {}, hands off {} and {}",
+                    r.body, r.weapon, r.stance, r.clip, r.head, r.trunk, r.right, r.left
+                )
+            })
+            .collect();
+        assert!(
+            wrong.len() <= ATTACKS_LEFT,
+            "{} attacks:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+
+    /// The attacks that still show a frame or two of it, of some 2,000 (weapon, body,
+    /// attack): lower it when one is mended. Two on 2026-12-27: the Keeper's thrown knife
+    /// (one frame at the head, the throw's own clip) and the Warden with a spear (two
+    /// frames of its butt in his skirt of plates as it comes home; he bears a maul).
+    const ATTACKS_LEFT: usize = 2;
 
     /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
     /// running, on its way to the ground, there and up again.

@@ -31,7 +31,8 @@
 # [[play]]  which clip a state plays: `state` (the snapshot's stance, VOCABULARY.md 14;
 #           `blow` is the three of a swing: windup, swing, recover), `hold` (what the right
 #           hand holds: any, empty, other, or a name of [holds]; the exact hold wins over
-#           `any`; a guard and a parry go by the left hand's when it holds something),
+#           `any`; a guard and a parry go by the left hand's when it holds something, and a
+#           cast when that hold has cast rows of its own: a shield's),
 #           `clip`. More:
 #             ability  the row is this ability's own, whatever is held (the sparring
 #                      master's drill, a kick); it wins over the hold's rows
@@ -51,6 +52,10 @@
 #             speed    for `run`: the ground speed in units a second at which the clip is
 #                      played pure; between two rows' speeds the two are blended, and the
 #                      stride follows the distance covered
+#             path     the weapon's path while the row plays: a `[blow.NAME]` of
+#                      grips.toml (LOOK.md 6.8). The arms are solved onto the path on each
+#                      body and the trunk stands as the path says; the clip gives the hips
+#                      and the legs, and its `strike` and `rest` are the path's moments 1, 2
 #           Of several rows a stance could play, the one whose clip's own wind-up is
 #           nearest the ability's (a quick bolt plays the short cast). Under a blow, a cast
 #           or a guard of a body that covers ground, the legs are the stride's.
@@ -1093,6 +1098,7 @@ clip = "slash"
 state = "blow"
 hold = "staff"
 clip = "slash"
+path = "sweep"
 
 # A two-handed swinger: the greatsword and the claymore; and what has a long haft and a
 # heavy head: the greataxe, the warhammer, the scythe, the maul.
@@ -1100,16 +1106,19 @@ clip = "slash"
 state = "blow"
 hold = "heavy"
 clip = "smash_two"
+path = "overhead"
 
 [[play]]
 state = "blow"
 hold = "hafted"
 clip = "smash_two"
+path = "overhead"
 
 [[play]]
 state = "blow"
 hold = "spear"
-clip = "thrust"
+clip = "slash"
+path = "thrust"
 
 [[play]]
 state = "blow"
@@ -1151,6 +1160,14 @@ clip = "smash"
 state = "blow"
 ability = "maul"
 clip = "smash_two"
+path = "overhead"
+
+# The scythe reaps: its wide arc is the sweep, on the body of the side cut.
+[[play]]
+state = "blow"
+ability = "scythe"
+clip = "slash"
+path = "sweep"
 
 [[play]]
 state = "blow"
@@ -1182,6 +1199,7 @@ clip = "bash_drawn"
 state = "blow"
 ability = "pommel"
 clip = "punch"
+path = "pommel"
 
 [[play]]
 state = "blow"
@@ -1272,6 +1290,15 @@ state = "cast"
 hold = "empty"
 clip = "cast"
 
+# With a shield on the arm the other hand casts, whatever it holds (a cast goes by the left
+# hand's hold when that hold has rows for it, as a guard does): the right hand's flick, and
+# the shield stays where it is carried (its stance of grips.toml). It was lifted overhead by
+# the library's cast, which is the left arm's.
+[[play]]
+state = "cast"
+hold = "shield"
+clip = "bolt_r"
+
 # Quickening's gesture. Its script is one tick, so today the gesture is chosen and faded out
 # at once; it plays whole once a clip can run on past its stance (MODELS.md 9.1).
 [[play]]
@@ -1289,6 +1316,7 @@ clip = "throw"
 state = "cast"
 ability = "slam"
 clip = "smash"
+path = "slam"
 
 # ---- the stances that stand ----
 

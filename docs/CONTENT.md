@@ -206,7 +206,7 @@ sword --out x.png` (9) shows the result on a body.
 
 In the first person the same row holds it, in the own body's hands (LOOK.md 6.4); the
 `fit_view` an item's row had for it until 2026-12-27 is gone (manifest format 13, clip format
-7). `gm-client --offline --prop KEY [--avatar FILE.gmm]` in the first person shows it (`R`
+8). `gm-client --offline --prop KEY [--avatar FILE.gmm]` in the first person shows it (`R`
 held: the reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the

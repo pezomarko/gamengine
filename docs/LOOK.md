@@ -1191,6 +1191,73 @@ Every other creature stands ready, as before: the Warden's people are never at e
 With the weapon on the back the hand is empty, so the body plays the idle of an empty
 hand, or its look's own (MODELS.md 9.1).
 
+### 6.8 The blows: the weapon leads (2026-12-27)
+
+The owner, of the attacks after the grips were remade: "moving through head when running
+and such. Fix this properly"; and "something reusable, must work perfectly, fit all bodies,
+fit different weapons". The attacks played clips written for a hand, not for a weapon: a
+great weapon's blow was a one-handed sword's with the other hand drawn after it, a spear's
+thrust was a punch.
+
+- **A blow is a path of the weapon** (`[blow.NAME]` of `grips.toml`, `gm_model::blow::Blow`):
+  moment by moment where its grip is and where its haft and its edge point, in the terms
+  of a hold's stance (6.3: the body's own frame, lengths of its own arm), how the trunk is
+  turned and leaned under it, and how far the leading hand has slid down the haft. A row
+  of `anims.toml` names the path its stance goes by (`path`). On each body, each frame,
+  the trunk is stood as the path says, the weapon is placed, and **both arms are solved
+  onto it** by the solver the stances have (`blow::lead`: `grip::carry`, then
+  `grip::second_hand`). The clip of the row gives the hips and the legs, nothing above
+  them: a trunk that turned as a clip liked took the head into the weapon's way.
+- **Its moments are counted in the blow's own parts, not in seconds**: 0 its start, 1 the
+  end of the wind-up (the clip's `strike`), 2 the end of the active part (the clip's
+  `rest`), 3 its end. The clip under it is stretched over the same marks by the ability's
+  own times (`Act`), so the weapon cuts on the server's ticks whatever a path's keys are:
+  no clip's length or mark was changed for the paths, and the phase is read from the
+  clip's own seconds (`anim::phase`). From the wind-up into the swing and from the swing
+  into the recovery the path goes on without a fade.
+- **A path begins and ends where the weapon is carried**: at its hold's own stance, which
+  no path writes. A great sword leaves its port and comes back to it, a staff leaves
+  upright at the side.
+- **One path a kind of blow**, for every prop of every length on every body; a new weapon
+  needs no clip:
+
+| Path | What it is | Who plays it |
+|---|---|---|
+| `overhead` | lifted upright before the right shoulder, raised before the brow with the point laid back over the head and the trunk wound, down the middle to before the right hip. The hands stay before the body all the way (a small body's head stands higher than its hands reach clear over; a broad body's other hand does not reach a hilt beside the ear), the flat to the front until the cut begins, the butt outside the right hip from port to port | great sword, claymore; great axe, war hammer, maul |
+| `sweep` | drawn back to the right with the trunk wound, swept level from right to left about the rear hand, which stays by the right hip, the edge leading | staff; scythe |
+| `thrust` | the shaft drawn back beside the right ribs, the left side leading, and driven level through the leading hand, which the rear hand comes up to, on a lunge | spear |
+| `pommel` | the fist cocked by its own shoulder, the blade up and back past the outside of the head, the butt driven forward with the shoulder behind it | the Pommel, with any blade |
+| `slam` | the overhead's rise, and the head on the ground at the moment the ground is struck | the hammers' Slam |
+
+  The one-handed cuts (`slash`, `sword_cut`, `backcut`, `cut`, `mighty`, `jab`, `stab`,
+  `lunge`) keep their clips: those were recorded with a weapon in that hand.
+- **What is held keeps out of its holder** (`blow::keep_clear`), in every frame of
+  everything that is not lying down: clips, paths, stances and the fades between them. A
+  prop's **outline** (how far it stands off its haft, in eight stretches along it:
+  `blow::Outline`, measured from its model when the bundle is built; no row writes it) is
+  held against the body's **head and trunk** (`blow::Flesh`: the hips, the spine, the
+  chest and the head as columns in the boxes of the body's own mesh, with what hangs on
+  the trunk beyond the shoulders: a breastplate, pauldrons, a skirt). What would go
+  through is turned about the fist, or moved out with it, by as little as takes it out;
+  where a stance or a path places a weapon it is cleared before the second hand's reach is
+  judged, so the two do not pull against each other. A clip written for another weapon,
+  a longer blade, a broader body: none asks for a number.
+- **The other arm.** On a path of two hands the second hand is on the haft from a fade's
+  length after the blow begins. On a path of one hand, what the off hand holds stays where
+  it is carried (a shield), and an empty one is a fist before its own side of the chest.
+- **A shot kicks** (`kick` of a hold's row: gun, pistol): the stance of what is aimed is
+  knocked back along its bore and tipped up at the moment the bolt leaves, and let home
+  over a third of a second; the arms go with it. (The stance held through the shot since
+  the grips were remade, and the kick was gone from the third person.)
+- **A cast with a shield on the arm** goes by the shield's rows (as a guard does): the
+  other hand casts, whatever it holds, and the shield stays where it is carried. The
+  library's cast is the left arm's, and lifted the shield overhead.
+
+Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_both_hands_on_it`
+(the 24 armed bodies of the bundle, every blow on a path: no haft runs inside the head or
+more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
+count of `gm-tools content grips`, which asks for the second hand beat by beat.
+
 ## 7. The purse: silver and gold
 
 The director dropped copper (2026-10-03). The ledger's integer is **silver**; **100 silver =

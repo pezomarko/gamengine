@@ -13,6 +13,7 @@ use super::*;
 use crate::ui::tests::Recorder;
 use crate::ui::{UiInput, UiState};
 
+mod begin;
 mod creation;
 mod layout;
 
@@ -25,6 +26,10 @@ struct Script {
     /// test to give them, as a hub's do on a slow line.
     slow: Rc<std::cell::Cell<bool>>,
     held: Rc<RefCell<VecDeque<crate::hub::Filler<Answer>>>>,
+    /// The hub's zones: what it lists whenever it is asked, at once and beside the script
+    /// (Play asks before every entry; with none listed nothing is offered).
+    zones: Rc<RefCell<Vec<ZoneSummary>>>,
+    listed: Rc<std::cell::Cell<u32>>,
 }
 
 impl Script {
@@ -44,6 +49,10 @@ impl Script {
 
 impl HubApi for Script {
     fn call(&self, req: PlayerRequest) -> Pending<Answer> {
+        if matches!(req, PlayerRequest::ListZones { .. }) {
+            self.listed.set(self.listed.get() + 1);
+            return Pending::ready(Ok(PlayerResponse::Zones(self.zones.borrow().clone())));
+        }
         self.asked.borrow_mut().push(req);
         if self.slow.get() {
             let (pending, filler) = Pending::new();

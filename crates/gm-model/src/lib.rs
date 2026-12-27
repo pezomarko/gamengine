@@ -31,6 +31,7 @@
 pub mod anim;
 pub mod atlas;
 pub mod bc1;
+pub mod blow;
 pub mod clips;
 pub mod det;
 pub mod envelope;
