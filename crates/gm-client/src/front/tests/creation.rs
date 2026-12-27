@@ -167,7 +167,6 @@ fn the_words_of_a_style_s_keys_stand_in_one_column() {
 #[test]
 fn with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse() {
     let walk = ["W", "A", "S", "D"];
-    let arrows = ["Left", "Right", "Up", "Down"];
     for size in crate::ui::tests::SIZES {
         crate::keys::set_keyboard_only(true);
         let mut run = newcomer(Vec::new());
@@ -199,7 +198,7 @@ fn with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse() {
             assert!(words.contains(line), "{size:?} {mode:?}: {words}");
             let caps: Vec<&str> = seen
                 .iter()
-                .filter(|s| s.kind == crate::ui::SeenKind::Label && s.text.len() <= 5)
+                .filter(|s| s.kind == crate::ui::SeenKind::Label && s.text.len() <= 6)
                 .inspect(|s| {
                     let (right, foot) = (s.rect.x + s.rect.w, s.rect.y + s.rect.h);
                     let fits = right <= card.x + card.w && foot <= card.y + card.h;
@@ -208,7 +207,10 @@ fn with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse() {
                 .map(|s| s.text.as_str())
                 .collect();
             let has = |want: &[&str]| caps.windows(want.len()).any(|c| c == want);
-            assert!(has(&walk) && has(&arrows), "{size:?} {mode:?}: {caps:?}");
+            assert!(
+                has(&walk) && has(&["Arrows"]),
+                "{size:?} {mode:?}: {caps:?}"
+            );
             if mode == Mode::Rpg {
                 assert!(has(&["W", "A", "S", "D", "Tab", "1"]), "{caps:?}");
             }

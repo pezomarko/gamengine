@@ -372,12 +372,9 @@ fn key_rows<C: Canvas>(
     let rows = rows(view, mode, hand).map(|(does, words)| {
         let mut caps: Vec<&str> = Vec::new();
         for action in does {
-            let most = if *action == Does::Look { usize::MAX } else { 1 };
-            for input in keys::inputs(*action, mode, platform).take(most) {
-                let cap = keys::cap_in(input, mode);
-                if !caps.contains(&cap) {
-                    caps.push(cap);
-                }
+            let cap = keys::cap(*action, mode, platform);
+            if !cap.is_empty() && !caps.contains(&cap) {
+                caps.push(cap);
             }
         }
         (caps, words)

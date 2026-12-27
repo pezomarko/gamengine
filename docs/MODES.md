@@ -1330,7 +1330,9 @@ these keys, and the first lesson says "The arrow keys turn the view." So does a 
 "How do you play?" (since 2026-12-27; until then it kept its sentences about the mouse, showed one
 arrow of the four and no key at all for Classic's first row): Classic's first row has walking, `Tab`
 and `1` there, its last one the arrows and no zoom, and
-`with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse` holds it. The table above is
+`with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse` holds it. The four arrows are
+one cap wherever keys are drawn, "Arrows" (`keys::caps`, where all four do an action): four caps
+pushed the Keys page's words under the next column's keys. The table above is
 the one with a mouse; `the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs`
 holds this one, `the_keyboard_alone_is_read_as_the_table_says` the input code that reads
 it, and `the_controls_of_the_keyboard_alone_name_no_mouse` the Keys page. On the Settings

@@ -80,8 +80,8 @@ pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
         .iter()
         .find(|(alias, _)| *alias == token)
         .map_or(token, |(_, name)| *name);
-    let input = keys::first(Action::named(name)?, style, platform)?;
-    Some(keys::cap_of(input).to_string())
+    let cap = keys::cap(Action::named(name)?, style, platform);
+    (!cap.is_empty()).then(|| cap.to_string())
 }
 
 /// The way there under fingers, for a sentence that names a key: a server's own (it does not

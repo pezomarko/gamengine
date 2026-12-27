@@ -378,17 +378,19 @@ fn gives_way(b: &Bind, styles: u8) -> bool {
         b.input,
         Input::Mouse(_) | Input::Move | Input::Drag(_) | Input::Wheel
     );
-    let arrow = matches!(
-        b.input,
-        Input::Key(
-            KeyCode::ArrowUp | KeyCode::ArrowDown | KeyCode::ArrowLeft | KeyCode::ArrowRight
-        )
-    );
     mouse
-        || arrow
+        || is_arrow(b.input)
         || ALONE
             .iter()
             .any(|a| a.action == b.action && a.styles & styles != 0)
+}
+
+fn is_arrow(input: Input) -> bool {
+    use KeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp};
+    matches!(
+        input,
+        Input::Key(ArrowUp | ArrowDown | ArrowLeft | ArrowRight)
+    )
 }
 
 /// The controls that do `action`, the one a key cap shows first.
@@ -423,8 +425,23 @@ pub fn does(input: Input, action: Action, style: Style, platform: Platform) -> b
 pub fn cap(action: Action, style: Style, platform: Platform) -> &'static str {
     match platform {
         Platform::Touch => "",
-        _ => first(action, style, platform).map_or("", |input| cap_in(input, style)),
+        _ => caps(action, style, platform).next().unwrap_or(""),
     }
+}
+
+/// The labels of the controls that do `action`, in the table's order: the four arrows are one,
+/// said four times, where all of them do it.
+pub fn caps(
+    action: Action,
+    style: Style,
+    platform: Platform,
+) -> impl Iterator<Item = &'static str> {
+    let arrows = inputs(action, style, platform).filter(|i| is_arrow(*i));
+    let all = arrows.count() == 4;
+    inputs(action, style, platform).map(move |input| match all && is_arrow(input) {
+        true => gm_words::w(gm_words::W::UiControlsArrows),
+        false => cap_in(input, style),
+    })
 }
 
 /// Whether a move is a dodge, which the action style has on the jump's key while it is ready
@@ -908,8 +925,7 @@ pub fn page(style: Style, platform: Platform, gm: bool) -> Vec<Line> {
         let mut caps: Vec<&'static str> = Vec::new();
         for action in row.actions {
             let take = if several { 1 } else { usize::MAX };
-            for input in inputs(*action, style, platform).take(take) {
-                let cap = cap_in(input, style);
+            for cap in self::caps(*action, style, platform).take(take) {
                 if !caps.contains(&cap) {
                     caps.push(cap);
                 }
