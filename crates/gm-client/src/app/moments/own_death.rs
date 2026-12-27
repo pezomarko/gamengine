@@ -170,21 +170,20 @@ impl App {
         let town = at_the_rite.then(|| w(W::AdviceTownAltar).to_string());
         let cleanse = self.own_cleanse();
         let client = self.online.as_ref().and_then(|o| o.client.as_ref());
-        let guard = client.and_then(|c| c.sheet.kit.guard_verb());
+        let cells = self.online.as_ref().map(shown_cells).unwrap_or_default();
+        let own = death::Own {
+            cleanse: cleanse.as_deref(),
+            guard: client.and_then(|c| c.sheet.kit.guard_verb()),
+            kit: crate::app::lessons::kit_cell(&cells).map(|cell| cell.action),
+            style: self.style(),
+            platform,
+        };
         death::Facts {
             said: death::sentence_of(killer.as_ref(), with.as_deref(), over_time),
             rows,
             tries: town
                 .into_iter()
-                .chain(death::tries(
-                    d.advice,
-                    named,
-                    cleanse.as_deref(),
-                    killer.as_ref(),
-                    guard,
-                    self.style(),
-                    platform,
-                ))
+                .chain(death::tries(d.advice, named, killer.as_ref(), own))
                 .take(death::TRIES)
                 .collect(),
             zone,

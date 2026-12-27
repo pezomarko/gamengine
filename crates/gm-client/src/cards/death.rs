@@ -264,23 +264,33 @@ pub(crate) fn sentence_of(killer: Option<&Who>, by: Option<&str>, over_time: boo
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Own<'a> {
+    /// The own skill that washes an effect off, where one has it.
+    pub cleanse: Option<&'a str>,
+    /// What the own body turns a blow with.
+    pub guard: Option<&'a Guard>,
+    pub kit: Option<Action>,
+    pub style: keys::Style,
+    pub platform: Platform,
+}
+
 /// What the zone advises, in the table's words for who plays: the key caps are left in for
 /// the card to draw; under a finger, and for a style that has no such key, a form without
 /// one, or nothing.
-fn advised(
-    advice: Advice,
-    effect: &str,
-    guard: Option<&Guard>,
-    style: keys::Style,
-    platform: Platform,
-) -> Option<String> {
-    let touch = platform == Platform::Touch;
-    let guard = guard.filter(|_| keys::first(Action::Guard, style, platform).is_some());
+fn advised(advice: Advice, effect: &str, own: Own<'_>) -> Option<String> {
+    let touch = own.platform == Platform::Touch;
+    let keyed = keys::first(Action::Guard, own.style, own.platform).is_some();
     Some(match advice {
-        Advice::UseKit if touch => w(W::AdviceNeverHealedTouch).to_string(),
-        Advice::UseKit => w(W::AdviceNeverHealed).to_string(),
-        Advice::Guard => w(match guard {
-            None => W::AdviceDodgeHeavy,
+        Advice::UseKit => match own.kit.filter(|_| !touch) {
+            None => w(W::AdviceNeverHealedTouch).to_string(),
+            Some(cell) => {
+                let key = format!("{{k.{}}}", cell.name());
+                w(W::AdviceNeverHealed).replace("{k.item}", &key)
+            }
+        },
+        Advice::Guard => w(match own.guard.filter(|_| keyed) {
+            None => W::TeachDodgeText,
             Some(Guard::Block(_)) if touch => W::AdviceNoGuardTouch,
             Some(Guard::Block(_)) => W::AdviceNoGuard,
             Some(Guard::Parry(_)) if touch => W::AdviceNoParryTouch,
@@ -297,25 +307,21 @@ fn advised(
 }
 
 /// "What to try": what answers the blow that killed, then what is known of who struck it,
-/// two lines at most and never nothing. `cleanse` is the own skill that washes an effect
-/// off, where one has it, and `guard` what the own body turns a blow with.
+/// two lines at most and never nothing.
 pub(crate) fn tries(
     advice: Advice,
     effect: &str,
-    cleanse: Option<&str>,
     killer: Option<&Who>,
-    guard: Option<&Guard>,
-    style: keys::Style,
-    platform: Platform,
+    own: Own<'_>,
 ) -> Vec<String> {
     let tip = killer.and_then(|who| who.tip.clone());
-    let first = match (advice, cleanse, &tip) {
+    let first = match (advice, own.cleanse, &tip) {
         (Advice::Cleanse, Some(skill), _) => {
             Some(say(W::AdviceOwnCleanse, &[("ability", skill.into())]))
         }
         // The creature's own line says where its poison is washed off.
         (Advice::Cleanse, None, Some(_)) => None,
-        _ => advised(advice, effect, guard, style, platform),
+        _ => advised(advice, effect, own),
     };
     let mut out: Vec<String> = first.into_iter().chain(tip).collect();
     if out.is_empty() {
