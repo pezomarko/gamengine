@@ -1088,8 +1088,8 @@ enum Cut {
 }
 
 /// What the prediction of a frame found (`App::predict`): the own body's actions by its
-/// own ticks and the ground it covered (for the sound and the view model), the mode, the
-/// other bodies as the RPG mode reads them, and the tick's length.
+/// own ticks and the ground it covered (for the sound and the view model), the mode, and
+/// the tick's length.
 struct Predicted {
     own_actions: Vec<gm_core::sim::Action>,
     /// The client tick of each.
@@ -1098,7 +1098,6 @@ struct Predicted {
     /// The own scripts begun and stopped by the frame's ticks (`cues::OwnCast`).
     own_casts: Vec<(u32, crate::sound::cues::OwnCast)>,
     rpg: bool,
-    rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
     dt: f32,
     /// The own blow's contact, when this frame's ticks found one (FEEL.md 3.6): the body.
@@ -3013,7 +3012,6 @@ impl App {
             own_travel,
             own_casts,
             rpg,
-            rpg_bodies,
             scripted,
             dt,
             own_contact,
@@ -3713,6 +3711,7 @@ impl App {
             && owner == c.my_id
             && self.scene.effects.flies(input_tick)
         {
+            self.scene.effects.ride(input_tick, e.id, e.pos, e.vel);
             return;
         }
         self.scene.entities.push(EntityDraw {
@@ -3999,12 +3998,12 @@ impl App {
                 && let Some(gm_core::vocab::Verb::Projectile(p)) =
                     ab.steps.get(*step as usize).map(|s| &s.verb)
             {
-                // A homing bolt (MODES.md 17) is the zone's to fly: it turns after whom it
-                // follows, which a line drawn from the hand cannot. It is drawn as the zone
-                // sends it, a round trip later.
-                if self.settings.homing && c.sheet.kit.primary == Some(*ability) {
-                    continue;
-                }
+                let homes = self.settings.homing && c.sheet.kit.primary == Some(*ability);
+                let bodies = rpg_bodies_of(c);
+                let named = bodies
+                    .iter()
+                    .find(|b| *target != 0 && b.id == *target)
+                    .filter(|b| b.seen_from(world, c.mover.eye()));
                 // From where the zone spawns it (`resolve_origin`): the weapon's offset in
                 // the body's frame, else the eyes. Not the camera: in the third person
                 // the eye of the body is well in front of it.
@@ -4021,11 +4020,7 @@ impl App {
                 // look's way, which in the RPG mode is the camera's: the director saw
                 // the shard leave toward the camera's horizon while the zone's bolt
                 // went for the dummy.)
-                let led = predicted
-                    .rpg_bodies
-                    .iter()
-                    .find(|b| *target != 0 && b.id == *target)
-                    .filter(|b| b.seen_from(world, c.mover.eye()))
+                let led = named
                     .map(|b| {
                         let vel = seen
                             .others
@@ -4066,6 +4061,14 @@ impl App {
                 }
                 if p.damage.dtype == gm_core::vocab::DamageType::Pierce {
                     self.scene.effects.it_sticks();
+                }
+                if homes {
+                    let look = gm_core::sim::view_dir(c.mover.yaw, c.mover.pitch);
+                    let follows = named.copied().filter(|b| b.enemy).or_else(|| {
+                        crate::rpg::Rpg::pick(world, c.mover.eye(), look, &bodies)
+                            .filter(|b| b.enemy)
+                    });
+                    self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
             }
         }
