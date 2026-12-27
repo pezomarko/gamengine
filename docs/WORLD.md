@@ -2584,12 +2584,26 @@ more pieces, held whole wherever the eye is, the valley's 72 tree and dressing m
 City's row houses among the solids, and the scenery, 30 MiB by `--no-scenery`), and
 from 750 m to 3 km 86 (496 tiles at their coarsest step, 7,600 solids, 47,000 trees). What it
 would take to come under 320 MiB on this view: the land's whole share cut to 144 MiB from 269,
-which no one change does: holding the pieces and the solids by the eye's place as the tiles are
-(they are held whole, and on a CPU adapter their meshes and texture arrays are the process's),
-the software GPU's range at 1.5 km (61 MiB), and the client's own 176 MiB on a CPU adapter.
-Rejected here: any of these as a cure in this package (the brief's: no cure unless it is a
-line); the line itself is the architect's to restate for the software tier (`[art]
-max_rss_bytes_desktop` was set on a GPU's numbers).
+which no one change does. A second view held to 750 m, High Moor's arrival (H02: 67 tiles, 12
+solids, no tree), holds 385 MiB, more than North Street's 359 with its 2,341 solids: what the
+country holds beyond its tiles is mostly held whole, wherever the eye is.
+
+*Decided* (2026-12-27, the architect through the orchestrator): `[art] max_rss_bytes_desktop`
+(320 MiB) is the line of a desktop with a GPU, where the country measures 245 MiB to its range,
+and holds; the software adapter is the gates' tool, not a player's machine, and its process
+holds what a GPU would hold in its own memory: its numbers are written beside the line as
+measured (the table above), with no line of their own, and the line's old word that its 3 km
+horizon keeps it inside is amended (it no longer does: at 750 m it is over too). Rejected: a
+second line for the software tier (a line nobody's machine is held to); raising 320.
+
+*Open, for a real machine's memory and the browser's 64 MiB* (a package when the wasm memory at
+the Great Square asks for it, below): (1) the pieces held by the eye's place as the tiles are
+(today all seven are held whole wherever the eye is: the church and the cloister 3 km from
+North Street; not measured alone: at most the 66 MiB the country holds over the pair at 750 m
+without the scenery); (2) the solids held by the eye's place (little on this evidence: High
+Moor's 12 solids hold more than North Street's 2,341); (3) the range: on the software GPU 3 km
+to 1.5 km gives 61 MiB and to 750 m 86; on the integrated GPU its range to 750 m gives 70 MiB
+(245 to 175).
 
 ## 12. The world plan
 
