@@ -11,7 +11,7 @@ use gm_hub_proto::protocol::{
 use gm_words::{W, say, w};
 
 use super::skills::SkillCell;
-use super::window::{GearEvents, MyCharacter, SheetView};
+use super::window::{Dropped, GearEvents, MyCharacter, SheetView};
 use crate::bag::place_name;
 use crate::goods::{self, slot_name};
 use crate::id;
@@ -48,8 +48,17 @@ impl MyCharacter {
         inner: Rect,
         v: &SheetView<'_>,
     ) -> GearEvents {
+        let items = v.gear.items.unwrap_or(&[]);
+        let of_the_grid = v.gear.picked.and_then(|id| {
+            let worn = |code: &u8| worn_in(items, *code).is_some_and(|i| i.id == id);
+            LISTED.into_iter().find(worn)
+        });
+        let (pressed, dropped_on) = places(ui, inner, items, v, of_the_grid);
         GearEvents {
-            dropped_on: places(ui, inner, v.gear.items.unwrap_or(&[]), v),
+            dropped_on,
+            picked: pressed
+                .and_then(|code| worn_in(items, code))
+                .map(|item| item.id),
             shown: true,
             ..GearEvents::default()
         }
@@ -66,17 +75,22 @@ impl MyCharacter {
         let mut area = inner;
         let well = area.cut_left(WELL * s);
         area.cut_left(12.0 * s);
+        if self.place >= LISTED.len() {
+            self.place = 0;
+        }
+        let (pressed, dropped_on) = places(ui, well, items, v, Some(LISTED[self.place]));
+        if let Some(code) = pressed {
+            self.place = LISTED.iter().position(|c| *c == code).unwrap_or(0);
+            ui.focus(&id!("sheet.worn"));
+        }
         let mut events = GearEvents {
-            dropped_on: places(ui, well, items, v),
+            dropped_on,
             shown: true,
             ..GearEvents::default()
         };
         let mut col = Column::new(area, 0.0);
         let head = col.take(ui.line_of(Style::Text) + 3.0 * s);
         ui.text(Style::Text, Ink::Gold, head.x, head.y, w(W::UiGearWorn));
-        if self.place >= LISTED.len() {
-            self.place = 0;
-        }
         let list = col.take(LISTED.len() as f32 * ROW * s);
         let (rows, _) = ui.rows(
             &id!("sheet.worn"),
@@ -131,14 +145,16 @@ fn inventory_button<C: Canvas>(ui: &mut Ui<'_, C>, row: &mut Row, v: &SheetView<
 }
 
 /// The well: the body in the open between two columns of places, each a slot that takes
-/// a drop and lets what is in it be dragged away, with its name under it. Returns what
-/// was dropped on each place.
+/// a drop and lets what is in it be dragged away, with its name under it; the picked one
+/// (`on`) is lit, and with a two-hander the off hand's that shows it too: a press on that one
+/// is a press on the main hand's. Returns the place pressed and what was dropped on each.
 fn places<C: Canvas>(
     ui: &mut Ui<'_, C>,
     well: Rect,
     items: &[ItemSummary],
     v: &SheetView<'_>,
-) -> Vec<(u8, Option<(String, i64)>)> {
+    on: Option<u8>,
+) -> (Option<u8>, Dropped) {
     let s = ui.scale;
     let inner = ui.inset(well);
     let side = ui.slot_side();
@@ -171,7 +187,7 @@ fn places<C: Canvas>(
     let weapon = worn_in(items, PLACE_WEAPON);
     let two = weapon.is_some_and(|i| i.both_hands);
     let pitch = ((inner.h - side - 2.0 * label) / 2.0).floor();
-    let mut dropped = Vec::new();
+    let (mut pressed, mut dropped) = (None, Vec::new());
     let columns = [
         (inner.x, left_w, LEFT),
         (inner.x + inner.w - right_w, right_w, RIGHT),
@@ -204,12 +220,26 @@ fn places<C: Canvas>(
                 .find(|(place, _)| *place == code)
                 .and_then(|(_, id)| items.iter().find(|i| i.id == *id));
             let thing = coming.map(|i| v.gear.looks.slot(i)).or(thing);
+            let of = match (ghost, coming) {
+                (true, None) => PLACE_WEAPON,
+                _ => code,
+            };
             let moving = coming.or(worn_in(items, code)).and_then(|i| {
                 let busy = v.gear.busy.iter().find(|(id, _)| *id == i.id);
                 busy.map(|(_, words)| *words)
             });
             let id = Id::of("sheet.place", place_name(code));
-            let got = ui.drop_slot(id, r, place_name(code), thing.as_ref(), &tips);
+            let (press, got) = ui.pick_slot(
+                id,
+                r,
+                place_name(code),
+                thing.as_ref(),
+                on == Some(code) || on == Some(of),
+                &tips,
+            );
+            if press {
+                pressed = Some(of);
+            }
             dropped.push((code, got));
             let name = match (moving, ghost) {
                 (Some(words), _) => words,
@@ -220,7 +250,7 @@ fn places<C: Canvas>(
             ui.text(Style::Small, Ink::Dim, nx, r.y + side + s, name);
         }
     }
-    dropped
+    (pressed, dropped)
 }
 
 /// A place's row in the list: its name, and what is worn there.
