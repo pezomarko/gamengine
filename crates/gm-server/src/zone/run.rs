@@ -147,12 +147,10 @@ impl Run {
         let mut director = minds(&cfg, &world, &fixed, &mut zone);
         let order = order::Order::of(&cfg, &world, &pack, &mut zone, &mut director);
         let raid = raid::Raid::of(&pack, &world.name, cfg.raid_empty);
-        let recorder = recorder_of(&cfg, &world, rate, tuning.pace);
+        let recorder = recorder_of(&cfg, &world, rate);
         let (written_tx, written_rx) = mpsc::unbounded_channel::<Written>();
         upload_leftovers(&cfg);
         let now = Instant::now();
-        let scheduler = TickScheduler::new(rate, tuning.pace, now);
-        let metrics = TickMetrics::new(scheduler.period());
         Run {
             cfg,
             world,
@@ -200,8 +198,8 @@ impl Run {
             probed: (0, 0),
             pvs: PvsCache::default(),
             table: TickTable::default(),
-            scheduler,
-            metrics,
+            scheduler: TickScheduler::new(rate, now),
+            metrics: TickMetrics::new(rate.period()),
             phases: Phases::default(),
             recorder,
             sight: crate::sight::Sight::default(),
@@ -387,13 +385,12 @@ fn tuned_content(cfg: &ZoneConfig, rate: TickRate) -> (Tuning, Arc<ContentPack>)
     let mut pack = Arc::new(tuning.apply(&cfg.content, rate));
     if let Err(e) = pack.validate(rate) {
         warn!("the tuning read is not valid content, dropped: {e}");
-        tuning = tuning.reset();
+        tuning = Tuning::default();
         pack = Arc::new(cfg.content.clone());
     }
     if !tuning.is_default() {
         info!(
             tempo = tuning.tempo,
-            pace = tuning.pace,
             abilities = tuning.abilities.len(),
             "tuned content"
         );
@@ -485,7 +482,7 @@ fn minds(
 }
 
 /// The recorder (ANTICHEAT.md 3), when the zone keeps replays.
-fn recorder_of(cfg: &ZoneConfig, world: &ZoneWorld, rate: TickRate, pace: f32) -> Option<Recorder> {
+fn recorder_of(cfg: &ZoneConfig, world: &ZoneWorld, rate: TickRate) -> Option<Recorder> {
     cfg.replay.as_ref().map(|r| {
         Recorder::new(RecorderConfig {
             dir: r.dir.clone(),
@@ -493,7 +490,6 @@ fn recorder_of(cfg: &ZoneConfig, world: &ZoneWorld, rate: TickRate, pace: f32) -
             map: world.name.clone(),
             map_hash: world.hash,
             hz: rate.hz() as u16,
-            pace,
             teams: !cfg.wild,
             content_hash: gm_net::fnv1a64(&bitcode::encode(&cfg.content)),
             bytes_per_hour: r.bytes_per_hour,

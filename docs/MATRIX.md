@@ -146,7 +146,7 @@ Bands are deliberately narrow.
 | ST regen /s | `1 + 0.06·AGI` | 1.3 → 2.5 |
 | MP (magic points; `focus` in the code) | `4 + 0.5·INT + frame.focus` | 6.5 → 16.5 (+2 Caster) |
 | MP regen /s | `0.5 + 0.06·SPR` | 0.8 → 2.0 |
-| Move speed (u/s) | `(258 + 4·AGI) · frame.mobility` | 278 → 358 before the frame |
+| Move speed (u/s) | `(280 + 2·AGI) · frame.mobility` | 290 → 330 before the frame |
 | Physical damage × | `0.60 + 0.04·STR` | 0.80 → 1.60 |
 | Elemental damage × | `0.60 + 0.04·INT` | 0.80 → 1.60 |
 | Armour (physical mitigation) | `min(0.50, 0.015·CON + frame.armour)` | 0.075 → 0.375 |
@@ -156,14 +156,6 @@ Bands are deliberately narrow.
 | Knockback dealt × | `0.60 + 0.04·STR` | |
 | Status duration taken × | `clamp(1.30 − 0.03·SPR, 0.6, 1.3)` | 1.15 → 0.60 (the floor from SPR 23.3; section 24, 2026-12-23) |
 | Stagger threshold | `40 + 3·CON` | 55 → 115 |
-
-**Agility counts twice as much for running (2026-12-27).** Until then move speed was
-`280 + 2·AGI`, 290 → 330: the fastest body ran 14 % faster than the slowest. After three
-human testers the owner said: "Those 100% agility guys, ok they need to be faster sure, but
-regulars really don't", and then "raise the slope to 4". The new line crosses the old one at
-AGI 11 (302 u/s): below it a body is slower than it was, above it faster, and AGI 25 runs
-29 % faster than AGI 5. The frames' mobility is as it was. AGI 10, the 0 % of the sheet's
-"Speed", is 298 on a medium build (300 before).
 
 Max speed feeds `MoveVars.max_speed`; jump velocity and acceleration are not attribute-scaled
 (movement skill is movement skill). ST regen pauses for 1 s after any ST spend. Since

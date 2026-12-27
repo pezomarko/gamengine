@@ -1040,9 +1040,6 @@ pub enum GmOp {
     /// `gm_fixture`s, is put in a state at once, whatever its rules: for a test, a capture,
     /// the scenes' bench (v51).
     Fixture { fixture: u8, state: u8 },
-    /// The whole zone runs this many times as fast by the wall clock, the content and the
-    /// simulation untouched (v57).
-    Pace(f32),
 }
 
 /// What the zone answers a game master (GM.md 2).
@@ -1120,10 +1117,6 @@ pub enum FromZone {
         /// v23: what the own body wears, as its kit reads it (GEAR.md 2 and 4): the client
         /// builds its sheet from `own` and this, as the zone did.
         worn: Worn,
-        /// v57: how fast the zone runs by the wall clock (GM.md 2, `Pace`): a tick of
-        /// `1 / hz` seconds of the game comes every `1 / (hz * pace)` seconds. 1 = as
-        /// authored.
-        pace: f32,
     },
     /// The requested build was accepted and, under a hub, saved to it (`Ok`: worn now in
     /// the world, at the next respawn in a team zone; MATRIX.md 9.1), or refused with the
@@ -1692,7 +1685,6 @@ mod tests {
                 pack: pack.clone(),
                 props: vec!["sword".into()],
                 worn: Worn::NONE,
-                pace: 0.7,
             },
             FromZone::Killed {
                 victim: 3,

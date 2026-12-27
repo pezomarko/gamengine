@@ -107,26 +107,6 @@ pass; the release binary is 10,149,608 bytes (3,248 over main's 10,146,360), the
 wasm 1,344,799 bytes, and the headless town bench (`--crowd 12 --bench 600`) 0.52 to
 0.56 ms a frame on the box (0.57 before).
 
-### 2.2 The game's seconds and the wall's (2026-12-27)
-
-A zone runs at a pace (GM.md 2): at 0.7 it makes 0.7 times as many ticks a second, each still
-`1 / hz` seconds of the game. `app/pace.rs` holds the client to it: `GameClock` counts the
-frames' seconds times the pace, and `tick_secs` is how long a tick lasts by the wall. A change
-of the pace changes how fast the clock goes on, never what it says, so nothing jumps at one.
-
-| By the game's seconds | By the wall's |
-|---|---|
-| the prediction's accumulator (else 64 inputs a second go to a zone that takes 44.8) | the mouse, the arrows, the lock |
-| the tick the others are shown at, and the stamp of a word (a tick is `tick_secs` long) | the camera, the eye's easing, the punch, the jolts |
-| effects and own bolts, clips, facings, holds, the view model, the smith at his anvil | the screens, the toasts, the lessons' reading time |
-| the heard scene: its spacing, its delays, the own body's steps | the music, the air, the mixer |
-| the own death's seconds, a status put on a foe, the fight that shuts the build page, the pause after a fight that a card waits for, the combo counter | what the zone sends in wall milliseconds (`Returning.in_ms`, `TrialResult.back`, `Closing`) |
-
-A sound's sample is played as it is: a charge is stretched to its cast's seconds of the game
-and so ends before a cast that is slowed. The tests are `app/online/strike/pace.rs` (a zone of
-the game's own at 1.0, at 0.7 and through a change and back, against a client that follows and
-one that does not) and `app/moments.rs` (the respawn).
-
 ## 3. The toolkit
 
 `gm-client/src/ui/` (one file, `ui.rs`, until 2026-12-23; the split is listed at the end of

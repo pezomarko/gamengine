@@ -369,12 +369,8 @@ async fn avatars_and_stalls_in_the_town() {
             r.client.snapshots
         );
         // (A keeper's walk is to its tile, and the stall there is the proof of it.)
-        // (100 till 2026-12-27: Avatar4, an ironclad, walked 153 to 171 at 267 units a second
-        // and walks 90 at the 256 it runs since, MATRIX.md 6. Here a stroller goes 8 units a
-        // second, and one that runs under 260 is under the stroll's `HELD`: it takes itself
-        // for held, stops and turns.)
         assert!(
-            i < 2 || r.travelled > 70.0,
+            i < 2 || r.travelled > 100.0,
             "{} moved {:.0} u",
             r.name,
             r.travelled
