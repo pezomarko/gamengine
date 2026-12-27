@@ -498,6 +498,16 @@ names no zone, as before. In the game a zone goes by its map's name wherever the
 tables are read (a stage's `zone`), so the journey reads the same in both places; the Travel
 card and the menu's bar know the zone by its id.
 
+*2026-12-27, later.* The card's line under a place is its own (`ui.begin.line.<zone>`), the
+valley's and the Town's written as a pair for one about to begin there; a zone without one
+shows `place.<zone>.line`, and the places' own lines stay for the screens that use them.
+Rejected: the places' own lines on the card ("beyond the West Pass" is written from outside
+the valley, and the two read unevenly). The Dungeon's stairs (the door to `town`) name the place
+the traveller goes home to: the client keeps the id of the last zone it played that plays the
+first stage's map, across travel, and says "Back to {place}" with that place's `the` form
+("Back to Monastery Valley"); without one (a character that came in inside the Dungeon) the
+words are "Back to the Town" as before. No wire or hub change.
+
 Rejected (2026-12-24): the selector's panels of 2026-10-09 (`STR 17  blows x1.28`, the
 kit's rows with `a swing of 72 u`, the ribbon `striker  |  water  |  action mode`): the
 review's top finding was that the first screens speak the engine's language (UX-01, CA-18).
