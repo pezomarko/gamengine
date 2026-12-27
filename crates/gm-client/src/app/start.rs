@@ -509,6 +509,17 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
     }
     app.playback = playback;
     app.land = land;
+    // Offline no zone welcomes the body, so the client places the air of its map or land
+    // itself, as an online one does at a welcome (SOUND.md 3.3, since 2026-12-27): a map's
+    // kinds by its word or its name, its places' boxes and things; a land's kinds are its
+    // zone's, said as the body walks (`notice_lanes`).
+    if app.opts.offline {
+        if app.land.is_none() {
+            let map = app.opts.map.to_string_lossy().into_owned();
+            app.sound.air(&map);
+        }
+        app.sound.air.place_map(&app.bsp);
+    }
     app.screens.title = title;
     app.prefs.path = settings_path;
     run_loop(event_loop, &mut app)?;
