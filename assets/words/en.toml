@@ -577,7 +577,7 @@ line = "Long two-handed thrusts that keep enemies at a distance."
 
 [ability.greatsword]
 name = "Greatsword"
-line = "Wide, heavy cuts with both hands."
+line = "Wide, heavy cuts."
 
 [ability.claymore]
 name = "Claymore"
@@ -971,7 +971,7 @@ line = "Both hands and the longest reach of any weapon."
 
 [item.greatsword]
 name = "Greatsword"
-line = "Both hands. Wide cuts, slow to start and hard to stop."
+line = "One hand, so a shield fits beside it. Wide cuts, slow to start and hard to stop."
 
 [item.claymore]
 name = "Claymore"

@@ -359,7 +359,7 @@ read with the ability in these presets' kits:
 |---|---|---|---|---|---|
 | sword | slash | either | have | blade | one in each hand (1) |
 | dagger | slash / pierce | either | have | shade, musketeer | |
-| greatsword | slash | two; one on the colossus | have | ironclad | 3 |
+| greatsword | slash | right, one hand for everyone | have | ironclad | 3 |
 | claymore | slash | two | weapons pack (built 2026-10-14, 10.7: `Sword_Big`) | a custom build's | its own ability: wider and further than the greatsword, for less |
 | katana | slash | either | knight pack (built 2026-10-14, 10.7) | a custom build's | the quickest blade |
 | mace | blunt | either | weapons pack (built 2026-10-14, 10.7: `Hammer_Small`) | a custom build's | a one-hand blow that staggers |
