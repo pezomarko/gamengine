@@ -2244,9 +2244,12 @@ Both browser builds draw and walk a land; the native client does what it did.
   corrections, as it did before the wait; the page's line ("the land ahead is still coming")
   stays up while a tile within the world's reach keeps failing. Rejected: waiting until the
   zone's two minutes (the reload then does the same). The land's open says the same after 30 s, and a
-  zone that puts out a body whose page still loads its land is told as a load that did
-  not finish ("Reload the page."), not as a player away too long (review RV10: two
-  minutes of "Loading", then "You were away too long"). Until its first tick the body is solid in the zone
+  zone that puts out for no tick a body whose page still loads its land is told as a load
+  that did not finish ("Reload the page."), not as a player away too long (review RV10: two
+  minutes of "Loading", then "You were away too long"); since 2026-12-27 (K12, review RV11,
+  finding 8) only that kick's sentence is, any other the zone says ("taken elsewhere", "the
+  place is full") is its own, and a land's open that was given up (the player went back, or
+  the zone was a map's) is forgotten. Until its first tick the body is solid in the zone
   and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
   about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
   the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,

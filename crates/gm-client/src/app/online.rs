@@ -1192,10 +1192,13 @@ impl App {
             o.net.hang_up();
             self.session.leaving.push((o.net, Instant::now()));
         }
-        // A map still being fetched for that zone arrives in a slot nobody reads.
+        // A map still being fetched for that zone arrives in a slot nobody reads, and the
+        // land it waited for is forgotten (review RV11, finding 8).
         #[cfg(target_arch = "wasm32")]
         {
             self.web.pending_fetch = Default::default();
+            self.web.land_wanted = None;
+            self.web.land_wait = None;
         }
     }
 
@@ -1738,6 +1741,7 @@ impl App {
             }
             Some(Ok(ZoneWorld::Map(map, hash))) if hash == wanted => {
                 let map = *map;
+                self.web.land_wanted = None;
                 o.awaiting_map = None;
                 o.map_hash = hash;
                 crate::marks::mark("zone_map");
@@ -1799,11 +1803,15 @@ impl App {
             Ended::Lost(_) if cfg!(target_arch = "wasm32") && !self.returns_to_screens() => {
                 w(W::UiWebDisconnected)
             }
-            // A zone that put the body out while its page still loaded the land (no tick
-            // sent: review RV10, finding 5) is told as a load that did not finish, which a
-            // reload may cure, not as a player away too long.
+            // A zone that put the body out for no tick while its page still loaded the land
+            // (review RV10, finding 5) is told as a load that did not finish, which a reload
+            // may cure, not as a player away too long; any other sentence is the zone's
+            // (review RV11, finding 8: "taken elsewhere" read "Reload the page").
             #[cfg(target_arch = "wasm32")]
-            Ended::Said(_) if self.web.land_wanted.is_some() || self.web.land_wait.is_some() => {
+            Ended::Said(said)
+                if said == w(W::SaidKickedIdleText)
+                    && (self.web.land_wanted.is_some() || self.web.land_wait.is_some()) =>
+            {
                 w(W::UiWebDownloadFailed)
             }
             ended => ended.told(entered),
