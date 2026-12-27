@@ -4053,6 +4053,9 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
   Until then two bodies at peace block each other as any two do.
+  2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
+  for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
+  fire" too, where until now Purify and Healing Spring washed nobody but the caster.
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed

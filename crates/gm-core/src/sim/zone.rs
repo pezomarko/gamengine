@@ -2541,8 +2541,10 @@ impl Zone {
 
     /// Put a status on `target` (MATRIX.md 8), scaling the duration by the target's factor.
     pub fn apply_status(&mut self, target: EntityId, source: EntityId, s: &ApplyStatus) {
+        // What harms: no boon and no cleanse (a wash takes banes off, review RV8 finding 4).
+        let bane = !s.status.is_boon() && s.status != Status::Cleanse;
         // Who spares its own side (MATRIX.md 26) puts nothing harmful on it.
-        if !s.status.is_boon() && self.spared(source, target) {
+        if bane && self.spared(source, target) {
             return;
         }
         // A taunt is for enemies (MATRIX.md 8): an ally in the roar is not turned by it. A
@@ -2567,7 +2569,6 @@ impl Zone {
         }
         // A body a scene holds takes no bane: not a root, a chill, a taunt or a launch
         // laid by an area that does no damage. It is told, as a blow is.
-        let bane = !s.status.is_boon() && s.status != Status::Cleanse;
         // Nor does a body not yet in (`Player::waiting`), and nobody is told; what the zone
         // itself puts back on it (source 0: a bane it carried out of its last body) lands.
         if bane && source != 0 && self.players.get(&target).is_some_and(Player::waiting) {
@@ -3429,6 +3430,56 @@ mod peace_tests {
                 "at peace {peace}"
             );
         }
+    }
+
+    /// A cleanse is no harm (review RV8, finding 4): it washes a creature's venom off a
+    /// party mate at war, at peace, and with the healer's "No friendly fire" on.
+    #[test]
+    fn a_cleanse_washes_at_war_at_peace_and_with_the_switch_on() {
+        use crate::sim::test_content::status;
+        use crate::vocab::StackRule;
+        let pack = test_content::pack(RATE);
+        // (peace on the mate, the healer's switch of 368) -> the venom is still on the mate.
+        let venom_stays = |peace: bool, spares: bool| {
+            let (mut zone, ids) = zone_of(vec![
+                (phase2_build(&pack), Vec3::new(0.0, 0.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(60.0, 0.0, Z), 180.0),
+                (phase2_build(&pack), Vec3::new(400.0, 0.0, Z), 180.0),
+            ]);
+            let (healer, mate, creature) = (ids[0], ids[1], ids[2]);
+            zone.set_party(creature, 0);
+            zone.set_party(mate, healer);
+            zone.set_peaceful(mate, peace);
+            zone.set_spares(healer, spares);
+            let venom = status(
+                Status::Venom,
+                8000,
+                2.0,
+                StackRule::Refresh,
+                1,
+                StatusTarget::Hit,
+                RATE,
+            );
+            zone.apply_status(mate, creature, &venom);
+            assert!(zone.player(mate).unwrap().mover.statuses.has(Status::Venom));
+            let wash = status(
+                Status::Cleanse,
+                0,
+                0.0,
+                StackRule::Refresh,
+                1,
+                StatusTarget::Allies,
+                RATE,
+            );
+            zone.apply_status(mate, healer, &wash);
+            zone.player(mate).unwrap().mover.statuses.has(Status::Venom)
+        };
+        assert!(
+            !venom_stays(false, false),
+            "at war, of one party: it washes"
+        );
+        assert!(!venom_stays(true, false), "at peace: it washes");
+        assert!(!venom_stays(false, true), "with 368's switch on: it washes");
     }
 
     /// A session's body that has run no frame yet (RV10's finding 1, WORLD.md 16): a blow
