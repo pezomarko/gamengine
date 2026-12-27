@@ -173,7 +173,16 @@ pub struct Fall {
     /// showed at the lip as a notch, LOOK list item 13).
     pub out: [f32; 2],
     pub paint: [u8; 3],
+    /// The paint of the water it falls into.
+    pub foot_paint: [u8; 3],
+    /// How far round its body's outline its first corner lies, units, wrapped at
+    /// `ALONG_WRAP`: the streaks down two falls side by side run on from one to the next.
+    pub along: f32,
 }
+
+/// Where a fall's distance round its outline wraps, units: the shader's streaks repeat
+/// there (its noise repeats every 256 cells of 20 units).
+pub const ALONG_WRAP: f64 = 5120.0;
 
 /// The land's water, cut once.
 pub struct Wet {
@@ -182,9 +191,10 @@ pub struct Wet {
     /// none, to be found a tile at a time (`bodies_of`, `falls_in`).
     #[cfg(test)]
     pub falls: HashMap<[i32; 2], Vec<Fall>>,
-    /// Each body's outline turning left about its inside, and its edges by the tile their
-    /// middle stands on (the body, the edge).
+    /// Each body's outline turning left about its inside, how far round it each corner
+    /// lies, and its edges by the tile their middle stands on (the body, the edge).
     rings: Vec<Vec<P>>,
+    lengths: Vec<Vec<f64>>,
     edges: HashMap<[i32; 2], Vec<(usize, usize)>>,
 }
 
@@ -237,6 +247,20 @@ impl Wet {
             })
             .collect();
         let rings: Vec<Vec<P>> = waters.iter().map(|w| ring(&w.outline)).collect();
+        let lengths = rings
+            .iter()
+            .map(|v| {
+                let mut at = 0.0;
+                (0..v.len())
+                    .map(|e| {
+                        let here = at;
+                        let (p, q) = (v[e], v[(e + 1) % v.len()]);
+                        at += ((q[0] - p[0]) as f64).hypot((q[1] - p[1]) as f64);
+                        here
+                    })
+                    .collect()
+            })
+            .collect();
         let mut edges: HashMap<[i32; 2], Vec<(usize, usize)>> = HashMap::new();
         for (k, v) in rings.iter().enumerate() {
             for e in 0..v.len() {
@@ -251,6 +275,7 @@ impl Wet {
             #[cfg(test)]
             falls: HashMap::new(),
             rings,
+            lengths,
             edges,
         }
     }
@@ -302,11 +327,13 @@ impl Wet {
                             })
                             && inside(&other.outline, at[0] as f32, at[1] as f32)
                     })
-                    .map(|(j, _)| bodies[j].level)
-                    .reduce(f32::max)
-                    .map(|foot| (d, foot))
+                    .map(|(j, _)| (bodies[j].level, bodies[j].paint))
+                    .reduce(|a, b| if b.0 > a.0 { b } else { a })
+                    .map(|(foot, paint)| (d, foot, paint))
             });
-            let Some((d, foot)) = found else { continue };
+            let Some((d, foot, foot_paint)) = found else {
+                continue;
+            };
             // The nearest of these that a straight sheet from the edge down to the foot
             // clears the ground under, a quarter, a half and three quarters down.
             let clears = |o: f64| {
@@ -327,6 +354,8 @@ impl Wet {
                 foot,
                 out: [(dy / length * o) as f32, (-dx / length * o) as f32],
                 paint: bodies[k].paint,
+                foot_paint,
+                along: (self.lengths[k][e] % ALONG_WRAP) as f32,
             });
         }
         falls
@@ -546,6 +575,8 @@ mod tests {
                 foot: 30.0,
                 out: [0.0, 0.0],
                 paint: [64, 104, 132],
+                foot_paint: [64, 104, 132],
+                along: 1000.0,
             }
         );
         assert!(wet.falls.contains_key(&[0, 0]));

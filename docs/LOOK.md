@@ -2464,8 +2464,8 @@ Gate) is a map, and is drawn as this section says a map is: its own tiles, its o
 light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
 is the land's at its distance (the density a map's fog needs for the same share there, so
 that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
-paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
-by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+paint lit as level ground (falling water since G21: 15.8).
+A tree by rule is a scenery model (16) drawn by the land: lit by the land's sun and dome on its normals and not by a light read at its foot, fogged as
 the land is, in instances of 20 bytes, and in bands by distance: the model, then its
 crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
 they cost: WORLD.md 8).
@@ -2884,6 +2884,44 @@ a mark at 100 m on open ground, where a black field (the first trial, 1.1 m wide
 both; at 20 m the camp is black iron and rust either way. The tents stay the kit's canvas.
 Rejected: a black field (above); a dyed tent (the tent is the camps' alone, but a new canvas is a
 model changed for what the standards already say).
+
+### 15.8 Falling water (2026-12-27, G21)
+
+The Spring's fall, the mill's weir and race, the Narrows' weir and the stream's steps were
+flat blue strips: a fall was a quad of the water's paint under the upper body's edge, lit as
+an upright face (WORLD.md 8, 14.8). The land's files already tell every fall apart (the
+client finds them a tile at a time, `land/water.rs` `falls_in`), so nothing was added to them.
+What holds (`land.rs` meshes, `land.wgsl` `falling`, `vs_spray`, `fs_spray`):
+
+- **Falling water is water steeper than 14 degrees**, by the slope of its own face: the face
+  now leans out as far as its foot stands from its lip (a straight sheet down a sloping cliff),
+  and its normal says so. It is white by how steep it is: from about 60 degrees a fall in
+  full, gentler faces (the stream's long steps in the Spring's hollow) rapids with a quarter
+  of the white. Rejected: every face upright with a level normal, as it was (the stream's long
+  steps came out as white wedges: a face that runs 10 m out over a 1 m step is not a fall).
+- **Down the face**, streaks of white run down at 6 to 8 m a second over dark glassy water
+  (two noises stretched along the fall, 20 and 10 units across, by how far round the body's
+  outline the face is, so that neighbouring faces run on); more of it is white as the water
+  goes down, most of it 10 m under the lip or at the foot of a lower fall, dark threads left
+  between. White water is lit as level ground is, whichever way the fall faces. Rejected: the
+  white by the share of the way down alone (a 1 m weir and a 30 m fall alike), and white over
+  the whole lower half (a white board, no water in it).
+- **The pool broken at its foot**: a band of the lower water's surface out from the foot (half
+  the fall's height, 1.5 to 7 m), 3 cm over it, and a wing either end half as wide, fading to
+  nothing; it boils white by two noises, the white thinning out with the distance from the
+  foot to the water's own colour at its edge, so that the band has no edge on the pool. Where
+  two falls meet, one's band covers the other's wing.
+- **Spray at the foot**: crossed sheets at points along the foot (one to 6 m of fall, one
+  sheet along it and one across), as wide as the band and as high as six tenths of the fall
+  (2 to 12 m), seen through, thickest low in the middle and gone at every edge, rising and
+  billowing, lit as level ground and fogged as the land is. None over a step under a metre or
+  over rapids; drawn to 1 km, after the sky and everything solid (`Drawn::draw_sky`), a draw
+  for each tile that holds spray in view.
+- **What it costs**: a fall's face two triangles as before, its band and wings six, its spray
+  four triangles a point; the solids' pipeline the same (water is told apart by the last byte
+  of its normal, a fall's length in half metres in its paint's last byte, which water wears no
+  tile in). The block has the seconds since the land was opened (an hour round). Still water
+  is drawn as it was.
 
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 

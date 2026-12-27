@@ -520,6 +520,22 @@ struct SolidVertex {
     uv: [f32; 2],
 }
 
+/// What a solid's corner is, in the last byte of its normal (land.wgsl `vs_solid`): a
+/// solid's face; water (a fall where its face is steeper than 45 degrees); the pool broken
+/// white at a fall's foot; the spray over it.
+const WATER: i8 = 1;
+const FOAM: i8 = 2;
+const SPRAY: i8 = 3;
+/// How far out from a fall's foot the pool is broken white, units: half the fall's height,
+/// from 1.5 m to 7 m; how far over the lower water's surface it lies (its wings half that).
+const FOAM_MIN: f32 = 48.0;
+const FOAM_MAX: f32 = 224.0;
+const FOAM_LIFT: f32 = 1.0;
+/// A fall lower than this throws no spray, units (a metre).
+const SPRAY_FROM: f32 = 32.0;
+/// The spray is drawn this near the eye, units (1 km).
+const SPRAY_REACH: f64 = 32000.0;
+
 /// A tile as the shader is told of it, an instance: 48 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -630,6 +646,8 @@ pub struct TileMesh {
     /// distance, the water), and the solids after them drawn only far.
     always: u32,
     far: Vec<FarSolid>,
+    /// The run of indices of the spray over its falls' feet, after the solids drawn far.
+    spray: (u32, u32),
     /// What its solids reach: x and y from its corner, z as it is.
     solid_bounds: ([f32; 3], [f32; 3]),
     solids_made: usize,
@@ -2263,27 +2281,31 @@ impl TileMesh {
             }
         }
         // The water: each body whose level stands over the tile's lowest ground, as far
-        // as its outline lies within the tile's square; and the falls that stand on it.
+        // as its outline lies within the tile's square; and the falls that stand on it, each
+        // with the pool broken white at its foot and the spray over it (LOOK.md 15.8).
         let mut water_triangles = 0;
-        let mut flat = |corners: &[[f32; 3]], normal: [i8; 4], paint: [u8; 3]| {
-            let base = solids.len() as u32;
-            for pos in corners {
-                for (a, at) in pos.iter().enumerate() {
-                    bounds.0[a] = bounds.0[a].min(*at);
-                    bounds.1[a] = bounds.1[a].max(*at);
+        // (Water wears no tile: the last byte of its paint is `NO_LAYER`, but a fall's is how
+        // far its face runs from its lip to its foot, in half metres; land.wgsl `vs_solid`.)
+        let mut flat =
+            |corners: &[[f32; 3]], uvs: &[[f32; 2]], normal: [i8; 4], paint: [u8; 3], last: u8| {
+                let base = solids.len() as u32;
+                for (pos, uv) in corners.iter().zip(uvs) {
+                    for (a, at) in pos.iter().enumerate() {
+                        bounds.0[a] = bounds.0[a].min(*at);
+                        bounds.1[a] = bounds.1[a].max(*at);
+                    }
+                    solids.push(SolidVertex {
+                        pos: *pos,
+                        normal,
+                        paint: [paint[0], paint[1], paint[2], last],
+                        uv: *uv,
+                    });
                 }
-                solids.push(SolidVertex {
-                    pos: *pos,
-                    normal,
-                    paint: [paint[0], paint[1], paint[2], wear::NO_LAYER],
-                    uv: [0.0; 2],
-                });
-            }
-            for k in 1..corners.len() as u32 - 1 {
-                solid_indices.extend([base, base + k, base + k + 1]);
-            }
-            water_triangles += corners.len() - 2;
-        };
+                for k in 1..corners.len() as u32 - 1 {
+                    solid_indices.extend([base, base + k, base + k + 1]);
+                }
+                water_triangles += corners.len() - 2;
+            };
         let square = (
             [cx as f64, cy as f64],
             [(cx + side as i64) as f64, (cy + side as i64) as f64],
@@ -2314,37 +2336,126 @@ impl TileMesh {
                         ]
                     })
                     .collect();
-                flat(&corners, [0, 0, 127, 0], body.paint);
+                let still = vec![[0.0; 2]; corners.len()];
+                flat(
+                    &corners,
+                    &still,
+                    [0, 0, 127, WATER],
+                    body.paint,
+                    wear::NO_LAYER,
+                );
                 // And its underside: an eye that wades under the level (WORLD.md 2.3: a
                 // body walks on the bed) sees the surface over it, not the sky.
                 let under: Vec<[f32; 3]> = corners.iter().rev().copied().collect();
-                flat(&under, [0, 0, -127, 0], body.paint);
+                flat(
+                    &under,
+                    &still,
+                    [0, 0, -127, WATER],
+                    body.paint,
+                    wear::NO_LAYER,
+                );
             }
         }
+        // The spray over the falls' feet, drawn seen through after everything solid
+        // (`Drawn::draw_sky`): its own run of indices after the solids drawn far.
+        let mut spray: Vec<SolidVertex> = Vec::new();
+        let mut spray_indices: Vec<u32> = Vec::new();
         for fall in falls {
             let (a, b) = (
-                [fall.a[0] - cx as f32, fall.a[1] - cy as f32],
-                [fall.b[0] - cx as f32, fall.b[1] - cy as f32],
+                Vec3::new(fall.a[0] - cx as f32, fall.a[1] - cy as f32, 0.0),
+                Vec3::new(fall.b[0] - cx as f32, fall.b[1] - cy as f32, 0.0),
             );
-            // It faces the lower water: to the right of its edge.
-            let along = Vec3::new(b[0] - a[0], b[1] - a[1], 0.0).normalize_or_zero();
+            // It faces the lower water: to the right of its edge, and up as far as its foot
+            // stands out from its lip (a face gentler than 45 degrees is a run of rapids, not
+            // a fall: the shader whitens water by how steep its face is).
+            let length = (b - a).length();
+            let along = (b - a).normalize_or_zero();
+            let out = Vec3::new(along.y, -along.x, 0.0);
+            let o = Vec3::new(fall.out[0], fall.out[1], 0.0);
+            let (top, foot) = (fall.top, fall.foot);
+            let height = top - foot;
+            let down = o - Vec3::Z * height;
+            let n = down.cross(along).normalize_or(out);
             let normal = [
-                (along.y * 127.0).round() as i8,
-                (-along.x * 127.0).round() as i8,
-                0,
-                0,
+                (n.x * 127.0).round() as i8,
+                (n.y * 127.0).round() as i8,
+                (n.z * 127.0).round() as i8,
+                WATER,
             ];
-            let o = fall.out;
+            let at = |p: Vec3, z: f32| [p.x, p.y, z];
+            // Down its face: how far round the outline (the streaks run on from one fall to
+            // the next) and how far down from the lip, units.
+            let (u0, u1, slant) = (fall.along, fall.along + length, down.length());
             flat(
-                &[
-                    [a[0] + o[0], a[1] + o[1], fall.foot],
-                    [b[0] + o[0], b[1] + o[1], fall.foot],
-                    [b[0], b[1], fall.top],
-                    [a[0], a[1], fall.top],
-                ],
+                &[at(a + o, foot), at(b + o, foot), at(b, top), at(a, top)],
+                &[[u0, slant], [u1, slant], [u1, 0.0], [u0, 0.0]],
                 normal,
                 fall.paint,
+                (slant / 16.0).round().clamp(1.0, 254.0) as u8,
             );
+            // The pool broken white at its foot: a band of the lower water's surface out
+            // from the foot, a little over it, and a wing either end a little lower that
+            // fades to nothing (a neighbour fall's band covers it where the two meet). Its
+            // first coordinate is how much of the white is left across it, its second how
+            // far out it is, 0 at the foot and 1 at the band's edge.
+            let wide = (0.5 * height).clamp(FOAM_MIN, FOAM_MAX);
+            let (p, q) = (a + o, b + o);
+            let w = out * wide;
+            let wing = along * (0.5 * wide);
+            let up = [0, 0, 127, FOAM];
+            let band = |from: Vec3, to: Vec3, lift: f32, inner: [f32; 2]| {
+                (
+                    [
+                        at(from, foot + lift),
+                        at(from + w, foot + lift),
+                        at(to + w, foot + lift),
+                        at(to, foot + lift),
+                    ],
+                    [
+                        [inner[0], 0.0],
+                        [inner[0], 1.0],
+                        [inner[1], 1.0],
+                        [inner[1], 0.0],
+                    ],
+                )
+            };
+            for (corners, uvs) in [
+                band(p, q, FOAM_LIFT, [1.0, 1.0]),
+                band(p - wing, p, 0.5 * FOAM_LIFT, [0.0, 1.0]),
+                band(q, q + wing, 0.5 * FOAM_LIFT, [1.0, 0.0]),
+            ] {
+                flat(&corners, &uvs, up, fall.foot_paint, wear::NO_LAYER);
+            }
+            // The spray: crossed sheets standing at points along its foot, one along the
+            // fall and one across it, soft at every edge, a little under the surface at
+            // their foot. None over a step of less than a metre, nor over rapids.
+            if height < SPRAY_FROM || n.z > 0.7 {
+                continue;
+            }
+            let half = (0.6 * wide).clamp(48.0, 192.0);
+            let high = (0.6 * height).clamp(64.0, 384.0);
+            let count = (length / 128.0).round().clamp(1.0, 6.0) as usize;
+            for i in 0..count {
+                let c = p + along * (length * (i as f32 + 0.5) / count as f32) + out * (0.3 * wide);
+                for axis in [along, out] {
+                    let base = spray.len() as u32;
+                    for (x, y) in [(-1.0, 0.0), (1.0, 0.0), (1.0, 1.0), (-1.0, 1.0)] {
+                        let pos = c + axis * (x * half);
+                        spray.push(SolidVertex {
+                            pos: [pos.x, pos.y, foot - 16.0 + y * high],
+                            normal: [0, 0, 127, SPRAY],
+                            paint: [
+                                fall.foot_paint[0],
+                                fall.foot_paint[1],
+                                fall.foot_paint[2],
+                                wear::NO_LAYER,
+                            ],
+                            uv: [x, y],
+                        });
+                    }
+                    spray_indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+                }
+            }
         }
         let always = solid_indices.len() as u32;
         let offset = solids.len() as u32;
@@ -2353,6 +2464,17 @@ impl TileMesh {
         for f in &mut far {
             f.first += always;
         }
+        let spray_first = solid_indices.len() as u32;
+        let offset = solids.len() as u32;
+        for v in &spray {
+            for (a, at) in v.pos.iter().enumerate() {
+                bounds.0[a] = bounds.0[a].min(*at);
+                bounds.1[a] = bounds.1[a].max(*at);
+            }
+        }
+        solids.extend(spray);
+        solid_indices.extend(spray_indices.iter().map(|k| k + offset));
+        let spray = (spray_first, solid_indices.len() as u32 - spray_first);
         TileMesh {
             at: tile.at(),
             instance: TileInstance {
@@ -2374,6 +2496,7 @@ impl TileMesh {
             solid_indices,
             always,
             far,
+            spray,
             solid_bounds: bounds,
             solids_made,
             water_triangles,
@@ -2441,6 +2564,8 @@ struct Block {
     sky_forward: [f32; 4],
     sky_right: [f32; 4],
     sky_up: [f32; 4],
+    /// x: the seconds since the land was opened, an hour round (the falls run by them).
+    motion: [f32; 4],
 }
 
 struct SolidsGpu {
@@ -2449,6 +2574,8 @@ struct SolidsGpu {
     /// The indices drawn at every distance, and the solids drawn only far after them.
     always: u32,
     far: Vec<FarSolid>,
+    /// The run of the spray's indices (`TileMesh::spray`).
+    spray: (u32, u32),
     /// What they reach: x and y from the tile's corner, z as it is.
     low: [f32; 3],
     high: [f32; 3],
@@ -2508,6 +2635,10 @@ pub struct Drawn {
     tiles_reach: f64,
     solid_pipeline: wgpu::RenderPipeline,
     sky_pipeline: wgpu::RenderPipeline,
+    /// The spray over the falls' feet: seen through, after the sky.
+    spray_pipeline: wgpu::RenderPipeline,
+    /// When it was opened: the falls run by the seconds since.
+    began: web_time::Instant,
     block: wgpu::Buffer,
     bind: wgpu::BindGroup,
     /// Every slot's tile as an instance (where it stands, where its kinds are), on the
@@ -2541,8 +2672,9 @@ pub struct Drawn {
     /// This frame's: the tiles whose ground is drawn, whether past the tiles' reach, and
     /// their step; the tiles whose solids are.
     ground_draws: Vec<(u32, bool, u8)>,
-    /// A tile and a run of its solid indices.
+    /// A tile and a run of its solid indices; a tile and the run of its spray.
     solid_draws: Vec<(u32, u32, u32)>,
+    spray_draws: Vec<(u32, u32, u32)>,
     /// The trees, where the land has any and the pack their models.
     trees: Option<trees::Trees>,
     /// The ground cover's models, where the client grows it, and this frame's things.
@@ -3163,12 +3295,19 @@ impl Drawn {
             blend: None,
             write_mask: wgpu::ColorWrites::ALL,
         })];
+        let seen_through = [Some(wgpu::ColorTargetState {
+            format: color_format,
+            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+            write_mask: wgpu::ColorWrites::ALL,
+        })];
+        // `write`: whether it writes the depth (the sky and the spray do not); `blended`:
+        // whether it is seen through (the spray).
         let pipeline = |label: &str,
                         vertex: &str,
                         fragment: &str,
                         buffers: &[Option<wgpu::VertexBufferLayout>],
                         cull: Option<wgpu::Face>,
-                        write: bool| {
+                        (write, blended): (bool, bool)| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&layout),
@@ -3200,7 +3339,7 @@ impl Drawn {
                     module: &shader,
                     entry_point: Some(fragment),
                     compilation_options: Default::default(),
-                    targets: &target,
+                    targets: if blended { &seen_through } else { &target },
                 }),
                 multiview_mask: None,
                 cache: None,
@@ -3221,7 +3360,7 @@ impl Drawn {
             "fs_ground",
             &ground_buffers,
             None,
-            true,
+            (true, false),
         );
         // The ground past the tiles' reach: the flat colours only (WORLD.md 8).
         let ground_far_pipeline = pipeline(
@@ -3230,22 +3369,32 @@ impl Drawn {
             "fs_ground_far",
             &ground_buffers,
             None,
-            true,
+            (true, false),
         );
+        let solid_buffers = [
+            Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<SolidVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4, 2 => Uint8x4, 5 => Float32x2],
+            }),
+            Some(tile_layout),
+        ];
         let solid_pipeline = pipeline(
             "land solids",
             "vs_solid",
             "fs_solid",
-            &[
-                Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<SolidVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4, 2 => Uint8x4, 5 => Float32x2],
-                }),
-                Some(tile_layout),
-            ],
+            &solid_buffers,
             Some(wgpu::Face::Back),
-            true,
+            (true, false),
+        );
+        // The spray: both sides of its sheets, over what is there, writing no depth.
+        let spray_pipeline = pipeline(
+            "land spray",
+            "vs_spray",
+            "fs_spray",
+            &solid_buffers,
+            None,
+            (false, true),
         );
         // The plain air's sky on an adapter that is a CPU (LOOK.md 14.6).
         let plain = AirChoice::plain(gpu.info.device_type == wgpu::DeviceType::Cpu);
@@ -3255,7 +3404,7 @@ impl Drawn {
             if plain { "fs_sky_plain" } else { "fs_sky" },
             &[],
             None,
-            false,
+            (false, false),
         );
 
         // The trees: the models of the land's list from the pack, where the land lists
@@ -3353,6 +3502,8 @@ impl Drawn {
             },
             solid_pipeline,
             sky_pipeline,
+            spray_pipeline,
+            began: web_time::Instant::now(),
             block,
             bind,
             instances,
@@ -3375,6 +3526,7 @@ impl Drawn {
             cell_pixels: CELL_PIXELS,
             ground_draws: Vec::new(),
             solid_draws: Vec::new(),
+            spray_draws: Vec::new(),
             trees,
             cover,
             copies: None,
@@ -3477,6 +3629,7 @@ impl Drawn {
                 ),
                 always: t.always,
                 far: t.far,
+                spray: t.spray,
                 low: t.solid_bounds.0,
                 high: t.solid_bounds.1,
             }),
@@ -3666,6 +3819,7 @@ impl Drawn {
 
         self.ground_draws.clear();
         self.solid_draws.clear();
+        self.spray_draws.clear();
         let mut seen = Seen::default();
         let far = self.far as f64;
         if let Some(trees) = &mut self.trees {
@@ -3743,6 +3897,11 @@ impl Drawn {
                         draws.push((k as u32, first, count));
                         seen.triangles += count / 3;
                     });
+                    let (first, count) = solids.spray;
+                    if count > 0 && gap(eye, low, high) <= SPRAY_REACH {
+                        self.spray_draws.push((k as u32, first, count));
+                        seen.triangles += count / 3;
+                    }
                 }
             }
             // Its trees, where the tile comes within the crown band's end (a crown
@@ -3758,7 +3917,7 @@ impl Drawn {
         // indices are bound once.
         self.ground_draws
             .sort_by_key(|&(k, past, step)| (past, step, k));
-        seen.draws = seen.tiles + self.solid_draws.len() as u32 + 1;
+        seen.draws = seen.tiles + self.solid_draws.len() as u32 + self.spray_draws.len() as u32 + 1;
         if let Some(cover) = &mut self.cover {
             cover.begin();
             for run in &self.grown {
@@ -3805,6 +3964,12 @@ impl Drawn {
             sky_forward: dir(forward),
             sky_right: dir(right),
             sky_up: dir(up),
+            motion: [
+                (self.began.elapsed().as_secs_f64() % 3600.0) as f32,
+                0.0,
+                0.0,
+                0.0,
+            ],
         };
         gpu.queue
             .write_buffer(&self.block, 0, bytemuck::bytes_of(&block));
@@ -3881,11 +4046,27 @@ impl Drawn {
         }
     }
 
-    /// The sky, where the frame's depth is still the far plane's.
+    /// The sky, where the frame's depth is still the far plane's; then what is seen
+    /// through, over everything solid: the spray over the falls' feet.
     pub fn draw_sky(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.sky_pipeline);
         pass.set_bind_group(0, &self.bind, &[]);
         pass.draw(0..3, 0..1);
+        if self.spray_draws.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.spray_pipeline);
+        pass.set_vertex_buffer(1, self.instances.slice(..));
+        for &(k, first, count) in &self.spray_draws {
+            if let Some(solids) = self.tiles[k as usize]
+                .as_ref()
+                .and_then(|t| t.solids.as_ref())
+            {
+                pass.set_vertex_buffer(0, solids.vertices.slice(..));
+                pass.set_index_buffer(solids.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(first..first + count, 0, k..k + 1);
+            }
+        }
     }
 }
 
@@ -4690,7 +4871,7 @@ mod tests {
                     (v.pos[2], v.normal, v.paint),
                     (
                         50.0,
-                        [0, 0, if up { 127 } else { -127 }, 0],
+                        [0, 0, if up { 127 } else { -127 }, WATER],
                         [64, 104, 132, wear::NO_LAYER]
                     )
                 );
@@ -4719,6 +4900,92 @@ mod tests {
         assert_eq!(
             west.solid_bounds,
             ([100.0, 300.0, 50.0], [1024.0, 700.0, 50.0])
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// G21: a fall is drawn as falling water (its face's normal level, its way down from the
+    /// lip in its coordinates and its length in its paint's last byte), the pool broken at
+    /// its foot in a band and two wings over the lower water, and its spray as a run of its
+    /// own after everything else, which no solid's draw takes.
+    #[test]
+    fn a_fall_has_its_white_water_and_its_spray() {
+        // One tile: a channel across it, its bed 250 units up west of x 512 and 50 east of
+        // it, banks of 400; a reach at 300 over the west bed and one at 100 over the east.
+        let ground = |x: i64, y: i64| match ((384..=640).contains(&y), x < 512) {
+            (false, _) => 1600,
+            (true, true) => 1000,
+            (true, false) => 200,
+        };
+        let tile = Tile::from_fn([0, 0], 1024, 128, ground).unwrap();
+        let reach = |key: &str, level: i32, x0: i32, x1: i32| gm_land::regions::Water {
+            key: key.into(),
+            level,
+            outline: vec![[x0, 300], [x1, 300], [x1, 700], [x0, 700]],
+        };
+        let source = gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: vec![(tile, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [1024, 0], [1024, 1024], [0, 1024]],
+                "0.00001",
+            )],
+            waters: vec![
+                reach("river.00", 1200, 100, 512),
+                reach("river.01", 400, 512, 1000),
+            ],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 100 500\"\n}\n"
+                .into(),
+            palette: vec![Paint {
+                key: "bo_water".into(),
+                rgb: [64, 104, 132],
+            }],
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join(format!("gm-client-land-fall-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let mesh = land.mesh.as_ref().unwrap();
+        let t = &mesh.tiles[0];
+        assert_eq!(t.falls, 1);
+        let drawn: Vec<SolidVertex> = t.solid_indices[..t.always as usize]
+            .iter()
+            .map(|&k| t.solids[k as usize])
+            .collect();
+        // The face: upright (its normal level), 200 units from its lip at 300 to its foot
+        // at 100, its length in half metres in its paint (12.5, rounded).
+        let face: Vec<&SolidVertex> = drawn
+            .iter()
+            .filter(|v| v.normal[3] == WATER && v.normal[2] == 0)
+            .collect();
+        assert_eq!(face.len(), 6, "two triangles");
+        for v in &face {
+            assert_eq!(v.uv[1], 300.0 - v.pos[2]);
+            assert_eq!(v.paint, [64, 104, 132, 13]);
+        }
+        // The pool broken at its foot: a band and two wings of two triangles each, just over
+        // the lower water, white all across the band and fading to nothing at the wings' far
+        // ends.
+        let foam: Vec<&SolidVertex> = drawn.iter().filter(|v| v.normal[3] == FOAM).collect();
+        assert_eq!(foam.len(), 3 * 6);
+        assert!(
+            foam.iter()
+                .all(|v| v.pos[2] > 100.0 && v.pos[2] <= 100.0 + FOAM_LIFT)
+        );
+        assert!(foam.iter().any(|v| v.uv[0] == 0.0) && foam.iter().any(|v| v.uv[1] == 1.0));
+        // The spray: its own run at the end, 3 points along the 400 units of the fall, two
+        // sheets each, not among what the solids' draws take.
+        let (first, count) = t.spray;
+        assert_eq!((first + count) as usize, t.solid_indices.len());
+        assert_eq!(count, 3 * 2 * 6);
+        assert!(first >= t.always);
+        assert!(
+            t.solid_indices[first as usize..]
+                .iter()
+                .all(|&k| t.solids[k as usize].normal[3] == SPRAY)
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
