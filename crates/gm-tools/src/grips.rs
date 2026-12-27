@@ -37,6 +37,21 @@ const DT: f32 = 1.0 / 60.0;
 const RUN: f32 = 290.0;
 const WALK: f32 = 60.0;
 
+/// With this in the environment, the rows of `grips.toml` are read as they are now and laid
+/// over the bundle's (a stance, a second hand's point and way: not a prop's fit, nor which
+/// props a hold has): a number is tuned and counted without a build.
+const LIVE: &str = "GM_GRIPS_LIVE";
+
+/// The table's rows as the sources have them, in the place of the bundle's.
+fn live(set: &mut ClipSet, content: &Path) -> Result<()> {
+    let table = gm_content::grips::Grips::load(content)?;
+    for ((key, _), grip) in set.holds.iter().zip(&mut set.grips) {
+        let row = table.grip(key);
+        *grip = row.with_context(|| format!("grips.toml has no row for `{key}`"))?;
+    }
+    Ok(())
+}
+
 /// What is asked of `content grips`.
 pub struct Asked<'a> {
     pub content: &'a Path,
@@ -143,7 +158,11 @@ impl World {
             let path = asked.built.join(file);
             std::fs::read(&path).with_context(|| format!("reading {}", path.display()))
         };
-        World::of(asked.content, &read, asked.weapons, asked.bodies)
+        let mut world = World::of(asked.content, &read, asked.weapons, asked.bodies)?;
+        if std::env::var_os(LIVE).is_some() {
+            live(&mut world.set, asked.content)?;
+        }
+        Ok(world)
     }
 
     /// The world of a bundle's files, on the disk or as they were just built.
@@ -493,13 +512,17 @@ impl World {
         let grip = self.grip(&weapon.right).filter(|_| !weapon.on_arm());
         let mut plays = self.set.plays.iter().filter(|p| p.clip as usize == at);
         let two = grip.filter(|g| plays.any(|p| g.two_handed(p.state, false)));
+        let blow = |s: u8| matches!(s, anim::WINDUP | anim::SWING | anim::RECOVER);
+        let mut states = self.set.plays.iter().filter(|p| p.clip as usize == at);
+        let slid = states.any(|p| blow(p.state)) as u8 as f32;
         // A loop's last frame is its first: twelve moments of one turn, not eleven and a repeat.
         let span = if clip.looped { MOMENTS } else { MOMENTS - 1 };
         let moments = (0..MOMENTS).map(|i| {
             let t = clip.seconds() * i as f32 / span as f32;
             let mut p = clip.sample(t, body.pivots[bone::HIPS].z);
             if let Some(g) = &two {
-                gm_model::grip::second_hand(&mut p, &body.rig(), g, g.left, 1.0);
+                // (In a blow the leading hand has slid down.)
+                gm_model::grip::second_hand(&mut p, &body.rig(), g, g.left, 1.0, slid);
             }
             let frame = self.frame(body, weapon, &p, (false, false, two.is_some()));
             (format!("{t:.2}"), frame)
@@ -819,10 +842,15 @@ mod ceilings {
     /// draws it nearer in the wind-up, and its blade is in the head or the trunk for a few frames
     /// more than it was in one hand; a body sitting down holds what it holds low until it is on
     /// its back, through its lap for some frames; and a crossbow on a seated back lies as its new
-    /// model's box lays it.)
-    /// (The same evening, the men's gloves made of their own hands' skin and a great weapon
-    /// carried lower: claymore in the trunk 219 to 226, in its blow. The rebuilt bodies alone
-    /// made it 229.)
+    /// model's box lays it.
+    /// The same evening, with what has a long haft carried in a mixed grip, the hands apart
+    /// (EQUIPMENT.md 3): the great axe 380 and 862 to 130 and 655, the scythe in the trunk
+    /// 49 to 45, the maul in the trunk 578 to 551, the staves' left hand 472 and 37 to 465
+    /// and 32. One is HIGHER: the maul in the head 19 to 28, in its blow, whose clip takes
+    /// it nearer with the rear fist half way back to the butt; the blow is a clip written
+    /// for one hand, which the weapon's own path is to take the place of.)
+    /// (The same evening, the men's gloves made of their own hands' skin: claymore in the
+    /// trunk 219 to 229, in its blow.)
     pub const CEILINGS: &[(&str, [usize; 4])] = &[
         ("sword", [71, 83, 0, 0]),
         ("katana", [45, 36, 0, 0]),
@@ -837,17 +865,17 @@ mod ceilings {
         ("musket", [0, 6, 0, 0]),
         ("pistol", [0, 5, 0, 0]),
         ("greatsword", [112, 1161, 0, 0]),
-        ("claymore", [59, 226, 0, 0]),
-        ("greataxe", [380, 862, 0, 0]),
+        ("claymore", [59, 229, 0, 0]),
+        ("greataxe", [130, 655, 0, 0]),
         ("warhammer", [11, 65, 0, 0]),
-        ("scythe", [15, 49, 0, 0]),
-        ("maul", [19, 578, 0, 0]),
+        ("scythe", [15, 45, 0, 0]),
+        ("maul", [28, 551, 0, 0]),
         ("shield", [0, 2, 0, 0]),
         ("buckler", [0, 207, 0, 0]),
         ("tower_shield", [10, 579, 0, 0]),
         ("spear", [0, 2, 0, 0]),
-        ("staff", [3, 198, 0, 472]),
-        ("thorn_staff", [0, 33, 0, 37]),
+        ("staff", [3, 198, 0, 465]),
+        ("thorn_staff", [0, 33, 0, 32]),
         ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.

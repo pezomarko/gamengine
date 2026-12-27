@@ -721,6 +721,9 @@ pub struct Animator {
     /// How far the second hand is on the haft of what is held in two, 0 to 1; none before
     /// the first pose (a body appears with its hands where they belong).
     two: Option<f32>,
+    /// How far the leading hand of what is held in two has slid down the haft to the rear
+    /// one, 0 (where it is carried) to 1 (in a blow); none before the first pose.
+    slid: Option<f32>,
 }
 
 impl Default for Animator {
@@ -749,6 +752,7 @@ impl Animator {
             flinch: None,
             rising: None,
             two: None,
+            slid: None,
         }
     }
 
@@ -1142,8 +1146,21 @@ impl Animator {
             Some(two) => (two - step).max(0.0),
         };
         self.two = Some(two);
+        // In its stance the leading hand is where it is carried, apart from the rear one by
+        // the body's measure; in a clip's blow it has slid down the haft to it, and it
+        // goes back up after (EQUIPMENT.md 3): over a fade's length either way.
+        let carried = held.is_some_and(|(_, grip)| {
+            grip.carried(i.state) && !own_row(i, motion) && !shielded(i, motion)
+        });
+        let slid = match (self.slid, carried) {
+            (None, _) => !carried as u8 as f32,
+            (Some(slid), false) => (slid + step).min(1.0),
+            (Some(slid), true) => (slid - step).max(0.0),
+        };
+        self.slid = Some(slid);
         if let Some((rig, grip)) = held.filter(|_| two > 0.0) {
-            crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, ease(two));
+            let (on, slid) = (ease(two), ease(slid));
+            crate::grip::second_hand(&mut self.current, &rig, grip, grip.left, on, slid);
         }
     }
 }

@@ -8,7 +8,7 @@
 
 use glam::{Quat, Vec3};
 
-use crate::grip::{Grip, Second, Stance};
+use crate::grip::{Grip, Palm, Second, Stance};
 use crate::pose::Pose;
 
 /// Bones a clip drives: the rig's first 21 (the three prop bones follow their parents).
@@ -27,8 +27,10 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// clip's legs, or be laid over the procedural pose.)
 /// (3 since 2026-12-24, CH-11: a play may be a look's own, so that a smith stands as a
 /// smith and a keeper as a keeper.)
-/// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`.)
-pub const SET_VERSION: u16 = 5;
+/// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`. 5 the same
+/// evening: the second hand's spacing by the body, its palm's side and its slide. 6: its view's
+/// stance, and a palm beneath a fore-end.)
+pub const SET_VERSION: u16 = 6;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
 
@@ -263,27 +265,32 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A grip's row on the wire: two bytes of these, its thirty-one numbers, its three sets of states,
-/// and with `GRIP_VIEW` the ten numbers of its view's stance.
+/// A grip's row on the wire: two bytes of these, its numbers, its three sets of states, and
+/// with `GRIP_VIEW` the ten numbers of its view's stance.
 const GRIP_LEFT: u16 = 1;
 const GRIP_SECOND: u16 = 2;
 const GRIP_STANCE: u16 = 4;
 const GRIP_TWO: u16 = 8;
 const GRIP_GUARD: u16 = 16;
 const GRIP_GUARD_TWO: u16 = 32;
-const GRIP_VIEW: u16 = 64;
-const GRIP_VIEW_TWO: u16 = 128;
-const GRIP_UNDER: u16 = 256;
+/// The second hand's palm (`grip::Palm`): under, over, both of them for beneath; neither: as
+/// the arm reaches nearest.
+const GRIP_UNDER: u16 = 64;
+const GRIP_OVER: u16 = 128;
+const GRIP_VIEW: u16 = 256;
+const GRIP_VIEW_TWO: u16 = 512;
+/// So many numbers a grip's row is.
+const GRIP_NUMBERS: usize = 33;
 
 /// A grip's numbers in the file's order (what it has not is written as nothing).
-fn grip_numbers(g: &Grip) -> [f32; 31] {
+fn grip_numbers(g: &Grip) -> [f32; GRIP_NUMBERS] {
     let second = g.second.map_or([0.0; 3], |s| [s.at, s.off, s.radius]);
     let stance = |s: Option<Stance>| {
         let s = s.map_or([Vec3::ZERO; 3], |s| [s.at, s.to, s.edge]);
         s.map(|v| v.to_array())
     };
     let turn = |s: Option<Stance>| s.map_or(0.0, |s| s.turn);
-    let mut n = [0.0; 31];
+    let mut n = [0.0; GRIP_NUMBERS];
     n[..7].copy_from_slice(&[
         g.turn, g.roll, g.palm, g.radius, second[0], second[1], second[2],
     ]);
@@ -291,17 +298,18 @@ fn grip_numbers(g: &Grip) -> [f32; 31] {
     (n[16], n[17]) = (g.drop, turn(g.stance));
     n[18..27].copy_from_slice(stance(g.guard).as_flattened());
     n[27] = turn(g.guard);
-    n[28..].copy_from_slice(&g.back.to_array());
+    n[28..31].copy_from_slice(&g.back.to_array());
+    (n[31], n[32]) = g.second.map_or((0.0, 0.0), |s| (s.apart, s.slide));
     n
 }
 
 impl Reader<'_> {
     fn grip(&mut self) -> Result<Grip, ClipError> {
         let flags = self.u16()?;
-        if flags >= GRIP_UNDER * 2 {
+        if flags >= GRIP_VIEW_TWO * 2 {
             return Err(ClipError::Range("a grip's flags"));
         }
-        let mut n = [0.0f32; 31];
+        let mut n = [0.0f32; GRIP_NUMBERS];
         for v in &mut n {
             *v = self.f32()?;
         }
@@ -324,7 +332,14 @@ impl Reader<'_> {
                 off: n[5],
                 radius: n[6],
                 states: states[0],
-                under: flags & GRIP_UNDER != 0,
+                apart: n[31],
+                palm: match (flags & GRIP_UNDER != 0, flags & GRIP_OVER != 0) {
+                    (true, true) => Palm::Beneath,
+                    (true, false) => Palm::Under,
+                    (false, true) => Palm::Over,
+                    _ => Palm::Nearest,
+                },
+                slide: n[32],
             }),
             stance: (flags & GRIP_STANCE != 0).then_some(Stance {
                 at: Vec3::new(n[7], n[8], n[9]),
@@ -657,9 +672,13 @@ impl ClipSet {
             let guard = g
                 .guard
                 .map_or(0, |s| GRIP_GUARD | if s.two { GRIP_GUARD_TWO } else { 0 });
-            let second = g
-                .second
-                .map_or(0, |s| GRIP_SECOND | if s.under { GRIP_UNDER } else { 0 });
+            let second = match g.second.map(|s| s.palm) {
+                Some(Palm::Under) => GRIP_SECOND | GRIP_UNDER,
+                Some(Palm::Over) => GRIP_SECOND | GRIP_OVER,
+                Some(Palm::Beneath) => GRIP_SECOND | GRIP_UNDER | GRIP_OVER,
+                Some(Palm::Nearest) => GRIP_SECOND,
+                None => 0,
+            };
             let view = g
                 .view
                 .map_or(0, |s| GRIP_VIEW | if s.two { GRIP_VIEW_TWO } else { 0 });
@@ -868,7 +887,9 @@ mod tests {
                     off: 0.9,
                     radius: 0.8,
                     states: 1 << 3 | 1 << 8,
-                    under: true,
+                    apart: 1.1,
+                    palm: Palm::Beneath,
+                    slide: 0.4,
                 }),
                 stance: Some(Stance {
                     at: Vec3::new(0.5, 0.0, -0.4),
