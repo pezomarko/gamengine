@@ -4697,13 +4697,22 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     (it counts them: 1,497 on lake and country with the glacis below, 0 without it). Every
     other barrier of every zone keeps both ways. Rejected (B), holding both ways: twice the
     earthworks, on the neighbours' side, for a wall nobody needs to be stopped by.
-    The fastest body since main 7a47b676 (MATRIX.md 6: (258 + 4 agility) x mobility) runs
-    379.5 u/s at agility 25 on the light frame (1.06), 474 hasted. `[barrier_moves]` now
-    runs at 380 and 475, the Leap at 780 and 875, and a test holds it to gm-core. What that
-    adds: 38 of the West Pass's 144 stretches and piers rise by 21 u on the mean (30 at
-    most), and 49 of the Narrows' 233 by 22 u (31). The piers stand at 8,154 u at the West
-    Pass and 6,195 u at the Narrows. Open: `Attributes::MAX` allows agility 43 (456 u/s on
-    the light frame), and `land check`'s probe still runs at 330 (`probe::FAST`).
+    The rule's speeds (2026-12-27, package G24, the architect's decision): no body's speed
+    is written by hand in `[barrier_moves]`. A move names its body, the fastest or the
+    fastest with the Leap, and the generator takes that body's run from gm-core as `land
+    check`'s shots do (`probe::fastest`, MATRIX.md 6: the Whelp, 379 u/s; the Hunter and the
+    Huntress, 356). So the running jump runs at 379, hasted (Quickening's 1.25) at 474; the
+    jump and the Leap at 356 + 400 = 756, hasted at 845. A test goes over the content's
+    bodies, each with every free point in agility, and over Quickening's haste, and fails
+    when a body outruns a move. Against the 380 / 475 / 780 / 875 the branch had written by
+    hand (agility 25 on the reverted (258 + 4 agility) line), nothing rises: 38 of the West
+    Pass's 144 stretches and piers fall by 11 u on the mean (15 at most), 48 of the Narrows'
+    233 by 12 u (15), and the tallest stay 23.5 m and 23.2 m over their ground. The piers
+    stand at 8,143 u (the south one 8,108) at the West Pass and 6,184 u (the east one 6,172)
+    at the Narrows. `land check` on first, lake and country: 0 faults. Rejected: agility 43
+    (`Attributes::MAX`, 456 u/s), which no body of the content reaches (its floors and thirty
+    points stop at 39); numbers kept in the params with a test beside them, a second source
+    that a change of the formula leaves behind (#437 did).
     Measured (`land build country`, solids standing 3 m or more over their ground): the
     Narrows' tallest stretch stays 26.0 m. By the gates the walls and piers stand 3.5 to 4 m higher, from the
     raised road's banks (1 in 2, rising along the walls to the gateways). The piers now

@@ -21,6 +21,7 @@ use gm_land::{Solid, SolidError};
 use super::super::geom::P;
 use super::super::ground::Sheet;
 use super::super::heights::Heights;
+use super::super::probe;
 use super::super::things::Row;
 use super::Valley;
 
@@ -53,7 +54,10 @@ pub struct Rule {
 
 /// A way a body leaves the ground at a barrier (`[barrier_moves] moves`): its speed towards
 /// the barrier and its speed up as it leaves the ground (units a second), and the speed it
-/// runs at on the ground before it (`ground_u_s`). A walked slope towards the barrier gives
+/// runs at on the ground before it: since G24 the fastest body's run or the fastest's with
+/// the Leap by gm-core (`probe::fastest`, the checks' own), times the haste if hasted; the
+/// move's speed is that run and what the move adds (the Leap's 400), or its own (the Dash's
+/// 900, the Bull Rush's 700). A walked slope towards the barrier gives
 /// a jump the lift of gm-core's walk (G22, measured on the mover by K18): on the ground the
 /// walk's speed is clipped into the floor's plane, `v sin cos` of its angle up, and the jump
 /// adds its own up to that (`movement::check_jump`): a ramp jump. The Dash and the Bull Rush
@@ -97,21 +101,40 @@ impl Rule {
             moves_where_over_u = v.f64(&["barrier_moves", "where_over_u"])?;
             moves_reach_m = v.f64(&["barrier_moves", "reach_m"])?;
             moves_margin_u = v.f64(&["barrier_moves", "margin_u"])?;
+            let haste = v.f64(&["barrier_moves", "haste"])?;
             for m in v.list(&["barrier_moves", "moves"])? {
-                let num = |k: &str| {
-                    m.get(k)
-                        .and_then(super::num)
-                        .ok_or_else(|| anyhow!("[barrier_moves] a move without {k}"))
+                let key = m
+                    .get("key")
+                    .and_then(|k| k.as_str())
+                    .ok_or_else(|| anyhow!("[barrier_moves] a move without its key"))?;
+                let num = |k: &str| match m.get(k) {
+                    None => Ok(None),
+                    Some(n) => super::num(n)
+                        .map(Some)
+                        .ok_or_else(|| anyhow!("[barrier_moves] {key}: {k} is not a number")),
+                };
+                // G24: the body's run is gm-core's, as the checks run it (`probe::fastest`),
+                // never a number written by hand.
+                let run = match m.get("run").and_then(|r| r.as_str()) {
+                    Some("fastest") => probe::fastest(),
+                    Some("fastest with the Leap") => probe::fastest_leaper(),
+                    other => bail!("[barrier_moves] {key}: run {other:?}"),
+                };
+                let hasted = m
+                    .get("hasted")
+                    .and_then(toml::Value::as_bool)
+                    .unwrap_or(false);
+                let ground = f64::from(run) * if hasted { haste } else { 1.0 };
+                let speed = match num("speed_u_s")? {
+                    Some(s) => s,
+                    None => ground + num("add_u_s")?.unwrap_or(0.0),
                 };
                 moves.push(Move {
-                    key: m
-                        .get("key")
-                        .and_then(|k| k.as_str())
-                        .ok_or_else(|| anyhow!("[barrier_moves] a move without its key"))?
-                        .to_string(),
-                    speed: num("speed_u_s")?,
-                    up: num("up_u_s")?,
-                    ground: num("ground_u_s")?,
+                    key: key.to_string(),
+                    speed,
+                    up: num("up_u_s")?
+                        .ok_or_else(|| anyhow!("[barrier_moves] {key}: no up_u_s"))?,
+                    ground,
                 });
             }
         }
