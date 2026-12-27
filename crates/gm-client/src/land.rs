@@ -1362,7 +1362,44 @@ impl Land {
                 entities.push(moved);
             }
         }
+        entities.extend(self.running_water());
         bare_map(entities)
+    }
+
+    /// Each body of running water (LOOK.md 15.9: one that flows) as the sound hears it
+    /// (SOUND.md 3.3, since 2026-12-27): a `gm_sound` of `stream` along its outline at its
+    /// level, its gain by how fast it runs (`gm_model::sound::air::stream_gain`). Still water
+    /// has none and is silent.
+    fn running_water(&self) -> Vec<Entity> {
+        let making = self.stream.making();
+        let waters = &making.land.manifest.waters;
+        waters
+            .iter()
+            .zip(&making.wet.bodies)
+            .filter_map(|(w, body)| {
+                let flow = body.flow.as_ref()?;
+                let first = w.outline.first()?;
+                let line: Vec<String> = w
+                    .outline
+                    .iter()
+                    .map(|p| format!("{} {}", p[0], p[1]))
+                    .collect();
+                let gain = gm_model::sound::air::stream_gain(flow.speed / 32.0);
+                let props = [
+                    ("classname", "gm_sound".to_string()),
+                    ("sound", "stream".to_string()),
+                    (
+                        "origin",
+                        format!("{} {} {}", first[0], first[1], body.level),
+                    ),
+                    ("gain", format!("{gain:.3}")),
+                    ("line", line.join(" ")),
+                ];
+                Some(Entity {
+                    props: props.map(|(k, v)| (k.to_string(), v)).to_vec(),
+                })
+            })
+            .collect()
     }
 
     /// The land's pieces as they are drawn (WORLD.md 8): where each stands, and its map's
@@ -5273,6 +5310,54 @@ mod tests {
                 .iter()
                 .all(|&k| t.solids[k as usize].normal[3] == SPRAY)
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SOUND.md 3.3 (since 2026-12-27): the map of nothing says each body of running water
+    /// as a `gm_sound` of `stream` along its outline at its level, its gain by how fast it
+    /// runs; still water says none.
+    #[test]
+    fn running_water_is_a_stream_the_sound_hears_and_a_pond_is_not() {
+        let tile = Tile::flat([0, 0], 1024, 128, 0).unwrap();
+        let body = |key: &str, level: i32, x0: i32, x1: i32, y0: i32| gm_land::regions::Water {
+            key: key.into(),
+            level,
+            outline: vec![[x0, y0], [x1, y0], [x1, y0 + 128], [x0, y0 + 128]],
+        };
+        let source = gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: vec![(tile, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [1024, 0], [1024, 1024], [0, 1024]],
+                "0.00001",
+            )],
+            waters: vec![
+                body("stream.00", 1200, 100, 512, 300),
+                body("stream.01", 400, 512, 1000, 300),
+                body("pond", 400, 100, 400, 800),
+            ],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 100 500\"\n}\n"
+                .into(),
+            ..Default::default()
+        };
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-stream-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let sounds = gm_bsp::air::air_in(&land.bare_map().entities).sounds;
+        assert_eq!(sounds.len(), 2, "{sounds:?}");
+        for (s, (level, x0)) in sounds.iter().zip([(300.0, 100.0), (100.0, 512.0)]) {
+            assert_eq!(s.thing, "stream");
+            assert_eq!(s.at, Vec3::new(x0, 300.0, level));
+            assert_eq!(s.line.len(), 4);
+            let gain = s.gain.unwrap();
+            assert!((0.4..=1.0).contains(&gain), "{gain}");
+        }
+        // The upper reach falls 200 units into the lower: it runs faster and is louder.
+        assert!(sounds[0].gain > sounds[1].gain, "{sounds:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
