@@ -195,6 +195,7 @@ kind = "weapon"
 strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "pistol"
+held = "left"
 secondary = "pistol"
 fit = { turn = [0, 88, 0] }
 fit_view = { move = [0.0, -0.02, -0.3], turn = [0, -88, 0] }   # nearer the eye: a short thing

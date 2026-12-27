@@ -1622,6 +1622,23 @@ mod tests {
     }
 
     #[test]
+    fn what_brings_a_second_move_from_the_left_hand_is_worn_there_and_nowhere_else() {
+        let items = load_items(Path::new(DIR)).expect("items load");
+        let looks = crate::looks::Looks::load_dir(Path::new(DIR)).expect("looks load");
+        let left: Vec<&str> = looks
+            .templates
+            .iter()
+            .filter(|t| t.secondary.is_some())
+            .map(|t| t.key.as_str())
+            .collect();
+        assert!(left.contains(&"pistol") && left.contains(&"shield"));
+        for t in left {
+            assert_eq!(items.place(t), Some(Place::Off), "{t}");
+            assert!(!items.may_wear_in(t, Place::Weapon), "{t}");
+        }
+    }
+
+    #[test]
     fn an_item_over_the_cap_is_refused() {
         let text = r#"
             [[template]]
