@@ -878,6 +878,28 @@ changed, no column was added and no version moved.
   character arrives on the land, at its `first` spawns.
 - Rejected (the architect's, 2026-12-25): a place on land saved by the zone and not by the hub;
   an arrival point the client chooses; a second zone process for the City.
+- **The Town's places at the switch-over** (2026-12-27, package K19; review RV8, finding 1). The
+  land is served under the Town's id `town` (D8), so a place saved there before the switch is
+  the Town map's (within some 2,000 units of 0,0), and on the land those coordinates lie in the
+  City's zone, kilometres from where their owners stood. An operator's command, run once by the
+  switch's package with the stack stopped, clears them: `gm-hub --database-url URL
+  --retire-places town`. Every character whose place is in `town` has none after it and enters
+  where one that has been nowhere does (the start zone, the land's `first` spawns, WORLD.md 16);
+  its journey, bag, coin and bind are untouched (one `update` of the place's columns). It is told
+  apart from a land's place by the time it was saved: the first run writes the mark
+  `places_retired:town` (table `hub_marks`, migration 0031) in the same transaction, and a run
+  after it clears nothing, so a place the land saved under `town` since is kept. It refuses,
+  writing nothing, while a character plays in the zone or is on its way in. A command and not a
+  migration: the hub runs its migrations at every start, and this one would clear the Town's
+  places of a play stack that still plays the Town, the moment the code reaches `main`. Proof:
+  `gm-hub --test retire_places` (a newcomer mid-journey in the Yard, one bound at the tavern and
+  one playing are cleared; one in the Dungeon and one on another land kept; the rest of every row
+  equal; refused while one plays; the second run clears nothing) and `gm-server --test land_stack`
+  (on a land, a map's place under the land's id is stood on; retired, the body arrives at the
+  first spawns). Rejected: the coordinates' range (the City's Great Square is at the land's 0,0:
+  a land place there is a Town place by its numbers); a column saying a place is a land's (every
+  save path and the zone's word on the wire, for a question asked once); clearing by the zone at
+  an arrival (a zone cannot tell either).
 
 ## 4. Database (PLAN.md 11.4)
 
