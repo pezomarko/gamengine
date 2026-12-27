@@ -1047,7 +1047,8 @@ in the simulation's snapshots:
 
 - `Look` gains **`off: u16`**: the prop in the off hand, an index into the pack's `props`
   like `held` (`NONE` for nothing). The zone chooses it: the prop of the build's **guard**
-  ability (a shield for a shield wall), else nothing; a gun build's is `NONE`.
+  ability (a shield for a shield wall), else nothing; a gun build's was `NONE` until
+  2026-12-27 (LOOK.md 6.5).
 - The own block's `status` index is **five** bits (seventeen statuses: `Taunt` is 16) and
   every status carries its **`source`** (uvar): the entity that applied it, which the
   mover reads on both sides to turn a taunted body to its taunter. An entity record's
