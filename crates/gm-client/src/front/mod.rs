@@ -151,6 +151,7 @@ struct NameCheck {
     /// The name Enter was pressed on while the hub was still asked about it: Begin, once it
     /// has answered.
     entered: Option<String>,
+    full: bool,
 }
 
 pub struct Front {

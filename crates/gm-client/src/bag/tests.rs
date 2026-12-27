@@ -1151,6 +1151,57 @@ fn the_keyboard_picks_and_enter_is_the_lead_action() {
     assert!(tip.contains("Drag it onto your bar first."), "{tip}");
 }
 
+#[test]
+fn the_count_follows_every_use_of_several() {
+    let hub = shop();
+    hub.0.borrow_mut().items.insert(0, kit());
+    hub.0.borrow_mut().items[0].quantity = 4;
+    hub.0.borrow_mut().bar = vec![Some("kit".into()), None, None, None];
+    let mut run = Run::new(false);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    let mut shown = Vec::new();
+    for step in 0..80 {
+        if step % 16 == 0 && step < 64 {
+            let used = run.click(&mut bag, "#bag.use", &hub);
+            assert_eq!(used, BagAction::Use { cell: 0 }, "{step}");
+        }
+        if step % 16 == 15 && step < 64 {
+            hub.0.borrow_mut().items[0].quantity -= 1;
+            if hub.0.borrow().items[0].quantity == 0 {
+                hub.0.borrow_mut().items.remove(0);
+            }
+        }
+        run.pass(Duration::from_millis(100));
+        run.look(&mut bag, &hub);
+        let left = (1..=4).find(|n| run.shows(&format!("Bandage \u{d7}{n}")));
+        shown.push(left.unwrap_or(0));
+    }
+    assert_eq!([shown[10], shown[30], shown[46], shown[62]], [4, 3, 2, 1]);
+    assert_eq!(shown[79], 0, "{shown:?}");
+}
+
+#[test]
+fn why_a_use_did_nothing_is_said_as_long_as_a_toast() {
+    let hub = shop();
+    let mut run = Run::new(false);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    let using = gm_words::w(gm_words::W::SaidItemUsingText);
+    bag.say_for_now(using);
+    run.pass(Duration::from_secs(4));
+    run.look(&mut bag, &hub);
+    assert!(run.shows(using), "{}", run.st.dump());
+    run.pass(Duration::from_secs(2));
+    run.look(&mut bag, &hub);
+    assert!(!run.shows(using), "{}", run.st.dump());
+    bag.say_for_now(using);
+    bag.say("The bar is set.", false);
+    run.pass(Duration::from_secs(20));
+    run.look(&mut bag, &hub);
+    assert!(run.shows("The bar is set."), "{}", run.st.dump());
+}
+
 /// With nothing carried the window says so in a sentence, and where to get something.
 #[test]
 fn an_empty_inventory_says_where_to_get_something() {

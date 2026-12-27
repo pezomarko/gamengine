@@ -96,7 +96,7 @@ impl App {
                 None => w(W::DeathNobody).to_string(),
             };
             let args = [("who", who.as_str().into()), ("secs", secs.as_str().into())];
-            self.toast("death", Tone::Bad, say(W::DeathArena, &args));
+            self.toast_here("death", Tone::Bad, say(W::DeathArena, &args));
             return;
         }
         let facts = self.death_facts(&d, killer);

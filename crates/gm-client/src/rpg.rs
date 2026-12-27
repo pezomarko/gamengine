@@ -52,6 +52,7 @@ pub struct Body {
     /// Crouched (MODES.md 3.5): its capsule is `CROUCH_DROP` shorter.
     pub crouched: bool,
     pub enemy: bool,
+    pub unhurt: bool,
 }
 
 impl Body {
@@ -130,6 +131,7 @@ pub struct Rpg {
     pub walk: Option<Vec3>,
     /// The action waiting for the body to be in range of its target.
     pub act: Option<(Act, u32)>,
+    visit: Option<u32>,
     /// The player's switch (`Settings::keep_striking`, off to begin with): one click on an
     /// enemy has it fought until it is dead (MODES.md 5.7).
     pub keeps_on: bool,
@@ -188,6 +190,7 @@ pub struct RpgFrame {
     pub guard_waits: bool,
     /// What the player is told of an order (MODES.md 5.3).
     pub word: Option<Word>,
+    pub visits: Option<u32>,
 }
 
 /// What the hands hold beside the orders.
@@ -367,6 +370,7 @@ impl Rpg {
             return Hover::Cast;
         }
         match under {
+            Some(b) if b.unhurt => Hover::Body,
             Some(b) if self.target == Some(b.id) || (self.keeps_on && self.sides.foe(b)) => {
                 Hover::Attack
             }
@@ -395,6 +399,13 @@ impl Rpg {
             if !picked {
                 self.clear_target();
                 self.target = Some(b.id);
+            }
+            if b.unhurt && picked && cast.is_none() {
+                self.stand();
+                self.walk = None;
+                self.placed = None;
+                self.visit = Some(b.id);
+                return;
             }
             let strikes = match self.keeps_on {
                 true => self.sides.foe(b),
@@ -460,6 +471,7 @@ impl Rpg {
     pub fn ask(&mut self, act: Act) {
         let Some(t) = self.target else { return };
         self.was_asked = true;
+        self.visit = None;
         if act == Act::Primary && self.keeps_on {
             self.begin_fight();
         } else {
@@ -539,7 +551,9 @@ impl Rpg {
             return out;
         }
         let free = self.hands_free(&f, hands.guard, &mut out);
-        let ordered = if self.fight {
+        let ordered = if self.visit.is_some() {
+            self.visiting(&f, &mut out)
+        } else if self.fight {
             self.at_target(&f, free, &mut out)
         } else {
             self.asked(&f, &mut out)
@@ -558,6 +572,20 @@ impl Rpg {
         out
     }
 
+    fn visiting(&mut self, f: &Field, out: &mut RpgFrame) -> Option<Option<Vec3>> {
+        let who = self.visit?;
+        let Some(b) = f.bodies.iter().find(|b| b.id == who) else {
+            self.visit = None;
+            return None;
+        };
+        if (b.origin - f.mover.mv.origin).length() > gm_net::control::NPC_REACH * 0.95 {
+            return Some(Some(b.origin));
+        }
+        self.visit = None;
+        out.visits = Some(who);
+        Some(None)
+    }
+
     /// The action waiting for its range (MODES.md 5.3): pressed once the target is within
     /// it and in sight, else the body walks toward the target. Where to walk; the outer
     /// `None` without one.
@@ -570,6 +598,11 @@ impl Rpg {
             return None;
         };
         let ab = &f.sheet.kit.abilities[slot as usize];
+        if fight::harms(ab) && b.unhurt {
+            self.act = None;
+            out.word = Some(Word::NoFoe(target));
+            return None;
+        }
         if !f.reaches(b, ab) {
             return Some(Some(b.origin));
         }
@@ -691,6 +724,7 @@ mod tests {
             frame: ArchetypeFrame::Striker,
             crouched: false,
             enemy: true,
+            unhurt: false,
         }
     }
 

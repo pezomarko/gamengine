@@ -241,6 +241,28 @@ fn the_picked_one_s_box_covers_no_other_stage_s_words() {
     }
 }
 
+#[test]
+fn nothing_is_written_under_the_portrait() {
+    for size in sizes() {
+        for passed in 0..=7 {
+            for pick in 0..7 {
+                let mut b = Bench::new("soldier", passed);
+                b.size = size;
+                b.map.picked = Some(pick);
+                let mut canvas = canvas(size);
+                b.frame_on(&mut canvas, &UiInput::default(), size == (1560.0, 720.0));
+                let what = format!("{passed} passed, {pick} picked at {size:?}");
+                let picture = b.st.find_id("journey.portrait").expect("the portrait").rect;
+                let words = b.st.seen.iter().filter(|s| s.kind == SeenKind::Label);
+                for s in words.filter(|s| s.id.is_none()) {
+                    let under = s.rect.meet(picture).filter(|r| r.w > 1.0 && r.h > 1.0);
+                    assert!(under.is_none(), "{what}: {:?} is under it", s.text);
+                }
+            }
+        }
+    }
+}
+
 fn covered(b: &Bench, canvas: &Recorder, pick: usize) -> Vec<String> {
     let id = stage_id(&b.scene.pack.stages[pick]);
     let place = b.st.find_id(id.as_str()).expect("the place").rect;
@@ -510,6 +532,35 @@ fn where_a_stage_is_is_the_map_s_word() {
     b.zone = "dungeon";
     b.look();
     assert!(b.st.shows("#journey.way says \"No marker leads there yet.\""));
+}
+
+#[test]
+fn a_stage_this_raid_cannot_give_does_not_say_how_it_is_earned() {
+    let hall = 3;
+    for gone in [false, true] {
+        let mut b = Bench::new("soldier", hall);
+        b.zone = "dungeon";
+        for trial in &mut b.scene.pack.trials {
+            trial.own = 50;
+        }
+        let rule = Walk {
+            pack: &b.scene.pack,
+            journey: None,
+            struck: false,
+            build: &b.scene.build,
+            worn: &b.scene.worn,
+        }
+        .part_rule(&b.scene.pack.stages[hall])
+        .expect("its rule");
+        b.lost = vec![None; 7];
+        b.lost[hall] = gone.then(|| Lost {
+            why: Gone::BeforeHeCame,
+            out: "Town".into(),
+        });
+        b.look();
+        let head = rule.split(' ').take(4).collect::<Vec<_>>().join(" ");
+        assert_eq!(b.st.shows(&head), !gone, "{head:?}: {}", b.st.dump());
+    }
 }
 
 #[test]

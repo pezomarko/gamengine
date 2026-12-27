@@ -38,7 +38,7 @@ fn ways(o: &Online, marks: &HudMarks) -> Vec<Option<Way>> {
             let goal = goal_of(o, c, stage, marks)?;
             Some(Way {
                 in_map: in_map(o, marks, stage),
-                far: (goal.dist > HERE_UNITS).then_some(goal.dist),
+                far: goal.far(),
             })
         })
         .collect()
@@ -145,18 +145,18 @@ impl App {
         if way_now(o, marks).is_none_or(|(own, _)| own != stage) {
             o.hud.way_to = Some(stage.to_string());
         }
-        let far = way_now(o, marks).and_then(|(_, far)| far);
+        let goal = way_now(o, marks).and_then(|(_, goal)| goal);
         let Some(pack) = &o.pack else { return };
         let Some(def) = pack.stages.iter().find(|s| s.key == stage) else {
             return;
         };
         let gone = o.stage_gone(pack, def);
-        let words = match far {
-            Some(far) if far <= HERE_UNITS && gone.is_some() => {
+        let words = match goal {
+            Some(goal) if goal.here && gone.is_some() => {
                 gone.map(|gone| gm_words::order::stage_gone(stage, gone))
             }
             // One stands there: what to do is all there is to say.
-            Some(far) if far <= HERE_UNITS => find("stage", stage, "do").map(str::to_string),
+            Some(goal) if goal.here => find("stage", stage, "do").map(str::to_string),
             Some(_) => {
                 let place = match in_map(o, marks, def) {
                     true if washing(o) == Some(&def.trial) => "shrine",

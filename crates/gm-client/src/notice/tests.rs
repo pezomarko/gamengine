@@ -50,7 +50,7 @@ pub(crate) fn lanes_and_chat(
     ui.touch = touch;
     let at = HudLayout::of(size, ui.scale, touch);
     if let Some(chat) = chat {
-        chat.frame_in(&mut ui, &mut Vec::new(), at.chat, at.chat_top);
+        chat.frame_in(&mut ui, &mut Vec::new(), &[], at.chat, at.chat_top);
     }
     let card = notices.frame(&mut ui, &at, frame);
     ui.end();
@@ -74,6 +74,35 @@ fn all(_: Lane) -> bool {
 }
 
 #[test]
+fn what_is_about_the_place_goes_with_it() {
+    let mut n = Notices::default();
+    n.arrive("arena", "arena");
+    n.unlock("rite", Banner::line("The Rite", ""));
+    n.toast_here("death", Tone::Bad, "Borna killed you. You get up in 3 s.");
+    n.toast("bought", Tone::Good, "Bought.");
+    n.toast_here("order", Tone::Bad, "Borna got away.");
+    n.toast("loot", Tone::Good, "+1 bandage");
+    n.toast_here("room_returns", Tone::Plain, "It fills again.");
+    n.toast("way", Tone::Plain, "Follow the gold marker.");
+    n.answer_press("Not yet.");
+    n.tick(0.0, all);
+    assert!(ids(&n, Lane::Toast).iter().any(|(id, _)| id == "death"));
+    assert!(n.waiting(Lane::Toast) > 0 && n.answered().is_some());
+    n.in_another_zone();
+    n.arrive("town", "town");
+    let left = |n: &Notices, lane: Lane| -> Vec<String> {
+        let q = &n.lanes[lane as usize];
+        let all = q.shown.iter().chain(&q.waiting);
+        all.map(|e| e.notice.id.clone()).collect()
+    };
+    assert_eq!(left(&n, Lane::Toast), ["bought", "loot", "way"]);
+    assert_eq!(left(&n, Lane::Banner), ["rite", "place.town"]);
+    assert_eq!(n.answered(), None);
+    let said = n.take_said().join(" ");
+    assert!(said.contains("Borna killed you."), "the log keeps it");
+}
+
+#[test]
 fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
     let mut n = Notices::default();
     for (id, priority) in [
@@ -87,6 +116,7 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
             priority,
             id: id.to_string(),
             ttl: BANNER_SECS,
+            local: false,
             payload: Payload::Banner(Banner::line(id, "")),
         });
     }
@@ -101,6 +131,7 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
         priority: 255,
         id: "urgent".to_string(),
         ttl: BANNER_SECS,
+        local: false,
         payload: Payload::Banner(Banner::line("urgent", "")),
     });
     n.tick(1.0, all);
@@ -112,6 +143,7 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
         priority: NORMAL,
         id: "e".to_string(),
         ttl: BANNER_SECS,
+        local: false,
         payload: Payload::Banner(Banner::line("e", "")),
     });
     assert_eq!(n.waiting(Lane::Banner), BANNERS_WAITING);
