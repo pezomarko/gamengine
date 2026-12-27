@@ -1,10 +1,6 @@
 use super::pack::{Act, BAR, Detail, Pack, PackEvents, SELL, STORE, USE, WEAR};
 use super::*;
 
-/// How long after a stack was used the inventory is asked for again: the use takes its
-/// time in the zone (MODES.md 11.3) and the hub hears of it after.
-const USED_LOOK: Duration = Duration::from_millis(2500);
-
 impl Bag {
     /// The inventory (ITEMS.md 6.1): its own window docked to the right edge (`pack.rs`),
     /// and beside it whatever `beside` draws: my character's window, whose gear takes
@@ -72,7 +68,7 @@ impl Bag {
         dock: Option<f32>,
         beside: Beside<'_, C>,
     ) -> GearEvents {
-        let said = self.said();
+        let said = self.said(Window::Pack);
         let busy: Vec<(i64, &'static str)> =
             self.wants.all().map(|w| (w.item(), w.words())).collect();
         let coming: Vec<(u8, i64)> = PLACE_NAMES
@@ -130,7 +126,7 @@ impl Bag {
                 W::UiInventoryEmpty,
                 W::UiInventoryPick,
             );
-            return nothing.saying(self.said());
+            return nothing.saying(self.said(Window::Pack));
         };
         let on_bar = self.bar_cell(item);
         let sits = match (item.worn, on_bar) {
@@ -149,7 +145,7 @@ impl Bag {
             let action = crate::keys::Action::Item(cell as u8 + 1);
             detail.cap = crate::keys::cap(action, self.hands.style, self.hands.platform);
         }
-        detail.saying(self.said())
+        detail.saying(self.said(Window::Pack))
     }
 
     /// The cell of the bar a stack is set on.
@@ -315,7 +311,7 @@ impl Bag {
         }
         // What was said was said of the thing picked then.
         if self.picked != before {
-            self.notice.clear();
+            self.unsay(Window::Pack);
         }
         let picked = items.get(self.picked).cloned();
         let worn = picked.as_ref().is_some_and(|i| i.worn);
@@ -344,9 +340,6 @@ impl Bag {
             change |= item.cap == 0 && !worn && acts[WEAR].off.is_none();
         }
         if used && let Some(cell) = picked.as_ref().and_then(|i| self.bar_cell(i)) {
-            let look = self.now + USED_LOOK;
-            self.look_again.get_or_insert(look);
-            self.last_look = Some(look);
             self.notice.clear();
             return BagAction::Use { cell };
         }
@@ -359,7 +352,7 @@ impl Bag {
         }
         if store && let Some(item) = &picked {
             let op = PlayerEcon::StorageDeposit { item: item.id };
-            self.ask(hub, Ask::Change(w(W::UiStorageStored)), op);
+            self.ask(hub, Ask::Change(Window::Pack, w(W::UiStorageStored)), op);
             self.notice.clear();
         }
         if events.storage {
