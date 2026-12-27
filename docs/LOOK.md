@@ -2433,6 +2433,18 @@ the land is, in instances of 20 bytes, and in bands by distance: the model, then
 crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
 they cost: WORLD.md 8).
 
+**A piece in the land's air (2026-12-27, G21).** A piece standing on a land (the church,
+the cloister, the smithy, the gates) is fogged by the land's rule (15.5, "The far faces"): the
+same share of fog at its distance and the same colour as before, and its lightness kept half
+by the ratio, as the ground's, the solids' and the trees' (`shader.wgsl` `land_air`, chosen
+by the piece's block, `params.w` 1, which only `render.rs` `prepare_pieces` sets). A church
+and the hill it stands on, or the North Gate and the land's wall beside it, now keep the same
+difference of light and shade over the kilometres: from 1 km north of the City the gate stood
+as a pale ghost in the haze beside its own dark wall, and now stands as dark as the wall. A map
+drawn alone is drawn as before, to the byte (the Town's frame before and after is the same
+file). Rejected: the flag as the sign of the piece's fog density (it worked, but a sign that
+means something else is a rule nobody can read in the block).
+
 ### 14.9 Each zone's air (2026-12-26, G3)
 
 The nine zones' sky, fog and light are a table (the light table, a working document kept
@@ -2718,8 +2730,8 @@ zone's olive) with level bands. What holds, step by step:
   +2.2, +4.3, +8.7. From the abbey path (V26) the tower stands behind the path's trees, before
   and after. Rejected: the lightness wholly by the ratio (the far woods went black), a denser
   or a bluer fog (the valley's density and every zone's colour are the light table's and stay).
-  A piece (a map, 14.8) keeps the map's fog: at 1.5 km its pale faces differ from the land's
-  by about 1 %, its darkest by up to a fifth; the map's shader is not this package's.
+  A piece (a map, 14.8) kept the map's fog: at 1.5 km its pale faces differed from the land's
+  by about 1 %, its darkest by up to a fifth. Since G21 it takes the same rule (below).
 - **The snow line by slope and bearing.** Snow lies lower on what faces north and on what is
   gentle, higher on what faces the sun and is steep (by up to 80 m and 50 m, on top of the
   rule's height and its noise): the two sides of a rib or a gully hold it to different
