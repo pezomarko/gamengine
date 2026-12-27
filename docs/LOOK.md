@@ -855,8 +855,8 @@ more appropriate" (MATRIX.md 16). A body holds a second prop in its **left hand*
 `prop` of its build's **guard** ability (CONTENT.md 3.1; `shield_wall` holds `shield`), else
 nothing; a worn item does not reach the off hand yet (a shield item is a template with
 `held = "left"` for a later phase). On the wire it is **`Look.off`** (protocol v17, section
-29 there), chosen by the zone with `held` and sent in the same `Look`; a gun build's is
-`NONE`. It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
+29 there), chosen by the zone with `held` and sent in the same `Look` (First Person's:
+below). It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
 that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`):
 the right grip mirrored through the body's plane, which is not a rotation, so it is the
 right grip turned half round about the business end instead; a shield's face (+Z of its
@@ -867,12 +867,20 @@ front. The fitting room draws it: `gm-tools content look shield --left`.
 **Worn there** (2026-10-13, ITEMS.md 2): the item worn in the off hand, its template's
 `model` as the right hand's does (a shield, a second sword), else `NONE` (6.1: the guard's
 prop went with the primary's the same day; a shield wall raises a shield when one is
-worn); a gun build's stays `NONE`. The zone reads it from the reading's second template.
+worn). The zone reads it from the reading's second template.
+
+**In First Person too** (2026-12-27; until then a gun build's was `NONE`, and its helm, its
+jerkin and its trousers were told to nobody either): what is worn is seen in every control
+style, and only `held` is of the style's own making (6.4). The left hand is empty while what
+is in the right needs both: a long gun (a firearm that is the primary), or a weapon whose
+template says `held = "two"` (the bow, the staff); and while the pistol worn there is the
+weapon in hand (`gm_content::worn::left_beside`).
 
 ### 6.6 The armour overlay (2026-10-13)
 
 (Three body places since 2026-10-14, EQUIPMENT.md 10.8: the chest, the head, the legs;
-`Look.worn` is three.)
+`Look.worn` is three.) It is seen in every control style, First Person's bodies as well
+(6.5).
 
 The director: "We need mechanism to not only equip sword, but also armor so it's visible
 ... weapon is separate model and equipable", and the games he named do it the way every
@@ -2680,6 +2688,61 @@ its ribs' sides lit alike) shows them by its snow and its bent bands. Still read
 the faces' lower third (the relief grows in over 350 m of height, so that no gully is a way
 up), and the east wall near to (8-face). Finer relief would add little until the client draws
 the far ring's normals from the full heights: now they are smoothed over 64 m.
+
+**The far faces (2026-12-27, G20).** From the Green, the Dungeon Road, the cart track, the
+gorge's rim, High Moor and the downs every steep face still read as one flat grey (or the
+zone's olive) with level bands. What holds, step by step:
+- **The table.** The rock is warm at G10's lightness (tint 0.60, 0.565, 0.51 against 0.55,
+  0.57, 0.62; the same luminance): under the warm sun a lit face reads as stone, and the
+  dome's blue cools the shade. Its strata are at 1 over 110 m (2 over 90 m drew level stripes
+  across every wall), its macro at 96 m (61 m was a fine mottle from 100 m on), and snow comes
+  in over 140 m with 200 m of noise (80 and 120: a ruled line from afar). Rejected: a lighter
+  warm rock (0.66, 0.62, 0.56), which lost the walls' mass against the horizon.
+- **The beds follow the rock, and the runnels run down it** (`land.wgsl` `beds`). The beds'
+  height is folded by two slow noises of the land (600 m and 2 km, up to two and a half beds
+  together), and their light is broken along the face every 400 m: they dip, bend and stop,
+  and a level stripe is rare. They are at the row's strength (the rule's rock 1.6) to 1 km and
+  fall to two fifths of it by 3.5 km, a broad variation and not lines. Over them runnels,
+  lighter ribs and darker gullies down the fall line (24 m across, 180 m long, 0.6 to 1.4 of
+  the light), read along the axis the face looks least: from the Green and the downs a wall
+  reads as rock, and 30 m from a face they are soft streaks under the tile. Rejected: the
+  beds at 1.0 (folded, they did not show), runnels at 0.6 (lost under the fog at 2 km).
+- **A far macro, and darker as it steepens.** Where the tiles are not read every wall was
+  the rock's one flat colour. Now the rock's light is varied by three octaves of 700 m (about
+  0.7 to 1.3) and its warmth by a noise of 1.5 km (from a cool grey to a warm ochre), in the
+  land's frame and worked out at the vertices (no cost to a pixel): two walls, or two
+  buttresses of one, are not the same grey, and the near tiles wear the same variation. A
+  face is darker as it steepens past 42 degrees (1.12 to 0.82 of its light by 78): ledges and
+  slabs catch the light and hold scree, sheer faces do not.
+- **The air keeps contrast** (`land.wgsl` `fogged`, for the ground, the solids, the water and
+  the trees alike). The fog's share is the zone's as before, and a colour goes to the fog's
+  colour by it, so that the far is cooler (or greener, or greyer) as the zone's air is and is
+  the fog's colour at the edge of what is drawn: nothing is drawn that is not there. Its
+  lightness goes half of that way and half by the ratio (the two logarithms mixed by the
+  share), so that a lit face and a shaded one, or a pale tower and the dark wall behind it,
+  keep more of their difference over the kilometres. The monastery's tower against the north
+  wall, in CIE L* (tower against what stands behind it): from the terraces (V18) +3.2 on the
+  base, +4.3 after the steps above, +7.5 now; from the cart track (V37, the gate's tower)
+  +2.2, +4.3, +8.7. From the abbey path (V26) the tower stands behind the path's trees, before
+  and after. Rejected: the lightness wholly by the ratio (the far woods went black), a denser
+  or a bluer fog (the valley's density and every zone's colour are the light table's and stay).
+  A piece (a map, 14.8) keeps the map's fog: at 1.5 km its pale faces differ from the land's
+  by about 1 %, its darkest by up to a fifth; the map's shader is not this package's.
+- **The snow line by slope and bearing.** Snow lies lower on what faces north and on what is
+  gentle, higher on what faces the sun and is steep (by up to 80 m and 50 m, on top of the
+  rule's height and its noise): the two sides of a rib or a gully hold it to different
+  heights, so its edge follows the faces and not a level line, and the valley's north wall,
+  which faces the sun, keeps it on its crest and in its gullies rather than as a cap with an
+  even hem. Rejected: 120 m by bearing (the north wall from the valley lost most of its snow).
+- **The far ground lit by the full heights** (WORLD.md 8, "The relief"). Past 256 m the ground
+  is lit at the pixel by the normal of the full heights across 16 m, not by the coarse step's
+  vertices (one light every 32 m, smoothed over 64 m): from the Green and the Dungeon Road the
+  north wall's buttresses and gullies stand in light and shade down the whole face, and the
+  east wall's ribs show from the downs. Rock and snow are laid by the same slope, so the far
+  ring wears them as the near ground does. A gully's floor is darker and a rib's crest lighter
+  by how far it lies under or over the ground 16 m about it (to 12 m: 0.7 to 1.1 of its light),
+  from 768 m on and none within 256 m: near to, a cut's notch read as a dark patch with an
+  edge. Rejected: hollows at full from 64 m (that patch), and at 6 m of depth (the same).
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third

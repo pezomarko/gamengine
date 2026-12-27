@@ -1395,6 +1395,8 @@ pub fn edges(g: &mut Ground, inp: &Inputs, six: &Six, ed: &Edges) -> Result<()> 
         let over = six.f64(&["gorge", "far_wall", "over_rim_m"])?;
         let beyond = six.f64(&["gorge", "far_wall", "beyond_m"])?;
         let beyond_over = six.f64(&["gorge", "far_wall", "beyond_over_m"])?;
+        let wall = FarWall::read(six)?;
+        let s_len = ss[ss.len() - 1];
         for (n, x, y) in nodes(g, [-4864.0, -3600.0, -5120.0, ed.gorge_top_y]) {
             if g.zone[n] >= 0 || !ed.west_of_gorge(x, y) {
                 continue;
@@ -1403,13 +1405,20 @@ pub fn edges(g: &mut Ground, inp: &Inputs, six: &Six, ed: &Edges) -> Result<()> 
             let p = pt_at(pl, &ss, r.s);
             let rim = bicubic(&g.grid, p[0], p[1]);
             let fl = south + (north - south) * ((y - fy[0]) / (fy[1] - fy[0])).clamp(0.0, 1.0);
-            let d = r.d;
-            let z = if d < from {
-                fl.max(rim - face * d)
-            } else if d < to {
-                fl + (rim + over - fl) * (d - from) / (to - from)
-            } else {
-                rim + over + beyond * ((d - to) / beyond_over).min(1.0)
+            let profile = |d: f64| {
+                if d < from {
+                    fl.max(rim - face * d)
+                } else if d < to {
+                    fl + (rim + over - fl) * (d - from) / (to - from)
+                } else {
+                    rim + over + beyond * ((d - to) / beyond_over).min(1.0)
+                }
+            };
+            let z = match &wall {
+                Some(fw) if r.d > from => {
+                    fw.shape(x, y, r.d, r.s, s_len, [from, to], fl, rim + over, &profile)
+                }
+                _ => profile(r.d),
             };
             g.z[n] = z;
             g.tag[n] = tag::GORGE;
@@ -2205,5 +2214,121 @@ pub fn mountains(
             }
             return Ok(out);
         }
+    }
+}
+
+/// The gorge's far wall shaped (G16, `[gorge] far_wall_relief`; docs/WORLD.md 17): it was one
+/// smooth ramp from the floor to the sheet's edge, a curtain across the view from the Broken
+/// Bridge and the rim. Gullies cut back into it between buttresses running down it, ledges
+/// break it into bands by height, and its top is broken; nothing at its foot (the floor, the
+/// water, the bridge's piers keep theirs) nor at the gorge's ends.
+struct FarWall {
+    gully_m: f64,
+    spacing_m: f64,
+    warp: f64,
+    warp_period_u: u32,
+    along: f64,
+    vary: f64,
+    vary_period_u: u32,
+    rib: gm_land::noise::ValueNoise,
+    vary_noise: gm_land::noise::ValueNoise,
+    ledge_m: f64,
+    ledge: f64,
+    top_m: f64,
+    top_period_u: u32,
+    top: gm_land::noise::ValueNoise,
+    foot_fade_m: f64,
+    end_fade_m: f64,
+}
+
+impl FarWall {
+    fn read(six: &Six) -> Result<Option<FarWall>> {
+        if six
+            .params
+            .get("gorge")
+            .and_then(|g| g.get("far_wall_relief"))
+            .is_none()
+        {
+            return Ok(None);
+        }
+        let f = |k: &str| six.f64(&["gorge", "far_wall_relief", k]);
+        let u = |k: &str| -> Result<u32> { Ok((f(k)? * 32.0).round() as u32) };
+        let seed = f("seed")? as u64;
+        Ok(Some(FarWall {
+            gully_m: f("gully_m")?,
+            spacing_m: f("spacing_m")?,
+            warp: f("warp")?,
+            warp_period_u: u("warp_period_m")?,
+            along: f("along")?,
+            vary: f("vary")?,
+            vary_period_u: u("vary_period_m")?,
+            rib: gm_land::noise::ValueNoise::new(seed),
+            vary_noise: gm_land::noise::ValueNoise::new(seed ^ 0x5641_5259),
+            ledge_m: f("ledge_m")?,
+            ledge: f("ledge")?,
+            top_m: f("top_m")?,
+            top_period_u: u("top_period_m")?,
+            top: gm_land::noise::ValueNoise::new(seed ^ 0x544f_5021),
+            foot_fade_m: f("foot_fade_m")?,
+            end_fade_m: f("end_fade_m")?,
+        }))
+    }
+
+    /// The wall's height at a node `d` metres west of the gorge's line and `s` along it, from
+    /// the plain wall's `profile`; `wall` its foot and top distances, `fl` the floor and `top`
+    /// the plain wall's top.
+    #[allow(clippy::too_many_arguments)]
+    fn shape(
+        &self,
+        x: f64,
+        y: f64,
+        d: f64,
+        s: f64,
+        s_len: f64,
+        wall: [f64; 2],
+        fl: f64,
+        top: f64,
+        profile: &dyn Fn(f64) -> f64,
+    ) -> f64 {
+        let one = gm_land::noise::ONE as f64;
+        let smooth = |t: f64| {
+            let t = t.clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let w = smooth((d - wall[0]) / self.foot_fade_m)
+            * smooth(s / self.end_fade_m)
+            * smooth((s_len - s) / self.end_fade_m);
+        let (xu, yu) = ((x * 32.0).round() as i64, (y * 32.0).round() as i64);
+        // a gully every spacing along the wall, cut back into it down the fall line (the
+        // noise drawn out across the wall), deepest at its floor: 0 on a buttress, 1 in a gully
+        let warp = self
+            .rib
+            .fractal((xu as f64 / self.along) as i64, yu, self.warp_period_u, 2)
+            as f64
+            / one;
+        let u = y / self.spacing_m + self.warp * warp;
+        let f = u - u.floor();
+        let gully = 1.0 - 4.0 * f * (1.0 - f);
+        let m = self.vary_noise.value(xu, yu, self.vary_period_u) as f64 / one;
+        // never back to the floor: a gully's foot stays on the wall's own foot
+        // and fading out over the wall's upper part, so that the top's line is the top's own
+        // noise and not a row of notches
+        let upper = smooth(((profile(d) - fl) / (top - fl) - 0.55) / 0.35);
+        let back = (self.gully_m * gully * (1.0 - self.vary + self.vary * m) * w * (1.0 - upper))
+            .min(0.8 * (d - wall[0]));
+        let mut z = profile(d - back);
+        // ledges: the rise between floor and top in bands of ledge_m, each band's foot
+        // gentler and its face steeper (a softened stair), on the wall alone
+        if z > fl && z < top && self.ledge_m > 0.0 {
+            let h = (z - fl) / self.ledge_m;
+            let (k, t) = (h.floor(), h - h.floor());
+            let stair =
+                k + t - self.ledge * (std::f64::consts::TAU * t).sin() / std::f64::consts::TAU;
+            z += (fl + stair * self.ledge_m - z) * w;
+        }
+        // the top broken: up and down by top_m on the wall's upper half
+        let up = smooth(((z - fl) / (top - fl) - 0.5) / 0.5);
+        let n = self.top.fractal(xu, yu, self.top_period_u, 2) as f64 / one;
+        z + self.top_m * n * up * w
     }
 }

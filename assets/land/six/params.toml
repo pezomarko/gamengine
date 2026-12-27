@@ -42,6 +42,7 @@ waist_u = 30                      # a body wades in water up to 30 u (0.94 m) ov
 sea = { level_m = 0.0, rule = "one level over the whole sheet: wherever the ground is below it, it is sea" }
 lake = { line = "lake", level_m = 30.0, beach_m = 30, shelf_m = 10 }
 tarn = { line = "tarn", level_m = 290.0, beach_m = 20, shelf_m = 6 }
+strand = { kind = "bo_beckbed", width_m = 8, over_level_m = 1.2, note = "G16 (2026-12-27): the lake had no shore, the grass ran straight into the water (the country look's item 13; the audit's L04, Lake Country's arrival). A cell outside the lake's or the tarn's outline, within width_m of it and under its level + over_level_m, wears the pale gravel of the dry beck (no new kind, no new tile), in front of the reed beds too (they stand behind it: from the arrival the near shore is a reed bed). Kinds only" }
 shores = "W8 2.7: outside the outline, z = max(z, level + 0.3 + d / 20) within beach_m; inside, a wading shelf from the level to waist depth over shelf_m, then 1 in 2 down to 3 m deep (cut only; the natural bed wins where deeper)"
 drop_to_m = 3.0
 carry_back = "deep water returns a body to the last place where it stood on ground not under deep water (W8 11.5)"
@@ -90,6 +91,7 @@ floor_y_m = [-2300, 4150]
 far_wall = { from_m = 470, to_m = 620, over_rim_m = 260, beyond_m = 60, beyond_over_m = 200 }
 rim = "the concept's natural ground (bicubic, no relief) at the line's nearest point"
 crags = { from_s_m = 0, to_s_m = 2728.5, every_m = 40, seed = 0x4352414b, length_m = [4, 10], width_m = [2, 4], height_m = [3, 8], inside_m = [1, 6], yaw_jitter_deg = 20, colour = "bo_rock" }
+far_wall_relief = { gully_m = 45, spacing_m = 110, warp = 0.9, warp_period_m = 400, along = 3.0, vary = 0.4, vary_period_m = 500, seed = 0x47313647, ledge_m = 36, ledge = 0.75, top_m = 50, top_period_m = 520, foot_fade_m = 40, end_fade_m = 200, note = "G16 (2026-12-27): the far wall was one smooth ramp, a curtain across the view from the Broken Bridge and the rim (the country look's item 5). A node of it (d m west of the line, s along it) takes the plain wall's height at d - back: back = gully_m x (1 - 4 f (1 - f)) x (1 - vary + vary m), f = frac(y / spacing + warp n), n = ValueNoise::new(seed).fractal(x_u / along, y_u, warp_period_u, 2) / 65536 (gullies about 110 m apart cut back into the wall down its fall line, nothing on the buttresses between, fading out over the wall's upper part from 55 to 90 % of its rise so that the top's line is its own noise and not a row of notches), m the noise of seed ^ 0x56415259 at vary_period; then ledges: the rise from the floor in bands of ledge_m, z = floor + ledge_m (k + t - ledge sin(2 pi t) / 2 pi) of h = k + t bands (each band's foot gentler, its face steeper); then the top broken by top_m x the noise of seed ^ 0x544f5021 at top_period over the wall's upper half. All times smoothstep((d - from) / foot_fade) (nothing at the foot: the floor, the water and the Broken Bridge's piers keep theirs) and smoothstep over end_fade at both ends of the line. Outside every zone, beyond deep water: no body comes to it" }
 
 [cliffs]
 line = "cliffs"
@@ -154,6 +156,10 @@ formed = false                    # a ground kind 3 m wide on the natural ground
 
 [verge]                           # G16 (2026-12-27): a road's shoulders (its formation beyond its width) wear the verge only where the ground they cross is one of these
 on = ["bo_grass", "bo_field"]     # the open grass and the fields' edges; on any other ground (the heather, the rough, the forest floor, the clearing, the marsh, the flats, the downs) a shoulder wears that ground. The verge is the valley's meadow: a shoulder falls on a 4 m cell's corner node here and there, so through the heather and the marsh it came out as bright green blobs along every road (the look of 2026-12-26, item 4). Kinds only: no height moves; the road's own cells stay road
+
+[open_land]                       # G16 (2026-12-27): each zone's open land (outside its drawn moor, woods, fields, marsh and flats). Lake Country, Salt Marsh's dry land and River Mouth all wore the valley's meadow, so the borders between them did not read (the country look's item 6); a zone not named here keeps bo_grass
+lake_country = "bo_lakegrass"     # lusher by the lake (assets/content/wear.toml: the meadow tinted deeper)
+salt_marsh = "bo_saltgrass"       # grey-green, salt-bitten (the meadow tinted greyer)
 
 [bridges]                         # decision 1: a plain bridge wherever a road is drawn across the river or Forest Brook
 deck_thickness_m = 1.2

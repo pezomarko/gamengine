@@ -430,6 +430,7 @@ impl Run {
         session.announced = self.zone.player(id).and_then(|p| session.wears(p.frame()));
         let look = look_of(
             &self.cfg.looks,
+            &self.pack,
             &self.zone,
             &self.hub_slots,
             &self.sheaths,
@@ -456,7 +457,11 @@ impl Run {
 
     /// The squad (COMPANIONS.md 3.2): hired avatars first, then the zone's recruits for
     /// the slots left.
-    fn raise_squad(&mut self, id: EntityId, hired: Vec<gm_hub_proto::protocol::HiredAvatar>) {
+    pub(super) fn raise_squad(
+        &mut self,
+        id: EntityId,
+        hired: Vec<gm_hub_proto::protocol::HiredAvatar>,
+    ) {
         if !self.cfg.squads {
             return;
         }
@@ -482,22 +487,13 @@ impl Run {
                 }
             }
         }
-        for preset in &self.cfg.recruits {
-            let Some(build) = self.zone.content.build(preset).cloned() else {
-                continue;
-            };
-            let spec = CompanionSpec {
-                name: recruit_name(preset),
-                build,
-                recruit: true,
-                hire: None,
-            };
-            self.director.add_companion(
-                &mut self.zone,
-                &fixtures::walled(&self.world, &self.fixed),
-                id,
-                spec,
-            );
+        // On land with `--lend-in` only where the land lends (COMPANIONS.md 3.4); the
+        // once-a-second check lends them on walking in.
+        let at = self.zone.player(id).map(|p| p.mover.mv.origin);
+        if at.is_some_and(|at| self.lending_at(at) == super::lend::Lending::In)
+            && self.may_borrow(id)
+        {
+            self.lend_recruits(id);
         }
     }
 
@@ -516,6 +512,7 @@ impl Run {
                 kind: BodyKind::Human,
                 look: look_of(
                     &self.cfg.looks,
+                    &self.pack,
                     &self.zone,
                     &self.hub_slots,
                     &self.sheaths,

@@ -46,13 +46,29 @@ scale = [0.6, 1.0]
 
 # --------------------------------------------------------------------- the open grass
 
-# meadow, the Green, the terraces' banks; the City's Green and Castle Hill; Lake Country's,
-# Salt Marsh's and River Mouth's open land
+# meadow, the Green, the terraces' banks; the City's Green and Castle Hill; River Mouth's
+# open land
 [[ground]]
 kind = "bo_grass"
 grows = [["grass_tuft", 0.75], ["flowers", 0.15], ["grass_tall", 0.1]]
 feet = 0.45
 at_30 = 0.45
+gone_m = 60.0
+
+# Lake Country's open land (lusher, more flowers) and Salt Marsh's dry land (sparser,
+# taller and drier) (G16, 2026-12-27)
+[[ground]]
+kind = "bo_lakegrass"
+grows = [["grass_tuft", 0.7], ["flowers", 0.2], ["grass_tall", 0.1]]
+feet = 0.5
+at_30 = 0.5
+gone_m = 60.0
+
+[[ground]]
+kind = "bo_saltgrass"
+grows = [["grass_tuft", 0.5], ["grass_tall", 0.45], ["flowers", 0.05]]
+feet = 0.3
+at_30 = 0.3
 gone_m = 60.0
 
 # the valley above 370 to 430 m and the monastery's outer court; High Moor outside the

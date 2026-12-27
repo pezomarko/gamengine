@@ -451,8 +451,10 @@ unbound newcomer who had not cleared Orchard Wood, against W6 4); a table of its
 (two lists for every reader where one field does).
 
 **A stage's goal in its own zone (2026-12-27, K12; W6 1.3 and 7, its E9).** The tracker takes
-the `gm_goal` of a stage's key in the stage's zone, and in another zone's map only where no raid's
-doors stand (a map with fixtures: the Dungeon); else it points `to:<zone>`. So once the Rite is
+the `gm_goal` of a stage's key in the stage's zone, and in another zone's map only where it is
+no raid's (a map a raid of the pack is played in, `fixtures.toml`: the Dungeon; until review RV12,
+finding 8, "a map with fixtures", which the first door on the land would have turned); else it
+points `to:<zone>`. So once the Rite is
 the valley's (`zone = "town"` at the switch-over), the Dungeon's altar room does not catch its
 pointer and the way out does, and the Dungeon's map stays byte for byte. Rejected: W6's rule as
 written, "only in the stage's zone": while the Rite is still the Dungeon's, it would point
