@@ -724,7 +724,6 @@ impl Scenery {
 
     /// The world's depth turned (a land in a map's place, or back: `Renderer::set_depth`):
     /// the pipelines are made again for it. The models that were read stay.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn set_depth(
         &mut self,
         gpu: &Gpu,
@@ -798,7 +797,6 @@ impl Scenery {
     /// On land (WORLD.md 8) the props that stand within a piece take their light from the
     /// piece's own map, as a map's props do from theirs: the land's map of nothing has no
     /// light to give them.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn light_from(&mut self, piece: &gm_land::Piece) {
         let offset = Vec3::from(piece.offset.map(|v| v as f32));
         for p in &mut self.placed {

@@ -34,6 +34,89 @@ pub fn country_ground() -> &'static (Ground, Inputs) {
     })
 }
 
+/// A six zone's music (MUSIC.md 11 and 17): a zone names its piece and the round of its fights
+/// in its `[air]` table, as Lake Country does; a zone whose table has no such line has no
+/// piece and the round alone, which every one of the six had until 2026-12-26, and its air is
+/// then key for key what it is with no zone's lines at all.
+#[test]
+fn a_six_zone_names_its_music_in_its_air_table_or_has_none() {
+    type Air = Vec<(String, String)>;
+    let inp = Inputs::load(&dir("pair")).unwrap();
+    let all: Vec<&str> = super::ZONES.iter().map(|(id, _)| *id).collect();
+    let six = Six::load(&dir("six"), &all).unwrap();
+    // The same inputs with the music's lines taken out of every zone's table: the six as
+    // they were.
+    let mut bare = Six::load(&dir("six"), &all).unwrap();
+    for (_, key) in super::ZONES {
+        let air = bare
+            .params
+            .get_mut("air")
+            .and_then(|a| a.get_mut(key))
+            .and_then(|z| z.as_table_mut())
+            .unwrap();
+        air.remove("gm_music");
+        air.remove("gm_danger");
+    }
+    let airs = |s: &Six| -> Vec<(String, Air)> {
+        super::super::zones(&inp, None, Some(s))
+            .unwrap()
+            .into_iter()
+            .map(|z| (z.key, z.air))
+            .collect()
+    };
+    let said = |air: &Air, k: &str| air.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
+    let music = |air: &Air| (said(air, "gm_music"), said(air, "gm_danger"));
+    let none = (
+        Some(super::MUSIC.to_string()),
+        Some(super::DANGER.to_string()),
+    );
+    let (now, was) = (airs(&six), airs(&bare));
+    assert_eq!(now.len(), was.len());
+    let mut seen = 0;
+    for ((key, air), (_, before)) in now.iter().zip(&was) {
+        if !super::ZONES.iter().any(|(_, k)| k == key) {
+            // (The pair's two zones: theirs is the pair's table.)
+            assert_eq!(air, before, "{key}");
+            continue;
+        }
+        seen += 1;
+        assert_eq!(music(before), none, "{key} with no line");
+        if key == "lake_country" {
+            assert_eq!(
+                music(air),
+                (
+                    Some("lake".to_string()),
+                    Some("danger-6 F2 C2 D2".to_string())
+                )
+            );
+            let rest = |a: &Air| -> Air {
+                a.iter()
+                    .filter(|(k, _)| k != "gm_music" && k != "gm_danger")
+                    .cloned()
+                    .collect()
+            };
+            assert_eq!(
+                rest(air),
+                rest(before),
+                "nothing else of the lake's air moves"
+            );
+        } else {
+            assert_eq!(air, before, "{key}: a zone without the lines is as it was");
+        }
+    }
+    assert_eq!(seen, 6);
+    // A line that is not text is refused in words.
+    let mut odd = Six::load(&dir("six"), &all).unwrap();
+    odd.params
+        .get_mut("air")
+        .and_then(|a| a.get_mut("high_moor"))
+        .and_then(|z| z.as_table_mut())
+        .unwrap()
+        .insert("gm_music".into(), toml::Value::Integer(3));
+    let refused = odd.music("high_moor").unwrap_err().to_string();
+    assert!(refused.contains("air.high_moor.gm_music"), "{refused}");
+}
+
 /// The six zones' check heights (`check-heights.csv`: 1,575 nodes of the reference's whole
 /// country), within a quarter unit.
 #[test]

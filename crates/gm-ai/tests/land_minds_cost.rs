@@ -274,3 +274,34 @@ fn a_tile_built_for_a_body_is_not_built_again_when_the_body_comes_back() {
         "the same tile was built again at every visit: {built:?}"
     );
 }
+
+/// A renewal reads the bodies of its own tick (review RV6, 8): a body that comes near a camp in
+/// the tick a renewal is due is held for in that renewal, not a second later.
+#[test]
+fn a_renewal_holds_for_a_body_that_came_in_its_own_tick() {
+    let middle = Vec2::new(4096.0, 4096.0);
+    let mut zone = Zone::new(RATE, 1, vec![], content());
+    let ground = |x: f32, y: f32| world().ground_at(x, y).map(|g| g.height);
+    let grid = LandGrid::new(SIDE, Vec::new(), Box::new(ground)).unwrap();
+    let mut director =
+        Director::on_land(&mut zone, world(), "cost", grid, &camp("camp", middle), 7);
+    // Ticks with nobody near until the next renewal is due (the first is at the first tick).
+    let mut ticks = 0;
+    while ticks < 1 || !director.renewal_due(&zone) {
+        director.pre_step(&mut zone, world());
+        zone.step(world());
+        let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
+        director.post_step(&mut zone, world(), &events);
+        ticks += 1;
+        assert!(ticks < 4 * RATE.hz(), "no renewal came due");
+    }
+    soldier(&mut zone, middle + Vec2::new(400.0, 0.0), 180.0);
+    director.renew_tiles(&zone, world());
+    let stats = director.land().unwrap().stats;
+    println!(
+        "after {ticks} ticks: renewals {}, bodies held {}",
+        stats.renewals, stats.bodies_held
+    );
+    assert_eq!(stats.bodies_held, 1, "the body that came this tick");
+    assert!(!director.renewal_due(&zone), "the renewal was made");
+}

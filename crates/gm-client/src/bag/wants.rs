@@ -201,7 +201,7 @@ impl Bag {
         {
             self.ask(
                 hub,
-                Ask::Change(w(W::UiInventoryBarSet)),
+                Ask::Change(Window::Pack, w(W::UiInventoryBarSet)),
                 PlayerEcon::SetBar { cells },
             );
             self.notice.clear();

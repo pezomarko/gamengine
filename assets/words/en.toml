@@ -3717,6 +3717,8 @@ text = "A raid has just ended in {place}. It opens new in {time}, or sooner."   
 text = "The way to {place} did not open. You are back where you were."   # zone/step.rs:139 "the other zone never claimed you"
 [said.travel_in_fight]
 text = "You cannot leave in the middle of a fight."
+[said.travel_at_the_door]
+text = "Walk up to the door of {place} first."                   # zone/travel.rs: on land a zone behind a door is entered at it (WORLD.md 16)
 
 # ---------- the build (FromZone::RespecResult; gm-core BuildError; character.rs:704-783) ----------
 [said.build_bound]
@@ -3802,6 +3804,8 @@ text = "No path leads close enough for {ability}. Walk closer yourself."   # an 
 text = "Not enough stamina for {ability}. Let it fill again."
 [said.cast_no_mana]
 text = "Not enough mana for {ability}. {k.sit} to sit down: it fills only then."
+[said.cast_nobody_hurt]
+text = "Nobody near you is hurt."                                # the keyboard alone: a heal picks the most hurt by itself, and there is none (rpg/alone.rs, MODES.md 13.1)
 [said.fight_no_stamina]
 text = "You are out of stamina. You strike on as soon as it is back."
 [said.fight_no_mana]

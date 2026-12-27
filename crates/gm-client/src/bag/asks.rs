@@ -35,6 +35,12 @@ impl Bag {
     }
 
     pub(crate) fn say(&mut self, text: impl Into<String>, bad: bool) {
+        self.say_in(Window::Pack, text, bad);
+    }
+
+    pub(super) fn say_in(&mut self, window: Window, text: impl Into<String>, bad: bool) {
+        let pack_up = self.room_beside && self.show_grid;
+        self.said_in = if pack_up { window } else { Window::Stall };
         self.notice = text.into();
         self.notice_ends = None;
         self.bad = bad;
@@ -62,10 +68,10 @@ impl Bag {
             });
         }
         match result {
-            Ok(()) => self.say(w(W::UiStallBought), false),
+            Ok(()) => self.say_in(Window::Stall, w(W::UiStallBought), false),
             Err(why) => {
                 let said = self.short_of(listing, &why);
-                self.say(said.unwrap_or(why), true);
+                self.say_in(Window::Stall, said.unwrap_or(why), true);
             }
         }
         self.refresh(hub);
@@ -143,6 +149,11 @@ impl Bag {
                 continue;
             };
             let (serial, what, _) = self.asks.remove(i);
+            let window = match what {
+                Ask::Read(List::Stall) => Window::Stall,
+                Ask::Change(window, _) => window,
+                _ => Window::Pack,
+            };
             match (what, answer) {
                 (Ask::Read(list), Ok(PlayerResponse::Econ(reply))) => {
                     // An answer older than the one a list was filled from says what was,
@@ -154,7 +165,7 @@ impl Bag {
                         self.filled[list as usize] = serial;
                         self.old[list as usize] = false;
                     } else {
-                        self.say(w(W::SaidServerTroubleText), true);
+                        self.say_in(window, w(W::SaidServerTroubleText), true);
                         self.old[list as usize] = true;
                     }
                 }
@@ -164,7 +175,7 @@ impl Bag {
                         stall.picked = NONE;
                     }
                     self.filled[List::Stall as usize] = serial;
-                    self.say(w(W::UiStallClosed), true);
+                    self.say_in(window, w(W::UiStallClosed), true);
                 }
                 (Ask::Read(list), Err(e)) => {
                     // What the screen shows of this list may be old now. The word of
@@ -172,9 +183,9 @@ impl Bag {
                     // will work until it is mended.
                     self.old[list as usize] = true;
                     if matches!(e, RpcError::Refused(HubError::Unauthorized)) {
-                        self.say(w(W::UiLoginErrorSessionOver), true);
+                        self.say_in(window, w(W::UiLoginErrorSessionOver), true);
                     } else if self.notice.is_empty() {
-                        self.say(Self::words(&e), true);
+                        self.say_in(window, Self::words(&e), true);
                     }
                 }
                 (Ask::Read(list), Ok(_)) => self.old[list as usize] = true,
@@ -185,17 +196,17 @@ impl Bag {
                         self.bar = Some(cells);
                     }
                 }
-                (Ask::Bar, Ok(_)) => self.say(w(W::SaidServerTroubleText), true),
+                (Ask::Bar, Ok(_)) => self.say_in(window, w(W::SaidServerTroubleText), true),
                 (Ask::Bar, Err(e)) => {
                     if self.notice.is_empty() {
-                        self.say(Self::words(&e), true);
+                        self.say_in(window, Self::words(&e), true);
                     }
                 }
                 (
-                    Ask::Change(done),
+                    Ask::Change(_, done),
                     Ok(PlayerResponse::Econ(PlayerEconReply::Done | PlayerEconReply::Id(_))),
                 ) => {
-                    self.say(done, false);
+                    self.say_in(window, done, false);
                     if self.page == Page::Price {
                         self.page = Page::Inventory;
                         self.selling = None;
@@ -203,7 +214,7 @@ impl Bag {
                     self.refresh(hub);
                 }
                 (
-                    Ask::Change(_),
+                    Ask::Change(..),
                     Err(RpcError::Refused(HubError::NotFound | HubError::Unauthorized)),
                 ) => {
                     // What was acted on is not where this screen had it (it was moved, or
@@ -212,21 +223,21 @@ impl Bag {
                         Page::Price => W::UiStallNoStall,
                         _ => W::SaidWearNotThereText,
                     };
-                    self.say(w(why), true);
+                    self.say_in(window, w(why), true);
                     self.refresh(hub);
                 }
-                (Ask::Change(_), Ok(_)) => self.say(w(W::SaidServerTroubleText), true),
+                (Ask::Change(..), Ok(_)) => self.say_in(window, w(W::SaidServerTroubleText), true),
                 // No room where it was sent: the storage's from the inventory, the
                 // stall's from the price, the inventory's from anywhere else.
-                (Ask::Change(_), Err(RpcError::Refused(HubError::Full))) => {
+                (Ask::Change(..), Err(RpcError::Refused(HubError::Full))) => {
                     let why = match self.page {
                         Page::Inventory => W::SaidStorageFullText,
                         Page::Price => W::UiStallFull,
                         _ => W::SaidBagFullText,
                     };
-                    self.say(w(why), true);
+                    self.say_in(window, w(why), true);
                 }
-                (Ask::Change(_), Err(e)) => self.say(Self::words(&e), true),
+                (Ask::Change(..), Err(e)) => self.say_in(window, Self::words(&e), true),
             }
         }
         // The item a price was being named for is gone: there is nothing to name one for.

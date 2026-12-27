@@ -356,6 +356,26 @@ pub(super) fn rpg_sides_of(o: &Online) -> crate::rpg::Sides {
     sides
 }
 
+pub(super) fn own_side_of(o: &mut Online) -> Vec<(u32, f32)> {
+    let Some(c) = &o.client else {
+        return Vec::new();
+    };
+    let mut ours = c.others_at(c.render_tick(0.0));
+    ours.retain(|e| {
+        e.kind == EntityKind::Player && e.alive() && side_of(o, e.id, e.team()) == BodySide::Friend
+    });
+    ours.iter()
+        .filter_map(|e| {
+            let health = e.health?;
+            let squad = o.squad.iter().find(|m| m.id == e.id);
+            let most = o.most_health.entry(e.id).or_default();
+            *most = health.max(*most);
+            let whole = squad.map_or(*most, |m| m.max_health);
+            Some((e.id, health as f32 / whole.max(1) as f32))
+        })
+        .collect()
+}
+
 /// The active slot (1-based) that is a dash with an untouchable window (MODES.md 4.4),
 /// while it is ready: what Space plays in the action mode.
 pub(crate) fn dodge_slot(

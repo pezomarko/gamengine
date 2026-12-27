@@ -63,6 +63,53 @@ pub async fn fetch_bytes(url: &str) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(Uint8Array::new(&buffer).to_vec()))
 }
 
+/// The bytes at `url`, an address that names its contents (a hash in it), from the
+/// browser's cache without asking the site when it has them (`force-cache`), with the bytes
+/// that came over the network for them (the page's resource timing: 0 when the cache had
+/// them). A 404 is an error here: such a file is listed, so it must be there.
+pub async fn fetch_cached(url: &str) -> Result<(Vec<u8>, u64), String> {
+    let window = web_sys::window().ok_or("no window")?;
+    let init = web_sys::RequestInit::new();
+    init.set_cache(web_sys::RequestCache::ForceCache);
+    let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
+        .await
+        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
+        .unchecked_into();
+    if !response.ok() {
+        return Err(format!("fetching {url}: HTTP {}", response.status()));
+    }
+    let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
+        .await
+        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?;
+    let bytes = Uint8Array::new(&buffer).to_vec();
+    Ok((bytes, transferred(&response.url())))
+}
+
+/// The bytes the last fetch of the absolute address `url` took over the network
+/// (`PerformanceResourceTiming.transferSize`: 0 when the browser's cache answered).
+fn transferred(url: &str) -> u64 {
+    let Some(performance) = web_sys::window().and_then(|w| w.performance()) else {
+        return 0;
+    };
+    let entries = performance.get_entries_by_name(url);
+    let last = entries.get(entries.length().saturating_sub(1));
+    Reflect::get(&last, &"transferSize".into())
+        .ok()
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0) as u64
+}
+
+/// Room in the page's resource timing for every file of a land (a browser keeps 250
+/// entries by default and drops the rest): said once at the start.
+pub fn keep_resource_timings() {
+    if let Some(performance) = web_sys::window().and_then(|w| w.performance())
+        && let Ok(f) = Reflect::get(&performance, &"setResourceTimingBufferSize".into())
+        && let Ok(f) = f.dyn_into::<Function>()
+    {
+        let _ = f.call1(&performance, &JsValue::from(100_000));
+    }
+}
+
 /// A site file's address under the build's stamp (WEB.md 5: `boot.js` leaves it in
 /// `globalThis.gmStamp`, as it puts it on the module, the wasm and the words): a browser that
 /// cached another build's file fetches this build's. Without a stamp (a page served from the

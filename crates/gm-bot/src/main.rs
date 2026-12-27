@@ -429,6 +429,12 @@ async fn main() -> anyhow::Result<()> {
                 |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
             let found = gm_land::LandDir::open(dir).map_err(fail)?;
             let mut land = Land::new(found.world().map_err(fail)?);
+            // (Its roads, by their kinds' keys, as the zone reads them for its minds.)
+            land.road_kinds = (0..)
+                .zip(&found.manifest.palette)
+                .filter(|(_, p)| gm_ai::nav::tiles::ROAD_KINDS.contains(&p.key.as_str()))
+                .map(|(k, _)| k)
+                .collect();
             land.ways = args
                 .ways
                 .iter()

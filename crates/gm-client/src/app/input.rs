@@ -1057,7 +1057,8 @@ impl App {
             .as_ref()
             .is_some_and(|bag| bag.page == crate::bag::Page::Inventory);
         let windows = inventory || up.character_page.is_some() || up.journey.is_some();
-        if !windows || up.menu.is_some() || self.card_up() {
+        let bag = up.bag.as_ref();
+        if !windows && bag.is_none() || up.menu.is_some() || self.card_up() {
             return None;
         }
         let (style, platform) = (self.style(), self.input.platform());
@@ -1066,6 +1067,7 @@ impl App {
             .into_iter()
             .find(|a| cap == keys::cap(*a, style, platform))
             .and_then(keys::screen_key)
+            .filter(|key| windows || bag.is_some_and(|b| b.hears(*key)))
     }
 
     /// A key pressed in the game: held for the input, and the keys that open things (the

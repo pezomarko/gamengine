@@ -1707,6 +1707,12 @@ target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
     --land target/land/pair --start -2208,82880,3882,271.5 --screenshot fork.ppm
 ```
 
+**In a browser (2026-12-26, WORLD.md 8, "The land in a browser").** `scripts/build-web.sh`
+serves every land built under `target/land` (`WEB_LANDS="country"` names which), and a page
+walks one offline: `?land=country&start=77760,68448,6472,90` (the Gateway), with
+`land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn and
+`report=1` for the land's line (`land_held=... land_net_bytes=...`).
+
 `--land DIR` takes the place of `--map` and means `--offline`; `--start` is the body's
 origin, and without it the body stands at the land's first spawn. `--land-far UNITS` draws
 the land so far (160,000 on a GPU, 48,000 on an adapter that is a CPU; the frames' far
