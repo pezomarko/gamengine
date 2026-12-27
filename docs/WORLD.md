@@ -4056,6 +4056,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
   for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
   fire" too, where until now Purify and Healing Spring washed nobody but the caster.
+  2026-12-27 (package K13; review RV8, finding 2): a body at peace is no shield and no healer in
+  others' fights. Where a blow, a bolt or a harmful area chooses its targets, a body at peace with
+  its owner (or one not yet in) is passed over: it takes no place among a blow's targets or an
+  area's `max_targets`, and a bolt flies on through it. No help (a boon or a cleanse) passes
+  between a body at peace and one that hurt or was hurt by a person within `PVP_REST_MS` (five
+  minutes), either way. A body that only spares its own side ("No friendly fire") is not passed
+  over: a bolt still stops at the friend it meets (MATRIX.md 26).
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed

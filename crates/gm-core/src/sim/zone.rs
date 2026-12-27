@@ -235,6 +235,15 @@ impl Player {
         self.queue.len()
     }
 
+    /// Whether it hurt another person or was hurt by one within `PVP_REST_MS` of `now`
+    /// (SKILLS.md 2.3): no rest of its deepens, and no help passes between it and a body at
+    /// peace (docs/WORLD.md 16).
+    pub fn fought_a_person_lately(&self, now: Tick, dt: f32) -> bool {
+        self.pvp_at.is_some_and(|at| {
+            (tick_delta(now, at).max(0) as u32) < ms_ticks(crate::sim::PVP_REST_MS, dt)
+        })
+    }
+
     /// A client's body that has run no frame yet (docs/WORLD.md 16, "Not yet in"): its
     /// player has not seen the world (a browser on land fetches it first, seconds long).
     /// Until its first frame nothing hurts it or lays a bane on it, no mind sees it and
@@ -323,10 +332,7 @@ impl Player {
             return;
         }
         // (A fight between people keeps the rest at its own rate for five minutes.)
-        let pvp = self.pvp_at.is_some_and(|at| {
-            (tick_delta(now, at).max(0) as u32) < ms_ticks(crate::sim::PVP_REST_MS, dt)
-        });
-        let calm = together && quiet && !pvp;
+        let calm = together && quiet && !self.fought_a_person_lately(now, dt);
         self.rest_shared = if calm { self.rest_shared + dt } else { 0.0 };
         let deep = deep_rest(self.rest_shared);
         let d = self.sheet.derived;
@@ -922,8 +928,48 @@ impl Zone {
         let (Some(a), Some(t)) = (self.players.get(&attacker), self.players.get(&target)) else {
             return false;
         };
-        let peace = a.party != 0 && t.party != 0 && (a.peaceful || t.peaceful);
-        attacker != target && (peace || a.spares && !Self::foes(a, t))
+        attacker != target && (Self::at_peace(&self.players, a, t) || a.spares && !Self::foes(a, t))
+    }
+
+    /// Whether body `p` is at peace ([`Player::peaceful`]).
+    fn peaceful_of(_players: &BTreeMap<EntityId, Player>, p: &Player) -> bool {
+        p.peaceful
+    }
+
+    /// Whether two bodies are at peace with each other (W6's D4, docs/WORLD.md 16): two
+    /// players' bodies (no creature's, party 0), either of them at peace.
+    fn at_peace(players: &BTreeMap<EntityId, Player>, a: &Player, t: &Player) -> bool {
+        a.id != t.id
+            && a.party != 0
+            && t.party != 0
+            && (Self::peaceful_of(players, a) || Self::peaceful_of(players, t))
+    }
+
+    /// Whether a blow, a bolt or a harmful area of `owner`'s passes `t` over where its
+    /// targets are chosen (review RV8, finding 2): `t` is at peace with it, or not yet in
+    /// ([`Player::waiting`]); it takes no place among them and does not stop a bolt. A
+    /// body that only spares its own side (MATRIX.md 26) is not passed over: a bolt stops
+    /// at the friend it meets.
+    fn passed_over(
+        players: &BTreeMap<EntityId, Player>,
+        owner: Option<&Player>,
+        t: &Player,
+    ) -> bool {
+        t.waiting() || owner.is_some_and(|a| Self::at_peace(players, a, t))
+    }
+
+    /// Whether a help (a boon or a cleanse) of `source`'s on `target` is refused: one of the
+    /// two is at peace and the other fought a person lately (review RV8, finding 2), so a
+    /// body nobody can touch does not harden a fighter, nor is it made a fighter's helper.
+    fn help_refused(&self, source: EntityId, target: EntityId) -> bool {
+        let (Some(a), Some(t)) = (self.players.get(&source), self.players.get(&target)) else {
+            return false;
+        };
+        let (now, dt) = (self.tick, self.rate.dt());
+        let peace = |p: &Player| Self::peaceful_of(&self.players, p);
+        source != target
+            && (peace(a) && t.fought_a_person_lately(now, dt)
+                || peace(t) && a.fought_a_person_lately(now, dt))
     }
 
     /// `id`'s weapon has the homing upgrade, or no longer has ([`Player::homing`]).
@@ -1741,6 +1787,9 @@ impl Zone {
                 if spars.is_some_and(|m| !m.pupil.contains(&target.id)) {
                     continue;
                 }
+                if Self::passed_over(&self.players, Some(attacker), target) {
+                    continue;
+                }
                 if s.hit.len() >= s.arc.max_targets as usize {
                     break;
                 }
@@ -2034,8 +2083,12 @@ impl Zone {
         let world_hit = world.trace(Hull::Point, start, end);
         let mut best: Option<(f32, EntityId)> = None;
         let grace = tick_delta(now, proj.spawned) < PROJECTILE_OWNER_GRACE as i32;
+        let owner = self.players.get(&proj.owner);
         for target in self.players.values() {
             if !target.alive || proj.hit.contains(&target.id) {
+                continue;
+            }
+            if Self::passed_over(&self.players, owner, target) {
                 continue;
             }
             if target.id == proj.owner && grace {
@@ -2403,8 +2456,12 @@ impl Zone {
     fn pulse_area(&mut self, world: &dyn CollisionWorld, area: &Area) {
         // Targets: capsules overlapping the shape, nearest first, bounded by max_targets.
         let mut targets: Vec<(f32, EntityId)> = Vec::new();
+        let (owner, harmful) = (self.players.get(&area.owner), area.def.harmful());
         for p in self.players.values() {
             if !p.alive || (area.def.exclude_actor && p.id == area.owner) {
+                continue;
+            }
+            if harmful && Self::passed_over(&self.players, owner, p) {
                 continue;
             }
             let cap = p.capsule();
@@ -2545,6 +2602,9 @@ impl Zone {
         let bane = !s.status.is_boon() && s.status != Status::Cleanse;
         // Who spares its own side (MATRIX.md 26) puts nothing harmful on it.
         if bane && self.spared(source, target) {
+            return;
+        }
+        if !bane && self.help_refused(source, target) {
             return;
         }
         // A taunt is for enemies (MATRIX.md 8): an ally in the roar is not turned by it. A
@@ -3429,6 +3489,137 @@ mod peace_tests {
                 (peace, peace),
                 "at peace {peace}"
             );
+        }
+    }
+
+    /// A bolt let go at a bound foe, with a third body on the line 120 units off: (the third
+    /// at peace) -> (what the third took, what the foe took). (Review RV8's probe.)
+    fn bolt_past(third_at_peace: Option<bool>) -> (i32, i32) {
+        let pack = test_content::pack(RATE);
+        let bolt = Build {
+            primary: pack.find("crossbow").unwrap(),
+            secondary: pack.find("kick").unwrap(),
+            ..phase2_build(&pack)
+        };
+        // (With no third body, it stands 600 units off the line.)
+        let side = if third_at_peace.is_some() { 0.0 } else { 600.0 };
+        let (mut zone, ids) = zone_of(vec![
+            (bolt, Vec3::new(0.0, 0.0, Z), 0.0),
+            (phase2_build(&pack), Vec3::new(120.0, side, Z), 0.0),
+            (phase2_build(&pack), Vec3::new(260.0, 0.0, Z), 0.0),
+        ]);
+        let (a, third, foe) = (ids[0], ids[1], ids[2]);
+        zone.set_peaceful(third, third_at_peace == Some(true));
+        let idle = [
+            (a, press(0.0, 0)),
+            (third, press(0.0, 0)),
+            (foe, press(0.0, 0)),
+        ];
+        let fire = [
+            (a, press(0.0, buttons::PRIMARY)),
+            (third, press(0.0, 0)),
+            (foe, press(0.0, 0)),
+        ];
+        play(&mut zone, &fire, &idle, 60);
+        (hurt(&zone, third), hurt(&zone, foe))
+    }
+
+    /// Review RV8, finding 2: a body at peace on the line is passed over, and the bolt lands
+    /// on the foe behind it; one at war takes it.
+    #[test]
+    fn a_bolt_passes_a_body_at_peace_and_lands_on_the_foe_behind() {
+        let (_, alone) = bolt_past(None);
+        assert!(
+            alone > 0,
+            "with nobody on the line the bolt lands on the foe"
+        );
+        let (third, foe) = bolt_past(Some(false));
+        assert!(
+            third > 0 && foe == 0,
+            "a body at war takes it: {third} {foe}"
+        );
+        assert_eq!(
+            bolt_past(Some(true)),
+            (0, alone),
+            "a body at peace is passed"
+        );
+    }
+
+    /// Review RV8, finding 2: a body at peace takes no place among a blow's targets; the foe
+    /// beside it takes the first target's whole share.
+    #[test]
+    fn a_body_at_peace_takes_no_place_among_the_targets_of_a_blow() {
+        let pack = test_content::pack(RATE);
+        // (the third: aside, at war, at peace) -> (what the third took, what the foe took).
+        let blow = |third_at_peace: Option<bool>| {
+            let side = if third_at_peace.is_some() {
+                14.0
+            } else {
+                600.0
+            };
+            let (mut zone, ids) = zone_of(vec![
+                (phase2_build(&pack), Vec3::new(48.0, side, Z), 180.0),
+                (phase2_build(&pack), Vec3::new(0.0, 0.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(48.0, -14.0, Z), 180.0),
+            ]);
+            let (third, a, foe) = (ids[0], ids[1], ids[2]);
+            zone.set_peaceful(third, third_at_peace == Some(true));
+            let swing = [
+                (a, press(0.0, buttons::PRIMARY)),
+                (third, press(180.0, 0)),
+                (foe, press(180.0, 0)),
+            ];
+            play(&mut zone, &swing, &swing, 12);
+            (hurt(&zone, third), hurt(&zone, foe))
+        };
+        let (_, alone) = blow(None);
+        let (third, behind) = blow(Some(false));
+        assert!(
+            third == alone && behind < alone,
+            "at war: {third} {behind} of {alone}"
+        );
+        assert_eq!(blow(Some(true)), (0, alone), "at peace it is passed over");
+    }
+
+    /// Review RV8, finding 2: no boon passes between a body at peace and one that fought a
+    /// person lately, either way; with no such fight it lands, as 368's rule has it.
+    #[test]
+    fn no_boon_passes_between_a_body_at_peace_and_a_fighter() {
+        use crate::sim::test_content::status;
+        use crate::vocab::StackRule;
+        let pack = test_content::pack(RATE);
+        for (fought, peace_gives) in [(false, true), (true, true), (true, false)] {
+            let (mut zone, ids) = zone_of(vec![
+                (phase2_build(&pack), Vec3::new(0.0, 0.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(60.0, 0.0, Z), 180.0),
+            ]);
+            let (unbound, fighter) = (ids[0], ids[1]);
+            zone.set_peaceful(unbound, true);
+            if fought {
+                let now = zone.tick;
+                zone.players.get_mut(&fighter).unwrap().pvp_at = Some(now);
+            }
+            let (from, to) = match peace_gives {
+                true => (unbound, fighter),
+                false => (fighter, unbound),
+            };
+            for boon in [Status::Regen, Status::Fortify, Status::Haste] {
+                let s = status(
+                    boon,
+                    6000,
+                    2.0,
+                    StackRule::Refresh,
+                    1,
+                    StatusTarget::Hit,
+                    RATE,
+                );
+                zone.apply_status(to, from, &s);
+                let has = zone.player(to).unwrap().mover.statuses.has(boon);
+                assert_eq!(
+                    has, !fought,
+                    "{boon:?}, fought {fought}, from peace {peace_gives}"
+                );
+            }
         }
     }
 
