@@ -4416,3 +4416,8 @@ there the height carries it and the dark does not (the client's far air, on its 
 Rejected: more than one and a half times (the decision's bound); a lit or emissive top (the
 client's). Pins: the pair 0xa171d1762448613d, the first build 0xe85f5c736fd338e7, `lake`
 0xdfa27602db0604f0, `country` 0xa9bbd979adb7eca1.
+
+*The country's postcards.* One frame a zone that says what the zone is, its landmark from its
+arrival or its main road, nine with the valley's (its view V06): the eight eyes are rows P02 to
+P09 of the pair's and the six zones' `views.csv` (read by people), so the set the owner is shown
+can be taken again on any build.
