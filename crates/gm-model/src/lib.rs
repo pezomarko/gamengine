@@ -51,6 +51,7 @@ pub mod rest;
 pub mod rig;
 pub mod smallfont;
 pub mod sound;
+pub mod stow;
 pub mod worldpack;
 
 pub use format::{Model, ModelError, ModelId, Vertex, id_from_hex, id_hex, limits, model_id};

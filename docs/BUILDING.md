@@ -1861,6 +1861,22 @@ scripts/dev/land-stack.sh bot --slot 22 -- --user nova@bots.test --register --ch
 scripts/dev/land-stack.sh stop --slot 22
 ```
 
+**The valley and the Town, to choose from (2026-12-27, HUB.md 3.12).** `start --beside-town` is
+`--journey` with today's Town beside the land under one hub: the land's zone is
+`monastery_valley` (its map's name stays `town`), the Town's map runs as the zone `town` at 20 Hz
+with `play.sh people` in it (its sellers, strollers, Bojan, the avatars for hire, the Arena's
+duelists), and the Green's five sellers are people of their own (`valley-...@bots.test`). Whoever
+presses Play is asked where to begin; the Dungeon takes each home to where it came from. Eleven
+ports: the hub and its page's (P, P+1), the land (P+2, P+3), the Arena, the Dungeon, the Town
+(P+8, P+9).
+
+```sh
+cargo build --release -p gm-hub -p gm-server -p gm-bot -p gm-tools -p gm-client
+scripts/dev/land-stack.sh start --beside-town --fresh         # about 25 s with everybody
+scripts/dev/land-stack.sh play -- client                      # the client on it: a new account, Play
+scripts/dev/land-stack.sh stop
+```
+
 `scripts/check-land-journey.sh` is the journey's gate on land: the journey's stack fresh in a
 directory of the run's own (its own Postgres; `PORT`, drawn unless named, and the nineteen after
 it), one fresh character (`BODY`, the Soldier) from creation to the Rite and back out: the first
