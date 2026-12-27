@@ -381,17 +381,19 @@ fn on_a_map_a_held_move_is_what_it_was_to_the_bit() {
 /// up the arena's ramp (none).
 #[test]
 fn the_zone_and_the_prediction_move_a_held_body_alike() {
-    let (arena, hill) = (map("arena"), slope(30.0));
+    let (arena, hill, face) = (map("arena"), slope(30.0), slope(56.0));
     for (what, world, from) in [
         (
             "land",
             &hill as &dyn CollisionWorld,
             [-80.0f32, 0.0, 4000.0],
         ),
+        ("a face of the land", &face, [-80.0, 0.0, 4000.0]),
         ("arena", &arena, [-440.0, 0.0, 60.0]),
     ] {
-        for slot in [DASH, CHARGE] {
-            let inputs = frames(0.0, slot, 1.0, 1.0, false);
+        // (Nothing pressed, a jump at the end: a body that walks and jumps into the face.)
+        for slot in [DASH, CHARGE, 0] {
+            let inputs = frames(0.0, slot, 1.0, 1.0, slot == 0);
             let (content, b) = build();
             let at = start(world, from);
             let mut zone = Zone::new(RATE, 7, Vec::new(), content.clone());
@@ -443,4 +445,198 @@ fn the_zone_and_the_prediction_move_a_held_body_alike() {
             assert!(compared > 60, "{what}: {compared} frames compared");
         }
     }
+}
+
+/// A body that walks into a face of the land and holds forward against it (docs/WORLD.md 4,
+/// 2026-12-27): `secs` of frames, forward held from the first, a jump every `jump_every`
+/// frames (0: never).
+fn into_face(deg: f32, yaw: f32, secs: f32, jump_every: usize) -> Went {
+    let w = slope(deg);
+    let mut f = vec![input(yaw, 0.0, 0, false); SETTLE];
+    for i in 0..(secs / RATE.dt()) as usize {
+        let jump = jump_every > 0 && i % jump_every == 0;
+        f.push(input(yaw, 1.0, 0, jump));
+    }
+    run(&w, [-80.0, 0.0, 4000.0], 0, &f)
+}
+
+/// No air climb (docs/WORLD.md 4, 2026-12-27): a body that holds forward into a face steeper
+/// than a floor for a minute, walking or jumping, gains no height over a step and a jump; the
+/// steepest floor (45 degrees, a normal of 0.707 over the floor's 0.7) is walked up as before.
+/// Until the cure the 30 u/s of air control clipped into the face lifted the body some 18 u/s
+/// at 50 degrees, for every face under 67.4.
+#[test]
+fn against_a_face_a_body_in_the_air_does_not_climb() {
+    let mut failed = Vec::new();
+    for deg in [50.0f32, 56.0, 60.0, 67.0] {
+        for (what, yaw, jump_every) in [
+            ("walking straight into it", 0.0, 0),
+            ("walking into it at 30 degrees", 30.0, 0),
+            ("jumping into it", 0.0, 40),
+        ] {
+            let went = into_face(deg, yaw, 60.0, jump_every);
+            let most = STEP + if jump_every > 0 { JUMP } else { 0.0 };
+            println!(
+                "{deg:4.1} deg, {what}: rose {:7.1} (most {most:5.1})",
+                went.top
+            );
+            if went.top > most {
+                failed.push(format!(
+                    "{deg} deg, {what}: rose {:.1} > {most:.1}",
+                    went.top
+                ));
+            }
+        }
+    }
+    let floor = into_face(45.0, 0.0, 10.0, 0);
+    println!(
+        "45.0 deg, a floor, walked up for ten seconds: rose {:.1}",
+        floor.top
+    );
+    if floor.top < 1000.0 {
+        failed.push(format!(
+            "45 deg is a floor and walked up: rose {:.1}",
+            floor.top
+        ));
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// What the cure leaves of a jump and a fall on a land (docs/WORLD.md 4, 2026-12-27): `(top,
+/// end)` of a jump up a walkable slope of 37 degrees (on the ground until it leaves it), a
+/// jump onto a ledge 40 units high, a fall from 200 units over a face of 60 degrees, and a
+/// body thrown into that face at 300 u/s with nothing pressed.
+fn jumps_and_falls() -> [(f32, Vec3); 4] {
+    let on_slope = {
+        let mut f = vec![input(0.0, 0.0, 0, false); SETTLE];
+        for i in 0..90 {
+            f.push(input(0.0, 1.0, 0, i == 40));
+        }
+        let went = run(&slope(37.0), [200.0, 0.0, 4000.0], 0, &f);
+        (went.top, went.end)
+    };
+    let ledge = {
+        let w = land(|_| 0.0, vec![block(200, 0, 64, 40)]);
+        let mut f = vec![input(0.0, 0.0, 0, false); SETTLE];
+        for i in 0..90 {
+            f.push(input(0.0, 1.0, 0, i == 4));
+        }
+        let went = run(&w, [60.0, 0.0, 200.0], 0, &f);
+        (went.top, went.end)
+    };
+    let (content, b) = build();
+    let sheet = Sheet::new(b, &content, 0);
+    let face = slope(60.0);
+    let thrown = |velocity: Vec3, at: Vec3| {
+        let mut m = Mover::spawn(at, 0.0, &sheet);
+        m.mv.velocity = velocity;
+        m.mv.on_ground = false;
+        let (z0, mut top, mut sink) = (at.z, f32::MIN, Vec::new());
+        for tick in 1..=128 {
+            let f = input(0.0, 0.0, 0, false);
+            step_mover(
+                &face,
+                &sheet,
+                &mut m,
+                &f,
+                tick,
+                RATE.dt(),
+                Company::NONE,
+                &mut sink,
+            );
+            top = top.max(m.mv.origin.z - z0);
+        }
+        (top, m.mv.origin)
+    };
+    let over = 300.0 * tan(60.0) + 24.0;
+    let fall = thrown(
+        Vec3::new(40.0, 0.0, 0.0),
+        Vec3::new(260.0, 0.0, over + 200.0),
+    );
+    let push = thrown(Vec3::new(300.0, 0.0, 0.0), Vec3::new(-40.0, 0.0, 25.0));
+    [on_slope, ledge, fall, push]
+}
+
+/// A jump up a walkable slope, a jump onto a ledge and a fall along a face end where they
+/// ended before the cure, to the bit (recorded on 2026-12-27 with 4c665e91's mover); a body
+/// thrown into a face rises over nothing (it rose 1.09 before).
+#[test]
+fn a_jump_a_ledge_a_fall_and_a_push_on_a_land() {
+    let [slope, ledge, fall, push] = jumps_and_falls();
+    println!(
+        "a jump up 37 degrees: rose {:?}, ended {:?}",
+        slope.0, slope.1
+    );
+    println!(
+        "a jump onto a ledge of 40: rose {:?}, ended {:?}",
+        ledge.0, ledge.1
+    );
+    println!(
+        "a fall over a face of 60: rose {:?}, ended {:?}",
+        fall.0, fall.1
+    );
+    println!(
+        "thrown into a face of 60 at 300 u/s: rose {:.4}, ended {}",
+        push.0, push.1
+    );
+    let was = |(top, end): (f32, Vec3)| (top, end.to_array());
+    assert_eq!(
+        was(slope),
+        (299.71973, [597.8873, 0.0, 486.60263]),
+        "the slope's jump"
+    );
+    assert_eq!(
+        was(ledge),
+        (43.476563, [393.5355, 0.0, 24.03125]),
+        "the ledge's jump"
+    );
+    assert_eq!(
+        was(fall),
+        (-0.1953125, [-72.35375, 0.0, 24.03125]),
+        "the fall"
+    );
+    assert!(push.0 <= 0.0, "thrown into the face it rose {}", push.0);
+}
+
+/// The fastest bodies' run up a walkable slope with a jump (docs/SKILLS.md 3.1, 2026-12-27):
+/// agility 25 on the lightest body runs at 379.5 u/s since main's 7a47b676, hasted 474. `(top,
+/// end)` for each, forward held up a 37 degree slope from on it, a jump after 40 frames.
+fn fastest_runs() -> [(f32, Vec3); 2] {
+    let (content, b) = build();
+    let face = slope(37.0);
+    [379.5f32, 474.0].map(|run| {
+        let mut sheet = Sheet::new(b.clone(), &content, 0);
+        sheet.derived.max_speed = run;
+        let at = start(&face, [200.0, 0.0, 4000.0]);
+        let mut m = Mover::spawn(at, 0.0, &sheet);
+        let (mut top, mut sink) = (f32::MIN, Vec::new());
+        for tick in 1..=90u32 {
+            let f = input(0.0, 1.0, 0, tick == 40);
+            step_mover(
+                &face,
+                &sheet,
+                &mut m,
+                &f,
+                tick,
+                RATE.dt(),
+                Company::NONE,
+                &mut sink,
+            );
+            top = top.max(m.mv.origin.z - at.z);
+        }
+        (top, m.mv.origin)
+    })
+}
+
+/// They run and jump as every body does (the frame's own movement, its slope's lift kept): with
+/// the rule's 360 u/s alone they were held to the ground as a held move's remainder is, and
+/// rose 359.1 and 426.5 (where no slope slows a body) against a run's 306.2 and 306.8.
+#[test]
+fn the_fastest_run_and_its_jump_up_a_slope_are_a_run_s() {
+    let [plain, hasted] = fastest_runs();
+    println!("379.5 u/s: rose {:?}, ended {:?}", plain.0, plain.1);
+    println!("474 u/s: rose {:?}, ended {:?}", hasted.0, hasted.1);
+    let was = |(top, end): (f32, Vec3)| (top, end.to_array());
+    assert_eq!(was(plain), (306.18964, [606.4587, 0.0, 493.1037]));
+    assert_eq!(was(hasted), (306.7632, [607.2194, 0.0, 493.67728]));
 }
