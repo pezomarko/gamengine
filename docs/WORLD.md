@@ -868,6 +868,27 @@ and every map moves as before, to the bit. Mountains and walls by the gates are 
 against a dash that cannot climb them. A jump is as before. The Leap is within 3% of
 before on walkable ground and climbs a face a quarter less.
 
+**No climb up a face, on foot or in the air (2026-12-27, package K19, item 0).** On a land
+no sweep of gm-core's mover gains upward speed from a clip against a face steeper than a
+floor (a normal under 0.7) beyond the frame's own: such a face, met by a sweep it would turn
+upward, is a wall to it (the held move's world of K18, now every frame's on a land), so a
+body slides down or along it. Until then a body that held forward into a face climbed it in
+the air: each tick its 30 u/s of air control, clipped into the face, gave it vz = 30 tan(a) -
+12.5 tan(a)^2 against gravity at 64 frames a second (about 18 u/s at 50 degrees; every face
+under 67.4 degrees), so a newcomer on foot walked round the west end of the Narrows' wall and
+off the valley's south-west corner (review RV14, finding 1). Held forward for a minute against
+a face of 50, 56, 60 and 67 degrees a body rose 1,092, 1,029, 875 and 89 units; now nothing,
+and a jump into it rises the jump's 43.5. What it leaves as it was, to the bit: a jump up a
+walkable slope (the steepest floor, 45 degrees, is walked up as before; the jump of 37 degrees
+keeps the speed the slope gave it, as it leaves the ground), a jump onto a ledge (a ledge's
+side is upright: no clip lifts), a fall along a face (it slides down as before); a body thrown
+by a blow into a face no longer rides up it (1.1 units at 60 degrees before). On a map every
+move is what it was, to the bit (the arena's duels are the balance record). Rejected: the cure
+in the air alone (a body walking into a face of 56 degrees still rose 40 units: the ground
+frame's clip launched it, then it fell), and a floor's limit raised for the flood instead
+(closing the valley by land would mean cutting its whole ring of mountains to faces over 67
+degrees).
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process

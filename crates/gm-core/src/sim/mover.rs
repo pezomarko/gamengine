@@ -628,9 +628,10 @@ fn holds_to_ground<W: CollisionWorld + ?Sized>(world: &W) -> bool {
     world.slide_steps_off()
 }
 
-/// The world a held move is swept through on a land: a face steeper than a floor that a
-/// sweep runs into, and that would turn it upward, meets it as a wall (its normal laid
-/// level), so the move slides along the face and does not climb it.
+/// The world every move is swept through on a land (a held move's since K18, every frame's
+/// since 2026-12-27): a face steeper than a floor that a sweep runs into, and that would turn
+/// it upward, meets it as a wall (its normal laid level), so the body slides along the face
+/// and does not climb it.
 struct Held<'a, W: ?Sized>(&'a W);
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for Held<'_, W> {
@@ -940,6 +941,11 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
             // What a held move leaves is spent along the ground, not up it.
             if holds_to_ground(world) && m.mv.velocity.truncate().length() > LIFT_SPEED {
                 move_unlifted(world, &vars, &mut m.mv, &mi, dt, false);
+            } else if holds_to_ground(world) {
+                // On a land no face steeper than a floor turns a sweep upward, on foot or in
+                // the air (docs/WORLD.md 4, 2026-12-27): the air control clipped into such a
+                // face climbed it at 64 frames a second.
+                player_move(&Held(world), &vars, &mut m.mv, &mi, dt);
             } else {
                 player_move(&world, &vars, &mut m.mv, &mi, dt);
             }
