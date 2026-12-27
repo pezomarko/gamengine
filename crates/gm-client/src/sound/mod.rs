@@ -620,10 +620,9 @@ impl Sound {
     /// The air as a land's zone names it (its `gm_ambience`, WORLD.md 2.4), read as a map's
     /// worldspawn's word is (SOUND.md 3.3): a kind, `none`, or kinds with commas, each whole.
     /// `wind`, `murmur` and `drone`, the three loops' names until 2026-12-25, are the kinds of
-    /// those names. Only the kinds change: the things and the boxes placed stay. (The land is
-    /// the native client's.)
-    #[cfg(not(target_arch = "wasm32"))]
+    /// those names. Only the kinds change: the things and the boxes placed stay.
     pub fn air_named(&mut self, names: &str) {
+        log::info!("sound: the air is {names}");
         self.air.named(names);
     }
 
