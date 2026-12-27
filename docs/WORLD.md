@@ -4306,6 +4306,49 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
   The Captain's post waits for his row, and with it his clearance. 2026-12-27 (package K11):
   with his row, 3 camps and 7 posts, every spawn, goal and road's ground clear of them.
+- **The valley held against the order, and what its tables cured** (2026-12-27, package G18).
+  The whole valley was held, item by item, against the owner's order and W6. The table has
+  147 rows (109 stand, 35 in part, 3 not) and is kept outside the repository as "Monastery
+  Valley held against the order". Pictures were taken from a walker's eye on the first build.
+  The tables now hold five cures; nothing else moved.
+  - The altar faces the nave (`angle 180` on the `gm_altar`). A character set before it stands
+    up the nave facing it, as W6 1.1 means, not beside it facing north.
+  - The Porter stands 6 m west of the gate's axis by his lodge, facing the gate. Before, he
+    stood on the court's road, 1 m off its centre and 15 m inside the gate.
+  - Two posts stand where a way forks and none stood:
+    - **S12**, where the spring path (the way to the Captain) leaves the east path west of
+      the footbridge: Spring, Upper Farm, Monastery.
+    - **S13**, where path.lower leaves path.bridge 140 m east of S8: Lower Farm, Upper Farm,
+      Orchard, The Green.
+    Each arm follows its way's 30 m (W8's rule).
+  - Two rest places for the parts of the valley that had none. Each is a campfire with two log
+    seats and nine spawns, in W6 5.1's form:
+    - **r12**, at the south wood's south edge. The south-east floor lay 1.0 to 1.4 km from any
+      rest place.
+    - **r13**, on the quarry's north-east rim. The north lay up to 1.1 km from one.
+    Of the walkable ground (25 m apart, under 40 degrees and 400 m), 99% now lies within
+    about 660 m of a rest place, where it was 1,110 m, and 14 ha lie beyond 600 m, where it
+    was 116 ha.
+  - The Dungeon's door is marked from the road by two of the Warden's people's standards
+    (`war_banner` at 1.5, G11's path-end form). They stand either side of the Dungeon Road
+    where its cutting begins, 5 m off its line. Before, the door showed only from inside its
+    cutting; from the quarry's mouth only the top of its front showed, 137 m off.
+  No model is new. `land check` is green on first, lake and country. The counts took the
+  posts' 7 signs and 11 props, the 18 spawns, 4 log seats, 2 standards and their 6 colliders.
+  `views.csv` adds V43 to V54, the landmarks it had no view of: the three shrines and three
+  campfires beyond V26 to V28, the two new rest places' fires, the standards from the
+  quarry's mouth, the two new posts, and the Rite's place before the altar. The review set
+  is 54 views.
+  Left to others:
+  - the tower lost against the grey mountains (the client's far air);
+  - the quarry's faint faces, and the court's bank that hides the church from the gate (the
+    generator);
+  - the `gm_sound` things that no code reads (sound);
+  - the stages and gates that wait for E5 and E8.
+  Rejected:
+  - a larger crane: true scale, and 18 m would still be 12 px from the Green;
+  - a rest place for every 500 m: few and meaningful (W6 9.1);
+  - a "Cloister" arm on S7: its path leaves 8 m from the post.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
