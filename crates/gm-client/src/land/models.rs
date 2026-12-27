@@ -126,6 +126,10 @@ impl Models {
                         };
                         match (bytes, crowned) {
                             (Some(bytes), Some(crown)) => to.borrow_mut().push((key, bytes, crown)),
+                            // A crown failed three times: its trees are drawn bare (RV11, 10).
+                            (Some(bytes), None) if wait >= super::fetch::RETRY_MOST_SECS => {
+                                to.borrow_mut().push((key, bytes, None))
+                            }
                             _ => {
                                 let wait = longer(wait);
                                 log::warn!(

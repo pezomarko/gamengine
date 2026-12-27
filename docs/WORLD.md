@@ -2168,7 +2168,8 @@ Both browser builds draw and walk a land; the native client does what it did.
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
   where it lies and is asked again four seconds later (one that fails again twice as long
-  after, up to a minute: review RV7, finding 6; while one within the world's reach of the
+  after, up to 16 s since 2026-12-27, a minute before, well inside a placed body's 30 s
+  wait: review RV7, finding 6, and RV11, finding 10; while one within the world's reach of the
   body is failing the page's status line says "The land ahead is still coming.", gone when
   it has come), of the site and not of the cache
   (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
@@ -2212,7 +2213,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
   (the site lists the scenery's files, `files.txt`); a model or its crown that fails is
   asked again after 4 s, waiting in the queue and not in a worker, three times at the most,
-  the last time drawn without the crown (review RV7, finding 4 and its recheck).
+  the last time drawn without the crown (review RV7, finding 4 and its recheck). Since RV9's
+  cure it is asked again for as long as it fails, waits doubling to 16 s; a crown that fails a
+  third time has its trees drawn bare (2026-12-27, review RV11, finding 10: they stayed
+  undrawn for ever). Left open: the model is fetched again with its crown at every try.
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
@@ -2229,9 +2233,10 @@ Both browser builds draw and walk a land; the native client does what it did.
   made yet (an arrival far from the first spawn: a returning character at its rest place),
   the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
   the page says the game is loading, until the world of its window is made, behind the
-  frames, with every piece whose inner bounds lie within the window (in it, or failed to
-  come: review RV10, a body on the church's floor was predicted over the hole until its
-  piece came, 311 corrections in 10 s; with the church 5 s late it waited 11.3 s, none);
+  frames, with every piece whose inner bounds lie within the window (review RV10, a body on
+  the church's floor was predicted over the hole until its piece came, 311 corrections in
+  10 s; with the church 5 s late it waited 11.3 s, none; until 2026-12-27 a piece that had
+  failed counted as held where a tile did not: one rule for both since, RV11, finding 10);
   a tile of the window that failed to come keeps the wait until it comes, for a failed
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
