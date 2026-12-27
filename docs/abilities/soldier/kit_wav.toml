@@ -1,0 +1,851 @@
+# What the kit's sound file must contain, in order (SOLDIER-KIT.md 5.4): the reel's beats on the practice
+# ground (the town, 20 Hz), heard from his own body, cue by cue with the sound sets of sound_sets.toml
+# (A6, 2026-12-24). reel.ui makes the first 15 groups' file (reel.wav), reel-fps.ui the last four
+# (reel-fps.wav); reel-classic.ui repeats sounds of these.
+#
+#   at      seconds in the mock (synth_check.py renders this list into audio/A6/kit-mock.wav: the families in
+#           the reel's order, the gaps shortened, without the mixer's pan or its voice limit)
+#   after   seconds after the group's key press in the real reel at 20 Hz: where the game's dump
+#           (--sound-dump) and its trace (--sound-trace) should put it, each onset quantised to a frame
+#   patch, pitch, gain: the sound set's; dist: units from the listener (the gain x 1/(1 + d/256))
+#   group: the reel's beat
+
+# ---- Sword on the middle dummy (60 u)
+[[cue]]
+at = 0.65
+after = 0.15
+patch = "slash_swing"
+pitch = 1.00
+gain = 0.75
+group = "Sword on the middle dummy (60 u)"
+what = "the strike: the whoosh (the own swing heard at its strike, AP3)"
+[[cue]]
+at = 0.77
+after = 0.27
+patch = "slash_hit"
+pitch = 1.00
+gain = 0.90
+dist = 61
+group = "Sword on the middle dummy (60 u)"
+what = "the word of the hit, as it comes (the own hand: 90 to 133 ms after the strike at 20 Hz)"
+
+# ---- the Backcut on the dummy (the Sword, the Backcut on its recovery)
+[[cue]]
+at = 1.50
+after = 0.15
+patch = "slash_swing"
+pitch = 1.00
+gain = 0.75
+group = "the Backcut on the dummy (the Sword, the Backcut on its recovery)"
+what = "the Sword"
+[[cue]]
+at = 1.62
+after = 0.27
+patch = "slash_hit"
+pitch = 1.00
+gain = 0.90
+dist = 61
+group = "the Backcut on the dummy (the Sword, the Backcut on its recovery)"
+what = "its bite"
+
+# ---- the Downcut on the dummy (the Sword and the Backcut before it)
+[[cue]]
+at = 2.30
+after = 0.15
+patch = "slash_swing"
+pitch = 1.00
+gain = 0.75
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "the Sword"
+[[cue]]
+at = 2.42
+after = 0.27
+patch = "slash_hit"
+pitch = 1.00
+gain = 0.90
+dist = 61
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "its bite"
+[[cue]]
+at = 2.55
+after = 0.40
+patch = "slash_swing"
+pitch = 1.12
+gain = 0.70
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "the Backcut, pressed on the Sword's first recovery tick (S+5, 250 ms): its strike S'+3"
+[[cue]]
+at = 2.65
+after = 0.50
+patch = "dash"
+pitch = 0.62
+gain = 0.25
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "the Downcut pressed on the Backcut's first recovery tick: the heave from its first tick"
+[[cue]]
+at = 2.67
+after = 0.52
+patch = "slash_hit"
+pitch = 1.06
+gain = 0.90
+dist = 61
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "its bite (today's client drops it: a body is heard hit no oftener than 0.3 s, cues.rs HURT_GAP_SECS; part 6)"
+[[cue]]
+at = 2.95
+after = 0.80
+patch = "blunt_swing"
+pitch = 0.80
+gain = 0.45
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "its weight under it"
+[[cue]]
+at = 2.95
+after = 0.80
+patch = "slash_swing"
+pitch = 0.70
+gain = 0.80
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "the Downcut's strike (S''+6)"
+[[cue]]
+at = 3.07
+after = 0.92
+patch = "blunt_hit"
+pitch = 0.70
+gain = 0.70
+dist = 61
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "its thump"
+[[cue]]
+at = 3.07
+after = 0.92
+patch = "slash_hit"
+pitch = 0.62
+gain = 0.90
+dist = 61
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "the heavy bite"
+[[cue]]
+at = 3.33
+after = 1.18
+patch = "land"
+pitch = 0.70
+gain = 0.60
+dist = 61
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "the dummy knocked down, on its back (a thing falls in its procedural pose: T3 saw it down): the thud 0.26 s after DOWN began (part 6, #14)"
+[[cue]]
+at = 3.33
+after = 1.18
+patch = "blunt_hit"
+pitch = 0.55
+gain = 0.40
+dist = 61
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "the body on the ground"
+[[cue]]
+at = 4.82
+after = 2.67
+patch = "dash"
+pitch = 1.60
+gain = 0.30
+dist = 61
+group = "the Downcut on the dummy (the Sword and the Backcut before it)"
+what = "it stands as the knockdown ends (1.75 s after it began: its SPR 5 as the Master's), status/knockdown's `ends`"
+
+# ---- Shield Bash on the dummy
+[[cue]]
+at = 5.60
+after = 0.15
+patch = "blunt_swing"
+pitch = 0.85
+gain = 0.65
+group = "Shield Bash on the dummy"
+what = "the shield driven"
+[[cue]]
+at = 5.72
+after = 0.27
+patch = "blunt_hit"
+pitch = 0.85
+gain = 0.90
+dist = 61
+group = "Shield Bash on the dummy"
+what = "the hit"
+[[cue]]
+at = 5.72
+after = 0.27
+patch = "shield_wood"
+pitch = 1.00
+gain = 0.70
+dist = 61
+group = "Shield Bash on the dummy"
+what = "the shield's planks on it"
+
+# ---- Mighty Strike on the dummy
+[[cue]]
+at = 6.40
+after = 0.00
+patch = "dash"
+pitch = 0.55
+gain = 0.30
+group = "Mighty Strike on the dummy"
+what = "the heave from the first tick"
+[[cue]]
+at = 6.75
+after = 0.35
+patch = "blunt_swing"
+pitch = 0.70
+gain = 0.55
+group = "Mighty Strike on the dummy"
+what = "its weight"
+[[cue]]
+at = 6.75
+after = 0.35
+patch = "slash_swing"
+pitch = 0.62
+gain = 0.80
+group = "Mighty Strike on the dummy"
+what = "the strike (S+7)"
+[[cue]]
+at = 6.85
+after = 0.45
+patch = "land"
+pitch = 0.75
+gain = 0.50
+dist = 80
+group = "Mighty Strike on the dummy"
+what = "the falling front meets the floor at the far edge"
+[[cue]]
+at = 6.87
+after = 0.47
+patch = "blunt_hit"
+pitch = 0.60
+gain = 0.85
+dist = 61
+group = "Mighty Strike on the dummy"
+what = "its thump"
+[[cue]]
+at = 6.87
+after = 0.47
+patch = "slash_hit"
+pitch = 0.55
+gain = 0.90
+dist = 61
+group = "Mighty Strike on the dummy"
+what = "the heavy bite"
+
+# ---- Illusion Slash from station A (208 u)
+[[cue]]
+at = 7.70
+after = 0.00
+patch = "launch"
+pitch = 0.80
+gain = 0.35
+group = "Illusion Slash from station A (208 u)"
+what = "the blade drawn: the whistle from the cast's first tick"
+[[cue]]
+at = 7.85
+after = 0.15
+patch = "launch"
+pitch = 1.20
+gain = 0.35
+group = "Illusion Slash from station A (208 u)"
+what = "the wave leaving"
+[[cue]]
+at = 7.85
+after = 0.15
+patch = "slash_swing"
+pitch = 0.95
+gain = 0.80
+group = "Illusion Slash from station A (208 u)"
+what = "the release: the cut"
+[[cue]]
+at = 8.01
+after = 0.31
+patch = "slash_hit"
+pitch = 1.15
+gain = 0.80
+dist = 208
+group = "Illusion Slash from station A (208 u)"
+what = "the dummy passed through (192 u at 1,200 u/s); it flies on and frays unheard"
+
+# ---- Break Armor on the dummy
+[[cue]]
+at = 8.70
+after = 0.20
+patch = "blunt_swing"
+pitch = 0.90
+gain = 0.35
+group = "Break Armor on the dummy"
+what = "its weight"
+[[cue]]
+at = 8.70
+after = 0.20
+patch = "slash_swing"
+pitch = 0.85
+gain = 0.80
+group = "Break Armor on the dummy"
+what = "the strike (S+4)"
+[[cue]]
+at = 8.82
+after = 0.32
+patch = "boon_end"
+pitch = 0.62
+gain = 0.45
+dist = 61
+group = "Break Armor on the dummy"
+what = "Weakened lands: a sinking tone"
+[[cue]]
+at = 8.82
+after = 0.32
+patch = "crack"
+pitch = 1.00
+gain = 0.75
+dist = 61
+group = "Break Armor on the dummy"
+what = "the armour broken: Exposed lands"
+[[cue]]
+at = 8.82
+after = 0.32
+patch = "slash_hit"
+pitch = 0.80
+gain = 0.90
+dist = 61
+group = "Break Armor on the dummy"
+what = "the bite"
+
+# ---- the marks end (14.1 s after Break Armor's press; shortened in the mock)
+[[cue]]
+at = 9.80
+after = 14.10
+patch = "boon_land"
+pitch = 1.60
+gain = 0.40
+dist = 61
+group = "the marks end (14.1 s after Break Armor's press; shortened in the mock)"
+what = "Exposed ends: the armour back; Weakened ends silent (13.8 s after the strike: 12 s x the dummy's status time 1.15, and the render delay)"
+
+# ---- the Fists alone (empty hands)
+[[cue]]
+at = 10.60
+after = 0.10
+patch = "blunt_swing"
+pitch = 1.30
+gain = 0.45
+group = "the Fists alone (empty hands)"
+what = "the Fists' strike (S+2)"
+[[cue]]
+at = 10.72
+after = 0.22
+patch = "blunt_hit"
+pitch = 1.30
+gain = 0.75
+dist = 61
+group = "the Fists alone (empty hands)"
+what = "their hit"
+
+# ---- the Fists and the Hook pressed in their recovery
+[[cue]]
+at = 11.40
+after = 0.10
+patch = "blunt_swing"
+pitch = 1.30
+gain = 0.45
+group = "the Fists and the Hook pressed in their recovery"
+what = "the Fists' strike (S+2)"
+[[cue]]
+at = 11.52
+after = 0.22
+patch = "blunt_hit"
+pitch = 1.30
+gain = 0.75
+dist = 61
+group = "the Fists and the Hook pressed in their recovery"
+what = "their hit"
+[[cue]]
+at = 11.75
+after = 0.45
+patch = "blunt_swing"
+pitch = 1.15
+gain = 0.50
+group = "the Fists and the Hook pressed in their recovery"
+what = "the Hook, pressed in their recovery"
+[[cue]]
+at = 11.87
+after = 0.57
+patch = "blunt_hit"
+pitch = 1.15
+gain = 0.80
+dist = 61
+group = "the Fists and the Hook pressed in their recovery"
+what = "its hit (today's client drops it: a body is heard hit no oftener than 0.3 s, cues.rs HURT_GAP_SECS; part 6, #20)"
+
+# ---- the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)
+[[cue]]
+at = 12.60
+after = 0.00
+patch = "blunt_swing"
+pitch = 0.70
+gain = 0.25
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "the guard raised"
+[[cue]]
+at = 13.30
+after = 0.70
+patch = "blunt_swing"
+pitch = 0.75
+gain = 0.80
+dist = 40
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "his Drill strikes (a practice sword: blunt)"
+[[cue]]
+at = 13.30
+after = 0.70
+patch = "shield_iron"
+pitch = 0.80
+gain = 0.30
+dist = 20
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "and on the boss"
+[[cue]]
+at = 13.30
+after = 0.70
+patch = "shield_wood"
+pitch = 0.85
+gain = 0.90
+dist = 20
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "blocked, on the frame of his drawn blow: a blunt blow on the planks"
+[[cue]]
+at = 15.80
+after = 3.20
+patch = "blunt_swing"
+pitch = 0.75
+gain = 0.80
+dist = 40
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "his Drill strikes (a practice sword: blunt) (his next Drill, 2.5 s on)"
+[[cue]]
+at = 15.80
+after = 3.20
+patch = "shield_iron"
+pitch = 0.80
+gain = 0.30
+dist = 20
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "and on the boss (his next Drill, 2.5 s on)"
+[[cue]]
+at = 15.80
+after = 3.20
+patch = "shield_wood"
+pitch = 0.85
+gain = 0.90
+dist = 20
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "blocked, on the frame of his drawn blow: a blunt blow on the planks (his next Drill, 2.5 s on)"
+[[cue]]
+at = 18.30
+after = 5.70
+patch = "blunt_swing"
+pitch = 0.75
+gain = 0.80
+dist = 40
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "his third Drill, the guard let go"
+[[cue]]
+at = 18.30
+after = 5.70
+patch = "hurt"
+pitch = 1.00
+gain = 1.00
+group = "the Shield Wall against the Sparring Master's Drills (the guard raised at his wind-up, let go after two)"
+what = "it lands on him: the own hurt (today's `hurt`, at the listener)"
+
+# ---- the chain on the Master, the knockdown
+[[cue]]
+at = 19.10
+after = 0.15
+patch = "slash_swing"
+pitch = 1.00
+gain = 0.75
+group = "the chain on the Master, the knockdown"
+what = "the Sword"
+[[cue]]
+at = 19.22
+after = 0.27
+patch = "slash_hit"
+pitch = 1.00
+gain = 0.90
+dist = 60
+group = "the chain on the Master, the knockdown"
+what = "its bite (he flinches)"
+[[cue]]
+at = 19.35
+after = 0.40
+patch = "slash_swing"
+pitch = 1.12
+gain = 0.70
+group = "the chain on the Master, the knockdown"
+what = "the Backcut"
+[[cue]]
+at = 19.45
+after = 0.50
+patch = "dash"
+pitch = 0.62
+gain = 0.25
+group = "the chain on the Master, the knockdown"
+what = "the Downcut's heave"
+[[cue]]
+at = 19.47
+after = 0.52
+patch = "slash_hit"
+pitch = 1.06
+gain = 0.90
+dist = 60
+group = "the chain on the Master, the knockdown"
+what = "its bite (today's client drops it: a body is heard hit no oftener than 0.3 s, cues.rs HURT_GAP_SECS; part 6)"
+[[cue]]
+at = 19.75
+after = 0.80
+patch = "blunt_swing"
+pitch = 0.80
+gain = 0.45
+group = "the chain on the Master, the knockdown"
+what = "its weight"
+[[cue]]
+at = 19.75
+after = 0.80
+patch = "slash_swing"
+pitch = 0.70
+gain = 0.80
+group = "the chain on the Master, the knockdown"
+what = "its strike"
+[[cue]]
+at = 19.87
+after = 0.92
+patch = "blunt_hit"
+pitch = 0.70
+gain = 0.70
+dist = 60
+group = "the chain on the Master, the knockdown"
+what = "its thump"
+[[cue]]
+at = 19.87
+after = 0.92
+patch = "slash_hit"
+pitch = 0.62
+gain = 0.90
+dist = 60
+group = "the chain on the Master, the knockdown"
+what = "the heavy bite"
+[[cue]]
+at = 20.13
+after = 1.18
+patch = "blunt_hit"
+pitch = 0.55
+gain = 0.40
+dist = 64
+group = "the chain on the Master, the knockdown"
+what = "the body on the ground"
+[[cue]]
+at = 20.13
+after = 1.18
+patch = "land"
+pitch = 0.70
+gain = 0.60
+dist = 64
+group = "the chain on the Master, the knockdown"
+what = "he lands on his back (the fall's 0.26 s)"
+[[cue]]
+at = 21.62
+after = 2.67
+patch = "dash"
+pitch = 1.60
+gain = 0.30
+dist = 64
+group = "the chain on the Master, the knockdown"
+what = "he gets up as the knockdown ends (1.75 s after it began: 1,500 ms x his status time 1.15, up to the tick)"
+
+# ---- the Shield Bash staggers him
+[[cue]]
+at = 22.40
+after = 0.15
+patch = "blunt_swing"
+pitch = 0.85
+gain = 0.65
+group = "the Shield Bash staggers him"
+what = "the shield driven"
+[[cue]]
+at = 22.52
+after = 0.27
+patch = "blunt_hit"
+pitch = 0.85
+gain = 0.90
+dist = 60
+group = "the Shield Bash staggers him"
+what = "the hit"
+[[cue]]
+at = 22.52
+after = 0.27
+patch = "shield_wood"
+pitch = 1.00
+gain = 0.70
+dist = 60
+group = "the Shield Bash staggers him"
+what = "the planks"
+[[cue]]
+at = 22.52
+after = 0.27
+patch = "stagger"
+pitch = 1.00
+gain = 0.60
+dist = 60
+group = "the Shield Bash staggers him"
+what = "his stagger, from his STAGGER sample in the frame of the hit's word: today's cue, at 0.6 when a hit on the same body is heard in that frame (part 6; 1.0 today)"
+
+# ---- the Sword beats him (about 5 of his 30 left)
+[[cue]]
+at = 23.30
+after = 0.15
+patch = "slash_swing"
+pitch = 1.00
+gain = 0.75
+group = "the Sword beats him (about 5 of his 30 left)"
+what = "the strike"
+[[cue]]
+at = 23.42
+after = 0.27
+patch = "death"
+pitch = 1.00
+gain = 1.00
+dist = 60
+group = "the Sword beats him (about 5 of his 30 left)"
+what = "his death, from his DEAD sample (a death blow's hit is not heard: cues.rs `struck`)"
+
+# ---- Mighty Strike on the Master, back and whole
+[[cue]]
+at = 24.60
+after = 0.00
+patch = "dash"
+pitch = 0.55
+gain = 0.30
+group = "Mighty Strike on the Master, back and whole"
+what = "the heave"
+[[cue]]
+at = 24.95
+after = 0.35
+patch = "blunt_swing"
+pitch = 0.70
+gain = 0.55
+group = "Mighty Strike on the Master, back and whole"
+what = "its weight"
+[[cue]]
+at = 24.95
+after = 0.35
+patch = "slash_swing"
+pitch = 0.62
+gain = 0.80
+group = "Mighty Strike on the Master, back and whole"
+what = "the strike"
+[[cue]]
+at = 25.05
+after = 0.45
+patch = "land"
+pitch = 0.75
+gain = 0.50
+dist = 80
+group = "Mighty Strike on the Master, back and whole"
+what = "the front lands"
+[[cue]]
+at = 25.07
+after = 0.47
+patch = "blunt_hit"
+pitch = 0.60
+gain = 0.85
+dist = 60
+group = "Mighty Strike on the Master, back and whole"
+what = "its thump"
+[[cue]]
+at = 25.07
+after = 0.47
+patch = "slash_hit"
+pitch = 0.55
+gain = 0.90
+dist = 60
+group = "Mighty Strike on the Master, back and whole"
+what = "the heavy bite (held 2 ticks proposed)"
+[[cue]]
+at = 25.07
+after = 0.47
+patch = "stagger"
+pitch = 1.00
+gain = 0.60
+dist = 60
+group = "Mighty Strike on the Master, back and whole"
+what = "his stagger, from his STAGGER sample in the frame of the hit's word: today's cue, at 0.6 when a hit on the same body is heard in that frame (part 6; 1.0 today)"
+
+# ---- First Person: the musket at the middle dummy (208 u), and its reload
+[[cue]]
+at = 25.90
+after = 0.00
+patch = "gunshot"
+pitch = 1.00
+gain = 1.00
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "the shot"
+[[cue]]
+at = 25.92
+after = 0.02
+patch = "pierce_hit"
+pitch = 0.85
+gain = 0.90
+dist = 208
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "the ball arrives (10 ms of flight): its word on the drawn tracer's end"
+[[cue]]
+at = 25.95
+after = 0.05
+patch = "click"
+pitch = 0.80
+gain = 0.40
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "the reload: the pan opened"
+[[cue]]
+at = 26.35
+after = 0.45
+patch = "dash"
+pitch = 2.20
+gain = 0.15
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "a cartridge torn"
+[[cue]]
+at = 26.85
+after = 0.95
+patch = "ram"
+pitch = 1.00
+gain = 0.45
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "the ramrod, first stroke"
+[[cue]]
+at = 27.25
+after = 1.35
+patch = "ram"
+pitch = 1.00
+gain = 0.45
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "second"
+[[cue]]
+at = 27.65
+after = 1.75
+patch = "ram"
+pitch = 1.00
+gain = 0.45
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "third"
+[[cue]]
+at = 28.40
+after = 2.50
+patch = "click"
+pitch = 0.60
+gain = 0.50
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "the lock cocked: click"
+[[cue]]
+at = 28.48
+after = 2.58
+patch = "click"
+pitch = 0.90
+gain = 0.50
+group = "First Person: the musket at the middle dummy (208 u), and its reload"
+what = "clack"
+
+# ---- First Person: the Kick (about 60 u)
+[[cue]]
+at = 29.10
+after = 0.15
+patch = "blunt_swing"
+pitch = 0.95
+gain = 0.60
+group = "First Person: the Kick (about 60 u)"
+what = "the strike (S+3)"
+[[cue]]
+at = 29.22
+after = 0.27
+patch = "blunt_hit"
+pitch = 0.95
+gain = 0.85
+dist = 61
+group = "First Person: the Kick (about 60 u)"
+what = "the hit"
+
+# ---- First Person: Mighty Strike
+[[cue]]
+at = 29.90
+after = 0.00
+patch = "dash"
+pitch = 0.55
+gain = 0.30
+group = "First Person: Mighty Strike"
+what = "the heave"
+[[cue]]
+at = 30.25
+after = 0.35
+patch = "blunt_swing"
+pitch = 0.70
+gain = 0.55
+group = "First Person: Mighty Strike"
+what = "its weight"
+[[cue]]
+at = 30.25
+after = 0.35
+patch = "slash_swing"
+pitch = 0.62
+gain = 0.80
+group = "First Person: Mighty Strike"
+what = "the strike"
+[[cue]]
+at = 30.35
+after = 0.45
+patch = "land"
+pitch = 0.75
+gain = 0.50
+dist = 80
+group = "First Person: Mighty Strike"
+what = "the front lands"
+[[cue]]
+at = 30.37
+after = 0.47
+patch = "blunt_hit"
+pitch = 0.60
+gain = 0.85
+dist = 61
+group = "First Person: Mighty Strike"
+what = "its thump"
+[[cue]]
+at = 30.37
+after = 0.47
+patch = "slash_hit"
+pitch = 0.55
+gain = 0.90
+dist = 61
+group = "First Person: Mighty Strike"
+what = "the bite"
+
+# ---- First Person: the knife
+[[cue]]
+at = 31.20
+after = 0.10
+patch = "slash_swing"
+pitch = 1.40
+gain = 0.40
+group = "First Person: the knife"
+what = "the cut, quiet (S+2)"
+[[cue]]
+at = 31.32
+after = 0.22
+patch = "slash_hit"
+pitch = 1.30
+gain = 0.70
+dist = 61
+group = "First Person: the knife"
+what = "the bite"

@@ -1,0 +1,435 @@
+# The Soldier kit's effect recipes (recipes.toml beside this file, SOLDIER-KIT.md 1 and 2) written
+# in the format the game reads (assets/content/fx.toml; docs/LOOK.md 13.14), package AP8,
+# 2026-12-25. NOT IN THE REPOSITORY: a test of the format, not the kit going live. It reads:
+#   GM_FX_CHECK=<this file> cargo test -p gm-content --locked -- --ignored a_kit_s_recipes_read
+#
+# His 236 layers are 66 beats of 23 abilities, and 121 of them are one wedge written eleven
+# times with each blow's reach, arc and kind. A recipe draws from the row's own numbers, so
+# here the wedge is written ONCE (`blow`; `blow_heavy` for a rim of 12): `reach`, the row's arc
+# and `element` (the ink of the row's damage: slash, pierce or blunt) are the row's. Each
+# blow's recipe is `like` it and says its own strike.
+#
+# What became of each of his 236 layers is in fx-as-content-map.tsv beside this file (by his
+# own numbering; counted by drafts/abilities/AP8/layer-map.py):
+#   Carried: 157 layers: 114 whole and 43 with a loss said (~). Not carried: 79, by what they need:
+#   A. the telegraphs' shapes (the next package)                                   30 layers
+#      a rim's teeth and dashes (22: the rims' two straight sides are the loss of the 22 rims
+#      marked ~), the lane (4), the guard band, its posts and its flash (3), dashes along a
+#      crescent (the crack)
+#   B. a strip through the blade's and the fist's last instants (pose history: 16); a streak
+#      between two places or along a way (the thrust line, its dark copy and its point, the
+#      edge lit, the flame, "through": 6); strokes lying on the floor (1)          23 layers
+#   C. what is flung, falls or rises (`fling`, `rise`): sparks, dust, puffs, smoke, frays,
+#      grit                                                                        12 layers
+#   D. the wave in flight (a crescent tilted across a bolt's way), its ghosts, its light on
+#      the lane                                                                     3 layers
+#   E. a mark on the surface a bolt met (the cut mark); a place on the floor under another
+#      body                                                                         2 layers
+#   F. marks on a body (of his 14, five are written below: nothing makes a mark's beat yet;
+#      a wrist is no anchor, a landing is no beat)                                  8 layers
+#   G. far: a layer said for a distance from the eye                                1 layer
+#   Not layers but rules, and not carried either: "which wedges are drawn whole" (his 2.1), and
+#   a crescent's leading 15 degrees in the core tone (carried ~ as the crescent's taper).
+
+[[ink]]
+key = "slash"
+core = [255, 255, 255]
+main = [235, 242, 250]
+edge = [80, 95, 125]
+[[ink]]
+key = "pierce"
+core = [255, 248, 230]
+main = [205, 195, 180]
+edge = [110, 85, 60]
+[[ink]]
+key = "blunt"
+core = [235, 228, 215]
+main = [158, 144, 130]
+edge = [60, 52, 45]
+[[ink]]
+key = "parry"
+core = [255, 255, 255]
+main = [255, 246, 220]
+edge = [120, 96, 60]
+[[ink]]
+key = "air"
+core = [245, 245, 255]
+main = [190, 185, 245]
+edge = [70, 60, 130]
+[[ink]]
+key = "powder"
+core = [255, 248, 225]
+main = [255, 205, 120]
+edge = [150, 90, 35]
+# (`element` chooses among all nine: the six elements' inks are the identity's.)
+[[ink]]
+key = "fire"
+core = [255, 220, 140]
+main = [240, 105, 25]
+edge = [140, 30, 10]
+[[ink]]
+key = "water"
+core = [215, 240, 255]
+main = [70, 145, 250]
+edge = [20, 50, 140]
+[[ink]]
+key = "grass"
+core = [200, 255, 190]
+main = [60, 205, 115]
+edge = [15, 80, 40]
+[[ink]]
+key = "electric"
+core = [255, 255, 225]
+main = [250, 230, 60]
+edge = [120, 80, 220]
+[[ink]]
+key = "ground"
+core = [235, 200, 140]
+main = [145, 100, 45]
+edge = [55, 35, 15]
+
+# --- His props' points (SOLDIER-KIT.md 0.3, 0.4): the sword's, the shield's boss, the muzzle.
+[[point]]
+key = "sword_tip"
+on = "right"
+at = [31.2, 0.0, 0.0]
+rest = [41.0, 0.0, 30.0]
+[[point]]
+key = "sword_mid"
+on = "right"
+at = [18.8, 0.0, 0.0]
+rest = [31.0, -5.0, 30.0]
+[[point]]
+key = "boss"
+on = "left"
+at = [0.0, 0.0, 4.5]
+rest = [13.0, -8.0, 40.0]
+[[point]]
+key = "muzzle"
+on = "right"
+at = [1.0, 33.9, 1.3]
+rest = [20.0, -4.0, 44.0]
+
+# ---------------------------------------------------------------- every blow: the wedge, the hit
+[[fx]]
+key = "blow"
+
+[fx.windup]
+layers = [
+  # an ally's wedge is its front and its rim alone: the fills are the own's and a foe's
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "element.C", alpha = [0.06, 0.12], for = ["own", "foe"] },   # faint fill
+  { shape = "sector", at = "feet", lift = [0.7, 0.1], arc = "row", r = "0 -> reach", ink = "element.C", alpha = [0.12, 0.26], for = ["own", "foe"] },   # filled part
+  { shape = "sector", at = "feet", lift = [0.7, 0.2], arc = "row", r = "0 -> reach", width = 4, ink = "element.C", alpha = 0.75 },   # the front
+  # ~ the rim: the band on the far edge; its two straight sides are not carried (A)
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = [0, 8], ink = ["element.E", "element.C"], alpha = [0.85, 0.9], for = "own" },
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = [0, 4], ink = ["element.E", "element"], alpha = 0.85, for = "foe" },   # ~ a foe's foot band
+  # NOT (A): a foe's teeth, 16 wide, 8 tall, one every 16 u; an ally's dashes, 40 u on, 24 off
+]
+
+[fx.hit]
+lasts = 0.25
+layers = [
+  # slash (the kind's hit is the row's: a recipe a kind: `blow` is the blades')
+  # ~ the cut line and its dark copy: 30 long through the hit along the crescent's own slope;
+  #   here two rays facing the eye, level
+  { shape = "rays", at = "hit", n = 2, r = 15, half = 3.2, ink = "slash.E", alpha = 0.55, fade = "1 -> 0" },
+  { shape = "rays", at = "hit", n = 2, r = 15, half = 1.6, ink = ["slash.C", "slash"], fade = "1 -> 0 in over 0.2" },
+  # NOT (C): sparks x5 flung across the line at 140 u/s, falling
+  { shape = "glint", at = "hit", r = 10, ink = "slash.C", alpha = 0.85, fade = "1 -> 0 out over 0.08" },   # flash
+]
+
+# The same wedge with the heavy rim (a wind-up of 250 ms or more: Downcut, Mighty Strike).
+[[fx]]
+key = "blow_heavy"
+like = "blow"
+
+[fx.windup]
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "element.C", alpha = [0.06, 0.12], for = ["own", "foe"] },
+  { shape = "sector", at = "feet", lift = [0.7, 0.1], arc = "row", r = "0 -> reach", ink = "element.C", alpha = [0.12, 0.26], for = ["own", "foe"] },
+  { shape = "sector", at = "feet", lift = [0.7, 0.2], arc = "row", r = "0 -> reach", width = 4, ink = "element.C", alpha = 0.75 },
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = [0, 12], ink = ["element.E", "element.C"], alpha = [0.85, 0.9], for = "own" },   # ~
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = [0, 6], ink = ["element.E", "element"], alpha = 0.85, for = "foe" },   # ~
+]
+
+[fx.hit]
+lasts = 0.25
+layers = [
+  { shape = "rays", at = "hit", n = 2, r = 20, half = 4.4, ink = "slash.E", alpha = 0.55, fade = "1 -> 0" },   # ~
+  { shape = "rays", at = "hit", n = 2, r = 20, half = 2.2, ink = ["slash.C", "slash"], fade = "1 -> 0" },   # ~
+  # NOT (C): sparks x8
+  { shape = "glint", at = "hit", r = 16, ink = "slash.C", alpha = 0.85, fade = "1 -> 0" },
+  { shape = "glint", at = "hit", r = 12, ink = "blunt.C", alpha = 0.6, fade = "1 -> 0 over 0.1" },   # dome
+  # NOT (E): ring on the floor under the struck body
+]
+
+# ---------------------------------------------------------------- the blades: each its strike
+# A strike: the floor lit; the reach crescent swept the way the blade sweeps, at the heights
+# the blade passes, pointed at its ends; its dark foot. ~: its leading 15 degrees in the core
+# tone is its taper here (G); its floor ribbon lies at one height. NOT (B): the ribbon on the
+# blade and its dark copy.
+[[fx]]
+key = "sword"
+like = "blow"
+
+[fx.strike]
+lasts = "0.16 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "slash.C", alpha = 0.45, fade = "1 -> 0 out over 0.2" },   # the floor lit
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["9 -> 47 along", "19 -> 57 along"], tip = 10, ink = "slash", alpha = 0.95, taper = [0, 0.95], fade = "1 -> 0 after sweep over 0.16" },   # ~ the crescent, rising 14 -> 52
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["7 -> 45 along", "9 -> 47 along"], ink = "slash.E", alpha = 0.5, fade = "1 -> 0 after sweep over 0.16" },   # its dark foot
+  { shape = "sector", at = "feet", lift = 33, arc = "row", sweep = "0 -> 1 over 0.1", r0 = "0.7 x reach", r = "reach", ink = "slash", alpha = 0.3, fade = "1 -> 0 after sweep over 0.16" },   # ~ its floor ribbon
+]
+
+[[fx]]
+key = "sword_2"   # Backcut: from his left, flat and low
+like = "blow"
+
+[fx.strike]
+lasts = "0.16 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "slash.C", alpha = 0.45, fade = "1 -> 0 out over 0.2" },
+  { shape = "band", at = "feet", arc = "row", sweeps = "left", sweep = "0 -> 1 over 0.1", r = "reach", z = ["13 -> 29 along", "23 -> 39 along"], tip = 10, ink = "slash", alpha = 0.95, taper = [0, 0.95], fade = "1 -> 0 after sweep over 0.16" },   # ~
+  { shape = "band", at = "feet", arc = "row", sweeps = "left", sweep = "0 -> 1 over 0.1", r = "reach", z = ["11 -> 27 along", "13 -> 29 along"], ink = "slash.E", alpha = 0.5, fade = "1 -> 0 after sweep over 0.16" },
+  { shape = "sector", at = "feet", lift = 26, arc = "row", sweep = "0 -> 1 over 0.1", r0 = "0.7 x reach", r = "reach", ink = "slash", alpha = 0.3, fade = "1 -> 0 after sweep over 0.16" },   # ~ (and from the right: a sector sweeps one way)
+]
+
+[[fx]]
+key = "sword_3"   # Downcut: falling, into the floor; heavy
+like = "blow_heavy"
+
+[fx.strike]
+lasts = "0.2 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "slash.C", alpha = 0.55, fade = "1 -> 0 out over 0.25" },
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["58 -> 0 along", "70 -> 12 along"], tip = 10, ink = "slash", alpha = 0.95, taper = [0, 0.95], fade = "1 -> 0 after sweep over 0.2" },   # ~
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["56 -> -2 along", "58 -> 0 along"], ink = "slash.E", alpha = 0.5, fade = "1 -> 0 after sweep over 0.2" },
+  { shape = "sector", at = "feet", lift = 35, arc = "row", sweep = "0 -> 1 over 0.1", r0 = "0.7 x reach", r = "reach", ink = "slash", alpha = 0.3, fade = "1 -> 0 after sweep over 0.2" },   # ~
+  # NOT (C): the bite in the floor: puffs rising; (B): a ring of strokes lying on the floor
+]
+
+[[fx]]
+key = "break_armor"
+like = "blow"
+
+[fx.strike]
+lasts = "0.16 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "slash.C", alpha = 0.45, fade = "1 -> 0 out over 0.2" },
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["41 -> 7 along", "51 -> 17 along"], tip = 10, ink = "slash", alpha = 0.95, taper = [0, 0.95], fade = "1 -> 0 after sweep over 0.16" },   # ~
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["39 -> 5 along", "41 -> 7 along"], ink = "slash.E", alpha = 0.5, fade = "1 -> 0 after sweep over 0.16" },
+  { shape = "sector", at = "feet", lift = 29, arc = "row", sweep = "0 -> 1 over 0.1", r0 = "0.7 x reach", r = "reach", ink = "slash", alpha = 0.3, fade = "1 -> 0 after sweep over 0.16" },   # ~
+  # NOT (A): its crack: dashes along the crescent's middle
+]
+
+[[fx]]
+key = "knife"
+like = "blow"
+
+[fx.strike]
+lasts = "0.12 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "slash.C", alpha = 0.45, fade = "1 -> 0 out over 0.2" },
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["37 -> 43 along", "43 -> 49 along"], tip = 10, ink = "slash", alpha = 0.95, taper = [0, 0.95], fade = "1 -> 0 after sweep over 0.12" },   # ~
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.1", r = "reach", z = ["35 -> 41 along", "37 -> 43 along"], ink = "slash.E", alpha = 0.5, fade = "1 -> 0 after sweep over 0.12" },
+  { shape = "sector", at = "feet", lift = 43, arc = "row", sweep = "0 -> 1 over 0.1", r0 = "0.7 x reach", r = "reach", ink = "slash", alpha = 0.3, fade = "1 -> 0 after sweep over 0.12" },   # ~
+]
+
+[[fx]]
+key = "overhead"   # Mighty Strike: the whole arc at once, falling
+like = "blow_heavy"
+
+[fx.strike]
+lasts = 0.55
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "slash.C", alpha = 0.55, fade = "1 -> 0 out over 0.25" },
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = ["66 -> -2 in over 0.1", "78 -> 10 in over 0.1"], ink = ["slash.C", "slash"], alpha = [0.95, 0.85], fade = "1 -> 0 after 0.3 over 0.2" },   # the falling front
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = ["64 -> -4 in over 0.1", "66 -> -2 in over 0.1"], ink = "slash.E", alpha = 0.5, fade = "1 -> 0 after 0.3 over 0.2" },   # its dark foot
+  { shape = "sector", at = "feet", lift = 0.8, arc = "row", r0 = "0.925 x reach", r = "0.925 x reach -> 1.075 x reach after 0.1 over 0.02", ink = "blunt", alpha = 0.6, fade = "1 -> 0 out after 0.1 over 0.35" },   # the front lands: the dust line (a ring of no width until the front is down, then fading)
+  # NOT (C): puffs x6 along the far edge, rising
+]
+
+[[fx]]
+key = "thrust"
+like = "blow"
+
+[fx.strike]
+lasts = 0.3
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "pierce.C", alpha = 0.45, fade = "1 -> 0 out over 0.2" },
+  # NOT (B): the thrust line from the tip along his facing to the reach, its dark copy, the point at its head
+]
+
+[fx.hit]
+lasts = 0.15
+layers = [
+  { shape = "rays", at = "hit", n = 4, turn = 45, r = "4 -> 16 out over 0.12", half = 1.2, ink = ["pierce.C", "pierce"], fade = "1 -> 0" },   # the star, an X
+  # NOT (B): through: 12 u on along the blow's way
+  { shape = "glint", at = "hit", r = 8, ink = "pierce.C", alpha = 0.85, fade = "1 -> 0 over 0.06" },
+]
+
+# ---------------------------------------------------------------- the blunt blows
+[[fx]]
+key = "blunt_blow"
+like = "blow"
+
+[fx.hit]
+lasts = 0.4
+layers = [
+  { shape = "ring", at = "hit", n = 12, r = "4 -> 18 out over 0.15", half = 1, ink = "blunt.C", alpha = 0.85, fade = "1 -> 0" },
+  { shape = "rays", at = "hit", n = 6, r = "4 -> 14", length = 5, half = 1, ink = "blunt", alpha = 0.6, fade = "1 -> 0" },   # dust
+  { shape = "glint", at = "hit", r = 10, ink = "blunt.C", alpha = 0.8, fade = "1 -> 0 over 0.08" },   # dome
+]
+
+[[fx]]
+key = "shield_bash"
+like = "blunt_blow"
+
+[fx.windup]
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "blunt.C", alpha = [0.06, 0.12], for = ["own", "foe"] },
+  { shape = "sector", at = "feet", lift = [0.7, 0.1], arc = "row", r = "0 -> reach", ink = "blunt.C", alpha = [0.12, 0.26], for = ["own", "foe"] },
+  { shape = "band", at = "feet", arc = "row", r = "0 -> reach", z = [0, 10], ink = ["blunt.E", "blunt.C"], alpha = [0.85, 0.9], for = ["own", "foe"] },   # the front, standing: it cannot be parried
+  { shape = "sector", at = "feet", lift = [0.7, 0.2], arc = "row", r = "0 -> reach", width = 4, ink = "blunt.C", alpha = 0.75, for = "ally" },   # an ally's front, flat as every blow's
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = [0, 8], ink = ["blunt.E", "blunt.C"], alpha = [0.85, 0.9], for = "own" },   # ~
+  { shape = "band", at = "feet", arc = "row", r = "reach", z = [0, 4], ink = ["blunt.E", "blunt"], alpha = 0.85, for = "foe" },   # ~
+]
+
+[fx.strike]
+lasts = 0.4
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "blunt.C", alpha = 0.45, fade = "1 -> 0" },
+  { shape = "band", at = "feet", arc = "row", r = "18 -> 60 out over 0.08", z = [30, 50], ink = ["blunt", "blunt.C"], alpha = [0.6, 0.9], fade = "1 -> 0 over 0.08" },   # ~ the wave (over the row's arc)
+  # NOT (C): its dust, flung forward
+  { shape = "glint", at = "boss", r = 8, ink = "blunt.C", alpha = 0.8, fade = "1 -> 0 over 0.06" },   # the boss's flash
+]
+
+[[fx]]
+key = "fists"
+like = "blunt_blow"
+
+[fx.strike]
+lasts = 0.3
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "blunt.C", alpha = 0.45, fade = "1 -> 0" },
+  { shape = "band", at = "feet", arc = "row", r = "16 -> 48 over 0.08", z = [40, 48], ink = ["blunt", "blunt.C"], alpha = [0.6, 0.9], fade = "1 -> 0" },   # ~ the front: over the row's arc, not +-20 deg
+  # NOT (B): the fist's streak: the fist now and 0.02, 0.04 s of clip before
+]
+
+[[fx]]
+key = "fists_2"   # the Hook
+like = "blunt_blow"
+
+[fx.strike]
+lasts = 0.3
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "blunt.C", alpha = 0.45, fade = "1 -> 0" },
+  { shape = "band", at = "feet", arc = "row", sweep = "0 -> 1 over 0.08", r = "reach", z = [26, 34], ink = ["blunt", "blunt.C"], alpha = [0.6, 0.9], fade = "1 -> 0" },   # ~ a blunt crescent from his right
+  # NOT (B): the fist's streak
+]
+
+[[fx]]
+key = "kick"
+like = "blunt_blow"
+
+[fx.strike]
+lasts = 0.3
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "blunt.C", alpha = 0.45, fade = "1 -> 0" },
+  { shape = "band", at = "feet", arc = "row", r = "20 -> 64 over 0.08", z = [17, 27], ink = ["blunt", "blunt.C"], alpha = [0.6, 0.9], fade = "1 -> 0" },   # ~
+  # NOT (C, E): dust under the shoved feet of the struck body
+]
+
+# ---------------------------------------------------------------- the shield
+[[fx]]
+key = "shield_wall"
+like = "verb/guard"
+# NOT (A): held: the guard band at his yaw +-75 deg, r 24, z 0 -> 7, and its two end posts ([fx.open])
+
+[fx.parried]   # a blow blocked (the sound's table has `blocked` to come: AP6)
+lasts = 0.22
+layers = [
+  # NOT (A): the guard's flash: 30 deg of the band about the blow's bearing
+  { shape = "glint", at = "boss", r = 12, ink = "parry.C", fade = "1 -> 0 over 0.08" },   # the boss's glint
+  # NOT (C): sparks x4 along the shield's face
+]
+# NOT (C): broken: the band's 20 segments flung outward, tumbling
+
+# ---------------------------------------------------------------- Illusion Slash
+[[fx]]
+key = "illusion_slash"
+like = "verb/projectile"
+
+[fx.cast]
+layers = [
+  { shape = "glint", at = "sword_mid", r = "3 -> 7 in", ink = "slash.C", alpha = 0.9, fade = "0.667 -> 1" },   # the blade's glow
+  { shape = "glint", at = "sword_tip", r = "2 -> 5 in", ink = "slash.C", alpha = 0.9, fade = "0.667 -> 1" },
+  # NOT (B): the edge lit: a streak from the blade's base to its tip
+  # NOT (A): the lane (own): fill, filled part, front, rims, from under `spawn` along his facing
+]
+
+[fx.release]
+lasts = 0.1
+layers = [
+  { shape = "glint", at = "spawn", r = 14, ink = "slash.C", alpha = 0.9, fade = "1 -> 0 out over 0.08" },
+]
+# NOT (D): flight: the wave (a crescent of 6 segments, chord 26, tilted 30 deg), its four ghosts, its light on the lane
+# NOT (C, E): end: frays flung on; a cut mark on the world
+
+# ---------------------------------------------------------------- the guns
+[[fx]]
+key = "musket"
+like = "verb/projectile"
+
+[fx.release]
+lasts = 0.8
+layers = [
+  { shape = "glint", at = "muzzle", r = 10, ink = "powder.C", fade = "1 -> 0 out over 0.05" },   # flash
+  { shape = "rays", at = "muzzle", n = 6, r = "6 -> 14 over 0.05", half = 1.2, ink = ["powder.C", "powder"], fade = "1 -> 0 over 0.05" },   # ~ rays: facing the eye, not 25 deg off the shot's line
+  # NOT (B): the flame: a streak 18 long along the shot's line
+  # NOT (C): smoke x3: glints drifting 10 forward and 20 up over 0.8 s
+]
+# NOT (C): on the world: grit
+
+[[fx]]
+key = "carbine"
+like = "verb/projectile"
+
+[fx.release]
+lasts = 0.4
+layers = [
+  { shape = "glint", at = "muzzle", r = 6, ink = "powder.C", fade = "1 -> 0 over 0.05" },
+  { shape = "rays", at = "muzzle", n = 4, r = "4 -> 9 over 0.05", half = 1, ink = ["powder.C", "powder"], fade = "1 -> 0 over 0.05" },
+  # NOT (C): a wisp rising
+]
+
+# ---------------------------------------------------------------- marks (F: written, not made yet)
+[[fx]]
+key = "status/expose"
+
+[fx.mark]
+layers = [
+  { shape = "ring", at = "chest", off = [0, 0, 4], n = 8, skip = [1, 4, 6], r = 11, half = 1.4, ink = "air.E", alpha = 0.9 },   # the cracked ring, dark line
+  { shape = "ring", at = "chest", off = [0, 0, 4], n = 8, skip = [1, 4, 6], r = 11, half = 0.8, ink = "air.C", alpha = 0.85 },   # light line
+  # NOT (F, C): shards falling from its gaps; its birth: the ring bursts
+]
+
+[[fx]]
+key = "status/stagger"
+
+[fx.mark]
+layers = [
+  { shape = "glint", at = "over", off = [0, 0, 4], n = 3, out = 7, spin = 1.667, r = 1.6, ink = "parry.C", alpha = 0.9 },   # sparks circling over the head
+]
+
+[[fx]]
+key = "status/slow"
+
+[fx.mark]
+layers = [
+  { shape = "glint", at = "feet", n = 3, round = "floor", out = 12, r = 3, ink = "ground.E", alpha = 0.85 },   # clods, dark (a glint faces the eye: they do not lie on the floor)
+  { shape = "glint", at = "feet", n = 3, round = "floor", out = 12, r = 1.6, ink = "ground.C", alpha = 0.9 },   # clods, light
+  # NOT (F, C): a heavy trail behind the feet while it moves
+]
+# NOT (F): Weakened: tendrils at each wrist, swaying; thorns. Knocked Down: the dust ring (a sector
+# r 8 -> 26, 4 wide, step 15: writable as a moment) and puffs. Far: one glint at the chest.

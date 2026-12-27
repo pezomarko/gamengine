@@ -1,0 +1,46 @@
+# The Elder's reel, part 20 (ELDER-KIT.md 5): the Block with the focus against the Sparring Master, in Classic,
+# and a Mend cut by his blow. After reel.conf's part 20: ElderClassic at -420,-1344,40 facing 180 (west, the master's
+# post at -512,-1344 92 u ahead: he comes at her; the yard open behind her, so the camera does not come in close
+# as it does with her back to the west wall: T4 5). The master's Drill winds up 700 ms and strikes 1 blunt every
+# 2.5 s (T4 5): half of 1 is 1, so the block is seen and heard, not read from the number (2.4). Not run.
+#
+# `press Shift 6` holds the guard 6 s without holding the script (AP1's press that does not block); a foe that
+# strikes her becomes her Classic target by itself (T4 5).
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 2
+look 0 30
+pointer 4 4
+wait frames 3
+dump
+shot 60-before
+
+step the Block raised, two blows taken on the book
+wait stance "Sparring Master" windup 15
+press Shift 6
+shots 70 60-block-1
+dump
+wait stance "Sparring Master" windup 4
+shots 70 60-block-2
+dump
+sleep 2
+
+# Mend pressed 0.6 s into his wind-up: his strike at 0.70 s lands inside its 150 ms cast (on_damage): the wilt
+# at the tip, the charge stopped, the cut's chime.
+step a Mend cut by his blow
+wait stance "Sparring Master" windup 6
+sleep 0.6
+press 2 0
+shots 40 70-mend-cut
+dump
+quit

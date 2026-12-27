@@ -1,0 +1,97 @@
+# The Elder's kit (2026-12-25, A8): her designer's sets (ELDER-KIT.md 1 to 3), in the built form of
+# assets/content/sounds.toml (AP5 on main; the Sorceress's sets as AP6a carried them on skills/standard), each
+# named by her row's `sound = "<key>"` (to be added to her seven rows: wand, mend, brace, purify, briar,
+# sanctuary, grass_blow). The knife is everybody's (SOLDIER-KIT.md 1.12: its set is his kit's). Her statuses'
+# sets are heard by their bits, whoever laid them: Regen's pulse by the zone's `Healed`, the Cleanse's mark by a
+# cleansable bit cleared on a body a cleanse's pulse reached (ELDER-KIT.md 2.2). Read by sounds_check.py against
+# sounds.rs's rules; her nine patches are patches.toml's (refused by the real check until they are made).
+
+# ---- Wand (ELDER-KIT.md 1.1) ----
+[[set]]
+key = "wand"
+# the CAST's first tick (own: the press; P6), stopped at the release, or cut: today's rising tone, quick.
+cast = { patch = "cast", pitch = "charge", gain = 0.22, at = "tip", stop = ["release", "cut"] }
+cut = { patch = "blunt_swing", pitch = 2.20, gain = 0.25, at = "tip" }
+# the release tick: a soft thump of force, today's launch under it.
+release = { patch = "blunt_swing", pitch = 1.85, gain = 0.55, at = "tip", layer = { patch = "launch", pitch = 1.40, gain = 0.20 } }
+# the drawn impact on a body is the hit's sound (blunt, its damage kind): no `hit` line.
+impact_body = { patch = "blunt_hit", pitch = 1.25, gain = 0.75, at = "impact" }
+impact = { patch = "blunt_hit", pitch = 1.45, gain = 0.45, at = "impact" }
+
+# ---- Mend (1.2) ----
+[[set]]
+key = "mend"
+cast = { patch = "cast", pitch = "charge", gain = 0.28, at = "tip", stop = ["release", "cut"] }
+cut = { patch = "boon_end", pitch = 1.60, gain = 0.30, at = "tip" }
+release = { patch = "boon_land", pitch = 1.45, gain = 0.50, at = "tip" }
+# the dart's landing on a body: the heal's own sound (a packet of 0: no hit word comes).
+impact_body = { patch = "heal_rise", pitch = 1.00, gain = 0.85, at = "impact" }
+impact = { patch = "heal_rise", pitch = 1.60, gain = 0.30, at = "impact" }
+
+# ---- Regen (1.9, 2.1): every Regen on any body ----
+[[set]]
+key = "status/regen"
+# Regen lands: nothing of its own (Mend's landing, a field's strike or Purify's wash says it): no `mark` line.
+# A pulse: the zone's Healed for the body (health came back); every Regen pulses on the zone's whole second,
+# so at most two in a frame, the nearest.
+pulse = { patch = "heal_rise", pitch = 1.30, gain = 0.28, at = "body", most = 2 }
+
+# ---- the Cleanse (2.2): a status lifted ----
+[[set]]
+key = "status/cleanse"
+# its mark: a cleansable bit cleared on a body a cleanse's pulse reached, within a band's interval.
+mark = { patch = "cleanse_lift", pitch = 1.00, gain = 0.70, at = "body", most = 3 }
+
+# ---- Block with the focus (1.3, 2.4) ----
+[[set]]
+key = "brace"
+# the guard raised: the GUARD stance's first frame.
+open = { patch = "page_flutter", pitch = 1.00, gain = 0.30, at = "palm_l" }
+# A blow blocked and the guard broken have no beat yet (the A6 answer 8: they come with the new cues, by the
+# blow's kind). When they do, hers are:
+#   blocked (slash) = { patch = "book_block", pitch = 1.10, gain = 0.85, at = "palm_l" }
+#   blocked (pierce) = { patch = "book_block", pitch = 1.25, gain = 0.85, at = "palm_l" }
+#   blocked (blunt) = { patch = "book_block", pitch = 0.90, gain = 0.85, at = "palm_l" }
+#   blocked (heavy, any kind) = the kind's, layer = { patch = "blunt_hit", pitch = 0.60, gain = 0.50 }
+#   blocked (an element's blow) = the kind's, and the element's impact as on the world at its gain
+#   broken = { patch = "book_block", pitch = 0.70, gain = 1.00, at = "palm_l", layer = { patch = "blunt_hit", pitch = 0.60, gain = 0.90 } }
+
+# ---- Purify (1.4) ----
+[[set]]
+key = "purify"
+cast = { patch = "cast", pitch = "charge", gain = 0.28, at = "palm_l", stop = ["release", "cut"] }
+cut = { patch = "boon_end", pitch = 1.60, gain = 0.30, at = "palm_l" }
+# the release tick (another's: the area's tick): the wash, the cleanse's sweep low under the heal's chime.
+release = { patch = "cleanse_lift", pitch = 0.80, gain = 0.85, at = "feet", layer = { patch = "heal_rise", pitch = 0.80, gain = 0.50 } }
+
+# ---- Briar Patch (1.5) ----
+[[set]]
+key = "briar"
+cast = { patch = "grass_charge", pitch = "charge", gain = 0.55, at = "tip", stop = ["release", "cut"] }
+cut = { patch = "grass_wither", pitch = 1.60, gain = 0.35, at = "tip" }
+# its strike: the release tick (another's: the area's tick), where she aimed.
+release = { patch = "thorn_burst", pitch = 1.00, gain = 0.95, at = "aim" }
+# each of its eleven pulses (the field's own clock), at the field.
+pulse = { patch = "grass_hit", pitch = 0.80, gain = 0.30, at = "aim" }
+# each body pricked: the zone's word of the grass hit; the nearest three.
+caught = { patch = "grass_hit", pitch = 1.15, vary = 0.06, gain = 0.50, at = "hit", most = 3 }
+# its removal.
+ends = { patch = "grass_wither", pitch = 1.00, gain = 0.50, at = "aim" }
+
+# ---- Healing Spring (1.6) ----
+[[set]]
+key = "sanctuary"
+cast = { patch = "cast", pitch = "charge", gain = 0.32, at = "tip", stop = ["release", "cut"] }
+cut = { patch = "boon_end", pitch = 1.60, gain = 0.30, at = "tip" }
+release = { patch = "heal_rise", pitch = 0.75, gain = 0.95, at = "aim", layer = { patch = "spring_bubble", pitch = 0.90, gain = 0.55 } }
+pulse = { patch = "spring_bubble", pitch = 1.00, gain = 0.30, at = "aim" }
+ends = { patch = "boon_end", pitch = 0.90, gain = 0.45, at = "aim" }
+
+# ---- Thorn Flick (1.7): every Grass body's bare hands ----
+[[set]]
+key = "grass_blow"
+cast = { patch = "grass_charge", pitch = "charge", gain = 0.30, at = "palm_r", stop = ["release", "cut"] }
+cut = { patch = "grass_wither", pitch = 1.80, gain = 0.30, at = "palm_r" }
+release = { patch = "grass_hit", pitch = 1.70, gain = 0.40, at = "palm_r" }
+impact_body = { patch = "grass_hit", pitch = 1.00, gain = 0.80, at = "impact" }
+impact = { patch = "grass_hit", pitch = 1.35, gain = 0.40, at = "impact" }

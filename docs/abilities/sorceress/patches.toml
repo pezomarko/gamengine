@@ -1,0 +1,103 @@
+# The Sorceress kit's new patches (SORCERESS-KIT.md 4), in the synthesiser's own terms
+# (crates/gm-client/src/sound/synth.rs `Part`): source, freq Hz, sweep_to Hz, vibrato
+# [rate Hz, depth], attack/hold/decay ms (decay to -60 dB), gain, filter [mode, from Hz, to Hz, q]
+# (q: 0.3 sharp, 1.4 none; the cutoff is clamped to 20..3675 Hz by render_part), and one new
+# field, `start` ms: when the part begins (0 when left out; today every part begins at 0).
+# A patch is as long as its latest part's start + attack + hold + decay; it is rendered mono
+# f32 at 22,050 Hz and normalised to a peak of 0.8 x its level. Bytes = samples x 4.
+#
+# synth_check.py renders these with a port of render() into audio/A4/*.wav and measures them.
+
+[[patch]]
+name = "fire_charge"          # the cast's gathering roar; stretched to a cast by pitch = 0.340 s / cast s
+level = 0.6
+parts = [
+  { source = "noise", attack = 300, hold = 20, decay = 20, gain = 1.0,  filter = ["band", 420, 1500, 0.55] },
+  { source = "noise", attack = 240, hold = 60, decay = 40, gain = 0.7,  filter = ["low", 260, 520, 0.8] },
+  { source = "sine", freq = 70, sweep_to = 110, attack = 280, hold = 30, decay = 30, gain = 0.35 },
+  { source = "noise", start = 35,  attack = 0.5, hold = 0.5, decay = 8, gain = 0.45, filter = ["high", 2600, 2600, 0.7] },
+  { source = "noise", start = 95,  attack = 0.5, hold = 0.5, decay = 8, gain = 0.35, filter = ["high", 2600, 2600, 0.7] },
+  { source = "noise", start = 150, attack = 0.5, hold = 0.5, decay = 8, gain = 0.50, filter = ["high", 2600, 2600, 0.7] },
+  { source = "noise", start = 225, attack = 0.5, hold = 0.5, decay = 8, gain = 0.40, filter = ["high", 2600, 2600, 0.7] },
+  { source = "noise", start = 290, attack = 0.5, hold = 0.5, decay = 8, gain = 0.55, filter = ["high", 2600, 2600, 0.7] },
+]
+
+[[patch]]
+name = "fire_release"         # the whoomph of a release: a bolt leaves, a cone bursts
+level = 0.8
+parts = [
+  { source = "sine", freq = 150, sweep_to = 60, attack = 3, hold = 18, decay = 150, gain = 0.55 },
+  { source = "noise", attack = 3, hold = 25, decay = 190, gain = 2.6, filter = ["band", 1800, 450, 0.5] },
+  { source = "noise", attack = 2, hold = 10, decay = 120, gain = 1.0, filter = ["low", 1200, 300, 0.8] },
+  { source = "noise", attack = 0.5, hold = 1, decay = 10, gain = 0.4, filter = ["high", 3000, 3000, 0.8] },
+  { source = "noise", start = 60,  attack = 0.5, hold = 0.5, decay = 9, gain = 0.35, filter = ["high", 2400, 2400, 0.7] },
+  { source = "noise", start = 120, attack = 0.5, hold = 0.5, decay = 9, gain = 0.25, filter = ["high", 2400, 2400, 0.7] },
+]
+
+[[patch]]
+name = "fire_impact"          # the burst where fire lands: a body, the world, the cone's catch, the fireball
+level = 0.9
+parts = [
+  { source = "sine", freq = 160, sweep_to = 45, attack = 2, hold = 25, decay = 260, gain = 0.6 },
+  { source = "noise", attack = 1, hold = 20, decay = 260, gain = 1.6, filter = ["low", 2400, 450, 0.7] },
+  { source = "noise", attack = 2, hold = 15, decay = 200, gain = 1.4, filter = ["band", 900, 300, 0.6] },
+  { source = "noise", attack = 30, hold = 0, decay = 230, gain = 0.18, filter = ["high", 2000, 2800, 1.0] },
+  { source = "noise", start = 25,  attack = 0.5, hold = 0.5, decay = 8, gain = 0.45, filter = ["high", 2800, 2800, 0.7] },
+  { source = "noise", start = 70,  attack = 0.5, hold = 0.5, decay = 8, gain = 0.38, filter = ["high", 2800, 2800, 0.7] },
+  { source = "noise", start = 130, attack = 0.5, hold = 0.5, decay = 8, gain = 0.30, filter = ["high", 2800, 2800, 0.7] },
+  { source = "noise", start = 200, attack = 0.5, hold = 0.5, decay = 8, gain = 0.22, filter = ["high", 2800, 2800, 0.7] },
+]
+
+[[patch]]
+name = "fire_out"             # a fire put out: the Burn's end, a cast snuffed, a bolt dying in the air, a refused cast's fizzle
+level = 0.5
+parts = [
+  { source = "noise", attack = 12, hold = 25, decay = 160, gain = 1.0, filter = ["high", 1800, 700, 0.9] },
+  { source = "noise", attack = 6, hold = 10, decay = 110, gain = 1.1, filter = ["band", 1000, 350, 0.6] },
+]
+
+[[patch]]
+name = "blunt_swing"          # a stick, a boot, a mace through the air (blunt family)
+level = 0.45
+parts = [
+  { source = "noise", attack = 18, hold = 22, decay = 95, gain = 1.0, filter = ["band", 380, 1300, 0.5] },
+  { source = "sine", freq = 92, sweep_to = 62, attack = 12, hold = 18, decay = 85, gain = 0.3 },
+]
+
+[[patch]]
+name = "blunt_hit"            # a blunt blow landing on a body (blunt family)
+level = 0.85
+parts = [
+  { source = "sine", freq = 165, sweep_to = 70, attack = 1, hold = 6, decay = 100, gain = 0.6 },
+  { source = "noise", attack = 1, hold = 4, decay = 60, gain = 1.3, filter = ["low", 1400, 450, 0.8] },
+  { source = "noise", attack = 0.5, hold = 1, decay = 18, gain = 1.4, filter = ["band", 1100, 1100, 0.35] },
+  { source = "triangle", freq = 480, sweep_to = 320, attack = 0.5, hold = 2, decay = 45, gain = 0.45 },
+]
+
+[[patch]]
+name = "boon_land"            # a boon lands (Quickened at 1.2); at 1.5 and half gain, a bane lifts (Silenced ends)
+level = 0.45
+parts = [
+  { source = "triangle", freq = 520, sweep_to = 1040, vibrato = [7, 0.015], attack = 25, hold = 60, decay = 230, gain = 1.0 },
+  { source = "sine", freq = 1040, sweep_to = 2080, attack = 40, hold = 40, decay = 200, gain = 0.4 },
+  { source = "noise", attack = 60, hold = 0, decay = 220, gain = 0.12, filter = ["high", 3500, 3500, 1.0] },
+]
+
+[[patch]]
+name = "boon_end"             # a boon ends (Quickened at 1.2)
+level = 0.35
+parts = [
+  { source = "triangle", freq = 1040, sweep_to = 620, attack = 8, hold = 25, decay = 200, gain = 1.0 },
+  { source = "sine", freq = 2080, sweep_to = 1240, attack = 8, hold = 15, decay = 150, gain = 0.3 },
+]
+
+[[patch]]
+name = "silence_land"         # Silence lands: a bell with a hand over it (the Seal's strike, a body silenced)
+level = 0.7
+parts = [
+  { source = "sine", freq = 233, attack = 1, hold = 3, decay = 260, gain = 1.0, filter = ["low", 2400, 260, 1.0] },
+  { source = "sine", freq = 597, attack = 1, hold = 3, decay = 170, gain = 0.6, filter = ["low", 2400, 260, 1.0] },
+  { source = "sine", freq = 1071, attack = 1, hold = 2, decay = 110, gain = 0.45, filter = ["low", 2400, 260, 1.0] },
+  { source = "sine", freq = 150, sweep_to = 75, attack = 1, hold = 6, decay = 100, gain = 0.6 },
+  { source = "noise", attack = 20, hold = 30, decay = 150, gain = 0.25, filter = ["low", 700, 200, 0.9] },
+]

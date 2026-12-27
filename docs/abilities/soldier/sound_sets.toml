@@ -1,0 +1,162 @@
+# The Soldier kit's sound sets (SOLDIER-KIT.md 1, 2.6 and 3), one per ability, beat by beat: what
+# assets/content/sounds.toml will hold for his rows' `sound` keys (A1 10.2 P5b), in the terms of her kit
+# (SORCERESS-KIT.md 0.8). A6, team Abilities, designer seat, 2026-12-24.
+#
+#   patch  a patch of synth.rs (today's), of ../sorceress/patches.toml (hers) or of patches.toml (his)
+#   pitch  the playback step (the mixer clamps 0.25-4); lower is longer
+#   gain   times the distance's 1/(1 + d/256) (the gun's own reach: 1.13); the own body's at the listener
+#   at     where it is heard from (an anchor of SOLDIER-KIT.md 0.4)
+#   start  the tick or the event it starts on
+#   stop   "runs out" (its length / pitch), or "Stop" (the accepted 8 ms fade) on the event named
+#   layer  a second (third) cue on the same frame
+# A blow's strike: the own body's at its predicted active_from (AP3), another's at its SWING sample. A hit:
+# the zone's word, shown on the drawn blow (FEEL.md 3.5), heard on every struck body within hearing by its
+# damage kind (the architect's decision since her kit).
+
+[[set]]
+ability = "sword"
+beats = [
+  { beat = "strike", patch = "slash_swing", pitch = 1.00, gain = 0.75, at = "GRIP (own: the listener)", start = "the strike tick", stop = "runs out (0.13 s)" },
+  { beat = "hit", patch = "slash_hit", pitch = 1.00, gain = 0.90, at = "HIT", start = "the word of the hit, shown", stop = "runs out (0.12 s)" },
+]
+
+[[set]]
+ability = "sword_2"
+beats = [
+  { beat = "strike", patch = "slash_swing", pitch = 1.12, gain = 0.70, at = "GRIP", start = "the strike tick", stop = "runs out (0.12 s)", note = "a whole tone over the Sword's: the second cut answers the first" },
+  { beat = "hit", patch = "slash_hit", pitch = 1.06, gain = 0.90, at = "HIT", start = "the word", stop = "runs out" },
+]
+
+[[set]]
+ability = "sword_3"
+beats = [
+  { beat = "the heave", patch = "dash", pitch = 0.62, gain = 0.25, at = "FEET (own: the listener)", start = "the wind-up's first tick (own: the press, predicted; others: the WINDUP sample)", stop = "Stop at the strike, or runs out (0.40 s)", note = "a heavy blow is heard coming (2.1)" },
+  { beat = "strike", patch = "slash_swing", pitch = 0.70, gain = 0.80, at = "GRIP", start = "the strike tick", stop = "runs out (0.19 s)", layer = "blunt_swing: pitch 0.80, gain 0.45 (the weight)" },
+  { beat = "hit", patch = "slash_hit", pitch = 0.62, gain = 0.90, at = "HIT", start = "the word", stop = "runs out (0.20 s)", layer = "blunt_hit: pitch 0.70, gain 0.70 (the heavy thump)" },
+  { beat = "the knockdown lands", patch = "land", pitch = 0.70, gain = 0.60, at = "the struck body's hips", start = "0.26 s after its DOWN stance began (the fall's hips reach the floor)", stop = "runs out (0.17 s)", layer = "blunt_hit: pitch 0.55, gain 0.40" },
+  { beat = "the getting up", patch = "dash", pitch = 1.60, gain = 0.30, at = "the body", start = "the DOWN stance ends", stop = "runs out (0.16 s)" },
+]
+
+[[set]]
+ability = "thrust"
+beats = [
+  { beat = "strike", patch = "slash_swing", pitch = 1.55, gain = 0.55, at = "GRIP", start = "the strike tick", stop = "runs out (0.08 s)", layer = "blunt_swing: pitch 1.70, gain 0.20 (the lunge's push)" },
+  { beat = "hit", patch = "pierce_hit", pitch = 1.00, gain = 0.90, at = "HIT", start = "the word", stop = "runs out (0.05 s)" },
+]
+
+[[set]]
+ability = "shield_bash"
+beats = [
+  { beat = "strike", patch = "blunt_swing", pitch = 0.85, gain = 0.65, at = "SHIELD", start = "the strike tick", stop = "runs out (0.16 s)" },
+  { beat = "hit", patch = "blunt_hit", pitch = 0.85, gain = 0.90, at = "HIT", start = "the word", stop = "runs out", layer = "shield_wood: pitch 1.00, gain 0.70 (the shield's planks on the body)" },
+]
+
+[[set]]
+ability = "shield_wall"
+beats = [
+  { beat = "raised", patch = "blunt_swing", pitch = 0.70, gain = 0.25, at = "SHIELD", start = "the GUARD stance's first tick", stop = "runs out (0.19 s)" },
+  { beat = "a slash blocked", patch = "shield_wood", pitch = 1.10, gain = 0.70, at = "BOSS", start = "a word of a hit with absorbed over 0, on him", stop = "runs out", layer = "shield_iron: pitch 1.00, gain 0.55" },
+  { beat = "a pierce blocked", patch = "shield_wood", pitch = 1.30, gain = 0.75, at = "BOSS", start = "the same", stop = "runs out", layer = "shield_iron: pitch 1.20, gain 0.25" },
+  { beat = "a blunt blow blocked", patch = "shield_wood", pitch = 0.85, gain = 0.90, at = "BOSS", start = "the same", stop = "runs out", layer = "shield_iron: pitch 0.80, gain 0.30" },
+  { beat = "a heavy blow blocked (any kind)", patch = "(the kind's two)", pitch = 0, gain = 0, at = "BOSS", start = "the same", stop = "runs out", layer = "blunt_hit: pitch 0.60, gain 0.50 under them" },
+  { beat = "a bullet or an arrow blocked", patch = "shield_wood", pitch = 1.40, gain = 0.70, at = "BOSS", start = "the word of the bolt's hit, absorbed", stop = "runs out", layer = "shield_iron: pitch 1.50, gain 0.35" },
+  { beat = "an element's bolt blocked", patch = "shield_wood", pitch = 1.20, gain = 0.50, at = "BOSS", start = "the same", stop = "runs out", layer = "the element's impact on the world, at its gain" },
+  { beat = "broken", patch = "shield_iron", pitch = 0.70, gain = 1.00, at = "BOSS", start = "Moment::GuardBroke (own) / BrokeGuard (the striker); others: GUARD then STAGGER on a word of a hit", stop = "runs out (0.20 s)", layer = "blunt_hit: pitch 0.60, gain 0.90; and the zone's stagger (today's cue)" },
+  { beat = "lowered", patch = "", pitch = 0, gain = 0, at = "", start = "", stop = "", note = "silent" },
+]
+
+[[set]]
+ability = "overhead"
+beats = [
+  { beat = "the heave", patch = "dash", pitch = 0.55, gain = 0.30, at = "FEET (own: the listener)", start = "the wind-up's first tick", stop = "Stop at the strike, or runs out (0.45 s)" },
+  { beat = "strike", patch = "slash_swing", pitch = 0.62, gain = 0.80, at = "GRIP", start = "the strike tick", stop = "runs out (0.21 s)", layer = "blunt_swing: pitch 0.70, gain 0.55" },
+  { beat = "the front lands", patch = "land", pitch = 0.75, gain = 0.50, at = "FLOOR@ the far edge's middle (80 u ahead)", start = "0.10 s after the strike (the falling front's end), hit or miss", stop = "runs out (0.16 s)" },
+  { beat = "hit", patch = "slash_hit", pitch = 0.55, gain = 0.90, at = "HIT", start = "the word", stop = "runs out (0.22 s)", layer = "blunt_hit: pitch 0.60, gain 0.85" },
+]
+
+[[set]]
+ability = "illusion_slash"
+beats = [
+  { beat = "cast", patch = "launch", pitch = 0.80, gain = 0.35, at = "GRIP (own: the listener)", start = "the CAST's first tick (own: the press, the accepted own-cast cue)", stop = "Stop at the release; Stop if the cast is cut (nothing else: a blade has no fizzle)" },
+  { beat = "release", patch = "slash_swing", pitch = 0.95, gain = 0.80, at = "SPAWN", start = "the release tick (own: the predicted Fire; others: the bolt's first sample, at its owner)", stop = "runs out", layer = "launch: pitch 1.20, gain 0.35 (the wave leaving)" },
+  { beat = "through a body", patch = "slash_hit", pitch = 1.15, gain = 0.80, at = "HIT", start = "each body's word", stop = "runs out", note = "at most three" },
+  { beat = "on the world", patch = "slash_hit", pitch = 1.60, gain = 0.40, at = "IMPACT", start = "the drawn wave meets the world", stop = "runs out" },
+]
+
+[[set]]
+ability = "break_armor"
+beats = [
+  { beat = "strike", patch = "slash_swing", pitch = 0.85, gain = 0.80, at = "GRIP", start = "the strike tick", stop = "runs out (0.15 s)", layer = "blunt_swing: pitch 0.90, gain 0.35" },
+  { beat = "hit", patch = "slash_hit", pitch = 0.80, gain = 0.90, at = "HIT", start = "the word", stop = "runs out", layer = "crack: pitch 1.00, gain 0.75 (Exposed lands); boon_end: pitch 0.62, gain 0.45 (Weakened lands)" },
+]
+
+[[set]]
+ability = "fists"
+beats = [
+  { beat = "strike", patch = "blunt_swing", pitch = 1.30, gain = 0.45, at = "FIST_R", start = "the strike tick", stop = "runs out (0.10 s)" },
+  { beat = "hit", patch = "blunt_hit", pitch = 1.30, gain = 0.75, at = "HIT", start = "the word", stop = "runs out" },
+]
+
+[[set]]
+ability = "fists_2"
+beats = [
+  { beat = "strike", patch = "blunt_swing", pitch = 1.15, gain = 0.50, at = "FIST_R", start = "the strike tick", stop = "runs out" },
+  { beat = "hit", patch = "blunt_hit", pitch = 1.15, gain = 0.80, at = "HIT", start = "the word", stop = "runs out" },
+]
+
+[[set]]
+ability = "kick"
+beats = [
+  { beat = "strike", patch = "blunt_swing", pitch = 0.95, gain = 0.60, at = "TOE_R", start = "the strike tick", stop = "runs out", note = "her kit's, the same" },
+  { beat = "hit", patch = "blunt_hit", pitch = 0.95, gain = 0.85, at = "HIT", start = "the word", stop = "runs out" },
+]
+
+[[set]]
+ability = "knife"
+beats = [
+  { beat = "strike", patch = "slash_swing", pitch = 1.40, gain = 0.40, at = "GRIP", start = "the strike tick", stop = "runs out (0.09 s)", note = "quiet: 'silent' in MODES.md 3.7" },
+  { beat = "hit", patch = "slash_hit", pitch = 1.30, gain = 0.70, at = "HIT", start = "the word", stop = "runs out" },
+]
+
+[[set]]
+ability = "musket"
+beats = [
+  { beat = "the shot", patch = "gunshot", pitch = 1.00, gain = 1.00, at = "MUZZLE (own: the listener)", start = "the shot's tick (own: the predicted Fire; others: the one-tick CAST, else the bolt's first sample)", stop = "runs out (0.40 s)", reach = "1/(1 + d/768), to 4,096 u (proposed: SOLDIER-KIT.md 6)" },
+  { beat = "hit", patch = "pierce_hit", pitch = 0.85, gain = 0.90, at = "HIT", start = "the word (own: on the drawn tracer's end)", stop = "runs out" },
+  { beat = "on the world", patch = "pierce_hit", pitch = 1.40, gain = 0.35, at = "IMPACT", start = "the drawn tracer's end on the world", stop = "runs out" },
+  { beat = "reload: the pan", patch = "click", pitch = 0.80, gain = 0.40, at = "MUZZLE", start = "0.05 s into the RELOAD stance", stop = "runs out", reach = "1/(1 + d/128) (MODES.md 3.8: the reload audible at 400 u)" },
+  { beat = "reload: a cartridge torn", patch = "dash", pitch = 2.20, gain = 0.15, at = "MUZZLE", start = "0.45 s", stop = "runs out (0.11 s)", reach = "the same" },
+  { beat = "reload: the ramrod", patch = "ram", pitch = 1.00, gain = 0.45, at = "MUZZLE", start = "0.95, 1.35, 1.75 s (three strokes)", stop = "runs out (0.17 s)", reach = "the same" },
+  { beat = "reload: the lock cocked", patch = "click", pitch = 0.60, gain = 0.50, at = "MUZZLE", start = "2.50 s", stop = "runs out", layer = "click: pitch 0.90, gain 0.50, at 2.58 s", reach = "the same" },
+  { beat = "empty", patch = "click", pitch = 0.70, gain = 0.40, at = "the listener", start = "a press with no round in the magazine and none carried", stop = "runs out" },
+]
+
+[[set]]
+ability = "carbine"
+beats = [
+  { beat = "a shot", patch = "gunshot", pitch = 1.60, gain = 0.55, at = "MUZZLE", start = "each shot's tick", stop = "runs out (0.25 s), or Stop at the gun's next shot", reach = "as the musket's" },
+  { beat = "hit", patch = "pierce_hit", pitch = 1.10, gain = 0.70, at = "HIT", start = "the word", stop = "runs out" },
+  { beat = "reload: the magazine out", patch = "shield_iron", pitch = 2.40, gain = 0.30, at = "MUZZLE", start = "0.30 s into RELOAD", stop = "runs out", reach = "1/(1 + d/128)" },
+  { beat = "reload: in", patch = "shield_iron", pitch = 2.00, gain = 0.35, at = "MUZZLE", start = "1.60 s", stop = "runs out", layer = "click: pitch 1.00, gain 0.40", reach = "the same" },
+  { beat = "reload: the bolt", patch = "click", pitch = 0.80, gain = 0.45, at = "MUZZLE", start = "2.20 s", stop = "runs out", layer = "click: pitch 1.10, gain 0.45, at 2.27 s", reach = "the same" },
+]
+
+[[set]]
+ability = "parry (a foe's, against his blows)"
+beats = [
+  { beat = "met", patch = "parry", pitch = 1.00, gain = 1.00, at = "the contact", start = "the parrier's Moment::Parried, or its window closing within 0.25 s", stop = "runs out", note = "today's clang: the parry's alone (IDENTITY 4)" },
+  { beat = "the riposte", patch = "slash_swing", pitch = 1.20, gain = 0.60, at = "the parrier", start = "the same frame", stop = "runs out", note = "her kit's riposte, now in the slash family (her line 19)" },
+  { beat = "the riposte lands", patch = "slash_hit", pitch = 1.20, gain = 0.80, at = "HIT", start = "the riposte's word", stop = "runs out" },
+]
+
+[[set]]
+ability = "marks"
+beats = [
+  { beat = "Exposed lands", patch = "", pitch = 0, gain = 0, at = "", start = "", stop = "", note = "the blow's crack is its sound (Break Armor's hit)" },
+  { beat = "Exposed ends", patch = "boon_land", pitch = 1.60, gain = 0.40, at = "the body", start = "the bit cleared", stop = "runs out (0.20 s)", note = "the armour back" },
+  { beat = "Weakened lands", patch = "boon_end", pitch = 0.62, gain = 0.45, at = "the body", start = "the bit appears (with Break Armor's hit)", stop = "runs out (0.38 s)" },
+  { beat = "Weakened ends", patch = "", pitch = 0, gain = 0, at = "", start = "", stop = "", note = "silent (IDENTITY 5)" },
+  { beat = "Slowed lands, ends", patch = "", pitch = 0, gain = 0, at = "", start = "", stop = "", note = "nothing: the hit that brings it is heard; the stride says its end" },
+  { beat = "Staggered", patch = "stagger", pitch = 1.00, gain = 1.00, at = "the body", start = "the STAGGER stance (today's cue)", stop = "runs out" },
+  { beat = "Knocked Down", patch = "land", pitch = 0.70, gain = 0.60, at = "the body", start = "its fall's landing (0.26 s into DOWN), whoever knocked it down", stop = "runs out", layer = "blunt_hit: pitch 0.55, gain 0.40" },
+]

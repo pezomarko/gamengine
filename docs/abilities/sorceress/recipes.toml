@@ -1,0 +1,428 @@
+# The Sorceress kit's effect recipes (SORCERESS-KIT.md 1 and 2), beat by beat, as the
+# primitives of fx.rs and the one new primitive, `tongue` (SORCERESS-KIT.md 0.5). A coder
+# writes the interpreter; every look is decided here. Second agent of A4, 2026-12-24.
+#
+# A [[beat]] is one beat of one ability: what is drawn from its tick for its span. Its
+# `layers` are drawn in order (later over earlier). Each layer:
+#   what   its name in the spec
+#   prim   glint | streak | tongue | sector | band | straight_band | teeth | wall | disc | line | slash
+#   at     the anchor (SORCERESS-KIT.md 0.3): HEAD PALM_L PALM_R SPAWN FEET CHEST OVER AIM IMPACT HIT BOLT
+#   n      how many
+#   size   sizes in units; "a -> b curve" grows from a to b over the beat by the curve (0.6)
+#   ink    ink.tone (0.4: convert to linear for the vertex); "a -> b" a gradient from base to tip,
+#          inner to outer, or bottom to top
+#   alpha  coverage; "a -> b curve" over the beat
+#   motion what it does over the beat besides growing
+#   tris   triangles of ONE of it at its largest (fx.rs counts; 7.5-degree segments unless
+#          `step = 15` is said, which needs the segment step of SORCERESS-KIT.md 6)
+# fx_budget2.py sums n x tris per beat. "S" is the press tick; times in seconds after a beat's tick.
+
+# ---------------------------------------------------------------- Firebolt (`firebolt`)
+[[beat]]
+ability = "firebolt"
+beat = "cast"
+span = "the cast: u from 0 at S to 1 at the release (13 ticks at 64 Hz, 4 at 20 Hz); gone at once at the release or when the cast is cut"
+layers = [
+  { what = "halo", prim = "glint", at = "HEAD", n = 1, size = "r 6 -> 12 in", ink = "fire.M", alpha = "0.35 -> 0.55 lin", tris = 4 },
+  { what = "core", prim = "glint", at = "HEAD", n = 1, size = "r 2.5 -> 4.5 in", ink = "fire.C", alpha = "1.0", tris = 4 },
+  { what = "tongues", prim = "tongue", at = "HEAD", n = 3, size = "bases 3 u apart across the eye line, 2 u over HEAD; height 4 -> 9 in x flicker; half-width 1.5", ink = "fire.C -> fire.M; dark copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", motion = "lean jittered +-10 deg by flicker's phase", tris = 2 },
+  { what = "embers", prim = "streak", at = "HEAD", n = 2, size = "length 3, half-width 0.8; rise 0 -> 12 lin on a 0.30 s loop, the second a half loop later", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.9 x (1 - loop)", tris = 2 },
+  { what = "the free hand", prim = "glint", at = "PALM_L", n = 1, size = "r 3 -> 5 in", ink = "fire.M", alpha = "0.5", tris = 4 },
+]
+
+[[beat]]
+ability = "firebolt"
+beat = "release"
+span = "0.12 s from the release tick"
+layers = [
+  { what = "flash", prim = "glint", at = "SPAWN", n = 1, size = "r 14", ink = "fire.C", alpha = "0.9 -> 0 out over 0.10 s", tris = 4 },
+  { what = "flare", prim = "tongue", at = "SPAWN", n = 5, size = "bases on a circle r 4 facing the eye, every 72 deg; height 7 -> 0 gutter; half-width 2", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", motion = "each leans out from the circle's centre", tris = 2 },
+]
+
+[[beat]]
+ability = "firebolt"
+beat = "travel"
+span = "from the release until the bolt ends (0.15 s to the dummy 208 u away)"
+layers = [
+  { what = "halo", prim = "glint", at = "BOLT", n = 1, size = "r 20 (its radius 4 x 5)", ink = "fire.M", alpha = "0.35", tris = 4 },
+  { what = "head", prim = "glint", at = "BOLT", n = 1, size = "r 9.6 (x 2.4)", ink = "fire.C", alpha = "1.0", tris = 4 },
+  { what = "streak", prim = "streak", at = "BOLT", n = 1, size = "back along its way, length min(96, flown), half-width 4.8", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.9", tris = 2 },
+  { what = "trail", prim = "tongue", at = "BOLT", n = 4, size = "lying back along its way: bases 6, 14, 24, 36 u behind the head, lengths 10, 9, 7, 6 x flicker, half-widths 3, 2.5, 2, 1.5", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.9, tip 0; copy 0.5", tris = 2 },
+  { what = "embers", prim = "streak", at = "BOLT", n = 3, size = "at its places 0.05, 0.10, 0.15 s ago, fallen 60 t^2; length 2.5 along the fall", ink = "fire.C", alpha = "0.8 x (1 - age / 0.2)", tris = 2 },
+]
+
+[[beat]]
+ability = "firebolt"
+beat = "impact on a body"
+span = "0.30 s from the drawn impact (the zone's word shown there, FEEL.md 3.4, 3.5)"
+layers = [
+  { what = "flash", prim = "glint", at = "HIT", n = 1, size = "r 16", ink = "fire.C", alpha = "0.9 -> 0 out over 0.12 s", tris = 4 },
+  { what = "burst", prim = "tongue", at = "HIT", n = 6, size = "bases on a circle facing the eye, r 6 -> 14 out over 0.25 s, every 60 deg; height 12 -> 4 flare; half-width 2.5", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", motion = "leaning out from the circle's centre; gutter over the last 0.1 s", tris = 2 },
+  { what = "embers", prim = "streak", at = "HIT", n = 3, size = "flung out 60 u/s at every 120 deg and up 80 u/s, falling 120 u/s^2; length 3", ink = "fire.C", alpha = "1 -> 0 lin over 0.4 s", tris = 2 },
+]
+
+[[beat]]
+ability = "firebolt"
+beat = "impact on the world"
+span = "0.30 s; the scorch 3 s"
+layers = [
+  { what = "flash", prim = "glint", at = "IMPACT", n = 1, size = "r 12", ink = "fire.C", alpha = "0.8 -> 0 out over 0.10 s", tris = 4 },
+  { what = "burst", prim = "tongue", at = "IMPACT", n = 4, size = "r 4 -> 10, height 9 -> 3 flare, half-width 2", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+  { what = "scorch", prim = "disc", at = "IMPACT", n = 1, size = "r 6 on the surface it met", ink = "scorch.M", alpha = "0.55, fading lin over its last 1 s", tris = 20 },
+]
+
+# ---------------------------------------------------------------- Flame Burst (`flame_burst`)
+[[beat]]
+ability = "flame_burst"
+beat = "cast"
+span = "the cast: u over 13 ticks at 64 Hz, 4 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "HEAD", n = 1, size = "r 6 -> 12 in", ink = "fire.M", alpha = "0.35 -> 0.55 lin", tris = 4 },
+  { what = "core", prim = "glint", at = "HEAD", n = 1, size = "r 2.5 -> 4.5 in", ink = "fire.C", alpha = "1.0", tris = 4 },
+  { what = "tongues", prim = "tongue", at = "HEAD", n = 4, size = "as Firebolt's cast", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+  { what = "embers", prim = "streak", at = "HEAD", n = 2, size = "as Firebolt's cast", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.9", tris = 2 },
+  { what = "the free hand", prim = "glint", at = "PALM_L", n = 1, size = "r 3 -> 5 in", ink = "fire.M", alpha = "0.5", tris = 4 },
+]
+
+[[beat]]
+ability = "flame_burst"
+beat = "telegraph (own)"
+span = "from S to the release, the cone of SORCERESS-KIT.md 2.1 at FEET along her view"
+layers = [
+  { what = "faint fill", prim = "sector", at = "FEET", n = 1, size = "the true footprint (2.1): 8 segments of the fan", ink = "fire.M", alpha = "0.10 at the apex -> 0.14 at the rim", tris = 16 },
+  { what = "filled part", prim = "sector", at = "FEET", n = 1, size = "the footprint out to u x its reach at each bearing", ink = "fire.M", alpha = "0.20 -> 0.34 at the front", tris = 16 },
+  { what = "the front", prim = "sector", at = "FEET", n = 1, size = "a ring 4 u wide at u x reach", ink = "fire.C", alpha = "0.75", tris = 16 },
+  { what = "rim: the foot stripe", prim = "band", at = "FEET", n = 1, size = "z 0 -> 4 on the far edge (8 segments) and the two sides (1 quad each)", ink = "fire.E -> fire.M (bottom to top)", alpha = "0.85", tris = 20 },
+  { what = "rim: the top stripe", prim = "band", at = "FEET", n = 1, size = "z 4 -> 8, the same edge", ink = "fire.M -> fire.C", alpha = "0.85 -> 0.90", tris = 20 },
+]
+
+[[beat]]
+ability = "flame_burst"
+beat = "telegraph (a foe's)"
+span = "as the own, seen by a body she fights"
+layers = [
+  { what = "faint fill", prim = "sector", at = "FEET", n = 1, size = "as the own", ink = "fire.M", alpha = "0.10 -> 0.14", tris = 16 },
+  { what = "filled part", prim = "sector", at = "FEET", n = 1, size = "as the own", ink = "fire.M", alpha = "0.20 -> 0.34", tris = 16 },
+  { what = "the front", prim = "sector", at = "FEET", n = 1, size = "as the own", ink = "fire.C", alpha = "0.75", tris = 16 },
+  { what = "rim: the foot stripe", prim = "band", at = "FEET", n = 1, size = "z 0 -> 4", ink = "fire.E -> fire.M", alpha = "0.85", tris = 20 },
+  { what = "rim: teeth", prim = "teeth", at = "FEET", n = 36, size = "a triangle 16 u wide, 8 u tall, standing on the stripe (z 4 -> 12), one every 16 u of edge: the far arc 115 u (8) and the sides 2 x 220 u (28)", ink = "fire.M -> fire.C (base to apex)", alpha = "0.85 -> 0.90", tris = 1 },
+]
+
+[[beat]]
+ability = "flame_burst"
+beat = "telegraph (an ally's)"
+span = "as the own, seen by a body of her side"
+layers = [
+  { what = "faint fill", prim = "sector", at = "FEET", n = 1, size = "as the own", ink = "fire.M", alpha = "0.10 -> 0.14", tris = 16 },
+  { what = "filled part", prim = "sector", at = "FEET", n = 1, size = "as the own", ink = "fire.M", alpha = "0.20 -> 0.34", tris = 16 },
+  { what = "the front", prim = "sector", at = "FEET", n = 1, size = "as the own", ink = "fire.C", alpha = "0.75", tris = 16 },
+  { what = "rim: dashes", prim = "band", at = "FEET", n = 1, size = "both stripes of the own rim, 40 u of band then 24 u of gap along the edge: 9 dashes on its 555 u, 2 on the far arc (2 segments a stripe: 8 triangles each) and 7 on the sides (a quad a stripe: 4 each)", ink = "as the own rim", alpha = "as the own rim", tris = 44 },
+]
+
+[[beat]]
+ability = "flame_burst"
+beat = "release (the blast)"
+span = "0.35 s from the release tick; the rim stays 0.10 s fading"
+layers = [
+  { what = "floor flash", prim = "sector", at = "FEET", n = 1, size = "the true footprint", ink = "fire.C", alpha = "0.50 -> 0 out over 0.15 s", tris = 16 },
+  { what = "the fan, row 1", prim = "tongue", at = "FEET", n = 5, size = "standing on the floor at 60 u out, bearings -24 to +24 every 12; height 24 x flicker; half-width 5; from the release", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", motion = "leaning 25 deg away from her; flare over 0.06 s, gutter over 0.25 s", tris = 2 },
+  { what = "the fan, row 2", prim = "tongue", at = "FEET", n = 7, size = "at 130 u, bearings -27 to +27 every 9; height 32; half-width 6; from 0.04 s", ink = "fire.C -> fire.M; copy fire.E", alpha = "as row 1", motion = "as row 1", tris = 2 },
+  { what = "the fan, row 3", prim = "tongue", at = "FEET", n = 9, size = "at 200 u, bearings -28 to +28 every 7; height 40; half-width 7; from 0.08 s", ink = "fire.C -> fire.M; copy fire.E", alpha = "as row 1", motion = "as row 1", tris = 2 },
+  { what = "the rim, going", prim = "band", at = "FEET", n = 1, size = "the telegraph's rim", ink = "as the rim", alpha = "x (1 - t / 0.10)", tris = 40 },
+]
+
+[[beat]]
+ability = "flame_burst"
+beat = "caught (each body)"
+span = "0.30 s from the zone's word of the hit, shown at its tick"
+layers = [
+  { what = "flash", prim = "glint", at = "HIT", n = 1, size = "r 12", ink = "fire.C", alpha = "0.9 -> 0 out over 0.10 s", tris = 4 },
+  { what = "burst", prim = "tongue", at = "HIT", n = 4, size = "r 4 -> 10 out, height 10 -> 3 flare, half-width 2", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+]
+
+# ---------------------------------------------------------------- Parry (`parry`)
+[[beat]]
+ability = "parry"
+beat = "the window"
+span = "from the press for the window (10 ticks at 64 Hz, 3 at 20 Hz)"
+layers = [
+  { what = "the guard band", prim = "band", at = "FEET", n = 1, size = "her yaw +-45 deg, r 26, z 30 -> 44 (12 segments)", ink = "parry.M (bottom) -> parry.C (top)", alpha = "0.55 -> 0.60, falling lin to 0 over the window", tris = 24 },
+]
+
+[[beat]]
+ability = "parry"
+beat = "met a blow"
+span = "0.30 s from the moment (Moment::Parried for her; for others the window closing within 0.25 s, SOUND.md 3)"
+layers = [
+  { what = "star", prim = "streak", at = "the contact: FEET + 26 u toward the attacker + 36 up", n = 8, size = "rays from the contact, every 45 deg from 22.5, length 6 -> 22 out over 0.15 s, half-width 1.6", ink = "parry.C -> parry.M", alpha = "base 1.0, tip 0", tris = 2 },
+  { what = "flash", prim = "glint", at = "the contact", n = 1, size = "r 14", ink = "parry.C", alpha = "1.0 -> 0 out over 0.10 s", tris = 4 },
+  { what = "the riposte", prim = "slash", at = "FEET", n = 1, size = "today's slash (fx.rs Effects::draw) of the riposte's arc: reach 72, 90 deg, toward the attacker, its sweep 0.10 s, gone 0.24 s after", ink = "slash.M, its leading edge slash.C", alpha = "as today's slash", tris = 148 },
+]
+
+[[beat]]
+ability = "parry"
+beat = "whiff"
+span = "the window ran out: 0.40 s (the whiff's lock: 26 ticks at 64 Hz, 8 at 20 Hz)"
+layers = [
+  { what = "the band, spent", prim = "band", at = "FEET", n = 1, size = "the guard band sinking 6 u", ink = "smoke.C", alpha = "0.35 -> 0 lin", tris = 24 },
+]
+
+# ---------------------------------------------------------------- Quickening (`haste`)
+[[beat]]
+ability = "haste"
+beat = "the gesture"
+span = "0.45 s from S (presentation after the tick: SORCERESS-KIT.md 6)"
+layers = [
+  { what = "rising ring", prim = "wall", at = "FEET", n = 1, size = "r 20, 6 u tall, its foot rising z 0 -> 56 out over 0.30 s", ink = "air.C (bottom) -> air.C (top)", alpha = "bottom 0.60, top 0; all x (1 - t) over the last 0.10 s", tris = 48 },
+  { what = "wind lines", prim = "streak", at = "FEET", n = 6, size = "round her at r 16 every 60 deg, rising z 4 -> 50 out over 0.30 s, length 12, half-width 1", ink = "air.C", alpha = "tail 0, head 0.7", tris = 2 },
+]
+
+[[beat]]
+ability = "haste"
+beat = "Quickened (the mark)"
+span = "for its 10 s, while the body moves faster than 100 u/s"
+layers = [
+  { what = "streaks", prim = "streak", at = "the body: shoulder z 44, hip 28, knee 12", n = 3, size = "back along its travel, length speed x 0.08 s (30 u at 375 u/s), half-width 1", ink = "air.C", alpha = "tail 0, head 0.55", tris = 2 },
+]
+
+# ---------------------------------------------------------------- Fireball (`fireball`)
+[[beat]]
+ability = "fireball"
+beat = "cast"
+span = "the cast: u over 26 ticks at 64 Hz, 8 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "HEAD", n = 1, size = "r 8 -> 16 in", ink = "fire.M", alpha = "0.35 -> 0.60 lin", tris = 4 },
+  { what = "core", prim = "glint", at = "HEAD", n = 1, size = "r 3 -> 6 in", ink = "fire.C", alpha = "1.0", tris = 4 },
+  { what = "tongues", prim = "tongue", at = "HEAD", n = 5, size = "height 5 -> 12 in x flicker, half-width 2", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+  { what = "embers", prim = "streak", at = "HEAD", n = 4, size = "rising 16 u on 0.30 s loops a quarter apart, length 4", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.9", tris = 2 },
+  { what = "gathering", prim = "streak", at = "HEAD", n = 6, size = "each comes in from r 24 to 0 on a 0.20 s loop, turning 90 deg on the way, length 6, half-width 1.2; loops a sixth apart", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.8 x u", tris = 2 },
+  { what = "the free hand", prim = "glint", at = "PALM_L", n = 1, size = "r 3 -> 6 in", ink = "fire.M", alpha = "0.5", tris = 4 },
+]
+
+[[beat]]
+ability = "fireball"
+beat = "telegraph: the predicted footprint (own)"
+span = "from S until the burst (2.2): r 96 at where the bolt would end now; held at the release on the bolt's line"
+layers = [
+  { what = "faint fill", prim = "sector", at = "AIM", n = 1, size = "r 0 -> 96, step 15", ink = "fire.M", alpha = "0.14", tris = 48 },
+  { what = "the front", prim = "sector", at = "AIM", n = 1, size = "a ring 4 u wide at u x 96, step 15", ink = "fire.C", alpha = "0.75", tris = 48 },
+  { what = "rim", prim = "band", at = "AIM", n = 1, size = "two stripes, z 0 -> 4 -> 8, r 96, step 15", ink = "fire.E -> fire.M, fire.M -> fire.C", alpha = "0.85, 0.90", tris = 96 },
+]
+
+[[beat]]
+ability = "fireball"
+beat = "release"
+span = "0.15 s from the release tick"
+layers = [
+  { what = "flash", prim = "glint", at = "SPAWN", n = 1, size = "r 20", ink = "fire.C", alpha = "1.0 -> 0 out over 0.12 s", tris = 4 },
+  { what = "flare", prim = "tongue", at = "SPAWN", n = 8, size = "bases on r 6 every 45 deg, height 10 -> 0 gutter, half-width 2.5", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+]
+
+[[beat]]
+ability = "fireball"
+beat = "travel"
+span = "from the release until it bursts (0.23 s to the dummy 208 u away)"
+layers = [
+  { what = "halo", prim = "glint", at = "BOLT", n = 1, size = "r 30 (its radius 6 x 5)", ink = "fire.M", alpha = "0.35", tris = 4 },
+  { what = "head", prim = "glint", at = "BOLT", n = 1, size = "r 14.4 (x 2.4)", ink = "fire.C", alpha = "1.0", tris = 4 },
+  { what = "streak", prim = "streak", at = "BOLT", n = 1, size = "length min(63, flown), half-width 7.2", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.9", tris = 2 },
+  { what = "trail", prim = "tongue", at = "BOLT", n = 6, size = "bases 8, 18, 30, 44, 60, 78 u behind, lengths 18, 16, 14, 12, 10, 8 x flicker, half-widths 5, 4.5, 4, 3, 2.5, 2", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.9, tip 0; copy 0.5", tris = 2 },
+  { what = "embers", prim = "streak", at = "BOLT", n = 5, size = "at its places 0.04 to 0.20 s ago, fallen; length 3", ink = "fire.C", alpha = "0.8 -> 0 with age", tris = 2 },
+]
+
+[[beat]]
+ability = "fireball"
+beat = "impact (the burst)"
+span = "0.40 s from the burst; the scorch 4 s"
+layers = [
+  { what = "flash", prim = "glint", at = "IMPACT", n = 1, size = "r 40", ink = "fire.C", alpha = "1.0 -> 0 out over 0.10 s", tris = 4 },
+  { what = "floor fill", prim = "sector", at = "IMPACT, dropped to the floor", n = 1, size = "r 0 -> 96 out over 0.12 s (48 segments)", ink = "fire.C (inner) -> fire.M (outer)", alpha = "0.60 / 0.40, falling lin to 0 by 0.35 s", tris = 96 },
+  { what = "ring of tongues", prim = "tongue", at = "IMPACT, on the floor", n = 16, size = "standing at the front, r 10 -> 96 out over 0.20 s; height 30 -> 10 flare; half-width 6", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", motion = "leaning 30 deg out; gutter over the last 0.15 s", tris = 2 },
+  { what = "column", prim = "tongue", at = "IMPACT", n = 4, size = "height 40 -> 0 gutter over 0.40 s, half-width 6", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0", tris = 2 },
+  { what = "embers", prim = "streak", at = "IMPACT", n = 8, size = "flung out 120 u/s every 45 deg and up 150 u/s, falling 120 u/s^2; length 4", ink = "fire.C", alpha = "1 -> 0 lin over 0.6 s", tris = 2 },
+  { what = "scorch", prim = "disc", at = "IMPACT, on the floor", n = 1, size = "r 30", ink = "scorch.M", alpha = "0.5, fading over its last 1.5 s", tris = 20 },
+]
+
+[[beat]]
+ability = "fireball"
+beat = "caught (each body)"
+span = "0.30 s from the zone's word of the hit"
+layers = [
+  { what = "flash", prim = "glint", at = "HIT", n = 1, size = "r 12", ink = "fire.C", alpha = "0.9 -> 0 out over 0.10 s", tris = 4 },
+  { what = "burst", prim = "tongue", at = "HIT", n = 4, size = "r 4 -> 10, height 10 -> 3 flare, half-width 2", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+]
+
+# ---------------------------------------------------------------- Seal of Silence (`seal_of_silence`)
+[[beat]]
+ability = "seal_of_silence"
+beat = "cast"
+span = "the cast: u over 26 ticks at 64 Hz, 8 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "HEAD", n = 1, size = "r 6 -> 12 in", ink = "silence.M", alpha = "0.45 -> 0.60 lin", tris = 4 },
+  { what = "core", prim = "glint", at = "HEAD", n = 1, size = "r 2.5 -> 4.5 in", ink = "silence.C", alpha = "1.0", tris = 4 },
+  { what = "orbit", prim = "glint", at = "HEAD", n = 4, size = "r 1.5, circling HEAD at r 8 in the plane facing the eye, a turn in 0.40 s, a quarter apart", ink = "silence.C", alpha = "0.9", tris = 4 },
+  { what = "the free hand", prim = "glint", at = "PALM_L", n = 1, size = "r 3 -> 5 in", ink = "silence.M", alpha = "0.5", tris = 4 },
+]
+
+[[beat]]
+ability = "seal_of_silence"
+beat = "telegraph (own)"
+span = "from S to the strike: the circle r 128 at AIM (2.3), following the aim until the release"
+layers = [
+  { what = "faint fill", prim = "sector", at = "AIM", n = 1, size = "r 0 -> 128, step 15", ink = "silence.M", alpha = "0.16", tris = 48 },
+  { what = "swept part", prim = "sector", at = "AIM", n = 1, size = "from the bearing pointing back at her, anticlockwise through 360 u deg, step 15", ink = "silence.M", alpha = "0.36", tris = 48 },
+  { what = "the hand", prim = "line", at = "AIM", n = 1, size = "from AIM to the rim at the sweep's bearing, 3 u wide", ink = "silence.C", alpha = "0.85", tris = 2 },
+  { what = "rim", prim = "band", at = "AIM", n = 1, size = "one stripe z 0 -> 8, r 128, step 15", ink = "silence.E (bottom) -> silence.C (top)", alpha = "0.85 -> 0.90", tris = 48 },
+]
+
+[[beat]]
+ability = "seal_of_silence"
+beat = "telegraph (a foe's)"
+span = "as the own, seen by a body she fights"
+layers = [
+  { what = "faint fill", prim = "sector", at = "AIM", n = 1, size = "as the own", ink = "silence.M", alpha = "0.16", tris = 48 },
+  { what = "swept part", prim = "sector", at = "AIM", n = 1, size = "as the own", ink = "silence.M", alpha = "0.36", tris = 48 },
+  { what = "the hand", prim = "line", at = "AIM", n = 1, size = "as the own", ink = "silence.C", alpha = "0.85", tris = 2 },
+  { what = "rim: the foot stripe", prim = "band", at = "AIM", n = 1, size = "z 0 -> 4, step 15", ink = "silence.E -> silence.M", alpha = "0.85", tris = 48 },
+  { what = "rim: teeth", prim = "teeth", at = "AIM", n = 50, size = "16 u wide, 8 u tall, every 16 u of its 804 u", ink = "silence.M -> silence.C", alpha = "0.85 -> 0.90", tris = 1 },
+]
+
+[[beat]]
+ability = "seal_of_silence"
+beat = "strike"
+span = "0.35 s from the release tick"
+layers = [
+  { what = "dark flash", prim = "sector", at = "AIM", n = 1, size = "the disc r 128, step 15", ink = "silence.E", alpha = "0.60 -> 0 out over 0.30 s", tris = 48 },
+  { what = "ring wave", prim = "sector", at = "AIM", n = 1, size = "a ring 6 u wide closing from r 128 to 0 in over 0.20 s, step 15", ink = "silence.C", alpha = "0.85", tris = 48 },
+  { what = "the walls come down", prim = "wall", at = "AIM", n = 1, size = "r 128, height 96 -> 0 in over 0.25 s (the area's own height)", ink = "silence.C (bottom) -> silence.C (top)", alpha = "bottom 0.70, top 0", tris = 48 },
+  { what = "the seal's centre", prim = "glint", at = "AIM + 4 up", n = 1, size = "r 24", ink = "silence.C", alpha = "0.9 -> 0 out over 0.15 s", tris = 4 },
+]
+
+[[beat]]
+ability = "seal_of_silence"
+beat = "caught (each body)"
+span = "0.20 s from the zone's word of the hit (its 5 blunt)"
+layers = [
+  { what = "ring", prim = "streak", at = "HIT", n = 12, size = "a ring facing the eye, r 4 -> 18 out over 0.15 s, 12 streaks", ink = "blunt.C", alpha = "0.85 -> 0 lin", tris = 2 },
+  { what = "dome", prim = "glint", at = "HIT", n = 1, size = "r 10", ink = "blunt.C", alpha = "0.8 -> 0 over 0.08 s", tris = 4 },
+]
+
+[[beat]]
+ability = "seal_of_silence"
+beat = "Silenced (the mark)"
+span = "for its 8 s"
+layers = [
+  { what = "the broken ring, dark line", prim = "streak", at = "OVER", n = 7, size = "a ring r 9 facing the eye in 8 arcs of 45 deg, the one from 22.5 to 67.5 deg left out; half-width 1.6", ink = "silence.E", alpha = "0.9", tris = 2 },
+  { what = "the broken ring, light line", prim = "streak", at = "OVER", n = 7, size = "the same over it, half-width 1.0", ink = "silence.C", alpha = "0.95", tris = 2 },
+  { what = "the stroke", prim = "streak", at = "OVER", n = 2, size = "through the centre from the gap (45 deg) to 225 deg, dark (1.6) then light (1.0)", ink = "silence.E, silence.C", alpha = "0.9, 0.95", tris = 2 },
+]
+
+# ---------------------------------------------------------------- Ember Flick (`fire_blow`)
+[[beat]]
+ability = "fire_blow"
+beat = "cast"
+span = "the cast: u over 7 ticks at 64 Hz, 2 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "PALM_R", n = 1, size = "r 3 -> 7 in", ink = "fire.M", alpha = "0.40", tris = 4 },
+  { what = "core", prim = "glint", at = "PALM_R", n = 1, size = "r 1.5 -> 3 in", ink = "fire.C", alpha = "1.0", tris = 4 },
+  { what = "tongues", prim = "tongue", at = "PALM_R", n = 2, size = "height 2 -> 5 in x flicker, half-width 1", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+]
+
+[[beat]]
+ability = "fire_blow"
+beat = "release"
+span = "0.08 s"
+layers = [
+  { what = "flash", prim = "glint", at = "PALM_R", n = 1, size = "r 8", ink = "fire.C", alpha = "0.9 -> 0 out", tris = 4 },
+  { what = "flare", prim = "tongue", at = "PALM_R", n = 3, size = "r 3, height 5 -> 0 gutter, half-width 1.5", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0", tris = 2 },
+]
+
+[[beat]]
+ability = "fire_blow"
+beat = "travel"
+span = "until it ends (0.12 s to 208 u)"
+layers = [
+  { what = "halo", prim = "glint", at = "BOLT", n = 1, size = "r 15 (its radius 3 x 5)", ink = "fire.M", alpha = "0.35", tris = 4 },
+  { what = "head", prim = "glint", at = "BOLT", n = 1, size = "r 7.2", ink = "fire.C", alpha = "1.0", tris = 4 },
+  { what = "streak", prim = "streak", at = "BOLT", n = 1, size = "length min(96, flown), half-width 3.6", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.9", tris = 2 },
+  { what = "trail", prim = "tongue", at = "BOLT", n = 2, size = "bases 5 and 12 u behind, lengths 7 and 5, half-widths 2 and 1.5", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.9, tip 0", tris = 2 },
+  { what = "embers", prim = "streak", at = "BOLT", n = 2, size = "at its places 0.05 and 0.10 s ago, fallen; length 2", ink = "fire.C", alpha = "0.8 -> 0", tris = 2 },
+]
+
+[[beat]]
+ability = "fire_blow"
+beat = "impact"
+span = "0.20 s (on a body); the scorch 2 s (on the world)"
+layers = [
+  { what = "flash", prim = "glint", at = "HIT or IMPACT", n = 1, size = "r 10 (8 on the world)", ink = "fire.C", alpha = "0.9 -> 0 out over 0.08 s", tris = 4 },
+  { what = "puff", prim = "tongue", at = "HIT or IMPACT", n = 4, size = "r 4 -> 10 out, height 7 -> 2 flare, half-width 1.5 (3 on the world)", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0", tris = 2 },
+  { what = "scorch (on the world only)", prim = "disc", at = "IMPACT", n = 1, size = "r 4", ink = "scorch.M", alpha = "0.5", tris = 20 },
+]
+
+# ---------------------------------------------------------------- Staff (`staff`)
+[[beat]]
+ability = "staff"
+beat = "wind-up: the wedge (own)"
+span = "WINDUP: 10 ticks at 64 Hz, 3 at 20 Hz; the wedge of fx.rs wedge_on_the_floor, 64 u x 70 deg, recoloured"
+layers = [
+  { what = "faint fill", prim = "sector", at = "FEET", n = 1, size = "the wedge (10 segments)", ink = "blunt.C", alpha = "0.05 -> 0.12 (today's)", tris = 20 },
+  { what = "filled part", prim = "sector", at = "FEET", n = 1, size = "out to (time / wind-up) x 64", ink = "blunt.C", alpha = "0.08 -> 0.22", tris = 20 },
+  { what = "outline, dark", prim = "sector", at = "FEET", n = 1, size = "the far edge (rim 1.9 u) and the two side lines, as today", ink = "blunt.E", alpha = "0.80", tris = 24 },
+  { what = "outline, light", prim = "sector", at = "FEET", n = 1, size = "the same 1.9 u inside the dark one", ink = "blunt.C", alpha = "0.80", tris = 24 },
+  { what = "the side's band", prim = "band", at = "FEET", n = 1, size = "on the far edge, z 0 -> 4 (own whole; a foe's teeth 8 u wide, 4 u tall; an ally's dashed)", ink = "blunt.E -> blunt.C", alpha = "0.85", tris = 20 },
+]
+
+[[beat]]
+ability = "staff"
+beat = "strike: the blunt arc"
+span = "from the strike tick: the sweep in max(active, 0.10 s), gone 0.16 s after"
+layers = [
+  { what = "the arc", prim = "slash", at = "FEET", n = 1, size = "today's slash geometry for 64 u x 70 deg (wedge lit, flat ribbon, two bands 6 u tall)", ink = "blunt.M, its leading edge blunt.C (no white)", alpha = "as today's slash; linger 0.16 s, not 0.24", tris = 124 },
+]
+
+[[beat]]
+ability = "staff"
+beat = "hit"
+span = "0.20 s from the drawn strike (the zone's word shown there); both bodies held 2 ticks (31 ms) at 64 Hz, 1 tick (50 ms) at 20 Hz"
+layers = [
+  { what = "ring", prim = "streak", at = "HIT", n = 12, size = "a ring facing the eye, r 4 -> 18 out over 0.15 s", ink = "blunt.C", alpha = "0.85 -> 0 lin", tris = 2 },
+  { what = "dust", prim = "streak", at = "HIT", n = 6, size = "short radial strokes 4 -> 14 u out, length 5, every 60 deg", ink = "blunt.M", alpha = "0.6 -> 0 over 0.4 s", tris = 2 },
+  { what = "dome", prim = "glint", at = "HIT", n = 1, size = "r 10", ink = "blunt.C", alpha = "0.8 -> 0 over 0.08 s", tris = 4 },
+]
+
+# ---------------------------------------------------------------- Burning (the mark of Firebolt, Flame Burst, Fireball)
+[[beat]]
+ability = "burn"
+beat = "Burning (the mark)"
+span = "for its time (6 s from Firebolt, 5 from Flame Burst, 8 from Fireball)"
+layers = [
+  { what = "tongues", prim = "tongue", at = "the body: the shoulders (z 44, 10 u either side across the eye line), the hip (z 28, 6 u), a foot (z 4, -6 u)", n = 4, size = "height 6 to 10 x flicker, half-width 2", ink = "fire.C -> fire.M; copy fire.E", alpha = "base 0.95, tip 0; copy 0.5", tris = 2 },
+  { what = "embers", prim = "streak", at = "the shoulders", n = 2, size = "rising 20 u on 0.50 s loops, length 3", ink = "fire.M -> fire.C", alpha = "tail 0, head 0.8", tris = 2 },
+]
+
+[[beat]]
+ability = "burn"
+beat = "Burning: a pulse"
+span = "each whole second of the zone's clock while it holds: 0.12 s"
+layers = [
+  { what = "flare", prim = "tongue", at = "as the mark", n = 4, size = "the mark's tongues x 1.6 for 0.10 s", ink = "as the mark", alpha = "as the mark", tris = 0 },
+  { what = "glint", prim = "glint", at = "HIT (the body's centre)", n = 1, size = "r 8", ink = "fire.C", alpha = "0.8 -> 0 over 0.12 s", tris = 4 },
+]
+
+[[beat]]
+ability = "burn"
+beat = "Burning ends"
+span = "0.40 s"
+layers = [
+  { what = "the tongues gutter", prim = "tongue", at = "as the mark", n = 4, size = "gutter over 0.30 s", ink = "as the mark", alpha = "as the mark", tris = 2 },
+  { what = "smoke", prim = "glint", at = "CHEST", n = 1, size = "r 6, rising 10 u over 0.40 s", ink = "smoke.C", alpha = "0.5 -> 0 lin", tris = 4 },
+]
+
+# ---------------------------------------------------------------- Far (beyond 1,200 u from the eye: SORCERESS-KIT.md 0.7)
+[[beat]]
+ability = "far"
+beat = "a status mark beyond 1,200 u"
+span = "instead of Burning's or Silenced's mark"
+layers = [
+  { what = "glint", prim = "glint", at = "CHEST", n = 1, size = "r 8", ink = "fire.M (Burning) or silence.M (Silenced)", alpha = "0.8 x flicker", tris = 4 },
+]
