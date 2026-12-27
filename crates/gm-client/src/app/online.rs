@@ -1019,6 +1019,17 @@ fn crouch_drop_of(e: &gm_net::client::RenderEntity) -> f32 {
     }
 }
 
+/// A land's gate's sentence (`said.gate_<key>`; docs/WORLD.md, "A gate that opens by the
+/// journey"): the words table finds no `said` row by its key at run time, so each gate's is
+/// named here.
+fn gate_said(key: &str) -> Option<&'static str> {
+    Some(w(match key {
+        "narrows" => W::SaidGateNarrowsText,
+        "pass" => W::SaidGatePassText,
+        _ => return None,
+    }))
+}
+
 pub(super) fn online(
     opts: &Options,
     sim: &Sim,
@@ -1371,6 +1382,7 @@ impl App {
         if self.waits_for_land() {
             return Some(self.here());
         }
+        self.keep_gates();
         let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());
         };
@@ -2039,10 +2051,9 @@ impl App {
             FromZone::Practice(answer) => self.on_practice(answer),
             FromZone::RiteLate => self.on_rite_late(),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
-            // What the world shows of it (the arena's gate), then what the HUD does.
+            // What the HUD does with it (what the world shows of it: `keep_gates`).
             FromZone::Journey(journey) => {
                 self.on_journey_step(&journey);
-                self.on_journey(&journey);
                 self.hud_journey(journey)
             }
             FromZone::Stalls(stalls) => {
@@ -2144,17 +2155,38 @@ impl App {
         }
     }
 
-    /// Where the character stands on its journey, as the zone says on arrival and after
-    /// each change (START.md 5). What the world shows of it (LOOK.md 16: a prop's `when`):
-    /// the arena asks for the rite, so its gate stands open to the bound and chained to
-    /// everybody else.
-    fn on_journey(&mut self, journey: &gm_net::control::Journey) {
+    /// What the character's journey, as the zone last said it (START.md 5), shows of the
+    /// world (LOOK.md 16: a prop's `when`), before the frame's ticks are predicted: the
+    /// arena asks for the rite, so its gate stands open to the bound and chained to
+    /// everybody else; a land's gates (docs/WORLD.md, "A gate that opens by the journey")
+    /// stand open or shut by their leaves' `when`, the bars of the shut ones are walls to
+    /// the own body's prediction as to the zone's mover, and within reach of one its
+    /// sentence is the tracker's.
+    fn keep_gates(&mut self) {
+        let gates = self.land.as_ref().map_or(&[][..], |l| l.world.gates());
+        let Some(o) = &mut self.online else {
+            return;
+        };
+        let (Some(j), Some(c)) = (&o.hud.journey, &mut o.client) else {
+            return;
+        };
+        let shut = |g: &&gm_land::gate::Gate| g.shut_to(&j.passed, j.bound);
+        let own = c.mover.aabb();
+        let near = gates
+            .iter()
+            .filter(shut)
+            .find(|g| own.gap(&g.bar) < NPC_REACH);
+        let said = near.and_then(|g| gate_said(&g.key));
+        c.set_wards(gates.iter().filter(shut).map(|g| g.bar).collect());
+        let mut open: Vec<String> = (gates.iter().filter(|g| !shut(g)))
+            .map(|g| g.key.clone())
+            .collect();
+        if j.bound {
+            open.push("arena".into());
+        }
+        o.hud.gate = said;
         if let Some(a) = &mut self.active {
-            a.renderer.scenery.open = if journey.bound {
-                vec!["arena".to_string()]
-            } else {
-                Vec::new()
-            };
+            a.renderer.scenery.open = open;
         }
     }
 

@@ -626,6 +626,8 @@ impl HudFacts {
                 }
                 t.keys = o.hud.keys.facts(doors, pack);
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
+                // A land's gate shut to the character, within reach (`keep_gates`).
+                t.notes.extend(o.hud.gate.map(str::to_string));
                 // (An ability's picture is asked for by its key, as a cell's is.)
                 if let Some((icon, _, _)) = &mut t.earns {
                     let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();

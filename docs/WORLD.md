@@ -4168,6 +4168,29 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
   Until then two bodies at peace block each other as any two do.
+- **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
+  land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
+  the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
+  bound). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
+  body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
+  journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
+  from the journey the zone told (`keep_gates`, every frame, as its prediction's wards), so the
+  two agree to the bit (`gm-land/tests/gates.rs`; the zone's hold in gm-core's
+  `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
+  names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
+  shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
+  open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
+  sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
+  finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`). **Today's stacks shut nobody**: no
+  land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
+  leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
+  for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
+  answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
+  is not one); a solid of the land per character (the land's world is one for every body);
+  the open leaves hidden per character among the tiles' instances (the trees' draw knows no
+  character).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the

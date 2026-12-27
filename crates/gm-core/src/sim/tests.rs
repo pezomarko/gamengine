@@ -3553,6 +3553,30 @@ fn a_first_person_shot_hits_nothing_beyond_a_line_that_is_shut() {
 }
 
 #[test]
+fn a_gate_shut_to_a_body_holds_it_in_the_zone() {
+    // docs/WORLD.md, "A gate that opens by the journey": the bar of a gate shut to a body is
+    // a wall to it alone; another walks through, and so does it once the gate opens.
+    let (world, mut zone, ids) = shooters("bow", crate::vocab::Mode::Action, &[(0.0, 200.0)]);
+    let bar = Aabb::new(
+        Vec3::new(300.0, -400.0, 0.0),
+        Vec3::new(316.0, 400.0, 200.0),
+    );
+    zone.set_gates(ids[0], vec![bar]);
+    let east = |id| (id, input(0.0, 1.0, 0));
+    run(&mut zone, &world, &[east(ids[0]), east(ids[1])], 192);
+    let x = |zone: &Zone, id| zone.player(id).unwrap().mover.mv.origin.x;
+    assert!(x(&zone, ids[0]) < bar.mins.x, "held: {}", x(&zone, ids[0]));
+    assert!(
+        x(&zone, ids[1]) > bar.maxs.x + 200.0,
+        "the other: {}",
+        x(&zone, ids[1])
+    );
+    zone.set_gates(ids[0], Vec::new());
+    run(&mut zone, &world, &[east(ids[0])], 64);
+    assert!(x(&zone, ids[0]) > bar.maxs.x, "open: {}", x(&zone, ids[0]));
+}
+
+#[test]
 fn a_first_person_shot_meets_the_world_its_shooter_saw() {
     // PROTOCOL.md 7.4: the shooter's picture is `BEHIND` ticks old. One body crosses close
     // before the shooter, another stands far behind, under the sight. What counts is where
