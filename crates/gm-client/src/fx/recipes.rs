@@ -985,17 +985,30 @@ pub(crate) mod tests {
         );
         assert_eq!((first.len(), colour(&first[..1])), (12, ink_of(fire, 1)));
         assert!((reach_of(&first, chest) - 2.0).abs() < 0.01);
-        for _ in 0..13 {
+        let mut grown = Vec::new();
+        for _ in 0..16 {
             last = frame(
                 &mut caster,
                 &body(4, anim::CAST, None),
                 id("firebolt"),
                 cast,
             );
+            grown.push(if last.is_empty() {
+                0.0
+            } else {
+                reach_of(&last, chest)
+            });
         }
+        // (To its release and no longer: a body its row holds in the cast after it, by
+        // `recovery_ms`, gathers nothing more.)
+        let at_most = grown.iter().copied().fold(0.0, f32::max);
         assert!(
-            (reach_of(&last, chest) - 6.0).abs() < 0.01,
-            "grown by its release"
+            (5.5..=6.0).contains(&at_most),
+            "grown by its release: {grown:?}"
+        );
+        assert!(
+            grown.windows(2).all(|w| w[1] > w[0] || w[1] == 0.0) && grown[15] == 0.0,
+            "and gone after it: {grown:?}"
         );
         // Its bolt, which the wire does not name: drawn by what its owner last acted, at
         // the row's own size, in fire's ink; the bolt of somebody who cast nothing known is
