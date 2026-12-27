@@ -4025,6 +4025,37 @@ client's drawing (the air over the monastery at 600 to 900 m in V18, V26 and V37
 fog did not cure; the forge's fire by day, the grown cover over a fire, the fall, the horizon), the
 generator's quarry pit, and the first build's shut Narrows and bare Lake Country.
 
+**The Yard's ground worn by use (2026-12-27, package G14).** The Training Yard was 106 by
+84 m of one packed earth: two thirds of the arrival's first frame one dirt. The heart's
+packed earth (`bo_yard`: the Yard, the rings' ground, the smith's plot, the banks) takes two
+kinds more by a rule of `kinds.rs` (its numbers `[yard]` of `params.toml`), decided at each
+cell's middle (a cell is 4 m):
+- *Hard-trodden earth* (`bo_trodden`) within a half width of lines drawn from what the
+  tables say happens there: the heart street from 6 m outside the Gateway's middle through it
+  to the arch's (one or two cells across, its middle wandering by the land's noise so that it
+  jogs between columns); from the first spawns to the rack's goal, the range's goal and up the
+  range's lane to its farthest dummy; from the first spawns to the arrival's goal (the
+  dummies' ground); from the north gap to each side ring and on to the arch (the rails'
+  openings). And within 5 m of the point 2.5 m before each dummy, of the rack's and the
+  range's goals, and within 13 m of each ring's middle round its sand (the rails at 11 m).
+- *Thin worn turf* (`bo_yardturf`) inside the walls (the Yard's stretches in `boxes.csv`)
+  where dx dy / (dx + dy) is under 6 m and the noise (dx, dy to the nearer wall either way):
+  one or two cells along a wall, three or four deep in a corner; broken within 10 m of a gap
+  in the walls and within 2 m of a box or a thing of the dressing standing in the Yard (not
+  the weeds along the wall's foot, which it joins).
+- *What a body does is the same*: kinds only, so no height, solid, goal, spawn or post moves
+  (the walked-ground test above holds), and neither kind is a road's (`ROAD_KINDS`): the ways
+  of minds and bots cost on them what they cost on the yard. Rejected: the trodden line a
+  road's kind (the street's line to the arch would be right, a ring's floor and the ground
+  before a dummy wrong, and the costs of the ways would move). The street's two short pieces
+  between the level areas (north of the Yard's gap, south of the arch) stay its road.
+- Measured on the first build: of the valley's 1,190 cells of packed earth, 171 trodden, 101
+  turf, 918 the yard's; `land check` on the three builds: no fault, everything it reports the
+  same but the bytes; the tiles' packed bytes 174 more on the first build (7,402,102 to
+  7,402,276), 185 on the lake, 174 on the country, raw the same. The first, lake and country
+  pins move, the pair's not. Not done: the mill's yard and the smith's plot (their lines
+  from a door to a gate are a rule more each).
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.

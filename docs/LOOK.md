@@ -2530,6 +2530,22 @@ Rejected: tufts of the cover's own models (the client hides the land's instances
 them); ferns, which read black at the wall's foot; single tufts every 3 to 6 m (from the
 Gateway they read as litter, not as growth).
 
+**The Yard's worn ground (2026-12-27, G14).** The worn middle that paragraph asked for: the
+generator gives the heart's packed earth a hard-trodden kind on the lines people walk and
+the ground they train on, and a thin turf inside the walls where nobody goes (WORLD.md 16,
+"The Yard's ground worn by use"). No new tile: the trodden earth wears the yard's `dirt`
+darker and browner (tint 0.7, 0.62, 0.53 against the yard's 1.05, 1.0, 0.9), the turf the
+camps' `worn_turf` at 6 m with a softer edge (0.2), and grows a few tufts and stones (0.04 a
+square metre); the trodden earth grows nothing. Looked at from the arrival (north, north-east,
+east, south, west), from the Yard's north-east corner and from under the arch looking back:
+from the arrival a darker band runs from the feet to the north gap, the forks to the dummies
+and the rack leave it either side, and the ground under the newcomer (where the lines meet
+by the spawns) is the darkest; the yard's paler dust lies between. The near ground is 19 %
+darker on the trodden earth (luma 118 to 95 at the frame's foot). The turf shows from
+inside a corner as grass and bare earth in patches; from the arrival the far walls' turf
+lies under the weeds at their foot and hardly shows. Rejected: the trodden tint at 0.78,
+0.7, 0.6 (15 % darker: the band read only where one knew it).
+
 ### 15.6 What the country wears (2026-12-26, G3)
 
 The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six
