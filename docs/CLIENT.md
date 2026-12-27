@@ -1613,6 +1613,7 @@ client itself:
 | `target_lock` | the lock: `Tab` holds the view, and the body with it, on the enemy in front, and `Tab` lets it go; the box is on the Controls page (MODES.md 16): `false` to begin with |
 | `meter` | the count: damage dealt and healing done by the own hand, in the fight and in the stay, on the HUD and said as each ends (4.7): `false` to begin with |
 | `homing` | the weapon's homing upgrade as a switch of the player's own, for testing: the first move's bolts follow whom they were let go at (MODES.md 17): `false` to begin with |
+| `spare` | no friendly fire: the own blows, bolts, areas and harmful statuses do nothing to the own side (MATRIX.md 26): `false` to begin with |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 | `taught` | the lessons each character has had here (4.10), the hands' by control style: `Ana: look.action move.action weak; Brann: look.classic` |
 

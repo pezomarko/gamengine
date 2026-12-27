@@ -1694,7 +1694,8 @@ homing. It makes that cast or throw or fireing following the target, when tab lo
 it was aimed by crossover. Add a toggle of this in menu>settings. I'll later create some
 special quest or craft to get this ability, but for now testing, do a toggle."
 
-**The switch.** A box on the Settings page, "Homing shots (for testing)"
+**The switch.** A box on the Settings page, "Homing shots" ("Homing shots (for testing)"
+until 2026-12-27, when a third box came into its row)
 (`Settings::homing`, off to begin with, none under fingers), beside the window's. The
 client tells its zone (`FromClient::Homing`, PROTOCOL.md 60, on arrival and when it
 changes) and the zone keeps it on the body (`Player::homing`). It is every player's to

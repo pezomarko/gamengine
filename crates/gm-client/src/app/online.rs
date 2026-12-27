@@ -89,6 +89,8 @@ pub(crate) struct Online {
     /// What this zone was last told of the homing upgrade's switch (MODES.md 17); a zone
     /// newly joined has heard nothing, which is off.
     pub(super) homing_said: bool,
+    /// What this zone was last told of "no friendly fire" (MATRIX.md 26), as `homing_said`.
+    pub(super) spare_said: bool,
     pub(super) zone_name: String,
     /// Events taken from the connection and not handled yet: while the zone's map is
     /// still on its way (a browser fetches it), everything after `Welcome` waits here.
@@ -1069,6 +1071,7 @@ pub(super) fn online(
         bar_ask: None,
         pending_travel: None,
         homing_said: false,
+        spare_said: false,
         zone_name: entry.zone_name,
         backlog: VecDeque::new(),
         awaiting_map: None,
@@ -2738,6 +2741,7 @@ impl App {
             Ok(net) => {
                 let old = std::mem::replace(&mut o.net, net);
                 o.homing_said = false;
+                o.spare_said = false;
                 self.session.leaving.push((old, Instant::now()));
                 o.welcome = None;
                 o.client = None;
@@ -2788,7 +2792,7 @@ impl App {
         if rpg && self.rpg.keeps_on {
             self.rpg.sides = rpg_sides_of(o);
         }
-        let homing = self.settings.homing;
+        let (homing, spare) = (self.settings.homing, self.settings.spare);
         // The action style's lock (MODES.md 16) names the bolt's target while the upgrade is
         // on: the zone leads the bolt at it, and it follows.
         let locked = self.view.lock.on.filter(|_| homing).unwrap_or(0);
@@ -2797,6 +2801,11 @@ impl App {
         if o.homing_said != homing {
             o.homing_said = homing;
             o.net.send_control(FromClient::Homing(homing));
+        }
+        // And "no friendly fire" (MATRIX.md 26), the same way.
+        if o.spare_said != spare {
+            o.spare_said = spare;
+            o.net.send_control(FromClient::Spare(spare));
         }
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();

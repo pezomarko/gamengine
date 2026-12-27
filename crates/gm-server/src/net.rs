@@ -242,6 +242,11 @@ pub enum ClientEvent {
         id: EntityId,
         on: bool,
     },
+    /// The body spares its own side, or no longer does (MATRIX.md 26).
+    Spare {
+        id: EntityId,
+        on: bool,
+    },
     Bind {
         id: EntityId,
         item: Option<i64>,
@@ -940,6 +945,7 @@ impl Client {
             }
             FromClient::SceneLeave { id: scene } => ClientEvent::SceneLeave { id, scene },
             FromClient::Homing(on) => ClientEvent::Homing { id, on },
+            FromClient::Spare(on) => ClientEvent::Spare { id, on },
             FromClient::Respec(build) => ClientEvent::Respec { id, build },
             FromClient::Gm(op) => ClientEvent::Gm { id, op },
             FromClient::Travel(zone) => ClientEvent::Travel { id, zone },
