@@ -2207,6 +2207,21 @@ Both browser builds draw and walk a land; the native client does what it did.
   native client's it differs by 2.0 grey on average (2.2% of pixels by more than 16), the
   framing alone (the page's frame is a little wider).
 
+- **Online (2026-12-27).** A zone's Welcome that names a land the page has no map of has
+  the page open the land by that name with the zone's hash (its manifest at
+  `land.gmlm?h=HASH`, another build refused with a sentence), about the land's first spawn,
+  taken as a native client takes its land (`switch_land`: the renderer's pipelines made
+  again for the land's depth). The zone places the body: where the world about it is not
+  made yet (an arrival far from the first spawn: a returning character at its rest place),
+  the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
+  the page says the game is loading, until the world of its window is made, behind the
+  frames; after 30 s the page says the land is still coming (the zone waits a minute for a
+  first tick). Run through `scripts/dev/land-stack.sh` on a stage slot, both builds: a
+  character at the Gateway ran 200 m south, the client's last place and the hub's record
+  of it the same to the unit (77,760.5, 62,076.0), no correction in 2,537 snapshots; a
+  character placed 2.3 km from the first spawn waited 246 ms for its world (1,229 ms with
+  every tile 100 ms late), its height the zone's from the first report, no correction.
+
 Measured (2026-12-26, the integrated GPU (RADV) through headless Chrome, muted, loopback,
 the country land of nine zones, one run each, load 2 to 13): the first frame at the Gateway
 with the land under the body 672 ms (WebGPU) and 827 ms (WebGL2); 1,731,945 bytes of land
