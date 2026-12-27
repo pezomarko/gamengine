@@ -44,6 +44,11 @@ const BLOCK_CELLS: i32 = 16;
 /// How far a thing keeps off a kind of ground that grows nothing (a way, a bank, a
 /// bed), metres.
 const KEEP_OFF: f32 = 1.5;
+/// How far from the eye anything grows on an adapter that is a CPU, units: as far as a tree
+/// is drawn as its model there (`trees::Bands::CPU`; the stream's meadow on llvmpipe at
+/// 720p was 12.1 ms a frame without the cover and 27.9 with it to 60 m, 2026-12-27).
+const CPU_REACH: f32 = super::trees::Bands::CPU.model;
+
 /// What a frame may spend looking at blocks, milliseconds (a row of a block at least):
 /// beside the stream's 2 ms, the land's other share of a frame (a block's 256 cells cost
 /// about 1.1 ms natively).
@@ -127,8 +132,9 @@ fn unit(h: u32) -> f32 {
 }
 
 impl Cover {
-    /// The grower of a land whose palette's keys are `palette`.
-    pub fn new(table: Table, palette: &[String]) -> Cover {
+    /// The grower of a land whose palette's keys are `palette`. On an adapter that is a CPU
+    /// nothing grows past `CPU_REACH`, the band a tree is drawn as its model there.
+    pub fn new(table: Table, palette: &[String], cpu: bool) -> Cover {
         let keys: Vec<String> = table.models.iter().map(|m| m.key.clone()).collect();
         let by_kind = palette
             .iter()
@@ -155,7 +161,10 @@ impl Cover {
                     .collect()
             })
             .collect();
-        let reach = table.ground.iter().map(|g| g.gone_m).fold(0.0, f32::max) * UNITS_PER_METRE;
+        let mut reach = table.ground.iter().map(|g| g.gone_m).fold(0.0, f32::max) * UNITS_PER_METRE;
+        if cpu {
+            reach = reach.min(CPU_REACH);
+        }
         Cover {
             cell: table.cell_m * UNITS_PER_METRE,
             table,
@@ -251,7 +260,8 @@ impl Cover {
                 block.things.push(Candidate {
                     foot: [x, y, ground.height],
                     share,
-                    appears: appears_m(&self.table, g, share / area),
+                    appears: appears_m(&self.table, g, share / area)
+                        .min(self.reach / UNITS_PER_METRE),
                     row,
                     model,
                     scale: range[0] + (range[1] - range[0]) * unit(hash(i, j, 4)),
@@ -442,7 +452,7 @@ mod tests {
     #[test]
     fn the_cover_is_looked_at_within_a_frames_budget_and_stands_while_the_eye_does() {
         let world = meadow();
-        let mut cover = Cover::new(table(), &["bo_grass".to_string()]);
+        let mut cover = Cover::new(table(), &["bo_grass".to_string()], false);
         let eye = Vec3::new(0.0, 0.0, 0.0);
         let (mut frames, mut grown) = (0, 0);
         loop {
@@ -463,6 +473,31 @@ mod tests {
         assert_eq!(cover.grow(&world, eye), None, "the eye stands");
         let moved = cover.grow(&world, eye + Vec3::new(5.0 * UNITS_PER_METRE, 0.0, 0.0));
         assert!(moved.is_some(), "the eye moved 5 m");
+    }
+
+    /// On an adapter that is a CPU nothing grows past the band a tree is drawn as its model
+    /// there, and what grows near its end rises from the ground towards it.
+    #[test]
+    fn on_a_cpu_the_cover_grows_no_farther_than_a_trees_model() {
+        let world = meadow();
+        let mut cover = Cover::new(table(), &["bo_grass".to_string()], true);
+        assert_eq!(cover.reach, CPU_REACH);
+        let eye = Vec3::new(0.0, 0.0, 0.0);
+        // Until every block is looked at (a frame that finished no block makes nothing new).
+        let all = |c: &mut Cover| while c.grow(&world, eye).is_some() || c.looking.is_some() {};
+        all(&mut cover);
+        let things: Vec<&Candidate> = cover.blocks.values().flat_map(|b| &b.things).collect();
+        assert!(!things.is_empty());
+        assert!(
+            things
+                .iter()
+                .all(|c| c.appears <= CPU_REACH / UNITS_PER_METRE)
+        );
+        let far = cover.runs(eye).iter().flat_map(|r| r.things.iter()).count();
+        let mut whole = Cover::new(table(), &["bo_grass".to_string()], false);
+        all(&mut whole);
+        let near = whole.runs(eye).iter().flat_map(|r| r.things.iter()).count();
+        assert!(far * 3 < near, "{far} things on a CPU against {near}");
     }
 
     /// Review RV6, finding 1: nothing comes or goes at its whole size. A thing grows to
@@ -492,7 +527,7 @@ mod tests {
                 );
             }
         }
-        let mut cover = Cover::new(t, &["bo_grass".to_string()]);
+        let mut cover = Cover::new(t, &["bo_grass".to_string()], false);
         let c = Candidate {
             foot: [0.0, 0.0, 0.0],
             share: 0.1,
@@ -534,7 +569,7 @@ mod tests {
         assert!(t.density(meadow, 4.0) > t.density(meadow, 40.0));
         assert_eq!(t.density(meadow, meadow.gone_m), 0.0);
         let palette = vec!["bo_road".to_string(), "bo_grass".to_string()];
-        let cover = Cover::new(t, &palette);
+        let cover = Cover::new(t, &palette, false);
         assert_eq!(cover.by_kind[0], None);
         assert!(cover.by_kind[1].is_some());
         // The shares of a row end at the whole.

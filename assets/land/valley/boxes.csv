@@ -1397,3 +1397,5 @@ shrine (the Upper Farm's gate),pillar,box,120896,87104,26,26,-147.64,7873,7992,b
 shrine (the Upper Farm's gate),roof,gable along len,120896,87104,45,45,-147.64,7992,8008,bo_slate,,,,
 shrine (Ridge Wood's edge),pillar,box,69758,67606,26,26,-88.76,6758,6871,bo_stone,,,,
 shrine (Ridge Wood's edge),roof,gable along len,69758,67606,45,45,-88.76,6871,6887,bo_slate,,,,
+the masters' shelter,walls,box,76640,71194,192,128,0,6439,6560,bo_timber,,,,
+the masters' shelter,roof,gable along len,76640,71194,192,128,0,6560,6599,bo_thatch,,,,

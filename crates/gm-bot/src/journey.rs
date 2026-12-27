@@ -67,7 +67,7 @@ const FAR: f32 = 2048.0;
 const AHEAD: usize = 10;
 /// The most nodes the long way's one search expands: the Yard to the Dungeon's door is a way
 /// of about 1,100 nodes found within a second and a quarter, most of it the tiles' builds.
-const LONG_EXPANSIONS: usize = 2_000_000;
+pub const LONG_EXPANSIONS: usize = 2_000_000;
 /// Off its long way by this much, it plans it again from where it stands.
 const OFF_THE_WAY: f32 = 512.0;
 

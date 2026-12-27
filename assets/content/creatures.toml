@@ -255,3 +255,42 @@ actives = ["hurled_stone"]
 sight = 420
 leash = 640
 respawn_s = 0
+
+# Monastery Valley's one boss (W6 4.3; package K11, 2026-12-27): the Captain at the Spring,
+# the encounter `spring`, alone. A row of existing parts; his health, might and stagger
+# threshold are what the valley's measure set (COMPANIONS.md 11).
+
+[[creature]]
+key = "captain"
+name = "The Captain"
+model = "shieldbearer"   # a stand-in: a cast row of his own is art ask A12
+off = "tower_shield"
+# A boss is drawn and hit larger than his frame (CONTENT.md 3.2): the shield-bearer a head
+# taller than his men.
+scale = 1.25
+# W6 4.3 wrote the colossus; a look is one frame's (the content's check), and the
+# shield-bearer's is the striker's. His own colossus look (A12) may take the colossus back.
+frame = "striker"
+# The matrix's lesson the Warden's Ground did not teach: Electric and Grass hit him harder,
+# Fire softer.
+aspects = ["water"]
+attributes = { str = 16, agi = 8, con = 18, int = 8, spr = 12 }
+health = 500
+might = 1.0
+stagger_threshold = 250
+primary = "mace"
+# He shoots whoever hangs back: a ranged primary in the second slot, as the sentinel's.
+secondary = "crossbow"
+guard = "shield_wall"
+actives = ["overhead", "war_standard"]
+sight = 700
+leash = 900
+boss = true
+respawn_s = 600
+[creature.loot]
+components = 3
+standard = ["core/iron", "frame/oak", "gem/quartz"]
+top = ["core/iron", "frame/yew", "gem/quartz"]
+# The whole kill's, split (ECONOMY.md 12.1): every kill pays, as the Warden's; his 600 s
+# bound it.
+coin = 2

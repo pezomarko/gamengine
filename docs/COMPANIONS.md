@@ -366,6 +366,25 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
 - Paths are A* over the links (octile heuristic, drops cost extra). A path is followed by
   steering at the farthest of the next six nodes that can be walked to in a straight line
   (a hull trace, and the ground sampled every 32 u so a straight line never crosses a pit).
+  2026-12-27 (package K11): the heuristic is the octile distance across and the height
+  difference as the two sides of a right angle (`gm_nav::estimate`: the square root of the sum
+  of their squares, which IEEE makes the same on every machine and in the browser; `hypot` is
+  the platform's library and changed the way in 1 to 9 of 300 searches, review RV9), on a map
+  and on the land's tiles alike. A step costs at least its length, which is exactly that of the step, and
+  the estimate is a norm, so it never drops by more than a step costs and no node is looked at
+  again for a cheaper way to it. The height added to the distance across, as before, said 52
+  of a step 37.7 long on a slope (32 across, 20 up): on the land's hills a search looked at the
+  same nodes again and again, and on the first build the way from the valley's Gateway to the
+  church gave up at 2,000,000 nodes (and at 60,000,000, inside fourteen tiles); now 1,030,701
+  (WORLD.md 7). On the tests' small land a search with no way looks at 8,737 to 8,753 nodes of
+  the 8,735 it can reach, and the same on a land whose every step is a road's (8,738 to
+  8,746); the old estimate looked at 8,880 of 8,675 at the first (16,737 at the third on the tree
+  before this branch took main's of the morning). On maps the review (RV9) found the new estimate never dearer than
+  the cheapest way in 3,192 ways, the old dearer in 54 of 400 on the Town, 168 of 400 in the
+  Dungeon (by up to 50 u), 83 of 400 in the Arena; the minds there walk another way in 67, 240
+  and 147 of 400 searches, and look at 2%, 12% and 2% more nodes, nothing near the cap. Rejected:
+  a larger cap (the same nodes again), a closed set (a second rule; with this estimate it
+  changes no way).
 - A mind that has not come 8 u closer in 750 ms sidesteps and asks for a new path. Other
   bodies are not in the grid: a body within 76 u on the way is walked round (section 4).
   (Before that rule a commander kneeling in the inside lane of a corridor's corner held
@@ -431,6 +450,18 @@ is a colossus among colossi and told apart by its name, its team pip and its hea
 `Hull::Large` frame is a later phase: it needs a mannequin, a capsule and a doorway rule.)
 Since 2026-12-24 a **boss** is drawn and hit larger than its frame without a fifth row
 (section 15, CONTENT.md 3.2): the Warden at 1.3.
+2026-12-27 (package K11): **a boss in the open**, the Captain (`captain`; W6 4.3), Monastery
+Valley's one, alone at the Spring on the land (the encounter `spring`, the post its table
+already had; the land's build left it out until the row was there). A row of existing parts:
+the shield-bearer's look at 1.25, a striker (CONTENT.md 3.2), Water, the mace with the
+shield's wall, the crossbow in the second slot (he shoots whoever hangs back), Overhead and
+War Standard (the rally hardens up to eight bodies within 8 m in his sight for 12 s, his foes
+too; back after 25 s), sight 700, leash 900, back 600 s after he falls. His drop is fixed:
+iron, oak and a quartz (yew for oak, people only), and 2 silver split, every kill, the
+Warden's rule (ECONOMY.md 12.1, the row first). His health, might and stagger threshold are
+the numbers the valley's measure sets (section 11); no other row moved. The stages and trials
+of the valley (W6 4.1) wait for the switch-over: in today's Town they would name goals that are
+not there.
 
 ### 8.2 The creature mind
 

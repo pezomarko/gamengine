@@ -19,6 +19,10 @@ const TRIES: u32 = 3;
 /// A model that came: its key, its file's bytes, its crown's.
 pub type Came = (String, Vec<u8>, Option<Vec<u8>>);
 
+/// A model to fetch: its key, its file, its crown's file, how many times it was asked
+/// for, and when it may be asked again.
+type Wanted = (String, String, Option<String>, u32, f64);
+
 #[derive(Default)]
 pub struct Models {
     inbox: Rc<RefCell<Vec<Came>>>,
@@ -55,11 +59,13 @@ impl Models {
                 let file = format!("{key}.gmm");
                 listed.contains(&file).then_some(file)
             };
-            let wanted: Vec<(String, String, Option<String>, u32)> = keys
+            // Each model with its crown, how many times it was asked for, and when it may
+            // be asked again (seconds of the page's clock).
+            let wanted: Vec<Wanted> = keys
                 .iter()
                 .filter_map(|key| {
                     let tree = file(key)?;
-                    Some((key.clone(), tree, file(&format!("{key}_crown")), 0))
+                    Some((key.clone(), tree, file(&format!("{key}_crown")), 0, 0.0))
                 })
                 .collect();
             let left = Rc::new(RefCell::new(std::collections::VecDeque::from(wanted)));
@@ -67,30 +73,55 @@ impl Models {
                 let (left, to, base) = (left.clone(), to.clone(), base.clone());
                 wasm_bindgen_futures::spawn_local(async move {
                     loop {
-                        let next = left.borrow_mut().pop_front();
-                        let Some((key, tree, crown, tries)) = next else {
-                            return;
-                        };
-                        let get = |name: &str| crate::web::stamped(&format!("{base}/{name}"));
-                        let Ok(Some(bytes)) = crate::web::fetch_bytes(&get(&tree)).await else {
-                            if tries + 1 < TRIES {
-                                log::warn!(
-                                    "land tree `{key}`: its model did not come; asked again"
-                                );
-                                crate::web::sleep_ms(4_000).await;
-                                left.borrow_mut().push_back((key, tree, crown, tries + 1));
-                            } else {
-                                log::warn!(
-                                    "land tree `{key}`: its model did not come; its trees are not drawn"
-                                );
+                        // The first whose time has come; while none has, a short wait (a
+                        // model asked again waits in the queue, not in its worker).
+                        let next = {
+                            let mut left = left.borrow_mut();
+                            if left.is_empty() {
+                                return;
                             }
+                            let now = super::fetch::now();
+                            left.iter()
+                                .position(|w| w.4 <= now)
+                                .and_then(|k| left.remove(k))
+                        };
+                        let Some((key, tree, crown, tries, _)) = next else {
+                            crate::web::sleep_ms(250).await;
                             continue;
                         };
-                        let crown = match crown {
-                            Some(c) => crate::web::fetch_bytes(&get(&c)).await.ok().flatten(),
-                            None => None,
+                        let get = |name: &str| crate::web::stamped(&format!("{base}/{name}"));
+                        let bytes = crate::web::fetch_bytes(&get(&tree)).await.ok().flatten();
+                        // A crown the site lists that did not come is asked again with its
+                        // model; the last time the model is drawn without it.
+                        let crowned = match &crown {
+                            Some(c) => crate::web::fetch_bytes(&get(c))
+                                .await
+                                .ok()
+                                .flatten()
+                                .map(Some),
+                            None => Some(None),
                         };
-                        to.borrow_mut().push((key, bytes, crown));
+                        let last = tries + 1 >= TRIES;
+                        match (bytes, crowned) {
+                            (Some(bytes), Some(crown)) => to.borrow_mut().push((key, bytes, crown)),
+                            (Some(bytes), None) if last => {
+                                log::warn!(
+                                    "land tree `{key}`: its crown did not come; drawn without it"
+                                );
+                                to.borrow_mut().push((key, bytes, None));
+                            }
+                            (None, _) if last => log::warn!(
+                                "land tree `{key}`: its model did not come; its trees are not drawn"
+                            ),
+                            _ => {
+                                log::warn!(
+                                    "land tree `{key}`: its model or crown did not come; asked again"
+                                );
+                                let again = super::fetch::now() + super::fetch::RETRY_SECS;
+                                left.borrow_mut()
+                                    .push_back((key, tree, crown, tries + 1, again));
+                            }
+                        }
                     }
                 });
             }

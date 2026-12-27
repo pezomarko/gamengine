@@ -78,18 +78,18 @@ pub const PAIR: Counts = Counts {
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
-    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,368 of its
-    // table's 1,398 rows (a roof on its walls' footprint one solid with them; the passes'
+    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,369 of its
+    // table's 1,400 rows (a roof on its walls' footprint one solid with them; the passes'
     // climbing stretches in pieces since 2026-12-27) less the 53 its dressing replaces (the
     // Narrows' shut gate and 14 stretches on the walls' unwalkable ends among them, which
     // stay as colliders, unseen), and its 96 weirs' sills.
-    solids: 4093,
+    solids: 4094,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
     // and the 14 wall stretches under the crags,
     // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body.
-    unseen: 37_990,
+    unseen: 38_161,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -97,17 +97,20 @@ pub const FIRST: Counts = Counts {
     // and rock_small (229 and 2 placed at the yards' wall feet since 2026-12-27, G10, the
     // rest strewn), war_banner, brazier, crate_big, barrel, anvil_log, crate, rock_b (the
     // placed ones, and the strewn haystacks, boulders, crags and rocks; the camps' and the
-    // Spring's since 2026-12-27, G11), then the strewn ones' in the order of their first
-    // thing: vine_row (the ground cover the
+    // Spring's since 2026-12-27, G11), bench, rack_long, weapon_stand, hay_target, fence,
+    // bucket, banner_yard and torch (the Yard's, the rings' and the arch's since 2026-12-27,
+    // G12), lantern_post, cart, sack and apple_crate (the Green's, the same day), then the
+    // strewn ones' in the order of their first thing: vine_row (the ground cover the
     // client grows since 2026-12-26, CONTENT.md 17, is none of the land's); then the
     // buildings' in the order of their first row in `buildings.csv`: cottage, cottage_b,
     // farmhouse, byre, barn, mill_house, porter_lodge, gatehouse, watch_tower, dungeon_front,
     // mill_bridge, range_butt, crate_stack, street_arch, guest_hall, infirmary,
-    // monastery_barn, quarry_shelter, footbridge, bell_tower.
+    // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
+    // 2026-12-27), footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2, 2,
-        1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 652, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 17, 5,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 8, 20, 2, 6, 634, 10, 1, 2, 3, 94, 6,
+        2, 4, 4, 2, 9, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -141,15 +144,15 @@ pub const LAKE: Counts = Counts {
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 4105,
+    solids: 4106,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_362,
+    unseen: 46_533,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2,
-        2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 9017, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 17,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 8, 20, 2, 6, 634, 10, 1, 2, 3, 94,
+        6, 2, 4, 4, 2, 9, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -175,13 +178,13 @@ pub const COUNTRY: Counts = Counts {
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces.
-    solids: 4175,
-    unseen: 101_834,
+    solids: 4176,
+    unseen: 102_005,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
-        13_433, 64_479, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2,
-        2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 64_479, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 17,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 8, 20, 2, 6, 634, 10, 1, 2, 3, 94,
+        6, 2, 4, 4, 2, 9, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 9,
     pieces: 7,
@@ -2347,7 +2350,8 @@ pub fn sighted(content: &Path) -> Result<Vec<(String, f32, f32)>> {
 /// The valley's places held clear of its camps (study W6 7, E19; docs/WORLD.md 16): no spawn
 /// (a newcomer's, a rest place's, a door's) or goal within the sight of a post of a creature
 /// that comes for whoever it sees, or within its camp's leash and [`CAMP_CLEAR`] of the camp's
-/// middle; nor any ground of a road's kind (`roads`, the palette's indices). A camp is the posts
+/// anchor (where the director anchors the encounter: the middle of its posts, which for the one
+/// post of a boss alone, the Captain's, is his post); nor any ground of a road's kind (`roads`, the palette's indices). A camp is the posts
 /// of one encounter (its name to the first `#`); a goal of the camp's own name is its stage's
 /// and stands by it. (That every goal, rest place and spawn is reached on foot from the first
 /// spawns is the places' check, above.)
@@ -2383,6 +2387,9 @@ pub fn camps_clear(
     }
     let flat = |a: Vec3, b: Vec3| (a - b).truncate().length();
     // What of a camp a point is within: a post's sight, or the camp's leash and the margin.
+    // (A camp of a boss and men would be anchored at the boss by the director and is measured
+    // here from the middle: to cure when the first such camp is placed. Today's camps are men
+    // alone, or a boss alone.)
     let within = |c: &Camp, at: Vec3| -> Option<String> {
         let n = c.posts.len() as f32;
         let middle = c.posts.iter().map(|(o, _)| *o).sum::<Vec3>() / n;
@@ -2395,7 +2402,7 @@ pub fn camps_clear(
         let reach = c.leash + CAMP_CLEAR;
         (flat(middle, at) <= reach).then(|| {
             format!(
-                "{:.0} units from the camp's middle (its leash and {CAMP_CLEAR:.0}: {reach:.0})",
+                "{:.0} units from the camp's anchor (its leash and {CAMP_CLEAR:.0}: {reach:.0})",
                 flat(middle, at)
             )
         })
@@ -2466,7 +2473,8 @@ pub fn camps_clear(
     r.say(format!(
         "camps: {} camps ({posts} posts of creatures that come for whoever they see); {spawns} \
          spawns, {goals} goals and the roads round them ({road_points} points of a road's ground \
-         looked at) clear of each post's sight and each camp's leash and {CAMP_CLEAR:.0} units",
+         looked at) clear of each post's sight and each camp's leash and {CAMP_CLEAR:.0} units of \
+         its anchor",
         camps.len()
     ));
     for f in faults {
@@ -2545,7 +2553,7 @@ mod camp_tests {
         assert!(
             r.faults[0].contains("gm_spawn at 4400 4000") && r.faults[0].contains("from a post")
         );
-        assert!(r.faults[1].contains("gm_goal near") && r.faults[1].contains("camp's middle"));
+        assert!(r.faults[1].contains("gm_goal near") && r.faults[1].contains("camp's anchor"));
         assert!(r.lines[0].starts_with("camps: 1 camps (2 posts"));
     }
 }

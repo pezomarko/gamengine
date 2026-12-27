@@ -2436,3 +2436,91 @@
 "_color" "255 150 70"
 "origin" "62528 66416 7233"
 }
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "77523 68269 6488"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "77523 68269 6504"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "78003 68269 6488"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "78003 68269 6504"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "77523 70922 6488"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "77523 70922 6504"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "78003 70922 6488"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "78003 70922 6504"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "77568 72618 6551"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "77568 72618 6567"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "77568 72730 6551"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "77568 72730 6567"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "77952 72618 6551"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "77952 72618 6567"
+}
+{
+"classname" "gm_flame"
+"size" "1"
+"origin" "77952 72730 6551"
+}
+{
+"classname" "light"
+"light" "220"
+"_color" "255 170 90"
+"origin" "77952 72730 6567"
+}
