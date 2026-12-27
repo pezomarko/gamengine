@@ -107,6 +107,37 @@ impl HudState {
 }
 
 impl HudState {
+    /// A word of a hit of the own hand's on the body `on`, whose statuses are `mask` in the
+    /// newest snapshot: what its kit (`puts`, `kit_puts`) may have put there, and until when.
+    /// The pulse of a harm the own hand put there is a word of the own hand too: a word that
+    /// may be one (`a_pulse`) begins no time again that is counted already, of a status the
+    /// body has (a burn that did stood at its first second until it was gone). What it costs:
+    /// a blow that lands on a pulse's tick begins only what it newly puts there.
+    pub(crate) fn put_by(
+        &mut self,
+        (on, word): (u32, &crate::fx::Word),
+        mask: u32,
+        puts: &[(gm_core::vocab::Status, u32)],
+        rate: TickRate,
+        now: Instant,
+    ) {
+        // (What is over is kept for its last pulse's word, which may come a little after.)
+        let late = std::time::Duration::from_secs(2);
+        self.put.retain(|(.., until)| *until + late > now);
+        let pulse = super::online::a_pulse(word, mask, rate);
+        for (status, ticks) in puts {
+            let counts = |(body, s, _): &(u32, gm_core::vocab::Status, Instant)| {
+                (*body, *s) == (on, *status)
+            };
+            if pulse && mask & (1 << status.index()) != 0 && self.put.iter().any(counts) {
+                continue;
+            }
+            let lasts = std::time::Duration::from_millis(rate.ticks_to_ms(*ticks) as u64);
+            self.put.retain(|put| !counts(put));
+            self.put.push((on, *status, now + lasts));
+        }
+    }
+
     /// A teacher has the own body for his pupil, and a round of his is on.
     pub(crate) fn in_a_round(&self) -> bool {
         self.part.as_ref().is_some_and(|part| part.round.is_some())
@@ -154,6 +185,28 @@ impl App {
         }
     }
 
+    /// A word of a hit, as it comes: of the own hand's on one that is no friend, what it may
+    /// have put there (`HudState::put_by`).
+    pub(in crate::app) fn hud_put(&mut self, word: &crate::fx::Word) {
+        let crate::fx::Said::Hit { on, .. } = word.said else {
+            return;
+        };
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref().filter(|c| c.my_id == word.by) else {
+            return;
+        };
+        if on == word.by || side_of(o, on, 0) == BodySide::Friend {
+            return;
+        }
+        let newest = c.tracks().get(&on).and_then(|t| t.samples.back());
+        let mask = newest.map_or(0, |(_, e)| e.status);
+        let puts = kit_puts(&c.sheet.kit);
+        o.hud
+            .put_by((on, word), mask, &puts, o.rate, Instant::now());
+    }
+
     /// `FromZone::Hit`: whom the own body fights.
     pub(in crate::app) fn hud_hit(&mut self, attacker: u32, target: u32, amount: u16) {
         let Some(o) = self.online.as_mut() else {
@@ -169,16 +222,6 @@ impl App {
             o.hud.struck |= amount > 0 && is_dummy(o, target);
             if !missed {
                 o.hud.fought = Some((target, Instant::now()));
-                // What this blow may have put on it, and until when; what is long over
-                // is forgotten.
-                let now = Instant::now();
-                let kit = o.client.as_ref().map(|c| &c.sheet.kit);
-                for (status, ticks) in kit.map(kit_puts).unwrap_or_default() {
-                    let lasts = std::time::Duration::from_millis(o.rate.ticks_to_ms(ticks) as u64);
-                    o.hud.put.retain(|(on, s, _)| (*on, *s) != (target, status));
-                    o.hud.put.push((target, status, now + lasts));
-                }
-                o.hud.put.retain(|(.., until)| *until > now);
             }
         } else if target == me && attacker != 0 && attacker != me {
             // The one the own hand is at keeps its plate while it is fought.
