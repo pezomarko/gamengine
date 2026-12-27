@@ -23,8 +23,9 @@ use gm_land::regions::Zone;
 use super::check::Flood;
 use super::geom::{P, crossings};
 
-/// The fastest body's ground speed (docs/BODIES.md: (280 + 2 agility) times mobility, 290
-/// to 330 units a second).
+/// The ground speed the checks run at: the fastest body's until 2026-12-27, when a body's
+/// became (258 + 4 agility) times mobility (docs/MATRIX.md 6), 278 to 358 units a second
+/// before the mobility. The checks have not been raised to that.
 pub const FAST: f32 = 330.0;
 /// The tick rates a body moves at: the client's and the zone's.
 pub const RATES: [u32; 2] = [64, 20];
