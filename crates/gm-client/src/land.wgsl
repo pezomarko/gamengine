@@ -505,7 +505,11 @@ fn laid_over(base: vec3<f32>, in: GroundOut, n: vec3<f32>, world: vec2<f32>, far
     }
     if (wears.rules.y > 0.0) {
         let off = smoothstep(wears.snow_off.x, wears.snow_off.y, slope + wears.snow_off.z * jitter);
-        let s = smoothstep(wears.snow_rule.x, wears.snow_rule.y, in.rel.z + in.wobble.z) * (1.0 - off);
+        // Snow lies lower on what faces north and on what is gentle, higher on what faces the
+        // sun and is steep (by up to 80 m and 50 m): the two sides of a rib, or of a gully,
+        // keep it to different heights, and its edge is not a level line along a wall.
+        let lie = 2560.0 * n.y + 4000.0 * (n.z - 0.6);
+        let s = smoothstep(wears.snow_rule.x, wears.snow_rule.y, in.rel.z + in.wobble.z + lie) * (1.0 - off);
         if (s > 0.0) {
             var snow = wears.snow.flat.rgb;
             if (far < 1.0) {

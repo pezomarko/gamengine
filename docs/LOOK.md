@@ -2720,6 +2720,12 @@ zone's olive) with level bands. What holds, step by step:
   or a bluer fog (the valley's density and every zone's colour are the light table's and stay).
   A piece (a map, 14.8) keeps the map's fog: at 1.5 km its pale faces differ from the land's
   by about 1 %, its darkest by up to a fifth; the map's shader is not this package's.
+- **The snow line by slope and bearing.** Snow lies lower on what faces north and on what is
+  gentle, higher on what faces the sun and is steep (by up to 80 m and 50 m, on top of the
+  rule's height and its noise): the two sides of a rib or a gully hold it to different
+  heights, so its edge follows the faces and not a level line, and the valley's north wall,
+  which faces the sun, keeps it on its crest and in its gullies rather than as a cap with an
+  even hem. Rejected: 120 m by bearing (the north wall from the valley lost most of its snow).
 
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
