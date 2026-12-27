@@ -807,8 +807,10 @@ impl Tiles {
     }
 
     /// Drop the tiles that nobody but the store has held at more than `keep` calls of this in
-    /// a row, and, while the tiles held come to more than `bytes`, those nobody holds now, the
-    /// longest unheld first; how many were dropped. A tile counts as held while a hold keeps
+    /// a row, and, while the tiles nobody holds now come to more than `bytes`, more of them,
+    /// the longest unheld first; how many were dropped. (What a hold keeps is not counted
+    /// against `bytes`: a zone's posts hold theirs for as long as it runs, and with some
+    /// thirty camps they alone came to the line and nothing unheld was kept: review RV6, 6.) A tile counts as held while a hold keeps
     /// an earlier build of it (it was built again for an entry since: review RV2, F3). A zone
     /// calls it once a renewal, so that a tile built for a body that comes back within `keep`
     /// renewals is found, not built again (F4).
@@ -831,7 +833,11 @@ impl Tiles {
         }
         // The longest unheld first (ties by place, so that the same calls drop the same).
         unheld.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        let mut total: usize = st.held.values().map(|t| t.bytes()).sum();
+        let mut total: usize = unheld
+            .iter()
+            .filter_map(|(at, _)| st.held.get(at))
+            .map(|t| t.bytes())
+            .sum();
         let mut gone = 0;
         for (at, n) in unheld {
             if n <= keep && total <= bytes {

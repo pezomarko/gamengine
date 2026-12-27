@@ -86,6 +86,13 @@ impl App {
     /// zone it has no stage in (the arena), where one is back in the fight in three seconds,
     /// one line.
     pub(in crate::app) fn on_death(&mut self, d: Death) {
+        let now = self.seconds();
+        // One death at a time: the last one's card, if it was left up, is old news.
+        let before = self.screens.moments.fallen.take();
+        if let Some(card) = before.and_then(|before| before.card) {
+            self.screens.notices.answer(card);
+            self.screens.cards.forget(card);
+        }
         let Some(o) = &self.online else { return };
         let killer = self.who(d.killer);
         let secs = death::whole(RESPAWN_MS as f32 / 1000.0);
@@ -96,16 +103,12 @@ impl App {
                 None => w(W::DeathNobody).to_string(),
             };
             let args = [("who", who.as_str().into()), ("secs", secs.as_str().into())];
-            self.toast_here("death", Tone::Bad, say(W::DeathArena, &args));
+            let line = say(W::DeathArena, &args);
+            self.screens.moments.fell(None, now);
+            self.toast_here(DEATH_LINE, Tone::Bad, line);
             return;
         }
         let facts = self.death_facts(&d, killer);
-        let now = self.seconds();
-        // One death at a time: the last one's card, if it was left up, is old news.
-        if let Some(before) = self.screens.moments.fallen.take() {
-            self.screens.notices.answer(before.card);
-            self.screens.cards.forget(before.card);
-        }
         let card = self
             .screens
             .notices
@@ -113,11 +116,7 @@ impl App {
         self.screens
             .cards
             .hold(card, cards::Body::Death(Box::new(facts)));
-        self.screens.moments.fallen = Some(Fallen {
-            card,
-            at: now,
-            seen_down: false,
-        });
+        self.screens.moments.fell(Some(card), now);
     }
 
     fn death_facts(&self, d: &Death, killer: Option<Who>) -> death::Facts {

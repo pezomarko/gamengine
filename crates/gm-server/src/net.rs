@@ -41,6 +41,10 @@ pub struct HubJoin {
     pub character: CharacterId,
     /// Where it was in this zone, if the saved position belongs here.
     pub origin: Option<(Vec3, f32)>,
+    /// The zone its saved position belongs to when that is another (the hub's record, the
+    /// claim's `state.zone`): where it comes from, which a land's door arrivals read
+    /// (docs/WORLD.md 16, "The journey on land").
+    pub from: Option<String>,
     pub play_seconds: u32,
     /// The avatar model the hub says the character wears (MODELS.md 6.3).
     pub model: Option<ModelRef>,
@@ -707,6 +711,18 @@ struct Hello {
     control: (mpsc::Sender<FromZone>, mpsc::Receiver<FromZone>),
 }
 
+/// Where a claimed character stood, as the zone `zone` reads the hub's record: its place
+/// here when the saved position belongs here, else the zone that position belongs to.
+pub(crate) fn placed_in(
+    state: &gm_hub_proto::protocol::CharacterState,
+    zone: &str,
+) -> (Option<(Vec3, f32)>, Option<String>) {
+    match state.zone.as_deref() {
+        Some(here) if here == zone => (Some((Vec3::from(state.position), state.yaw)), None),
+        other => (None, other.map(str::to_string)),
+    }
+}
+
 /// The `Hello`: the protocol version, the token (a claim at the hub under one, the name
 /// the hub gives; a valid name otherwise). `None`: refused, and the client told why.
 async fn handshake(
@@ -764,8 +780,7 @@ async fn handshake(
                     return Ok(None);
                 }
             };
-            let origin = (claimed.state.zone.as_deref() == Some(hub.zone.as_str()))
-                .then(|| (Vec3::from(claimed.state.position), claimed.state.yaw));
+            let (origin, from) = placed_in(&claimed.state, &hub.zone);
             Ok(Some(Hello {
                 name: claimed.name.clone(),
                 build: Some(BuildChoice::Custom(claimed.state.build.clone())),
@@ -773,6 +788,7 @@ async fn handshake(
                 hub: Some(HubJoin {
                     character: claimed.character,
                     origin,
+                    from,
                     play_seconds: claimed.state.play_seconds,
                     model: claimed.model,
                     squad: claimed.squad,
@@ -1095,6 +1111,30 @@ fn asked(id: EntityId, msg: FromClient) -> ClientEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A join reads the hub's record as it did (a position of this zone's is where it was;
+    /// another zone's is none), and now also says which zone that other position is of
+    /// (WORLD.md 16: a land's door arrivals).
+    #[test]
+    fn a_claim_s_place_is_read_as_before_and_names_the_zone_it_comes_from() {
+        let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::COMBAT);
+        let build = gm_core::sim::test_content::phase2_build(&pack);
+        let state = |zone: Option<&str>| gm_hub_proto::protocol::CharacterState {
+            build: build.clone(),
+            zone: zone.map(str::to_string),
+            position: [1.0, 2.0, 3.0],
+            yaw: 90.0,
+            viewport: 0,
+            play_seconds: 0,
+        };
+        let here = Some((Vec3::new(1.0, 2.0, 3.0), 90.0));
+        assert_eq!(placed_in(&state(Some("town")), "town"), (here, None));
+        assert_eq!(
+            placed_in(&state(Some("dungeon")), "town"),
+            (None, Some("dungeon".to_string()))
+        );
+        assert_eq!(placed_in(&state(None), "town"), (None, None));
+    }
 
     #[test]
     fn a_flood_of_screen_requests_is_dropped_before_the_tick_loop() {

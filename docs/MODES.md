@@ -314,11 +314,23 @@ An action pressed with a target:
   bolt is spawned and stepped forward) and the content's spread; an aimed `area_effect`
   is put on the target. The frame's yaw and pitch stay the camera's for the view: **the aim of an RPG body
   is never the client's** (ANTICHEAT.md 4's statistics skip it: there is nothing to measure);
+  With a movement key held it is the same (2026-12-27; until then the key let the action go in
+  the tick it was asked, in reach or not, without a word): it fires at the target and the body
+  walks on about the camera as the keys say. Pressed during a blow it goes off as the blow ends,
+  if the target is still in reach then; one whose cooldown runs is let go. Of an order to fight
+  (5.7) this is the one blow that was asked;
 - **out of range or unseen**: the body turns and walks toward the target along the nav grid
   (COMPANIONS.md 7, built on the client from the same map in 14 ms) until it is in range,
   then fires. One action waits; a new one replaces it; a movement key or a ground click
   cancels it. The walk is made of ordinary frames the client produces, so prediction and
-  the ledger are untouched;
+  the ledger are untouched. **Somebody who stands in the way is walked round** (`rpg/round.rs`,
+  2026-12-27), on every walk of this style: the grid is the map's and knows no bodies, so the
+  body turns aside before it meets them, to the side that needs the smaller turn and leads past
+  (no wall there, no edge). One's own squad is walked through. Where nobody can get past (a
+  crowd, a doorway that somebody fills) it stands, and after five seconds within 96 units the
+  order is let go: "Something is in the way." Until then the only way round was a side step to a
+  side taken from the clock, along the camera's sideways: with the camera across the walk that
+  was the walk's own direction, and the body hung at a training dummy for good, without a word;
 - **the primary** is an action like the others: one press, one shot. It repeated every
   cooldown on the target until 2026-10-08; the director plays the spam himself.
 
@@ -349,7 +361,14 @@ within the ability's range, then presses once, and the frame's yaw and pitch are
 from the eye to the point while the cast waits and while its script runs (`Rpg::aim_from`),
 so an aimed area lands on the point and a bolt or a blow goes that way; the body turns
 there with the zone's yaw. `Esc`, a movement key or another key lets a waiting cast go; a
-movement key lets a placed one go but not the aim of one already pressed. The director,
+movement key lets a placed one go but not the aim of one already pressed. (2026-12-27: the clicked
+place is a `Spot`, the point on the floor, which also says where a body stands on it. An area is
+aimed at the floor, and its range is judged from the eye to it. Until then it was aimed at the
+place to stand, 24 units over the floor, and the line from the eye met the ground about twice as
+far away as the click. A bolt or a blow keeps the higher point, so that it does not fly into the
+floor before the click. What stands in the line still stops an area: before a fence it lies at
+its foot, at a body at theirs. While the skill runs, the movement keys walk about the camera and
+not about the aim.) The director,
 2026-10-19: "sanctuary should be placed with mouse, as many attacking skills ... if nothing
 is selected, or is deselected, then using skill changes cursor to skill cast cursor and it
 should attack where mouse clicks". (2026-12-25: while a cast waits, a line over the bar says
@@ -365,6 +384,9 @@ struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapo
 which strips what helps its target. **Whom to heal** for a dart that heals. **The ground** for
 everything else: an area aimed at a place (Seal of Silence, Quake, Sanctuary), what goes off all
 round the body (Frost Nova, Whirlwind), what is one's own.)
+(2026-12-27: any order asked at a target takes a waiting cast and its line away; until then a
+cast that had waited stayed on the screen through the blows after it. With the keyboard alone
+nothing waits for a click: 13.1.)
 
 The range is the client's to judge, before it presses (it walks until the target is within
 95% of it). The zone does not judge it again on the press: its live picture and the
@@ -1310,6 +1332,30 @@ holds this one, `the_keyboard_alone_is_read_as_the_table_says` the input code th
 it, and `the_controls_of_the_keyboard_alone_name_no_mouse` the Keys page. On the Settings
 page the Classic style's "invert" and "jolt" boxes share a row under a mouse too, as they
 did under fingers: the page was one unit taller than a window may be with one more box.
+
+**In Classic no key of the bar waits for a click** (2026-12-27; a cast without a target did, 5.3,
+and nothing could answer it: Dash worked only at a picked enemy). With somebody picked a key asks
+at them, as in 5.3. With nobody picked it acts at once, by the same `How::click` that tells the
+mouse what to click (`rpg/alone.rs`, the one place):
+
+- **an enemy**: the one `Tab` would pick is picked and the action asked at them. With nobody in
+  sight it goes the way the body faces, level;
+- **what carries the body** (Dash, Leap, Blink; not a charge, which is for an enemy): the way
+  the movement keys hold, else the way the body faces. With a movement key held at the press it
+  goes that way with an enemy picked too: it is the way out of a blow;
+- **the ground**: what goes off round the body or is the body's own goes off where it stands. What is
+  aimed at a place lands before the body, at no more than its range and 320 units, on the
+  ground, and before a wall if there is one;
+- **whom to heal**: the most hurt of the own squad and party in range and in sight, by the part of
+  the health that is left, also with an enemy picked, who stays picked. Nobody hurt: nothing is
+  spent, and a toast says so. The wire tells a squad member's full health but not a party
+  member's, for whom the most that was seen counts as full; of a team-mate outside the party it
+  tells no health at all, so they are not found.
+
+The way the body faces is the way it is drawn, not the camera's (5.1: a body that walked toward
+the camera stands looking at it). While the skill runs the body is turned that way, and the
+movement keys still walk about the camera. A press during a blow goes off as the blow ends (a
+Dash that cuts a recovery, in it); one whose cooldown runs is let go.
 
 Open: the screens are still a pointer's (a menu's button, a vendor's row, the settings'
 own box are clicked: the first switching-on needs a pointer, or the line

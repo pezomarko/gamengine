@@ -45,7 +45,7 @@ fn an_air_voice_moves_in_straight_lines_and_goes_out() {
         [1.5, 0.0, 0.0],
         "its pitch at once, its gains at nothing"
     );
-    assert_eq!(s.cursor, 0.5 * p[Cue::Wind as usize].len() as f32);
+    assert_eq!(s.cursor, 0.5 * p[Cue::Wind as usize].len() as f64);
     // 2,205 samples to arrive: after 1,000 the gains are 1,000/2,205 of the way.
     v.render(&p, &mut out);
     let s = v.slots[3];
@@ -95,25 +95,65 @@ fn an_air_voice_reads_its_loop_at_its_rate_round_and_round() {
         let mut cursor = v.slots[0].cursor;
         let samples = &p[cue as usize];
         let n = samples.len();
-        let step = RATE as f32 / rate as f32 / f32::from(cue.patch().div) * pitch;
+        let step =
+            f64::from(RATE) / f64::from(rate) / f64::from(cue.patch().div) * f64::from(pitch);
         // Three times round the loop.
-        let frames = (3.0 * n as f32 / step) as usize;
+        let frames = (3.0 * n as f64 / step) as usize;
         let mut out = vec![0.0_f32; 2 * frames];
         v.render(&p, &mut out);
         for f in 0..frames {
             let i = cursor as usize;
             let j = if i + 1 == n { 0 } else { i + 1 };
-            let frac = cursor - i as f32;
+            let frac = (cursor - i as f64) as f32;
             let want = (f32::from(samples[i]) * (1.0 - frac) + f32::from(samples[j]) * frac)
                 * (1.0 / 32_767.0);
             assert_eq!(out[2 * f], want, "{} at {f}", cue.name());
             assert_eq!(out[2 * f + 1], 0.0);
             cursor += step;
-            if cursor >= n as f32 {
-                cursor -= n as f32;
+            if cursor >= n as f64 {
+                cursor -= n as f64;
             }
         }
     }
+}
+
+/// SOUND.md 4 (review RV3's F7): an air loop is read at its pitch at any device's rate. Ten
+/// seconds of each loop at the two usual rates and four pitches: the voice's cursor is where
+/// its step says, to a thousandth of a sample. (As a single it was not: past 32,768 samples
+/// into a loop a single holds a 256th of a sample, each step was rounded to that, and at
+/// 48,000 Hz a loop ran up to 5.9 cents off its pitch, 23 at a pitch of a half; a tone, the
+/// drone, was then another note natively than in a browser, which reads by doubles.)
+#[test]
+fn an_air_loop_is_read_at_its_pitch_at_any_rate() {
+    let p = held();
+    let mut worst = (0.0_f64, String::new());
+    for cue in Cue::ALL.into_iter().filter(|c| c.is_loop()) {
+        let n = p[cue as usize].len() as f64;
+        for rate in [44_100_u32, 48_000] {
+            for pitch in [1.0_f32, 0.971, 1.03, 0.5] {
+                let mut v = Voices::new(rate);
+                v.apply(told(0, Some(cue), pitch, 1.0, 0.0, 0.0), &p);
+                let frames = 10 * rate as usize;
+                let mut out = vec![0.0_f32; 2 * frames];
+                v.render(&p, &mut out);
+                let step = f64::from(RATE) / f64::from(rate) / f64::from(cue.patch().div)
+                    * f64::from(pitch);
+                let want = (frames as f64 * step) % n;
+                let got = v.slots[0].cursor;
+                // (Either way round the join.)
+                let off = (got - want).abs().min(n - (got - want).abs());
+                if off > worst.0 {
+                    worst = (off, format!("{} at {rate} Hz, pitch {pitch}", cue.name()));
+                }
+            }
+        }
+    }
+    assert!(
+        worst.0 < 1e-3,
+        "after ten seconds an air loop is {:.3} samples from where its pitch puts it ({})",
+        worst.0,
+        worst.1
+    );
 }
 
 /// The bed's numbers (AIR.md 9.2, 9.3) for the voices of one loop, as the composer's model

@@ -807,3 +807,129 @@
 "_color" "255 170 90"
 "origin" "115200 -111360 5270"
 }
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "50021 -1404 889"
+"angle" "198.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.ferry_house.name"
+"origin" "50021 -1404 901"
+"angle" "0.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery_valley.name"
+"origin" "50021 -1404 913"
+"angle" "0.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "241 -49608 424"
+"angle" "81.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.harbour.name"
+"origin" "241 -49608 436"
+"angle" "280.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.lighthouse.name"
+"origin" "241 -49608 448"
+"angle" "280.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "-50056 -384 854"
+"angle" "13.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.charcoal_clearing.name"
+"origin" "-50056 -384 866"
+"angle" "175.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.broken_bridge.name"
+"origin" "-50056 -384 878"
+"angle" "175.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "50021 -1404 849"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50021 -1404 889"
+"angle" "198.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50021 -1404 901"
+"angle" "0.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50021 -1404 913"
+"angle" "0.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "241 -49608 384"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "241 -49608 424"
+"angle" "81.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "241 -49608 436"
+"angle" "280.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "241 -49608 448"
+"angle" "280.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-50056 -384 814"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-50056 -384 854"
+"angle" "13.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-50056 -384 866"
+"angle" "175.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-50056 -384 878"
+"angle" "175.6"
+}

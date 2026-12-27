@@ -1090,6 +1090,51 @@ async fn a_save_no_longer_carries_the_build() {
     assert_eq!(summary(&client, session, c.id).await.build, own);
 }
 
+/// A claim carries the state as saved, its zone too (HUB.md 3.2, 2026-12-27): the zone a body
+/// comes from is named with its position there, which the claiming zone does not place it at
+/// (`gm-server` `net.rs` `placed_in`) and a zone on land reads as the door it came through.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_claim_names_the_zone_a_body_comes_from() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let arena = zone(&stand, "arena").await;
+    let town = zone(&stand, "town").await;
+    let (client, session, c) = newcomer(&stand, "Dora", "elder").await;
+    let (state, _) = enter(&client, session, c.id, &arena, "arena").await;
+    let there = CharacterState {
+        position: [10.0, 20.0, 30.0],
+        ..state.clone()
+    };
+    let ticket = match arena
+        .request(&HubRequest::Handoff {
+            character: c.id,
+            state: there.clone(),
+            to_zone: "town".into(),
+            web: false,
+        })
+        .await
+        .unwrap()
+    {
+        HubResponse::Ticket(t) => t,
+        other => panic!("handoff: {other:?}"),
+    };
+    let claimed = match town
+        .request(&HubRequest::Claim {
+            token: ticket.token,
+        })
+        .await
+        .unwrap()
+    {
+        HubResponse::Claimed { state, .. } => state,
+        other => panic!("claim: {other:?}"),
+    };
+    assert_eq!(claimed.zone.as_deref(), Some("arena"));
+    assert_eq!(claimed.position, [10.0, 20.0, 30.0]);
+    leave(&town, c.id, &there).await;
+}
+
 /// Migration 0022 on the characters of before: whoever passed the rite of before (the
 /// Warden's fall) is bound and has the steps behind it; whoever has played has landed
 /// its first blow; a bound character is marked as past the starter kit.

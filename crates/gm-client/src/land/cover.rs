@@ -276,6 +276,12 @@ impl Cover {
     /// let go, and the things that grow at their distance, by block and model. `None`
     /// where the eye stands and no block came or went: the last frame's things stand.
     pub fn grow(&mut self, world: &LandWorld, eye: Vec3) -> Option<Vec<Grown>> {
+        self.grow_within(world, eye, LOOK_MS)
+    }
+
+    /// [`Cover::grow`] with the frame's budget given. A test gives none, so that a frame
+    /// looks at one row and the count of its frames does not hang on the machine's clock.
+    fn grow_within(&mut self, world: &LandWorld, eye: Vec3, look_ms: f32) -> Option<Vec<Grown>> {
         let began = web_time::Instant::now();
         let side = self.block_side();
         let keep = self.reach + side;
@@ -323,7 +329,7 @@ impl Cover {
         let mut wanted = wanted.into_iter().map(|(_, b, ())| b);
         let mut rows = 0;
         loop {
-            if rows > 0 && began.elapsed().as_secs_f32() * 1000.0 >= LOOK_MS {
+            if rows > 0 && began.elapsed().as_secs_f32() * 1000.0 >= look_ms {
                 break;
             }
             let (b, j, mut block) = match self.looking.take() {
@@ -448,21 +454,21 @@ mod tests {
         let world = meadow();
         let mut cover = Cover::new(table(), &["bo_grass".to_string()], false);
         let eye = Vec3::new(0.0, 0.0, 0.0);
-        let (mut frames, mut longest, mut grown) = (0, 0.0f32, 0);
+        let (mut frames, mut grown) = (0, 0);
         loop {
-            let began = web_time::Instant::now();
-            let runs = cover.grow(&world, eye);
-            longest = longest.max(began.elapsed().as_secs_f32() * 1000.0);
-            frames += 1;
-            match runs {
-                Some(runs) => grown = runs.iter().map(|r| r.things.len()).sum(),
-                None => break,
+            // No budget: a frame looks at one row, whatever the machine's clock says.
+            let held = cover.blocks.len();
+            if let Some(runs) = cover.grow_within(&world, eye, 0.0) {
+                grown = runs.iter().map(|r| r.things.len()).sum();
             }
+            if cover.looking.is_none() && cover.blocks.len() == held {
+                break; // No row was left to look at.
+            }
+            frames += 1;
             assert!(frames < 100_000, "the blocks were never all looked at");
         }
-        // About sixty blocks of sixteen rows: many frames, none long (a test's build).
-        assert!(frames > 20, "{frames} frames");
-        assert!(longest < 25.0, "the longest frame looked for {longest} ms");
+        // About sixty blocks of sixteen rows, a row a frame: no frame looks at them all.
+        assert!(frames > 20 * 16, "{frames} frames");
         assert!(grown > 1_000, "{grown} things grown about the eye");
         assert_eq!(cover.grow(&world, eye), None, "the eye stands");
         let moved = cover.grow(&world, eye + Vec3::new(5.0 * UNITS_PER_METRE, 0.0, 0.0));

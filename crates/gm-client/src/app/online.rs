@@ -69,6 +69,7 @@ pub(crate) struct Online {
     /// Healings due this frame, waiting for the body's head in it: the body, the amount,
     /// and whether the own hand gave it (LOOK.md 13.8, 13.13).
     pub(super) heals: Vec<(u32, u16, bool)>,
+    pub(super) most_health: HashMap<u32, u16>,
     /// The hash of the map this connection plays on: the one loaded when it began, and
     /// from the zone's `Welcome` on the zone's (once that map is here).
     pub(super) map_hash: u64,
@@ -84,6 +85,7 @@ pub(crate) struct Online {
     pub(super) bar: Vec<Option<String>>,
     pub(super) bar_wanted: bool,
     pub(super) bar_ask: Option<crate::hub::Pending<crate::hub::Answer>>,
+    spent: crate::bag::Spent,
     /// A travel ticket to act on: reconnect to another zone, reloading its map.
     pub(super) pending_travel: Option<(String, ZoneAddr, Vec<u8>)>,
     /// What this zone was last told of the homing upgrade's switch (MODES.md 17); a zone
@@ -1070,6 +1072,7 @@ pub(super) fn online(
         deaths: 0,
         told: Default::default(),
         heals: Vec::new(),
+        most_health: HashMap::new(),
         map_hash,
         build_link: Default::default(),
         kit_note: None,
@@ -1077,6 +1080,7 @@ pub(super) fn online(
         bar: vec![None; gm_core::sim::BAR_CELLS],
         bar_wanted: false,
         bar_ask: None,
+        spent: Default::default(),
         pending_travel: None,
         homing_said: false,
         spare_said: false,
@@ -2809,14 +2813,22 @@ impl App {
             _ => Vec::new(),
         };
         self.rpg.keep_on(self.settings.keep_striking);
-        if rpg && self.rpg.keeps_on {
-            self.rpg.sides = rpg_sides_of(o);
+        if rpg {
+            let squad = o.squad.iter().map(|m| m.id).collect();
+            self.rpg.know_sides(squad, || rpg_others_of(o));
         }
+        let alone = rpg && self.settings.keyboard_only && !self.pointer.fingers.seen;
+        self.rpg.only_keys(alone);
+        let faces = self.view.facings.get(&OWN);
+        let faces = faces.map_or(self.sim.yaw, Facing::yaw);
         let (homing, spare) = (self.settings.homing, self.settings.spare);
         // The action style's lock (MODES.md 16) names the bolt's target while the upgrade is
         // on: the zone leads the bolt at it, and it follows.
         let locked = self.view.lock.on.filter(|_| homing).unwrap_or(0);
         let o = self.online.as_mut()?;
+        if alone {
+            self.rpg.own_side = own_side_of(o);
+        }
         // The homing upgrade's switch (MODES.md 17), said when it is not what the zone heard.
         if o.homing_said != homing {
             o.homing_said = homing;
@@ -2888,6 +2900,8 @@ impl App {
                 let hands = crate::rpg::Hands {
                     axes: self.input.axes(),
                     guard: self.input.holds(Style::Rpg, keys::Action::Guard),
+                    camera: self.sim.yaw,
+                    faces,
                 };
                 self.rpg.frame(
                     world,
@@ -2900,6 +2914,8 @@ impl App {
                     o.rate.hz(),
                 )
             });
+            let (yaw, pitch) = rpg_frame.and_then(|f| f.look).unwrap_or((yaw, pitch));
+            self.view.aim = (yaw, pitch);
             word = word.or(rpg_frame.and_then(|f| f.word));
             visits = visits.or(rpg_frame.and_then(|f| f.visits));
             let input = if scripted {
@@ -3083,6 +3099,7 @@ impl App {
             Word::NoMana(_, true) => w(W::SaidFightNoManaText).to_string(),
             Word::NoStamina(act, false) => of(W::SaidCastNoStaminaText, act),
             Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
+            Word::NobodyHurt => w(W::SaidCastNobodyHurtText).to_string(),
         };
         log::info!("order: {word:?}");
         self.toast_here("order", Tone::Bad, said);
@@ -3124,11 +3141,7 @@ impl App {
             if !input.take(Style::Rpg, action) {
                 continue;
             }
-            if rpg.target.is_some() {
-                rpg.ask(act);
-            } else {
-                rpg.wait_for_click(act);
-            }
+            rpg.key(act);
         }
     }
 
@@ -4475,7 +4488,8 @@ impl App {
             return camera;
         };
         let build = &c.sheet.build;
-        let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, self.sim.yaw);
+        let ahead = self.rpg.turned(c.mover.eye()).unwrap_or(self.sim.yaw);
+        let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, ahead);
         // Locked on (MODES.md 16), a Classic body looks at whom the view is held on, and
         // goes round it sideways as the action style's does.
         let free = free && !self.view.lock.holds;
@@ -4580,6 +4594,11 @@ impl App {
                 )) => o.bar = cells,
                 other => log::warn!("the item bar was not read: {other:?}"),
             }
+        }
+        let counts = o.client.as_ref().map(|c| c.mover.bar);
+        let spent = counts.and_then(|counts| o.spent.saw(counts, Instant::now()));
+        if let (Some(bag), Some(at)) = (&mut self.screens.bag, spent) {
+            bag.spent(at);
         }
         if let Some(cells) = self.screens.bag.as_ref().and_then(|b| b.bar())
             && cells != o.bar.as_slice()

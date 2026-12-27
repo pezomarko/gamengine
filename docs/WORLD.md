@@ -930,6 +930,10 @@ same wait at **the rest place nearest to where it fell**, by the distance on the
 - **Only a body that fell is moved** (2026-12-26, review RV2, F1): gm-core tells a living
   body's change of build and a game master's respec as a respawn too, and those stand where
   they are. Until then such a body was stood at the rest place nearest to it.
+- **Only a human's fall is kept** (2026-12-27, review RV6, 9): where a body fell and the rest
+  spot it is saved at are worked out and kept for a human's body alone; a creature or a
+  companion gets up where its mind puts it, and what was kept for one (a trace a spawn, an
+  entry nothing removed) was never read.
 
 **A return to land (2026-12-25, package WS2; docs/HUB.md 3.11).** A character that left the game
 on the land arrives where it stood, facing as it faced (the hub's record: `pos_zone` names the
@@ -1211,11 +1215,20 @@ bit.
   proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
   again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
   pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-27 (review RV6, 6) only the tiles nothing holds count against those 64 MiB:
+  the posts hold theirs for as long as the zone runs, and with some thirty spread camps they
+  alone passed the line, so that nothing unheld was kept and the build at every visit was back,
+  without a word. Rejected: a line once when the held tiles alone pass it (the keep would still
+  be off).
   Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
   flooded at the start, every door open and what is solid of a fixture whatever its state
   (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
   them against the doors as they stood, and a tile flooded while a door was shut had no way
   through it until it was dropped. Latent: no land has a fixture yet.
+  Since 2026-12-27 (review RV6, 8) the zone asks whether a renewal is due before it lists the
+  open solids it floods against (once a second, not every tick), and the renewal reads the
+  bodies of its own tick (the director's view refreshed first): a body that came in that tick
+  was held for a second later.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
@@ -1234,6 +1247,12 @@ bit.
   there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
   found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
   tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+  Since 2026-12-27 (review RV6, 7) the creatures think from another one each tick (the tick
+  modulo their number), so that minds which plan in the same tick, those after a foe who moves,
+  are not the last of the budget every tick; and the zone's report says `held_back` beside
+  `searches` and `gave_up`. A map's minds think in their order, as before. A camp of five whose
+  foe paces behind a wall a way leads round: 217 searches in 10 s, none given up, none held
+  back, before and after (`gm-ai --test land_budget`, the reviewer's).
 - **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
   review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
   the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped
@@ -3345,6 +3364,72 @@ a mix), so two spacings must agree along their shared edge, the fine tile's ever
 node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
 and the collider and the drawing must take the edge as the coarse one's.
 
+**The City's places, blocked out (2026-12-27, package G8).** What the game needs to run in the
+City is in the City's own tables (`entities.map.txt`, `landmarks.csv`; the outer posts in
+`six/entities.map.txt`), its names in `en.toml`; a list of every place against what the tables
+held is kept outside the repository ("The City's places", 2026-12-26). Now: **the tavern** is a
+house of its own on the Great Square's west edge, 24 by 14 m, hollow, a door 4 m wide and 3.5 m
+high facing the square, the goal `hire` inside and an area with the air `hall` (a door's band,
+192); the plan's 84 by 60 m block, which stood on lane.04 with no door, is gone. **The forge**
+(the plan's building) has its `gm_forge` 1.5 m off its south wall under the chimney's end, a
+`gm_rack` beside it (no practice there: it lends nothing, START.md 3.3) and the smith's post
+(`smith#2`). **The Arena's door** has a `gm_travel` to `arena` before its portcullis, the goal
+`to:arena`, and four arrivals keyed `from:arena` facing out; the area before it is
+`arena_gate`, and the City's `arena` area is `arena_ground` (the key `arena` is the Arena's
+zone and its words). **The Great Market's grid** is 16 by 16 tiles 10 m apart (256: a full
+zone's 200 bodies each with a stall and room over, half the 512 a land may have, a 6 m aisle
+round every stall), its east column the play stack's sellers' (a table read by people, part 3).
+**Rest places**: 22 groups of four spawns, each named (`city_square`, `city_north_gate`, ...;
+the generator makes none for the City since), so that no point of a street or lane lies more
+than 420 m from one, measured on the plan's sampled lines; every spawn faces the Bell Tower.
+**Signposts**: a second post on the square, inside and outside each gate, East, South and West
+Street at the ring, and the forks of East Street with lane.13 and of West Street with lane.11
+(14 posts of 46 arms, and the Gardens a fifth arm on North Street's at the ring; a post holds
+five). `market_quarter`'s box now holds the Great Market and the Storehouse; the City's green is
+**The Common** (DECISIONS 2026-12-24, 18). Measured: `land
+check` green on the pair (186 of 186 places) and the country (461 of 461); the four pins and
+the counts of every build taken again (the pair 2,701 solids, 115 spawns, 51 signs, 5 goals,
+20 areas, 115 props; the country 59 areas of 64, 125 signs, 34 goals, 262 spawns, 258 props).
+In the build `pair` alone Quarry Hills' spawns are no rest places any more (a land that names
+one names them all; the first build and the country name Quarry Hills' by the generator). The
+tavern's door is 4 m and on one row of the land's cells: at 3 m the flood, which goes from
+triangle to triangle, did not see through it. Rejected: the plan's tavern made hollow (an 84 m
+hall, on a lane); a grid at 5 m (a stall within the block cannot be reached when its neighbours
+stand); the City's rest places left to the generator (two, 1.5 km apart). The houses stay A:
+B, decided, is a rule of the generator's (it reads the houses from `world-plan.json` and builds
+one solid a part); its table is kept outside the repository for the coder.
+
+**The tavern and the forge seen** (2026-12-27, package G8, after their first pictures at fifty
+paces). The client shades a face by its normal alone, so the tavern's door showed the back wall's
+inner face lit as the front and did not read as a door: the inside is lined dark (`bo_dark`,
+0.25 m on the back and side walls' inner faces) and the door reads as an opening. The plan's forge
+read as a long blank wall: an open lean-to on two posts against its south wall (14 by 7 m, roofed
+at 4 m) shelters the hearth (3 by 2 m, 1 m high) and its chimney to 13 m, which takes the place of
+the chimney on its ridge; the `gm_forge` stands before the hearth. Plain volumes in the forge's
+colours (`landmarks.csv`); the pair's drawn solids 2,708.
+
+**The City's views** (2026-12-27, package G8): `views.csv` (the City's tables, read by people), a
+standard view of each place from a body's eye at about fifty paces (a signpost from fifteen
+metres), each eye clear of every box with nothing between it and the place: C01 the tavern from
+the Great Square, C02 the forge from its south side, C03 the Great Market from the way in, C04
+the Arena's door from the ring lane, C05 the square's second post before the Bell Tower, C06
+inside the East Gate (the build `country`; in `pair` and `first` the gate is shut boxes), C07
+South Street at the ring. Each looked at once in the real client (headless and muted, 1920 by
+1080, the build `country`; the pictures are kept outside the repository): each reads as what it
+is with nothing but volumes, the market only once stalls stand (`--stalls 256` draws them on the
+grid's 256 tiles; empty, it is an open paved square).
+
+**Who stands in the City** (2026-12-27, package G8): `people.csv` (the City's tables, read by
+people, not by the generator), a spot for each of the play stack's people (`scripts/dev/play.sh`):
+the Fine Goods seller, the keeper, the quartermaster, the armourer and the weaponsmith on the
+Great Market's east column, tiles 15,15 down to 15,11 (the way in from the Great Square by
+lane.04 meets that column first), facing east as the grid's keepers do; the tavern's keeper (no
+person of the play stack today) 2 m before the tavern's front beside its door, facing the
+square; and the smith, whose post is in the places. Rows only: no new creature, and play.sh does
+not read it yet (W6 8.2 puts the keeper, the quartermaster and the sellers on the valley's Green
+at the switch-over and the Fine Goods seller in the City: these are the City's spots for a stack
+that stands them there).
+
 **The first build** (2026-12-25, package WV1): `gm-tools land build first` writes the pair
 and Monastery Valley as one land, from the valley's inputs beside the pair's; section 16.
 
@@ -3619,6 +3704,16 @@ two since the dressing's seats took the benches' places, 2026-12-26) moves out a
 to the first clear place (`[rest_places] spawns`'s rule). Their names
 are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
 Captain's row waits for his creature's.
+**Goals within reach of what they point at** (2026-12-27, package G8; the orchestrator's finding:
+a newcomer who walked to the rack's marker was lent nothing). A goal of the start stands within
+reach of its thing, on the side a walker comes from, as the Town's did: `rack` 64 units south of
+the `gm_rack` (was 144; a rack lends within 120), `arrival` 64 south of the nearest dummy (was
+128), `to:dungeon` 64 south of the `gm_travel` (was 176; its prompt reaches 96), `market` 96 west
+of the grid's first tile, before its counter (was 226 from every tile; a stall sells within 120),
+`smith` inside the smithy's open front, 100 from the `gm_forge` and 107 from the smith (was 303
+from the forge; the forge works within 120, the smith speaks within 160). `rite` stands 48 from
+the altar and keeps its place. The first, lake and country pins move.
+
 **Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
 refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
 `assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
@@ -3753,6 +3848,56 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   five sellers are stood on the Green's stall grid and keep their stalls there. On land a
   keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
   Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
+- **The bot plays the journey on land** (`gm-bot --behaviour journey|home|yard|test` in a zone
+  on a land). A newcomer reads the land's places as it reads a map's (its posts, goals and
+  `first` spawns) and walks the land's tiles as the minds do (at the land's cost of an edge,
+  roads at half), building its own tiles as a way asks for them. A goal farther than 2,048
+  units is walked along a long way planned once, toward a point ten nodes on: from the Yard to
+  the Dungeon's door 1,266 nodes, 926,506 expanded in 2.5 s (release), most of them inside the
+  Yard's walls, where a heuristic that must allow for roads at half the cost is weak. Rejected:
+  the far goal handed to the fighter's navigator (its search stops at 200,000 nodes; from inside
+  the Yard it gave up and the bot ran into the wall for ten minutes) and the coarse graph (every
+  tile of the land flooded first: minutes). Told where to go next (`--travel-to`), on land it
+  walks to that zone's `gm_travel` and asks within 40 units of its middle; on a map it asks
+  where it stands, as before. On land it walks to the rack itself: the valley's `rack` goal
+  stands 144 units from its `gm_rack`, beyond the 120 units a rack reaches (the Town's stands 64
+  off), so a player at the marker is not lent a weapon either: a fault of the valley's tables,
+  left to their package. Run on the journey's stack (release, load about 1): the first blow
+  4.5 s after the arrival, the Yard passed and booked, a sword lent at the rack, the walk from
+  the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
+- **Where a character arrives on the land** (W6 5.1 and its E4). One that comes from a zone
+  behind a door (the hub's record of its place is that zone's: the join now carries the zone a
+  position of another zone belongs to, read from the claim, no change of the wire; the hub's
+  claim names it since 2026-12-27, HUB.md 3.2: until then it cleared it, and the arrival at the
+  door, tested in the zone alone, never came through a real hub) stands at
+  that door: the spawns keyed `from:<zone>` (the valley's nine `from:dungeon` in the quarry,
+  facing out), or for a zone whose id is a copy, `from:<its id to the first '-'>`; spread over
+  them as arrivals are; the zone's log says `how="door"` (the journey's gate, below: back from
+  the Dungeon 201 units from its door's middle, at a `from:dungeon` spawn). One with no place of its own here that
+  comes from no door (a character that played elsewhere, or whose place is no place to stand
+  and has no rest place near) arrives where newcomers do, at the land's `first` spawns, the
+  Gateway; until then it stood round the land's first spawn, which in the first build is the
+  pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
+  joins with no hub, a bot on its own, arrives as before. One that left the land comes back
+  where it left, as before (a return, section 5).
+- **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
+  a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
+  from within that door's reach on the ground's plane, the rule the client's prompt reads;
+  elsewhere it says "Walk up to the door of the Dungeon first." (a new row of the words,
+  `said.travel_at_the_door`). On a map, and into a zone the land has no door to (the Arena, until
+  the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
+  Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
+  client is not the rule).
+- **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
+  newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
+  `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever
+  it sees (a sight above none: not a dummy, a person or a Sparring Master, who fight only who
+  strikes them) and beyond its camp's leash and 256 units of the camp's middle; a goal of the
+  camp's own name is its stage's and stands by it. The other half of E19, every goal, rest place
+  and spawn reached on foot from the first spawns, is the places' check (234 of 234). On the
+  first build (release, load about 8): 2 camps, 6 posts, 155 spawns and 20 goals clear, no road's
+  ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
+  The Captain's post waits for his row, and with it his clearance.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
@@ -3802,6 +3947,18 @@ weirs) and the six pans' brine, in every build. A zone's air is its row of `ligh
 sun's colour and strength, dome, least light, fog), W8's ambience `wind`, `gm_music` "none" and
 `gm_danger` "danger-8 D2 A2 C2" (the orchestrator's decision of 2026-12-26), then the one sun's
 other keys.
+
+**A zone's music is its table's** (2026-12-26, the composer's package MU3; MUSIC.md 11 and
+17). A zone of the six names its piece and the round of its fights in `[air.<zone>]` of
+`assets/land/six/params.toml` (`gm_music`, `gm_danger`), as the pair's zones do in theirs and
+the valley in its `[zone]`; one whose table has no such line has "none" and "danger-8 D2 A2
+C2" as before, to the byte (the four builds were their pins with the generator changed and no
+line written; a test holds a zone without the lines to the air it had). Lake Country names
+`lake` and `danger-6 F2 C2 D2`; Quarry Hills, in the pair's table, `quarry` and `danger-8 A2
+E2 G2`. Only the land's own file moves, no tile and no piece: the pins are the pair
+0x3aacf5ef6d3aba13, the first build 0x9a2626bebbec9ee3, `lake` 0x8b772f3cb3555f73, `country`
+0xe1b9acc63f46d8c9. Rejected: the two words as constants of the generator (a zone's piece
+is the composer's to name, and a table is where the valley's and the City's stand).
 
 **The Narrows open.** In a build that holds Lake Country the valley's Narrows gateway stands
 open (`[passes] states`): its shut block gives way to two leaves standing back square to the

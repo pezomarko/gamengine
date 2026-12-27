@@ -338,22 +338,42 @@ pub(super) fn rpg_bodies_of(c: &ClientState) -> Vec<crate::rpg::Body> {
         .collect()
 }
 
-/// Whose side the bodies are on: what the fight that goes on by itself must know of them
+/// Who is nobody to fight: what the fight that goes on by itself must know of the bodies
 /// (MODES.md 5.7).
-pub(super) fn rpg_sides_of(o: &Online) -> crate::rpg::Sides {
-    let mut sides = crate::rpg::Sides::default();
+pub(super) fn rpg_others_of(o: &Online) -> Vec<u32> {
+    let mut others = Vec::new();
     let Some(c) = &o.client else {
-        return sides;
+        return others;
     };
     for e in c.others_at(c.render_tick(0.0)) {
         let SpawnInfo::Player { team, .. } = e.spawn else {
             continue;
         };
         if side_of(o, e.id, team) != BodySide::Foe {
-            sides.others.push(e.id);
+            others.push(e.id);
         }
     }
-    sides
+    others
+}
+
+pub(super) fn own_side_of(o: &mut Online) -> Vec<(u32, f32)> {
+    let Some(c) = &o.client else {
+        return Vec::new();
+    };
+    let mut ours = c.others_at(c.render_tick(0.0));
+    ours.retain(|e| {
+        e.kind == EntityKind::Player && e.alive() && side_of(o, e.id, e.team()) == BodySide::Friend
+    });
+    ours.iter()
+        .filter_map(|e| {
+            let health = e.health?;
+            let squad = o.squad.iter().find(|m| m.id == e.id);
+            let most = o.most_health.entry(e.id).or_default();
+            *most = health.max(*most);
+            let whole = squad.map_or(*most, |m| m.max_health);
+            Some((e.id, health as f32 / whole.max(1) as f32))
+        })
+        .collect()
 }
 
 /// The active slot (1-based) that is a dash with an untouchable window (MODES.md 4.4),

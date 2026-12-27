@@ -16,9 +16,11 @@ use gm_model::music::stream::Stream;
 use gm_model::music::voice::voice_for;
 use gm_model::music::{Kind, Layer, StreamKind};
 
-/// The streams of the first set, in this order (MUSIC.md 11): what a map's `gm_music` and
-/// `gm_danger` name, the rounds and the stings.
-pub const STREAMS: [&str; 9] = [
+/// The streams of the set, in this order (MUSIC.md 11): what a map's or a zone's `gm_music`
+/// and `gm_danger` name, the rounds and the stings; then the pieces written since the first
+/// nine (MUSIC.md 17: the two lands between the valley and the City), after them so that no
+/// number of the first nine moves.
+pub const STREAMS: [&str; 11] = [
     "title",
     "valley",
     "city",
@@ -28,6 +30,8 @@ pub const STREAMS: [&str; 9] = [
     "sting-unlock",
     "sting-trial",
     "sting-death",
+    "quarry",
+    "lake",
 ];
 pub const UNLOCK: u8 = 6;
 pub const TRIAL: u8 = 7;
@@ -41,7 +45,7 @@ pub struct Set {
 }
 
 impl Set {
-    /// Read the bank and the nine streams (in [`STREAMS`]' order), or say what is wrong.
+    /// Read the bank and the set's streams (in [`STREAMS`]' order), or say what is wrong.
     pub fn read(bank: &[u8], streams: &[Vec<u8>]) -> Result<Set, String> {
         let bank = Bank::read(bank).map_err(|e| format!("the music's bank: {e}"))?;
         let mut read = Vec::with_capacity(STREAMS.len());

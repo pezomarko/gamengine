@@ -164,9 +164,39 @@ impl Run {
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
     }
 
+    /// On land, the spawns of the door a body coming from the zone `from` stands at (W6's E4,
+    /// WORLD.md 16): those keyed `from:<zone>` (the valley's `from:dungeon`), or, for a zone
+    /// that is a copy (`dungeon-soldier` of a gate), `from:<its id to the first '-'>`; in the
+    /// places' order. None on a map, or for a zone with no door here.
+    pub(super) fn door_spawns(&self, from: &str) -> Vec<gm_core::sim::Spawn> {
+        use gm_core::sim::Spawn;
+        let Some(land) = self.world.land() else {
+            return Vec::new();
+        };
+        let keyed = |key: &str| -> Vec<Spawn> {
+            land.places()
+                .iter()
+                .filter(|e| e.classname() == "gm_spawn")
+                .filter(|e| e.get("rest").map(str::trim) == Some(key))
+                .filter_map(|e| {
+                    Some(Spawn {
+                        origin: e.origin()?,
+                        yaw: e.f32("angle").unwrap_or(0.0),
+                        team: e.f32("team").unwrap_or(0.0) as u8,
+                    })
+                })
+                .collect()
+        };
+        let own = keyed(&format!("from:{from}"));
+        match from.split_once('-') {
+            Some((stem, _)) if own.is_empty() => keyed(&format!("from:{stem}")),
+            _ => own,
+        }
+    }
+
     /// The build resolved, the team, and the body placed: at its saved position when that
     /// is still a place to stand (the map may have been rebuilt since), else at a spawn.
-    fn place_arrival(
+    pub(super) fn place_arrival(
         &mut self,
         build: Option<&BuildChoice>,
         team: u8,
@@ -217,6 +247,38 @@ impl Run {
                 let at = self.zone.spot_near(&walled, s.origin, Hull::Player);
                 Some((at, s.yaw))
             });
+        // On land, one that comes from a zone behind a door stands at that door (W6's E4: the
+        // spawns keyed `from:<zone>`), spread over them as arrivals are (WORLD.md 16).
+        let door = hub
+            .filter(|_| on_land && resume.is_none() && rest.is_none() && first.is_none())
+            .and_then(|h| h.from.as_deref())
+            .and_then(|from| {
+                let spawns = self.door_spawns(from);
+                let n = self.report.joins as usize % spawns.len().max(1);
+                let s = *spawns.get(n)?;
+                let walled = fixtures::walled(&self.world, &self.fixed);
+                Some(
+                    crate::world::free_spot(&self.zone, &walled, &spawns, n)
+                        .unwrap_or((s.origin, s.yaw)),
+                )
+            });
+        // On land, a character with no place of its own here that comes from no door arrives
+        // where newcomers arrive when the zone was told of no other place (WORLD.md 16): at
+        // the land's `first` spawns, the valley's Gateway, and not round the land's first
+        // spawn (the first build's is the pair's, Quarry Hills' West Pass).
+        let gateway = hub
+            .filter(|_| on_land && self.cfg.arrive_at.is_empty())
+            .filter(|_| resume.is_none() && rest.is_none() && first.is_none() && door.is_none())
+            .and_then(|_| {
+                let spawns = &self.world.first_spawns;
+                let n = self.report.joins as usize % spawns.len().max(1);
+                let s = *spawns.get(n)?;
+                let walled = fixtures::walled(&self.world, &self.fixed);
+                Some(
+                    crate::world::free_spot(&self.zone, &walled, spawns, n)
+                        .unwrap_or((s.origin, s.yaw)),
+                )
+            });
         // On land, the place the zone was told to put arrivals at, or its first spawn
         // (WORLD.md 5); on a map nothing, and a free spawn of the team below.
         let land = || {
@@ -230,22 +292,26 @@ impl Run {
         };
         // (Keys for the log: where it left, the rest place nearest to that, a first spawn, a
         // spawn of the land's.)
-        let how = match (resume, returned, first) {
+        let how = match (resume, returned, first, door, gateway) {
             (Some(_), ..) => "left",
-            (None, Some((_, how)), _) => how,
-            (None, None, Some(_)) => "first",
+            (None, Some((_, how)), ..) => how,
+            (None, None, Some(_), ..) => "first",
+            (None, None, None, Some(_), _) => "door",
+            (None, None, None, None, Some(_)) => "no place",
             _ => "spawn",
         };
-        let id = match resume.or(rest).or(first).or_else(land) {
+        let id = match resume.or(rest).or(first).or(door).or(gateway).or_else(land) {
             Some((origin, yaw)) => {
                 build.validate(&self.zone.content).map_err(|e| unfit(&e))?;
                 if on_land {
                     let left =
                         saved.map(|(o, y)| format!("{:.1},{:.1},{:.1},yaw={y:.1}", o.x, o.y, o.z));
+                    let from = hub.and_then(|h| h.from.as_deref());
                     info!(
                         at = format_args!("{:.1},{:.1},{:.1}", origin.x, origin.y, origin.z),
                         yaw = format_args!("{yaw:.1}"),
                         left = left.as_deref().unwrap_or("-"),
+                        from = from.unwrap_or("-"),
                         how,
                         "an arrival on land"
                     );
