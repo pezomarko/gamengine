@@ -311,6 +311,11 @@ journey() {
   TAUGHT="$OUT/scripts/taught"; [[ -n "$CHARACTER" ]] || : >"$TAUGHT"
   echo "journey: $MODE, $BODY ($body_name), character $name, account $email, into $OUT"
   local t0 part n failed=0; t0="$(now)"
+  # (A slot whose stack plays the first build's land as `town`, land-stack.sh --journey, takes
+  # the land's spots: journey-land.conf.)
+  local conf=journey.conf
+  [[ -f "$D/journey" && -s "$D/land" && "$(basename "$(cat "$D/land")")" == town ]] && conf=journey-land.conf
+  echo "journey: the operator's lines of $conf"
   for part in "$JOURNEY"/[0-9][0-9]-*.ui; do
     n="$(basename "$part")"; n="${n%%-*}"
     [[ -z "$ONLY" || " $ONLY " == *" $n "* ]] || continue
@@ -330,7 +335,7 @@ journey() {
         sleep\ *) sleep "${line#sleep }" ;;
         *) die "journey.conf: $n $line: not place, before, counter, play or sleep" ;;
       esac
-    done < <(/usr/bin/grep -v '^#' "$JOURNEY/journey.conf")
+    done < <(/usr/bin/grep -v '^#' "$JOURNEY/$conf")
     sed -e "s/{EMAIL}/$email/g; s/{PASSWORD}/a stage password/g; s/{NAME}/$name/g; s/{MODE}/$MODE/g" \
         -e "s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{FACE}/${woman:-$BODY}/g" "$part" >"$OUT/scripts/$(basename "$part")"
     # The lines of another mode are not this run's: `@rpg click ...` is kept for rpg alone;
