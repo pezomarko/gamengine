@@ -78,31 +78,36 @@ pub const PAIR: Counts = Counts {
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
-    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,140 of its
-    // table's 1,170 rows (a roof on its walls' footprint one solid with them) less the 39
-    // its dressing replaces (the Narrows' shut gate among them, which stays as its leaves'
-    // collider, unseen), and its 96 weirs' sills.
-    solids: 3879,
+    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,368 of its
+    // table's 1,398 rows (a roof on its walls' footprint one solid with them; the passes'
+    // climbing stretches in pieces since 2026-12-27) less the 53 its dressing replaces (the
+    // Narrows' shut gate and 14 stretches on the walls' unwalkable ends among them, which
+    // stay as colliders, unseen), and its 96 weirs' sills.
+    solids: 4093,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
-    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
-    // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
+    // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
+    // and the 14 wall stretches under the crags,
+    // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body.
-    unseen: 37_932,
+    unseen: 37_990,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
-    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder (the placed
-    // ones, and the strewn haystacks and boulders), then the strewn ones' in the order of
-    // their first thing: reeds, rock_small, rock_b, crag, vine_row (the ground cover the
+    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder, crag, reeds
+    // and rock_small (229 and 2 placed at the yards' wall feet since 2026-12-27, G10, the
+    // rest strewn), war_banner, brazier, crate_big, barrel, anvil_log, crate, rock_b (the
+    // placed ones, and the strewn haystacks, boulders, crags and rocks; the camps' and the
+    // Spring's since 2026-12-27, G11), then the strewn ones' in the order of their first
+    // thing: vine_row (the ground cover the
     // client grows since 2026-12-26, CONTENT.md 17, is none of the land's); then the
     // buildings' in the order of their first row in `buildings.csv`: cottage, cottage_b,
     // farmhouse, byre, barn, mill_house, porter_lodge, gatehouse, watch_tower, dungeon_front,
     // mill_bridge, range_butt, crate_stack, street_arch, guest_hall, infirmary,
     // monastery_barn, quarry_shelter, footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14, 2,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 652, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14, 2,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2, 2,
+        1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -136,15 +141,15 @@ pub const LAKE: Counts = Counts {
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 3891,
+    solids: 4105,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_304,
+    unseen: 46_362,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 9017, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2,
+        2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -170,13 +175,13 @@ pub const COUNTRY: Counts = Counts {
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces.
-    solids: 3961,
-    unseen: 101_776,
+    solids: 4175,
+    unseen: 101_834,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
-        13_433, 64_479, 3408, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297, 4, 2, 14, 1, 1, 14,
-        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 79, 523, 925, 632, 19, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        13_433, 64_479, 3408, 2312, 1819, 7035, 922, 125, 83, 7282, 7292, 3299, 4, 2, 18, 1, 1, 14,
+        2, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 5, 3, 5, 1, 1, 635, 1852, 4, 4, 2, 2,
+        2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,

@@ -2138,15 +2138,34 @@ Both browser builds draw and walk a land; the native client does what it did.
 
 - **Named and served.** A page names a land as it names a map (`land=NAME`, offline, with
   `start=X,Y,Z,YAW`; `land-cpu=1` on a software page, which holds and draws it as near as an
-  adapter that is a CPU does natively). `scripts/build-web.sh` copies each land built under
-  `target/land` to `assets/lands/NAME/` beside the maps, as written: a file a tile.
+  adapter that is a CPU does natively). `scripts/build-web.sh` copies the lands a page is meant
+  to name (`country`, or what `LANDS` names; built when missing) to `assets/lands/NAME/`
+  beside the maps, as written: a file a tile.
 - **Fetched one by one.** The manifest comes once; each tile at its own address with the
   manifest's hash of it (`tiles/c3_r-2.gmlt?h=...`), from the browser's cache when it has it
   (`force-cache`): a cache cannot hand an old tile to a new manifest (14, RW1), and a tile met
   again is never fetched over the network again. What comes is checked by
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
-  where it lies and is asked again four seconds later.
+  where it lies and is asked again four seconds later (one that fails again twice as long
+  after, up to a minute: review RV7, finding 6), of the site and not of the cache
+  (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
+  `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
+  not the manifest's, and a piece that fails (once more at the start, then every four
+  seconds behind it, its ground open until it comes). A file that has not come in 10 s is
+  given up (its request aborted) and counts as failed, so one that never answers delays the
+  first frame by 10 s and does not hold it, nor a world nor the pieces (review RV7, finding
+  5: no frame in 60 s); the manifest is waited for 45 s, as a map is. The tiles read are kept, 256 of
+  them, trimmed once a frame and never inside a job, and a world made without a tile that
+  may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
+  own window go as it read the tiles that had come, walled them off under the body, and
+  asked no new world until the body had moved a tile's side, which the wall kept it from).
+  A tile that failed to come is not prepared for a world: it is a wall in it until it has
+  come, its solids read from it then (an empty list prepared for it stood for its solids in
+  every later world, review RV7, finding 3), and bytes that are not the manifest's make a
+  tile one that failed, asked again after the pause. When a tile that had failed comes, the
+  tiles held beside it are meshed again: they were meshed with the land's edge on its side
+  (review RV7, finding 7).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,
@@ -2161,7 +2180,8 @@ Both browser builds draw and walk a land; the native client does what it did.
   the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
   until one has come its ground is open where it stands. The trees' models (3.7 MB for the
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
-  (the site lists the scenery's files, `files.txt`).
+  (the site lists the scenery's files, `files.txt`); a model that fails is asked again after
+  4 s, three times at the most (review RV7, finding 4: it was never asked again).
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
@@ -3768,6 +3788,65 @@ keeps its eye: the tower shows from it since its model. V33 and V34 keep theirs:
 the City's Bell Tower stands whole over the horizon from both (80 m of 80), and what hides it
 at 2.9 and 3.4 km is the air's fog, not the eye.
 
+**The fighting places dressed** (2026-12-27, package G11; W6 4.2, 4.3 and its asks A9, A10; the
+places looked at that morning, a list kept outside the repository). Before it nothing of either
+camp showed from its path's end, a tent stood on Orchard Wood's way in, Ridge Wood's shelf read as
+a grassed mound, and of the Spring's floor within the Captain's leash 3% lay behind a rock.
+`dressing.csv` (83 rows, now 131) and five flames with their lights (`entities.map.txt`, each over
+its brazier's bowl, the light 16 units over the flame) dress them; no post, goal, spawn or rest
+place moved, and every solid thing stands 2 m or more off every post and off each camp's way in.
+- *The camps*: a standard of the Warden's people (`war_banner`, a scenery model of its own, CONTENT.md
+  14) either side of each way in with an iron brazier inside each, one behind Orchard Wood's leader
+  and one on Ridge Wood's shelf, and one at 1.5 times its size on the open ground 6 m short of the
+  wood beside each path's end; the tents' doors turned to their fires, Orchard Wood's first moved 11
+  m off the line from its goal to its leader (its boxes with it); two more seats a fire, the stores
+  (barrels, crates), an anvil. Ridge Wood's shelf: 13 crags at 0.78 at its faces' feet, square to
+  them so that their colliders stand apart, their tops under the lip (the posts shoot over it), its
+  south-east corner left as the slope the walk to the ramp passes, and a brazier and stores on it.
+- *The Spring*: its five boulders larger (1.2 to 1.35, one a crag), four more rocks 15 to 22 m from
+  the Captain on the mouth's side, four at the pool's rim out of the water. Measured (a sight trace
+  from 60 units over his feet to a walker's middle, 28 over its own, through the rocks' colliders,
+  floor points every 2 m within 28 m): 13% behind a rock (3% before), none within 14 m of him; on
+  the line from the mouth a walker is hidden from 16 m out and seen inside it.
+- Rejected: a black cloth (from 100 m it vanished against the trunks; rust carries against the
+  greens, LOOK.md 15.7); the path-end standards inside the wood's edge (the same); a clearing widened
+  so that a camp shows from its path's end (the clearings are the generator's constants, and the
+  woods close by design, W13: 6 to 11% of level sight lines open at 60 m). `land check` on the first
+  build, the lake and the country finds none of the 4,153 things of the dressing at fault. The
+  tables' counts move: two broadleaves of Orchard Wood more where the moved tent's box kept them
+  off (`trees.csv`), one reed fewer at the pool's rim (`dressing-strewn.csv`: the rules draw 4,264
+  with the designer's trees); the counts and the first, lake and country pins move, the pair's not.
+
+**The watch posts' walls on the mountain** (2026-12-27, package G11; the list's items 5 and 17).
+The gates' leaves are the monastery's `gate_leaf` (two side by side a leaf), standing open into
+the valley at the West Pass and, when the Narrows open, there; their boxes are gone and the
+models stop a body: item 17 holds no more. Where both walls climb the mountain their level
+stretches stepped 2 to 3 m at a time, seen from the whole road (item 5). A stretch's top is the
+barrier's rule (96 u over the walkable ground within 12 m, over every running jump), 13 to 20 m
+over its middle on the Narrows' 30 to 35 degree climb: no table can bury it on ground a body
+walks. So `boxes.csv` gives each stretch on ground of 15 to 46 degrees in four pieces (76
+stretches, 228 rows more), each piece as high over its own ground as the stretch stood over its
+uphill end, and the generator lifts any piece under the rule (212 were): the wall rises in steps
+of 0.6 to 0.9 m. On the unwalkable faces at the walls' ends (over 46 degrees, past the mover's
+0.7 normal) a crag on every other stretch replaces two of them, which stay as unseen colliders (14
+stretches, 8 crags). The beacons stand at 1.4 (their baskets 1.6 m over the merlons), their flames
+on the baskets' tops. Measured on the first build: 536 closing solids; 43,766 and 42,198 shots
+from reached ground, none out of the land or deep into another zone (the same as before), the
+flood's reach unchanged; on the lake and the country the same. Rejected: rock drawn over the
+walkable climbs with the stretches unseen under it (a body would walk into the rock before it met
+the wall); a top that follows the slope in one solid (the generator's: a wall stretch with a
+sloped top is the ask to its coder). The counts and the three pins move.
+
+**Five views more** (2026-12-27, package G11; the views taken again on the tree that holds the
+dressing, a table of what each promises and shows kept outside the repository). No view showed a
+camp, Ridge Wood's shelf or the Captain's ground near: `views.csv` adds V38 (Orchard Wood's camp from
+its way in, 20 m), V39 (Ridge Wood's shelf from where the way in arrives, 25 m), V40 (the Captain's
+ground from the hollow's south-west edge, 30 m), V41 and V42 (each camp's standard where its path meets
+the wood, 100 m). Of the 42, 20 show what they promise, 19 partly, 3 not; of those 22, twelve are an
+eye of this table's to re-place, seven the client's drawing (the air over the far valley, the fall,
+the grown cover over a fire, the tower beyond the horizon), one the generator's (the quarry's pit),
+two the first build's by design (the Narrows shut, Lake Country bare).
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
@@ -3850,6 +3929,41 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
   client is not the rule).
+- **Peace for the unbound, in the wild, on land** (W6's D4 and E15, the architect's yes of
+  2026-12-27). Until it has performed the Rite, a character's body neither hurts nor is hurt by
+  another player's body: no blow, bolt, area's pulse or harmful status lands between them, either
+  way, its own party's included; a boon still does. It is gm-core's `Player::peaceful`, read in
+  the one check of who spares whom (`Zone::spared`, which the switch "No friendly fire" of
+  MATRIX.md 26 brought): two players' bodies, either at peace, are spared both ways, and nothing
+  of it is told, as nothing is of a spared blow. A creature's blows land as always, and a
+  creature's body (party 0) is at peace with nobody. The zone sets it from the journey's `bound`
+  at the arrival and at every new reading, on land in a wild zone only; a map, or a zone of teams
+  (the Arena), sets nothing. Rejected: a second path beside `spared` (two rules for one question,
+  in the damage path another session works in). Rejected for now: bodies at peace walking through
+  each other (W6's second rider). Who passes through whom is the movement pass's, which the client
+  predicts; it would need the flag on the wire, a change of the protocol for a later package.
+  Until then two bodies at peace block each other as any two do.
+- **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
+  Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
+  directory of the run's own, judged on the hub's books and on what the zone told the bot as the
+  Town's gate judges, which is not changed: the starter kit, the Dungeon shut to a newcomer, the
+  first blow at the Gateway, the rack, the Yard's master, the Dungeon Road to the door, the
+  travel in, the Dungeon's four fights, the bind at its altar and the Signature, the Dungeon's
+  clock taking it home, and the arrival at the Dungeon's door. The Town's 300 s for a try in the
+  Town is not this one's: the valley may take 600 s (`LAND_LIMIT`), its walk being 1.3 km where
+  the Town's was 88 m. Run once on the tree of main a2a1bc37 with this package (release, load 8
+  to 27 from other work, Ryzen 9 9950X): 39 of 39 steps; 667 s in all, 1.54 km walked in the
+  valley before the Dungeon, the Warden felled at the first go in 129 s of fight, back at the
+  Dungeon's door 201 units from its middle.
+  On a base before main's pull request 344 the Warden reset four times in 700 s; the Town's gate
+  for the Soldier alone, on the same tree as the land's, passed every step (503 s).
+- **The church's altar binds** (W6's D1; the Rite's pointer moves to it at the switch-over, not
+  now). The zone and the hub read no map for an altar: a character with the journey to the
+  Warden behind it, stood in the nave, walks to the church's `gm_altar`, is given a ready card
+  and binds there (the Rite on the books, its Signature woken, the Arena opened). Not yet: a
+  way into the church for the minds' navigation (and so for the bot) from outside; the tiles'
+  flood finds no floor in the nave's west end, so from the Gateway the long way gives up at its
+  2,000,000 nodes, though `land check`'s own flood reaches the altar. The switch-over needs it.
 - **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
   newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
   `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever

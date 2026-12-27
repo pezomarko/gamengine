@@ -6,7 +6,9 @@
 #   scripts/check-web.sh --browser           also: an arena zone with a web listener, 15 native
 #                                            duelist bots and headless Chromium playing by script,
 #                                            once per build (WebGPU, WebGL2); then the page as a
-#                                            phone's touch screen, fingers on its controls (WEB.md 3.5)
+#                                            phone's touch screen, fingers on its controls (WEB.md 3.5);
+#                                            the town's tiles twice; the country's Gateway on each
+#                                            build, a run of 100 m (WORLD.md 8, "The land in a browser")
 #   scripts/check-web.sh --browser --software   the same on Chromium's software GPU (CI): the
 #                                            frame rate is reported, not gated
 #   scripts/check-web.sh --browser --hub     also the whole path: a hub with a web listener, a
@@ -17,7 +19,8 @@
 #                                            GM_TEST_DATABASE_URL (a Postgres this run wipes).
 # Environment: SECS (default 40), SKIP_BUILD=1, CHROME (default chromium), KEEP=DIR (keep logs
 # and screenshots there), PHONE_ONLY=1 (with --browser: the phone's part alone, on the build that
-# is there), PHONE_THROTTLE=N (the phone's page on a processor N times slower).
+# is there), PHONE_THROTTLE=N (the phone's page on a processor N times slower), LAND_ONLY=1 (with
+# --browser: the land's pages alone, on the build that is there).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -49,12 +52,14 @@ check_min() { # value min label
   elif (( v < m )); then echo "FAIL: $l $v is under $m"; status=1; else echo "OK: $l $v at least $m"; fi
 }
 
-if [[ "${PHONE_ONLY:-}" != 1 ]]; then
+ONE_PART=0; [[ "${PHONE_ONLY:-}" == 1 || "${LAND_ONLY:-}" == 1 ]] && ONE_PART=1
+if [[ "$ONE_PART" != 1 ]]; then
 # 1. Nothing that only compiles for the browser may tell the time through std: it builds and
 #    then panics at run time (WEB.md 3.3).
 #    The crates the client links are in the search; what is native-only by its cfg is listed.
 if /usr/bin/grep -rnE 'std::time::(Instant|SystemTime)|use std::time::\{[^}]*(Instant|SystemTime)' \
      crates/gm-client/src crates/gm-core/src crates/gm-bsp/src crates/gm-model/src crates/gm-hub-proto/src \
+     crates/gm-land/src crates/gm-content/src \
      crates/gm-net/src/{bits,client,control,input,quant,snapshot,lib}.rs --include='*.rs' \
      | /usr/bin/grep -vE 'gm-client/src/(headless|net/native|cache/disk|sound/device)\.rs|gm-client/src/cache\.rs.*SystemTime|gm-client/src/hub\.rs|gm-hub-proto/src/(token|client)\.rs|gm-hub-proto/src/protocol\.rs.*std::time::SystemTime::now\(\)'; then
   echo "FAIL: std::time::Instant / SystemTime in code the browser build compiles (use web_time)"; status=1
@@ -97,7 +102,7 @@ fi
 
 # 4. The acceptance run: a browser client and native clients in the same zone.
 command -v node >/dev/null || { echo "check-web: --browser needs node"; exit 1; }
-[[ "${SKIP_BUILD:-}" == 1 || "${PHONE_ONLY:-}" == 1 ]] || cargo build --release -p gm-server -p gm-bot --locked -q
+[[ "${SKIP_BUILD:-}" == 1 || "$ONE_PART" == 1 ]] || cargo build --release -p gm-server -p gm-bot --locked -q
 tmp="${KEEP:-$(mktemp -d)}"; mkdir -p "$tmp"
 pids=()
 cleanup() {
@@ -182,7 +187,7 @@ run() { # build name, query flag
     check_min "$(f fps)" "$(budget web min_fps)" "$build frames per second"
   fi
 }
-if [[ "${PHONE_ONLY:-}" != 1 ]]; then
+if [[ "$ONE_PART" != 1 ]]; then
   run webgpu ""
   run webgl "&gl=1"
 fi
@@ -271,7 +276,7 @@ phone() {
     echo "FAIL: after a tap on it the picture is ${fx:-?} ${fy:-?} ${fw:-?} ${fh:-?} of a screen of ${vw:-?} ${vh:-?}, the strip '$(el fullscreen fullscreen)'"; status=1
   fi
 }
-phone
+[[ "${LAND_ONLY:-}" == 1 ]] || phone
 
 # The browser's store of tiles (WEB.md 4.1): a second visit with the same profile fetches
 # none. The town, offline, twice.
@@ -301,7 +306,43 @@ art_twice() {
     fi
   done
 }
-art_twice
+[[ "$ONE_PART" == 1 ]] || art_twice
+
+# 4d. The land (WORLD.md 8, "The land in a browser"): the country's Gateway offline on each
+#     build, the body running 100 m north (a route of one place): its first frame with the
+#     land under the body within the first frame's line, no tile left out of the world, no
+#     land's file that failed to come, the body where the run ends. About 20 s a build.
+land_page() {
+  local build="$1" extra="$2" soft=() cpu="" line
+  [[ "$SOFTWARE" == 1 ]] && { soft=(--software); cpu="&land-cpu=1"; }
+  if [[ ! -f target/web/assets/lands/country/land.gmlm ]]; then
+    echo "FAIL: the site carries no land country (scripts/build-web.sh builds and copies it)"; status=1; return
+  fi
+  local page="http://127.0.0.1:$http/?land=country&start=77760,68448,6472,90&route=77760,71648&seconds=16&report=1$cpu$extra"
+  timeout 150 node scripts/web-run.mjs --url "$page" --seconds 16 --screenshot "$tmp/browser-land-$build.png" --at 14 \
+    ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$tmp/browser-land-$build.log" 2>&1 || true
+  line="$(/usr/bin/grep -a '^GM-DONE' "$tmp/browser-land-$build.log" | tail -1 || true)"
+  if [[ -z "$line" ]]; then
+    tail -15 "$tmp/browser-land-$build.log"; echo "FAIL: the $build build's land page reported nothing"; status=1; return
+  fi
+  lf() { echo "$line" | sed -n "s/.* $1=\([-0-9.,A-Za-z]*\).*/\1/p"; }
+  echo "land, $build: first frame $(lf first_frame_ms) ms, $(lf land_held) tiles held, $(lf land_net_bytes) bytes of land over the network, the body at $(lf at)"
+  local want_backend="BrowserWebGpu"; [[ "$build" == webgl ]] && want_backend="Gl"
+  [[ "$(lf backend)" == "$want_backend" ]] && echo "OK: the land's $build page draws through $(lf backend)" \
+    || { echo "FAIL: the land's $build page drew through $(lf backend), not $want_backend"; status=1; }
+  if /usr/bin/grep -aq '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-land-$build.log"; then
+    echo "FAIL: the land's $build page logged an error: $(/usr/bin/grep -a -m1 '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-land-$build.log" | cut -c1-200)"; status=1
+  fi
+  check_max "$(lf first_frame_ms)" "$(budget web max_first_frame_ms)" "land, $build: ms to the first frame with the land under the body"
+  check_max "$(/usr/bin/grep -ac 'left out' "$tmp/browser-land-$build.log" || true)" 0 "land, $build: tiles left out of the world"
+  check_max "$(lf land_failed)" 0 "land, $build: land's files that failed to come"
+  local at y; at="$(lf at)"; y="$(echo "$at" | cut -d, -f2)"
+  check_min "${y:-0}" 71584 "land, $build: where the body's run of 100 m north ends (y, units)"
+}
+if [[ "${PHONE_ONLY:-}" != 1 ]]; then
+  land_page webgpu ""
+  land_page webgl "&gl=1"
+fi
 
 # 5. The whole path through the hub (WEB.md 4, 8).
 hub_run() {

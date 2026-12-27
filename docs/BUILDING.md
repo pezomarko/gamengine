@@ -1708,7 +1708,9 @@ target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
 ```
 
 **In a browser (2026-12-26, WORLD.md 8, "The land in a browser").** `scripts/build-web.sh`
-serves every land built under `target/land` (`WEB_LANDS="country"` names which), and a page
+serves the lands a page is meant to name: `country` by default, or what `LANDS="a b"` names
+(empty: none), each built into `target/land` first when it is not there; no other land
+under `target/land` reaches the site (2026-12-27, review RV7). A page
 walks one offline: `?land=country&start=77760,68448,6472,90` (the Gateway), with
 `land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn and
 `report=1` for the land's line (`land_held=... land_net_bytes=...`).
@@ -1843,6 +1845,20 @@ scripts/dev/land-stack.sh start --slot 22 --journey --fresh   # about 6 s with t
 scripts/dev/land-stack.sh bot --slot 22 -- --user nova@bots.test --register --character Nova \
   --body soldier --zone "" --behaviour wander --secs 6        # arrives at the Gateway
 scripts/dev/land-stack.sh stop --slot 22
+```
+
+`scripts/check-land-journey.sh` is the journey's gate on land: the journey's stack fresh in a
+directory of the run's own (its own Postgres; `PORT`, drawn unless named, and the nineteen after
+it), one fresh character (`BODY`, the Soldier) from creation to the Rite and back out: the first
+blow, the rack, the Yard's master and the Dungeon Road to the Dungeon's door in the valley, the
+Dungeon as the Town's gate plays it (`--behaviour home`: bound at the Dungeon's altar, taken
+home by the Dungeon's clock), and the arrival at the Dungeon's door. Each step is judged on the
+hub's books and on what the zone told the bot, as `check-journey.sh` judges the Town's, which is
+not changed; it prints the walked distance and the time. `LAND_LIMIT` (600 s) is the most the
+valley may take, the walk being 1.3 km where the Town's was 88 m.
+
+```sh
+scripts/check-land-journey.sh                 # about 10 to 15 minutes; KEEP=DIR keeps the logs
 ```
 
 `scripts/check-land-stack.sh` is the check of a return: the stack fresh in a directory of the

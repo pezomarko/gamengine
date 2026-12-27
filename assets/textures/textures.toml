@@ -436,6 +436,14 @@ from = "drawn by the script"
 licence = "CC0-1.0"
 pixels_sha256 = "e01201ca22f14e97cb855c04e01f177cd9d6432145c960408ccbacaf9acd9729"
 
+[[tile]]
+name = "worn_turf"
+span = 192
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "694258ef1583f1abe8f6ccdebdbc734aa3ac46668172bcbe9900e4a9d90a4f77"
+
 # Names maps used before there were tiles, and the tile each wears.
 [[alias]]
 name = "floor_stone"

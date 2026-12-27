@@ -59,15 +59,18 @@ grep -q "boot.js?v=$STAMP" "$OUT/index.html" || { echo "web: index.html names no
 [[ "$(grep -c "assets/fonts/[a-z-]*\.ttf?v=$STAMP" "$OUT/index.html")" == 2 ]] || { echo "web: index.html names no two faces to stamp" >&2; exit 1; }
 cp "$ROOT"/assets/maps/built/*.bsp "$ROOT"/assets/maps/built/*.lit "$OUT/assets/maps/"
 cp "$ROOT/assets/textures/palette.lmp" "$OUT/assets/textures/"
-# The lands (WORLD.md 8, "The land in a browser"): each land built under target/land (not
-# committed; `gm-tools land build NAME --out target/land/NAME`) is served beside the maps as it
-# was written, a file a tile, and a page fetches its tiles one by one as the eye nears them.
-# WEB_LANDS names which (space-separated; empty: none); without it every land built there.
+# The lands (WORLD.md 8, "The land in a browser"): the lands a page is meant to name, served
+# beside the maps as written, a file a tile; a page fetches its tiles one by one as the eye
+# nears them. LANDS names them (space-separated; empty: none), `country` by default; one not
+# built under target/land is built there first (lands are not committed). Nothing else under
+# target/land reaches the site (review RV7, finding 10: every trial land did, 69 MB).
 rm -rf "$OUT/assets/lands"
-for dir in "$ROOT"/target/land/*/; do
-  name="$(basename "$dir")"
-  [[ -f "$dir/land.gmlm" ]] || continue
-  if [[ -n "${WEB_LANDS+set}" && " $WEB_LANDS " != *" $name "* ]]; then continue; fi
+for name in ${LANDS-country}; do
+  dir="$ROOT/target/land/$name"
+  if [[ ! -f "$dir/land.gmlm" ]]; then
+    echo "web: land $name is not built; building it into target/land/$name"
+    cargo run -q --release -p gm-tools --locked -- land build "$name" --out "$dir" > /dev/null
+  fi
   mkdir -p "$OUT/assets/lands/$name"
   cp -r "$dir/land.gmlm" "$dir/tiles" "$OUT/assets/lands/$name/"
   if [[ -d "$dir/pieces" ]]; then cp -r "$dir/pieces" "$OUT/assets/lands/$name/"; fi

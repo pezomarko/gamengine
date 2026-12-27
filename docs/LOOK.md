@@ -2494,6 +2494,29 @@ no noise. The pack's sizes do not move (a tile is a fixed size in BC1 and ETC2).
 Rejected: the meadow at 6 m (G5: the gain was small, and its rows showed from the raised
 camera); a second, finer tile blended near the eye (a pass the drawing does not have).
 
+**The yards' edges (2026-12-27, G10).** The Training Yard (110 by 88 m) and the mill's yard
+were one dirt to their very walls. The grown cover leaves a yard bare by its rule, so their
+edges are placed things of the dressing (`dressing.csv`, 231 rows):
+- tall grass (`reeds` at 0.4 to 0.85, 0.5 to 1 m high) in a band along the inside foot of
+  the Yard's wall, a tuft every 0.7 to 1.5 m and 0.7 to 1 m off the wall's line, a second
+  smaller one or a stone now and then further out;
+- bare runs of 2 to 5 m, one start in eight; more in three of the corners;
+- the same at the foot of the mill's two dry walls (not the door's, not the wheel's) and
+  along its yard's west and south edges;
+- none on the Gateway, the gap to the rings, the crouch course, the range's butt, the
+  rack, the mill's cart, sacks and miller, or within 5 m of the bridge path's line.
+
+The rows were drawn once by a script kept outside the repository, by the rule above; the
+land's check holds every footprint off the walls, the ways, the water and each other. The
+middle stays worn: the ground under it is one kind, and a worn middle beside grassy edges
+would want a kind of its own, or a ring of the yard's kind by the distance to its wall.
+That is the generator's, and so is a rule of the dressing "along a wall's foot", which
+would put these rows back into a line of the rules.
+
+Rejected: tufts of the cover's own models (the client hides the land's instances of
+them); ferns, which read black at the wall's foot; single tufts every 3 to 6 m (from the
+Gateway they read as litter, not as growth).
+
 ### 15.6 What the country wears (2026-12-26, G3)
 
 The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six
@@ -2516,7 +2539,9 @@ pictures). A zone differs by a few kinds and by its air, not by a set of tiles o
 - **The Standing Stones and the Dead Oak** (`bo_bone`) wear pale rock, not coursed stone.
 
 Since 2026-12-27 (G10, CONTENT.md 15.10) the downs wear a pale short turf of their own:
-the meadow tinted could only come out yellow.
+the meadow tinted could only come out yellow. The same day the camps' clearings and the
+Charcoal Clearing (`bo_clearing`) wear a worn turf over bare earth: the meadow made lighter
+read as a glade, not as ground a camp has trampled.
 
 Rejected: a tile for every kind the palettes name (the peat, the beck's stones, the downs,
 the hills are tints of the valley's; each new tile is 175 KB on a desktop); coals on the
@@ -2528,6 +2553,17 @@ came (`bo_peat`, `bo_beckbed`, `bo_charcoal`, `bo_reeds`, `bo_chalk`; the solids
 Lighthouse wears the pale plaster at the most tint the drawing holds (2), not the warm
 plaster at 1.25 to 1.38, which came out beige beside the flat white it replaced; the warm
 plaster cannot reach white under that cap. The country wears 29 tiles of 32, the six zones 25.
+
+### 15.7 The Warden's people's colours (2026-12-27, G11)
+
+What their camps wear (START.md 9: black iron and rust): their standard is a rust cloth with
+black edges and black tails on a sooted pole, its spike and bar black iron, and their fires burn
+in black-iron braziers (WORLD.md 16, "The fighting places dressed"). Rust is the cloth because it
+carries: against the woods' greens and trunks a rust field shows at 50 m between the trees and as
+a mark at 100 m on open ground, where a black field (the first trial, 1.1 m wide) vanished at
+both; at 20 m the camp is black iron and rust either way. The tents stay the kit's canvas.
+Rejected: a black field (above); a dyed tent (the tent is the camps' alone, but a new canvas is a
+model changed for what the standards already say).
 
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
