@@ -1798,7 +1798,7 @@ impl App {
                     restyle,
                 };
                 let place = crate::menu::Place {
-                    here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),
+                    here: self.online.as_ref().map_or("", |o| o.zone_id.as_str()),
                     character: self.session.character,
                     stages: self
                         .online
