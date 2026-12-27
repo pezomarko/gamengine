@@ -1904,16 +1904,33 @@ scripts/check-land-stack.sh
 GM_TEST_LAND=$PWD/target/land/pair cargo test -p gm-server --lib on_the_pair -- --ignored --nocapture
 ```
 
+`scripts/check-land-water.sh` is the check of the water rule through the hub (WORLD.md 2.3,
+"Deep water carries a body back"): the country's stack fresh in a directory of the run's own
+(`PORT` as above), a bot set down on River Mouth's strand that walks into the sea, then on
+the lake's shore that walks into the lake. It passes when the bot is told the water's
+sentence, the hub's record after it left is a place that is not deep, and it comes back
+within a unit of that record; about a minute. The rule on the built country by the mover's
+own walk (the sea from three zones, a fall off the Sea Cliffs, the lake, the river; what is
+not carried back; the world walk's loop) is three ignored tests:
+
+```sh
+scripts/check-land-water.sh
+GM_TEST_LAND=$PWD/target/land/country cargo test -p gm-server --lib on_the_country -- --ignored --nocapture
+```
+
 `scripts/check-world-walk.sh` is the world walk, the owner's proof of the country (WORLD.md 11,
 "The world walk", 2026-12-27): the country's stack fresh (`land-stack.sh start --country`; its
 own Postgres, `PORT` 26440 and the nineteen after it), and bots that log in at the hub as players
 do walk the designer's loop through the nine zones (42 km, `assets/land/six/walk-loop.csv`) over
 real UDP, in `LEGS` legs at once (8), each set down where the one before ends
 (`land-stack.sh place`), or in one with `WHOLE=1`. It fails on a second zone process or anything
-the zone hands or asks (a ticket, a scene), a stall (in 5 s under half of what the walker's own speed covers), more than one
-correction a minute, the hub's record off where a bot stood, the zones a bot is told not those of
-the loop in order, the zone's tick over `budgets.toml`, a leg not walked to its end; it prints a
-row a leg (metres, seconds, corrections, each zone crossed with its second).
+the zone hands or asks (a ticket, a scene), a stall (in 5 s or in 1 s under half of what the
+walker's own speed covers; a wait for a snapshot or a tick of the zone's over their lines of
+`budgets.toml`), more than one correction a minute or one over its line, the hub's record off
+where a bot stood, the zones a bot is told not those of the loop in order, the zone's tick over
+`budgets.toml`, a leg not walked to its end or walked short of its metres of loop; it prints a
+row a leg (metres, seconds, corrections, the least ground in 5 s and 1 s, the longest wait for
+a snapshot, each zone crossed with its second).
 
 The same script captures the walk: `CAPTURE=DIR` walks the same legs with the release client
 (offline, headless, muted, `--walk`) on the integrated GPU at 1920x1080, a picture every 250 m

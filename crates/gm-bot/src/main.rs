@@ -622,7 +622,7 @@ async fn main() -> anyhow::Result<()> {
                 .map(|(secs, key)| format!("{key}@{secs:.1}"))
                 .collect();
             println!(
-                "walked {}: done={} secs={:.1} run={:.1} along={:.0} of={:.0} travelled={:.0} ground_5s={:.0} ground_5s_along={:.0} corrections={} unexplained={} max_correction={:.1} max_gap_ticks={} snapshots={} zones={} sessions={} asked=[{}]",
+                "walked {}: done={} secs={:.1} run={:.1} along={:.0} of={:.0} travelled={:.0} ground_5s={:.0} ground_5s_along={:.0} ground_1s={:.0} ground_1s_along={:.0} snapshot_wait_ms={:.0} corrections={} unexplained={} max_correction={:.1} max_gap_ticks={} snapshots={} zones={} sessions={} asked=[{}]",
                 rep.name,
                 w.done as u8,
                 w.secs,
@@ -632,6 +632,9 @@ async fn main() -> anyhow::Result<()> {
                 rep.travelled,
                 w.ground_5s,
                 w.ground_5s_along,
+                w.ground_1s,
+                w.ground_1s_along,
+                w.snapshot_wait_ms,
                 rep.client.corrections,
                 rep.client.corrections_unexplained,
                 rep.client.max_correction,
