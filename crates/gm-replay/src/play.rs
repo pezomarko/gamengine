@@ -132,6 +132,7 @@ mod tests {
                 map: "arena".into(),
                 map_hash: 0,
                 hz: 64,
+                pace: 1.0,
                 first_tick: 10,
                 started_unix: 0,
                 reason: Reason::Fight,
