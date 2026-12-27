@@ -869,7 +869,7 @@ off). Now:
 |---|---|---|---|
 | blade (sword, katana, axe, mace, hammer, practice sword) | the haft through the fist, the edge to the knuckles (the axe's bit was to the wrist: its model is turned) | low at the ready before the hip, the point forward and up | "the sword upright behind an open palm": the forearm is not raised any more; the open palm is the hands' own package |
 | dagger | as a blade | low at the side, the point forward | |
-| wand | as a blade | none: its bearer's own idle and stride | |
+| wand | as a blade | before the hip on the move; standing, its bearer's own idle | |
 | heavy (greatsword, claymore, greataxe, warhammer, scythe, maul) | as a blade; the second hand above the first on a haft, below it on a hilt | at the port: across before the body in both hands, the right at the hip, the head beyond the left shoulder and no higher, its flat to the front | "the double head end-on to the viewer": its flat faces the viewer; "the left hand flat against the chest, not on it": on the haft |
 | spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
 | staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn) | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
