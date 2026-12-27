@@ -262,6 +262,9 @@ pub struct Raider {
     /// It strikes and shoots whoever stands in the way, as a beginner does: the minds spare a
     /// friend who is in the line, and a player's hands do not (B-48).
     pub careless: bool,
+    /// It stays in the fight however hurt (`HURT_SELF` is not for it): one without a squad,
+    /// whose leaving only resets the fight to whole (the valley's fights, W6 4.8).
+    pub stays: bool,
     /// One that gives no orders: how long it does nothing once a post's creatures can see
     /// it (a newcomer who reads, turns and looks for the key), in milliseconds.
     pub late_ms: u32,
@@ -302,6 +305,7 @@ impl Raider {
             turned: false,
             silent: false,
             careless: false,
+            stays: false,
             late_ms: 0,
             met: None,
             split: true,
@@ -764,7 +768,8 @@ impl Raider {
                     return (self.fighter.idle(s, None), None);
                 }
                 let since_order = tick_delta(s.tick, self.last_order);
-                self.hurt = s.health_frac() <= if self.hurt { WELL } else { HURT_SELF };
+                self.hurt =
+                    !self.stays && s.health_frac() <= if self.hurt { WELL } else { HURT_SELF };
                 let Some(t) = known else {
                     // Fought where the leader is not shown it: the squad's eyes are a stance
                     // away when somebody needs an order.

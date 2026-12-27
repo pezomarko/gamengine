@@ -116,6 +116,8 @@ fn run_tuned(
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        land: None,
+        bound: false,
     })
 }
 
@@ -520,6 +522,8 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
             shrines: bsp.points("gm_shrine"),
             silent: false,
             late_ms: 0,
+            land: None,
+            bound: false,
         });
         report(&format!("two people, seed {seed}"), &o);
         assert!(
