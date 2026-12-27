@@ -2718,6 +2718,23 @@ and lighter than the fields and meadows beside them, with no pattern at 6 m.
 Rejected: the meadow paler still by its tint (a yellower green, not a grey one); the
 meadow's own blades (too long for grazed turf).
 
+**The camps' worn ground (2026-12-27, G10).** `bo_clearing` (the valley's two camps'
+clearings and Old Forest's Charcoal Clearing, no other ground) wore the meadow tinted
+lighter, which read as a bright glade with flowers in it, not as ground a camp or the
+burners have trampled. It wears a tile of its own at 6 m; the pack is 55 tiles of 64, the
+country wears 31 of a land's 32 (one left).
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `worn_turf` | 192 | bare brown earth mottled at 32 texels and dotted with grit, under patches of dull olive turf grazed short (blades 3 to 9 texels in three tones, `short_blades`) over three fifths of it in patches of 40 texels; no flowers; flattened over 96 texels, keeping 0.6 | 117 105 73 | `bo_clearing` 124 132 78 | none |
+
+Measured: the pack grows by 174,776 bytes on a desktop (9,437,904 → 9,612,680) and 43,696
+on a phone (2,359,584 → 2,403,280), the index by 159 (8,750 → 8,909), `base.wad` by 49,032
+(3,143,716 → 3,192,748). Looked at on the release client in both camps as Designer 1
+dressed them (from the Orchard Wood camp's edge and between its standards, and Ridge
+Wood's floor) and over the Charcoal Clearing (F01): trampled ground, turf and bare earth
+in patches, duller than the wood's edge.
+
 ## 16. What the land wears (2026-12-26, the client track, K3)
 
 A land's tiles name a paint of its palette for every cell of ground (its kind) and two for
@@ -2809,3 +2826,5 @@ to `at_30`.
 2026-12-27, G10: the downs grow a tuft here and there, flints and a few flowers at a third of
 the density (0.1 a square metre), on their new turf (15.10): a tuft is 0.6 to 0.9 m high and
 stood as long grass on grazed ground.
+The same day: the camps' clearings and the Charcoal Clearing grow half the tufts they had
+(0.05 a square metre, tufts and stones), on their worn turf (15.10).

@@ -98,12 +98,13 @@ feet = 0.3
 at_30 = 0.3
 gone_m = 50.0
 
-# the camps' clearings, the Charcoal Clearing
+# the camps' clearings, the Charcoal Clearing: trampled (their worn turf since 2026-12-27,
+# G10), so half the tufts they had, and stones
 [[ground]]
 kind = "bo_clearing"
-grows = [["grass_tuft", 0.6], ["pebbles", 0.4]]
-feet = 0.1
-at_30 = 0.1
+grows = [["grass_tuft", 0.5], ["pebbles", 0.5]]
+feet = 0.05
+at_30 = 0.05
 gone_m = 40.0
 
 # --------------------------------------------------------------------- the woods
