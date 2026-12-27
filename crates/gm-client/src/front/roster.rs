@@ -283,8 +283,8 @@ fn character_words<C: Canvas>(
                 say(
                     W::UiCharactersStage,
                     &[
-                        ("n", (i + 1).into()),
-                        ("max", pack.stages.len().into()),
+                        ("n", pack.in_part(i).0.into()),
+                        ("max", pack.in_part(i).1.into()),
                         ("stage", stage_name(stage).into()),
                     ],
                 ),

@@ -318,6 +318,8 @@ list = [
   { key = "r9",  name = "below the Spring",         kind = "campfire",  at_m = [3610, 3870] },
   { key = "r10", name = "the West Pass watch post", kind = "post fire", post = "west" },
   { key = "r11", name = "Ridge Wood's edge",        kind = "shrine",    at_m = [2180, 2110] },
+  { key = "r12", name = "the south wood's edge", kind = "campfire", at_m = [3650, 1695], note = "G18: the south-east floor lay 1.0 to 1.4 km from a rest place; on the meadow at the south wood's south edge, facing the Lower Farm" },
+  { key = "r13", name = "the quarry's rim", kind = "campfire", at_m = [2300, 3800], note = "G18: the north (the north wood, the quarry's back) lay 1.0 to 1.1 km from one; on the quarry's north-east rim by the crane, facing the Dungeon Road" },
 ]
 from_dungeon = { count = 9, note = "W6 E4: a body back from the Dungeon stands at its door facing out: a ring of 8 at 3.5 m round a point 9 m before the door on the cutting's floor, and that point" }
 
@@ -343,7 +345,7 @@ heart_local = [
 land = [
   { creature = "miller", encounter = "miller", at_stream = [1683, 21.0], angle = "out", was = [2925, 2622], note = "at the mill's door in its north-west wall, facing out to the yard" },
   { creature = "farmer", encounter = "farmer", at = [3752, 2738], angle = 315, was = [3760, 2725], note = "in the Upper Farm's yard, facing south-east to the orchard and the wood" },
-  { creature = "porter", encounter = "porter", at = [2915, 3345], angle = 270, was = [2915, 3350], note = "inside the monastery's gate, facing it" },
+  { creature = "porter", encounter = "porter", at = [2904, 3342], angle = 296.6, was = [2915, 3345], note = "inside the monastery's gate by his lodge, facing it; off the court's road (G18, 2026-12-27)" },
   { creature = "watchman", encounter = "watch_west", post = "west", along_m = 6.0, into_m = 3.0, note = "inside the West Pass gateway, beside its opening on the tower's side, facing the opening" },
   { creature = "watchman", encounter = "watch_narrows", post = "narrows", along_m = 6.0, into_m = 3.0, note = "inside the Narrows gateway, likewise" },
   { creature = "shieldbearer", encounter = "orchard", at = [3960, 2520], angle = 135, leash_u = 700, sight_u = 400, note = "Orchard Wood's leader at the clearing's middle, facing the farm (north-west)" },
@@ -400,6 +402,8 @@ list = [
   { key = "S9",  near_rest = "r8", side_m = 3, arms = [["place.orchard_wood", "orchard_path", 30], ["place.terraces", "east_path", -30], ["place.green", "path.upper", -30]], was_m = [3720, 2730] },
   { key = "S10", post = "west", into_m = 10, along_m = -6, arms = [["place.west_pass", "road.qhE", -30], ["place.quarry_hills", "road.qhE", -30], ["place.green", "road.qhE", 30]], was_m = [1765, 2930], note = "inside the West Pass gateway, beside the road" },
   { key = "S11", post = "narrows", into_m = 10, along_m = -6, arms = [["place.narrows", "road.eastN", -30], ["place.lake_country", "road.eastN", -30], ["place.gateway", "road.eastN", 30]], was_m = [2640, 1680], note = "inside the Narrows gateway, beside the road" },
+  { key = "S12", at_m = [3495.5, 3611.33], arms = [["place.spring", "spring_path", 30], ["place.upper_farm", "east_path", 30], ["place.monastery", "east_path", -30]], note = "G18: where the spring path leaves the east path west of the footbridge; S7's Spring arm is 560 m back in the court" },
+  { key = "S13", at_m = [3149.13, 2659.92], arms = [["place.lower_farm", "path.lower", 30], ["place.upper_farm", "path.bridge", 30], ["place.orchard", "path.bridge", 30], ["place.green", "path.bridge", -30]], note = "G18: where path.lower leaves path.bridge, 140 m east of S8" },
 ]
 
 # ------------------------------------------------------------------------------------------------ woods and growth by rule (W10 7)

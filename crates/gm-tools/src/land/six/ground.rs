@@ -1962,3 +1962,232 @@ impl Ord for Low {
 pub fn lake_path(six: &Six) -> Result<Vec<P>> {
     Ok(catmull(&six.pts(&["roads", "lake_path", "points_m"])?, 6.0))
 }
+
+/// The world's-edge mountains of the country outside the valley's stretch (G16, `[mountains]`;
+/// docs/WORLD.md 17): beyond `edge.mountains` on the east (Sea Cliffs and Lake Country) and on
+/// the north-west (Quarry Hills and High Moor), the valley's rule of G13 (a skyline of peaks
+/// and saddles, buttresses and gullies down the faces) with the same numbers, each stretch
+/// between two points of the line fading to nothing over its ends, so that it meets the
+/// valley's at the corners. What a body may come to is kept as the valley's rule keeps it:
+/// every node of a zone, every node another rule wrote (the notches, the gorge, the roads),
+/// and what a flood from them reaches over cells gentler than the keep's slope. Last of the
+/// country's rules, after the valley's.
+pub fn mountains(
+    g: &mut Ground,
+    inp: &Inputs,
+    six: &Six,
+) -> Result<Vec<super::super::valley::ground::Mountains>> {
+    let Some(table) = six.params.get("mountains").and_then(|v| v.as_table()) else {
+        return Ok(Vec::new());
+    };
+    let stretches = table
+        .get("stretches")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| anyhow!("[mountains] stretches is not a list"))?;
+    let mut rules = Vec::new();
+    for st in stretches {
+        let mut rule = table.clone();
+        rule.remove("stretches");
+        let st = st
+            .as_table()
+            .ok_or_else(|| anyhow!("[mountains] a stretch is not a table"))?;
+        for (k, v) in st {
+            if k != "name" {
+                rule.insert(k.clone(), v.clone());
+            }
+        }
+        let mut params = toml::Table::new();
+        params.insert("mountains".into(), toml::Value::Table(rule));
+        let name = st.get("name").and_then(|n| n.as_str()).unwrap_or("?");
+        rules.push((
+            name.to_string(),
+            super::super::valley::Valley {
+                dir: six.dir.clone(),
+                params,
+                palette: Vec::new(),
+                narrows_open: false,
+            },
+        ));
+    }
+    // A tile of quarter units that the rule would make rise more than a quarter unit's u16
+    // holds (512 m) turns to half units, its edges included, and every node of it is rounded
+    // anew (and one of half units it would lower under that turns back): where such a tile
+    // holds a zone's node or another rule's, the rule's raise is capped under a ceiling of the
+    // tile's lowest node and `cap.rise_m`, rising at `cap.rise_per_run` away from the tile so
+    // that no step stands at its edge; where such a tile was of half units, its highest node
+    // is not lowered, nor the ground round it under a cone at that slope; and the rule runs
+    // again until no such tile turns.
+    let cap = |k: &str| {
+        table
+            .get("cap")
+            .and_then(|c| c.get(k))
+            .and_then(super::super::valley::num)
+            .ok_or_else(|| anyhow!("[mountains] cap {k} is not a number"))
+    };
+    let (cap_rise, cap_slope) = (cap("rise_m")?, cap("rise_per_run")?);
+    // Outside every zone within `strip_m` of a zone's node a body may stand (W8 15.1: 48 m
+    // under the edge's faces, and three nodes round what it reaches): the rule moves none of
+    // it, and a node beyond it by at most `strip_rise_per_run` times its distance from it.
+    let strip = table
+        .get("strip_m")
+        .and_then(super::super::valley::num)
+        .ok_or_else(|| anyhow!("[mountains] strip_m is not a number"))?;
+    let (w, h) = (g.sheet.w, g.sheet.h);
+    let r = (strip / g.sheet.step).ceil() as i64;
+    let mut held = vec![false; w * h];
+    for j in 0..h {
+        for i in 0..w {
+            let n = g.sheet.idx(i, j);
+            if g.zone[n] < 0 {
+                continue;
+            }
+            let edge = [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|(di, dj)| {
+                    let (a, b) = (i as i64 + di, j as i64 + dj);
+                    a >= 0
+                        && b >= 0
+                        && (a as usize) < w
+                        && (b as usize) < h
+                        && g.zone[g.sheet.idx(a as usize, b as usize)] < 0
+                });
+            if !edge {
+                continue;
+            }
+            for dj in -r..=r {
+                for di in -r..=r {
+                    let (a, b) = (i as i64 + di, j as i64 + dj);
+                    if a < 0 || b < 0 || a as usize >= w || b as usize >= h {
+                        continue;
+                    }
+                    let m = g.sheet.idx(a as usize, b as usize);
+                    if g.zone[m] < 0
+                        && g.tag[m] == super::super::ground::shaped::NATURAL
+                        && ((di * di + dj * dj) as f64).sqrt() <= r as f64
+                    {
+                        held[m] = true;
+                    }
+                }
+            }
+        }
+    }
+    // the distance from the strip and the zones (8 neighbours, two passes), in metres
+    let mut dist: Vec<f64> = (0..w * h)
+        .map(|n| {
+            if held[n] || g.zone[n] >= 0 {
+                0.0
+            } else {
+                f64::INFINITY
+            }
+        })
+        .collect();
+    let (d1, d2) = (g.sheet.step, g.sheet.step * std::f64::consts::SQRT_2);
+    for pass in 0..2 {
+        let order: Vec<usize> = if pass == 0 {
+            (0..w * h).collect()
+        } else {
+            (0..w * h).rev().collect()
+        };
+        let sgn: i64 = if pass == 0 { -1 } else { 1 };
+        for n in order {
+            let (i, j) = ((n % w) as i64, (n / w) as i64);
+            for (di, dj, d) in [(sgn, 0, d1), (0, sgn, d1), (sgn, sgn, d2), (-sgn, sgn, d2)] {
+                let (a, b) = (i + di, j + dj);
+                if a < 0 || b < 0 || a as usize >= w || b as usize >= h {
+                    continue;
+                }
+                let v = dist[b as usize * w + a as usize] + d;
+                if v < dist[n] {
+                    dist[n] = v;
+                }
+            }
+        }
+    }
+    let strip_slope = table
+        .get("strip_rise_per_run")
+        .and_then(super::super::valley::num)
+        .ok_or_else(|| anyhow!("[mountains] strip_rise_per_run is not a number"))?;
+    let base = g.z.clone();
+    let was = super::super::heights::round(g)?.half;
+    let per = g.sheet.per_tile();
+    let mut capped: Vec<([usize; 4], f64)> = Vec::new();
+    let mut peaks: Vec<usize> = Vec::new();
+    loop {
+        g.z.clone_from(&base);
+        let mut out = Vec::new();
+        for (name, v) in &rules {
+            out.push(
+                super::super::valley::ground::mountains(g, inp, v)
+                    .map_err(|e| anyhow!("[mountains] {name}: {e:#}"))?,
+            );
+        }
+        for (n, z) in g.z.iter_mut().enumerate() {
+            let lim = strip_slope * dist[n];
+            *z = z.clamp(base[n] - lim, base[n] + lim);
+        }
+        let step = g.sheet.step;
+        for &([i0, i1, j0, j1], lo) in &capped {
+            let reach = (400.0 / cap_slope / step).ceil() as usize;
+            for j in j0.saturating_sub(reach)..=(j1 + reach).min(g.sheet.h - 1) {
+                for i in i0.saturating_sub(reach)..=(i1 + reach).min(g.sheet.w - 1) {
+                    let di = i0.saturating_sub(i).max(i.saturating_sub(i1)) as f64;
+                    let dj = j0.saturating_sub(j).max(j.saturating_sub(j1)) as f64;
+                    let ceiling = lo + cap_rise + cap_slope * step * di.hypot(dj);
+                    let n = g.sheet.idx(i, j);
+                    if g.z[n] > base[n] && g.z[n] > ceiling {
+                        g.z[n] = ceiling.max(base[n]);
+                    }
+                }
+            }
+        }
+        for &p in &peaks {
+            let (pi, pj) = (p % g.sheet.w, p / g.sheet.w);
+            let reach = (400.0 / cap_slope / step).ceil() as usize;
+            for j in pj.saturating_sub(reach)..=(pj + reach).min(g.sheet.h - 1) {
+                for i in pi.saturating_sub(reach)..=(pi + reach).min(g.sheet.w - 1) {
+                    let d = (i.abs_diff(pi) as f64).hypot(j.abs_diff(pj) as f64) * step;
+                    let floor = base[p] - cap_slope * d;
+                    let n = g.sheet.idx(i, j);
+                    if g.z[n] < base[n] && g.z[n] < floor {
+                        g.z[n] = floor.min(base[n]);
+                    }
+                }
+            }
+        }
+        let now = super::super::heights::round(g)?.half;
+        let mut more = false;
+        for at in now.symmetric_difference(&was) {
+            let (i0, j0) = super::super::heights::tile_nodes(&g.sheet, *at);
+            let nodes: Vec<usize> = (j0..=j0 + per)
+                .flat_map(|j| (i0..=i0 + per).map(move |i| (i, j)))
+                .map(|(i, j)| g.sheet.idx(i, j))
+                .collect();
+            let holds = nodes.iter().any(|&n| {
+                g.zone[n] >= 0 || held[n] || g.tag[n] != super::super::ground::shaped::NATURAL
+            });
+            let rect = [i0, i0 + per, j0, j0 + per];
+            if !holds {
+                continue;
+            }
+            if was.contains(at) {
+                // it was of half units: its highest node is not lowered, nor the ground
+                // round it over a cone at the same slope
+                let top = *nodes
+                    .iter()
+                    .max_by(|&&a, &&b| base[a].total_cmp(&base[b]))
+                    .unwrap_or(&nodes[0]);
+                if !peaks.contains(&top) {
+                    peaks.push(top);
+                    more = true;
+                }
+            } else if !capped.iter().any(|c| c.0 == rect) {
+                let lo = nodes.iter().map(|&n| base[n]).fold(f64::INFINITY, f64::min);
+                capped.push((rect, lo));
+                more = true;
+            }
+        }
+        if !more {
+            return Ok(out);
+        }
+    }
+}

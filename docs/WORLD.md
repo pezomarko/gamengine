@@ -2316,11 +2316,23 @@ Both browser builds draw and walk a land; the native client does what it did.
   a tile of the window that failed to come keeps the wait until it comes, for a failed
   tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
   with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
-  page's line is the land's alone to say (the wait's end wiped it); after 30 s the page says the land is still coming (the zone waits two minutes
-  for a first tick, `FIRST_INPUT_SECS`); the land's open says the same after 30 s, and a
-  zone that puts out a body whose page still loads its land is told as a load that did
-  not finish ("Reload the page."), not as a player away too long (review RV10: two
-  minutes of "Loading", then "You were away too long"). Until its first tick the body is solid in the zone
+  page's line is the land's alone to say (the wait's end wiped it). **The wait is a
+  placement's alone and ends** (2026-12-27, K12; review RV11, finding 3): it begins when the
+  zone puts the body down (the first snapshot, a respawn, a move further than a quarter of
+  an arrival's reach between two frames), never because a walking body comes within 32 m of
+  a tile that fails (it froze there and was hit, and a tile that failed for good kept a
+  character from every browser); and after 30 s the body plays on what is held: a missing
+  tile is a wall to its prediction alone (`LandWorld::with_listed`), and where the missing
+  tile is the one under it, its prediction starts in solid and it moves by the zone's
+  corrections, as it did before the wait; the page's line ("the land ahead is still coming")
+  stays up while a tile within the world's reach keeps failing. Rejected: waiting until the
+  zone's two minutes (the reload then does the same). The land's open says the same after 30 s, and a
+  zone that puts out for no tick a body whose page still loads its land is told as a load
+  that did not finish ("Reload the page."), not as a player away too long (review RV10: two
+  minutes of "Loading", then "You were away too long"); since 2026-12-27 (K12, review RV11,
+  finding 8) only that kick's sentence is, any other the zone says ("taken elsewhere", "the
+  place is full") is its own, and a land's open that was given up (the player went back, or
+  the zone was a map's) is forgotten. Until its first tick the body is solid in the zone
   and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
   about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
   the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,
@@ -4374,6 +4386,29 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   after which the session ends as before; holding the first frame back gains nothing, the body
   cannot act either. The client is told as it is of a body at peace (PROTOCOL.md 7.5). Rejected: the client sending a frame
   before it has the world (it would then stand in a world it cannot see, the fault itself).
+- **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
+  land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
+  the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
+  bound). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
+  body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
+  journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
+  from the journey the zone told (`keep_gates`, every frame, as its prediction's wards), so the
+  two agree to the bit (`gm-land/tests/gates.rs`; the zone's hold in gm-core's
+  `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
+  names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
+  shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
+  open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
+  sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
+  finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
+  **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
+  leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
+  for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
+  answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
+  is not one); a solid of the land per character (the land's world is one for every body);
+  the open leaves hidden per character among the tiles' instances (the trees' draw knows no
+  character).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
@@ -4413,6 +4448,49 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
   The Captain's post waits for his row, and with it his clearance. 2026-12-27 (package K11):
   with his row, 3 camps and 7 posts, every spawn, goal and road's ground clear of them.
+- **The valley held against the order, and what its tables cured** (2026-12-27, package G18).
+  The whole valley was held, item by item, against the owner's order and W6. The table has
+  147 rows (109 stand, 35 in part, 3 not) and is kept outside the repository as "Monastery
+  Valley held against the order". Pictures were taken from a walker's eye on the first build.
+  The tables now hold five cures; nothing else moved.
+  - The altar faces the nave (`angle 180` on the `gm_altar`). A character set before it stands
+    up the nave facing it, as W6 1.1 means, not beside it facing north.
+  - The Porter stands 6 m west of the gate's axis by his lodge, facing the gate. Before, he
+    stood on the court's road, 1 m off its centre and 15 m inside the gate.
+  - Two posts stand where a way forks and none stood:
+    - **S12**, where the spring path (the way to the Captain) leaves the east path west of
+      the footbridge: Spring, Upper Farm, Monastery.
+    - **S13**, where path.lower leaves path.bridge 140 m east of S8: Lower Farm, Upper Farm,
+      Orchard, The Green.
+    Each arm follows its way's 30 m (W8's rule).
+  - Two rest places for the parts of the valley that had none. Each is a campfire with two log
+    seats and nine spawns, in W6 5.1's form:
+    - **r12**, at the south wood's south edge. The south-east floor lay 1.0 to 1.4 km from any
+      rest place.
+    - **r13**, on the quarry's north-east rim. The north lay up to 1.1 km from one.
+    Of the walkable ground (25 m apart, under 40 degrees and 400 m), 99% now lies within
+    about 660 m of a rest place, where it was 1,110 m, and 14 ha lie beyond 600 m, where it
+    was 116 ha.
+  - The Dungeon's door is marked from the road by two of the Warden's people's standards
+    (`war_banner` at 1.5, G11's path-end form). They stand either side of the Dungeon Road
+    where its cutting begins, 5 m off its line. Before, the door showed only from inside its
+    cutting; from the quarry's mouth only the top of its front showed, 137 m off.
+  No model is new. `land check` is green on first, lake and country. The counts took the
+  posts' 7 signs and 11 props, the 18 spawns, 4 log seats, 2 standards and their 6 colliders.
+  `views.csv` adds V43 to V54, the landmarks it had no view of: the three shrines and three
+  campfires beyond V26 to V28, the two new rest places' fires, the standards from the
+  quarry's mouth, the two new posts, and the Rite's place before the altar. The review set
+  is 54 views.
+  Left to others:
+  - the tower lost against the grey mountains (the client's far air);
+  - the quarry's faint faces, and the court's bank that hides the church from the gate (the
+    generator);
+  - the `gm_sound` things that no code reads (sound);
+  - the stages and gates that wait for E5 and E8.
+  Rejected:
+  - a larger crane: true scale, and 18 m would still be 12 px from the Green;
+  - a rest place for every 500 m: few and meaningful (W6 9.1);
+  - a "Cloister" arm on S7: its path leaves 8 m from the post.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
@@ -4684,3 +4762,48 @@ height, solid or place moves, and the roads' own cells stay `bo_road`; the navig
 shoulders off the grass as road (543 shoulder cells in the moor, 524 in the marsh; 1,943 verges
 stay). Rejected: a drier verge tint for every zone (the verge is one row, and the valley turned a
 drier one down). Test `a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass`.
+
+**The City's row houses** (2026-12-27, package G16; W13 6.1's alternative B, decided; the
+orchestrator's word of that day). Every drawn part of a house is cut along its longer side
+into row houses of equal width, 6 to 9 m by a hash of the house, sharing the part's frame so
+that they meet exactly; each has the house's storeys or one fewer or one more by a hash (2 to
+5), its eaves over the ground at its own middle, the house's foot, a gable of 50 degrees (0.6
+of its width, at most 7 m) whose ridge runs square to the part's longer side so that each gable
+faces the street, and one of the three red roofs by a hash (`[city.houses] row_houses`, the
+pair's `params.toml`). The 1,552 parts become 8,654 row houses (G8's table of the same rule,
+made from whole units, has 8,652: two parts lie on a half where the count rounds). The plan's
+roof colour of a house (slate among them) gives way to the rows' three reds. Measured on the
+country (load 9 to 12): solids 4,176 to 11,278; the land 9,858,823 to 10,027,322 bytes, the
+City's 144 tiles 393,835 to 562,337 bytes packed; the client at North Street and at the Bell
+Tower, 600 turning frames, on the integrated GPU at 1920 by 1080 4.73 to 4.81 and 2.63 to 2.70
+ms at the median, on the software GPU at 1280 by 720 9.5 to 10.7 and 9.8 to 12.1 ms (p99 at most
+18.7; the cap 40); the native client's peak memory 235 to 245 MB on the integrated GPU, 439 to
+459 MB on the software GPU (over the desktop cap of 320 MiB already before: the country held
+whole). `land check`: places 461 of 461 as before; 6 triangles fewer of 6,981,097 reached in the
+City (a row's inner corners rounded to quarter units stand up to an eighth of a unit off the
+part's side). Rejected: a table of the 8,652 boxes in the repository (the rule keeps the plan
+the only source of the houses).
+
+**The country's mountains** (2026-12-27, package G16). Beyond `edge.mountains` outside the
+valley's stretch the world's-edge mountains were smooth plaster from every zone (the country
+look's item 9). The valley's rule of G13 (section 16) now also runs, with its numbers, on two
+more stretches of the line (the six zones' `params.toml [mountains]`): the east, from 600 m up
+the line from the sea (the chalk cliffs' corner keeps its faces and kinds) to the valley's
+corner with Lake Country, and the north-west, from the valley's corner with Quarry Hills to the
+line's end over the gorge; each fades to nothing over its ends and meets the valley's at the
+corners. Last of the country's rules, in `lake` and `country` only (`pair` and `first` do not
+change). Two holds of its own: outside every zone within 60 m of a zone's node (W8 15.1's 48 m
+where a body may stand under the faces, and three nodes round what it reaches) nothing moves,
+and a node beyond by at most its distance from there; and a tile that holds a zone's ground or
+another rule's never changes its height step (a tile rising over 512 m turns to half units and
+every node of it, the walked ones among them, is rounded anew): the raise is capped under the
+tile's lowest node and 511 m, the ceiling rising at 2 in 1 away from it, and where the tile was of
+half units its highest node is not lowered, nor the ground round it under a cone at 2 in 1.
+Without them the land check's flood changed on 5 cells along Quarry Hills' north edge. Measured:
+357,391 nodes move (east up 89 m, down 68 m; north-west up 123 m, down 95 m); the walked-ground
+test on the country (ignored, run by hand:
+`nothing_a_body_walks_on_moves_with_the_country_s_mountains`) keeps every node of the 3,638,710
+reached cells and three round them and the same flood; `land check` unchanged but the bytes
+(the country 10,027,322 to 10,099,135). The faces' lower part stays smooth near (the hold and the
+rule's growth over 350 m of height), as in the valley. Rejected: holding a whole turning tile as
+kept ground (its flood ran up the gentle upper faces and kept nine tenths of the rule's nodes).
