@@ -1890,7 +1890,7 @@ own Postgres, `PORT` 26440 and the nineteen after it), and bots that log in at t
 do walk the designer's loop through the nine zones (42 km, `assets/land/six/walk-loop.csv`) over
 real UDP, in `LEGS` legs at once (8), each set down where the one before ends
 (`land-stack.sh place`), or in one with `WHOLE=1`. It fails on a second zone process or anything
-the zone hands or asks (a ticket, a scene), a stall (under 800 units in 5 s), more than one
+the zone hands or asks (a ticket, a scene), a stall (in 5 s under half of what the walker's own speed covers), more than one
 correction a minute, the hub's record off where a bot stood, the zones a bot is told not those of
 the loop in order, the zone's tick over `budgets.toml`, a leg not walked to its end; it prints a
 row a leg (metres, seconds, corrections, each zone crossed with its second).

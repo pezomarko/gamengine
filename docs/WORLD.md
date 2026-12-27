@@ -2552,11 +2552,11 @@ record, `land-stack.sh place`, facing along the loop), every cut 300 m or more f
 off the stretches the loop walks twice, so each crossing is walked inside a leg; `WHOLE=1` walks
 it with one bot. Its rules: *no travel card or handoff*: one session in one zone process, and
 nothing the zone hands or asks (a ticket, a refusal, a scene, a kick); *no stall*: in every 5 s at
-least half of what running covers (800 of 1,600 units, the body's own steps), no stretch let off
-(a gate's turn and a stair included); *no loss of position*: at most one
-correction a minute (`budgets.toml [net] max_walk_corrections_per_min`, a new line approved by
-the orchestrator on 2026-12-27 on this run's 0 on every leg; no cap moved), the
-hub's record within a unit of where the bot stood and facing as it faced, the body set down
+least half of what its running covers (the body's own steps; the line is the walker's own
+speed since K22, below), no stretch let off (a gate's turn and a stair included); *no loss of
+position*: at most one correction a minute (`budgets.toml [net] max_walk_corrections_per_min`,
+a new line approved by the orchestrator on 2026-12-27 on this run's 0 on every leg; no cap
+moved), the hub's record within a unit of where the bot stood and facing as it faced, the body set down
 within 64 units of its leg's start; *each zone named as it is entered*: the zones the bot is told
 it is in by the client's rule (`zone_said`, 4 m inside a line; gm-bot reads it as the client
 does) are those of the loop's column, in its order; the zone's tick within `[server]` in every
@@ -2571,6 +2571,11 @@ same table to the tenth of a second (the walk is deterministic) and the worst wi
 Rejected: stretches let off the stall's rule at the gates and stairs (none is slower than a
 start), a bound on corrections from the acceptance network's loss (`test_loss`: no network loss
 on loopback).
+2026-12-27, K22: a stall is a 5 s stretch under half of the walker's own running, its sheet's
+speed ((280 + 2 agility) times its frame's mobility and what it wears: the legs' bodies run 306
+units a second, the line 765), no more 800 written by hand. On main a4d26e88 (the zone's pace
+taken back, 4ed19c72) the gate ran once green with the same table to the tenth of a second
+(load 2.9 to 8.2). Rejected: the walk at the zone's pace of 0.7 (the pace left main).
 
 *The walk captured* (`CAPTURE=DIR`, the same day): the release client, offline on the country,
 headless and muted, walked the eight legs (`--walk`, four at a time on the integrated GPU, 1920
