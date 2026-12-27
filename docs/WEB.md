@@ -831,7 +831,7 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 | `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
 | the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24** | 298,756 bytes |
 | `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
-| the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25** | 871,977 bytes |
+| the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27 |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
 | wasm linear memory, 8v8 arena | 64 MiB | 3.3 MiB (WebGPU), 4.5 MiB (WebGL2) |
@@ -882,6 +882,20 @@ once, to **4 MiB**, **1.25 MiB** and **256 KiB**, with the native client's cap (
 the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every client pull
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
+
+**The WebGL2 build's packed line, moved by 128 KiB (2026-12-27).** Since the raise below the
+land came to both browser builds for good (drawn, walked, played online, its waiting said to
+the player), and the packed WebGL2 build stood at 1,561,480 of 1,572,864 on main e707df16,
+then 1,565,826 with a browser's waiting made honest. The effects drawn by recipes, held back
+since 2026-12-25 and counted in that raise at +20,821, measure +18,374 packed today: the
+merged tree is 1,585,677, 12,813 over. Nothing cheap is left to cut (the browser diet below
+took what no browser player reaches), and the journey on land in the client is still to
+come. Josip's architect, under his delegation and by the rule written down that morning (a
+packed line crossed by a run's merged tree, with nothing cheap to cut, moves by 131,072 bytes
+in that run and no further), moved the line to **1,703,936** (1.625 MiB). The raw WebGL2 line
+(5,085,092 of 5,242,880) and both WebGPU lines (3,112,624 of 3,145,728; 1,024,266 packed of
+1,048,576) stay. Rejected: holding the recipes back again (the abilities' work is handed
+over that day and builds on them); a larger raise once (a line that is far away is no line).
 
 **The WebGL2 build, raised again (2026-12-25).** Main measured 4,050,148 bytes for WebGL2
 (1,256,588 packed) on 9f4b85e5: 144,156 and 54,132 under its lines. The music's player
