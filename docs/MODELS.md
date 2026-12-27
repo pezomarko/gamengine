@@ -536,7 +536,8 @@ and `[holds]`.
   bow, gun, shield, focus (the Elder's book, 2026-12-25). The names are the table's; the code knows only *empty*, *other* (a
   prop in no list) and *any*. A body's hold is its right hand's prop, or empty when the
   hand is empty or the weapon is sheathed. A guard and a parry go by the **left** hand's
-  hold when it holds something (a shield's guard is the shield arm's); a left hand's prop
+  hold when it holds something (a shield's guard is the shield arm's), and so does a cast
+  when that hold has rows for it (a shield's: the other hand casts, LOOK.md 6.8); a left hand's prop
   with no row of its own keeps the procedural shield arm (a focus's parry; its guard is
   `ward` since 2026-12-25).
 - **A play row** names a state (`blow` stands for the three stances of a swing), a hold and
@@ -707,10 +708,10 @@ procedural pose for the same moments.
 | `flick_focus` | `bolt_r` with the left arm keyed | Thorn Flick, every body's bare-handed Grass bolt | the right palm thrust out as in `bolt_r`; the left arm held as the carried idle holds it, so that a book in that hand stays at her hip (`bolt_r`'s free arm swung it behind her); on a body with nothing in that hand, the hand hangs a little off the thigh |
 | `ward` | the idle, both arms and the legs keyed | the guard with a focus (the hold `focus`, 2026-12-25) | from the carried idle the book stood up before her chest, its cover to the front, the wand drawn back low at her right; raised by its strike (0.13 s) and held by drifting, the book rising and sinking 0.8 u; the knees bent and the hips 2 u down with the feet where they stood (the legs solved to them). The procedural shield arm it replaces held the book edge on beside her shoulder |
 | `ward_jolt` | `ward`'s held pose, the left arm keyed | no row yet (laid over the guard on a blocked blow, as `shield_jolt`) | the book knocked 3 u back toward her, the elbow bending, and back in 0.17 s |
-| `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
+| `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul: its hips and legs alone since 2026-12-27, the trunk and both arms are the weapon's path's (`blow.overhead`, LOOK.md 6.8) | the Brute's greataxe goes up before the brow and down before the right hip, on the clip's leap and lunge |
 | `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
 | `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |
-| `thrust` | the cross punch, left hand on the shaft | the spear | the spear lies along the arm, so the punch is the thrust: up at the shoulder, then level and out, in both hands |
+| `thrust` | the cross punch, left hand on the shaft | no row since 2026-12-27 (was the spear's) | the spear's thrust is its weapon's path (`blow.thrust`, LOOK.md 6.8) on the side cut's lunging legs |
 | `jab` | the jab, mirrored, wrist pointed | the dagger | side on, the blade running on from the arm |
 | `stab` | the cross punch, wrist pointed | the sword's `thrust`, the dagger's second | as the jab with the hips in it |
 | `kick` | keyed | the kick: the second move of the greataxe, the spear, the bow and the crossbow | the knee up, the leg out level, the body back; plainly a kick |

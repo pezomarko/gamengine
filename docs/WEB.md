@@ -830,7 +830,7 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 |---|---|---|
 | `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below); **3.25 MiB from 2026-12-27** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1); 3,146,913 on 2026-12-27 |
 | the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24**; **1.0625 MiB from 2026-12-27** (below) | 298,756 bytes then; 1,053,413 on 2026-12-27 |
-| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
+| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below); **5.25 MiB from 2026-12-27** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI); 5,245,418 on 2026-12-27 |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27 |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
@@ -882,6 +882,20 @@ once, to **4 MiB**, **1.25 MiB** and **256 KiB**, with the native client's cap (
 the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every client pull
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
+
+**The WebGL2 build's raw line, moved by 256 KiB (2026-12-27, the evening).** Main 365225f7
+stood at about 5,234,970 of 5,242,880 raw bytes in the WebGL2 build (the merged tree's
+measure less the sound's own), 7,900 under the line, after the day's work on the hands and
+the blows. The valley's sound (SOUND.md 3.3: the
+mill's wheel, the falls, the bell and the stream heard where they are, the one condition of
+the starting valley that was wholly missing: +10,446 raw, +4,361 packed) put the run's
+merged tree at 5,245,418, 2,538 over. Nothing cheap is left to cut, and the valley's water
+and walls are still to come. Josip's architect, under his delegation and by the day's rule
+(a raw line crossed by a run's merged tree, with nothing cheap to cut, moves once in that
+run by 262,144 bytes), moved the line to **5,505,024** (5.25 MiB). The other three lines
+stay: WebGL2 packed 1,640,264 of 1,703,936; WebGPU 3,282,382 of 3,407,872 raw and 1,082,181
+of 1,114,112 packed. Rejected: holding the sound back; trimming other code inside a sound
+package; a larger raise once.
 
 **The WebGPU build's raw line, moved by 256 KiB (2026-12-27).** The same day the WebGPU
 build stood at 3,138,879 of 3,145,728 with the journey on land in the client (stages in
