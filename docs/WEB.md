@@ -829,7 +829,7 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 | What | Budget | Measured |
 |---|---|---|
 | `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below); **3.25 MiB from 2026-12-27** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1); 3,146,913 on 2026-12-27 |
-| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24** | 298,756 bytes |
+| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24**; **1.0625 MiB from 2026-12-27** (below) | 298,756 bytes then; 1,053,413 on 2026-12-27 |
 | `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27 |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
@@ -896,6 +896,12 @@ bytes, a raw line by 262,144), moved the raw line to **3,407,872** (3.25 MiB). T
 packed line stays (1,035,041 of 1,048,576), and both WebGL2 lines (5,110,433 of 5,242,880;
 1,593,497 packed of 1,703,936). Rejected: holding the far faces back (the valley is the
 zone ordered finished, and its walls were its worst look); a larger raise once.
+
+**The WebGPU build's packed line, moved by 64 KiB (2026-12-27).** Main 0705b5ca measured
+1,045,379 packed bytes, 3,197 under the megabyte; the hands that close round what they hold
+(MODELS.md 9.2: the fingers' bones, their solver, the measuring of a body's hands) add 8,034
+packed and 23,103 raw. The line is **1,114,112** (1.0625 MiB). First tried: a plain list for
+the solved hands in place of a hash map, 8,500 raw bytes and 675 packed.
 
 **The WebGL2 build's packed line, moved by 128 KiB (2026-12-27).** Since the raise below the
 land came to both browser builds for good (drawn, walked, played online, its waiting said to

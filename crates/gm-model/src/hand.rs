@@ -8,8 +8,6 @@
 //! (the T-pose: the palms down, the fingers straight out), from the palm's pivot (`prop_r`,
 //! `prop_l`), in units (32 to a metre).
 
-use std::collections::HashMap;
-
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 use crate::pose::{Pose, grip_left, grip_right, prop_attach, prop_attach_left};
@@ -22,7 +20,7 @@ pub const HAFT: f32 = 2.0 * CM;
 /// A hand goes from one shape to another in this long.
 const BLEND_SECS: f32 = 0.12;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
     Right,
     Left,
@@ -611,7 +609,7 @@ impl Hands {
             HandShape::Open => STRAIGHT,
             HandShape::Relaxed => {
                 let round = round(RELAXED_ON);
-                std::array::from_fn(|k| Quat::IDENTITY.slerp(round[k], RELAXED[k / JOINTS]))
+                std::array::from_fn(|k| Quat::IDENTITY.lerp(round[k], RELAXED[k / JOINTS]))
             }
             HandShape::Fist => self.of(side).round(side, side.haft(), FIST, true),
             HandShape::Round { radius } => round(radius),
@@ -625,30 +623,26 @@ impl Hands {
     }
 }
 
-/// The shapes solved so far: a body's hand is closed round a haft once (half a
-/// millisecond), whoever wears the body and however often it is drawn.
+/// The shapes solved so far: a body's hand is closed round a haft once (half a millisecond),
+/// whoever wears the body and however often it is drawn.
 #[derive(Default)]
-pub struct Solved(HashMap<(u64, Side, HandShapeKey), Bent>);
-
-/// A shape's kind and its radius' bits.
-type HandShapeKey = (u8, u32);
+pub struct Solved(Vec<(u64, Side, HandShape, Bent)>);
 
 impl Solved {
     /// More than every body of a full place with every weapon; then it starts anew.
-    const MOST: usize = 2048;
+    const MOST: usize = 1024;
 
     fn bent(&mut self, hands: &Hands, side: Side, shape: HandShape) -> Bent {
-        let of = match shape {
-            HandShape::Open => (0, 0),
-            HandShape::Relaxed => (1, 0),
-            HandShape::Fist => (2, 0),
-            HandShape::Round { radius } => (3, radius.to_bits()),
-        };
+        let known = |k: &&(u64, Side, HandShape, Bent)| (k.0, k.1, k.2) == (hands.key, side, shape);
+        if let Some(k) = self.0.iter().find(known) {
+            return k.3;
+        }
         if self.0.len() >= Self::MOST {
             self.0.clear();
         }
-        let solve = || hands.bent(side, shape);
-        *self.0.entry((hands.key, side, of)).or_insert_with(solve)
+        let bent = hands.bent(side, shape);
+        self.0.push((hands.key, side, shape, bent));
+        bent
     }
 }
 
