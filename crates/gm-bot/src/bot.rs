@@ -181,6 +181,10 @@ pub struct BotReport {
     /// for somebody in the way.
     pub wander_refused: u32,
     pub wander_stood: u32,
+    /// What the zone handed it or asked of it that a walk across the land never brings: a
+    /// travel ticket, a travel refused, a scene, a kick (scripts/check-world-walk.sh: no
+    /// travel card, no handoff, no prompt), each in a few words, in the order it came.
+    pub asked: Vec<String>,
 }
 
 /// How a walk along a way went (docs/WORLD.md 5).
@@ -204,6 +208,16 @@ pub struct WalkReport {
     /// walked it last (a walk's end; a patrol's turning point).
     pub end: [f32; 3],
     pub to_end: f32,
+    /// The least ground it covered in any five seconds on its first leg (its own steps, a
+    /// correction not counted), units, and how far along the way that stretch began.
+    pub ground_5s: f32,
+    pub ground_5s_along: f32,
+    /// The zone a player would be told he is in (`walk::zone_said`), read every quarter of
+    /// a second of its first leg: each zone it was told, with the second it was told it.
+    pub zones: Vec<(f32, String)>,
+    /// How fast its body runs, units a second (its sheet's: (280 + 2 agility) times its
+    /// frame's mobility, and what it wears): what a stall is measured against.
+    pub run_speed: f32,
 }
 
 impl BotReport {
@@ -364,6 +378,12 @@ struct BotRun {
     walker: Option<(usize, Walker)>,
     walk_trail: Vec<f32>,
     walk_secs: Option<f32>,
+    /// The ground it had covered at each tick of its first leg (beside `walk_trail`); the
+    /// zone it was told it is in, and each one with its second; the tick a leg was done.
+    walk_ground: Vec<f32>,
+    zone_said: String,
+    zone_trail: Vec<(f32, String)>,
+    leg_done_at: Option<u32>,
     wanderer: Option<Wanderer>,
     /// Where the stalls of the market stand, by id (the roster at the join, then each one
     /// opened or closed): a vendor whose stall stands from before walks to it, and one
@@ -599,6 +619,10 @@ impl BotRun {
             walker: None,
             walk_trail: Vec::new(),
             walk_secs: None,
+            walk_ground: Vec::new(),
+            zone_said: String::new(),
+            zone_trail: Vec::new(),
+            leg_done_at: None,
             wanderer,
             stall_spots: Default::default(),
             near,
@@ -654,6 +678,13 @@ impl BotRun {
             return Flow::Stop;
         }
         if self.cfg.behaviour == Behaviour::Dash && self.held >= 5 * self.rate.hz() {
+            return Flow::Stop;
+        }
+        // A leg of the world walk leaves two seconds after its end, its last word in.
+        if self
+            .leg_done_at
+            .is_some_and(|at| self.ticks >= at + 2 * self.rate.hz())
+        {
             return Flow::Stop;
         }
         if self.newcomer.as_ref().is_some_and(Newcomer::leaves) {
@@ -798,7 +829,10 @@ impl BotRun {
                             d(&a.1).total_cmp(&d(&b.1))
                         })?;
                     let backward = land.patrol && self.cfg.seed % 2 == 1;
-                    let walker = Walker::new(&way, me, backward, land.patrol, land.lane);
+                    let mut walker = Walker::new(&way, me, backward, land.patrol, land.lane);
+                    if land.leg {
+                        walker.from_its_start();
+                    }
                     self.walker = Some((k, walker));
                 }
                 let near: Vec<glam::Vec3> = others
@@ -808,10 +842,28 @@ impl BotRun {
                     .collect();
                 let (_, walker) = self.walker.as_mut()?;
                 let step = walker.step(me, &near);
+                let hz = self.rate.hz();
                 if walker.ends == 0 {
+                    // What a player walking here would be told, every quarter second.
+                    if self
+                        .walk_trail
+                        .len()
+                        .is_multiple_of((hz as usize / 4).max(1))
+                        && let Some(zone) =
+                            crate::walk::zone_said(land.world.zones(), me.x, me.y, &self.zone_said)
+                        && zone != self.zone_said
+                    {
+                        self.zone_said = zone.to_string();
+                        let secs = self.walk_trail.len() as f32 / hz as f32;
+                        self.zone_trail.push((secs, zone.to_string()));
+                    }
                     self.walk_trail.push(walker.progress().0);
+                    self.walk_ground.push(self.report.travelled);
                 } else if self.walk_secs.is_none() {
-                    self.walk_secs = Some(self.walk_trail.len() as f32 / self.rate.hz() as f32);
+                    self.walk_secs = Some(self.walk_trail.len() as f32 / hz as f32);
+                }
+                if land.leg && walker.done() && self.leg_done_at.is_none() {
+                    self.leg_done_at = Some(self.ticks);
                 }
                 step
             }
@@ -845,6 +897,9 @@ impl BotRun {
             .fold(f32::MAX, f32::min);
         let (progress, length) = walker.progress();
         let end = self.client.mover.mv.origin;
+        let (ground_5s, from) =
+            crate::walk::slowest_window(&self.walk_ground, 5 * self.rate.hz() as usize)
+                .unwrap_or((0.0, 0));
         Some(WalkReport {
             way: *way,
             length,
@@ -856,6 +911,10 @@ impl BotRun {
             off: walker.off,
             end: end.to_array(),
             to_end: end.truncate().distance(walker.end_point()),
+            ground_5s,
+            ground_5s_along: trail.get(from).copied().unwrap_or(0.0),
+            zones: self.zone_trail.clone(),
+            run_speed: self.client.sheet.derived.max_speed,
         })
     }
 
@@ -1156,9 +1215,13 @@ impl BotRun {
                 cert_der,
                 token,
                 web,
-            } => return self.on_travel_ticket(zone, addr, cert_der, token, web),
+            } => {
+                self.report.asked.push(format!("a travel ticket to {zone}"));
+                return self.on_travel_ticket(zone, addr, cert_der, token, web);
+            }
             FromZone::TravelRefused(reason) => {
                 info!(name = %self.cfg.name, "travel refused: {reason}");
+                self.report.asked.push(format!("travel refused: {reason}"));
                 // (Who stood at a door has its answer.)
                 if self.lure.is_some() {
                     self.raid_done_at.get_or_insert(self.ticks);
@@ -1169,6 +1232,7 @@ impl BotRun {
             }
             FromZone::Kick(reason) => {
                 info!(name = %self.cfg.name, "kicked: {reason}");
+                self.report.asked.push(format!("kicked: {reason}"));
                 self.report.kicked = Some(reason);
                 return Flow::Stop;
             }
@@ -1191,6 +1255,7 @@ impl BotRun {
             // others watch holds its body, its prediction holds too (the own record's flag).
             FromZone::Scene(start) => {
                 info!(name = %self.cfg.name, scene = start.id, "a scene: left at once");
+                self.report.asked.push(format!("a scene {}", start.id));
                 let leave = FromClient::SceneLeave { id: start.id };
                 let _ = control::send(&mut self.send, &leave).await;
             }

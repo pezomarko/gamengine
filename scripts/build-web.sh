@@ -84,8 +84,12 @@ rm -rf "$OUT/assets/lands"
 for name in ${LANDS-country}; do
   dir="$ROOT/target/land/$name"
   pin="$(land_pin "$name")"
-  want="$([[ -n "$pin" && -f "$pin" ]] && sed -n 's/^land \(0x[0-9a-f]*\)$/\1/p' "$pin" | head -1)"
-  have="$([[ -f "$dir/land.gmlm" ]] && fnv "$dir/land.gmlm")"
+  # (Each read only where its file is: under `set -e` an assignment of `$([[ -f ... ]] && ...)`
+  # whose file is missing ended the script, silently, with 1, where a missing land is to be
+  # built: 2026-12-27.)
+  want=""; have=""
+  if [[ -n "$pin" && -f "$pin" ]]; then want="$(sed -n 's/^land \(0x[0-9a-f]*\)$/\1/p' "$pin" | head -1)"; fi
+  if [[ -f "$dir/land.gmlm" ]]; then have="$(fnv "$dir/land.gmlm")"; fi
   if [[ -z "$have" || ( -n "$want" && "$have" != "$want" ) ]]; then
     if [[ -n "$have" ]]; then why="is $have and its pin says $want"; else why="is not built"; fi
     echo "web: land $name $why: building it into target/land/$name"

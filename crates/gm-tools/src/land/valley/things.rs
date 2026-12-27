@@ -21,6 +21,7 @@ use gm_land::{Solid, SolidError};
 use super::super::geom::P;
 use super::super::ground::Sheet;
 use super::super::heights::Heights;
+use super::super::probe;
 use super::super::things::Row;
 use super::Valley;
 
@@ -42,35 +43,40 @@ pub struct Rule {
     pub moves_reach_m: f64,
     /// The moves' margin over their highest arrival (units; `[barrier_moves] margin_u`).
     pub moves_margin_u: f64,
+    /// Each pass's rows' bounds (metres: west, east, south, north, grown by 20 m) and the
+    /// way into the valley there (`[passes] <pass> inside`): a way out's barrier counts the
+    /// floors on the valley's side of it (`[barrier_moves] side`).
+    pub insides: Vec<([f64; 4], P)>,
+    /// A pass's barrier's own height over the ground at its middle (units; `[passes] wall
+    /// height_m`), in place of its table's top (G22, with `[pass_glacis]`).
+    pub way_out_over_u: Option<f64>,
 }
 
 /// A way a body leaves the ground at a barrier (`[barrier_moves] moves`): its speed towards
-/// the barrier and its speed up as it leaves the ground (units a second), and whether the
-/// speed is held (a dash sets it every frame) or given once (a jump, the Leap). A walked
-/// slope before the barrier turns a speed given once into height as gm-core's movement clips
-/// a velocity into the ground's plane: `up sin^2 + v sin cos` of the slope's angle (one
-/// clip), if that is more than its own `up`. A held speed is clipped every frame and slides
-/// up a slope at up to `v` times its rise per run, and steeper ground launches it farther
-/// (G19, measured: up to 804 u from a slope of 25 to 30 degrees, 1,886 u from a face of 60):
-/// no barrier's height stops that, the mover must (`[barrier_moves] held`); the rule counts a
-/// held move without it.
+/// the barrier and its speed up as it leaves the ground (units a second), and the speed it
+/// runs at on the ground before it: since G24 the fastest body's run or the fastest's with
+/// the Leap by gm-core (`probe::fastest`, the checks' own), times the haste if hasted; the
+/// move's speed is that run and what the move adds (the Leap's 400), or its own (the Dash's
+/// 900, the Bull Rush's 700). A walked slope towards the barrier gives
+/// a jump the lift of gm-core's walk (G22, measured on the mover by K18): on the ground the
+/// walk's speed is clipped into the floor's plane, `v sin cos` of its angle up, and the jump
+/// adds its own up to that (`movement::check_jump`): a ramp jump. The Dash and the Bull Rush
+/// follow the ground since K18 (docs/SKILLS.md 3.1): they rise no more than the jump before
+/// them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Move {
     pub key: String,
     pub speed: f64,
     pub up: f64,
-    pub held: bool,
+    pub ground: f64,
 }
 
 impl Move {
-    /// The speed up (units a second) a body leaves a floor of rise per run `slope` with.
+    /// The speed up (units a second) a body leaves a floor with that rises `slope` (rise per
+    /// run) towards the barrier: its own up and the walk's lift up the slope.
     pub fn up_from(&self, slope: f64) -> f64 {
-        if self.held {
-            return self.up;
-        }
         let s = slope.max(0.0);
-        self.up
-            .max((self.up * s * s + self.speed * s) / (1.0 + s * s))
+        self.up + self.ground * s / (1.0 + s * s)
     }
 
     /// How high (units) the feet get over the floor a body leaves at `slope`, when it comes
@@ -95,22 +101,70 @@ impl Rule {
             moves_where_over_u = v.f64(&["barrier_moves", "where_over_u"])?;
             moves_reach_m = v.f64(&["barrier_moves", "reach_m"])?;
             moves_margin_u = v.f64(&["barrier_moves", "margin_u"])?;
+            let haste = v.f64(&["barrier_moves", "haste"])?;
             for m in v.list(&["barrier_moves", "moves"])? {
-                let num = |k: &str| {
-                    m.get(k)
-                        .and_then(super::num)
-                        .ok_or_else(|| anyhow!("[barrier_moves] a move without {k}"))
+                let key = m
+                    .get("key")
+                    .and_then(|k| k.as_str())
+                    .ok_or_else(|| anyhow!("[barrier_moves] a move without its key"))?;
+                let num = |k: &str| match m.get(k) {
+                    None => Ok(None),
+                    Some(n) => super::num(n)
+                        .map(Some)
+                        .ok_or_else(|| anyhow!("[barrier_moves] {key}: {k} is not a number")),
+                };
+                // G24: the body's run is gm-core's, as the checks run it (`probe::fastest`),
+                // never a number written by hand.
+                let run = match m.get("run").and_then(|r| r.as_str()) {
+                    Some("fastest") => probe::fastest(),
+                    Some("fastest with the Leap") => probe::fastest_leaper(),
+                    other => bail!("[barrier_moves] {key}: run {other:?}"),
+                };
+                let hasted = m
+                    .get("hasted")
+                    .and_then(toml::Value::as_bool)
+                    .unwrap_or(false);
+                let ground = f64::from(run) * if hasted { haste } else { 1.0 };
+                let speed = match num("speed_u_s")? {
+                    Some(s) => s,
+                    None => ground + num("add_u_s")?.unwrap_or(0.0),
                 };
                 moves.push(Move {
-                    key: m
-                        .get("key")
-                        .and_then(|k| k.as_str())
-                        .ok_or_else(|| anyhow!("[barrier_moves] a move without its key"))?
-                        .to_string(),
-                    speed: num("speed_u_s")?,
-                    up: num("up_u_s")?,
-                    held: m.get("held").and_then(|h| h.as_bool()).unwrap_or(false),
+                    key: key.to_string(),
+                    speed,
+                    up: num("up_u_s")?
+                        .ok_or_else(|| anyhow!("[barrier_moves] {key}: no up_u_s"))?,
+                    ground,
                 });
+            }
+        }
+        let mut insides = Vec::new();
+        if v.params.contains_key("barrier_moves") {
+            let rows = v.boxes()?;
+            for (key, post) in [
+                ("west", "West Pass watch post"),
+                ("narrows", "Narrows watch post"),
+            ] {
+                let dir = match v.str(&["passes", key, "inside"])? {
+                    "east" => [1.0, 0.0],
+                    "west" => [-1.0, 0.0],
+                    "north" => [0.0, 1.0],
+                    "south" => [0.0, -1.0],
+                    other => bail!("[passes] {key} inside {other:?}"),
+                };
+                let mut b = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+                for r in rows.iter().filter(|r| r.get("thing").ok() == Some(post)) {
+                    let e = Footprint::of_row(r)?.bbox(20.0);
+                    b = [
+                        b[0].min(e[0]),
+                        b[1].max(e[1]),
+                        b[2].min(e[2]),
+                        b[3].max(e[3]),
+                    ];
+                }
+                if b[0] < b[1] {
+                    insides.push((b, dir));
+                }
             }
         }
         Ok(Rule {
@@ -123,8 +177,76 @@ impl Rule {
             moves_where_over_u,
             moves_reach_m,
             moves_margin_u,
+            insides,
+            way_out_over_u: if v.params.contains_key("pass_glacis") {
+                Some(v.f64(&["passes", "wall", "height_m"])? * 32.0)
+            } else {
+                None
+            },
         })
     }
+
+    /// The valley's side of a barrier on a pass: the footprint's own normal (square to its
+    /// length) turned into the valley, if the footprint lies at a pass.
+    pub fn inside_of(&self, fp: &Footprint) -> Option<P> {
+        let (b, dir) = self
+            .insides
+            .iter()
+            .find(|(b, _)| (b[0]..=b[1]).contains(&fp.c[0]) && (b[2]..=b[3]).contains(&fp.c[1]))?;
+        let _ = b;
+        let n = [-fp.sin, fp.cos];
+        Some(if n[0] * dir[0] + n[1] * dir[1] < 0.0 {
+            [-n[0], -n[1]]
+        } else {
+            n
+        })
+    }
+}
+
+/// The ground (metres) at a point, on the sheet's triangles.
+fn ground_at(sheet: &Sheet, h: &Heights, p: P) -> f64 {
+    let s = sheet;
+    let (fx, fy) = ((p[0] - s.x0) / s.step, (p[1] - s.y0) / s.step);
+    let (i, j) = (fx.floor().max(0.0) as usize, fy.floor().max(0.0) as usize);
+    let (i, j) = (i.min(s.w - 2), j.min(s.h - 2));
+    let (u, v) = (fx - i as f64, fy - j as f64);
+    let q = |a: usize, b: usize| f64::from(h.q[s.idx(i + a, j + b)]) / 128.0;
+    let (h00, h10, h01, h11) = (q(0, 0), q(1, 0), q(0, 1), q(1, 1));
+    if u >= v {
+        h00 + (h10 - h00) * u + (h11 - h10) * v
+    } else {
+        h00 + (h11 - h01) * u + (h01 - h00) * v
+    }
+}
+
+/// The highest point of a floor on the valley's side of a pass's barrier (G22, the
+/// architect's decision (A): its ways out hold a body leaving the valley): of its corners
+/// beyond the barrier's inner face (`n` into the valley) and the points where its edges
+/// cross that face, the ground under the barrier's line and beyond it left out; none if the
+/// floor lies wholly there. Without a side: its highest corner.
+fn side_top(pts: &[P; 3], hs: &[f64; 3], fp: &Footprint, n: Option<P>) -> Option<f64> {
+    let Some(n) = n else {
+        return Some(hs[0].max(hs[1]).max(hs[2]));
+    };
+    let off = (n[0] * fp.cos + n[1] * fp.sin).abs() * fp.hl
+        + (-n[0] * fp.sin + n[1] * fp.cos).abs() * fp.hw;
+    let sd: Vec<f64> = pts
+        .iter()
+        .map(|p| (p[0] - fp.c[0]) * n[0] + (p[1] - fp.c[1]) * n[1] - off)
+        .collect();
+    let mut top: Option<f64> = None;
+    let mut keep = |z: f64| top = Some(top.map_or(z, |t: f64| t.max(z)));
+    for k in 0..3 {
+        if sd[k] >= 0.0 {
+            keep(hs[k]);
+        }
+        let l = (k + 1) % 3;
+        if sd[k] * sd[l] < 0.0 {
+            let t = sd[k] / (sd[k] - sd[l]);
+            keep(hs[k] + t * (hs[l] - hs[k]));
+        }
+    }
+    top
 }
 
 /// A turned box's footprint in metres: its middle, half length and width, its yaw.
@@ -183,14 +305,15 @@ impl Footprint {
     }
 }
 
-/// The walkable triangles of the rounded ground in a box: each triangle's middle and its
-/// highest corner (metres), the floors only (a normal's z of 0.7 or more, gm-core's).
-fn floors(sheet: &Sheet, h: &Heights, bb: [f64; 4], mut f: impl FnMut(P, [P; 3], f64)) {
-    floors_sloped(sheet, h, bb, |m, pts, top, _| f(m, pts, top));
-}
-
-/// `floors`, with each floor's slope: its plane's rise per run east and north.
-fn floors_sloped(sheet: &Sheet, h: &Heights, bb: [f64; 4], mut f: impl FnMut(P, [P; 3], f64, P)) {
+/// The walkable triangles of the rounded ground in a box: each triangle's middle, its
+/// corners and their heights, its highest corner (metres), and its plane's rise per run east
+/// and north; the floors only (a normal's z of 0.7 or more, gm-core's).
+fn floors_sloped(
+    sheet: &Sheet,
+    h: &Heights,
+    bb: [f64; 4],
+    mut f: impl FnMut(P, [P; 3], [f64; 3], f64, P),
+) {
     let s = sheet;
     let i0 = ((bb[0] - s.x0) / s.step).floor().max(0.0) as usize;
     let i1 = (((bb[1] - s.x0) / s.step).floor() as usize).min(s.w - 2);
@@ -211,17 +334,12 @@ fn floors_sloped(sheet: &Sheet, h: &Heights, bb: [f64; 4], mut f: impl FnMut(P, 
                 if st / (a * a + b * b + st * st).sqrt() < 0.7 {
                     continue;
                 }
-                let (pts, top) = if up {
-                    (
-                        [[x, y], [x + st, y + st], [x, y + st]],
-                        h00.max(h11).max(h01),
-                    )
+                let (pts, hs) = if up {
+                    ([[x, y], [x + st, y + st], [x, y + st]], [h00, h11, h01])
                 } else {
-                    (
-                        [[x, y], [x + st, y], [x + st, y + st]],
-                        h00.max(h10).max(h11),
-                    )
+                    ([[x, y], [x + st, y], [x + st, y + st]], [h00, h10, h11])
                 };
+                let top = hs[0].max(hs[1]).max(hs[2]);
                 let m = [
                     (pts[0][0] + pts[1][0] + pts[2][0]) / 3.0,
                     (pts[0][1] + pts[1][1] + pts[2][1]) / 3.0,
@@ -231,7 +349,7 @@ fn floors_sloped(sheet: &Sheet, h: &Heights, bb: [f64; 4], mut f: impl FnMut(P, 
                 } else {
                     [(h10 - h00) / st, (h11 - h10) / st]
                 };
-                f(m, pts, top, grad);
+                f(m, pts, hs, top, grad);
             }
         }
     }
@@ -241,13 +359,24 @@ fn floors_sloped(sheet: &Sheet, h: &Heights, bb: [f64; 4], mut f: impl FnMut(P, 
 /// a floor any of whose corners or middle lies within reach counts by its highest corner
 /// (`rule13.mjs` `highestFloorNear`).
 pub fn highest_floor(sheet: &Sheet, h: &Heights, fp: &Footprint, reach: f64) -> Option<f64> {
+    highest_floor_side(sheet, h, fp, reach, None)
+}
+
+/// `highest_floor`, of the floors on the valley's side of the footprint (`side_top`).
+fn highest_floor_side(
+    sheet: &Sheet,
+    h: &Heights,
+    fp: &Footprint,
+    reach: f64,
+    side: Option<P>,
+) -> Option<f64> {
     let mut best: Option<f64> = None;
-    floors(sheet, h, fp.bbox(reach + sheet.step), |m, pts, top| {
+    floors_sloped(sheet, h, fp.bbox(reach + sheet.step), |m, pts, hs, _, _| {
         if fp.dist(m[0], m[1]) <= 0.5 {
             return;
         }
         let near = fp.dist(m[0], m[1]) <= reach || pts.iter().any(|p| fp.dist(p[0], p[1]) <= reach);
-        if near {
+        if let (true, Some(top)) = (near, side_top(&pts, &hs, fp, side)) {
             best = Some(best.map_or(top, |b: f64| b.max(top)));
         }
     });
@@ -258,13 +387,23 @@ pub fn highest_floor(sheet: &Sheet, h: &Heights, fp: &Footprint, reach: f64) -> 
 /// `reach` metres, a body running at `v` units a second and jumping (270 up, gravity 800,
 /// the tuck's 14) reaches z + 14 + 270 t - 400 t^2 at t = (d - 16) / v, d its distance to
 /// the footprint in units (`rule13.mjs` `jumpArrival`).
-pub fn jump_arrival(sheet: &Sheet, h: &Heights, fp: &Footprint, reach: f64, v: f64) -> f64 {
+pub fn jump_arrival(
+    sheet: &Sheet,
+    h: &Heights,
+    fp: &Footprint,
+    reach: f64,
+    v: f64,
+    side: Option<P>,
+) -> f64 {
     let mut best = f64::NEG_INFINITY;
-    floors(sheet, h, fp.bbox(reach + sheet.step), |m, _, top| {
+    floors_sloped(sheet, h, fp.bbox(reach + sheet.step), |m, pts, hs, _, _| {
         let dm = fp.dist(m[0], m[1]);
         if dm <= 0.5 || dm > reach {
             return;
         }
+        let Some(top) = side_top(&pts, &hs, fp, side) else {
+            return;
+        };
         let t = (dm * 32.0 - 16.0).max(0.0) / v;
         best = best.max(top * 32.0 + 14.0 + 270.0 * t - 400.0 * t * t);
     });
@@ -281,25 +420,34 @@ pub fn move_arrival(
     fp: &Footprint,
     reach: f64,
     moves: &[Move],
+    side: Option<P>,
 ) -> (f64, Option<usize>) {
     let mut best = (f64::NEG_INFINITY, None);
     if moves.is_empty() {
         return best;
     }
-    floors_sloped(sheet, h, fp.bbox(reach + sheet.step), |m, _, top, grad| {
-        let dm = fp.dist(m[0], m[1]);
-        if dm <= 0.5 || dm > reach {
-            return;
-        }
-        let q = fp.nearest(m[0], m[1]);
-        let slope = (grad[0] * (q[0] - m[0]) + grad[1] * (q[1] - m[1])) / dm;
-        for (k, mv) in moves.iter().enumerate() {
-            let a = top * 32.0 + 14.0 + mv.rise(dm * 32.0 - 16.0, slope);
-            if a > best.0 {
-                best = (a, Some(k));
+    floors_sloped(
+        sheet,
+        h,
+        fp.bbox(reach + sheet.step),
+        |m, pts, hs, _, grad| {
+            let dm = fp.dist(m[0], m[1]);
+            if dm <= 0.5 || dm > reach {
+                return;
             }
-        }
-    });
+            let Some(top) = side_top(&pts, &hs, fp, side) else {
+                return;
+            };
+            let q = fp.nearest(m[0], m[1]);
+            let slope = (grad[0] * (q[0] - m[0]) + grad[1] * (q[1] - m[1])) / dm;
+            for (k, mv) in moves.iter().enumerate() {
+                let a = top * 32.0 + 14.0 + mv.rise(dm * 32.0 - 16.0, slope);
+                if a > best.0 {
+                    best = (a, Some(k));
+                }
+            }
+        },
+    );
     best
 }
 
@@ -388,7 +536,10 @@ pub fn closing_top(
     tops: &[(Footprint, f64)],
     way_out: bool,
 ) -> f64 {
-    let mut high = highest_floor(sheet, h, fp, rule.reach_m).unwrap_or(f64::NEG_INFINITY);
+    // A pass's barrier: the floors on the valley's side (G22, decision (A)).
+    let side = if way_out { rule.inside_of(fp) } else { None };
+    let mut high =
+        highest_floor_side(sheet, h, fp, rule.reach_m, side).unwrap_or(f64::NEG_INFINITY);
     for (o, top) in tops {
         let d = fp.dist(o.c[0], o.c[1]) - o.hl.hypot(o.hw);
         if d <= rule.reach_m {
@@ -396,10 +547,17 @@ pub fn closing_top(
         }
     }
     let by_rule = (high + rule.over_u).ceil();
-    let by_jump = (jump_arrival(sheet, h, fp, rule.jump_from_m, rule.run_u_s) + 1.0).ceil();
+    let by_jump = (jump_arrival(sheet, h, fp, rule.jump_from_m, rule.run_u_s, side) + 1.0).ceil();
     let moves: &[Move] = if way_out { &rule.moves } else { &[] };
-    let arrival = move_arrival(sheet, h, fp, rule.moves_reach_m, moves).0;
+    let arrival = move_arrival(sheet, h, fp, rule.moves_reach_m, moves, side).0;
     let by_moves = (arrival + rule.moves_margin_u).ceil();
+    // A pass's barrier on a way out stands by the rule over the ground as it is now; the
+    // table's own top (W13's, over the ground of its day) counts as its height over the
+    // ground at its middle (G22: a glacis lowers the ground beside a climbing wall).
+    let floor = match (side, rule.way_out_over_u) {
+        (Some(_), Some(over)) => floor.min((ground_at(sheet, h, fp.c) * 32.0 + over).ceil()),
+        _ => floor,
+    };
     floor.max(by_rule).max(by_jump).max(by_moves)
 }
 

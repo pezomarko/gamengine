@@ -1,0 +1,222 @@
+diff --git a/assets/land/valley/params.toml b/assets/land/valley/params.toml
+index 6bafc720..68b8242c 100644
+--- a/assets/land/valley/params.toml
++++ b/assets/land/valley/params.toml
+@@ -551,6 +551,15 @@ margin_u = 32.0                               # over the highest arrival (W13's
+ reach_m = 17.0                                # the floors counted: within the distance a jump and the Leap fly to the top of their flight (590 / 800 s at 730 u/s: 17 m); from farther a body comes to the barrier falling
+ where_over_u = 100000                            # the moves hold a way out's barrier whose table's top stands at most 8 m over the ground at its middle: the passes' floors, the gates' piers and block. On the climbing parts W13's rule already stands the walls 8 to 18 m over their ground; there the rule counted from walked ground up to 40 m uphill asked 15 to 33 m (a Leap from beside the wall's upper stretches onto a lower one's top), RV13's runs found the Leap over the walls on the passes' floors, not on their climbing parts, and land check's Leap shots hold them
+ 
++[pass_glacis]                                 # G22 (2026-12-27): the passes' walls lighter. Up a walked slope a wall stood 15 to 26 m over its ground: a body beside it leaps along it from up to 17 m uphill and comes down on a lower stretch's top, 7 m over its start and up to 10 m of slope higher than that stretch's ground. Where the wall's line climbs, the valley's side falls steep from the line into a ditch and rises back to the land (`shapes::pass_glacis`, lower only, on the valley's nodes): no floor beside the wall to leap along it from, so the wall keeps about a gate wall's height up the slope and ends against the mountain's rock as before; the faces wear rock (kinds: steeper than 40 degrees)
++climb = 0.25                                  # the wall's line rising at least this (rise per run over along_m of it) ...
++full = 0.40                                   # ... and at full depth from this; between, that much of the way (the ditch begins where the climb does, no pocket at its foot)
++most = 0.9                                    # and not where the line rises more (the mountain's face the wall ends against: no ditch cut into it, no floor made there), nor past the wall's ends
++along_m = 16.0                                # the length of the line its rise is measured over (four cells)
++steep = { run_m = 4.5, rise_per_run = 2.0 }   # the first 4.5 m from the wall's line at 2 in 1: on the 4 m sheet the cell the wall stands in is no floor
++glacis = { to_m = 10.0, rise_per_run = 1.25 } # then at 1.25 in 1 to 10 m from the line: no floor within 10 m of the wall, the ditch's bottom 15.6 m under the line's ground
++back_run_per_rise = 1.5                       # then up to the land at W5's cut, 1 in 1.5
++
+ [trees]                                       # W13 (W12 7, the architect's answers 1 to 5 of 2026-12-25 00:28): the valley's real trees in place of the two placeholders; the pair's and the six zones' woods keep bo_tree and bo_pine
+ stored = "every tree model is stored at half size: placed at 2 x the rule's scale (bushes and ferns at their own size, x 1); the origin is the trunk's foot at the lowest ground under the trunk; its solid is its row's shadowed box (below) x the placed scale, turned by its yaw"
+ models = [   # height and crown across at rule scale 1 (m); trunk box at rule scale 1 in placed units about the origin before the yaw (x0, x1, y0, y1, top); from assets/scenery/scenery.toml on world/valley-growth 201dc51b
+diff --git a/crates/gm-tools/src/land/valley/ground.rs b/crates/gm-tools/src/land/valley/ground.rs
+index edb5bba9..f243d391 100644
+--- a/crates/gm-tools/src/land/valley/ground.rs
++++ b/crates/gm-tools/src/land/valley/ground.rs
+@@ -298,7 +298,7 @@ fn for_box(g: &Ground, bb: [f64; 4], mut f: impl FnMut(usize, f64, f64)) {
+ 
+ /// The ground of a node array between nodes, on the cell's triangles (the reference's
+ /// `triAt`).
+-fn tri_at(g: &Ground, a: &[f64], x: f64, y: f64) -> f64 {
++pub(crate) fn tri_at(g: &Ground, a: &[f64], x: f64, y: f64) -> f64 {
+     let s = &g.sheet;
+     let (fx, fy) = ((x - s.x0) / s.step, (y - s.y0) / s.step);
+     let (i, j) = (fx.floor(), fy.floor());
+@@ -770,6 +770,7 @@ pub fn apply_with(
+     roads(g, inp, &mut vg, None, None)?;
+     level_areas(g, inp, v, &mut vg)?;
+     super::shapes::door_way(g, v, &vg).context("the door's way")?;
++    super::shapes::pass_glacis(g, v, mv).context("the passes' glacis")?;
+     channel(g, v, &vg)?;
+     before_fill(g)?;
+     fill(g, v, &mut vg)?;
+diff --git a/crates/gm-tools/src/land/valley/shapes.rs b/crates/gm-tools/src/land/valley/shapes.rs
+index 07b371b3..ca3c19b0 100644
+--- a/crates/gm-tools/src/land/valley/shapes.rs
++++ b/crates/gm-tools/src/land/valley/shapes.rs
+@@ -12,6 +12,10 @@
+ //!   crest at the door's cutting's head (0.6 m over the eye of a character at the door) cut
+ //!   down to a level floor, the cutting's sides laid back towards the road, and the cart track
+ //!   brought down to the new floor where it leaves the road (after the cutting's cut).
++//! - `[pass_glacis]` (G22): where a pass's wall climbs, the valley's side of it falls steep
++//!   from the wall's line into a ditch and rises back to the land: no floor beside the wall
++//!   that a body leaps along it from, so the wall keeps a gate wall's height up the slope
++//!   (after the door's way, before the hollows' fill).
+ 
+ use anyhow::{Result, anyhow};
+ 
+@@ -19,7 +23,7 @@ use super::super::geom::{Indexed, P, SegIndex, arcs, dist, in_poly};
+ use super::super::ground::Ground;
+ use super::super::inputs::Inputs;
+ use super::Valley;
+-use super::ground::{ValleyGround, tag};
++use super::ground::{ValleyGround, tag, tri_at};
+ use super::lines::{bbox, closed, nearest_s, pt_at};
+ 
+ /// The table of the quarry's shape, as `params.toml`'s `[quarry_shape]` gives it.
+@@ -368,6 +372,156 @@ pub fn door_way(g: &mut Ground, v: &Valley, vg: &ValleyGround) -> Result<()> {
+     Ok(())
+ }
+ 
++/// The passes' glacis (`[pass_glacis]`): the table, read once.
++struct Glacis {
++    climb: f64,
++    full: f64,
++    steep_run: f64,
++    steep: f64,
++    to: f64,
++    fall: f64,
++    back: f64,
++    along: f64,
++    most: f64,
++}
++
++/// A pass's wall as lines (metres): each chain of its stretches, and its way into the valley.
++fn pass_lines(v: &Valley) -> Result<Vec<(Vec<P>, P)>> {
++    let rows = v.boxes()?;
++    let mut out = Vec::new();
++    for (key, post) in [("west", "West Pass watch post"), ("narrows", "Narrows watch post")] {
++        let dir = match v.str(&["passes", key, "inside"])? {
++            "east" => [1.0, 0.0],
++            "west" => [-1.0, 0.0],
++            "north" => [0.0, 1.0],
++            "south" => [0.0, -1.0],
++            other => return Err(anyhow!("[passes] {key} inside {other:?}")),
++        };
++        let mut chain: Vec<P> = Vec::new();
++        for r in rows
++            .iter()
++            .filter(|r| r.get("thing").ok() == Some(post) && r.get("part").ok() == Some("wall stretch"))
++        {
++            let a = super::things::upoint(r, "from_u")?;
++            let b = super::things::upoint(r, "to_u")?;
++            let (a, b) = ([a[0] / 32.0, a[1] / 32.0], [b[0] / 32.0, b[1] / 32.0]);
++            if chain.last().is_some_and(|l| dist(*l, a) > 1e-6) {
++                out.push((std::mem::take(&mut chain), dir));
++            }
++            if chain.is_empty() {
++                chain.push(a);
++            }
++            chain.push(b);
++        }
++        if chain.len() > 1 {
++            out.push((chain, dir));
++        }
++    }
++    Ok(out)
++}
++
++/// The passes' glacis (`[pass_glacis]`, G22): on the valley's nodes on the inner side of a
++/// pass's wall, where the wall's line rises `climb` or more (rise per run over `along_m` of
++/// it), the ground falls from the line's ground at `steep` for `steep_run` metres, then at
++/// `fall` to `to` metres from the line, then rises back to the land at 1 in `back`; between
++/// `climb` and `full` that much of the way. Lower only, never under the lowest ground of the
++/// wall's line, so the ditch runs down along the wall to where the climb ends.
++pub fn pass_glacis(g: &mut Ground, v: &Valley, mv: i8) -> Result<()> {
++    if !v.params.contains_key("pass_glacis") {
++        return Ok(());
++    }
++    let f = |k: &[&str]| -> Result<f64> {
++        let mut path = vec!["pass_glacis"];
++        path.extend_from_slice(k);
++        v.f64(&path)
++    };
++    let gl = Glacis {
++        climb: f(&["climb"])?,
++        full: f(&["full"])?,
++        steep_run: f(&["steep", "run_m"])?,
++        steep: f(&["steep", "rise_per_run"])?,
++        to: f(&["glacis", "to_m"])?,
++        fall: f(&["glacis", "rise_per_run"])?,
++        back: f(&["back_run_per_rise"])?,
++        along: f(&["along_m"])?,
++        most: f(&["most"])?,
++    };
++    let depth = gl.steep * gl.steep_run + gl.fall * (gl.to - gl.steep_run);
++    let reach = gl.to + depth * gl.back + 4.0;
++    let z0 = g.z.clone();
++    let mut cuts: Vec<(usize, f64)> = Vec::new();
++    for (line, dir) in pass_lines(v)? {
++        let mut s = vec![0.0];
++        for k in 1..line.len() {
++            s.push(s[k - 1] + dist(line[k - 1], line[k]));
++        }
++        let ground = |at: f64| {
++            let p = pt_at(&line, &s, at.clamp(0.0, s[s.len() - 1]));
++            tri_at(g, &z0, p[0], p[1])
++        };
++        let lowest = (0..line.len())
++            .map(|k| tri_at(g, &z0, line[k][0], line[k][1]))
++            .fold(f64::INFINITY, f64::min);
++        let b = bbox(&line);
++        let nodes = nodes_in(g, mv, [b[0] - reach, b[1] + reach, b[2] - reach, b[3] + reach]);
++        for (n, x, y) in nodes {
++            // The nearest point of the line, how far, and on which side.
++            let (mut best, mut at, mut side, mut end) = (f64::INFINITY, 0.0, 0.0, false);
++            for k in 1..line.len() {
++                let (a, c) = (line[k - 1], line[k]);
++                let (dx, dy) = (c[0] - a[0], c[1] - a[1]);
++                let l2 = dx * dx + dy * dy;
++                if l2 <= 0.0 {
++                    continue;
++                }
++                let t = (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0);
++                let q = [a[0] + t * dx, a[1] + t * dy];
++                let d = dist(q, [x, y]);
++                if d < best {
++                    let mut nrm = [-dy, dx];
++                    if nrm[0] * dir[0] + nrm[1] * dir[1] < 0.0 {
++                        nrm = [dy, -dx];
++                    }
++                    best = d;
++                    end = (k == 1 && t <= 0.0) || (k == line.len() - 1 && t >= 1.0);
++                    at = s[k - 1] + t * l2.sqrt();
++                    side = (x - q[0]) * nrm[0] + (y - q[1]) * nrm[1];
++                }
++            }
++            // Not past the wall's ends (the mountain it ends against), nor where its line
++            // crosses ground no body walks.
++            if best > reach || side <= 0.0 || end {
++                continue;
++            }
++            let half = gl.along / 2.0;
++            let rise = (ground(at + half) - ground(at - half)).abs() / gl.along;
++            if rise > gl.most {
++                continue;
++            }
++            let w = ((rise - gl.climb) / (gl.full - gl.climb)).clamp(0.0, 1.0);
++            if w <= 0.0 {
++                continue;
++            }
++            let d = best;
++            let down = if d <= gl.steep_run {
++                gl.steep * d
++            } else if d <= gl.to {
++                gl.steep * gl.steep_run + gl.fall * (d - gl.steep_run)
++            } else {
++                depth - (d - gl.to) / gl.back
++            };
++            let cut = (ground(at) - w * down).max(lowest);
++            if cut < z0[n] {
++                cuts.push((n, cut));
++            }
++        }
++    }
++    for (n, cut) in cuts {
++        g.z[n] = g.z[n].min(cut);
++    }
++    Ok(())
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
