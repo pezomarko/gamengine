@@ -431,6 +431,25 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 
 After it the map points at what the world offers next: the smith, the arena, hiring.
 
+**Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
+(`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
+every table and test of the seven reads as before). The pack carries it to the hub, the zones and
+every client (a field of `StageDef`, so `Content` on the wire grows by it: the protocol's number is
+the integration's to take). What holds now: the tracker's "Stage n of total", the stage's card,
+the Rite's card and the roster count within the stage's part (`ContentPack::in_part`); the
+journey's tab names the picked stage's part over the list (the journey's title, or
+`journey.part_valley`), counts the done of that part, and draws a rule where a part begins. "In
+order" (below) holds among the journey's own stages alone: a stage of another part waits for
+none and holds none back, in the world (`shut_by`: no room of it is shut) and on the books
+(`ladder::first_comes`), as W6 4 asks of the valley's three (free of order, before the Rite too).
+The Rite asks for the stages before it of its own part only (`rite::first_missing`). Where a
+character stands is still the first stage not passed in the pack's order, so the valley's rows,
+appended after the Rite, are the tracker's once it is done. No row is added to `journey.toml`
+here (the valley's come with the switch-over); a second part is proved in gm-content's and the
+hub's tests. Rejected: "In order" within each part (the Spring's room would be shut to an
+unbound newcomer who had not cleared Orchard Wood, against W6 4); a table of its own for a part
+(two lists for every reader where one field does).
+
 **The way goes on by one step at a time (2026-12-25, RITE-2; B-38).** The tracker's paper said
 "The Arena is open. The smith and the Tavern have more now." and pointed nowhere. Now it goes on
 as it did for the stages, one thing with its mark in the world and its metres: the smith's forge,

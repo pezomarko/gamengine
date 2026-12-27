@@ -160,7 +160,8 @@ impl Facts {
         let pack = around.pack;
         let (n, stage) = pack.stage_of(&r.key)?;
         let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
-        let numbered = [("n", (n + 1).into()), ("max", pack.stages.len().into())];
+        let (n, max) = pack.in_part(n);
+        let numbered = [("n", n.into()), ("max", max.into())];
         let (over, title) = if r.passed {
             let done = find("stage", &stage.key, "done").unwrap_or(name);
             (say(W::StagecardOverDone, &numbered), done.to_string())

@@ -963,7 +963,7 @@ fn tracker_facts(
         title: find("stage", &stage.key, "name")
             .unwrap_or(&stage.name)
             .to_string(),
-        count: Some((index + 1, pack.stages.len())),
+        count: Some(pack.in_part(index)),
         task: asked
             .or_else(|| washing.map(str::to_string))
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
