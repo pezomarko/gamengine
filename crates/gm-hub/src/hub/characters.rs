@@ -216,7 +216,7 @@ pub(super) async fn enter(
         let mut refusal = HubError::NotFound;
         let mut found = None;
         for (i, candidate) in hub
-            .default_zones(row.pos_zone.as_deref(), web)
+            .default_zones(row.pos_zone.as_deref(), row.home_zone.as_deref(), web)
             .into_iter()
             .enumerate()
         {
@@ -242,6 +242,7 @@ pub(super) async fn enter(
         zone
     };
     hub.db.begin_enter(account, character, &zone).await?;
+    hub.at_home_in(character, &zone).await;
     // Before the ticket is out: the zone's claim reads what the character wears.
     give_starter(hub, character).await;
     Ok(HubResponse::Ticket(

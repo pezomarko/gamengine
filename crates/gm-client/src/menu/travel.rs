@@ -155,10 +155,16 @@ impl Travel {
         }
     }
 
-    /// The zone the journey's next stage is played in, when that is not here.
+    /// The zone the journey's next stage is played in, when that is not here. (Here is
+    /// also a zone that plays the stage's map under an id of its own: the valley beside the
+    /// Town, HUB.md 3.12. The other zone of that map is not where the journey leads.)
     fn next(&self, place: Place<'_>) -> Option<&ZoneSummary> {
         let passed = self.passed.as_ref()?;
         let stage = place.stages.iter().find(|s| !passed.contains(&s.trial))?;
+        let here = self.zones.iter().find(|z| z.id == place.here);
+        if here.is_some_and(|z| z.map == stage.zone) {
+            return None;
+        }
         self.zones
             .iter()
             .find(|z| z.map == stage.zone && z.id != place.here)
@@ -488,6 +494,64 @@ fn row<C: Canvas>(
         _ => {
             para(ui, Style::Small, Ink::Dim, room, about);
             note.0
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zone(id: &str, map: &str) -> ZoneSummary {
+        ZoneSummary {
+            id: id.into(),
+            map: map.into(),
+            players: 0,
+            max_players: 64,
+            web: true,
+            min_trust: 0,
+            requires: Vec::new(),
+            addr: "127.0.0.1:1".parse().unwrap(),
+            cert_hash: 0,
+            up_secs: 60,
+        }
+    }
+
+    /// HUB.md 3.12: the valley's zone plays the map `town` under an id of its own, beside
+    /// the Town. A stage of `town` is played where one stands in either; the card points
+    /// at the other zone of that map from neither, and at the Dungeon from both.
+    #[test]
+    fn the_next_stage_is_here_in_either_zone_that_plays_its_map() {
+        let stage = |key: &str, zone: &str| StageDef {
+            key: key.into(),
+            trial: key.into(),
+            zone: zone.into(),
+            ..StageDef::default()
+        };
+        let stages = [stage("yard", "town"), stage("gate", "dungeon")];
+        let mut travel = Travel {
+            zones: vec![
+                zone("dungeon", "dungeon"),
+                zone("monastery_valley", "town"),
+                zone("town", "town"),
+            ],
+            passed: Some(Vec::new()),
+            ..Travel::default()
+        };
+        let at = |here| Place {
+            here,
+            character: None,
+            stages: &stages,
+        };
+        for here in ["monastery_valley", "town"] {
+            assert!(travel.next(at(here)).is_none(), "{here}");
+        }
+        travel.passed = Some(vec!["yard".into()]);
+        for here in ["monastery_valley", "town"] {
+            assert_eq!(
+                travel.next(at(here)).map(|z| z.id.as_str()),
+                Some("dungeon")
+            );
         }
     }
 }
