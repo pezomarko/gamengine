@@ -4618,6 +4618,26 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
     held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
     a slope that falls towards the barrier (the walk's lift points away from it).
+  - **The valley shut** (2026-12-27, package G22, review RV14). `land check`'s flood runs
+    through the open gateways and found no way round the walls. A newcomer on foot walked
+    round the Narrows wall's west end in 209 s and off the south-west corner in 50 s, both
+    bars set. `land check` now floods the valley with its gateways barred: each `gm_gate`'s
+    bar, or, while a land has none, the box of each gateway's two piers. Cells are 32 units.
+    The flood starts from every spawn inside the valley. A body stands where gm-core's
+    player hull, let down onto the land, rests on a plane whose normal's z is 0.7 or more. It
+    goes to the eight cells round it up a step (18 u) and a floor's rise. It drops any
+    height. It slides down ground it cannot stand on, the steepest way, to where it stands.
+    A cell more than 12 m past the valley's line is a fault. On first, lake and country it
+    reaches 6.0 million cells and none beyond.
+    The walker's two ways are the mover's air climb. Pressing into a face it cannot stand on,
+    a body's 30 u/s of air control is clipped into the face. At 64 ticks a second that lifts
+    it by `30 tan - 12.5 tan^2` u/s against gravity on every face under 67.4 degrees: 18 u/s
+    at 50 degrees, as measured on its way. The check reports that flood too (a body gets onto
+    any plane of normal z 0.385 or more): 3,655 cells beyond the line in 68 places, nearly
+    all of the south edge among them. That flood is reported, not a fault: the cure is the
+    mover's, as K18's was for the Dash. Rejected: closing it by land (every face of the ring
+    cut over 67 degrees); the reviewer's flood (any step of 0.9 per cell, standing where the
+    hull is not in a solid), which walks across faces no body stands on.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
