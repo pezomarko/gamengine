@@ -10,7 +10,7 @@ use std::path::Path;
 
 use glam::Vec3;
 use gm_core::sim::anim;
-use gm_model::grip::{CARRIED, GUARDED, Grip, Second, Shape, Stance};
+use gm_model::grip::{CARRIED, GUARDED, Grip, Palm, Second, Shape, Stance};
 use gm_model::stow::{Lay, Station};
 use serde::Deserialize;
 
@@ -71,6 +71,9 @@ pub struct HoldRow {
     /// How it lies when it is put away (LOOK.md 6.7).
     #[serde(default)]
     pub back: Option<BackRow>,
+    /// How the second hand holds what the hold's props are (`gm_model::grip::Second`).
+    #[serde(default)]
+    pub second: Option<SecondRow>,
 }
 
 /// How a thing lies on the back: its station, and its turns there.
@@ -109,6 +112,27 @@ impl BackRow {
             roll: self.roll,
         }
     }
+}
+
+/// A hold's `second`: the second hand's way with a long haft.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecondRow {
+    /// How far from the first hand it is carried, in breadths of the body's shoulders
+    /// (and no further than the prop's own `second`).
+    #[serde(default)]
+    pub apart: f32,
+    /// `"under"`: turned the other way than the first hand, its palm under the haft;
+    /// `"over"`: as the first hand; without: as the arm reaches nearest.
+    #[serde(default)]
+    pub palm: Option<String>,
+    /// The share of the spacing left when the hand has slid down to the first, in a blow.
+    #[serde(default = "whole")]
+    pub slide: f32,
+}
+
+fn whole() -> f32 {
+    1.0
 }
 
 /// A hold's stance: `at` the palm from the shoulder in arm lengths, `to` the haft's and
@@ -333,6 +357,18 @@ impl Grips {
                 ));
             }
             states(&row.two, &format!("hold {hold}"), &mut problems);
+            if let Some(second) = &row.second {
+                let palm = matches!(second.palm.as_deref(), None | Some("under" | "over"));
+                let sane = (0.0..=3.0).contains(&second.apart)
+                    && second.slide > 0.05
+                    && second.slide <= 1.0;
+                if !palm || !sane {
+                    problems.push(format!(
+                        "{FILE}: hold {hold}: `second` has `apart` within 3 breadths of the \
+                         shoulders, `palm` \"under\" or \"over\", `slide` within 0.05 to 1"
+                    ));
+                }
+            }
             for s in [&row.stance, &row.guard].into_iter().flatten() {
                 let unit =
                     |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
@@ -359,11 +395,24 @@ impl Grips {
         let mut unused = Vec::new();
         let second = row.second.map(|reach| {
             let (at, off) = reach.pair();
-            Second {
+            let fixed = Second::fixed(
                 at,
                 off,
-                radius: row.radius2.unwrap_or(row.radius),
-                states: states(&hold.two, "", &mut unused),
+                row.radius2.unwrap_or(row.radius),
+                states(&hold.two, "", &mut unused),
+            );
+            match &hold.second {
+                Some(way) => Second {
+                    apart: way.apart,
+                    palm: match way.palm.as_deref() {
+                        Some("under") => Palm::Under,
+                        Some("over") => Palm::Over,
+                        _ => Palm::Nearest,
+                    },
+                    slide: way.slide,
+                    ..fixed
+                },
+                None => fixed,
             }
         });
         let mut stance = |row: &Option<StanceRow>, held: u32| {

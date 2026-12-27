@@ -36,6 +36,21 @@ const DT: f32 = 1.0 / 60.0;
 const RUN: f32 = 290.0;
 const WALK: f32 = 60.0;
 
+/// With this in the environment, the rows of `grips.toml` are read as they are now and laid
+/// over the bundle's (a stance, a second hand's point and way: not a prop's fit, nor which
+/// props a hold has): a number is tuned and counted without a build.
+const LIVE: &str = "GM_GRIPS_LIVE";
+
+/// The table's rows as the sources have them, in the place of the bundle's.
+fn live(set: &mut ClipSet, content: &Path) -> Result<()> {
+    let table = gm_content::grips::Grips::load(content)?;
+    for ((key, _), grip) in set.holds.iter().zip(&mut set.grips) {
+        let row = table.grip(key);
+        *grip = row.with_context(|| format!("grips.toml has no row for `{key}`"))?;
+    }
+    Ok(())
+}
+
 /// What is asked of `content grips`.
 pub struct Asked<'a> {
     pub content: &'a Path,
@@ -147,7 +162,10 @@ impl World {
     fn load(asked: &Asked<'_>) -> Result<World> {
         let manifest = Manifest::decode(&std::fs::read(asked.built.join("manifest.gmc"))?)?;
         let clips = manifest.clips.as_ref().context("the bundle has no clips")?;
-        let set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        let mut set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        if std::env::var_os(LIVE).is_some() {
+            live(&mut set, asked.content)?;
+        }
         let pack = gm_content::load_dir(asked.content, TickRate::COMBAT)?;
         let looks = Looks::load_dir(asked.content)?;
         let bodies: Vec<String> = if asked.bodies.is_empty() {
@@ -757,12 +775,14 @@ mod tests {
     /// (LOOK.md 6.3): over all weapons 10,032 frames in the head became 1,015, 26,442 in the
     /// trunk 6,032, and 26,752 with the left hand off 509. Against that before set these are
     /// HIGHER, and are named so that nobody takes it for the rule: greatsword in the head 10 to
-    /// 102, claymore in the head 0 to 59, claymore in the trunk 103 to 212, warhammer in the head
-    /// 1 to 11, warhammer in the trunk 37 to 42, scythe in the head 0 to 15, maul in the head 17
-    /// to 19. Both hands are on a great weapon through its whole blow now, which draws it nearer in the wind-up, and its
-    /// blade is in the head or the trunk for a few frames more than it was in one hand. What is
-    /// put away, and what is on its way there or back, is in nobody since `gm_model::stow` (LOOK.md
-    /// 6.7): `nothing_put_away_is_in_the_ground_the_head_or_the_trunk`.)
+    /// 102, claymore in the head 0 to 59 and in the trunk 103 to 212, warhammer in the head 1 to
+    /// 11 and in the trunk 37 to 44, scythe in the head 0 to 15, maul in the head 17 to 28. Both
+    /// hands are on a great weapon through its whole blow now, which draws it nearer in the
+    /// wind-up, and its blade is in the head or the trunk for a few frames more than it was in one
+    /// hand; the blow is a clip written for one hand, which the weapon's own path is to take the
+    /// place of. What has a long haft is carried in a mixed grip, the hands apart (EQUIPMENT.md
+    /// 3). What is put away, or on its way there or back, is in nobody since `gm_model::stow`
+    /// (LOOK.md 6.7): `nothing_put_away_is_in_the_ground_the_head_or_the_trunk`.)
     const CEILINGS: &[(&str, [usize; 4])] = &[
         ("sword", [71, 83, 0, 0]),
         ("katana", [45, 23, 0, 0]),
@@ -778,16 +798,16 @@ mod tests {
         ("pistol", [0, 0, 0, 0]),
         ("greatsword", [102, 439, 0, 0]),
         ("claymore", [59, 212, 0, 0]),
-        ("greataxe", [379, 234, 0, 0]),
-        ("warhammer", [11, 42, 0, 0]),
-        ("scythe", [15, 39, 0, 0]),
-        ("maul", [19, 126, 0, 0]),
+        ("greataxe", [130, 31, 0, 0]),
+        ("warhammer", [11, 44, 0, 0]),
+        ("scythe", [15, 35, 0, 0]),
+        ("maul", [28, 104, 0, 0]),
         ("shield", [0, 0, 0, 0]),
         ("buckler", [0, 2, 0, 0]),
         ("tower_shield", [10, 227, 0, 0]),
         ("spear", [0, 0, 0, 0]),
-        ("staff", [0, 0, 0, 472]),
-        ("thorn_staff", [0, 0, 0, 37]),
+        ("staff", [0, 0, 0, 465]),
+        ("thorn_staff", [0, 0, 0, 32]),
         ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.
