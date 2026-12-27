@@ -48,7 +48,11 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // Two rows are the land's since the mountains' relief (G13, 2026-12-27), on the east
     // wall's face 16 and 20 m beyond the hollow fill under it, where the face rises 4 to 5 m a
     // metre and no body stands: (133632, 78464) 38978 to 38976 and (133760, 78464) 41606 to
-    // 41590 quarter units (the relief growing in from nothing at the face's foot).
+    // 41590 quarter units (the relief growing in from nothing at the face's foot). Eight
+    // more are the land's since the west wall's face took the relief (G14, 2026-12-27): the
+    // valley's natural ground 1,660 to 1,740 m east, on the face between its border with
+    // Quarry Hills and its floor, where no body walks (the test below that nothing walked on
+    // moves keeps it), moved by -10.7 to +61.2 m.
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -1873,13 +1877,17 @@ fn walked_nodes(s: &super::super::ground::Sheet, cells: &[bool], margin: usize) 
     out
 }
 
-/// The base's flood and the nodes it keeps (two nodes round every reached cell, G13's rule).
+/// The nodes a body walks on and their margin: three nodes (the rule's own 12 m at the sheet's
+/// 4 m step; two until review RV10, 2026-12-27).
+const WALKED_MARGIN: usize = 3;
+
+/// The base's flood and the nodes it keeps (`WALKED_MARGIN` round every reached cell).
 fn base_walked() -> &'static (Vec<bool>, Vec<bool>) {
     static WALKED: OnceLock<(Vec<bool>, Vec<bool>)> = OnceLock::new();
     WALKED.get_or_init(|| {
         let base = first_without_mountains();
         let cells = reached_cells(base);
-        let keep = walked_nodes(&base.ground.sheet, &cells, 2);
+        let keep = walked_nodes(&base.ground.sheet, &cells, WALKED_MARGIN);
         (cells, keep)
     })
 }
@@ -1895,7 +1903,7 @@ fn moved_nodes(keep: &[bool], base: &[i32], now: &[i32]) -> Vec<usize> {
 fn nothing_a_body_walks_on_moves_with_the_mountains() {
     // G13 (docs/WORLD.md 16, "The mountains round the valley"): the mountains' shape moves
     // no ground a body walks on. On the first build without the valley's `[mountains]`, every
-    // node of a cell the land check's flood reaches and two nodes round it keeps its height
+    // node of a cell the land check's flood reaches and three nodes round it keeps its height
     // to the quarter unit in the first build as committed, and the flood reaches the same
     // cells on both.
     let base = first_without_mountains();
@@ -2096,4 +2104,58 @@ fn the_yard_s_ground_is_worn_where_people_tread() {
             assert_ne!(kind_at(b, f64::from(x), y), turf, "({x}, {y}) in a gap");
         }
     }
+}
+
+/// The country (the six outer zones open), with the valley's `[mountains]` or without it.
+fn country_with(mountains: bool) -> Built {
+    let mut v = super::Valley::load(&valley_dir()).unwrap();
+    if !mountains {
+        v.params.remove("mountains").unwrap();
+    }
+    let s = super::super::six::Six::load(
+        &valley_dir().join("../six"),
+        &["hm", "of", "lc", "sm", "rm", "sc"],
+    )
+    .unwrap();
+    v.narrows_open = s.opens("lc");
+    let creatures = super::super::creatures(&maps_dir().join("../../content")).unwrap();
+    super::super::assemble(
+        super::super::inputs::Inputs::load(&pair_dir()).unwrap(),
+        Some(v),
+        Some(s),
+        table(),
+        &maps_dir(),
+        Some(&creatures),
+    )
+    .expect("the country")
+}
+
+#[test]
+#[ignore = "builds the country twice (40 s in an optimised test build): the walked-ground test \
+            on the land players get, run by hand when the mountains' rule changes"]
+fn nothing_a_body_walks_on_moves_with_the_mountains_in_the_country() {
+    // Review RV10 (2026-12-27): the test above on the country, where Lake Country's nodes
+    // are seeds too: every node of a reached cell and three round it keep their quarter
+    // units, no zone's node moves but the valley's west face, and the flood is the same.
+    let (base, b) = (country_with(false), country_with(true));
+    let s = &b.ground.sheet;
+    assert_eq!(base.ground.sheet, *s);
+    let cells = reached_cells(&base);
+    let keep = walked_nodes(s, &cells, WALKED_MARGIN);
+    let moved = moved_nodes(&keep, &base.heights.q, &b.heights.q);
+    let mv = b.inputs.zone_index("mv").unwrap() as i8;
+    let zones = (0..s.w * s.h)
+        .filter(|&n| base.heights.q[n] != b.heights.q[n])
+        .filter(|&n| b.ground.zone[n] >= 0 && b.ground.zone[n] != mv)
+        .count();
+    let now = reached_cells(&b);
+    let differ = (0..now.len()).filter(|&k| now[k] != cells[k]).count();
+    println!(
+        "the country: {} cells reached; {} kept nodes moved, {zones} nodes of another zone; \
+         the flood differs on {differ} cells; the rule {:?}",
+        cells.iter().filter(|c| **c).count(),
+        moved.len(),
+        b.vground.as_ref().unwrap().mountains
+    );
+    assert_eq!((moved.len(), zones, differ), (0, 0, 0));
 }

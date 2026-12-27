@@ -4074,6 +4074,39 @@ cell's middle (a cell is 4 m):
   pins move, the pair's not. Not done: the mill's yard and the smith's plot (their lines
   from a door to a gate are a rule more each).
 
+**The west wall joins the mountains' rule (2026-12-27, package G14, second part).** The
+west wall's valley face is the valley's own ground (zone `mv`) between its border with
+Quarry Hills and its floor, so the ring's rule, which moves only nodes outside every zone,
+left it a smooth curtain. `[mountains] west` gives it the relief (not the skyline). Measured
+first: the crest lies on the border in the north (600 to 640 m) and up to 70 m inside the
+valley in the south (430 to 500 m), and where the face is steeper than the keep it is only 40
+to 80 m across, a tenth of the ring's faces.
+- *What moves*: the valley's nodes within 300 m of `border.qh_mv`, between its ends (growing
+  over 300 m inside either), none within 8 m of the border (the crest where it lies there,
+  and the seam with Quarry Hills' ground: no node of another zone moves), the relief growing
+  over the next 40 m. The keep is the ring's (its seeds the zones' nodes but the face's,
+  what another rule wrote, and the face's nodes within 12 m of a solid: the West Pass's walls
+  run on into the steep ground), with a margin of 18 m and a fade of 12 (at 12 m the land
+  check's flood came within three nodes of moved ground at the face's foot), and no growth by
+  height over the foot (the nearest kept ground is as often the crest as the floor).
+- *Its kinds, trees and strewn things stay*: a node of the face moves only where every cell
+  it touches stays steeper than 45 degrees before and after; a node that would make one
+  gentler goes back, until none does. Without it the face's new gentler cells took a tree
+  and four rocks more (the counts of designer 1's tables would have moved).
+- Measured on the first build: 52,891 nodes of the face looked at, 7,791 moved, by up to
+  68 m; `land check` on the three builds reports what it reported but the bytes; the tiles'
+  packed bytes 4,763 more on the first build (7,402,276 to 7,407,039), 4,775 on the lake,
+  4,779 on the country, raw the same. Eight check heights on the face (1,660 to 1,740 m
+  east, where no body walks) are the land's (the test's comment). The first, lake and
+  country pins move.
+- *Review RV10* (the same day): the walked-ground test keeps three nodes round a reached
+  cell (the rule's 12 m; two before), and the same comparison on the country is an ignored
+  test beside it (run: 3,638,711 cells reached, no kept node moved, no node of another
+  zone, the flood the same). The skyline and the relief add: the rule moves the ground by up
+  to 151.9 m up and 160.3 m down, not the 90 and 80 m of each part said above. The relief's
+  two fades (30 m from the kept ground, 120 m to its reach) are numbers of `[mountains]
+  relief` now.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
