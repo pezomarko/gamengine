@@ -2554,9 +2554,42 @@ green; the legs 4,884 to 5,282 m walked in 510.9 to 552.4 s, 0 corrections, the 
 5 s 1,456 to 1,471 units, each leg's first 5 s from standing (no stretch on the way, a gate's turn
 included, is slower), no snapshot missed, every crossing told in the loop's order (Quarry Hills
 135.5 s into the first leg, Monastery Valley 426.8 s, ...), the zone's worst window 0.46 ms at
-the mean and 6.4 ms at the p99. Rejected: stretches let off the stall's rule at the gates and
-stairs (none is slower than a start), a bound on corrections from the acceptance network's loss
-(`test_loss`: no network loss on loopback).
+the mean and 6.4 ms at the p99. A second run (merged with main 7db2c9fa, load 4.6 to 6.8) gave the
+same table to the tenth of a second (the walk is deterministic) and the worst window 0.71 and
+9.1 ms: with eight bodies the p99 is the machine's load on a zone at nice 10, not the walk.
+Rejected: stretches let off the stall's rule at the gates and stairs (none is slower than a
+start), a bound on corrections from the acceptance network's loss (`test_loss`: no network loss
+on loopback).
+
+**Why the software GPU holds the country over 320 MiB (2026-12-27, K17; one view taken apart,
+no cure).** At North Street (`--start -352,31537,-20000,270.6`, G16's T01), release client,
+headless, offline, 120 turning frames, `--software` at 1280x720 (llvmpipe) against the
+integrated GPU (RADV) at 1920x1080, the peak RSS (`bench: peak_rss_bytes`), load 7 to 9:
+
+| What | Software GPU | Integrated GPU |
+|---|---|---|
+| The client on a map, before any land (the test room) | 176 MiB | 130 MiB |
+| The pair to the adapter's range (3 km; 558 tiles, 122 at every step, 2,605 solids) | 315 MiB | 209 MiB (1080 lines, 5 km and the ring) |
+| The pair to 750 m (`--land-far 24000`: 62 tiles, 455 solids) | 263 MiB | |
+| The country to 750 m (62 tiles, 2,341 solids, 7 pieces, 72 tree models) | 359 MiB (329 without the scenery) | 175 MiB |
+| The country to 1.5 km (`--land-far 48000`: 173 tiles, 5,883 solids) | 384 MiB | |
+| The country to the adapter's range (3 km: 558 tiles, 9,972 solids, 48,852 trees) | 445 MiB (418 without the scenery) | 245 MiB |
+
+So the horizon is not what puts the software GPU over: held to 750 m the country is still 359
+MiB. Of its 445 MiB, 176 are the client before any land (55% of the line: on a CPU adapter the
+textures, the atlases and the buffers a GPU keeps in its own memory are the process's); the
+pair's land to 3 km adds 139 more; the country over the pair 130 (96 of it already at 750 m,
+where the two hold the same 62 tiles; what differs there, not taken apart further: its six
+more pieces, held whole wherever the eye is, the valley's 72 tree and dressing models, the
+City's row houses among the solids, and the scenery, 30 MiB by `--no-scenery`), and
+from 750 m to 3 km 86 (496 tiles at their coarsest step, 7,600 solids, 47,000 trees). What it
+would take to come under 320 MiB on this view: the land's whole share cut to 144 MiB from 269,
+which no one change does: holding the pieces and the solids by the eye's place as the tiles are
+(they are held whole, and on a CPU adapter their meshes and texture arrays are the process's),
+the software GPU's range at 1.5 km (61 MiB), and the client's own 176 MiB on a CPU adapter.
+Rejected here: any of these as a cure in this package (the brief's: no cure unless it is a
+line); the line itself is the architect's to restate for the software tier (`[art]
+max_rss_bytes_desktop` was set on a GPU's numbers).
 
 ## 12. The world plan
 

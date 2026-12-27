@@ -261,7 +261,7 @@ max_zone_scenery_triangles_phone = 100000    # with those marked detail dropped
 max_map_bytes = 1572864               # .bsp + .lit of one zone as fetched; measured 1,286,680 (town, 2026-12-24: no pixels in it since the tiles)
 # Memory, the browser's store and frames, for check-art.sh when there is art to run it on: the
 # town with its tier, its scenery and 48 bodies.
-max_rss_bytes_desktop = 335544320     # 320 MiB; on land (WORLD.md 8, 2026-12-24, the pair to 5 km from the fork) 228 to 253 MB on the integrated GPU, 248 to 300 MB on the GTX 1070 Ti, and 309 to 312 MB on the software GPU to its 3 km (359 to 405 MB to 5 km: why its horizon is 3); measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24)
+max_rss_bytes_desktop = 335544320     # 320 MiB; on land (WORLD.md 8, 2026-12-24, the pair to 5 km from the fork) 228 to 253 MB on the integrated GPU, 248 to 300 MB on the GTX 1070 Ti, and 309 to 312 MB on the software GPU to its 3 km (359 to 405 MB to 5 km: why its horizon is 3); measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24); the country at North Street (WORLD.md 11, 2026-12-27, "Why the software GPU holds the country over 320 MiB") 245 MiB on the integrated GPU and 445 MiB on the software GPU, 176 of it the client before any land
 max_store_bytes_desktop = 67108864    # the browser's art store
 max_store_bytes_phone = 25165824
 min_fps_reference = 60                # 1080p on the reference iGPU (--gate-fps)
