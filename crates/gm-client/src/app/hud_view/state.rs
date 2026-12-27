@@ -167,8 +167,8 @@ impl App {
             if !missed {
                 o.hud.fought = Some((target, Instant::now()));
                 // What this blow may have put on it, and until when; what is long over
-                // is forgotten.
-                let now = Instant::now();
+                // is forgotten. (By the game's clock, as the zone counts it.)
+                let now = self.clock.game.now();
                 let kit = o.client.as_ref().map(|c| &c.sheet.kit);
                 for (status, ticks) in kit.map(kit_puts).unwrap_or_default() {
                     let lasts = std::time::Duration::from_millis(o.rate.ticks_to_ms(ticks) as u64);

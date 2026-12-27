@@ -49,8 +49,12 @@ lag compensation reckons with, a reaction (ANTICHEAT.md 4.2), what the clients c
 (`Returning.in_ms`, `TrialResult.back`). **Bots keep it** (2026-12-27): `gm-bot`'s loop sends
 one frame for every tick the zone makes, at the pace of the last `Content`; what its brains count
 in ticks is the game's time and stays. `gm-server/tests/pace.rs` holds zone and bots to it at 0.7,
-over a change of it, and on a bad line. **The client does not play at it yet**: it keeps the number, and until it
-steps its prediction as often as the zone does, a pace other than 1 is for trying only.
+over a change of it, and on a bad line.
+
+**The client plays at it** (2026-12-27; CLIENT.md 2.2): its prediction, everybody's clips,
+bolts and effects, what is heard of the fight and the countdowns that mirror the zone's go on
+at the zone's pace, and a change is taken in the frame after its word. The look, the camera
+and the screens stay the hand's. A cooldown's or a tooltip's seconds are still the game's.
 
 A tuning is applied to the pack **as loaded** (`gm_core::tuning::Tuning::apply`), never to
 one already tuned, so every change is reversible; what comes out is validated as content is
@@ -151,6 +155,6 @@ a UI script's `gm timing` / `gm build` / `gm body` (CLIENT.md 9).
   file read at start).
 - A tempo on statuses and cooldowns as a second knob.
 - (The slow-motion knob that stood here is the pace, section 2, since 2026-12-27. Open of it:
-  the client's side, and the timers of the zone that run by the wall, which leave less of the
-  game in them the slower it runs.)
+  the timers of the zone that run by the wall, which leave less of the game in them the slower
+  it runs, and whether a second shown to a player is the game's or the wall's.)
 - Whether moderators and game masters stay one flag.
