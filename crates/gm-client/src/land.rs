@@ -715,6 +715,8 @@ struct Coming {
     again: Vec<(String, f64)>,
     failed: std::collections::HashSet<String>,
     flying: bool,
+    /// Whether the page was told the land ahead is still coming.
+    said: bool,
     inbox: std::rc::Rc<std::cell::RefCell<Vec<PieceCame>>>,
     came: Vec<gm_land::Piece>,
 }
@@ -759,6 +761,22 @@ impl Land {
         self.pieces_about(body);
         if let Some(world) = self.stream.tend(shown, body, dt) {
             self.world = world;
+        }
+        // In a browser the page says so while a tile within the world's reach keeps
+        // failing to come (review RV7, finding 6), and says nothing once it has come.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let coming = self.stream.failing_near(body);
+            if coming != self.coming.said {
+                self.coming.said = coming;
+                let line = if coming {
+                    gm_words::w(gm_words::W::UiWebLandComing)
+                } else {
+                    ""
+                };
+                log::info!("the page's status line: {line:?}");
+                crate::web::tell_page("status", line);
+            }
         }
         self.opened.tiles = self.stream.held().0;
         if let Some(cover) = &mut self.cover

@@ -1057,6 +1057,16 @@ impl Stream {
         }
     }
 
+    /// Whether a tile within the world's reach of `body` failed to come and waits to be
+    /// asked again (the page says the land ahead is still coming).
+    #[cfg(target_arch = "wasm32")]
+    pub fn failing_near(&self, body: Vec3) -> bool {
+        // (Failing, or asked again and not come: a wall the world was made with.)
+        within(&self.making, body, self.reach.collider)
+            .iter()
+            .any(|&at| self.making.land.failing(at) || self.lacks.contains(&at))
+    }
+
     /// The jobs asked for and not done.
     #[cfg(target_arch = "wasm32")]
     pub fn waiting(&self) -> usize {

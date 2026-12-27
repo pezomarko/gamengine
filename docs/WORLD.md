@@ -2129,7 +2129,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
   where it lies and is asked again four seconds later (one that fails again twice as long
-  after, up to a minute: review RV7, finding 6), of the site and not of the cache
+  after, up to a minute: review RV7, finding 6; while one within the world's reach of the
+  body is failing the page's status line says "The land ahead is still coming.", gone when
+  it has come), of the site and not of the cache
   (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
   `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
   not the manifest's, and a piece that fails (once more at the start, then every four
