@@ -33,41 +33,63 @@ fn target_lines<C: ui::Canvas>(
     })
 }
 
-/// What ails a foe, in rows of small print under its health (LOOK.md 3.4; the owner,
-/// 2026-12-26: "on or below or above his health bar, with duration and quick
-/// description"): per status its name and the time left, then what it does, wrapped to
-/// two rows at the most. Each row with how much of its beginning is the name and the time.
-/// None under fingers, where the banner hangs under the plate.
-fn harm_rows<C: ui::Canvas>(
+/// The side of a status's indicator on the plate, what stands between two of them, and
+/// between two rows, in dots.
+const INDICATOR: f32 = 18.0;
+const INDICATOR_GAP: (f32, f32) = (3.0, 2.0);
+
+/// The indicators of the statuses on the one fought (LOOK.md 3.4), one after another from
+/// the words' left edge under `y` and on in a next row where the plate ends, and how high
+/// they are together. A row with a time in it is a line of small print higher, and each of
+/// its places with it: the seconds stand under their indicator.
+fn indicators<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     t: &TargetFacts,
     (left, right): (f32, f32),
-) -> Vec<(String, usize)> {
-    if ui.touch {
-        return Vec::new();
+    y: f32,
+) -> (Vec<Rect>, f32) {
+    let s = ui.scale;
+    let (side, pitch) = (INDICATOR * s, (INDICATOR + INDICATOR_GAP.0) * s);
+    let a_row = (((right - left - side) / pitch).floor().max(0.0)) as usize + 1;
+    let mut out = Vec::with_capacity(t.statuses.len());
+    let mut top = y;
+    for row in t.statuses.chunks(a_row) {
+        let timed = row.iter().any(|status| status.left.is_some());
+        let h = side + if timed { ui.line_of(Style::Small) } else { 0.0 };
+        out.extend((0..row.len()).map(|n| {
+            let x = left + n as f32 * pitch;
+            Rect::new(x.round(), top.round(), side, h)
+        }));
+        top += h + INDICATOR_GAP.1 * s;
     }
-    let mut rows = Vec::new();
-    for harm in &t.harms {
-        let head = match &harm.left {
-            Some(left) => format!("{} {left}", harm.name),
-            None => harm.name.clone(),
-        };
-        let all = match harm.line.is_empty() {
-            true => head.clone(),
-            false => format!("{head}{}{}", w(W::RulesJoin), harm.line),
-        };
-        let wrapped = ui::wrap_measured(&all, right - left, |t| ui.measure(Style::Small, t));
-        for (n, row) in wrapped.into_iter().take(2).enumerate() {
-            // (A row that does not begin with the whole of them is all theirs.)
-            let named = match (n, row.starts_with(&head)) {
-                (0, true) => head.len(),
-                (0, false) => row.len(),
-                _ => 0,
-            };
-            rows.push((row, named));
+    (out, top - y)
+}
+
+/// The statuses on the one fought: a picture each (its own red or green rim says whether it
+/// harms), the seconds left under it where they are known; what it is and does is a tip's,
+/// under a pointer that rests on it. Returns how high they are.
+fn target_statuses<C: ui::Canvas>(
+    ui: &mut Ui<'_, C>,
+    t: &TargetFacts,
+    words: (f32, f32),
+    y: f32,
+) -> f32 {
+    let (places, h) = indicators(ui, t, words, y);
+    for (status, place) in t.statuses.iter().zip(places) {
+        let r = Rect::new(place.x, place.y, place.w, place.w);
+        ui.icon(r, status.icon.as_deref(), "skill", ui::IconState::Ready);
+        if let Some(left) = status.left {
+            let secs = left.to_string();
+            let x = r.x + (r.w - ui.measure(Style::Small, &secs)) * 0.5;
+            let under = r.y + r.h + ui.scale;
+            ui.text(Style::Small, Ink::Bone, x.round(), under, &secs);
         }
+        let id = Id::of("hud.target.status", status.key);
+        saw(ui, id.clone(), &status.name, r);
+        // (Under the row's seconds: it covers no other's.)
+        ui.tip_on(&id, place, ui::Side::Below, || status.tip());
     }
-    rows
+    h
 }
 
 /// The plate of the one fought this frame: as high as what is known of it.
@@ -82,7 +104,7 @@ pub(super) fn target_plate<C: ui::Canvas>(
     if t.health.is_some() {
         h += 11.0 * s;
     }
-    h += harm_rows(ui, t, (left, right)).len() as f32 * ui.line_of(Style::Small);
+    h += indicators(ui, t, (left, right), 0.0).1;
     h += target_lines(ui, t, (left, right)).len() as f32 * ui.line_of(Style::Small);
     if matchup(t) {
         h += 18.0 * s;
@@ -99,7 +121,8 @@ fn matchup(t: &TargetFacts) -> bool {
 /// The one fought or chosen, top middle (LOOK.md 3.4): its face (a wide frame) in a frame
 /// of its side's colour, its name, its health as numbers beside the name and a bar under
 /// it; of a foe its elements by picture and name, what it is weak to and (a wide frame)
-/// what it shrugs off, as pictures; of anybody else what it is, in words.
+/// what it shrugs off, as pictures; of anybody else what it is, in words. Under that,
+/// friend or foe, every status on it as a small indicator.
 /// `plate`: where (`target_plate`).
 pub(super) fn hud_target<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
@@ -152,18 +175,11 @@ pub(super) fn hud_target<C: HudCanvas>(
         );
         y += 11.0 * s;
     }
-    // What ails it: the name and the time, and what it does dimmer. (Not in the ink of
-    // harm: red is 3.8 to 1 on this plate over the brightest sky.)
-    for (row, named) in harm_rows(ui, t, (x, right)) {
-        let (head, rest) = row.split_at(named);
-        let at = x + ui.text(Style::Small, Ink::Bone, x, y, head);
-        ui.text(Style::Small, Ink::Dim, at, y, rest);
-        y += ui.line_of(Style::Small);
-    }
     for line in target_lines(ui, t, (x, right)) {
         ui.text(Style::Small, Ink::Dim, x, y, &line);
         y += ui.line_of(Style::Small);
     }
+    y += target_statuses(ui, t, (x, right), y);
     if matchup(t) {
         target_matchup(ui, t, Rect::new(x, y, right - x, 16.0 * s), !layout.narrow);
     }

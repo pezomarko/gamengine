@@ -331,8 +331,8 @@ pieces that know nothing of the connection, so a test lays the same HUD out on a
 every size of `ui::tests::SIZES`. Everything a player can read is on the frame's record,
 which the app puts in front of the screens' (CLIENT.md 9): `hud.hp`, `hud.st`, `hud.mp`,
 `hud.squad.<n>`, `hud.party.<n>`, `hud.status.<key>`, `hud.cell.<n>` (an ability's cell by
-its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.tracker`,
-`hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
+its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.target.status.<key>`,
+`hud.tracker`, `hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
 `[order]`, `[status.*]`, `[stage.*]`, `[place.*]`, `[cell.*]`, `[cellstate]`, `[binding]`):
 no English literal is in `hud_view`. `HudPlaces` (`layout.rs`) says where everything stands;
 `build_hud` returns it, the app keeps the last one (`App::hud_kept`), and the lanes of what
@@ -482,20 +482,32 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
 
-**What ails it** (2026-12-26). Josip: "When character attacks enemy and puts debuff. I want
-to see that on or below or above his health bar, with duration and quick description".
-Under a foe's health stand the harmful statuses the zone says it has (`RenderEntity::status`),
-three at the most, in small print: the status's name, the time left, and what it does to
-it in a few words (`status.<key>.foe`, the table's line said of an enemy: "Burning 4 s ·
-Fire damage every second."), wrapped to two rows. **The time is the own hand's**: the zone
-sends that a body has a status, not for how long, so the client keeps, for every body the
-own hand hits, the harmful statuses its kit's moves put on whom they strike and the
-longest any of them lasts (`kit_puts`, `HudState::put`), and counts down from the blow. A
-status of somebody else's, or one whose time is over while the zone still says it is
-there, is told without a time; a boon is not told. The plate is as much higher. Under
-fingers there is none of it: the banner hangs under the plate there. Open: the time is
-the kit's longest, not the move's that struck (the zone's word of a blow does not name
-the move), and no status's layers are told.
+**What is on it** (2026-12-27). The director: "Any status effect on enemy needs to show in HUD
+so with target being selected, you see all buffs and debuffs on it, small indicators are
+enough." Under the health of the one selected or fought, friend, foe or neither (under the line
+of what it is, where it has one), stands a row of small indicators, one for every status the
+zone says the body has (`RenderEntity::status`), harms first and then boons: the status's
+picture of 3.3 (18 dots, 3 between them), whose own red or green rim says which it is, and no
+word. As many as there are: a row that would pass the plate's right end goes on under it, and
+the plate is as much higher. Under an indicator stand the whole seconds it still lasts, **where
+the client knows them**: the zone sends that a body has a status, not for how long, so the
+client keeps, for every body the own hand hits, the harmful statuses its kit's moves put on whom
+they strike and the longest any of them lasts (`kit_puts`, `HudState::put`), and counts down
+from the blow. A status of somebody else's, a boon, or one whose time is over while the zone
+still says it is there has no number. With a free pointer resting on an indicator (the Classic
+style, a finger held) a tip stands beside it, the bar's cells' own way: the name, "Harmful
+effect" or "Helpful effect" with the time left, and what it does to who has it
+(`status.<key>.foe`: "Slower with each layer; the third freezes it."). It hangs under the row's
+seconds and covers none of the row. On the record each is `hud.target.status.<key>`. Fingers
+have the row too: the banner, which hangs under this plate, is moved down by it where the plate
+has grown into its place (`HudPlaces::lanes`), under fingers and at a desk alike.
+
+(From 2026-12-26 until then it was the harmful ones only, three at the most, as lines of small
+print, "Burning 4 s · Fire damage every second.", after Josip's "with duration and quick
+description"; nothing for one who is no foe, and nothing under fingers. What each does is the
+tip's now.) Open, for the wire does not say it (PROTOCOL.md, the 24 bits of `status`): the time
+of somebody else's status and of any boon, and how many layers there are. And the time is the
+kit's longest, not the move's that struck: the zone's word of a blow does not name the move.
 
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
