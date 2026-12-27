@@ -735,6 +735,10 @@ gm-tools content look KEY [--dir DIR] --out FILE.png
     the fitting room: the mannequin holding the prop KEY in nine stances (standing,
     running, the windup, the swing, the recovery, the guard, the parry, the cast, the
     dash), from the front and from its right
+gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back] [--count-only]
+    every weapon of the built bundle in the hands of every body, in each stance, from three
+    sides, and in counts.tsv the frames in which it goes through its holder or a hand is off
+    it (LOOK.md 6.3, 2026-12-27); run `content build` first
 ```
 
 Still to come (Phase 15, the editor, carries them): `new` (a row written for you), `import csv`

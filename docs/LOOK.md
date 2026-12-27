@@ -880,6 +880,28 @@ musket's the same.) A long gun in one hand is a compromise until a two-handed ho
 `gm-tools content look KEY --out x.png` draws the mannequin holding a prop in nine stances
 from the front and from its right: the fitting room on paper (CONTENT.md 9).
 
+**The grip sheet and its count** (2026-12-27; the director: weapons "not grabbed by hand and
+moving through head when running and such"). `gm-tools content grips --out DIR` draws every
+weapon in the hands of every body of `bodies.toml`: idle, guard, the wind-up, the strike and
+the recovery of its primary, four moments of a run, and at rest; from the front, the side and
+behind, at 1920 x 1080 (`--close`: the holding hand near; `--back`: on the back). The bodies
+are the bundle's and move by the client's own road (`Animator::advance_motion` with the set's
+rows, `rest::Rest`, the attaches above), so what is wrong there is wrong in the game. Beside
+the sheets it writes `counts.tsv`, a line for each body, weapon and stance (the drawn ones, a
+walk, every ability of the weapon, its primary while running, the reload, the back), of 60
+frames a second: in how many the weapon is **more than 3 cm under the skin** of the head or of
+the trunk, and in how many a hand that should be on it is not, the pivot in the middle of the
+palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothing in it names a
+body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
+templates, what stands beside a shield is what a body starts with, and which weapons want the
+second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
+in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+whether fingers close, and takes a quiver for part of the trunk.
+
+**The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
+what it was on the day it was made, and a weapon without a line there to nothing at all: lower
+the numbers when a grip is mended, never raise them.
+
 ### 6.4 The view model (first person)
 
 Counter-Strike's root (the director, 2026-10-03): in the FPS viewport the own body is not
@@ -1959,13 +1981,21 @@ and of the own squad while the own act was played. That special case went with t
 The owner: "resting sit should look better, similar to pirate king online, the more relaxed pose,
 1 foot forward, other bent, opposite arm resting on bent knee and the other arm behind the back,
 like leaning on it". Built to the pose of that game's sitting men: **the left leg stretched ahead
-on its heel, the right one bent with the knee up and the right hand hanging over it, the left arm
+on its heel, the right one bent with the knee up, the left hand lying on that knee, the right arm
 out behind with its palm on the ground, the back leaning on it**, the head level. (Until then a
 body sat with both knees up and its hands before them: now the kneel, 13.14.)
 
+**The hands changed places on 2026-12-27** (the owner: "right hand should be leaned on behind back
+and the left hand should be resting on right knee"); until then the left hand was the planted one
+and the right one hung over its own knee. The legs are as they were, but for the right one: its foot
+stands further ahead (0.38 of a leg, was 0.17) and its knee less out, and the chest is turned 24
+degrees to the arm it leans on (was 14), the left shoulder coming forward. Without these the left
+arm went through the chest on its way across: on the Brute 140 of the 167 vertices of the upper arm
+by the elbow, now none.
+
 - **It is solved, not posed** (`gm_model::rest`). `Fit` is measured once a model from its own
   joints and mesh: how far the skin stands off the joint at the seat, the sole, the heel, the palm
-  and the knee. The pose then puts each of them on the floor and bends the limbs to reach
+  and the knee (the hand is let down on it until the two skins meet). The pose then puts each of them on the floor and bends the limbs to reach
   (two-bone reaches), leaning the back until the arm just gets to the ground. On the eight bodies
   the four are within 0.2 units of it, by a test on the shipped meshes. A table of angles could do
   that for one body.
@@ -1979,9 +2009,10 @@ body sat with both knees up and its hands before them: now the kneel, 13.14.)
 - **It lives**: it breathes on the planted hand; now and then the head turns to something, stays
   on it and comes back, and the stretched foot rolls. Two slow waves of no common period, each
   body in its own time, so a squad that sat down together does not nod together.
-- **A shield is on the left arm out of a fight too** (6.7): such a body sits the other way round,
-  the shield on its knee, and leans on the free hand. Everybody else sits as above: which side is
-  one argument (`mirrored`), and no row of data asks for it yet.
+- **A shield is on the left arm out of a fight too** (6.7). Since 2026-12-27 such a body sits as
+  everybody does, for the hand leaned on is the free right one; its left hand hangs steeper, past
+  the knee, so that the shield stands outside it and not in the face (`rest::Way::Shield`).
+  `Way::Mirrored` is the pose the other way round, and nothing of the game asks for it.
 - **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
   never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
   knee stood across its bearer's face. The own hands of First Person keep theirs.
@@ -2227,6 +2258,12 @@ draws the same fires):
   wide and half as thick; and every puff thins out as the eye comes within 10 m of it and is
   gone at 2 m, so that smoke never covers what stands behind it. By day it is what the eye finds first: from the quarry road
   at 150 m the campfire's flame is a few pixels and its smoke a white thread over the grass.
+  *Amended 2026-12-27 (G23):* a beacon smoked as a brazier, for nothing told them apart; the
+  land's dressing table does (a beacon's `gm_flame` is 2, the six zones' 4; a brazier's 1 to
+  1.4, a torch's 1), so a flame of 2 or more smokes in full as a campfire of its size, the
+  watch posts' signal seen from far. And the app gathers the beds by the same `fire::beds`
+  as a frame drawn without it. Rejected: a key of its own on the flame (new map data for
+  what its size already says).
 - **How far:** a candle's fire is drawn to 44 m, a torch's to 125 m, a campfire's to 250 m, a
   beacon's to 350 m (4000 s^1.5 units), fading out over the last quarter; the coals' glints and
   the embers stay within 50 m.
@@ -3008,6 +3045,86 @@ What holds (`land.rs` meshes, `land.wgsl` `falling`, `vs_spray`, `fs_spray`):
   of its normal, a fall's length in half metres in its paint's last byte, which water wears no
   tile in). The block has the seconds since the land was opened (an hour round). Still water
   is drawn as it was.
+
+### 15.9 Water that reads as water (2026-12-27, G23)
+
+Running and standing water was one opaque colour from bank to bank, and where it met the
+ground the edge was a knife's line along its outline's straight runs (WORLD.md 8: "no wave,
+no reflection, no colour by depth"). A valley body's outline is its level's contour on the
+4 m cells (WORLD.md 2.3), so the bank is where the depth comes to nothing. What holds
+(`land.rs` meshes and `Drawn::beds`, `land/water.rs` `Shores`, `land.wgsl` `fs_water`):
+
+- **The bank.** Water is seen through: a run of its own in each tile's solid mesh (the
+  surfaces, then the white at the falls' feet), drawn after everything solid and the sky,
+  over what is there and into the depth (`Drawn::draw_sky`, a draw for each tile with water
+  in view); a fall's face stays with the solids. Its own colour is as much as the water
+  between the eye and the bed holds: `1 - exp(-2.4 × path)`, the path the depth in metres
+  over the view's slant (bent by the surface: halfway to straight down), and nothing at all
+  where the bed comes up to the level, so the bank has no line; the line wavers by 5 cm by a
+  slow noise. The depth is the level over the bed the ground is drawn with: a tile that
+  draws water keeps its nodes' heights (the ground vertices' own, 8.5 KB a tile), and within
+  1 km of the eye they are in a picture of 16-bit texels, 64 tiles' blocks (0.5 MB), read by
+  the same two triangles a cell as the ground's. Past 1 km, or with no slot free, the water
+  is drawn as deep (as it was).
+- **The wet ground beside it** is darker and a little cooler (0.56, 0.58, 0.63 of its
+  colour): a ground vertex of the two finest steps says how wet it is in the top three
+  bits of its paint's last byte (the steep rule's entry kept in the four below it: the
+  table has eight), in full in the water and at its edge, less as it lies farther from the
+  nearest shore (to 3 m) and higher over that shore's level (dry from 0.8 m). The bed
+  seen through shallow water is wet ground too.
+- **Running water runs** (the stream's reaches, the race, the head reach, the rivers and
+  brooks, by their keys): each such body flows from the highest body above it whose outline
+  comes within 16 m to the highest below it, and a water vertex carries its velocity (the
+  run of the bank nearest it, a bank across the way passed over, signed the way the body
+  flows) in the place a solid's tile repeats go. Its speed is 0.35 m/s plus 12 times its
+  fall over that way, held to 0.3 to 1.6, times 4.5 m over its width (0.7 to 1.5): about
+  2 m/s in the Spring's steep 4 m channel, 0.8 by the mill, 0.35 in the City's river.
+  Lighter threads ride on it, faster as it is faster: a noise read three times a metre and
+  a half apart up the flow and averaged, in two phases each carried along for two seconds
+  and faded into the other, so that no line shears where the speed changes; a thread is
+  where the surface is ridged and gives back more of the sky, white only in fast water. The
+  rapids' and the falls' white (15.8) is kept.
+- **Still water** (the mill's pond, the fishpond, the Spring's pool, the lake, the sea) has
+  a slow ripple. Every surface gives back the sky by the angle it is seen at (Schlick's
+  0.02 to 1: pale and nearly all sky at a glancing look, deep looking down), the sky's own
+  two colours and its haze by the ripple's slope, and the sun in glints off the ripple; the
+  ripple and the threads fade where a pixel covers more than 20 cm of the surface, where
+  they would only shimmer. No reflection pass, no second draw of the world.
+- **The stream's steps follow the bed.** A weir's foot stands out as far as a straight
+  sheet must to clear the bed's ramp (15.8; WORLD.md 8, K8), so a 1 to 2 m step of the stream
+  hung a sheet up to 20 m long, nearly level, opaque, over the reach below it and its banks:
+  the long flat facets by which the stream stepped down. A step no higher than 3 m whose
+  foot stands out is now drawn in strips of at most 1.5 m out from the edge (at most 16):
+  each strip's water a 19 cm film over the lowest ground across it, between the two levels
+  and never rising, so the water runs down the ramp and the banks, higher than the film,
+  hide its sides. A strip gentler than 14 degrees is running water (seen through, running
+  out from the edge at 1.5 m a second, 15.9 above); a steeper one falls, its streaks running
+  on from strip to strip; the white at the foot is as it was. A higher fall (the Spring's)
+  and an upright weir are one face as before. Falling water's glassy part between the
+  streaks gives back four tenths of the pale sky (an opaque dark plate among the new water
+  read as a board). Nothing was added to the land's files: the client already asks the
+  ground about every fall (`falls_in`).
+- **Amended the same day, after the orchestrator's review of the steps' frames.** The mill's
+  pond at a glancing look was a near-white sheet under a mid-blue sky: the sky given back is
+  now the sky's own colour at the mirrored view's height (not the haze at the horizon's foot),
+  and never more than 0.65 of what is seen, so the water's own colour stays in it. The
+  Spring's fall had lost its streaks to the sky on its glassy part: that is 0.15 now, and only
+  between the streaks; the lip breaks white in tufts over its first metre; each spray sheet
+  reaches 1.5 m past its share of the foot, wider than the fall. A step's strips showed as
+  plates where the bank is low: each strip holds only as much of the edge's width as the
+  ground under its height allows about its lowest point (looked for in 16 steps across), all
+  of them are seen through, and a strip fades to nothing where it stands 0.45 to 0.8 m over
+  the ground under it. Still open: a few upright faces of the old kind beside a sill in the
+  Spring's steep reach (V29), where a reach's cut edge runs on over its bank.
+- Rejected: the threads by a noise turned to the flow (read 100 km from the land's origin,
+  a turn of the way by a hair moved it a cell: pixel noise); the speed carried along without
+  phases (the lines sheared into knots within a minute where the speed changes); a white
+  thread over every flow (the pond's race read as foam).
+- Rejected: the water's colour by a depth carried in its vertices (an outline's corners
+  are all on the contour, depth nothing: the water would need cutting into the 4 m cells,
+  some 200,000 for the lake); a copy of the frame's depth to read the bed by (a second
+  target, and WebGL2 cannot sample the depth it draws into); new land data (none needed:
+  the heights and the outlines say it all).
 
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 

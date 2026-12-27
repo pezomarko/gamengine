@@ -26,6 +26,7 @@ mod snapshot;
 mod social;
 mod step;
 mod travel;
+mod water;
 pub mod words;
 use words::{W, w};
 
@@ -123,6 +124,10 @@ pub struct ZoneConfig {
     /// 2026-12-27); a bound character who comes while that many are out waits, in the order
     /// it came, and is told so once. None: no bound.
     pub lend_most: Option<usize>,
+    /// With `lend_most`: how long a commander's player does nothing (no frame that differs
+    /// from the one before it) before its lent recruits go to one who waits (`--lend-idle`,
+    /// seconds; three minutes).
+    pub lend_idle: Duration,
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For
     /// dungeons: nobody logs out past the gate and comes back at the boss's feet.
     pub arrive_at_entry: bool,
@@ -194,6 +199,7 @@ impl Default for ZoneConfig {
             lend_in: Vec::new(),
             lend_after: Vec::new(),
             lend_most: None,
+            lend_idle: Duration::from_secs(180),
             arrive_at_entry: false,
             arrive_at: Vec::new(),
             sky: Default::default(),
@@ -794,9 +800,10 @@ fn character_state(
     id: EntityId,
     slot: &HubSlot,
     fell_rest: &HashMap<EntityId, (Vec3, f32)>,
+    wading: &water::Wading,
 ) -> Option<CharacterState> {
     let p = zone.player(id)?;
-    let (position, yaw) = rest::saved_place(p, fell_rest);
+    let (position, yaw) = rest::saved_place(p, fell_rest, wading);
     // The build the character chose (MATRIX.md 9.1): in a team zone one it asked for is
     // worn at the next respawn, and is what it wears when it next enters anywhere.
     let build = p
