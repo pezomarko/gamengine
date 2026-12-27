@@ -102,6 +102,21 @@ fn cell_of(p: Vec3) -> (i32, i32) {
     ((p.x / CELL).floor() as i32, (p.y / CELL).floor() as i32)
 }
 
+/// What a search's A* estimates is left of a way by `d` (the goal less a node): the octile
+/// distance across and the height difference as the two sides of a right angle. A step to a
+/// neighbouring cell costs at least its length, which is exactly this of the step, and this
+/// is a norm, so the estimate never drops by more than a step costs and no node is looked at
+/// again for a cheaper way to it (COMPANIONS.md 7, 2026-12-27). The height added to the
+/// distance across, as it was before, said more than a step on a slope costs (32 across and
+/// 20 up is 37.7 long, 52 by that estimate): on the land's hills a search looked at the same
+/// nodes again and again, and the way from the valley's Gateway to the church gave up after
+/// 60,000,000 nodes inside fourteen tiles.
+fn estimate(d: Vec3) -> f32 {
+    let d = d.abs();
+    let (lo, hi) = (d.x.min(d.y), d.x.max(d.y));
+    (hi + lo * 0.41421354).hypot(d.z)
+}
+
 fn centre(cell: (i32, i32)) -> Vec2 {
     Vec2::new((cell.0 as f32 + 0.5) * CELL, (cell.1 as f32 + 0.5) * CELL)
 }
@@ -452,11 +467,7 @@ impl NavGrid {
         }
         let goal = self.pos(to);
         let mut expanded = 0usize;
-        let h = |n: NodeId| {
-            let d = (self.nodes[n as usize].pos - goal).abs();
-            let (lo, hi) = (d.x.min(d.y), d.x.max(d.y));
-            hi + lo * 0.41421354 + d.z
-        };
+        let h = |n: NodeId| estimate(self.nodes[n as usize].pos - goal);
         let mut cost: HashMap<NodeId, (f32, NodeId)> = HashMap::new();
         let mut open = BinaryHeap::new();
         cost.insert(from, (0.0, NONE));

@@ -366,6 +366,18 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
 - Paths are A* over the links (octile heuristic, drops cost extra). A path is followed by
   steering at the farthest of the next six nodes that can be walked to in a straight line
   (a hull trace, and the ground sampled every 32 u so a straight line never crosses a pit).
+  2026-12-27 (package K11): the heuristic is the octile distance across and the height
+  difference as the two sides of a right angle (`gm_nav::estimate`), on a map and on the
+  land's tiles alike. A step costs at least its length, which is exactly that of the step, and
+  the estimate is a norm, so it never drops by more than a step costs and no node is looked at
+  again for a cheaper way to it. The height added to the distance across, as before, said 52
+  of a step 37.7 long on a slope (32 across, 20 up): on the land's hills a search looked at the
+  same nodes again and again, and on the first build the way from the valley's Gateway to the
+  church gave up at 2,000,000 nodes (and at 60,000,000, inside fourteen tiles); now 1,030,659
+  (WORLD.md 7). On the tests' small land a search with no way looks at 8,735 to 8,753 nodes of
+  the 8,735 it can reach (16,737 before); the minds' tests on maps pass as before. Rejected:
+  a larger cap (the same nodes again), a closed set (a second rule; with this estimate it
+  changes no way).
 - A mind that has not come 8 u closer in 750 ms sidesteps and asks for a new path. Other
   bodies are not in the grid: a body within 76 u on the way is walked round (section 4).
   (Before that rule a commander kneeling in the inside lane of a corridor's corner held

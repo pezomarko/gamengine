@@ -1083,6 +1083,17 @@ search on the tiles (`TiledNav`) is the map's A* with its estimate, its costs an
 building the tiles it reaches; `nearest` and `walkable_line` are the map's rules across
 tiles.
 
+2026-12-27 (package K11): the estimate is the distance across and the height as the two sides
+of a right angle, not their sum (COMPANIONS.md 7): on the valley's hills the sum looked at the
+same nodes again and again, and nothing that walks by the tiles found a way from the Gateway
+into the church (2,000,000 nodes looked at inside fourteen tiles; the piece's doors were never
+the fault: from the court before the west door to the altar the way was 85 nodes before and
+after). Now a newcomer bot's way from the Gateway's first spawn to the Rite's goal is 1,624
+nodes, 1.93 km, 1,030,659 looked at; into the cloister by its slype 2,615, the smithy by its
+front 300, through the North Gate 1,162 (`cargo test --release -p gm-bot --test church --
+--ignored` with `GM_LAND` the first build). Rejected: the church's west door widened, its
+nave's floor seeded from a place, and the long way's cap raised.
+
 Measured (`cargo test -p gm-nav`, a land of three by three tiles of 1,024 units small enough
 to flood whole: rolling hills, a cliff, a level ground with the test room on it as a piece
 across the edge between two rows, a house at 23 degrees across a column's edge, a wall with
