@@ -72,6 +72,46 @@ fn top_speed((agi, frame): (u8, ArchetypeFrame)) -> f32 {
     Derived::compute(attributes, frame).max_speed
 }
 
+/// The fastest body's ground speed (units a second), the speed the checks run at; the
+/// valley's barrier rule counts its moves from it (`valley::things::Rule`, G24).
+pub fn fastest() -> f32 {
+    *FAST
+}
+
+/// The fastest's ground speed of the bodies that have the Leap (units a second).
+pub fn fastest_leaper() -> f32 {
+    *LEAP_FAST
+}
+
+/// The content's fastest body and fastest with the Leap, each with every free point in
+/// agility, by gm-core's own build (units a second): what the checks' speeds and the valley's
+/// barrier rule are held to.
+#[cfg(test)]
+pub(crate) fn content_top_speeds() -> (f32, f32) {
+    use gm_core::build::Build;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+    let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT).expect("content");
+    let leap = pack.find("leap").expect("the content's leap");
+    let (mut fast, mut leaps) = (0.0f32, 0.0f32);
+    for (k, body) in pack.bodies.iter().enumerate() {
+        let mut attributes = body.floors;
+        attributes.agi += Attributes::FREE_POINTS as u8;
+        let mode = gm_core::vocab::Mode::Action;
+        let aspects = body.element.map_or(
+            gm_core::matrix::Aspects::NONE,
+            gm_core::matrix::Aspects::one,
+        );
+        let build = Build::of_body(&pack, k as u16, mode, attributes, aspects, Vec::new()).unwrap();
+        build.validate(&pack).expect(&body.key);
+        let speed = build.derived_in(&pack).max_speed;
+        fast = fast.max(speed);
+        if body.skill == leap {
+            leaps = leaps.max(speed);
+        }
+    }
+    (fast, leaps)
+}
+
 /// The keys of a body for a tick.
 #[derive(Clone, Copy, Default)]
 pub struct Keys {
@@ -823,34 +863,11 @@ pub fn jump_height(rate: u32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use gm_core::build::Build;
-
     use super::*;
 
     #[test]
     fn the_checks_run_as_fast_as_the_content_s_fastest_bodies() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
-        let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT).expect("content");
-        let leap = pack.find("leap").expect("the content's leap");
-        let (mut fast, mut leaps) = (0.0f32, 0.0f32);
-        for (k, body) in pack.bodies.iter().enumerate() {
-            let mut attributes = body.floors;
-            attributes.agi += Attributes::FREE_POINTS as u8;
-            let mode = gm_core::vocab::Mode::Action;
-            let aspects = body.element.map_or(
-                gm_core::matrix::Aspects::NONE,
-                gm_core::matrix::Aspects::one,
-            );
-            let build =
-                Build::of_body(&pack, k as u16, mode, attributes, aspects, Vec::new()).unwrap();
-            build.validate(&pack).expect(&body.key);
-            let speed = build.derived_in(&pack).max_speed;
-            fast = fast.max(speed);
-            if body.skill == leap {
-                leaps = leaps.max(speed);
-            }
-        }
-        assert_eq!((*FAST, *LEAP_FAST), (fast, leaps));
+        assert_eq!((*FAST, *LEAP_FAST), content_top_speeds());
     }
 
     #[test]

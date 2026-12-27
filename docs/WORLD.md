@@ -1718,6 +1718,9 @@ nothing of gm-land changed).** What the first walk met and did not see.
   lies beyond it (looked for 4 to 512 units out, past the ramp a weir's sill makes of the
   bed): a face from the body's level down to the lower one's, lit as a wall is (W5 2.13:
   "a vertical fall at each weir"). No wave, no reflection, no colour by depth.
+  *Amended 2026-12-27 (G23, LOOK.md 15.9):* water is seen through, its colour by the depth
+  of the bed under it (the tile's heights, read within 1 km), nothing of it at the bank, and
+  the ground beside it darker where it is wet.
 - **Trees** (14: a tile's `inst`, the manifest's `modl`): a model of the land's list is the
   pack's scenery model of that key, and **its crown is the pack's `<key>_crown`** where
   there is one (an opaque stand-in of a few dozen triangles; a model without one, as the
@@ -2542,6 +2545,96 @@ script writes it), at b0d8f0f2, load 21.6 to 25.0: all four at the walk's end af
 444.7 s (4,254 m at the body's 306 u/s), the first 8 units from it and the others beside it at
 124 to 172; the slowest half second 210 to 298 u/s; 0 corrections, none unexplained (the
 package's log, `14-walk4-final/`).
+
+**The world walk (2026-12-27, package K17; the owner's proof of the country).**
+`scripts/check-world-walk.sh` (BUILDING.md): the country's stack fresh, one zone process, and
+bots that log in at the hub as players walk the designer's loop (`assets/land/six/walk-loop.csv`,
+42,290 m: the nine zones, each of the City's four gates in and out, 16 crossings) over real UDP.
+The standard form walks it in 8 legs at once, each set down where the one before ends (the hub's
+record, `land-stack.sh place`, facing along the loop), every cut 300 m or more from a border and
+off the stretches the loop walks twice, so each crossing is walked inside a leg; `WHOLE=1` walks
+it with one bot. Its rules: *no travel card or handoff*: one session in one zone process, and
+nothing the zone hands or asks (a ticket, a refusal, a scene, a kick); *no stall*: in every 5 s at
+least half of what its running covers (the body's own steps; the line is the walker's own
+speed since K22, below), no stretch let off (a gate's turn and a stair included); *no loss of
+position*: at most one correction a minute (`budgets.toml [net] max_walk_corrections_per_min`,
+a new line approved by the orchestrator on 2026-12-27 on this run's 0 on every leg; no cap
+moved), the hub's record within a unit of where the bot stood and facing as it faced, the body set down
+within 64 units of its leg's start; *each zone named as it is entered*: the zones the bot is told
+it is in by the client's rule (`zone_said`, 4 m inside a line; gm-bot reads it as the client
+does) are those of the loop's column, in its order; the zone's tick within `[server]` in every
+report window. Measured (release, the branch `world/walk-gate`, Ryzen 9 9950X, load 3.2 to 2.8):
+green; the legs 4,884 to 5,282 m walked in 510.9 to 552.4 s, 0 corrections, the least ground in
+5 s 1,456 to 1,471 units, each leg's first 5 s from standing (no stretch on the way, a gate's turn
+included, is slower), no snapshot missed, every crossing told in the loop's order (Quarry Hills
+135.5 s into the first leg, Monastery Valley 426.8 s, ...), the zone's worst window 0.46 ms at
+the mean and 6.4 ms at the p99. A second run (merged with main 7db2c9fa, load 4.6 to 6.8) gave the
+same table to the tenth of a second (the walk is deterministic) and the worst window 0.71 and
+9.1 ms: with eight bodies the p99 is the machine's load on a zone at nice 10, not the walk.
+Rejected: stretches let off the stall's rule at the gates and stairs (none is slower than a
+start), a bound on corrections from the acceptance network's loss (`test_loss`: no network loss
+on loopback).
+2026-12-27, K22: a stall is a 5 s stretch under half of the walker's own running, its sheet's
+speed ((280 + 2 agility) times its frame's mobility and what it wears: the legs' bodies run 306
+units a second, the line 765), no more 800 written by hand. On main a4d26e88 (the zone's pace
+taken back, 4ed19c72) the gate ran once green with the same table to the tenth of a second
+(load 2.9 to 8.2). Rejected: the walk at the zone's pace of 0.7 (the pace left main).
+
+*The walk captured* (`CAPTURE=DIR`, the same day): the release client, offline on the country,
+headless and muted, walked the eight legs (`--walk`, four at a time on the integrated GPU, 1920
+by 1080): 218 pictures, a picture every 250 m of the loop and three at each of the 16 crossings,
+none missing, no leg stuck, the client's peak 250 to 280 MB; the pictures, eight contact sheets
+and the table of frames (frame, metre, zone, what, where the eye stood) are kept outside the
+repository as "K17 walk". Seen: the land ahead is drawn before each line (the City's roofs
+through the East Gate's arch at 30 m before it, the valley through the West Pass), the zones'
+grounds and woods change where the loop says. Its frames are no measure (four clients at once,
+legs 5 to 8 while a whole check of the repository built beside them: frames of 135 to 272 ms
+there, none over 34 ms in legs 1 to 4): the crossings are measured alone (below). The client's walk file
+takes a line `frames FILE` for it: every frame's clock, time and eye.
+
+**Why the software GPU holds the country over 320 MiB (2026-12-27, K17; one view taken apart,
+no cure).** At North Street (`--start -352,31537,-20000,270.6`, G16's T01), release client,
+headless, offline, 120 turning frames, `--software` at 1280x720 (llvmpipe) against the
+integrated GPU (RADV) at 1920x1080, the peak RSS (`bench: peak_rss_bytes`), load 7 to 9:
+
+| What | Software GPU | Integrated GPU |
+|---|---|---|
+| The client on a map, before any land (the test room) | 176 MiB | 130 MiB |
+| The pair to the adapter's range (3 km; 558 tiles, 122 at every step, 2,605 solids) | 315 MiB | 209 MiB (1080 lines, 5 km and the ring) |
+| The pair to 750 m (`--land-far 24000`: 62 tiles, 455 solids) | 263 MiB | |
+| The country to 750 m (62 tiles, 2,341 solids, 7 pieces, 72 tree models) | 359 MiB (329 without the scenery) | 175 MiB |
+| The country to 1.5 km (`--land-far 48000`: 173 tiles, 5,883 solids) | 384 MiB | |
+| The country to the adapter's range (3 km: 558 tiles, 9,972 solids, 48,852 trees) | 445 MiB (418 without the scenery) | 245 MiB |
+
+So the horizon is not what puts the software GPU over: held to 750 m the country is still 359
+MiB. Of its 445 MiB, 176 are the client before any land (55% of the line: on a CPU adapter the
+textures, the atlases and the buffers a GPU keeps in its own memory are the process's); the
+pair's land to 3 km adds 139 more; the country over the pair 130 (96 of it already at 750 m,
+where the two hold the same 62 tiles; what differs there, not taken apart further: its six
+more pieces, held whole wherever the eye is, the valley's 72 tree and dressing models, the
+City's row houses among the solids, and the scenery, 30 MiB by `--no-scenery`), and
+from 750 m to 3 km 86 (496 tiles at their coarsest step, 7,600 solids, 47,000 trees). What it
+would take to come under 320 MiB on this view: the land's whole share cut to 144 MiB from 269,
+which no one change does. A second view held to 750 m, High Moor's arrival (H02: 67 tiles, 12
+solids, no tree), holds 385 MiB, more than North Street's 359 with its 2,341 solids: what the
+country holds beyond its tiles is mostly held whole, wherever the eye is.
+
+*Decided* (2026-12-27, the architect through the orchestrator): `[art] max_rss_bytes_desktop`
+(320 MiB) is the line of a desktop with a GPU, where the country measures 245 MiB to its range,
+and holds; the software adapter is the gates' tool, not a player's machine, and its process
+holds what a GPU would hold in its own memory: its numbers are written beside the line as
+measured (the table above), with no line of their own, and the line's old word that its 3 km
+horizon keeps it inside is amended (it no longer does: at 750 m it is over too). Rejected: a
+second line for the software tier (a line nobody's machine is held to); raising 320.
+
+*Open, for a real machine's memory and the browser's 64 MiB* (a package when the wasm memory at
+the Great Square asks for it, below): (1) the pieces held by the eye's place as the tiles are
+(today all seven are held whole wherever the eye is: the church and the cloister 3 km from
+North Street; not measured alone: at most the 66 MiB the country holds over the pair at 750 m
+without the scenery); (2) the solids held by the eye's place (little on this evidence: High
+Moor's 12 solids hold more than North Street's 2,341); (3) the range: on the software GPU 3 km
+to 1.5 km gives 61 MiB and to 750 m 86; on the integrated GPU its range to 750 m gives 70 MiB
+(245 to 175).
 
 ## 12. The world plan
 
@@ -4668,6 +4761,92 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
       Leap's shots;
     - an invisible wall;
     - a face cut before the walls' ends (the Dash would be launched harder from it).
+  - **The rule against the mover's real numbers** (2026-12-27, package G22). The rule's slope
+    term clipped the jump into the floor's plane (`up sin^2 + v sin cos`, only where that is
+    more than its own up). At 37 degrees that is 256 u/s for a running jump, under its own
+    270, so the rule counted 45.6 u (59.6 tucked), as on level ground. The mover does
+    otherwise (`movement.rs`): on the ground it clips the walk into the floor, which gives it
+    `v sin cos` up, and the jump adds its 270 to that. K18 measured this ramp jump at the
+    Narrows' wall ends: 97.9 u over the floor left (144.5 tucked, with a skim up the slope
+    the rule counts from the higher floors), the feet at most 100.9 u over the ground under
+    them. Every move now leaves a floor rising towards the barrier at `up + g sin cos`, `g`
+    the walk before it (330 u/s, 413 hasted, the Leap's too): 428.6 u/s and 114.8 u (128.8
+    tucked) at 37 degrees. The Dash had been left out of the slope term (`held`): its slide
+    up a slope could not be stopped by any height, so the rule asked of it only a jump's
+    45.6 u. Since K18's cure (docs/SKILLS.md 3.1) a dashing body follows the ground, so the
+    Dash and the Bull Rush ask what the jump before them asks. That is what the `held` case
+    was for, and it is gone. The Leap asks more from every floor, so neither decides a top.
+    A pass's barrier no longer counts the ground under its own line as a floor (the code had
+    counted the ground under the stretches beside it). It counts the floors on both its
+    sides: `land check` shoots into the valley as well as out of it. A first version counted
+    the valley's side alone (W13's text: "on the zone's side and along it"). It held only
+    because the table's old tops still stood over the outside's floors, so it was withdrawn
+    the same day. The architect's decision (A), the same day: the valley's two ways out
+    (its pass walls, piers, block and grille, and its field walls) hold a body LEAVING it
+    only. Whoever stands outside them is bound and may walk in through the Narrows' gate at
+    any time, so a jump over them into the valley takes nothing the gate would not give. A
+    pass's barrier counts the floors on the valley's side again (beyond its inner face), and
+    `land check` takes no shot that comes down in the valley from another zone for a fault
+    (it counts them: 1,497 on lake and country with the glacis below, 0 without it). Every
+    other barrier of every zone keeps both ways. Rejected (B), holding both ways: twice the
+    earthworks, on the neighbours' side, for a wall nobody needs to be stopped by.
+    The rule's speeds (2026-12-27, package G24, the architect's decision): no body's speed
+    is written by hand in `[barrier_moves]`. A move names its body, the fastest or the
+    fastest with the Leap, and the generator takes that body's run from gm-core as `land
+    check`'s shots do (`probe::fastest`, MATRIX.md 6: the Whelp, 379 u/s; the Hunter and the
+    Huntress, 356). So the running jump runs at 379, hasted (Quickening's 1.25) at 474; the
+    jump and the Leap at 356 + 400 = 756, hasted at 845. A test goes over the content's
+    bodies, each with every free point in agility, and over Quickening's haste, and fails
+    when a body outruns a move. Against the 380 / 475 / 780 / 875 the branch had written by
+    hand (agility 25 on the reverted (258 + 4 agility) line), nothing rises: 38 of the West
+    Pass's 144 stretches and piers fall by 11 u on the mean (15 at most), 48 of the Narrows'
+    233 by 12 u (15), and the tallest stay 23.5 m and 23.2 m over their ground. The piers
+    stand at 8,143 u (the south one 8,108) at the West Pass and 6,184 u (the east one 6,172)
+    at the Narrows. `land check` on first, lake and country: 0 faults. Rejected: agility 43
+    (`Attributes::MAX`, 456 u/s), which no body of the content reaches (its floors and thirty
+    points stop at 39); numbers kept in the params with a test beside them, a second source
+    that a change of the formula leaves behind (#437 did).
+    Measured (`land build country`, solids standing 3 m or more over their ground): the
+    Narrows' tallest stretch stays 26.0 m. By the gates the walls and piers stand 3.5 to 4 m higher, from the
+    raised road's banks (1 in 2, rising along the walls to the gateways). The piers now
+    reach 8,133 u at the West Pass and 6,172 u at the Narrows, so the switch-over's bars
+    must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
+    held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
+    a slope that falls towards the barrier (the walk's lift points away from it).
+  - **The valley shut** (2026-12-27, package G22, review RV14). `land check`'s flood runs
+    through the open gateways and found no way round the walls. A newcomer on foot walked
+    round the Narrows wall's west end in 209 s and off the south-west corner in 50 s, both
+    bars set. `land check` now floods the valley with its gateways barred: each `gm_gate`'s
+    bar, or, while a land has none, the box of each gateway's two piers. Cells are 32 units.
+    The flood starts from every spawn inside the valley. A body stands where gm-core's
+    player hull, let down onto the land, rests on a plane whose normal's z is 0.7 or more. It
+    goes to the eight cells round it up a step (18 u) and a floor's rise. It drops any
+    height. It slides down ground it cannot stand on, the steepest way, to where it stands.
+    A cell more than 12 m past the valley's line is a fault. On first, lake and country it
+    reaches 6.0 million cells and none beyond.
+    The walker's two ways are the mover's air climb. Pressing into a face it cannot stand on,
+    a body's 30 u/s of air control is clipped into the face. At 64 ticks a second that lifts
+    it by `30 tan - 12.5 tan^2` u/s against gravity on every face under 67.4 degrees: 18 u/s
+    at 50 degrees, as measured on its way. The check reports that flood too (a body gets onto
+    any plane of normal z 0.385 or more): 3,655 cells beyond the line in 68 places, nearly
+    all of the south edge among them. That flood is reported, not a fault: the cure is the
+    mover's, as K18's was for the Dash (branch `world/no-air-climb`, 2026-12-27). It becomes
+    a fault once that cure is on `main`. Rejected: closing it by land (every face of the ring
+    cut over 67 degrees); the reviewer's flood (any step of 0.9 per cell, standing where the
+    hull is not in a solid), which walks across faces no body stands on.
+  - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
+    package). The K18 harness walked out of every zone at four places on the world's edge.
+    The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh
+    (-137485, -56286) and High Moor (-135809, 50194 and -136043, 46839), with water deeper
+    than the waist closed as `land check` closes it, dry ground goes only 68 to 77 units past
+    the zones (108 to 135 with the air climb). Beyond that lies the sea floor, which the flood
+    walks for more than 6,000 units once the water is open. The water rule that carries a body
+    back from deep water (the architect's answer 1 to W8, W8 2.4) is not in the mover yet, so
+    today a body walks out on the sea floor. Salt Marsh's 98 u face only drops into it. The
+    fourth, Quarry Hills (6373, 131950), is ground just outside the line: 786 units at most
+    (993 with the air climb), within the 48 m that `land check` allows (EDGE_M). From where a
+    body slides down there (118, 133024) it walks back into the zone. Rejected: a lip along the
+    coast by the generator, which would cut the beaches and the wading strip.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
