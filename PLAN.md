@@ -155,7 +155,7 @@ bolt are the same projectile with different parameters. Genre = camera + control
 **Code and art have budgets of their own (2026-12-23, the director).** The numbers are in `budgets.toml`:
 
 - **Code** is what must arrive before anything runs: the native client **14 MiB** (12 until 2026-12-25,
-  10 until 2026-12-23), the WebGL2 build **5 MiB** and 1.5 MiB packed (4 and 1.25 until 2026-12-25; 3.375
+  10 until 2026-12-23), the WebGL2 build **5 MiB** and 1.625 MiB packed (1.5 packed until 2026-12-27, WEB.md 9; 4 and 1.25 until 2026-12-25; 3.375
   and 1.0625 before), its JavaScript **256 KiB** (192), the WebGPU build as `budgets.toml` has it. Raised
   once, for the start phase: main stood at 10,390,792 of 10,485,760 bytes native, 3,464,316 of 3,538,944
   for WebGL2 and 185,123 of 196,608 of JavaScript. Every client pull request reports what it adds to the

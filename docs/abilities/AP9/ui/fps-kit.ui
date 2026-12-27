@@ -1,0 +1,92 @@
+# AP9, First Person: her kit at the middle dummy (placed -192,-1512,40 facing 90).
+step log in
+wait screen login
+field #login.account
+type ap9-fps@stage.test
+field #login.password
+type a stage password
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+pointer 4 4
+sleep 4
+look 90 3
+wait frames 3
+dump
+
+step firebolt
+shot f-fbolt-00-before
+wait frames 3
+press Mouse1 0.1
+shots 60 f-fbolt
+sleep 2.0
+shot f-fbolt-99-after
+dump
+
+step fireball
+shot f-fball-00-before
+wait frames 3
+press 5 0.05
+shots 84 f-fball
+sleep 4.5
+shot f-fball-99-after
+dump
+
+step seal of silence
+shot f-seal-00-before
+wait frames 3
+press 6 0.05
+shots 60 f-seal
+sleep 2.0
+shot f-seal-99-after
+dump
+
+step rest for focus
+hold Z 0.2
+sleep 11
+dump
+hold Z 0.2
+sleep 1.5
+
+step quickening
+shot f-quick-00-before
+wait frames 3
+press 4 0.05
+shots 48 f-quick
+sleep 1.0
+shot f-quick-99-after
+dump
+
+step the staff taken off
+sleep 11
+key O
+wait #sheet.take_off
+click #sheet.take_off
+expect "Taken off."
+key Escape
+wait screen game
+pointer 4 4
+wait frames 3
+
+step ember flick
+shot f-flick-00-before
+wait frames 3
+press Mouse1 0.1
+shots 48 f-flick
+sleep 1.5
+shot f-flick-99-after
+dump
+
+step the staff worn again (after the fight lock)
+sleep 11
+key I
+wait screen inventory
+click #bag.item.staff
+click #bag.wear
+expect "  Worn"
+key Escape
+wait screen game
+sleep 1
+quit

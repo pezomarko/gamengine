@@ -1,0 +1,743 @@
+# What the Elder kit's sound files must contain, run by run, in order (ELDER-KIT.md 5.4), written by mock.py.
+#   run     which reel script's dump (reel.conf); group: the beats of one ability
+#   at      seconds in the mock (audio/A8/kit-mock.wav: the reel's gaps shortened, the fields' pulses cut to three)
+#   after   seconds after the group's key press in the real reel at its zone's rate, quantised to a frame in a dump
+#   patch, pitch, gain: the set's (sounds.toml); dist: units from the listener (her body), gain x 1/(1 + d/256);
+#   stop: seconds in the mock when the voice is stopped (an 8 ms fade)
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Wand at the dummy"
+at = 0.0
+after = 0.0
+patch = "cast"
+pitch = 2.0
+gain = 0.22
+dist = 0
+stop = 0.15
+what = "the charge (3 ticks, ends on the release)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Wand at the dummy"
+at = 0.15
+after = 0.15
+patch = "blunt_swing"
+pitch = 1.85
+gain = 0.55
+dist = 0
+what = "the release at the tip"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Wand at the dummy"
+at = 0.15
+after = 0.15
+patch = "launch"
+pitch = 1.4
+gain = 0.2
+dist = 0
+what = "its layer"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Wand at the dummy"
+at = 0.22
+after = 0.22
+patch = "blunt_hit"
+pitch = 1.25
+gain = 0.75
+dist = 140
+what = "the orb on the dummy (70 ms of flight)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 1.22
+after = 0.0
+patch = "cast"
+pitch = 2.0
+gain = 0.22
+dist = 0
+stop = 1.37
+what = "wand bolt 1 at him: charge"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 1.37
+after = 0.15
+patch = "blunt_swing"
+pitch = 1.85
+gain = 0.55
+dist = 0
+what = "release"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 1.41
+after = 0.19
+patch = "blunt_hit"
+pitch = 1.25
+gain = 0.75
+dist = 80
+what = "on him"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 2.02
+after = 0.8
+patch = "cast"
+pitch = 2.0
+gain = 0.22
+dist = 0
+stop = 2.17
+what = "wand bolt 2 at him: charge"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 2.17
+after = 0.95
+patch = "blunt_swing"
+pitch = 1.85
+gain = 0.55
+dist = 0
+what = "release"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 2.21
+after = 0.99
+patch = "blunt_hit"
+pitch = 1.25
+gain = 0.75
+dist = 80
+what = "on him"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 3.22
+after = 2.0
+patch = "cast"
+pitch = 2.0
+gain = 0.28
+dist = 0
+stop = 3.37
+what = "Mend: the charge"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 3.37
+after = 2.15
+patch = "boon_land"
+pitch = 1.45
+gain = 0.5
+dist = 0
+what = "Mend: the release"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 3.42
+after = 2.2
+patch = "heal_rise"
+pitch = 1.0
+gain = 0.85
+dist = 80
+what = "the bloom on him (50 ms of flight)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 4.22
+after = 3.0
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 80
+what = "a Regen pulse: +5 (the zone's whole second: 0 to 1 s after the landing)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Mend on Mirko, and his heals"
+at = 5.22
+after = 4.0
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 80
+what = "a Regen pulse: +3, whole again; no more pulses"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 6.22
+after = 0.0
+patch = "grass_charge"
+pitch = 1.13
+gain = 0.55
+dist = 0
+stop = 6.52
+what = "the charge (6 ticks)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 6.52
+after = 0.3
+patch = "thorn_burst"
+pitch = 1.0
+gain = 0.95
+dist = 140
+what = "the strike at the aim, with its first pulse"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 6.52
+after = 0.3
+patch = "grass_hit"
+pitch = 1.081
+gain = 0.5
+dist = 140
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 6.52
+after = 0.3
+patch = "grass_hit"
+pitch = 1.15
+gain = 0.5
+dist = 180
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 6.52
+after = 0.3
+patch = "grass_hit"
+pitch = 1.219
+gain = 0.5
+dist = 180
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 6.52
+after = 0.3
+patch = "hurt"
+pitch = 1.0
+gain = 0.45
+dist = 0
+what = "her own hurt from a pulse (proposed 0.45: harm over time, 3.5)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 6.87
+after = 0.65
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 0
+what = "her own Regen pulse: +1 (the zone's second, 7 ticks later)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 7.52
+after = 1.3
+patch = "grass_hit"
+pitch = 0.8
+gain = 0.3
+dist = 140
+what = "pulse 2: the crackle at the field"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 7.52
+after = 1.3
+patch = "grass_hit"
+pitch = 1.081
+gain = 0.5
+dist = 140
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 7.52
+after = 1.3
+patch = "grass_hit"
+pitch = 1.15
+gain = 0.5
+dist = 180
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 7.52
+after = 1.3
+patch = "grass_hit"
+pitch = 1.219
+gain = 0.5
+dist = 180
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 7.52
+after = 1.3
+patch = "hurt"
+pitch = 1.0
+gain = 0.45
+dist = 0
+what = "her own hurt from a pulse (proposed 0.45: harm over time, 3.5)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 7.87
+after = 1.65
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 0
+what = "her own Regen pulse: +1 (the zone's second, 7 ticks later)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 8.52
+after = 2.3
+patch = "grass_hit"
+pitch = 0.8
+gain = 0.3
+dist = 140
+what = "pulse 3: the crackle at the field"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 8.52
+after = 2.3
+patch = "grass_hit"
+pitch = 1.081
+gain = 0.5
+dist = 140
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 8.52
+after = 2.3
+patch = "grass_hit"
+pitch = 1.15
+gain = 0.5
+dist = 180
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 8.52
+after = 2.3
+patch = "grass_hit"
+pitch = 1.219
+gain = 0.5
+dist = 180
+what = "a dummy pricked (the nearest three)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 8.52
+after = 2.3
+patch = "hurt"
+pitch = 1.0
+gain = 0.45
+dist = 0
+what = "her own hurt from a pulse (proposed 0.45: harm over time, 3.5)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 8.87
+after = 2.65
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 0
+what = "her own Regen pulse: +1 (the zone's second, 7 ticks later)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Briar Patch under the dummies (the mock keeps pulses 1 to 3 and the end)"
+at = 9.82
+after = 3.6
+patch = "grass_wither"
+pitch = 1.0
+gain = 0.5
+dist = 140
+what = "[in the reel: 10.30 s] the end: the thorns wither"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 10.82
+after = 0.0
+patch = "cast"
+pitch = 1.0
+gain = 0.32
+dist = 0
+stop = 11.12
+what = "the charge (6 ticks)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 11.12
+after = 0.3
+patch = "heal_rise"
+pitch = 0.75
+gain = 0.95
+dist = 80
+what = "the strike: the spring wells up"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 11.12
+after = 0.3
+patch = "spring_bubble"
+pitch = 0.9
+gain = 0.55
+dist = 80
+what = "its layer"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 12.12
+after = 1.3
+patch = "spring_bubble"
+pitch = 1.0
+gain = 0.3
+dist = 80
+what = "pulse 2"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 13.12
+after = 2.3
+patch = "spring_bubble"
+pitch = 1.0
+gain = 0.3
+dist = 80
+what = "pulse 3"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 11.82
+after = 1.0
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 80
+what = "Mirko: +4"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 12.82
+after = 2.0
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 80
+what = "Mirko: +4, whole"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Healing Spring under Mirko (the mock keeps pulses 1 to 3 and the end)"
+at = 14.42
+after = 3.6
+patch = "boon_end"
+pitch = 0.9
+gain = 0.45
+dist = 80
+what = "[in the reel: 10.30 s] the end"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Thorn Flick at the dummy"
+at = 15.42
+after = 0.0
+patch = "grass_charge"
+pitch = 3.4
+gain = 0.3
+dist = 0
+stop = 15.52
+what = "the charge (2 ticks)"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Thorn Flick at the dummy"
+at = 15.52
+after = 0.1
+patch = "grass_hit"
+pitch = 1.7
+gain = 0.4
+dist = 0
+what = "the release: a snap at the palm"
+
+[[cue]]
+run = "reel (Classic, the practice ground, 20 Hz)"
+group = "Thorn Flick at the dummy"
+at = 15.6
+after = 0.18
+patch = "grass_hit"
+pitch = 1.0
+gain = 0.8
+dist = 140
+what = "the thorn on the dummy (78 ms)"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 16.6
+after = 0.0
+patch = "page_flutter"
+pitch = 1.0
+gain = 0.3
+dist = 0
+what = "the book raised (open)"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 16.6
+after = 0.0
+patch = "swing"
+pitch = 1.0
+gain = 1.0
+dist = 48
+what = "his Drill 1: its swing (today's, at his strike in the reel)"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 17.3
+after = 0.7
+patch = "book_block"
+pitch = 0.9
+gain = 0.85
+dist = 0
+what = "blocked on the book (blunt) [the beat comes with the new cues]"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 19.1
+after = 2.5
+patch = "swing"
+pitch = 1.0
+gain = 1.0
+dist = 48
+what = "his Drill 2: its swing (today's, at his strike in the reel)"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 19.8
+after = 3.2
+patch = "book_block"
+pitch = 0.9
+gain = 0.85
+dist = 0
+what = "blocked on the book (blunt) [the beat comes with the new cues]"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 20.8
+after = 4.2
+patch = "cast"
+pitch = 2.0
+gain = 0.28
+dist = 0
+stop = 21.0
+what = "Mend pressed in his wind-up: the charge"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 21.0
+after = 4.4
+patch = "boon_end"
+pitch = 1.6
+gain = 0.3
+dist = 0
+what = "the cut: his blow lands inside her cast (on_damage)"
+
+[[cue]]
+run = "reel-guard (Classic, the Sparring Master, 20 Hz)"
+group = "Block held against the master; a Mend cut by his blow"
+at = 21.0
+after = 4.4
+patch = "hurt"
+pitch = 1.0
+gain = 1.0
+dist = 0
+what = "her hurt (today's)"
+
+[[cue]]
+run = "reel-action (Action, the arena, 64 Hz)"
+group = "Purify on Chill"
+at = 22.0
+after = 0.0
+patch = "cast"
+pitch = 1.48
+gain = 0.28
+dist = 0
+stop = 22.203
+what = "the charge at the book (13 ticks)"
+
+[[cue]]
+run = "reel-action (Action, the arena, 64 Hz)"
+group = "Purify on Chill"
+at = 22.203
+after = 0.203
+patch = "cleanse_lift"
+pitch = 0.8
+gain = 0.85
+dist = 0
+what = "the release: the wash"
+
+[[cue]]
+run = "reel-action (Action, the arena, 64 Hz)"
+group = "Purify on Chill"
+at = 22.203
+after = 0.203
+patch = "heal_rise"
+pitch = 0.8
+gain = 0.5
+dist = 0
+what = "its layer"
+
+[[cue]]
+run = "reel-action (Action, the arena, 64 Hz)"
+group = "Purify on Chill"
+at = 22.203
+after = 0.203
+patch = "cleanse_lift"
+pitch = 1.0
+gain = 0.7
+dist = 0
+what = "Chill lifted off her (status/cleanse mark)"
+
+[[cue]]
+run = "reel-action (Action, the arena, 64 Hz)"
+group = "Purify on Chill"
+at = 22.9
+after = 0.9
+patch = "heal_rise"
+pitch = 1.3
+gain = 0.28
+dist = 0
+what = "her Regen pulse: +2 (Ice Shard had hurt her)"
+
+[[cue]]
+run = "reel-fps (First Person, the practice ground, 20 Hz)"
+group = "First Person: the Wand, Mend at a foe, the knife"
+at = 23.9
+after = 0.0
+patch = "cast"
+pitch = 2.0
+gain = 0.22
+dist = 0
+stop = 24.05
+what = "Wand: charge"
+
+[[cue]]
+run = "reel-fps (First Person, the practice ground, 20 Hz)"
+group = "First Person: the Wand, Mend at a foe, the knife"
+at = 24.05
+after = 0.15
+patch = "blunt_swing"
+pitch = 1.85
+gain = 0.55
+dist = 0
+what = "release"
+
+[[cue]]
+run = "reel-fps (First Person, the practice ground, 20 Hz)"
+group = "First Person: the Wand, Mend at a foe, the knife"
+at = 24.12
+after = 0.22
+patch = "blunt_hit"
+pitch = 1.25
+gain = 0.75
+dist = 140
+what = "on the dummy"
+
+[[cue]]
+run = "reel-fps (First Person, the practice ground, 20 Hz)"
+group = "First Person: the Wand, Mend at a foe, the knife"
+at = 24.9
+after = 1.0
+patch = "cast"
+pitch = 2.0
+gain = 0.28
+dist = 0
+stop = 25.05
+what = "Mend: charge"
+
+[[cue]]
+run = "reel-fps (First Person, the practice ground, 20 Hz)"
+group = "First Person: the Wand, Mend at a foe, the knife"
+at = 25.05
+after = 1.15
+patch = "boon_land"
+pitch = 1.45
+gain = 0.5
+dist = 0
+what = "release"
+
+[[cue]]
+run = "reel-fps (First Person, the practice ground, 20 Hz)"
+group = "First Person: the Wand, Mend at a foe, the knife"
+at = 25.14
+after = 1.24
+patch = "heal_rise"
+pitch = 1.0
+gain = 0.85
+dist = 140
+what = "the bloom on the dummy (Mend heals what it hits)"
+
+[[cue]]
+run = "reel-fps (First Person, the practice ground, 20 Hz)"
+group = "First Person: the Wand, Mend at a foe, the knife"
+at = 25.9
+after = 2.0
+patch = "slash_swing"
+pitch = 1.4
+gain = 0.4
+dist = 0
+what = "the knife: its swing (SOLDIER-KIT.md 1.12), a miss at 140 u"

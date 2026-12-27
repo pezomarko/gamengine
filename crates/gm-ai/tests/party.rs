@@ -65,6 +65,7 @@ fn run(together: bool, seed: u64) -> Outcome {
         late_ms: 0,
         land: None,
         bound: false,
+        kits: 0,
     })
 }
 

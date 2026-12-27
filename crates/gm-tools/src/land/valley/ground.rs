@@ -1797,6 +1797,11 @@ impl Ord for Low {
 #[derive(Clone, Debug, Default)]
 pub struct Mountains {
     pub ring: usize,
+    /// The west wall's face: the valley's nodes looked at, and those moved.
+    pub west: usize,
+    pub west_moved: usize,
+    /// The most a node of the west wall's face moved either way (metres).
+    pub west_most: f64,
     pub kept: usize,
     pub moved: usize,
     /// The most a node was raised and lowered (metres).
@@ -1958,7 +1963,11 @@ impl NodeBox {
 /// the crest. What a body may come to is kept: every node of a zone, every node another rule
 /// wrote, and every node a flood from them reaches over cells gentler than `[keep]
 /// rise_per_run` (steeper than the mover's floors), with a margin; the shape fades in beyond
-/// it, and to nothing at either end of the ring.
+/// it, and to nothing at either end of the ring. The west wall's face (`[mountains] west`,
+/// G14) is the valley's own ground between its border with Quarry Hills and its floor: it
+/// takes the relief alone, nothing within `fixed_m` of the border moving (the crest and the
+/// seam with the neighbour's ground), its nodes kept as the ring's are but for being the
+/// valley's, and every node within `solids_m` of a solid of the valley's table kept too.
 fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
     let mut out = Mountains::default();
     if !v.params.contains_key("mountains") {
@@ -2019,12 +2028,18 @@ fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
     let n = bx.w * bx.h;
     let step = g.sheet.step;
     let base: Vec<f64> = (0..n).map(|k| g.z[bx.sheet(g, k)]).collect();
-    // What a body may come to: the zones' nodes, what another rule wrote, and the ground a
-    // flood from them reaches over cells gentler than the keep's slope.
+    // The west wall's face: the valley's nodes within its reach of the border with Quarry
+    // Hills, between the border's ends, and how far each lies from the border and along it.
+    let west = west_face(g, inp, v, bx)?;
+    // What a body may come to: the zones' nodes (but the west face's), what another rule
+    // wrote, the ground by a solid of the west face, and the ground a flood from them
+    // reaches over cells gentler than the keep's slope.
     let seeds: Vec<bool> = (0..n)
         .map(|k| {
             let m = bx.sheet(g, k);
-            g.zone[m] >= 0 || g.tag[m] != super::super::ground::shaped::NATURAL
+            (g.zone[m] >= 0 && west.as_ref().is_none_or(|w| w.at[k].is_none()))
+                || g.tag[m] != super::super::ground::shaped::NATURAL
+                || west.as_ref().is_some_and(|w| w.by_solid[k])
         })
         .collect();
     let keep_rise = num(&["keep", "rise_per_run"])?;
@@ -2083,6 +2098,7 @@ fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
     let warp_period = (rel("warp_period_m")? * 32.0).round() as u32;
     let (vary, vary_period) = (rel("vary")?, (rel("vary_period_m")? * 32.0).round() as u32);
     let face_reach = rel("reach_m")?;
+    let (keep_fade, reach_fade) = (rel("keep_fade_m")?, rel("reach_fade_m")?);
     // A buttress and its gully: -1 at the gully's floor (a V), +1 on the buttress (round).
     let rib = |u: f64| {
         let f = u - u.floor();
@@ -2104,21 +2120,39 @@ fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
     };
     for k in 0..n {
         let m = bx.sheet(g, k);
-        if g.zone[m] >= 0 || kept[k] {
+        if kept[k] {
             continue;
         }
         let (x, y) = (g.sheet.x(i0 + k % bx.w), g.sheet.y(j0 + k / bx.w));
-        let Some(q) = idx.one(x, y) else {
-            continue;
+        // The ring's ground beyond the line, or the west wall's face (its own margin, fade
+        // and height of growth: a face a tenth as deep as the ring's).
+        let (mut kmargin, mut kfade, mut grow) = (margin, keep_fade, foot_rise);
+        let along = if g.zone[m] >= 0 {
+            match west.as_ref().and_then(|w| w.at[k].map(|a| (a, w))) {
+                Some((a, w)) => {
+                    (kmargin, kfade, grow) = (w.margin, w.fade, w.grow);
+                    a
+                }
+                None => continue,
+            }
+        } else {
+            let Some(q) = idx.one(x, y) else {
+                continue;
+            };
+            if q.s <= sa || q.s >= sb {
+                continue;
+            }
+            smooth01((q.s - sa) / end_fade)
+                * smooth01((sb - q.s) / end_fade)
+                * smooth01((face_reach - q.d) / reach_fade)
         };
-        if q.s <= sa || q.s >= sb {
-            continue;
-        }
-        let w = smooth01((q.s - sa) / end_fade)
-            * smooth01((sb - q.s) / end_fade)
-            * smooth01((kd[k] - margin) / 30.0)
-            * smooth01((face_reach - q.d) / 120.0)
-            * smooth01((base[k] - foot[k]) / foot_rise);
+        let w = along
+            * smooth01((kd[k] - kmargin) / kfade)
+            * if grow > 0.0 {
+                smooth01((base[k] - foot[k]) / grow)
+            } else {
+                1.0
+            };
         if w <= 0.0 {
             continue;
         }
@@ -2148,12 +2182,49 @@ fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
             1.0 - vary + vary * vary_noise.fractal(xu, yu, vary_period, 1) as f64 / ONE as f64;
         z[k] += rel_amp * w * face * depth * across;
     }
+    // The west face moves only where every cell a moved node touches stays steeper than
+    // `steep_deg` before and after (both its triangles): the face's kinds, its trees and the
+    // things strewn by slope stay what they were. A node that would make one gentler goes
+    // back, until none does.
+    if let Some(w) = west.as_ref() {
+        let steep2 = w.steep2;
+        let steep_cell = |z: &[f64], c: usize| bx.cell_rise2(z, c, step) > steep2;
+        loop {
+            let mut back = 0;
+            for k in 0..n {
+                if z[k] == base[k] || w.at[k].is_none() {
+                    continue;
+                }
+                let (i, j) = (k % bx.w, k / bx.w);
+                let cells = [(0, 0), (1, 0), (0, 1), (1, 1)]
+                    .into_iter()
+                    .filter(|&(di, dj)| {
+                        i >= di && j >= dj && i - di + 1 < bx.w && j - dj + 1 < bx.h
+                    })
+                    .map(|(di, dj)| (j - dj) * bx.w + (i - di));
+                if cells
+                    .into_iter()
+                    .any(|c| !steep_cell(&base, c) || !steep_cell(&z, c))
+                {
+                    z[k] = base[k];
+                    back += 1;
+                }
+            }
+            if back == 0 {
+                break;
+            }
+        }
+    }
     for k in 0..n {
         out.kept += usize::from(kept[k]);
         if z[k] == base[k] {
             continue;
         }
         out.moved += 1;
+        if g.zone[bx.sheet(g, k)] >= 0 {
+            out.west_moved += 1;
+            out.west_most = out.west_most.max((z[k] - base[k]).abs());
+        }
         out.raised = out.raised.max(z[k] - base[k]);
         out.lowered = out.lowered.max(base[k] - z[k]);
         let m = bx.sheet(g, k);
@@ -2172,5 +2243,94 @@ fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
     let was = bx.flood(&base, &seeds, WALK_RISE2, step);
     let now = bx.flood(&z, &seeds, WALK_RISE2, step);
     out.grew = (0..n).filter(|&k| now[k] && !was[k]).count();
+    out.west = west.map_or(0, |w| w.at.iter().filter(|a| a.is_some()).count());
     Ok(out)
+}
+
+/// The west wall's face as the mountains' rule reads it (`[mountains] west`): for each node
+/// of the box, its weight along and across the face when it is one of the face's (the
+/// valley's, within the reach of the border with Quarry Hills and between its ends: growing
+/// from nothing over `end_fade_m` inside either end and over `fixed_fade_m` past `fixed_m`
+/// from the border), and whether it lies within `solids_m` of a solid of the valley's table.
+struct WestFace {
+    at: Vec<Option<f64>>,
+    by_solid: Vec<bool>,
+    margin: f64,
+    fade: f64,
+    grow: f64,
+    /// The squared rise per run of `steep_deg`.
+    steep2: f64,
+}
+
+fn west_face(g: &Ground, inp: &Inputs, v: &Valley, bx: NodeBox) -> Result<Option<WestFace>> {
+    if v.param(&["mountains", "west"]).is_err() {
+        return Ok(None);
+    }
+    let num = |k: &str| v.f64(&["mountains", "west", k]);
+    let line = inp.pts(v.str(&["mountains", "west", "line"])?)?;
+    let ls = arcs(&line);
+    let ends = v.pts(&["mountains", "west", "ends_m"])?;
+    if ends.len() != 2 {
+        bail!("[mountains] west: ends_m names two points of the line");
+    }
+    let (mut sa, mut sb) = (
+        nearest_s(&line, &ls, ends[0]),
+        nearest_s(&line, &ls, ends[1]),
+    );
+    if sa > sb {
+        std::mem::swap(&mut sa, &mut sb);
+    }
+    let (reach, end_fade) = (num("reach_m")?, num("end_fade_m")?);
+    let (fixed, fixed_fade, near) = (num("fixed_m")?, num("fixed_fade_m")?, num("solids_m")?);
+    let idx = SegIndex::new(vec![Indexed::new(line.clone(), reach)]);
+    let mv = inp.zone_index(v.str(&["frame", "zone"])?)? as i8;
+    let n = bx.w * bx.h;
+    let mut at = vec![None; n];
+    let mut lo = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+    for (k, at) in at.iter_mut().enumerate() {
+        let m = bx.sheet(g, k);
+        if g.zone[m] != mv {
+            continue;
+        }
+        let (x, y) = (g.sheet.x(bx.i0 + k % bx.w), g.sheet.y(bx.j0 + k / bx.w));
+        let Some(q) = idx.one(x, y) else {
+            continue;
+        };
+        if q.s <= sa || q.s >= sb || q.d >= reach {
+            continue;
+        }
+        *at = Some(
+            smooth01((q.s - sa) / end_fade)
+                * smooth01((sb - q.s) / end_fade)
+                * smooth01((q.d - fixed) / fixed_fade),
+        );
+        lo = [lo[0].min(x), lo[1].max(x), lo[2].min(y), lo[3].max(y)];
+    }
+    let solids: Vec<super::things::Footprint> = v
+        .boxes()?
+        .iter()
+        .map(super::things::Footprint::of_row)
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|f| {
+            let b = f.bbox(near);
+            b[0] <= lo[1] && b[1] >= lo[0] && b[2] <= lo[3] && b[3] >= lo[2]
+        })
+        .collect();
+    let by_solid = (0..n)
+        .map(|k| {
+            at[k].is_some() && {
+                let (x, y) = (g.sheet.x(bx.i0 + k % bx.w), g.sheet.y(bx.j0 + k / bx.w));
+                solids.iter().any(|f| f.dist(x, y) < near)
+            }
+        })
+        .collect();
+    Ok(Some(WestFace {
+        at,
+        by_solid,
+        margin: num("margin_m")?,
+        fade: num("keep_fade_m")?,
+        grow: num("foot_rise_m")?,
+        steep2: num("steep_deg")?.to_radians().tan().powi(2),
+    }))
 }

@@ -1,0 +1,77 @@
+# AP9, Action: the Parry met. Placed at -680,-1344,40 facing 0, her back to the yard's west
+# wall, a Sparring Master's post 168 units ahead (the tester's placement): he strikes her every
+# 2.5 s. Each round waits for his wind-up, then presses the Parry a little later than the round
+# before, so that one of the presses has its window on his blow.
+step log in
+wait screen login
+field #login.account
+type ap9-action@stage.test
+field #login.password
+type a stage password
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+pointer 4 4
+look 0 25
+sleep 2.0
+dump
+
+step parry 1 (0.00 s after his wind-up begins)
+wait stance "Sparring Master" windup
+press X 0.1
+shots 36 a-met-1
+sleep 0.8
+
+step parry 2 (0.08 s after his wind-up begins)
+wait stance "Sparring Master" windup
+sleep 0.08
+press X 0.1
+shots 36 a-met-2
+sleep 0.8
+
+step parry 3 (0.16 s after his wind-up begins)
+wait stance "Sparring Master" windup
+sleep 0.16
+press X 0.1
+shots 36 a-met-3
+sleep 0.8
+
+step parry 4 (0.24 s after his wind-up begins)
+wait stance "Sparring Master" windup
+sleep 0.24
+press X 0.1
+shots 36 a-met-4
+sleep 0.8
+
+step parry 5 (0.32 s after his wind-up begins)
+wait stance "Sparring Master" windup
+sleep 0.32
+press X 0.1
+shots 36 a-met-5
+sleep 0.8
+
+step parry 6 (0.40 s after his wind-up begins)
+wait stance "Sparring Master" windup
+sleep 0.4
+press X 0.1
+shots 36 a-met-6
+sleep 0.8
+
+step parry 7 (0.48 s after his wind-up begins)
+wait stance "Sparring Master" windup
+sleep 0.48
+press X 0.1
+shots 36 a-met-7
+sleep 0.8
+
+step parry 8 (0.56 s after his wind-up begins)
+wait stance "Sparring Master" windup
+sleep 0.56
+press X 0.1
+shots 36 a-met-8
+sleep 0.8
+
+dump
+quit

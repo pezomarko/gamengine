@@ -234,3 +234,68 @@ fn the_six_zones_nodes_are_the_reference_s() {
     }
     assert_eq!(same, nodes);
 }
+
+/// A road's shoulders wear the verge only on the open grass and by the fields (`[verge] on`,
+/// G16): through the drawn moor and the marsh they wear the heather and the marsh, so that no
+/// bright meadow lies in blobs along the roads there, while the grass zones keep their verge.
+#[test]
+fn a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass() {
+    let (g, _) = country_ground();
+    let six = Six::load(&dir("six"), &["hm", "of", "lc", "sm", "rm", "sc"]).unwrap();
+    let mut inp = Inputs::load(&dir("pair")).unwrap();
+    for c in &six.palette {
+        if !inp.palette.iter().any(|p| p.key == c.key) {
+            inp.palette.push(c.clone());
+        }
+    }
+    let h = super::super::heights::round(g).unwrap();
+    let water = super::water::levels(g, &inp, &six).unwrap();
+    let sk = super::kinds::SixKinds::new(&inp, &six, g, water).unwrap();
+    let key = |k: &str| inp.palette.iter().position(|c| c.key == k).unwrap() as u8;
+    let (verge, moor, marsh) = (key("bo_verge"), key("bo_moor"), key("bo_marsh"));
+    let (moor_line, marsh_line) = (inp.pts("moor").unwrap(), inp.pts("marsh").unwrap());
+    let rs = g.six_roads.as_ref().unwrap();
+    let s = &g.sheet;
+    // shoulders (formation beyond the width) in the moor, in the marsh, and verges anywhere
+    let (mut in_moor, mut in_marsh, mut verges, mut wrong) = (0, 0, 0, Vec::new());
+    for j in 0..s.h - 1 {
+        for i in 0..s.w - 1 {
+            let n = s.idx(i, j);
+            let d = g.road_at[n];
+            if g.tag[n] != tag::ROAD || d.is_nan() || !sk.decides(g.zone[n]) {
+                continue;
+            }
+            if f64::from(d) <= rs.roads[usize::from(g.road_of[n]) - 1].half {
+                continue;
+            }
+            let (x, y) = (s.x(i) + s.step / 2.0, s.y(j) + s.step / 2.0);
+            let k = sk.of(g, &h, i, j);
+            verges += usize::from(k == verge);
+            if super::super::geom::in_poly(&moor_line, x, y) {
+                in_moor += 1;
+                if k != moor {
+                    wrong.push(format!("({x:.0}, {y:.0}) in the moor wears {k}"));
+                }
+            } else if super::super::geom::in_poly(&marsh_line, x, y) {
+                in_marsh += 1;
+                if k != marsh {
+                    wrong.push(format!("({x:.0}, {y:.0}) in the marsh wears {k}"));
+                }
+            }
+        }
+    }
+    println!("shoulder cells: {in_moor} in the moor, {in_marsh} in the marsh, {verges} verges");
+    for w in wrong.iter().take(20) {
+        println!("  {w}");
+    }
+    assert!(
+        in_moor > 100 && in_marsh > 20,
+        "the roads cross the moor and the marsh"
+    );
+    assert!(verges > 100, "the grass zones keep their verges");
+    assert!(
+        wrong.is_empty(),
+        "{} shoulders off their ground",
+        wrong.len()
+    );
+}

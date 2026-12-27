@@ -1240,7 +1240,8 @@ bit.
   open solids it floods against (once a second, not every tick), and the renewal reads the
   bodies of its own tick (the director's view refreshed first): a body that came in that tick
   was held for a second later.
-- **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
+- **A mind's search on land stopped at 20,000 nodes** (until 2026-12-26, the next line;
+  `MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
   table, so a search for a body it cannot reach expands its whole cap. A chase within a leash
@@ -1402,7 +1403,8 @@ search's cost but how many of their end tiles the walks before them had left hel
 road costs is in the fine searches: with its estimate halved a search expands more nodes, and
 the walk's steering took 9.6 s of the machine's time over its 425.7 s against 5.1 s over 367.6
 s, 22.4 ms a second walked against 13.9, 61% more. (A zone's minds search the tiles round
-their posts, and their searches stop at 20,000 nodes whatever the road.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
+their posts, and their searches share 4,096 nodes a tick whatever the road: "All the minds'
+searches of a tick share 4,096 nodes", above, since 2026-12-26.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
 bit a node).
 
 Rejected: roads as places (the brief's); a road's cost by its distance from the plan's lines
@@ -4084,6 +4086,39 @@ cell's middle (a cell is 4 m):
   pins move, the pair's not. Not done: the mill's yard and the smith's plot (their lines
   from a door to a gate are a rule more each).
 
+**The west wall joins the mountains' rule (2026-12-27, package G14, second part).** The
+west wall's valley face is the valley's own ground (zone `mv`) between its border with
+Quarry Hills and its floor, so the ring's rule, which moves only nodes outside every zone,
+left it a smooth curtain. `[mountains] west` gives it the relief (not the skyline). Measured
+first: the crest lies on the border in the north (600 to 640 m) and up to 70 m inside the
+valley in the south (430 to 500 m), and where the face is steeper than the keep it is only 40
+to 80 m across, a tenth of the ring's faces.
+- *What moves*: the valley's nodes within 300 m of `border.qh_mv`, between its ends (growing
+  over 300 m inside either), none within 8 m of the border (the crest where it lies there,
+  and the seam with Quarry Hills' ground: no node of another zone moves), the relief growing
+  over the next 40 m. The keep is the ring's (its seeds the zones' nodes but the face's,
+  what another rule wrote, and the face's nodes within 12 m of a solid: the West Pass's walls
+  run on into the steep ground), with a margin of 18 m and a fade of 12 (at 12 m the land
+  check's flood came within three nodes of moved ground at the face's foot), and no growth by
+  height over the foot (the nearest kept ground is as often the crest as the floor).
+- *Its kinds, trees and strewn things stay*: a node of the face moves only where every cell
+  it touches stays steeper than 45 degrees before and after; a node that would make one
+  gentler goes back, until none does. Without it the face's new gentler cells took a tree
+  and four rocks more (the counts of designer 1's tables would have moved).
+- Measured on the first build: 52,891 nodes of the face looked at, 7,791 moved, by up to
+  68 m; `land check` on the three builds reports what it reported but the bytes; the tiles'
+  packed bytes 4,763 more on the first build (7,402,276 to 7,407,039), 4,775 on the lake,
+  4,779 on the country, raw the same. Eight check heights on the face (1,660 to 1,740 m
+  east, where no body walks) are the land's (the test's comment). The first, lake and
+  country pins move.
+- *Review RV10* (the same day): the walked-ground test keeps three nodes round a reached
+  cell (the rule's 12 m; two before), and the same comparison on the country is an ignored
+  test beside it (run: 3,638,711 cells reached, no kept node moved, no node of another
+  zone, the flood the same). The skyline and the relief add: the rule moves the ground by up
+  to 151.9 m up and 160.3 m down, not the 90 and 80 m of each part said above. The relief's
+  two fades (30 m from the kept ground, 120 m to its reach) are numbers of `[mountains]
+  relief` now.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
@@ -4180,6 +4215,36 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
   Until then two bodies at peace block each other as any two do.
+  2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
+  for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
+  fire" too, where until now Purify and Healing Spring washed nobody but the caster.
+  2026-12-27 (package K13; review RV8, finding 2): a body at peace is no shield and no healer in
+  others' fights. Where a blow, a bolt or a harmful area chooses its targets, a body at peace with
+  its owner (or one not yet in) is passed over: it takes no place among a blow's targets or an
+  area's `max_targets`, and a bolt flies on through it. No help (a boon or a cleanse) passes
+  between a body at peace and one that hurt or was hurt by a person within `PVP_REST_MS` (five
+  minutes), either way. A body that only spares its own side ("No friendly fire") is not passed
+  over: a bolt still stops at the friend it meets (MATRIX.md 26). What a body threw goes with it
+  when it leaves the zone, as its swings did (review RV11, finding 2): a bolt or an area whose
+  owner is gone was asked of nobody's peace, and it kept hurting after its owner left; kept with
+  the owner's flag remembered at the throw was rejected, as that leaves a leaver's damage going.
+- **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
+  no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
+  bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
+  through by every body; all of it ends with the first frame its client sends (the first that
+  comes, not the first that runs: one frame sent again and again stays the queue's reserve and
+  never runs, and the body was out of harm for good, review RV11 finding 1). A browser's client
+  sends no frame while it fetches its land, so the wait still covers it; one that sends nothing
+  is put out at the first-input limit as before. From the Welcome to the first frame
+  its player has not seen the world: natively 0.3 s, in a browser on land seconds to tens of
+  seconds (the land is fetched first), and a bound character set down beside a camp was dead
+  before it. The zone's keeper says it of every session's arriving body, on a map as on land
+  (gm-core's `Player::waits`, `waiting()` while no frame has run); a test's or an offline game's
+  body is in from the start. The wait stays bounded by the session's first-input limit, 120 s,
+  after which the session ends as before; holding the first frame back gains nothing, the body
+  cannot act either. The client is not told: until the bit of the next package it predicts the
+  body as solid and is corrected if it walks into one. Rejected: the client sending a frame
+  before it has the world (it would then stand in a world it cannot see, the fault itself).
 - **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
   land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
   the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
@@ -4194,8 +4259,8 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
   open to the character, as the Arena's. Within 5 m of a shut gate's bar the tracker says its
   sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
-  finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`). **Today's stacks shut nobody**: no
-  land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
+  finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
+  **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
   leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
   for everybody) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
   table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
@@ -4431,3 +4496,85 @@ bed under that level out of it): that it is not drawn is the client's to look at
 panel a walker met going out through the East, South and West Gates was the pair's shut gate
 boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
 0x8010eb0429e8105a.
+
+**The country held against the order** (2026-12-27, package G15: a designer's table of the City
+and the seven blocked-out zones against the owner's order, kept outside the repository as "The
+country held against the order"; 108 rows, 87 stand, 21 in part, none missing). What the zones'
+tables cure:
+
+*The ways out's names, a post's arm.* A place of the six zones' table stands in a build when its
+middle lies inside an open zone (a solid goes to the nearest): the Broken Bridge's, the Sea
+Bridge's and the Old Causeway's areas, drawn over their whole decks, had their middles over the
+void and were left out with the last two's goals, so a walker on a way out read no name. Each
+area is now a box about its deck's foot whose middle lies inside the zone (the Broken Bridge's
+120 m from the road's end along the deck; the Sea Bridge's 84 m over the road's last stretch and
+the deck; the Old Causeway's 260 m, from inside Salt Marsh along the road over the flats, which
+lie outside every zone, to the deck), and the three goals stand on the roads 12 m inside the
+zones' lines (the Broken Bridge's had been moved off the deck's side, over the gorge). The Old
+Forest's post where the moor road leaves the West Road points to High Moor at 101 degrees, along
+the road; it said 195, the bearing of the join's short piece. Rejected: the generator keeping a
+place by the nearest zone as it keeps a solid (its code, not a table's; it would keep a box
+drawn over the void). The country's pin 0x057198a45ef65fdf; its areas 62, its goals 36.
+
+*The ways out over the void read closed where a walker meets them.* The Broken Bridge ran its
+deck 432 m out and the Sea Bridge 734 m, the Old Causeway 362 m, each breaking off at its far
+end: from the road's end and from the deck a walker saw the deck run on into the gorge's far
+wall or the sea's line, and the end showed only on the last metres. Each is now broken at its
+second span (the order's "a bridge broken at its second span"), in the six zones' table: the
+deck from 4 m back on its road to 60, 42 and 26 m out, a half-width stub 4 to 6 m past that,
+the two parapets stopping short of it at different lengths; the second pier gone with the
+fallen spans, so that the nearest standing thing is 28 to 67 m beyond the deck's end (out of a
+jump's reach); every later pier left on the drawn line to the drawn deck's end, its top lowered
+by a pattern (1 to 23 m), a row of stumps across the gorge or the water with nothing on them.
+`params.toml` says the breaks; the ground's ramps to the decks are as they were. Rejected: the
+Old Causeway under water (a deck a body may stand on below the surface, the water rule's edge);
+a sign or a barrier at the break (dressing, and a wall the order does not ask for); keeping the
+long decks with a marker at their ends (a walker still meets the deck running on).
+
+*The landmarks given mass, within the plan.* Where the plan's landmark did not carry from where
+a walker steers by it, its boxes grew in the six zones' table: the Dead Oak to 55 m (was 45),
+its trunk 5 m thick, four limbs at four heights and four yaws with short tips (two long
+upturned arms read as a cactus); the Standing Stones 3.5 by 1.9 m and 1.3 times taller (12 to
+14 m); the Beacon's tower 8 m square and 28 m over its pad, its brazier 4 m, and on it a fire
+of the lantern's flat light colour, 3 m (the flame and its light raised onto it); the Ferry
+House's mast 35 m and 1 m thick, its yard 8 m, its flag 6 by 4 m. One broadleaf of the Old
+Forest gives way to the oak's footprint (63,826 trees by rule). Seen: close and at a few hundred
+metres each reads as what it is; from a kilometre the stones, the Beacon and the oak are still
+small at true scale in the far air, the client's (its list). Rejected: a new model (none is
+needed for boxes); a landmark taller than the plan's character (a 45 m oak is already twice the
+canopy). Pins: `country` 0x91dc1fb52ccfdb24, `lake` 0x9b93916c7f667bc5.
+
+*The Bell Tower taller, broader, dark at its top* (the orchestrator's decision of 2026-12-27:
+the owner's "the tallest thing in the world and visible from every neighbouring zone", and 10
+to 19 px of pale spire is not that). In the City's table the tower stands 121 m over the square
+(was 81: one and a half times), its shaft 20 m square (was 14) with its middle 3 m south so that
+its north face stays where the walk from the West Pass ends, 7 m north of the middle; its belfry
+a dark core within four dark piers, its roof dark and its spire a dark red, both in paints of
+their own drawn flat (`bo_tower_top`, `bo_spire_top`: no tile; the pair's palette), the bell
+beam's row now the belfry's core. Measured, its visible height in px of a 1080 frame (the tower
+painted flat in a scratch build and the frames compared): from Quarry Hills' North Road (2.2
+km) 22 before, 37 after; Lake Country's fork (2.3 km) 13, 29; River Mouth's South Road (2.7 km)
+12, 24; the Old Forest's West Road (2.0 km) 13, 30; High Moor's road (3.5 km) 15, 24; through
+the South Gate's arch 29, 35; the valley's West Pass road (V34, 3.4 km) 14, 24; Sea Cliffs'
+downs road (3.3 km) 24 after; from where the Narrows open (V33, 2.9 km) and from Salt Marsh's
+forest road (3.1 km) none, the ground and the wood stand between. Seen: close (320 m) the dark
+top reads as such; from 2 km on the far air brings the whole tower to its fog's colour, so that
+there the height carries it and the dark does not (the client's far air, on its coder's list).
+Rejected: more than one and a half times (the decision's bound); a lit or emissive top (the
+client's). Pins: the pair 0xa171d1762448613d, the first build 0xe85f5c736fd338e7, `lake`
+0xdfa27602db0604f0, `country` 0xa9bbd979adb7eca1.
+
+*The country's postcards.* One frame a zone that says what the zone is, its landmark from its
+arrival or its main road, nine with the valley's (its view V06): the eight eyes are rows P02 to
+P09 of the pair's and the six zones' `views.csv` (read by people), so the set the owner is shown
+can be taken again on any build.
+**The verges where the ground is not grass** (2026-12-27, package G16). A road's shoulders (its
+formation beyond its width, 1.5 to 2 m) wear the verge only where the ground they cross is the
+open grass or a field (`params.toml [verge] on`); through the heather, the rough, the forest
+floor, the clearing, the marsh, the flats and the downs they wear that ground. The verge is the
+valley's meadow, and a shoulder falls on a 4 m cell's corner node only here and there, so along
+every road through the moor and the marsh it came out as bright green blobs. Kinds only: no
+height, solid or place moves, and the roads' own cells stay `bo_road`; the navigation loses the
+shoulders off the grass as road (543 shoulder cells in the moor, 524 in the marsh; 1,943 verges
+stay). Rejected: a drier verge tint for every zone (the verge is one row, and the valley turned a
+drier one down). Test `a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass`.

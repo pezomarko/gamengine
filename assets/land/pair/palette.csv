@@ -31,6 +31,8 @@ bo_roof_light,190,120,92,built,"roofs of class light (rC, 513)",roof_tile lighte
 bo_slate,80,88,104,built,"roofs of class slate (rS, 9) and the three civic buildings",roof_slate,yes
 bo_tower,236,228,210,built,the Bell Tower's shaft and belfry,stone_wall pale,yes
 bo_spire,190,60,40,built,"the Bell Tower's spire: the one red top of the world",roof_tile red,yes
+bo_tower_top,72,64,60,built,"the Bell Tower's belfry and its roof: a dark stone, flat, so that the top stands against the far air (2026-12-27)",flat colour always,-
+bo_spire_top,128,36,28,built,"the Bell Tower's spire since 2026-12-27: its red, dark and flat",flat colour always,-
 bo_timber,120,92,64,built,"the Great Crane; the test edge's gates; the bell beam; the closed gates' panels",wood_dark,yes
 bo_stone,140,140,144,built,"the test edge's field wall, outcrops, boulders, the well's curb, the counterweight, chimneys, the tunnel portal",stone_rough,no
 bo_dark,24,24,30,built,the North Tunnel's dark above the rockfall,flat colour always,-

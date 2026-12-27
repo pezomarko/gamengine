@@ -1,0 +1,129 @@
+# The Soldier kit's sound sets in the form of assets/content/sounds.toml as committed on skills/standard
+# at 8b7e400e (SOUND.md 2.1, CONTENT.md 3): the lines of sound_sets.toml that the table can hold today, set by
+# set, for his rows' `sound = "<key>"` (SOLDIER-KIT.md 3.5). A6, team Abilities, designer seat, 2026-12-24.
+# Checked by sounds_check.py against the committed rules (its beats, fields, places, ranges, the statuses'
+# names), not by `gm-tools content check`, which nothing here ran.
+#
+# Two things the content check will refuse until they exist, and that are this kit's to bring:
+# - the patches his lines name and the synthesiser lacks: his eight (patches.toml: slash_swing, slash_hit,
+#   pierce_hit, shield_wood, shield_iron, gunshot, ram, crack) and her four of the blunt and boon families
+#   (../sorceress/patches.toml: blunt_swing, blunt_hit, boon_land, boon_end): P7a;
+# - a row naming each set (`sound = "sword"` on the sword's row, and so on): P14.
+# What the table cannot hold yet is listed at the foot of this file, each with SOLDIER-KIT.md 6's number.
+#
+# `vary`: the chain's three stages vary by 0.03, not today's 0.08, so that the Backcut stays a whole tone over
+# the Sword and the Downcut a fifth under it whoever plays them; the other blows and hits keep today's 0.08;
+# a gun's shot 0.03; a mark 0. `at`: GRIP is `palm_r`, SHIELD and BOSS `palm_l`, FIST_R `palm_r`, TOE_R `feet`,
+# MUZZLE `spawn`, HIT `hit` (SOLDIER-KIT.md 0.4); today each beat is heard where its rule puts it (SOUND.md 2.1).
+
+[[set]]
+key = "sword"
+strike = { patch = "slash_swing", pitch = 1.00, vary = 0.03, gain = 0.75, at = "palm_r" }
+hit = { patch = "slash_hit", pitch = 1.00, vary = 0.03, gain = 0.90, at = "hit" }
+
+[[set]]
+key = "sword_2"
+strike = { patch = "slash_swing", pitch = 1.12, vary = 0.03, gain = 0.70, at = "palm_r" }
+hit = { patch = "slash_hit", pitch = 1.06, vary = 0.03, gain = 0.90, at = "hit" }
+
+[[set]]
+key = "sword_3"
+windup = { patch = "dash", pitch = 0.62, gain = 0.25, at = "feet", stop = ["strike"] }
+strike = { patch = "slash_swing", pitch = 0.70, vary = 0.03, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.80, gain = 0.45 } }
+hit = { patch = "slash_hit", pitch = 0.62, vary = 0.03, gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.70, gain = 0.70 } }
+
+[[set]]
+key = "thrust"
+strike = { patch = "slash_swing", pitch = 1.55, vary = 0.08, gain = 0.55, at = "palm_r", layer = { patch = "blunt_swing", pitch = 1.70, gain = 0.20 } }
+hit = { patch = "pierce_hit", pitch = 1.00, vary = 0.08, gain = 0.90, at = "hit" }
+
+[[set]]
+key = "shield_bash"
+strike = { patch = "blunt_swing", pitch = 0.85, vary = 0.08, gain = 0.65, at = "palm_l" }
+hit = { patch = "blunt_hit", pitch = 0.85, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "shield_wood", pitch = 1.00, gain = 0.70 } }
+
+# The guard: raised is its window opening. A blow blocked and the guard broken have no beat yet (6, #6).
+[[set]]
+key = "shield_wall"
+open = { patch = "blunt_swing", pitch = 0.70, gain = 0.25, at = "palm_l" }
+
+[[set]]
+key = "overhead"
+windup = { patch = "dash", pitch = 0.55, gain = 0.30, at = "feet", stop = ["strike"] }
+strike = { patch = "slash_swing", pitch = 0.62, vary = 0.08, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.70, gain = 0.55 } }
+hit = { patch = "slash_hit", pitch = 0.55, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.60, gain = 0.85 } }
+
+# The wave: no impact_body line (the wave goes on through a body: its hit is heard, at most three a frame).
+[[set]]
+key = "illusion_slash"
+cast = { patch = "launch", pitch = 0.80, gain = 0.35, at = "palm_r", stop = ["release", "cut"] }
+release = { patch = "slash_swing", pitch = 0.95, vary = 0.08, gain = 0.80, at = "spawn", layer = { patch = "launch", pitch = 1.20, gain = 0.35 } }
+hit = { patch = "slash_hit", pitch = 1.15, vary = 0.08, gain = 0.80, at = "hit", most = 3 }
+impact = { patch = "slash_hit", pitch = 1.60, vary = 0.08, gain = 0.40, at = "impact" }
+
+# Exposed's crack is the blow's (its hit's layer); Weakened's tone is status/weaken's mark.
+[[set]]
+key = "break_armor"
+strike = { patch = "slash_swing", pitch = 0.85, vary = 0.08, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.90, gain = 0.35 } }
+hit = { patch = "slash_hit", pitch = 0.80, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "crack", pitch = 1.00, gain = 0.75 } }
+
+[[set]]
+key = "fists"
+strike = { patch = "blunt_swing", pitch = 1.30, vary = 0.08, gain = 0.45, at = "palm_r" }
+hit = { patch = "blunt_hit", pitch = 1.30, vary = 0.08, gain = 0.75, at = "hit" }
+
+[[set]]
+key = "fists_2"
+strike = { patch = "blunt_swing", pitch = 1.15, vary = 0.08, gain = 0.50, at = "palm_r" }
+hit = { patch = "blunt_hit", pitch = 1.15, vary = 0.08, gain = 0.80, at = "hit" }
+
+# Every body's bare-hands Kick: her kit's lines, the same.
+[[set]]
+key = "kick"
+strike = { patch = "blunt_swing", pitch = 0.95, vary = 0.08, gain = 0.60, at = "feet" }
+hit = { patch = "blunt_hit", pitch = 0.95, vary = 0.08, gain = 0.85, at = "hit" }
+
+# Every gun build's knife: quiet.
+[[set]]
+key = "knife"
+strike = { patch = "slash_swing", pitch = 1.40, vary = 0.08, gain = 0.40, at = "palm_r" }
+hit = { patch = "slash_hit", pitch = 1.30, vary = 0.08, gain = 0.70, at = "hit" }
+
+# A gun has no charge: no cast line (its one-tick CAST would otherwise play today's rising `cast`). The shot
+# is the projectile's release; the reload's five sounds and the shot's own reach have no field yet (6, #17, #18).
+[[set]]
+key = "musket"
+release = { patch = "gunshot", pitch = 1.00, vary = 0.03, gain = 1.00, at = "spawn" }
+hit = { patch = "pierce_hit", pitch = 0.85, vary = 0.08, gain = 0.90, at = "hit" }
+impact = { patch = "pierce_hit", pitch = 1.40, vary = 0.08, gain = 0.35, at = "impact" }
+refused = { patch = "click", pitch = 0.70, gain = 0.40, at = "listener" }
+
+# Each shot stops the one before it (a short fade): at ten a second the Carbine keeps three voices, not four.
+[[set]]
+key = "carbine"
+release = { patch = "gunshot", pitch = 1.60, vary = 0.03, gain = 0.55, at = "spawn", stop = ["release"] }
+hit = { patch = "pierce_hit", pitch = 1.10, vary = 0.08, gain = 0.70, at = "hit" }
+
+# The marks (SOLDIER-KIT.md 1.15): a status's beats are its own set's, whoever put it on.
+[[set]]
+key = "status/expose"
+ends = { patch = "boon_land", pitch = 1.60, gain = 0.40, at = "body" }
+
+[[set]]
+key = "status/weaken"
+mark = { patch = "boon_end", pitch = 0.62, gain = 0.45, at = "body" }
+
+# The getting up is the knockdown's end. The thud of the fall waits for a line's delay (6, #14): played at the
+# mark it would come 0.26 s before the body reaches the floor, so it is left out.
+[[set]]
+key = "status/knockdown"
+ends = { patch = "dash", pitch = 1.60, gain = 0.30, at = "body" }
+
+# What sound_sets.toml has that this table cannot hold yet (SOLDIER-KIT.md 6):
+#   #6   a blow blocked, by its damage kind (shield_wood and shield_iron at five pitches), and the guard broken:
+#        no `blocked` or `broken` beat; a blow all blocked is not heard today (cues.rs `struck`)
+#   #14  a line's delay: Mighty Strike's front meeting the floor 0.10 s after its strike (land 0.75, 0.50);
+#        the knockdown's thud 0.26 s after the fall began (land 0.70, 0.60 with blunt_hit 0.55, 0.40)
+#   #17  a shot's own reach: the musket's and the Carbine's 1/(1 + d/768) to 4,096 u; the reloads' 1/(1 + d/128)
+#   #18  the reloads' sounds at their times in the RELOAD stance (the musket's five, the Carbine's three)
+#   #19  `windup`, `open`, `refused`, `mark` and `ends` are read and kept and play nothing until P6's cues make them
