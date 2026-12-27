@@ -4054,9 +4054,11 @@ impl App {
             }
             _ => (32.0, true, crate::fx::Of::Unknown),
         };
+        // (Its yaw is the way it was cast: a cone's own, PROTOCOL.md 5.)
+        let (lies, fx) = ((e.pos, e.yaw), &mut self.scene.fx);
         self.scene
             .effects
-            .area(e.id, e.pos, r, harmful, of, &mut self.scene.fx);
+            .area(e.id, lies, r, None, harmful, of, fx);
     }
 
     /// Heard (SOUND.md 3): every new sample of every entity up to the render tick, the

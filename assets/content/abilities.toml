@@ -1391,6 +1391,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "chill_wave"
 name = "Frost Breath"
 icon = "ab_chill_wave"
+fx = "chill_wave"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "water"

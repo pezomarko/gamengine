@@ -97,13 +97,15 @@ struct Look {
 }
 
 /// What the client knows of an ability of the zone's pack: its row's own recipe, the verb
-/// of its first step, the kind of its first damage, and its bolt's size.
+/// of its first step, the kind of its first damage, its bolt's size, and the whole angle
+/// of its area where that is a cone (360 for every other).
 #[derive(Clone, Copy, Debug)]
 struct Known {
     recipe: Option<u16>,
     verb: u8,
     damage: Option<DamageType>,
     radius: f32,
+    arc_deg: f32,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -285,6 +287,17 @@ impl Book {
                             })
                         }),
                         radius: bolt.map_or(0.0, |p| p.radius),
+                        arc_deg: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area) => match area.shape {
+                                    gm_core::vocab::Shape::Cone { half_angle_deg, .. } => {
+                                        Some(half_angle_deg * 2.0)
+                                    }
+                                    _ => None,
+                                },
+                                _ => None,
+                            })
+                            .unwrap_or(360.0),
                     }
                 })
                 .collect();
@@ -334,6 +347,12 @@ impl Book {
     /// The kind of the ability's damage and its bolt's size, when the client knows them.
     pub fn bolt(&self, of: Of) -> (Option<DamageType>, f32) {
         self.known(of).map_or((None, 0.0), |k| (k.damage, k.radius))
+    }
+
+    /// The whole angle of the ability's area: its cone's, where the client knows the
+    /// ability and its area is one; else all round.
+    pub fn arc(&self, of: Of) -> f32 {
+        self.known(of).map_or(360.0, |k| k.arc_deg)
     }
 
     /// What `beat` draws for `of`, as a place among the book's looks: its row's recipe's,
@@ -437,7 +456,11 @@ impl Book {
             if (l.at.subject() == gm_model::fx::Subject::Body) != place.body {
                 continue;
             }
-            let fade = l.fade.map(|f| f.at(row, t, own));
+            // (A particle's fade runs over its own life: `particles::draw` asks for it.)
+            let fade = match l.shape {
+                Shape::Particles => None,
+                _ => l.fade.map(|f| f.at(row, t, own)),
+            };
             if fade.is_some_and(|f| f <= 0.0) {
                 continue;
             }
@@ -670,6 +693,15 @@ impl Book {
                         mesh.streak(point(k), point(k + 1), half, eye, tail_ink, head_ink);
                     }
                 }
+                Shape::Particles => {
+                    let from = super::particles::From {
+                        at: centre,
+                        fwd,
+                        left,
+                        eye,
+                    };
+                    super::particles::draw(mesh, l, row, t, &from, [rgb(0), rgb(1)]);
+                }
             }
         }
     }
@@ -713,7 +745,7 @@ pub(crate) mod tests {
     }
 
     /// The ink a test recipe is drawn in for a kind of damage: its place in `DAMAGES`.
-    fn ink_of(damage: usize, tone: usize) -> [f32; 3] {
+    pub(crate) fn ink_of(damage: usize, tone: usize) -> [f32; 3] {
         [damage as f32 / 10.0, tone as f32 / 4.0, 0.5]
     }
 
@@ -779,7 +811,7 @@ pub(crate) mod tests {
         windup: 0.15,
         active: 0.06,
     };
-    const EYE: Vec3 = Vec3::new(0.0, -300.0, 60.0);
+    pub(crate) const EYE: Vec3 = Vec3::new(0.0, -300.0, 60.0);
 
     fn body(key: u32, stance: u8, swing: Option<Swing>) -> Fighter {
         Fighter {
@@ -1017,7 +1049,11 @@ pub(crate) mod tests {
     }
     /// A book of one recipe whose `name` beat draws `layers`, with the test's inks and one
     /// point of the table (a staff's head, in the right hand); and that beat's look.
-    fn book_of(name: &str, lasts: Option<&str>, layers: &[&[(&str, &str)]]) -> (Book, u16) {
+    pub(crate) fn book_of(
+        name: &str,
+        lasts: Option<&str>,
+        layers: &[&[(&str, &str)]],
+    ) -> (Book, u16) {
         let mut m = own_recipes();
         m.points.push(gm_model::manifest::PointEntry {
             key: "staff_head".into(),
@@ -1036,7 +1072,7 @@ pub(crate) mod tests {
         (book, look.expect("the layers read"))
     }
 
-    const ROW: Row = Row {
+    pub(crate) const ROW: Row = Row {
         reach: 72.0,
         arc_deg: 90.0,
         radius: 96.0,
@@ -1046,7 +1082,7 @@ pub(crate) mod tests {
         cast: 0.4,
     };
 
-    fn place() -> Place {
+    pub(crate) fn place() -> Place {
         Place {
             body: true,
             feet: Vec3::new(100.0, 50.0, 0.0),
@@ -1057,7 +1093,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn drawn(book: &Book, look: u16, t: f32, own: f32, pass: Pass) -> Vec<FxVertex> {
+    pub(crate) fn drawn(book: &Book, look: u16, t: f32, own: f32, pass: Pass) -> Vec<FxVertex> {
         let ctx = Ctx {
             side: Side::Foe,
             harmful: true,
@@ -1074,7 +1110,7 @@ pub(crate) mod tests {
         mesh.verts
     }
 
-    fn at(v: &FxVertex) -> Vec3 {
+    pub(crate) fn at(v: &FxVertex) -> Vec3 {
         Vec3::from(v.pos)
     }
 

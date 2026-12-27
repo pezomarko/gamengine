@@ -135,6 +135,18 @@ impl Beat {
         }
     }
 
+    /// Whether it is a beat of a blow: its wind-up, its strike, its recovery.
+    pub fn of_a_blow(self) -> bool {
+        matches!(self, Beat::Windup | Beat::Strike | Beat::Recovery)
+    }
+
+    /// Whether what the beat dresses has a reach and an arc of its own, about a facing: a
+    /// blow (its wedge), and an area where it lies (a cone's length and angle about the
+    /// way it was cast; a disc's radius, all round).
+    pub fn has_an_arc(self) -> bool {
+        self.of_a_blow() || self.subject() == Subject::Place
+    }
+
     /// The beat's own span, when the row gives it one: what a ramp runs over that names no
     /// other (a wind-up's ramps over the wind-up, a cast's over the cast). A moment's is
     /// its `lasts`.
@@ -147,7 +159,8 @@ impl Beat {
     }
 }
 
-/// The row's own numbers a term may scale by: a blow's reach, a bolt's or an area's
+/// The row's own numbers a term may scale by: a blow's reach (and an area's: how far it
+/// goes from where it lies, a cone's length, a disc's radius), a bolt's or an area's
 /// radius, a bolt's speed, and the row's times in seconds (its wind-up, its active window,
 /// `sweep`, the least a blade is seen to pass in: the active window and no less than
 /// [`SWEEP_SECS`], and its cast).
@@ -207,9 +220,8 @@ impl Unit {
     pub fn of(self, beat: Beat) -> bool {
         match self {
             Unit::One => true,
-            Unit::Reach | Unit::Windup | Unit::Active | Unit::Sweep => {
-                matches!(beat, Beat::Windup | Beat::Strike | Beat::Recovery)
-            }
+            Unit::Reach => beat.has_an_arc(),
+            Unit::Windup | Unit::Active | Unit::Sweep => beat.of_a_blow(),
             Unit::Cast => matches!(beat, Beat::Cast | Beat::Cut),
             Unit::Radius => matches!(beat.subject(), Subject::Bolt | Subject::Place),
             Unit::Speed => beat.subject() == Subject::Bolt,
@@ -218,7 +230,8 @@ impl Unit {
 }
 
 /// The row's own numbers, as the frame gives them for the thing a beat dresses; what the
-/// thing has none of is 0.
+/// thing has none of is 0. An area's `reach` is how far it goes from where it lies and its
+/// `arc_deg` its cone's whole angle (360 for a disc).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Row {
     pub reach: f32,
@@ -675,10 +688,54 @@ pub enum Shape {
     Tongue,
     /// A ring facing the eye, of `n` streaks end to end; some may be left out.
     Ring,
+    /// So many particles, each born at the anchor in its turn and flying its own way out
+    /// of it (inside the row's arc, or all round), for a life of its own.
+    Particles,
+}
+
+/// What each particle of a layer is drawn as.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Each {
+    /// A diamond facing the eye, `r` across and `length` long (as long as across without),
+    /// turning: a mote, a crystal.
+    #[default]
+    Mote,
+    /// A thin diamond lying along its way, `length` long and `r` across at its waist, its
+    /// tail in the first colour and its head in the second: a shard, a spark, a drop.
+    Shard,
+    /// A soft six-sided round facing the eye, the first colour in its middle and the
+    /// second at its rim: a puff of mist, of smoke, of dust.
+    Puff,
+}
+
+impl Each {
+    pub const ALL: [Each; 3] = [Each::Mote, Each::Shard, Each::Puff];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Each::Mote => "mote",
+            Each::Shard => "shard",
+            Each::Puff => "puff",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Each> {
+        Each::ALL.into_iter().find(|e| e.name() == name)
+    }
+
+    /// The vertices one of them is drawn with.
+    pub fn vertices(self) -> usize {
+        match self {
+            Each::Mote => 12,
+            Each::Shard => 6,
+            Each::Puff => 18,
+        }
+    }
 }
 
 impl Shape {
-    pub const ALL: [Shape; 9] = [
+    pub const ALL: [Shape; 10] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -688,6 +745,7 @@ impl Shape {
         Shape::Rays,
         Shape::Tongue,
         Shape::Ring,
+        Shape::Particles,
     ];
 
     pub fn name(self) -> &'static str {
@@ -701,6 +759,7 @@ impl Shape {
             Shape::Rays => "rays",
             Shape::Tongue => "tongue",
             Shape::Ring => "ring",
+            Shape::Particles => "particles",
         }
     }
 
@@ -768,10 +827,26 @@ impl Shape {
                 ("turn", false),
                 ("skip", false),
             ],
+            Shape::Particles => &[
+                ("n", true),
+                ("out", true),
+                ("r", true),
+                ("life", true),
+                ("each", false),
+                ("arc", false),
+                ("pitch", false),
+                ("born", false),
+                ("again", false),
+                ("fall", false),
+                ("length", false),
+                ("spin", false),
+                ("vary", false),
+                ("seed", false),
+            ],
         }
     }
 
-    /// Whether the shape is drawn about the row's own arc, which only a blow has.
+    /// Whether the shape is drawn about the row's own arc, which a blow and an area have.
     pub fn needs_the_row_s_arc(self) -> bool {
         self == Shape::Edges
     }
@@ -1010,6 +1085,10 @@ pub const MAX_UNITS: f32 = 4096.0;
 pub const ROW_MOST: f32 = 256.0;
 pub const MAX_LASTS: f32 = 30.0;
 pub const MAX_COPIES: u8 = 64;
+/// The most particles of one layer, and how long before now a particle is asked where it
+/// was (what a shard lies along), in seconds.
+pub const MAX_PARTICLES: u8 = 96;
+pub const PARTICLE_LAG: f32 = 0.03;
 
 /// One layer of a beat, as read.
 #[derive(Clone, Debug, PartialEq)]
@@ -1066,6 +1145,23 @@ pub struct Layer {
     pub skip: u64,
     /// How far from its anchor it stands, in the body's frame: forward, left, up.
     pub off: [f32; 3],
+    /// What each particle is drawn as.
+    pub each: Each,
+    /// The least and the most a particle's way rises over the level, in degrees.
+    pub pitch: [f32; 2],
+    /// How long the particles are born over, one after another, and how long each lives:
+    /// seconds, or of the row's times.
+    pub born: Term,
+    pub life: Term,
+    /// Born again every `born`, each time on another way: a stream while its beat lasts.
+    pub again: bool,
+    /// How far a particle has sunk under its way, over its life.
+    pub fall: Term,
+    /// The shares by which the particles differ, each by its lot: how far it flies, how
+    /// large it is, how long it lives (0: all alike; 0.4: down to six tenths).
+    pub vary: [f32; 3],
+    /// What the lots are drawn by: another seed, other ways.
+    pub seed: u16,
 }
 
 impl Layer {
@@ -1095,6 +1191,8 @@ impl Layer {
                 return Err(Problem::Missing(name));
             }
         }
+        // (A particle's ramps run over its own life: a span whatever the beat.)
+        let lasts = lasts || shape == Shape::Particles;
         let at = get("at").ok_or(Problem::Missing("at"))?;
         // (A release is an area landing at its place, or a bolt leaving a body: either's.)
         let stands = |a: &Anchor| {
@@ -1169,34 +1267,7 @@ impl Layer {
                 return Err(Problem::Range("lift", l, "within 256 units of the anchor"));
             }
         }
-        // A term of a field: read, of numbers this beat's thing has, with a span to run over.
-        let term = |name: &'static str, text: &str| -> Result<Term, Problem> {
-            let term = Term::parse(text).map_err(|p| match p {
-                Problem::Word(w) => Problem::Value(name, w, "a word of a term there"),
-                Problem::Ends => Problem::Value(name, text.to_string(), "a whole term"),
-                Problem::NoRamp => Problem::Value(
-                    name,
-                    text.to_string(),
-                    "a ramp (a curve, `over`, `after` and `loop` need `->`)",
-                ),
-                other => other,
-            })?;
-            if let Some(unit) = term.units().into_iter().find(|u| !u.of(beat)) {
-                return Err(Problem::Value(
-                    name,
-                    unit.name().to_string(),
-                    "a number this beat's thing has",
-                ));
-            }
-            if term.runs_over_the_beat() && beat.span().is_none() && !lasts {
-                return Err(Problem::Value(
-                    name,
-                    text.to_string(),
-                    "a ramp with a span (`over` or `loop`: this beat has no time of its own)",
-                ));
-            }
-            Ok(term)
-        };
+        let term = |name: &'static str, text: &str| Layer::term(name, text, beat, lasts);
         let ranged = |name: &'static str,
                       default: f32,
                       (lo, hi): (f32, f32),
@@ -1230,12 +1301,11 @@ impl Layer {
                 ));
             }
         };
-        let of_a_blow = Unit::Reach.of(beat);
-        if (arc == Arc::Row || shape.needs_the_row_s_arc()) && !of_a_blow {
+        if (arc == Arc::Row || shape.needs_the_row_s_arc()) && !beat.has_an_arc() {
             return Err(Problem::Value(
                 if arc == Arc::Row { "arc" } else { "shape" },
                 if arc == Arc::Row { "row" } else { shape.name() }.to_string(),
-                "of this beat: only a blow has an arc of its own",
+                "of this beat: only a blow and an area have an arc of their own",
             ));
         }
         let sweep = share("sweep")?;
@@ -1295,17 +1365,26 @@ impl Layer {
         };
         let n = match get("n") {
             None => 1,
-            Some(text) => match text.parse::<u8>() {
-                Ok(n) if (1..=MAX_COPIES).contains(&n) => n,
-                _ => {
+            Some(text) => match (text.parse::<u8>(), shape == Shape::Particles) {
+                (Ok(n), false) if (1..=MAX_COPIES).contains(&n) => n,
+                (Ok(n), true) if (1..=MAX_PARTICLES).contains(&n) => n,
+                (_, false) => {
                     return Err(Problem::Value(
                         "n",
                         text.to_string(),
                         "a whole number from 1 to 64",
                     ));
                 }
+                (_, true) => {
+                    return Err(Problem::Value(
+                        "n",
+                        text.to_string(),
+                        "a whole number from 1 to 96: the most particles of a layer",
+                    ));
+                }
             },
         };
+        let flight = Flight::parse(fields, beat)?;
         let from = match get("from") {
             None => 0.0,
             Some(text) => match number("from", text)? {
@@ -1422,6 +1501,325 @@ impl Layer {
                         "three numbers: forward, left, up",
                     ));
                 }
+            },
+            each: flight.each,
+            pitch: flight.pitch,
+            born: flight.born,
+            life: flight.life,
+            again: flight.again,
+            fall: flight.fall,
+            vary: flight.vary,
+            seed: flight.seed,
+        })
+    }
+
+    /// A term of a field: read, of numbers this beat's thing has, with a span to run over
+    /// (`spanned`: the beat has one for a ramp that names none).
+    fn term(name: &'static str, text: &str, beat: Beat, spanned: bool) -> Result<Term, Problem> {
+        let term = Term::parse(text).map_err(|p| match p {
+            Problem::Word(w) => Problem::Value(name, w, "a word of a term there"),
+            Problem::Ends => Problem::Value(name, text.to_string(), "a whole term"),
+            Problem::NoRamp => Problem::Value(
+                name,
+                text.to_string(),
+                "a ramp (a curve, `over`, `after` and `loop` need `->`)",
+            ),
+            other => other,
+        })?;
+        if let Some(unit) = term.units().into_iter().find(|u| !u.of(beat)) {
+            return Err(Problem::Value(
+                name,
+                unit.name().to_string(),
+                "a number this beat's thing has",
+            ));
+        }
+        if term.runs_over_the_beat() && beat.span().is_none() && !spanned {
+            return Err(Problem::Value(
+                name,
+                text.to_string(),
+                "a ramp with a span (`over` or `loop`: this beat has no time of its own)",
+            ));
+        }
+        Ok(term)
+    }
+
+    /// Particle `k` of a layer of particles at the beat's time `t` (seconds), for the
+    /// row's numbers: where it is on its way, or nothing before it is born and after its
+    /// life. The one arithmetic of it, for the check's tests and for the client's frame:
+    /// every number its lot's (`lot`), none kept from the frame before.
+    ///
+    /// It is born at `born * (k + lot) / n` (one after another, evenly), and with `again`
+    /// once more every `born` after, each round by other lots. Its way leaves the anchor
+    /// `yaw` degrees left of the facing (each in a part of its own of the row's arc, or of
+    /// the whole round: any `n` fills it evenly) and `pitch` degrees over the level. Its
+    /// terms run over its own life: `out` along its way, `fall` under it, `r` and `length`
+    /// its size, `fade` its strength. By its lots it flies, is as large and lives up to
+    /// `vary` less than the layer says: none flies farther than `out`.
+    pub fn particle(&self, k: u8, row: &Row, t: f32) -> Option<Particle> {
+        let born = self.born.at(row, 0.0, 0.0).max(0.0);
+        let birth = born * (k as f32 + lot(self.seed, k, 0, 0)) / self.n.max(1) as f32;
+        let since = t - birth;
+        if since < 0.0 {
+            return None;
+        }
+        let (round, age) = if self.again {
+            let every = born.max(LEAST_SPAN);
+            let round = (since / every).floor();
+            (round as u32, since - round * every)
+        } else {
+            (0, since)
+        };
+        let lot = |i: u8| lot(self.seed, k, round, i);
+        let life = (self.life.at(row, 0.0, 0.0) * (1.0 - self.vary[2] * lot(1))).max(LEAST_SPAN);
+        if age >= life {
+            return None;
+        }
+        // Each has a part of the arc of its own, and its lot's place inside it: the arc is
+        // filled evenly whatever `n`, and no two fly one way. The parts are taken a stride
+        // apart, so that those born one after another leave ways apart.
+        let n = self.n.max(1) as u32;
+        let part = (k as u32 * stride(n)) % n;
+        let share = (part as f32 + 0.1 + 0.8 * lot(2)) / n as f32;
+        let yaw = match self.arc {
+            Arc::Row => (share - 0.5) * row.arc_deg,
+            Arc::Round => share * 360.0,
+        };
+        let pitch = self.pitch[0] + (self.pitch[1] - self.pitch[0]) * lot(3);
+        let far = 1.0 - self.vary[0] * lot(4);
+        let size = 1.0 - self.vary[1] * lot(5);
+        let at = |age: f32| {
+            (
+                self.out.at(row, age, life) * far,
+                self.fall.at(row, age, life),
+            )
+        };
+        let (out, fall) = at(age);
+        // A shard is no longer than it is far out: it grows out of its anchor, and its
+        // tail never lies behind it (through the body that breathes it).
+        let length = self.length.at(row, age, life) * size;
+        let length = match self.each {
+            Each::Shard => length.min(out.abs()),
+            Each::Mote | Each::Puff => length,
+        };
+        Some(Particle {
+            yaw,
+            pitch,
+            out,
+            fall,
+            was: match self.each {
+                Each::Shard => at((age - PARTICLE_LAG).max(0.0)),
+                Each::Mote | Each::Puff => (out, fall),
+            },
+            r: self.r.at(row, age, life) * size,
+            length,
+            fade: self.fade.map_or(1.0, |f| f.at(row, age, life)),
+            turn: lot(6) + self.spin * age * if lot(7) < 0.5 { -1.0 } else { 1.0 },
+        })
+    }
+
+    /// Whether every particle of the layer has lived by the beat's time `t`: the last was
+    /// born at `born` and lives `life` at most, and they are not born `again`. A frame
+    /// asks before it asks for each.
+    pub fn spent(&self, row: &Row, t: f32) -> bool {
+        let born = self.born.at(row, 0.0, 0.0).max(0.0);
+        !self.again && t >= born + self.life.at(row, 0.0, 0.0).max(LEAST_SPAN)
+    }
+
+    /// The most vertices a layer of particles is drawn with in a frame: all of them alive.
+    pub fn particles_vertices(&self) -> usize {
+        match self.shape {
+            Shape::Particles => self.n as usize * self.each.vertices(),
+            _ => 0,
+        }
+    }
+}
+
+/// A particle of a layer at a moment of its beat (`Layer::particle`), in the frame of what
+/// its layer stands on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Particle {
+    /// Its way: degrees left of the facing, and degrees over the level.
+    pub yaw: f32,
+    pub pitch: f32,
+    /// How far along its way it is, and how far it has sunk under it.
+    pub out: f32,
+    pub fall: f32,
+    /// The same `PARTICLE_LAG` before: what a shard lies along (a shard's alone: a mote's
+    /// and a puff's are where it is).
+    pub was: (f32, f32),
+    /// Its size now: across, and along.
+    pub r: f32,
+    pub length: f32,
+    /// Its strength now: times both alphas.
+    pub fade: f32,
+    /// How far it has turned, in turns.
+    pub turn: f32,
+}
+
+/// How many parts of the arc apart two particles born one after another fly: the golden
+/// section of `n`, or the next number that shares no divisor with it (so that every part
+/// is taken once).
+fn stride(n: u32) -> u32 {
+    let shared = |mut a: u32, mut b: u32| {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    };
+    let near = ((n as f32 * 0.618_034).round() as u32).max(1);
+    (near..=n).find(|s| shared(*s, n) == 1).unwrap_or(1)
+}
+
+/// A particle's lot: a number from 0 to under 1 for the layer's `seed`, the particle `k`,
+/// the `round` of its births and which of its numbers it is for (`i`). Whole numbers
+/// mixed (the `lowbias32` finisher), so the same on every machine and in every build.
+pub fn lot(seed: u16, k: u8, round: u32, i: u8) -> f32 {
+    let mut x = ((seed as u32) << 16) ^ ((k as u32) << 8) ^ i as u32;
+    x = x.wrapping_add(round.wrapping_mul(0x9e37_79b9)) ^ 0x6d2b_79f5;
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb_352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846c_a68b);
+    x ^= x >> 16;
+    (x >> 8) as f32 / 16_777_216.0
+}
+
+/// The fields of a layer of particles that no other shape has, as read.
+struct Flight {
+    each: Each,
+    pitch: [f32; 2],
+    born: Term,
+    life: Term,
+    again: bool,
+    fall: Term,
+    vary: [f32; 3],
+    seed: u16,
+}
+
+impl Flight {
+    /// How long: a term that does not change, in seconds or of the beat's row's times,
+    /// from `least` to 30 seconds.
+    fn time(
+        name: &'static str,
+        text: Option<&str>,
+        beat: Beat,
+        least: f32,
+    ) -> Result<Term, Problem> {
+        let Some(text) = text else {
+            return Ok(Term::constant(0.0));
+        };
+        let term = Term::parse(text).map_err(|p| match p {
+            Problem::Word(w) => Problem::Value(name, w, "a word of a term there"),
+            _ => Problem::Value(name, text.to_string(), "a whole term"),
+        })?;
+        let fits =
+            term.is_constant() && term.units().into_iter().all(|u| u.is_time() && u.of(beat));
+        if !fits {
+            return Err(Problem::Value(
+                name,
+                text.to_string(),
+                "seconds, or of this beat's row's times (`0.1 + 0.5 x cast`)",
+            ));
+        }
+        let (lo, hi) = term.bounds(MAX_LASTS);
+        match [lo, hi]
+            .into_iter()
+            .find(|v| !(least..=MAX_LASTS).contains(v))
+        {
+            Some(v) if least > 0.0 => Err(Problem::Range(
+                name,
+                v,
+                "from 0.02 to 30 seconds, whatever the row's time",
+            )),
+            Some(v) => Err(Problem::Range(name, v, "from 0 to 30 seconds")),
+            None => Ok(term),
+        }
+    }
+
+    fn parse(fields: &[(&str, &str)], beat: Beat) -> Result<Flight, Problem> {
+        let get = |name: &str| fields.iter().find(|(n, _)| *n == name).map(|(_, v)| *v);
+        let numbers = |name: &'static str, n: usize, range: (f32, f32), takes: &'static str| {
+            let Some(text) = get(name) else {
+                return Ok(vec![0.0; n]);
+            };
+            let read: Option<Vec<f32>> = text
+                .split('|')
+                .map(|v| v.trim().parse::<f32>().ok().filter(|v| v.is_finite()))
+                .collect();
+            match read {
+                Some(v) if v.len() == n && v.iter().all(|x| (range.0..=range.1).contains(x)) => {
+                    Ok(v)
+                }
+                _ => Err(Problem::Value(name, text.to_string(), takes)),
+            }
+        };
+        let each = match get("each") {
+            None => Each::Mote,
+            Some(text) => Each::named(text).ok_or_else(|| {
+                Problem::Value("each", text.to_string(), "`mote`, `shard` or `puff`")
+            })?,
+        };
+        if each == Each::Shard && get("shape") == Some("particles") && get("length").is_none() {
+            return Err(Problem::Missing("length"));
+        }
+        let pitch = numbers(
+            "pitch",
+            2,
+            (-90.0, 90.0),
+            "two numbers within 90 degrees: the least and the most a way rises",
+        )?;
+        if pitch[0] > pitch[1] {
+            return Err(Problem::Range("pitch", pitch[1], "no less than its first"));
+        }
+        let vary = numbers(
+            "vary",
+            3,
+            (0.0, 1.0),
+            "three shares from 0 to 1: of how far, how large, how long",
+        )?;
+        let again = match get("again") {
+            None | Some("false") => false,
+            Some("true") => true,
+            Some(other) => {
+                return Err(Problem::Value(
+                    "again",
+                    other.to_string(),
+                    "`true` or `false`",
+                ));
+            }
+        };
+        if again && get("born").is_none() {
+            return Err(Problem::Missing("born"));
+        }
+        let fall = match get("fall") {
+            None => Term::constant(0.0),
+            Some(text) => {
+                let term = Layer::term("fall", text, beat, true)?;
+                let (lo, hi) = term.bounds(ROW_MOST);
+                if let Some(v) = [lo, hi].into_iter().find(|v| v.abs() > MAX_UNITS) {
+                    return Err(Problem::Range("fall", v, "within 4096 units"));
+                }
+                term
+            }
+        };
+        Ok(Flight {
+            each,
+            pitch: [pitch[0], pitch[1]],
+            born: Flight::time(
+                "born",
+                get("born"),
+                beat,
+                if again { LEAST_SPAN } else { 0.0 },
+            )?,
+            life: Flight::time("life", get("life"), beat, LEAST_SPAN)?,
+            again,
+            fall,
+            vary: [vary[0], vary[1], vary[2]],
+            seed: match get("seed") {
+                None => 0,
+                Some(text) => text.parse::<u16>().map_err(|_| {
+                    Problem::Value("seed", text.to_string(), "a whole number from 0 to 65535")
+                })?,
             },
         })
     }
@@ -1799,9 +2197,19 @@ mod tests {
         };
         said(sector(&[]), "no `arc`");
         said(sector(&[("arc", "half")]), "arc `half` is not `row`");
+        // An area has an arc of its own where it lies (a cone's, about the way it was
+        // cast); a cast has none.
+        assert!(sector(&[("arc", "row")]).is_ok());
+        let cast = [
+            ("shape", "sector"),
+            ("at", "feet"),
+            ("r", "9"),
+            ("ink", "a"),
+            ("arc", "row"),
+        ];
         said(
-            sector(&[("arc", "row")]),
-            "only a blow has an arc of its own",
+            layer(&cast, Beat::Cast).map_err(|p| p.to_string()),
+            "only a blow and an area have an arc of their own",
         );
         said(
             sector(&[("arc", "round"), ("sweep", "0 -> 1 over 0.2")]),
@@ -1861,19 +2269,292 @@ mod tests {
         );
         said(rays("6", "1", "0"), "from 1 is not from 0 to under 1");
         said(rays("6", "0", "400"), "turn 400 is not within a whole turn");
-        // The edges are a blow's.
-        let edges = [
-            ("shape", "edges"),
-            ("at", "impact"),
-            ("r", "radius"),
-            ("width", "2"),
-            ("ink", "a"),
-        ];
+        // The edges are a blow's and an area's.
+        let edges = |at: &'static str| {
+            [
+                ("shape", "edges"),
+                ("at", at),
+                ("r", "radius"),
+                ("width", "2"),
+                ("ink", "a"),
+            ]
+        };
+        assert!(layer(&edges("impact"), Beat::Stands).is_ok());
         said(
-            layer(&edges, Beat::Stands).map_err(|p| p.to_string()),
-            "only a blow has an arc of its own",
+            layer(&edges("bolt"), Beat::Travel).map_err(|p| p.to_string()),
+            "only a blow and an area have an arc of their own",
         );
     }
+
+    /// A cone's shards as a recipe writes them: of an area's release, inside its row's arc.
+    fn shards(more: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+        let mut fields = vec![
+            ("shape", "particles"),
+            ("at", "impact"),
+            ("ink", "a | a.C"),
+            ("each", "shard"),
+            ("arc", "row"),
+            ("n", "64"),
+            ("pitch", "-6 | 9"),
+            ("born", "0.1"),
+            ("life", "0.4"),
+            ("out", "16 -> reach out over 0.3"),
+            ("length", "20 -> 8"),
+            ("r", "1.5"),
+            ("fall", "0 -> 12 in"),
+            ("fade", "1 -> 0 in"),
+            ("vary", "0.4 | 0.3 | 0.25"),
+            ("seed", "7"),
+        ];
+        fields.retain(|(n, _)| !more.iter().any(|(m, _)| m == n));
+        fields.extend(more.iter().copied().filter(|(_, v)| !v.is_empty()));
+        fields
+    }
+
+    /// A layer of particles reads its own fields, and says what is wrong with one.
+    #[test]
+    fn a_layer_of_particles_reads_and_says_what_is_wrong() {
+        let read = layer(&shards(&[]), Beat::Release).expect("a layer of particles");
+        assert_eq!(
+            (read.shape, read.each, read.n),
+            (Shape::Particles, Each::Shard, 64)
+        );
+        assert_eq!(
+            (read.arc, read.pitch, read.seed),
+            (Arc::Row, [-6.0, 9.0], 7)
+        );
+        assert_eq!((read.vary, read.again), ([0.4, 0.3, 0.25], false));
+        assert_eq!(read.particles_vertices(), 64 * 6);
+        // What it does not say: motes, all round, level, all at once, all alike.
+        let least = [
+            ("shape", "particles"),
+            ("at", "hit"),
+            ("ink", "a"),
+            ("n", "8"),
+            ("life", "0.3"),
+            ("out", "0 -> 20"),
+            ("r", "2"),
+        ];
+        let read = layer(&least, Beat::Hit).expect("the least a layer of particles says");
+        assert_eq!(
+            (read.each, read.arc, read.pitch),
+            (Each::Mote, Arc::Round, [0.0; 2])
+        );
+        assert_eq!((read.vary, read.seed, read.again), ([0.0; 3], 0, false));
+        assert_eq!(read.particles_vertices(), 8 * 12);
+        // A particle's ramp runs over its own life: it needs no span of the beat's (an
+        // area's `stands` has none), and a stream is born again while its beat lasts.
+        let stream = shards(&[("again", "true"), ("born", "0.25")]);
+        assert!(layer(&stream, Beat::Stands).expect("a stream").again);
+        // Its times may be the row's, where the beat has them.
+        let drawn_in = [
+            ("shape", "particles"),
+            ("at", "palm_r"),
+            ("ink", "a"),
+            ("n", "8"),
+            ("born", "0.6 x cast"),
+            ("life", "0.1 + 0.3 x cast"),
+            ("out", "20 -> 0 in"),
+            ("r", "2"),
+        ];
+        assert!(layer(&drawn_in, Beat::Cast).is_ok());
+        let says = |more: &[(&'static str, &'static str)], what: &str| {
+            let problem = layer(&shards(more), Beat::Release)
+                .expect_err(what)
+                .to_string();
+            assert!(problem.contains(what), "`{problem}` does not say `{what}`");
+        };
+        says(&[("n", "97")], "n `97` is not a whole number from 1 to 96");
+        says(&[("n", "")], "no `n`, which this shape needs");
+        says(&[("life", "")], "no `life`, which this shape needs");
+        says(&[("out", "")], "no `out`, which this shape needs");
+        says(&[("length", "")], "no `length`, which this shape needs");
+        says(
+            &[("each", "star")],
+            "each `star` is not `mote`, `shard` or `puff`",
+        );
+        says(
+            &[("pitch", "9 | -6")],
+            "pitch -6 is not no less than its first",
+        );
+        says(
+            &[("pitch", "0 | 120")],
+            "pitch `0 | 120` is not two numbers within 90",
+        );
+        says(&[("vary", "0.4")], "vary `0.4` is not three shares");
+        says(
+            &[("vary", "0.4 | 2 | 0")],
+            "vary `0.4 | 2 | 0` is not three shares",
+        );
+        says(&[("seed", "-1")], "seed `-1` is not a whole number");
+        says(
+            &[("again", "often")],
+            "again `often` is not `true` or `false`",
+        );
+        says(
+            &[("again", "true"), ("born", "")],
+            "no `born`, which this shape needs",
+        );
+        says(&[("life", "0")], "life 0 is not from 0.02 to 30 seconds");
+        says(&[("life", "40")], "life 40 is not from 0.02 to 30 seconds");
+        says(
+            &[("life", "0.2 -> 0.4")],
+            "life `0.2 -> 0.4` is not seconds",
+        );
+        // (A release has no cast's time; and a time of the row's may be nothing.)
+        says(&[("life", "cast")], "life `cast` is not seconds");
+        says(&[("born", "-1")], "born -1 is not from 0 to 30 seconds");
+        says(
+            &[("out", "speed")],
+            "out `speed` is not a number this beat's thing has",
+        );
+        says(
+            &[("fall", "0 -> 9000")],
+            "fall 9000 is not within 4096 units",
+        );
+        says(&[("height", "4")], "`height` is no field of this shape");
+        let cast = |life: &'static str| {
+            let mut f = drawn_in.to_vec();
+            f.retain(|(n, _)| *n != "life");
+            f.push(("life", life));
+            layer(&f, Beat::Cast).map_err(|p| p.to_string())
+        };
+        let problem = cast("0.5 x cast").expect_err("a life that may be nothing");
+        assert!(problem.contains("life 0 is not from 0.02 to 30 seconds, whatever the row's time"));
+        assert!(cast("0.5 x cast least 0.2").is_ok());
+        // Only a blow and an area have an arc for the ways to lie in.
+        let mut at_a_cast = drawn_in.to_vec();
+        at_a_cast.push(("arc", "row"));
+        let problem = layer(&at_a_cast, Beat::Cast)
+            .expect_err("no arc")
+            .to_string();
+        assert!(problem.contains("only a blow and an area have an arc of their own"));
+    }
+
+    /// Every particle alive at `t`, with its number.
+    fn alive(l: &Layer, row: &Row, t: f32) -> Vec<(u8, Particle)> {
+        (0..l.n)
+            .filter_map(|k| l.particle(k, row, t).map(|p| (k, p)))
+            .collect()
+    }
+
+    /// The particles fly inside the row's arc to the row's reach and no farther, each for
+    /// its own life, whatever the row's angle and length: what is seen is what hits.
+    #[test]
+    fn particles_fly_inside_the_row_s_arc_to_its_reach() {
+        let l = layer(&shards(&[]), Beat::Release).unwrap();
+        for (reach, arc_deg) in [(200.0_f32, 70.0_f32), (120.0, 40.0), (256.0, 110.0)] {
+            let row = Row {
+                reach,
+                arc_deg,
+                ..ROW
+            };
+            let (mut farthest, mut widest, mut most, mut seen) = (0.0_f32, 0.0_f32, 0, [false; 64]);
+            for step in 0..=120 {
+                let t = step as f32 / 120.0 * 0.6;
+                let flying = alive(&l, &row, t);
+                most = most.max(flying.len());
+                for (k, p) in flying {
+                    seen[k as usize] = true;
+                    assert!(p.yaw.abs() <= arc_deg * 0.5, "{k} at {t}: yaw {}", p.yaw);
+                    assert!((-6.0..=9.0).contains(&p.pitch), "{k}: pitch {}", p.pitch);
+                    assert!(p.out >= 16.0 * 0.6 - 1e-3 && p.out <= reach + 1e-3);
+                    assert!((0.0..=12.0).contains(&p.fall) && (0.0..=1.0).contains(&p.fade));
+                    assert!(p.r > 1.5 * 0.7 - 1e-4 && p.r <= 1.5);
+                    assert!(p.was.0 <= p.out + 1e-4 && p.was.1 <= p.fall + 1e-4);
+                    farthest = farthest.max(p.out * p.pitch.to_radians().cos());
+                    widest = widest.max(p.yaw.abs());
+                }
+            }
+            // The farthest is the reach within a tenth, the ways fill the arc to its
+            // edges, every one of them flew, and no more than the layer's count at once.
+            assert!(
+                (reach * 0.9..=reach).contains(&farthest),
+                "{reach}: {farthest}"
+            );
+            assert!(widest > arc_deg * 0.5 * 0.9, "{arc_deg}: {widest}");
+            assert!(seen.iter().all(|s| *s) && most <= 64 && most > 48, "{most}");
+            // Before the first is born and after the last has lived there is nothing.
+            assert!(alive(&l, &row, -0.01).is_empty());
+            assert!(alive(&l, &row, 0.1 + 0.4).is_empty());
+            assert!(l.spent(&row, 0.1 + 0.4) && !l.spent(&row, 0.49) && !l.spent(&row, 0.0));
+        }
+        // Each has a part of the arc of its own, whatever `n`: few fill it as evenly as
+        // many, and no two leave one way.
+        let row = Row {
+            arc_deg: 70.0,
+            ..ROW
+        };
+        for n in ["1", "2", "5", "14", "64", "96"] {
+            let l = layer(&shards(&[("n", n), ("born", "")]), Beat::Release).unwrap();
+            let mut parts: Vec<u8> = alive(&l, &row, 0.1)
+                .iter()
+                .map(|(_, p)| ((p.yaw / 70.0 + 0.5) * l.n as f32) as u8)
+                .collect();
+            parts.sort_unstable();
+            assert_eq!(parts, (0..l.n).collect::<Vec<u8>>(), "{n} particles");
+        }
+        // A shard is no longer than it is far out (it grows out of its anchor), a mote is
+        // as long as it says.
+        let long = [("length", "60"), ("born", ""), ("vary", "")];
+        let l = layer(&shards(&long), Beat::Release).unwrap();
+        let p = l.particle(3, &row, 0.0).unwrap();
+        assert_eq!((p.out, p.length), (16.0, 16.0));
+        let motes = [long[0], long[1], long[2], ("each", "mote")];
+        let l = layer(&shards(&motes), Beat::Release).unwrap();
+        assert_eq!(l.particle(3, &row, 0.0).unwrap().length, 60.0);
+    }
+
+    /// A particle's numbers are its lot's: the same seed draws the same frame on every
+    /// machine, another seed another; and a stream goes on, each round on other ways.
+    #[test]
+    fn particles_are_their_seed_s() {
+        let row = Row {
+            reach: 200.0,
+            arc_deg: 70.0,
+            ..ROW
+        };
+        let l = layer(&shards(&[]), Beat::Release).unwrap();
+        let again = layer(&shards(&[]), Beat::Release).unwrap();
+        let other = layer(&shards(&[("seed", "8")]), Beat::Release).unwrap();
+        assert_eq!(alive(&l, &row, 0.2), alive(&again, &row, 0.2));
+        assert_ne!(alive(&l, &row, 0.2), alive(&other, &row, 0.2));
+        // The lots are whole numbers mixed: these bits everywhere.
+        let lots: Vec<u32> = [(0, 0, 0, 0), (7, 3, 0, 2), (7, 63, 9, 7), (65535, 95, 1, 4)]
+            .into_iter()
+            .map(|(seed, k, round, i)| lot(seed, k, round, i).to_bits())
+            .collect();
+        assert_eq!(lots, LOTS, "{lots:#x?}");
+        assert!((0..=255).all(|i| (0.0..1.0).contains(&lot(7, i, 0, i))));
+        // One particle of the frame, to the bit.
+        let p = l.particle(5, &row, 0.2).expect("alive at 0.2 s");
+        let bits = [p.yaw, p.pitch, p.out, p.fall, p.r, p.length, p.fade, p.turn].map(f32::to_bits);
+        assert_eq!(bits, PARTICLE, "{bits:#x?} {p:?}");
+        // A stream: born again every `born`, about as many alive at any time as live
+        // through one round, and each round on another way.
+        let stream = layer(&shards(&[("again", "true"), ("born", "0.5")]), Beat::Stands).unwrap();
+        for t in [0.6_f32, 3.3, 61.7] {
+            let n = alive(&stream, &row, t).len();
+            assert!((30..=52).contains(&n), "{n} alive at {t}");
+        }
+        let first = stream.particle(9, &row, 0.3).expect("its first round");
+        let second = stream.particle(9, &row, 0.8).expect("its second round");
+        assert_ne!(first.yaw, second.yaw);
+        assert!(first.yaw.abs() <= 35.0 && second.yaw.abs() <= 35.0);
+    }
+
+    /// (Filled from a run: the lots' and one particle's bits.)
+    const LOTS: [u32; 4] = [0x3dc8_76c0, 0x3e23_8104, 0x3f6d_f1fe, 0x3ed1_462e];
+    const PARTICLE: [u32; 8] = [
+        0xc1a2_078e,
+        0x40fb_3f20,
+        0x42db_129f,
+        0x4074_5fc3,
+        0x3fa5_070a,
+        0x4135_f4ad,
+        0x3f2e_8abf,
+        0x3f3b_d10b,
+    ];
 
     /// A moment's `lasts`: seconds, or seconds and a time of the beat's row.
     #[test]

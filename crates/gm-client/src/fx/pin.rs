@@ -126,8 +126,15 @@ impl Stage {
 
     /// An area of the zone's snapshot.
     fn area(&mut self, id: u32, pos: Vec3, radius: f32, harmful: bool) {
-        self.fx
-            .area(id, pos, radius, harmful, Of::Unknown, &mut self.mesh);
+        self.fx.area(
+            id,
+            (pos, 0.0),
+            radius,
+            None,
+            harmful,
+            Of::Unknown,
+            &mut self.mesh,
+        );
     }
 
     /// The frame ends: what is in the air is drawn, and the frame's vertices are kept.

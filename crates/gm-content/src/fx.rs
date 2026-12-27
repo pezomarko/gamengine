@@ -316,7 +316,12 @@ fn beat_of(
                 let owner = format!("{owner}, layer {} ({shape})", i + 1);
                 let mut fields = Vec::new();
                 for (k, v) in row {
-                    match text_of(v) {
+                    // (A layer's field may be a yes or no, `again = true`: as its word.)
+                    let text = match v {
+                        toml::Value::Boolean(b) => Some(b.to_string()),
+                        v => text_of(v),
+                    };
+                    match text {
                         Some(text) => fields.push((k.clone(), text)),
                         None => problems.push(format!(
                             "{owner}: {k} {v} is not a word, a number or a list of them"
@@ -746,9 +751,15 @@ like = "base"
                 );
             }
         }
-        // No cast is drawn yet, and no row names a recipe of its own.
+        // No verb's recipe draws a cast, and one row names a recipe of its own: Frost
+        // Breath (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
-        assert!(looks.abilities.iter().all(|a| a.fx.is_none()));
+        let own: Vec<(&str, &str)> = looks
+            .abilities
+            .iter()
+            .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
+            .collect();
+        assert_eq!(own, [("chill_wave", "chill_wave")]);
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
         let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
         let sword = Row {
@@ -757,6 +768,110 @@ like = "base"
         };
         let lasts = strike.lasts.as_ref().unwrap().1.at(&sword, 0.0, 0.0);
         assert_eq!(lasts, 0.10 + 0.24);
+    }
+
+    /// LOOK.md 13.14, Frost Breath (the director, 2026-12-27: "real particles and
+    /// animation", and the floor's circle and pie "needs to be removed, any skill that we
+    /// take and finish, will end up with proper vfx instead of ground trigonometry"): the
+    /// shipped row's recipe gathers at the hands, breathes a cone and bursts on a body, in
+    /// particles and glints alone, in the water's ink; it has no beat that lies on the
+    /// floor; its cone is the row's (every layer of the release flies inside the row's
+    /// arc, and to a share of the row's reach); and a frame of it is no more than
+    /// `BREATH_VERTICES`.
+    #[test]
+    fn frost_breath_is_particles_in_the_row_s_cone() {
+        let dir =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let looks = crate::looks::Looks::load_dir(dir).unwrap();
+        let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
+        let recipe = table.get("chill_wave").expect("Frost Breath's recipe");
+        let beats: Vec<Beat> = recipe.beats.iter().map(|b| b.beat).collect();
+        assert_eq!(beats, [Beat::Cast, Beat::Release, Beat::Hit]);
+        for beat in [Beat::Stands, Beat::Impact, Beat::Windup] {
+            assert!(table.beat("chill_wave", beat).is_none(), "{beat:?}");
+        }
+        let mut most = 0;
+        for beat in &recipe.beats {
+            let mut vertices = 0;
+            for row in &beat.layers {
+                let l = &row.layer;
+                assert!(
+                    matches!(l.shape, Shape::Particles | Shape::Glint),
+                    "{:?}: {:?}",
+                    beat.beat,
+                    l.shape
+                );
+                assert!(l.ink.iter().all(|i| i.key == "water" && i.chosen.is_none()));
+                let written = |field: &str| {
+                    let found = row.fields.iter().find(|(name, _)| name == field);
+                    found.map_or("", |(_, text)| text.as_str())
+                };
+                if beat.beat == Beat::Release && l.shape == Shape::Particles {
+                    assert_eq!(l.arc, gm_model::fx::Arc::Row);
+                    assert!(written("out").contains("reach"), "{}", written("out"));
+                }
+                // (A glint is two triangles, or four with its core: twelve at most.)
+                vertices += l.particles_vertices().max(12);
+            }
+            most = most.max(vertices);
+        }
+        assert!(
+            (3000..=BREATH_VERTICES).contains(&most),
+            "{most} vertices at most"
+        );
+        let lasts = |beat| {
+            table
+                .beat("chill_wave", beat)
+                .unwrap()
+                .lasts
+                .as_ref()
+                .unwrap()
+        };
+        let row = Row::default();
+        assert_eq!(lasts(Beat::Release).1.at(&row, 0.0, 0.0), 0.75);
+        assert_eq!(lasts(Beat::Hit).1.at(&row, 0.0, 0.0), 0.45);
+    }
+
+    /// The most vertices a frame of Frost Breath's release has (LOOK.md 13.14: 3,432 of
+    /// particles and its glint).
+    const BREATH_VERTICES: usize = 3600;
+
+    /// LOOK.md 13.14: a layer of particles is read from the table as the reader reads it,
+    /// its lists as they are written and its yes or no as a word (a stream is born
+    /// `again`); and what the reader refuses of it is refused by its layer.
+    #[test]
+    fn a_layer_of_particles_is_read_and_refused_by_its_layer() {
+        let stream = |n: u32, more: &str| {
+            format!(
+                r#"
+[[fx]]
+key = "frost"
+like = "base"
+[fx.cast]
+layers = [{{ shape = "particles", at = "chest", ink = ["fire.C", "fire"], n = {n}, each = "mote", pitch = [-30, 60], born = "0.1 + 0.5 x cast", life = 0.2, out = "20 -> 0", r = 1.5, vary = [0.3, 0.2, 0.1], seed = 9{more} }}]
+"#
+            )
+        };
+        let table = load(&stream(12, ", again = true"), Some("frost")).unwrap();
+        let row = &table.beat("frost", Beat::Cast).unwrap().layers[0];
+        let l = &row.layer;
+        assert_eq!(
+            (l.shape, l.n, l.again, l.seed),
+            (Shape::Particles, 12, true, 9)
+        );
+        assert_eq!((l.pitch, l.vary), ([-30.0, 60.0], [0.3, 0.2, 0.1]));
+        let written = |name: &str| row.fields.iter().find(|(n, _)| n == name).map(|f| &*f.1);
+        assert_eq!(written("again"), Some("true"));
+        assert_eq!(written("vary"), Some("0.3 | 0.2 | 0.1"));
+        let layer = "recipe frost, beat cast, layer 1 (particles)";
+        refused(&stream(97, ""), Some("frost"), layer, "from 1 to 96");
+        refused(&stream(12, r#", arc = "row""#), Some("frost"), layer, "arc");
+        refused(
+            &stream(12, r#", length = "reach""#),
+            Some("frost"),
+            layer,
+            "reach",
+        );
     }
 
     /// LOOK.md 13.14: a recipe of its own is read layer by layer, each field as written,
