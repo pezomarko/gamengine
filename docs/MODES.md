@@ -323,7 +323,14 @@ An action pressed with a target:
   (COMPANIONS.md 7, built on the client from the same map in 14 ms) until it is in range,
   then fires. One action waits; a new one replaces it; a movement key or a ground click
   cancels it. The walk is made of ordinary frames the client produces, so prediction and
-  the ledger are untouched;
+  the ledger are untouched. **Somebody who stands in the way is walked round** (`rpg/round.rs`,
+  2026-12-27), on every walk of this style: the grid is the map's and knows no bodies, so the
+  body turns aside before it meets them, to the side that needs the smaller turn and leads past
+  (no wall there, no edge). One's own squad is walked through. Where nobody can get past (a
+  crowd, a doorway that somebody fills) it stands, and after five seconds within 96 units the
+  order is let go: "Something is in the way." Until then the only way round was a side step to a
+  side taken from the clock, along the camera's sideways: with the camera across the walk that
+  was the walk's own direction, and the body hung at a training dummy for good, without a word;
 - **the primary** is an action like the others: one press, one shot. It repeated every
   cooldown on the target until 2026-10-08; the director plays the spam himself.
 

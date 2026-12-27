@@ -16,7 +16,7 @@ use super::{Act, Body, Hands, Rpg, RpgFrame};
 
 /// A walk after the target that has come no nearer to it for this long is given up: it runs
 /// as fast, or something holds the body.
-const CHASE_SECS: u32 = 5;
+pub(super) const CHASE_SECS: u32 = 5;
 /// Nearer by this much is nearer, in units.
 const NEARER: f32 = 16.0;
 /// How far the line of a shot keeps from an enemy it is not for, and from a friend, who is
@@ -53,6 +53,7 @@ pub enum Word {
 pub struct Sides {
     /// Nobody to fight (`BodySide::Foe` is): the town's people, friends, strangers.
     pub others: Vec<u32>,
+    pub squad: Vec<u32>,
 }
 
 impl Sides {
@@ -153,7 +154,7 @@ impl Field<'_> {
     }
 
     /// The body can go nowhere just now, whoever is after whom.
-    fn held(&self) -> bool {
+    pub(super) fn held(&self) -> bool {
         let s = &self.mover.statuses;
         s.staggered() || s.downed() || s.has(Status::Root)
     }

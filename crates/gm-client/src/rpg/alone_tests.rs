@@ -25,7 +25,7 @@ pub(super) struct Alone<'w> {
     pub rpg: Rpg,
     pub hands: Hands,
     friends: Vec<u32>,
-    words: Vec<Word>,
+    pub words: Vec<Word>,
     tick: u32,
     yaw: f32,
     pub astray: f32,

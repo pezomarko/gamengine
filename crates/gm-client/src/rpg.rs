@@ -16,6 +16,7 @@ use gm_nav::{NavGrid, Navigator};
 
 mod alone;
 mod fight;
+mod round;
 use crate::teach::How;
 use fight::Field;
 pub use fight::{Sides, Word};
@@ -196,6 +197,8 @@ pub struct Rpg {
     /// The body stands on a land (WORLD.md 7): no grid is flooded from where it stands
     /// (it would be the whole land's), and a walk goes straight at its goal.
     pub on_land: bool,
+    round: Option<(f32, u32)>,
+    hung: Option<round::Hung>,
     /// On a straight walk: the goal and the tick from which the body has stood short of it.
     stood: Option<(Vec3, u32)>,
     pub dist: f32,
@@ -730,7 +733,11 @@ impl Rpg {
             }
             return;
         }
-        let wish = (steer.toward - pos).truncate().normalize_or_zero();
+        if self.hangs(f, goal) {
+            out.word = Some(self.gives_up());
+            return;
+        }
+        let wish = self.way_round(f, goal, steer.toward);
         let (fwd, right) = yaw_vectors(yaw);
         // (Stuck is who stands: the navigator says so too of a body that follows a target
         // which walks as fast, and it stepped aside every second.)
@@ -740,8 +747,9 @@ impl Rpg {
         } else {
             0.0
         };
+        let wish = (wish - wish.perp() * side_step).normalize_or_zero();
         out.forward = wish.dot(fwd.truncate()).clamp(-1.0, 1.0);
-        out.side = (wish.dot(right.truncate()) + side_step).clamp(-1.0, 1.0);
+        out.side = wish.dot(right.truncate()).clamp(-1.0, 1.0);
     }
 }
 
@@ -753,6 +761,8 @@ mod fight_tests;
 mod place_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod reach_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod round_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod run_tests;
 

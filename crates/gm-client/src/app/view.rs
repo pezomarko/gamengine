@@ -341,7 +341,10 @@ pub(super) fn rpg_bodies_of(c: &ClientState) -> Vec<crate::rpg::Body> {
 /// Whose side the bodies are on: what the fight that goes on by itself must know of them
 /// (MODES.md 5.7).
 pub(super) fn rpg_sides_of(o: &Online) -> crate::rpg::Sides {
-    let mut sides = crate::rpg::Sides::default();
+    let mut sides = crate::rpg::Sides {
+        squad: o.squad.iter().map(|m| m.id).collect(),
+        ..Default::default()
+    };
     let Some(c) = &o.client else {
         return sides;
     };
