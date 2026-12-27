@@ -4212,7 +4212,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   area's `max_targets`, and a bolt flies on through it. No help (a boon or a cleanse) passes
   between a body at peace and one that hurt or was hurt by a person within `PVP_REST_MS` (five
   minutes), either way. A body that only spares its own side ("No friendly fire") is not passed
-  over: a bolt still stops at the friend it meets (MATRIX.md 26).
+  over: a bolt still stops at the friend it meets (MATRIX.md 26). What a body threw goes with it
+  when it leaves the zone, as its swings did (review RV11, finding 2): a bolt or an area whose
+  owner is gone was asked of nobody's peace, and it kept hurting after its owner left; kept with
+  the owner's flag remembered at the throw was rejected, as that leaves a leaver's damage going.
 - **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
   no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
   bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed

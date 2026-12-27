@@ -1249,7 +1249,12 @@ impl Zone {
     }
 
     pub fn remove_player(&mut self, id: EntityId) -> Option<Player> {
+        // What it threw goes with it, as its swings do: a bolt or an area whose owner is gone
+        // is asked of nobody's peace (a leaver's rain fell on a body at peace) and kept on
+        // hurting after its owner left (review RV11, finding 2).
         self.swings.retain(|s| s.attacker != id);
+        self.projectiles.retain(|p| p.owner != id);
+        self.areas.retain(|a| a.owner != id);
         self.players.remove(&id)
     }
 
@@ -3656,6 +3661,57 @@ mod peace_tests {
         assert_eq!((p.executed_frames, p.queued_frames()), (0, 1));
         assert!(!p.waiting(), "a frame came: it is in");
         assert!(hurt(&zone, b) > 0, "and the sword lands");
+    }
+
+    /// A bolt let go at a body at peace 400 units off, or an arrow rain laid on one 200 off:
+    /// (the thrower leaves the zone once it is thrown) -> what the body at peace took.
+    fn thrown(ability: &str, far: f32, leaves: bool) -> i32 {
+        let pack = test_content::pack(RATE);
+        let thrower = Build {
+            primary: pack.find(ability).unwrap(),
+            secondary: pack.find("kick").unwrap(),
+            ..phase2_build(&pack)
+        };
+        let (mut zone, ids) = zone_of(vec![
+            (thrower, Vec3::new(0.0, 0.0, Z), 0.0),
+            (phase2_build(&pack), Vec3::new(far, 0.0, Z), 180.0),
+        ]);
+        let (a, b) = (ids[0], ids[1]);
+        zone.set_peaceful(b, true);
+        let world = BoxWorld::floor();
+        for k in 0..RATE.ms_to_ticks(8_000) {
+            let button = if k < 4 { buttons::PRIMARY } else { 0 };
+            for (id, input) in [(a, press(0.0, button)), (b, press(180.0, 0))] {
+                if let Some(p) = zone.player(id) {
+                    let t = p.last_input_tick + p.queued_frames() as u32 + 1;
+                    zone.queue_input(id, t, input, 0);
+                }
+            }
+            zone.step(&world);
+            let thrown = !zone.projectiles().is_empty() || !zone.areas().is_empty();
+            if leaves && thrown && zone.player(a).is_some() {
+                zone.remove_player(a);
+            }
+        }
+        hurt(&zone, b)
+    }
+
+    /// Review RV11, finding 2: what a player threw goes with it when it leaves, and lands on
+    /// nobody, a body at peace least of all.
+    #[test]
+    fn what_a_player_who_left_has_thrown_goes_with_it() {
+        for leaves in [false, true] {
+            assert_eq!(
+                thrown("crossbow", 400.0, leaves),
+                0,
+                "a bolt, left {leaves}"
+            );
+            assert_eq!(
+                thrown("arrow_rain", 200.0, leaves),
+                0,
+                "a rain, left {leaves}"
+            );
+        }
     }
 
     /// A cleanse is no harm (review RV8, finding 4): it washes a creature's venom off a
