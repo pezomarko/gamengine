@@ -4372,6 +4372,35 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   five sellers are stood on the Green's stall grid and keep their stalls there. On land a
   keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
   Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
+- **The bots on land beside the bots in the Town** (2026-12-27, package K19). A stroller
+  (`--behaviour stroll`) on a land walks its legs by the land's tiles as the minds do (a place
+  picked near home is sought on the ground there), wary of the land's creature posts that fight,
+  within the Town's leash (420 units); a keeper of a stall walks to its tile by the same tiles.
+  `gm-bot --land DIR --market X,Y` names the market a keeper keeps its stall in: the stall grid
+  nearest that point, from its tile nearest it on (the Fine Goods seller in the City's Great
+  Market: `--market -15200,-11200`, its tile 15,15); without it the grid nearest where newcomers
+  arrive, as before. The tests' own court (`gm_bot::court`): a land of four by four tiles of
+  1,024 units carrying the valley's keys (the Gateway's first spawns, the Yard's dummies, rack and
+  four masters, the Green's well and rest place `r1`, the market's grid, the smith at his forge,
+  the altar, the Dungeon's door, four houses), so that a bot's, a zone's or a mind's test on land
+  runs without the first build; on the first build the same tests run ignored, with `GM_LAND`.
+  On the first build of 7db2c9fa: the newcomer's way from the Gateway to the Dungeon's door
+  1,383 m (77,557 nodes looked at) and to the altar 1,934 m (1,028,946), both within
+  `LONG_EXPANSIONS`; strollers from the walkers' four spots, Bojan's and two Gateway spawns walk
+  three minutes each, keep their leash and never come within 220 units of a master. Rejected: a
+  leash of its own for the land (the switch-over's spots keep the Town's "no master sees one"
+  2,380 units off), and a market named by a key (a stall grid has none; a point needs no new
+  field in the places' table).
+- **The gates' land form, and the offline crowd on land** (2026-12-27, packages K19 and K23).
+  `LAND=1` starts check-items, check-party, check-smithy, check-look, check-web and check-sound
+  on the first build as the zone `town` (`target/land/town`, built when missing); without it
+  every gate is the Town's, as before; `stage.sh journey` on a land stack takes
+  `journey-land.conf`. The offline client's crowd (`--crowd N`) stands on a land's ground where
+  the client stands on one, in front of `--crowd-at` or else the body's `--start` (a land's bare
+  map has no floor: the crowd drew nobody); headless, a body on land is lit by the sun and the
+  dome as in a window. Seen once at 1920x1080: 48 of 48 standing on the Green south of the
+  well. Rejected: the land's first spawn as the crowd's place (the Gateway, where the look
+  gate does not look).
 - **The bot plays the journey on land** (`gm-bot --behaviour journey|home|yard|test` in a zone
   on a land). A newcomer reads the land's places as it reads a map's (its posts, goals and
   `first` spawns) and walks the land's tiles as the minds do (at the land's cost of an edge,

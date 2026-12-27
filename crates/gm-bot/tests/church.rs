@@ -2,8 +2,8 @@
 //! journey on land"): the bot's own grid of the land's tiles (`world::land_grid`, the minds'
 //! rule, roads at half, the land's cost of an edge), on the first build that `GM_LAND` names
 //! (`gm-tools land build first --out DIR`). From the court before the church's west door to
-//! the Rite's goal at the altar, from the Gateway where a newcomer arrives to the same goal,
-//! and through every other piece's way in: each a way, within a count of nodes looked at.
+//! the Rite's goal at the altar, from the Gateway where a newcomer arrives to the same goal and
+//! to the Dungeon's door, and through every other piece's way in: each a way, within a count of nodes looked at.
 
 use std::sync::Arc;
 
@@ -88,6 +88,19 @@ fn a_newcomer_finds_its_way_into_the_church_and_through_every_piece() {
         "the Gateway to the altar",
         GATEWAY,
         ALTAR,
+        LONG_EXPANSIONS,
+    );
+    // The newcomer's other long walk (`--travel-to dungeon`, docs/WORLD.md 16): from the
+    // Gateway to the Dungeon's door, the land's `gm_travel to=dungeon`, about 1.3 km.
+    let door = gm_bsp::marks::travels_in(land.world.places())
+        .into_iter()
+        .find(|t| t.to == "dungeon")
+        .expect("the Dungeon's door");
+    way(
+        &nav,
+        "the Gateway to the Dungeon's door",
+        GATEWAY,
+        on(door.origin.x, door.origin.y),
         LONG_EXPANSIONS,
     );
     // The other pieces' ways in, from outside each piece's bounds on the land's ground: the

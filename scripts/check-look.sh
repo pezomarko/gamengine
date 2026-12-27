@@ -159,7 +159,11 @@ bench() { # label, extra arguments...; prints the frames line, or fails
   # run that failed, or ended well without its line, is never a number: 2026-12-24, review
   # RA1, B1: a failed run's words were taken for a frame of 0 ms.)
   local label="$1"; shift
-  local args=(--map assets/maps/built/town.bsp --bench "$FRAMES" --no-vsync --crowd "$COUNT" --crowd-dir "$avatars"
+  # (LAND=1: the crowd on the Green, south of the well, looking north up it: the first build's
+  # land as land-stack.sh --journey makes it, target/land/town.)
+  local world=(--map assets/maps/built/town.bsp)
+  [[ "${LAND:-0}" == 1 ]] && world=(--land target/land/town --start 77760,73600,6520,90)
+  local args=("${world[@]}" --bench "$FRAMES" --no-vsync --crowd "$COUNT" --crowd-dir "$avatars"
               --cache-dir "$tmp/cache" --cache-mb 64 --headless "$@")
   (( GATE_FPS )) || args+=(--software)
   local line=""
@@ -261,7 +265,19 @@ for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && b
 [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] || { show "$tmp/hub.log"; echo "FAIL: the hub did not come up"; exit 1; }
 sleep 0.5
 link=(--hub 127.0.0.1:$hp --hub-cert "$tmp/hub.der")
-target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
+# LAND=1: the switch-over's form (K19, 2026-12-27): the zone `town` on the first build's land
+# (target/land/town, a link to target/land/first, built when missing), its bots on the land and
+# the valley's spots (the switch-over's PEOPLE-AND-COORDINATES); the default is the Town.
+town_world=(--map assets/maps/built/town.bsp); bot_world=(--maps-dir assets/maps/built)
+if [[ "${LAND:-0}" == 1 ]]; then
+  if [[ ! -s target/land/town/land.gmlm ]]; then
+    [[ -s target/land/first/land.gmlm ]] || target/release/gm-tools land build first --out target/land/first > "$tmp/land-build.log" 2>&1 \
+      || { tail -5 "$tmp/land-build.log"; echo "FAIL: the first build's land was not built"; exit 1; }
+    ln -sfn first target/land/town
+  fi
+  town_world=(--land target/land/town); bot_world=(--land target/land/town)
+fi
+target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
   "${link[@]}" --zone-id town --zone-secret "$tmp" --hz 20 --report-secs 5 \
   --web-listen 127.0.0.1:$((hp + 3)) > "$tmp/town.log" 2>&1 &
 town_pid=$!; pids+=("$town_pid")
@@ -282,7 +298,7 @@ started $town_pid "the town" "$tmp/town.log"
 GM_BOT_PASSWORD=walker-password "${hub[@]}" --bot-accounts walker@bots.test > "$tmp/mark.log" 2>&1 \
   || { show "$tmp/mark.log"; echo "FAIL: the walker's account was not made"; exit 1; }
 target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --character Walker \
-  --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
+  --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold "${bot_world[@]}" > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
 # What the operator does for a character made by a client: a place before the smith, facing
 # him, a sword, a cuirass, trousers, coin. (A new character arrives in the Yard's gateway since
@@ -290,6 +306,7 @@ pids+=("$!")
 # his hammer never was and the gate counted one prop of two. The smith stands at -640 -32:
 # gm-tools town.rs; the script below expects his hint.)
 BY_SMITH="-580,-32,25 180"
+[[ "${LAND:-0}" == 1 ]] && BY_SMITH="76279,74944,6505 180"
 provide() { # character
   local out="" placed=0
   for _ in $(seq 1 50); do

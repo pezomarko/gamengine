@@ -72,7 +72,12 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             renderer.scenery.light_from(piece);
         }
     }
-    let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, None)?;
+    let ground = land
+        .as_ref()
+        .map(|l| &l.world as &dyn gm_core::trace::CollisionWorld);
+    let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, ground, None)?;
+    // A body on land is lit by the sun and the dome, as the windowed client lights it.
+    avatars.land_light = land.as_ref().map(|land| land.body_light());
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));
     content.prefer(gpu.wanted);
     // The official avatars of the bundle (CONTENT.md 3.2), worn as the windowed client
