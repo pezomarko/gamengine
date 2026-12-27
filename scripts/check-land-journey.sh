@@ -5,7 +5,8 @@
 # start --journey: the first build served as the Town, the Dungeon and the Arena beside it),
 # fresh in a directory of this run's own. In the valley: the first blow, the rack, the Yard's
 # master, the Dungeon Road to the Dungeon's door; in the Dungeon as today; and back out, at the
-# Dungeon's door. Every step is judged as scripts/check-journey.sh judges the Town's (the
+# Dungeon's door; the valley's lent squad, none before the Rite and three at the door after it
+# (docs/COMPANIONS.md 3.4). Every step is judged as scripts/check-journey.sh judges the Town's (the
 # hub's books, and what the zone told the bot), and the first one that broke is named.
 # The Town's gate is not changed by this one.
 #
@@ -189,6 +190,19 @@ home="$(plain "$LOGS"/play*.log | grep "^place $WHO: " | tail -1 || true)"
 arrived="$(field "$home" arrived)"
 near="$(awk -v a="$arrived" -v b="$door" 'BEGIN { if (split(a, p, ",") < 2 || split(b, q, ",") < 2) { print "-"; exit } printf "%.0f", sqrt((p[1]-q[1])^2 + (p[2]-q[2])^2) }')"
 check "and stands there, by the door" "$([[ "$near" != - ]] && awk -v g="$near" 'BEGIN { print (g <= 640) ? 1 : 0 }' || echo 0)" "${near} units from the door's middle"
+
+# ---- the valley's lent squad (docs/COMPANIONS.md 3.4) ----
+# The valley lends the Dungeon's three to a bound character while he stands in it: none on the
+# newcomer's way to the Dungeon (he is not bound yet; the Dungeon lends its own inside), and the
+# three at the Dungeon's door when he is back, bound. (Their dismissal past the line and a camp won
+# with them are the zone's and gm-ai's tests: the gate's bot walks neither to a camp nor out of
+# the valley, and gm-bot is not this package's.)
+lendings="$(plain "$GM_PLAY_DIR/log/town.log" | awk '
+  /an arrival on land/ && /from="?dungeon/ { back = 1 }
+  /lent the recruits/ { if (back) { if (/recruits=3/) after++ } else before++ }
+  END { print before + 0, after + 0 }')"
+check "no squad in the valley before the Rite" "$([[ "${lendings% *}" == 0 ]] && echo 1 || echo 0)" "${lendings% *} lendings before the return"
+check "bound, back at the Dungeon's door, lent the Dungeon's three" "$([[ "${lendings#* }" -ge 1 ]] && echo 1 || echo 0)" "${lendings#* } lendings of three after it"
 
 # ---- the door at the hub (HUB.md 3.5): past the Yard, the Dungeon named from the valley ----
 door_said=0

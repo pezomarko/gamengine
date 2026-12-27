@@ -88,8 +88,9 @@ pub const FIRST: Counts = Counts {
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
     // and the 14 wall stretches under the crags,
     // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
-    // and haystacks) that stop a body.
-    unseen: 38_178,
+    // and haystacks) that stop a body. Since 2026-12-27 (G19) 39 fewer: the trees and
+    // bushes wood.04 lost to the Old Quarry's hill and steep faces.
+    unseen: 38_139,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -108,8 +109,8 @@ pub const FIRST: Counts = Counts {
     // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
     // 2026-12-27), footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 28, 1, 1, 18, 5,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 10, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94, 6,
+        13_433, 652, 3405, 2308, 1819, 7023, 922, 125, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18, 5,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 751, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94, 6,
         2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
@@ -150,11 +151,11 @@ pub const LAKE: Counts = Counts {
     solids: 11_208,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_550,
+    unseen: 46_511,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 10, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94,
+        13_433, 9017, 3405, 2308, 1819, 7023, 922, 125, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 751, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 4,
@@ -185,12 +186,12 @@ pub const COUNTRY: Counts = Counts {
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
     solids: 11_213,
-    unseen: 102_021,
+    unseen: 101_982,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 10, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94,
+        13_433, 64_478, 3405, 2308, 1819, 7023, 922, 125, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 751, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 9,
@@ -1485,8 +1486,9 @@ pub fn places(places: &[Entity], world: &LandWorld, flood: &Flood, r: &mut Repor
     }
 }
 
-/// Every barrier by the mover (`probe::faces`, `probe::shots`): a run-up, a jump and a crouch
-/// at every side of every solid that closes a zone, from ground the flood reaches, and walks
+/// Every barrier by the mover (`probe::faces`, `probe::shots`): a run-up, a jump and a crouch,
+/// and a jump with the Leap in its next frame (G19), at every side of every solid that closes
+/// a zone, from ground the flood reaches, and walks
 /// into its joints, at 64 and 20 ticks a second; no body leaves the pair or goes deep into
 /// the other zone away from the North Gate. What each side's top stands over the ground
 /// within 12 m of it is said beside (the architect's rule: 96 units).
@@ -1651,12 +1653,14 @@ fn shot_text(s: &probe::Shot) -> String {
         s.t * 100.0,
         s.angle
     );
+    let leap = if s.leap { " and the Leap" } else { "" };
     match (s.launch, s.crouch) {
         (None, None) => format!("a walk {at}"),
         (None, Some(_)) => format!("a crouched walk {at}"),
-        (Some(l), None) => format!("a run-up and a jump {l:.0} u before the side {at}"),
+        (Some(l), None) => format!("a run-up and a jump{leap} {l:.0} u before the side {at}"),
         (Some(l), Some(k)) => format!(
-            "a run-up, a jump {l:.0} u before the side and a crouch {k} ticks into the air {at}"
+            "a run-up, a jump{leap} {l:.0} u before the side and a crouch {k} ticks into the \
+             air {at}"
         ),
     }
 }

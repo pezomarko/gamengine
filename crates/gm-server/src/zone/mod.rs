@@ -6,6 +6,7 @@ mod conduct;
 mod events;
 mod fixtures;
 mod gear;
+mod lend;
 #[cfg(test)]
 mod look_tests;
 mod market;
@@ -110,6 +111,14 @@ pub struct ZoneConfig {
     pub squads: bool,
     /// Preset builds the zone lends to fill squad slots hires left empty (tutorial zones).
     pub recruits: Vec<String>,
+    /// On land, the zones of the land (by key) inside which the recruits are lent, and let go
+    /// past `LEND_MARGIN` (`zone/lend.rs`) outside every one of them (COMPANIONS.md 3.4).
+    /// None on a map, which lends everywhere.
+    pub lend_in: Vec<String>,
+    /// With `lend_in`: the trials a commander's journey has passed before it is lent there
+    /// (`rite`, a bound character, on the journey's stack: COMPANIONS.md 3.4). A body the
+    /// zone has no reading of (no hub) is lent.
+    pub lend_after: Vec<String>,
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For
     /// dungeons: nobody logs out past the gate and comes back at the boss's feet.
     pub arrive_at_entry: bool,
@@ -178,6 +187,8 @@ impl Default for ZoneConfig {
             friendly: false,
             squads: false,
             recruits: Vec::new(),
+            lend_in: Vec::new(),
+            lend_after: Vec::new(),
             arrive_at_entry: false,
             arrive_at: Vec::new(),
             sky: Default::default(),
@@ -951,6 +962,7 @@ pub async fn run_with_web(
     });
     info!(
         hz = run.rate.hz(),
+        pace = run.tuning.pace,
         map = %run.world.name,
         spawns = run.world.spawns.len(),
         "zone running"

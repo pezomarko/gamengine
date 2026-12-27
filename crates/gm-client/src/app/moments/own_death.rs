@@ -41,7 +41,7 @@ impl App {
             .as_ref()
             .and_then(|o| Some(o.client.as_ref()?.my_id));
         if me == Some(target) || me == Some(attacker) {
-            self.screens.moments.struck = self.seconds();
+            self.screens.moments.struck = self.game_seconds();
         }
         if me == Some(target) {
             self.took_blow(attacker, amount);
@@ -50,7 +50,7 @@ impl App {
 
     /// A blow landed on the own body: kept for the death card.
     fn took_blow(&mut self, attacker: u32, amount: u16) {
-        let now = self.seconds();
+        let now = self.game_seconds();
         let who = self.who(attacker);
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return;
@@ -78,7 +78,7 @@ impl App {
 
     /// `FromZone::Encounter`: a fight that is on holds its dead (COMPANIONS.md 9).
     pub(in crate::app) fn fight_told(&mut self, name: &str, state: EncounterState) {
-        let now = self.seconds();
+        let now = self.game_seconds();
         let m = &mut self.screens.moments;
         match state {
             EncounterState::Engaged => {
@@ -106,7 +106,7 @@ impl App {
     /// zone it has no stage in (the arena), where one is back in the fight in three seconds,
     /// one line.
     pub(in crate::app) fn on_death(&mut self, d: Death) {
-        let now = self.seconds();
+        let now = self.game_seconds();
         // One death at a time: the last one's card, if it was left up, is old news.
         let before = self.screens.moments.fallen.take();
         if let Some(card) = before.and_then(|before| before.card) {

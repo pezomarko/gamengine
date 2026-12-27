@@ -69,6 +69,14 @@ pub struct SixKinds {
     /// The grounds a road's shoulders wear the verge on (`[verge] on`); on any other they
     /// wear that ground.
     verge_on: Vec<String>,
+    /// The lake's and the tarn's strand (`[water] strand`): their outlines within its
+    /// width, their levels, and its kind.
+    strand: Vec<(SegIndex, Vec<P>, f64)>,
+    strand_over: f64,
+    strand_kind: String,
+    /// Lake Country's and Salt Marsh's open land (`[open_land]`; bo_grass when not named).
+    open_lc: &'static str,
+    open_sm: &'static str,
 }
 
 impl SixKinds {
@@ -167,6 +175,26 @@ impl SixKinds {
                         .ok_or_else(|| anyhow!("[verge] on names a kind that is not a string"))
                 })
                 .collect::<Result<Vec<_>>>()?,
+            strand: ["lake", "tarn"]
+                .iter()
+                .map(|key| -> Result<(SegIndex, Vec<P>, f64)> {
+                    let pl = inp.pts(six.str(&["water", key, "line"])?)?;
+                    let mut ring = pl.clone();
+                    ring.push(pl[0]);
+                    Ok((
+                        SegIndex::new(vec![Indexed::new(
+                            ring,
+                            six.f64(&["water", "strand", "width_m"])?,
+                        )]),
+                        pl,
+                        six.f64(&["water", key, "level_m"])?,
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()?,
+            strand_over: six.f64(&["water", "strand", "over_level_m"])?,
+            strand_kind: six.str(&["water", "strand", "kind"])?.to_string(),
+            open_lc: open_land(six, "lake_country")?,
+            open_sm: open_land(six, "salt_marsh")?,
             index,
         })
     }
@@ -264,6 +292,9 @@ impl SixKinds {
         {
             return self.key("bo_flats");
         }
+        if let Some(k) = self.strand_at(x, y, z) {
+            return k;
+        }
         if (t == tag::LAKE_SHORE || t == tag::TARN_SHORE)
             && self
                 .reeds
@@ -272,6 +303,7 @@ impl SixKinds {
         {
             return self.key("bo_reeds");
         }
+
         if self
             .hearths
             .iter()
@@ -280,6 +312,17 @@ impl SixKinds {
             return self.key("bo_charcoal");
         }
         self.key(self.ground(zone, x, y, z))
+    }
+
+    /// The lake's or the tarn's strand at a place outside its outline: within the strand's
+    /// width of the outline and under its height over the water.
+    fn strand_at(&self, x: f64, y: f64, z: f64) -> Option<u8> {
+        self.strand
+            .iter()
+            .any(|(idx, pl, level)| {
+                z < level + self.strand_over && !idx.query(x, y).is_empty() && !in_poly(pl, x, y)
+            })
+            .then(|| self.key(&self.strand_kind))
     }
 
     /// Each zone's own ground at a place: its drawn moor, woods, fields, marsh and flats, and
@@ -313,7 +356,7 @@ impl SixKinds {
             } else if self.inside("wood.09", x, y) || self.inside("wood.10", x, y) || rise() {
                 "bo_forest"
             } else {
-                "bo_grass"
+                self.open_lc
             }
         } else if zone == sm {
             if self.inside("marsh", x, y) {
@@ -323,7 +366,7 @@ impl SixKinds {
             } else if self.inside("wood.00", x, y) {
                 "bo_forest"
             } else {
-                "bo_grass"
+                self.open_sm
             }
         } else if zone == rm {
             if field() {
@@ -345,4 +388,21 @@ impl SixKinds {
             "bo_rock"
         }
     }
+}
+
+/// A zone's open land as `[open_land]` names it, or the meadow (`bo_grass`). The kinds are the
+/// palette's own keys, so a key read from the table is matched to one of them.
+fn open_land(six: &Six, zone: &str) -> Result<&'static str> {
+    const KINDS: [&str; 3] = ["bo_grass", "bo_lakegrass", "bo_saltgrass"];
+    let Some(k) = six.params.get("open_land").and_then(|t| t.get(zone)) else {
+        return Ok("bo_grass");
+    };
+    let k = k
+        .as_str()
+        .ok_or_else(|| anyhow!("[open_land] {zone} is not a kind"))?;
+    KINDS
+        .iter()
+        .find(|c| **c == k)
+        .copied()
+        .ok_or_else(|| anyhow!("[open_land] {zone}: {k} is not one of {KINDS:?}"))
 }

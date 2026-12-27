@@ -27,6 +27,7 @@ impl Run {
         self.step_raid();
         self.practice_bounds();
         self.expire_hires();
+        self.lend_by_place();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
@@ -272,9 +273,8 @@ impl Run {
     pub(super) fn refresh_lag(&mut self) {
         if self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
             for s in self.sessions.values() {
-                let half_rtt = s.conn.rtt() / 2;
-                let ticks = half_rtt.as_secs_f64() / self.rate.period().as_secs_f64();
-                self.zone.set_half_rtt_ticks(s.id, ticks.ceil() as u32);
+                let ticks = self.scheduler.ticks_in(s.conn.rtt() / 2);
+                self.zone.set_half_rtt_ticks(s.id, ticks);
             }
         }
     }
@@ -409,6 +409,7 @@ impl Run {
                 &self.zone,
                 &fixtures::walled(&self.world, &self.fixed),
                 !self.cfg.wild,
+                self.tuning.pace,
                 &|id| self.sessions.contains_key(&id),
                 &mut recorded,
             );

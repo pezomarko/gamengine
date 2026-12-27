@@ -50,6 +50,8 @@ struct Args {
     arrive_at_entry: bool,
     squads: bool,
     recruits: Vec<String>,
+    lend_in: Vec<String>,
+    lend_after: Vec<String>,
     requires: Vec<String>,
     /// A WebTransport listener for browsers beside the QUIC one (WEB.md 2).
     web_listen: Option<SocketAddr>,
@@ -77,7 +79,7 @@ struct Args {
 
 const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
-[--wild] [--peace-for-unbound] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
+[--wild] [--peace-for-unbound] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,... [--lend-in ZONE,ZONE,... [--lend-after TRIAL,TRIAL,...]]] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
 [--requires TRIAL,TRIAL,...] [--behind-a-door]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
@@ -123,6 +125,8 @@ fn parse_args() -> Result<Args, String> {
         arrive_at_entry: false,
         squads: false,
         recruits: Vec::new(),
+        lend_in: Vec::new(),
+        lend_after: Vec::new(),
         requires: Vec::new(),
         web_listen: None,
         web_cert: None,
@@ -215,6 +219,8 @@ fn parse_args() -> Result<Args, String> {
             "--arrive-at-entry" => args.arrive_at_entry = true,
             "--squads" => args.squads = true,
             "--recruits" => args.recruits = names(&value("--recruits")?),
+            "--lend-in" => args.lend_in = names(&value("--lend-in")?),
+            "--lend-after" => args.lend_after = names(&value("--lend-after")?),
             "--requires" => args.requires = names(&value("--requires")?),
             "--gm" => args.gm = names(&value("--gm")?),
             "--keeper-look" => {
@@ -279,10 +285,18 @@ fn parse_args() -> Result<Args, String> {
     if args.sky.far.is_nan() || args.sky.far <= 0.0 {
         return Err("--sky-far must be positive".into());
     }
-    // Creatures walk a land (WORLD.md 7, "Minds on land"); squads not yet: an order to walk
-    // to a point needs the zone's world, and a commander's tiles would be built in the tick.
-    if args.land.is_some() && (args.squads || !args.recruits.is_empty()) {
-        return Err("--squads and --recruits need a map: squads do not walk a land yet".into());
+    // Squads walk a land since 2026-12-27 (COMPANIONS.md 3.4): a land lends its recruits
+    // only inside the zones of it that `--lend-in` names (Monastery Valley), a map everywhere.
+    if args.land.is_some() && !args.recruits.is_empty() && args.lend_in.is_empty() {
+        return Err(
+            "--recruits on a land needs --lend-in ZONE: the zones of the land that lend".into(),
+        );
+    }
+    if !args.lend_in.is_empty() && (args.land.is_none() || args.recruits.is_empty()) {
+        return Err("--lend-in is a land's, with --recruits".into());
+    }
+    if !args.lend_after.is_empty() && args.lend_in.is_empty() {
+        return Err("--lend-after goes with --lend-in".into());
     }
     if args.web_cert.is_some() != args.web_key.is_some() {
         return Err("--web-cert and --web-key go together".into());
@@ -357,6 +371,14 @@ async fn main() -> anyhow::Result<()> {
                     );
                 }
             }
+            for place in &args.lend_in {
+                if !world
+                    .land()
+                    .is_some_and(|l| l.zones().iter().any(|z| &z.key == place))
+                {
+                    anyhow::bail!("--lend-in {place}: the land has no zone of that name");
+                }
+            }
             world
         }
     });
@@ -387,7 +409,7 @@ async fn main() -> anyhow::Result<()> {
             );
         }
     }
-    for key in &args.requires {
+    for key in args.requires.iter().chain(&args.lend_after) {
         if !content.trials.iter().any(|t| &t.key == key) {
             anyhow::bail!("trial {key:?} is not in {}", args.content.display());
         }
@@ -497,6 +519,8 @@ async fn main() -> anyhow::Result<()> {
         sky_probe: args.sky_probe,
         squads: args.squads,
         recruits: args.recruits,
+        lend_in: args.lend_in,
+        lend_after: args.lend_after,
         replay: args.replay_dir.map(|dir| gm_server::ReplayConfig {
             dir,
             bytes_per_hour: args.replay_mb_per_hour * 1024 * 1024,

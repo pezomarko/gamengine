@@ -6,7 +6,7 @@ what,x_m,y_m,x_u,y_u,ground_m,ground_u,note
 "the West Pass gateway's sill",1576.5,3000.1,50448,96003,241.96,7743,"road.qhE's profile 242"
 "the Narrows gateway's sill",2608.5,1527.1,83472,48867,180.33,5771,"road.eastN's profile 180.3"
 "the Dungeon's door: its sill",2257.5,3450.0,72240,110400,252.04,8065,"the cutting's floor 252.0"
-"the door's cutting at its mouth",2288.6,3362.2,73236,107589,255.42,8174,"255.5"
+"the door's cutting at its mouth",2288.6,3362.2,73236,107589,252.50,8080,"252.5: the crest at the cutting's head (255.5) cut away (G19, 2026-12-27, [door_way])"
 "the Old Quarry: the floor",2120.0,3570.0,67840,114240,267.00,8544,"level 267.0"
 "the Old Quarry: bench 2",2120.0,3690.0,67840,118080,275.00,8800,"level 275.0 where cut"
 "the monastery's gate and outer court",2940.0,3380.0,94080,108160,280.00,8960,"level 280.0"
