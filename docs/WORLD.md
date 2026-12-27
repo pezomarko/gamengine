@@ -3668,6 +3668,35 @@ keeps its eye: the tower shows from it since its model. V33 and V34 keep theirs:
 the City's Bell Tower stands whole over the horizon from both (80 m of 80), and what hides it
 at 2.9 and 3.4 km is the air's fog, not the eye.
 
+**The fighting places dressed** (2026-12-27, package G11; W6 4.2, 4.3 and its asks A9, A10; the
+places looked at that morning, a list kept outside the repository). Before it nothing of either
+camp showed from its path's end, a tent stood on Orchard Wood's way in, Ridge Wood's shelf read as
+a grassed mound, and of the Spring's floor within the Captain's leash 3% lay behind a rock.
+`dressing.csv` (83 rows, now 131) and five flames with their lights (`entities.map.txt`, each over
+its brazier's bowl, the light 16 units over the flame) dress them; no post, goal, spawn or rest
+place moved, and every solid thing stands 2 m or more off every post and off each camp's way in.
+- *The camps*: a standard of the Warden's people (`war_banner`, a scenery model of its own, CONTENT.md
+  14) either side of each way in with an iron brazier inside each, one behind Orchard Wood's leader
+  and one on Ridge Wood's shelf, and one at 1.5 times its size on the open ground 6 m short of the
+  wood beside each path's end; the tents' doors turned to their fires, Orchard Wood's first moved 11
+  m off the line from its goal to its leader (its boxes with it); two more seats a fire, the stores
+  (barrels, crates), an anvil. Ridge Wood's shelf: 13 crags at 0.78 at its faces' feet, square to
+  them so that their colliders stand apart, their tops under the lip (the posts shoot over it), its
+  south-east corner left as the slope the walk to the ramp passes, and a brazier and stores on it.
+- *The Spring*: its five boulders larger (1.2 to 1.35, one a crag), four more rocks 15 to 22 m from
+  the Captain on the mouth's side, four at the pool's rim out of the water. Measured (a sight trace
+  from 60 units over his feet to a walker's middle, 28 over its own, through the rocks' colliders,
+  floor points every 2 m within 28 m): 13% behind a rock (3% before), none within 14 m of him; on
+  the line from the mouth a walker is hidden from 16 m out and seen inside it.
+- Rejected: a black cloth (from 100 m it vanished against the trunks; rust carries against the
+  greens, LOOK.md 15.7); the path-end standards inside the wood's edge (the same); a clearing widened
+  so that a camp shows from its path's end (the clearings are the generator's constants, and the
+  woods close by design, W13: 6 to 11% of level sight lines open at 60 m). `land check` on the first
+  build, the lake and the country finds none of the 4,153 things of the dressing at fault. The
+  tables' counts move: two broadleaves of Orchard Wood more where the moved tent's box kept them
+  off (`trees.csv`), one reed fewer at the pool's rim (`dressing-strewn.csv`: the rules draw 4,264
+  with the designer's trees); the counts and the first, lake and country pins move, the pair's not.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.

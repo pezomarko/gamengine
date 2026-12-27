@@ -52,11 +52,11 @@ the Old Quarry,cut stone,cut_blocks,68813,113655,8544,326,1,ground (the pit's fl
 the Old Quarry,spoil,spoil_heap,67392,113344,8544,20,1,ground (the pit's floor),,,"beside the cut stone, off the cart track; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)"
 the Old Quarry,spoil,spoil_heap,68288,113920,8544,140,1,ground (the pit's floor),,,"beside the cut stone, off the cart track; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)"
 the Old Quarry,spoil,spoil_heap,68992,113088,8544,260,1,ground (the pit's floor),,,"beside the cut stone, off the cart track; 2026-12-26 moved onto the land's pit floor (the works stood on meadow 100 m south-east of it)"
-the camp in Orchard Wood,a tent,tent,126400,81024,8253,135,1,ground,the camp in Orchard Wood; tent: walls at 126400 81024; the camp in Orchard Wood; tent: roof at 126400 81024,,
-the camp in Orchard Wood,a tent,tent,127104,80960,8265,100,1,ground,the camp in Orchard Wood; tent: walls at 127104 80960; the camp in Orchard Wood; tent: roof at 127104 80960,,
-the camp in Orchard Wood,a tent,tent,126784,80160,8132,200,1,ground,the camp in Orchard Wood; tent: walls at 126784 80160; the camp in Orchard Wood; tent: roof at 126784 80160,,
-the camp in Ridge Wood,a tent,tent,61824,65536,7082,60,1,ground,the camp in Ridge Wood; tent: walls at 61824 65536; the camp in Ridge Wood; tent: roof at 61824 65536,,
-the camp in Ridge Wood,a tent,tent,62976,65792,7058,120,1,ground,the camp in Ridge Wood; tent: walls at 62976 65792; the camp in Ridge Wood; tent: roof at 62976 65792,,
+the camp in Orchard Wood,a tent,tent,126368,80672,8186,324.5,1,ground,the camp in Orchard Wood; tent: walls at 126368 80672; the camp in Orchard Wood; tent: roof at 126368 80672,,its door to the fire; moved 11 m off the way in from the goal (2026-12-27)
+the camp in Orchard Wood,a tent,tent,127104,80960,8250,221.2,1,ground,the camp in Orchard Wood; tent: walls at 127104 80960; the camp in Orchard Wood; tent: roof at 127104 80960,,its door to the fire (2026-12-27)
+the camp in Orchard Wood,a tent,tent,126784,80160,8117,118.6,1,ground,the camp in Orchard Wood; tent: walls at 126784 80160; the camp in Orchard Wood; tent: roof at 126784 80160,,its door to the fire (2026-12-27)
+the camp in Ridge Wood,a tent,tent,61824,65536,7079,5.7,1,ground,the camp in Ridge Wood; tent: walls at 61824 65536; the camp in Ridge Wood; tent: roof at 61824 65536,,its door to the fire (2026-12-27)
+the camp in Ridge Wood,a tent,tent,62976,65792,7054,200.6,1,ground,the camp in Ridge Wood; tent: walls at 62976 65792; the camp in Ridge Wood; tent: roof at 62976 65792,,its door to the fire (2026-12-27)
 the camp in Orchard Wood,the palisade,palisade,126962,80410,8178,344.6,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
 the camp in Orchard Wood,the palisade,palisade,126974,80478,8188,354.87,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
 the camp in Orchard Wood,the palisade,palisade,126974,80546,8199,5.13,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
@@ -65,11 +65,11 @@ the camp in Ridge Wood,the palisade,palisade,62324,65242,7061,248.6,1,ground,,,"
 the camp in Ridge Wood,the palisade,palisade,62390,65223,7059,258.87,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
 the camp in Ridge Wood,the palisade,palisade,62458,65216,7057,269.13,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
 the camp in Ridge Wood,the palisade,palisade,62527,65221,7056,279.4,1,ground,,,"a length of four on an arc 12 m from the fire, its rail inside"
-the Captain's hollow,a boulder,boulder,117760,127520,10560,105,1.021,ground,the Captain's hollow: boulder at 117760 127520,,as wide as the solid it replaces
-the Captain's hollow,a boulder,boulder,118976,127680,10560,148,0.883,ground,the Captain's hollow: boulder at 118976 127680,,as wide as the solid it replaces
-the Captain's hollow,a boulder,boulder,118016,128480,10560,143,0.819,ground,the Captain's hollow: boulder at 118016 128480,,as wide as the solid it replaces
-the Captain's hollow,a boulder,boulder,119200,128384,10560,177,1.085,ground,the Captain's hollow: boulder at 119200 128384,,as wide as the solid it replaces
-the Captain's hollow,a boulder,boulder,118560,127104,10560,117,0.681,ground,the Captain's hollow: boulder at 118560 127104,,as wide as the solid it replaces
+the Captain's hollow,a boulder,boulder,117760,127520,10558,105,1.35,ground,the Captain's hollow: boulder at 117760 127520,,"in place of its solid, made larger (2026-12-27): a body stands behind it"
+the Captain's hollow,a boulder,crag,118976,127680,10560,148,0.55,ground,the Captain's hollow: boulder at 118976 127680,,"in place of its solid, made larger (2026-12-27): a body stands behind it"
+the Captain's hollow,a boulder,boulder,118016,128480,10560,143,1.2,ground,the Captain's hollow: boulder at 118016 128480,,"in place of its solid, made larger (2026-12-27): a body stands behind it"
+the Captain's hollow,a boulder,boulder,119200,128384,10560,177,1.2,ground,the Captain's hollow: boulder at 119200 128384,,"in place of its solid, made larger (2026-12-27): a body stands behind it"
+the Captain's hollow,a boulder,boulder,118560,127104,10560,117,1.2,ground,the Captain's hollow: boulder at 118560 127104,,"in place of its solid, made larger (2026-12-27): a body stands behind it"
 the Old Quarry,rubble,boulder,65853,112458,8544,192,1,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
 the Old Quarry,rubble,boulder,65482,112701,8544,92,0.6,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
 the Old Quarry,rubble,boulder,65050,113377,8544,64,0.8,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
@@ -82,3 +82,51 @@ the Old Quarry,rubble,boulder,67570,116193,8544,334,0.6,ground (the pit's floor)
 the Old Quarry,rubble,boulder,68310,116330,8544,314,1,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
 the Old Quarry,rubble,boulder,69243,116093,8544,288,0.7,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
 the Old Quarry,rubble,boulder,69666,114607,8544,134,0.8,ground (the pit's floor),,,"fallen from the face, 3 m out from its toe (2026-12-26)"
+the camp in Orchard Wood,the camp's standard,war_banner,126528,81060,8261,128.7,1,ground,,,"1 of 2 either side of the way in, 14 m out from the leader, the cloth to the farm"
+the camp in Orchard Wood,the way in's brazier,brazier,126558,81022,8259,128.7,1,ground,,,1 of 2 inside the standards; its fire a gm_flame 1.4 and a light 250 at the bowl
+the camp in Orchard Wood,the camp's standard,war_banner,126353,80920,8232,128.7,1,ground,,,"2 of 2 either side of the way in, 14 m out from the leader, the cloth to the farm"
+the camp in Orchard Wood,the way in's brazier,brazier,126383,80882,8229,128.7,1,ground,,,2 of 2 inside the standards; its fire a gm_flame 1.4 and a light 250 at the bowl
+the camp in Orchard Wood,the camp's standard,war_banner,126800,80779,8226,128.7,1,ground,,,"behind the leader's right, 5 m: seen over the tents from every side"
+the camp in Orchard Wood,the fire's seat,log_seat,126544,80580,8185,125,1,ground,,,"2.6 m off the fire, along its ring (the other two of four)"
+the camp in Orchard Wood,the fire's seat,log_seat,126640,80444,8166,305,1,ground,,,"2.6 m off the fire, along its ring (the other two of four)"
+the camp in Orchard Wood,the stores,crate_big,127053,80787,8233,12,1,ground,,,the stores: by the eastern tent
+the camp in Orchard Wood,the stores,barrel,127082,80726,8227,0,1,ground,,,the stores
+the camp in Orchard Wood,the stores,barrel,127040,80701,8221,0,1,ground,,,the stores
+the camp in Orchard Wood,the camp's anvil,anvil_log,126867,80870,8241,300,1,ground,,,"the camp's anvil, black iron on its log, beside the weapon stand"
+the camp in Orchard Wood,the camp's standard,war_banner,124794,83142,8124,151.8,1.5,ground,,,"on the meadow 6 m short of the wood, beside the orchard path's end, the cloth to the farm"
+the camp in Ridge Wood,the camp's standard,war_banner,63124,66005,7054,14.9,1,ground,,,"1 of 2 either side of the way in from the ridge path, the cloth to it"
+the camp in Ridge Wood,the way in's brazier,brazier,63078,65993,7055,14.9,1,ground,,,1 of 2 inside the standards; its fire a gm_flame 1.4 and a light 250 at the bowl
+the camp in Ridge Wood,the camp's standard,war_banner,63067,66222,7064,14.9,1,ground,,,"2 of 2 either side of the way in from the ridge path, the cloth to it"
+the camp in Ridge Wood,the way in's brazier,brazier,63020,66210,7065,14.9,1,ground,,,2 of 2 inside the standards; its fire a gm_flame 1.4 and a light 250 at the bowl
+the camp in Ridge Wood,the camp's standard,war_banner,62112,66464,7134,14.9,1,ground,,,"on the shelf's back, north-west corner: the camp's mark over the clearing"
+the camp in Ridge Wood,the shelf's brazier,brazier,62528,66416,7177,0,1,ground,,,"on the shelf's front edge, north end; its fire a gm_flame 1.4 and a light 250 at the bowl"
+the camp in Ridge Wood,the shooters' stores,crate_big,62112,66112,7177,10,1,ground,,,"on the shelf, behind the line of posts (6 m)"
+the camp in Ridge Wood,the shooters' stores,crate,62118,66182,7177,35,1,ground,,,"on the shelf, behind the line of posts (6 m)"
+the camp in Ridge Wood,the shooters' stores,barrel,62163,66131,7177,0,1,ground,,,"on the shelf, behind the line of posts (6 m)"
+the camp in Ridge Wood,the shelf's rock,crag,62682,66099,7068,0,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62682,66214,7071,270,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62678,66330,7076,180,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62669,66445,7081,90,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62541,66560,7087,0,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62426,66570,7087,270,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62310,66570,7086,180,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62195,66560,7084,90,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,61984,66419,7078,0,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,61978,66272,7080,270,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,61984,66125,7082,180,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62477,65946,7077,90,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the shelf's rock,crag,62131,65946,7079,0,0.78,ground,,,"at the shelf's face, its top under the lip (2026-12-27)"
+the camp in Ridge Wood,the fire's seat,log_seat,62416,65668,7069,125,1,ground,,,"2.6 m off the fire, along its ring (the other two of four)"
+the camp in Ridge Wood,the fire's seat,log_seat,62512,65532,7061,305,1,ground,,,"2.6 m off the fire, along its ring (the other two of four)"
+the camp in Ridge Wood,the stores,barrel,61952,65712,7080,0,1,ground,,,by the western tent
+the camp in Ridge Wood,the stores,barrel,61990,65683,7079,0,1,ground,,,by the western tent
+the camp in Ridge Wood,the stores,crate_big,61939,65645,7079,20,1,ground,,,by the western tent
+the camp in Ridge Wood,the camp's standard,war_banner,66150,67027,6936,6,1.5,ground,,,"on the open ground 6 m short of the wood, beside the ridge path's end, the cloth to the Gateway"
+the Captain's hollow,a boulder,crag,117984,127744,10550,30,0.6,ground,,,15.6 m from the Captain on the line from the mouth: cover for the last rush
+the Captain's hollow,a boulder,boulder,118400,127424,10541,70,1.3,ground,,,"20 m south of him, east of the stream"
+the Captain's hollow,a boulder,boulder,117686,127882,10560,200,1.25,ground,,,22 m west of him
+the Captain's hollow,a boulder,crag,118688,127680,10560,250,0.55,ground,,,"15.6 m south-east of him, east of the stream"
+the Captain's hollow,the pool's edge,rock_b,118848,129024,10522,20,1.4,ground,,,"a rock at the pool's rim, out of the water"
+the Captain's hollow,the pool's edge,boulder,119168,129008,10556,80,0.7,ground,,,"a rock at the pool's rim, out of the water"
+the Captain's hollow,the pool's edge,rock_b,118640,129312,10555,140,1.2,ground,,,"a rock at the pool's rim, out of the water"
+the Captain's hollow,the pool's edge,rock_b,119408,129216,10554,260,1.5,ground,,,"a rock at the pool's rim, out of the water"
