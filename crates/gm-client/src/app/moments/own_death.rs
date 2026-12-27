@@ -14,6 +14,19 @@ impl App {
         o.names.get(&id).map(|n| Who::person(&n.0))
     }
 
+    fn kit_of(&self, id: u32) -> Vec<gm_core::vocab::Ability> {
+        let kit = || {
+            let o = self.online.as_ref()?;
+            let pack = o.pack.as_ref()?;
+            let BodyKind::Creature { def } = o.kinds.get(&id)? else {
+                return None;
+            };
+            let build = &pack.creatures.get(*def as usize)?.build;
+            Some(gm_core::build::Kit::from_build(build, &Default::default(), pack).abilities)
+        };
+        kit().unwrap_or_default()
+    }
+
     /// `FromZone::Hit`, as it comes and not as it is drawn: the death may be the next word. The
     /// own hand struck, or the own body was: a fight goes on, and the death card keeps the
     /// blows on the own body.
@@ -133,10 +146,11 @@ impl App {
         let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
         let fits = |i: &&u16| {
             let def = pack.and_then(|p| p.abilities.get(**i as usize));
-            def.is_some_and(|def| death::can_be(def, d.by, d.dtype))
+            def.is_some_and(|def| death::can_be(&def.ability, d.by, d.dtype))
         };
         let mut rows = Vec::new();
         let mut with = None;
+        let mut seen = None;
         for (i, blow) in self.screens.moments.blows.last().enumerate() {
             let last = i == 0 && blow.from == d.killer;
             let by = match blow.by {
@@ -148,6 +162,9 @@ impl App {
                     .map_or(death::By::Unseen, |i| death::By::Ability(*i)),
                 by => by,
             };
+            if let (true, death::By::Ability(i)) = (last, by) {
+                seen = pack.and_then(|p| p.abilities.get(i as usize));
+            }
             let row = self.death_row(blow, by, last.then_some(d.dtype));
             if last && !over_time && !row.what.is_empty() {
                 with = Some(row.what.clone());
@@ -162,7 +179,12 @@ impl App {
         } else {
             self.input.platform()
         };
-        let named = if over_time { effect_name } else { "" };
+        let kit = self.kit_of(d.killer);
+        let of = death::blows_of(seen.map(|def| &def.ability), &kit, d.by, d.dtype);
+        let last = death::Last {
+            effect: over_time.then_some(effect),
+            of: &of,
+        };
         // Who fell with nothing but the rite before him need not come back here for it.
         let zone = (self.online.as_ref()).map(|o| o.zone_name.clone());
         let zone = zone.unwrap_or_default();
@@ -183,7 +205,7 @@ impl App {
             rows,
             tries: town
                 .into_iter()
-                .chain(death::tries(d.advice, named, killer.as_ref(), own))
+                .chain(death::tries(d.advice, last, killer.as_ref(), own))
                 .take(death::TRIES)
                 .collect(),
             zone,
