@@ -362,7 +362,7 @@ reported() { # log, label
   # smith alone would pass this.)
   atleast "$(field "$line" held)" 2 "$2: bodies holding something (the character and the smith; the walker's hands are bare)"
   atleast "$(field "$line" props_loaded)" 2 "$2: props loaded from the bundle"
-  if plain "$1" | /usr/bin/grep -aq 'dressed body .* in 2 patches'; then
+  if /usr/bin/grep -aq 'dressed body .* in 2 patches' < <(plain "$1"); then
     ok "$2: the jerkin and the trousers are laid into the body's atlas"
   else
     fail "$2: the jerkin and the trousers are worn and not seen on the body"
