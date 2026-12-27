@@ -66,6 +66,9 @@ pub struct SixKinds {
     clearing: ([f64; 2], [f64; 2]),
     hearths: Vec<(P, f64)>,
     water: Levels,
+    /// The grounds a road's shoulders wear the verge on (`[verge] on`); on any other they
+    /// wear that ground.
+    verge_on: Vec<String>,
 }
 
 impl SixKinds {
@@ -155,6 +158,15 @@ impl SixKinds {
             ),
             hearths,
             water,
+            verge_on: six
+                .list(&["verge", "on"])?
+                .iter()
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_string)
+                        .ok_or_else(|| anyhow!("[verge] on names a kind that is not a string"))
+                })
+                .collect::<Result<Vec<_>>>()?,
             index,
         })
     }
@@ -199,17 +211,20 @@ impl SixKinds {
         let steep = (a.max(b) / s.step).atan().to_degrees();
         let zone = g.zone[n];
         let t = g.tag[n];
-        let [hm, of, lc, sm, rm, sc] = self.zones;
         if t == tag::ROAD
             && let Some(&d) = g.road_at.get(n).filter(|d| !d.is_nan())
             && let Some(rs) = &g.six_roads
         {
             let rd = &rs.roads[usize::from(g.road_of[n]) - 1];
-            return if f64::from(d) <= rd.half {
-                self.key("bo_road")
+            if f64::from(d) <= rd.half {
+                return self.key("bo_road");
+            }
+            let own = self.ground(zone, x, y, z);
+            return self.key(if self.verge_on.iter().any(|k| k == own) {
+                "bo_verge"
             } else {
-                self.key("bo_verge")
-            };
+                own
+            });
         }
         if !self.path.query(x, y).is_empty() {
             return self.key("bo_road");
@@ -264,9 +279,16 @@ impl SixKinds {
         {
             return self.key("bo_charcoal");
         }
+        self.key(self.ground(zone, x, y, z))
+    }
+
+    /// Each zone's own ground at a place: its drawn moor, woods, fields, marsh and flats, and
+    /// its open land.
+    fn ground(&self, zone: i8, x: f64, y: f64, z: f64) -> &'static str {
+        let [hm, of, lc, sm, rm, sc] = self.zones;
         let field = || self.fields.iter().any(|f| f.holds(x, y));
         let rise = || !self.rise.query(x, y).is_empty();
-        let k = if zone == hm {
+        if zone == hm {
             if self.inside("moor", x, y) {
                 "bo_moor"
             } else if self.inside("wood.00", x, y) {
@@ -321,7 +343,6 @@ impl SixKinds {
             "bo_flats"
         } else {
             "bo_rock"
-        };
-        self.key(k)
+        }
     }
 }

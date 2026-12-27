@@ -4375,3 +4375,14 @@ bed under that level out of it): that it is not drawn is the client's to look at
 panel a walker met going out through the East, South and West Gates was the pair's shut gate
 boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
 0x8010eb0429e8105a.
+
+**The verges where the ground is not grass** (2026-12-27, package G16). A road's shoulders (its
+formation beyond its width, 1.5 to 2 m) wear the verge only where the ground they cross is the
+open grass or a field (`params.toml [verge] on`); through the heather, the rough, the forest
+floor, the clearing, the marsh, the flats and the downs they wear that ground. The verge is the
+valley's meadow, and a shoulder falls on a 4 m cell's corner node only here and there, so along
+every road through the moor and the marsh it came out as bright green blobs. Kinds only: no
+height, solid or place moves, and the roads' own cells stay `bo_road`; the navigation loses the
+shoulders off the grass as road (543 shoulder cells in the moor, 524 in the marsh; 1,943 verges
+stay). Rejected: a drier verge tint for every zone (the verge is one row, and the valley turned a
+drier one down). Test `a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass`.
