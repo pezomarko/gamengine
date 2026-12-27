@@ -351,6 +351,10 @@ impl Run {
             if slot.journey != reading.journey {
                 slot.journey = reading.journey.clone();
                 self.director.set_passed(body, &slot.journey.passed);
+                // (Bound: at war with the other players from now on, WORLD.md 16.)
+                if self.world.land().is_some() && self.cfg.wild {
+                    self.zone.set_peaceful(body, !reading.journey.bound);
+                }
                 moved = true;
                 if let Some(s) = self.sessions.get(&body) {
                     s.send_control(FromZone::Journey(reading.journey.clone()));

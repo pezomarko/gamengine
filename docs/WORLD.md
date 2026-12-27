@@ -3752,6 +3752,20 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
   client is not the rule).
+- **Peace for the unbound, in the wild, on land** (W6's D4 and E15, the architect's yes of
+  2026-12-27). Until it has performed the Rite, a character's body neither hurts nor is hurt by
+  another player's body: no blow, bolt, area's pulse or harmful status lands between them, either
+  way, its own party's included; a boon still does. It is gm-core's `Player::peaceful`, read in
+  the one check of who spares whom (`Zone::spared`, which the switch "No friendly fire" of
+  MATRIX.md 26 brought): two players' bodies, either at peace, are spared both ways, and nothing
+  of it is told, as nothing is of a spared blow. A creature's blows land as always, and a
+  creature's body (party 0) is at peace with nobody. The zone sets it from the journey's `bound`
+  at the arrival and at every new reading, on land in a wild zone only; a map, or a zone of teams
+  (the Arena), sets nothing. Rejected: a second path beside `spared` (two rules for one question,
+  in the damage path another session works in). Rejected for now: bodies at peace walking through
+  each other (W6's second rider). Who passes through whom is the movement pass's, which the client
+  predicts; it would need the flag on the wire, a change of the protocol for a later package.
+  Until then two bodies at peace block each other as any two do.
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
