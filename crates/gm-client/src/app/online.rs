@@ -4391,22 +4391,9 @@ impl App {
     /// smoke (LOOK.md 13.16).
     pub(super) fn fires(&mut self, eye: Vec3) {
         let t = self.clock.started.elapsed().as_secs_f32();
-        // A forge's bed of coals lies behind the mouth, a hand above the hearth's floor, as
-        // wide as the hearth; a campfire's is on the ground, a third as wide.
-        let forges = self.forges.iter().map(|f| {
-            let yaw = f.yaw.to_radians();
-            let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
-            (f.origin - facing * 40.0 + Vec3::Z * 20.0, yaw, 9.0, 0.0)
-        });
-        let camps = self
-            .campfires
-            .iter()
-            .map(|&c| (c + Vec3::Z * 4.0, 0.0, 3.0, 0.0));
-        // A `gm_flame` (BUILDING.md, "Maps") burns where it stands: a torch's (size 1) is
-        // a third of a campfire's across, and a tongue where theirs are beds of coals.
-        let flames = self.bsp.flames();
-        let flames = flames.iter().map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
-        let beds: Vec<crate::fx::fire::Bed> = forges.chain(camps).chain(flames).collect();
+        // The forges' and the campfires' beds as the map was read, and its `gm_flame`s
+        // (BUILDING.md, "Maps") where they stand (`fire::beds`).
+        let beds = crate::fx::fire::beds(&self.forges, &self.campfires, &self.bsp.flames());
         crate::fx::fire::fires(&mut self.scene.fx, &beds, t, eye);
     }
 
