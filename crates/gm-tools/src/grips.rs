@@ -820,6 +820,9 @@ mod ceilings {
     /// more than it was in one hand; a body sitting down holds what it holds low until it is on
     /// its back, through its lap for some frames; and a crossbow on a seated back lies as its new
     /// model's box lays it.)
+    /// (The same evening, the men's gloves made of their own hands' skin and a great weapon
+    /// carried lower: claymore in the trunk 219 to 226, in its blow. The rebuilt bodies alone
+    /// made it 229.)
     pub const CEILINGS: &[(&str, [usize; 4])] = &[
         ("sword", [71, 83, 0, 0]),
         ("katana", [45, 36, 0, 0]),
