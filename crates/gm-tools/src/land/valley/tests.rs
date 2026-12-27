@@ -642,7 +642,7 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
         .filter(|o| !by_rounding.contains(&o.as_str()))
         .collect();
     assert!(left.is_empty(), "{left:?}");
-    assert_eq!(drawn40, 4264);
+    assert_eq!(drawn40, 4263);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
@@ -915,8 +915,10 @@ fn the_dressing_stands_where_its_table_says() {
     let v = b.valley.as_ref().unwrap();
     let rows = super::dressing::rows(v).unwrap();
     // W14's 83, the 231 tufts and stones at the yards' wall feet (G10, 2026-12-27) and the
-    // 56 things of the camps, the Spring and the passes' walls (G11, the same day).
-    assert_eq!(rows.len(), 370);
+    // 56 things of the camps, the Spring and the passes' walls (G11, the same day); the 125
+    // of the Yard, the Gateway, the rings and the arch and the 97 of the Green (G12, the same
+    // day).
+    assert_eq!(rows.len(), 592);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

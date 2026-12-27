@@ -1083,6 +1083,17 @@ search on the tiles (`TiledNav`) is the map's A* with its estimate, its costs an
 building the tiles it reaches; `nearest` and `walkable_line` are the map's rules across
 tiles.
 
+2026-12-27 (package K11): the estimate is the distance across and the height as the two sides
+of a right angle, not their sum (COMPANIONS.md 7): on the valley's hills the sum looked at the
+same nodes again and again, and nothing that walks by the tiles found a way from the Gateway
+into the church (2,000,000 nodes looked at inside fourteen tiles; the piece's doors were never
+the fault: from the court before the west door to the altar the way was 85 nodes before and
+after). Now a newcomer bot's way from the Gateway's first spawn to the Rite's goal is 1,624
+nodes, 1.93 km, 1,030,701 looked at; into the cloister by its slype 2,615, the smithy by its
+front 300, through the North Gate 1,162 (`cargo test --release -p gm-bot --test church --
+--ignored` with `GM_LAND` the first build). Rejected: the church's west door widened, its
+nave's floor seeded from a place, and the long way's cap raised.
+
 Measured (`cargo test -p gm-nav`, a land of three by three tiles of 1,024 units small enough
 to flood whole: rolling hills, a cliff, a level ground with the test room on it as a piece
 across the edge between two rows, a house at 23 degrees across a column's edge, a wall with
@@ -2059,7 +2070,9 @@ Fixed forward after review RV6 (2026-12-26, package K10): what a start or an arr
 on every thread leaves an unreadable tile out in the same way (said once, a wall where it
 lies, a neighbour meshed beside it as at the land's edge); one damaged tile within the drawn
 reach failed the whole load, so a start there did not open the land and an arrival there
-was shown none of the tiles about the body.
+was shown none of the tiles about the body. A window of tiles whose world cannot be made
+(its parts refused) is tried and said once, not again until the body's window is another
+(review RV6, finding 10: twice a frame).
 
 **A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
 from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
@@ -2112,6 +2125,11 @@ The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the ne
 once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
 in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
 change keeps the last frame's things (it made about 130 runs anew).
+On an adapter that is a CPU nothing grows past 24 m (768 units, the band a tree is drawn
+as its model there), the things near that end rising from the ground (2026-12-27): at the
+stream's meadow (90,400, 76,800 units, yaw 10) on llvmpipe at 1280x720, 120 frames, load
+3.2, 24.2 ms a frame with the table's 60 m (p99 31.5; 1,241 things drawn) and 14.0 ms with
+24 m (p99 15.7; 503 drawn), against 12.1 ms without the cover (the designer's, G9).
 
 **The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
 palettes has a row or is named bare in the table's last comment (the night's review: the
@@ -2148,7 +2166,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
   nearest to the body and to where it heads first). A tile that fails to come is a wall
   where it lies and is asked again four seconds later (one that fails again twice as long
-  after, up to a minute: review RV7, finding 6), of the site and not of the cache
+  after, up to a minute: review RV7, finding 6; while one within the world's reach of the
+  body is failing the page's status line says "The land ahead is still coming.", gone when
+  it has come), of the site and not of the cache
   (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
   `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
   not the manifest's, and a piece that fails (once more at the start, then every four
@@ -2163,9 +2183,17 @@ Both browser builds draw and walk a land; the native client does what it did.
   A tile that failed to come is not prepared for a world: it is a wall in it until it has
   come, its solids read from it then (an empty list prepared for it stood for its solids in
   every later world, review RV7, finding 3), and bytes that are not the manifest's make a
-  tile one that failed, asked again after the pause. When a tile that had failed comes, the
+  tile one that failed, asked again after the pause. A world made without a tile as a wall
+  is made again when the tile comes, not at each ask (the recheck of review RV7: a world at
+  every retry), the wall said once a tile; and in a browser a world is never made whole on
+  the frame, even when the body stands beside a tile that has come. When a tile that had failed comes, the
   tiles held beside it are meshed again: they were meshed with the land's edge on its side
-  (review RV7, finding 7).
+  (review RV7, finding 7). What a long walk would grow is not kept (finding 9): the bytes of
+  tiles that came and that no job reads any longer are let go at the next plan (the
+  browser's cache keeps them); a page reads the resource timings (`land_net_bytes`) only
+  with `report`; offline the manifest is asked at its own address and checked with the site
+  (`no-cache`), one entry in the cache and not one a visit. A connection that failed with no
+  answer at all is asked once more at once (a page server's reset is not a failed file).
 - **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
   (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
   least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,
@@ -2180,8 +2208,9 @@ Both browser builds draw and walk a land; the native client does what it did.
   the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
   until one has come its ground is open where it stands. The trees' models (3.7 MB for the
   country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
-  (the site lists the scenery's files, `files.txt`); a model that fails is asked again after
-  4 s, three times at the most (review RV7, finding 4: it was never asked again).
+  (the site lists the scenery's files, `files.txt`); a model or its crown that fails is
+  asked again after 4 s, waiting in the queue and not in a worker, three times at the most,
+  the last time drawn without the crown (review RV7, finding 4 and its recheck).
 - **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
   about a pixel are read with four loads, the same integers in the same order; a tile's step
   is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
@@ -3847,6 +3876,52 @@ eye of this table's to re-place, seven the client's drawing (the air over the fa
 the grown cover over a fire, the tower beyond the horizon), one the generator's (the quarry's pit),
 two the first build's by design (the Narrows shut, Lake Country bare).
 
+**The Yard dressed as a place people train** (2026-12-27, package G12; the first minute looked at
+from the arrival, a list kept outside the repository). From the arrival nothing stood nearer than
+60 m, and the rack had no model: its `gm_rack` lent, but a newcomer sent to it saw bare earth.
+`dressing.csv` (125 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
+`boxes.csv`) and eight fires with their lights (`entities.map.txt`, each over its brazier's bowl or
+at its torch's cup) dress it; no post, goal, spawn, rest place or signpost moved, and nothing stands
+within 6 m of the line from the arrival to the arch.
+- *The rack and the range*: `rack_long` 1.1 m behind the rack's mark with a `weapon_stand` at each
+  end, the weapons to the south (the Town's); a `hay_target` 2.5 m behind each of the range's dummies;
+  a rail of 17 `fence` lengths on the lane's west side from 5 m past the shooters' line to the butt.
+- *Its walls*: benches, a trough, water, stores and small straw ricks along them, out of the line
+  from the arrival to the first dummy; a brazier either side inside the Gateway and inside the north
+  gap.
+- *The rings*: a rail round each at 11 m (the sand reaches 10), open to the north gap and to the
+  arch, the middle one open where the street runs through it; benches outside the north wall; the
+  masters' shelter (the pack's `quarry_shelter`, its door to the rings) between the wall and the
+  west ring.
+- *The arch*: a `banner_yard` on each pier's outer face (broadside to the Yard and the Green), a torch
+  on each pier's south and north faces.
+- Rejected: weapon racks along the walls (a dressing row is no `gm_prop`, so it would not lend:
+  a rack that answers nobody was the fault cured on 2026-12-25); banners on the Yard's wall (a
+  `banner_yard` is 2.4 m tall, the wall 1.5). `land check` on the first build, the lake and the
+  country finds none of the 4,517 things of the dressing at fault; the counts and the first, lake
+  and country pins move, the pair's not.
+
+**The Green dressed as a place people trade and live in** (2026-12-27, package G12, the same look).
+From each of its four sides five things stood nearer than 60 m: the well, its roof, two benches and
+the signpost. `dressing.csv` (97 rows more) and two oaks (`[scatter] single`, as the Green's own)
+dress it; no goal, spawn, rest place, signpost or post moved, every solid stands 2 m past a way's
+formation, and the market's eight tiles stay bare (the game draws a stall where a keeper stands).
+- *The well*: a bucket at its kerb, a trough and bucket 9 m off (outside the rest place's spawns), a
+  lantern post at each of its square's north corners (unlit: no light without a fire).
+- *The Green*: a bench and a log under the oak, facing the well; a cart and its load on the east edge
+  before the market; a hedge (bushes, flowering ones between) along its south edge either side of the
+  street, a gap each side; a fence along the road from the West Pass where it comes to the Green.
+- *The smithy's front* (the shed is a piece with its anvil, bench and trough inside): an anvil on its
+  log and a quench trough out before it, north of the smith's way in; coal in barrels and sacks south
+  of it; a woodpile of five logs in two courses against its north wall.
+- *The market's edge*: a cart and goods on its south edge, stores at its east end and behind its
+  second row, a lantern post at each corner on the Green's side.
+- Rejected: stalls or an awning at the market (a stall drawn where no keeper stands; nothing of the
+  pack reads as an awning). `land check` on the three lands finds none of the 4,571 things at fault;
+  the two oaks stand (`trees.csv`: 77 single trees), one meadow rock fewer where a thing stands
+  (`dressing-strewn.csv`: the rules draw 4,263 with the designer's trees); the counts and the first,
+  lake and country pins move, the pair's not.
+
 **The mountains round the valley (2026-12-27, package G13).** The walls beyond the mountain
 line on the north and the east (outside every zone) were one curtain under one smooth ramp of
 a crest: along the ring, two summits in 5.2 km. The valley's last rule (`ground.rs`
@@ -4029,16 +4104,24 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   way into the church for the minds' navigation (and so for the bot) from outside; the tiles'
   flood finds no floor in the nave's west end, so from the Gateway the long way gives up at its
   2,000,000 nodes, though `land check`'s own flood reaches the altar. The switch-over needs it.
+  2026-12-27 (package K11): found and cured. The nave had its floor all along (a probe set 68
+  units over the floor finds no node, `nearest` looks 56 up or down); the fault was the
+  search's estimate (section 7, COMPANIONS.md 7). A newcomer bot placed on the Green with the
+  journey to the Warden behind it walks 1.66 km to the altar and binds there (the slot's stack,
+  `--journey`; its long way 1,431 nodes, 756,531 looked at).
 - **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
   newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
   `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever
   it sees (a sight above none: not a dummy, a person or a Sparring Master, who fight only who
-  strikes them) and beyond its camp's leash and 256 units of the camp's middle; a goal of the
+  strikes them) and beyond its camp's leash and 256 units of the camp's anchor (the director's:
+  the middle of its posts, or its boss's post; measured from the middle, which is the same for
+  every camp placed today: men alone, or the Captain alone); a goal of the
   camp's own name is its stage's and stands by it. The other half of E19, every goal, rest place
   and spawn reached on foot from the first spawns, is the places' check (234 of 234). On the
   first build (release, load about 8): 2 camps, 6 posts, 155 spawns and 20 goals clear, no road's
   ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
-  The Captain's post waits for his row, and with it his clearance.
+  The Captain's post waits for his row, and with it his clearance. 2026-12-27 (package K11):
+  with his row, 3 camps and 7 posts, every spawn, goal and road's ground clear of them.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

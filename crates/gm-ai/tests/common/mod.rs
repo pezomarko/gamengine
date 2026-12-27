@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 use glam::Vec3;
 use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
+use gm_ai::nav::Nav;
+use gm_ai::nav::tiles::{EDGE_COST, Land, TiledNav, Tiles};
 use gm_ai::view::ZoneView;
 use gm_ai::{BodyKind, Doing, Mate, Raider, Request, encounter_base, objectives};
 use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
@@ -130,6 +132,20 @@ pub struct Setup<'a> {
     pub silent: bool,
     /// It looks on for this long at every post it meets (`Raider::late_ms`).
     pub late_ms: u32,
+    /// A land instead of a map (docs/WORLD.md 7): the director on its tiles, as a zone on
+    /// land runs it, and the commander walking tiles of its own, as a bot does.
+    pub land: Option<OnLand>,
+    /// A new character (`body:<key>`) that has walked the whole journey and been bound at
+    /// the altar: every cell of its bar open, its Essence in the weapon in its hand (its
+    /// Signature woken), and the second one too (W6 4.8, the valley's fights).
+    pub bound: bool,
+}
+
+/// A land the harness plays on: its tiles' side and its world.
+#[derive(Clone, Copy)]
+pub struct OnLand {
+    pub side: u32,
+    pub world: &'static gm_land::LandWorld,
 }
 
 /// How long a raider that was told "your mate is not at the door" waits for him before it
@@ -182,6 +198,37 @@ pub fn starter(pack: &ContentPack, key: &str, passed: &[String]) -> (Build, Worn
     let mut worn = gm_content::worn::worn_of(&looks, pack, &build, &templates);
     worn.locked = locked_after(pack, passed);
     (build, worn)
+}
+
+/// A new character of the body `key` bound at the altar after the whole journey (START.md 3,
+/// SKILLS.md 4): as `starter` with every stage behind it, and the Essence in the weapon it was
+/// given, in its hand: the form that weapon holds, its Signature.
+pub fn bound_starter(pack: &ContentPack, key: &str) -> (Build, Worn, Vec<String>) {
+    let passed: Vec<String> = pack.stages.iter().map(|s| s.trial.clone()).collect();
+    let (build, mut worn) = starter(pack, key, &passed);
+    let index = pack.body(key).expect(key);
+    let body = &pack.bodies[index as usize];
+    let looks = gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks");
+    let templates = [
+        body.start.weapon.clone(),
+        body.start.off.clone(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+    ];
+    let model = looks
+        .templates
+        .iter()
+        .find(|l| l.key == body.start.weapon)
+        .and_then(|l| l.model.clone())
+        .expect("the weapon's model");
+    let form = gm_content::worn::form_for(&looks, &model)
+        .expect("a form for the weapon")
+        .to_string();
+    gm_content::worn::essence_of(&mut worn, &looks, pack, &templates, &form, true);
+    assert!(worn.signature.is_some(), "{key}: its Signature in hand");
+    (build, worn, passed)
 }
 
 /// The journey's rooms on the map called `map`, as the zone tells the director of them; none
@@ -256,6 +303,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     }
     let starter_body = setup.commander.strip_prefix("body:");
     let (build, worn) = match starter_body {
+        Some(key) if setup.bound => {
+            let (build, worn, all) = bound_starter(&pack, key);
+            passed = all;
+            (build, Some(worn))
+        }
         Some(key) => {
             let (build, worn) = starter(&pack, key, &passed);
             (build, Some(worn))
@@ -308,7 +360,41 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     // wait at a door, `zone/fixtures.rs`; a bot presses again when its mate is in the room,
     // or after `DOOR_AGAIN_S`).
     let mut waited: Vec<(EntityId, usize, f32)> = Vec::new();
-    let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
+    let mut director = match setup.land {
+        // As a zone on land: its tiles, seeded at the spawn and the posts, the posts' held.
+        Some(on) => {
+            let ground = move |x: f32, y: f32| on.world.ground_at(x, y).map(|g| g.height);
+            let grid = gm_ai::LandGrid::new(on.side, vec![spawn], Box::new(ground))
+                .expect("a land's tiles");
+            Director::on_land(&mut zone, world, setup.map, grid, &setup.posts, seed)
+        }
+        None => Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed),
+    };
+    // On land the commanders walk tiles of their own, as a bot does (`gm-bot`'s
+    // `world::land_grid`): the director's are its minds'.
+    let own_tiles = setup
+        .land
+        .map(|on| Tiles::new(on.side).expect("a land's tiles"));
+    let own_ground = |x: f32, y: f32| {
+        setup
+            .land
+            .and_then(|on| on.world.ground_at(x, y))
+            .map(|g| g.height)
+    };
+    let own_seeds = [spawn];
+    let tiled = own_tiles
+        .as_ref()
+        .zip(setup.land)
+        .map(|(tiles, on)| TiledNav {
+            tiles,
+            land: Land {
+                world: on.world,
+                ground: &own_ground,
+                places: &own_seeds,
+                roads: None,
+            },
+            edges: EDGE_COST,
+        });
     // The measure of the holding rule tries other windows (COMPANIONS.md 11).
     let ms = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
     if let (Some(gap), Some(sustain)) = (ms("GM_HOLD_GAP_MS"), ms("GM_HOLD_SUSTAIN_MS")) {
@@ -351,11 +437,15 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         .iter()
         .map(|p| (p.encounter.clone(), p.origin))
         .collect();
+    let nav: &dyn Nav = match &tiled {
+        Some(t) => t,
+        None => &director.nav,
+    };
     let mut raider = Raider::new(
         seed ^ 0xc0de,
         &sheet,
         setup.yaw,
-        objectives(&director.nav, spawn, &posts),
+        objectives(nav, spawn, &posts),
     );
     raider.fights = setup.fights;
     raider.stands = setup.stands;
@@ -364,10 +454,16 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     raider.shrines = setup.shrines.clone();
     raider.silent = setup.silent;
     raider.careless = std::env::var("GM_CARELESS").is_ok();
+    // Alone it fights on: there is nobody to hold the fight while it rests.
+    raider.stays = squad.is_empty();
     raider.late_ms = setup.late_ms;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
         let (sheet, worn) = match ally.commander.strip_prefix("body:") {
+            Some(key) if setup.bound => {
+                let (build, worn, _) = bound_starter(&pack, key);
+                (Sheet::wearing(build, worn.clone(), &pack, 1), Some(worn))
+            }
             Some(key) => {
                 let (build, worn) = starter(&pack, key, &passed);
                 (Sheet::wearing(build, worn.clone(), &pack, 1), Some(worn))
@@ -396,19 +492,26 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             let party = zone.player(commander).unwrap().party;
             director.set_party(&mut zone, second, party);
         }
+        let nav: &dyn Nav = match &tiled {
+            Some(t) => t,
+            None => &director.nav,
+        };
         let mut raider = Raider::new(
             seed ^ 0xa11e,
             &sheet,
             setup.yaw,
-            objectives(&director.nav, spawn, &posts),
+            objectives(nav, spawn, &posts),
         );
         // Beside somebody who takes part without attacking, the second one fights.
         raider.fights = setup.fights || setup.manner != gm_ai::Manner::Leads;
         raider.stands = setup.stands;
         raider.split = setup.split;
         raider.silent = setup.silent;
+        raider.stays = ally.squad.is_empty();
         if ally.new {
             raider.shrines = setup.shrines.clone();
+            director.set_passed(second, &passed);
+        } else if setup.bound {
             director.set_passed(second, &passed);
         }
         leaders.push((second, raider));
@@ -454,7 +557,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                         attacking: m.mind.attack_order(),
                     })
                     .collect();
-                let s = view.senses(&zone, leader, world, &director.nav).unwrap();
+                let nav: &dyn Nav = match &tiled {
+                    Some(t) => t,
+                    None => &director.nav,
+                };
+                let s = view.senses(&zone, leader, world, nav).unwrap();
                 let (input, request) = raider.think(&s, &mates);
                 match request {
                     Some(Request::Order { slots, order }) => {
