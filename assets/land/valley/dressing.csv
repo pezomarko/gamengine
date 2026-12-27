@@ -494,3 +494,100 @@ the arch,the arch's torch,torch,77568,72626,6534,270,1,the pier's south face,,gm
 the arch,the arch's torch,torch,77568,72722,6534,90,1,the pier's north face,,gm_flame 1 and light 220 at 77568 72730 6551 as placed,"on the pier's north face, 2.4 m up; its flame a gm_flame 1 and a light 220 at the cup (2026-12-27)"
 the arch,the arch's torch,torch,77952,72626,6534,270,1,the pier's south face,,gm_flame 1 and light 220 at 77952 72618 6551 as placed,"on the pier's south face, 2.4 m up; its flame a gm_flame 1 and a light 220 at the cup (2026-12-27)"
 the arch,the arch's torch,torch,77952,72722,6534,90,1,the pier's north face,,gm_flame 1 and light 220 at 77952 72730 6551 as placed,"on the pier's north face, 2.4 m up; its flame a gm_flame 1 and a light 220 at the cup (2026-12-27)"
+the Green,a bucket,bucket,77806,74442,6480,20,1,ground,,,at the well's kerb (2026-12-27)
+the Green,the trough,trough,77491,74349,6480,0,1,ground,,,"9 m west of the well, outside the rest place's spawns (2026-12-27)"
+the Green,a bucket,bucket,77494,74419,6480,60,1,ground,,,by the trough (2026-12-27)
+the Green,the well's lantern,lantern_post,77520,74739,6480,311.4,1,ground,,,"the well's square's north-west corner, its lamp to the well (unlit by day) (2026-12-27)"
+the Green,the well's lantern,lantern_post,78000,74739,6480,228.6,1,ground,,,"the well's square's north-east corner, its lamp to the well (2026-12-27)"
+the Green,the bench under the oak,bench,76932,75587,6480,306.4,1,ground,,,"3.6 m from the oak's trunk, facing the well (2026-12-27)"
+the Green,a log to sit on,log_seat,76965,75720,6480,21.4,1,ground,,,"under the oak, beside the bench (2026-12-27)"
+the Green,a cart,cart,78928,73648,6480,90,1,ground,,,"on the Green's east edge before the market, its shafts north (2026-12-27)"
+the Green,the cart's load,sack,78906,73536,6480,10,1,ground,,,behind the cart (2026-12-27)
+the Green,the cart's load,sack,78947,73526,6480,75,1,ground,,,behind the cart (2026-12-27)
+the Green,the cart's load,crate,78995,73549,6480,25,1,ground,,,behind the cart (2026-12-27)
+the smithy,the smith's anvil,anvil_log,76294,75059,6493,0,1,ground,,,"out before the shed, north of the smith's way in (4.5 m from him) (2026-12-27)"
+the smithy,the quench trough,trough,76262,75178,6490,90,1,ground,,,out before the shed's north wall (2026-12-27)
+the smithy,a bucket,bucket,76320,75190,6493,0,1,ground,,,by the quench trough (2026-12-27)
+the smithy,the woodpile,log_seat,76019,75149,6480,90,1,ground,,,"against the shed's north wall, outside (2026-12-27)"
+the smithy,the woodpile,log_seat,76019,75162,6480,90,1,ground,,,"against the shed's north wall, outside (2026-12-27)"
+the smithy,the woodpile,log_seat,76019,75175,6480,90,1,ground,,,"against the shed's north wall, outside (2026-12-27)"
+the smithy,the woodpile,log_seat,76019,75156,6494,90,1,the woodpile's lower logs,,,"against the shed's north wall, outside: the second course (2026-12-27)"
+the smithy,the woodpile,log_seat,76019,75169,6494,90,1,the woodpile's lower logs,,,"against the shed's north wall, outside: the second course (2026-12-27)"
+the smithy,the coal,barrel,76198,74717,6482,0,1,ground,,,"before the shed's south wall, south of the smith's way in (2026-12-27)"
+the smithy,the coal,barrel,76243,74701,6485,0,1,ground,,,before the shed's south wall (2026-12-27)
+the smithy,the coal,sack,76285,74717,6489,40,1,ground,,,before the shed's south wall (2026-12-27)
+the smithy,the coal,sack,76163,74685,6480,110,1,ground,,,before the shed's south wall (2026-12-27)
+the market,a cart,cart,80032,73248,6480,0,1,ground,,,"on the market's south edge, 3 m off its tiles, its shafts east (2026-12-27)"
+the market,the goods,crate_big,80262,73267,6480,8,1,ground,,,on the market's south edge (2026-12-27)
+the market,the goods,crate,80320,73254,6480,30,1,ground,,,on the market's south edge (2026-12-27)
+the market,the goods,sack,80208,73280,6480,20,1,ground,,,on the market's south edge (2026-12-27)
+the market,the goods,sack,80371,73296,6480,80,1,ground,,,on the market's south edge (2026-12-27)
+the market,the stores,barrel,80717,73517,6494,0,1,ground,,,"at the market's east end, behind the last stalls (2026-12-27)"
+the market,the stores,barrel,80733,73562,6498,0,1,ground,,,at the market's east end (2026-12-27)
+the market,the stores,crate_big,80723,73677,6495,90,1,ground,,,at the market's east end (2026-12-27)
+the market,the stores,apple_crate,80704,73754,6493,0,1,ground,,,at the market's east end (2026-12-27)
+the market,the stores,sack,80736,73798,6501,50,1,ground,,,at the market's east end (2026-12-27)
+the market,the stores,crate,79744,73926,6480,20,1,ground,,,"behind the second row, between its stalls (2026-12-27)"
+the market,the stores,barrel,79789,73949,6480,0,1,ground,,,behind the second row (2026-12-27)
+the market,the stores,sack,80064,73933,6480,30,1,ground,,,behind the second row (2026-12-27)
+the market,the stores,crate_big,80384,73939,6480,5,1,ground,,,behind the second row (2026-12-27)
+the market,the stores,sack,80445,73920,6480,70,1,ground,,,behind the second row (2026-12-27)
+the market,the market's lantern,lantern_post,79379,73267,6480,0,1,ground,,,"the market's south-west corner on the Green's side, its lamp to the tiles (2026-12-27)"
+the market,the market's lantern,lantern_post,79379,73939,6480,0,1,ground,,,the market's north-west corner on the Green's side (2026-12-27)
+the Green,the hedge,bush,76512,73011,6475,0,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,76558,73011,6474,47,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,76604,73011,6475,94,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,76651,73011,6474,141,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,76697,73011,6475,188,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,76743,73011,6474,235,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,76789,73011,6474,282,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,76836,73011,6473,329,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,76882,73011,6473,16,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,76928,73011,6471,63,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,77056,73011,6469,110,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,77102,73011,6466,157,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,77149,73011,6466,204,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,77195,73011,6464,251,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,77242,73011,6463,298,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,77288,73011,6462,345,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,77334,73011,6462,32,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,77381,73011,6462,79,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,77427,73011,6461,126,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,77474,73011,6461,173,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,77520,73011,6459,220,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78000,73011,6460,267,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78046,73011,6459,314,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78093,73011,6461,1,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78139,73011,6461,48,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78186,73011,6463,95,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78232,73011,6464,142,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78278,73011,6466,189,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78325,73011,6467,236,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78371,73011,6469,283,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78418,73011,6471,330,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78464,73011,6472,17,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78592,73011,6476,64,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78638,73011,6478,111,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78684,73011,6479,158,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78731,73011,6480,205,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78777,73011,6481,252,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78823,73011,6481,299,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78869,73011,6482,346,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,78916,73011,6482,33,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush,78962,73011,6482,80,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the hedge,bush_flowers,79008,73011,6482,127,1,ground,,,"along the Green's south edge, either side of the street (2026-12-27)"
+the Green,the fence along the road,fence,75337,74570,6480,246.4,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75396,74544,6480,246.4,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75455,74518,6480,246.2,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75513,74493,6480,246.2,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75572,74467,6480,246.2,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75630,74441,6480,245.8,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75689,74415,6480,245.8,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75747,74388,6480,245.6,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75805,74362,6480,245.6,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75863,74335,6480,244.9,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75921,74308,6480,244.9,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,75979,74280,6480,244.2,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,76037,74252,6480,244.2,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,76094,74224,6480,243.2,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"
+the Green,the fence along the road,fence,76151,74194,6480,242.1,1,ground,,,"along the road from the West Pass where it comes to the Green, on its south side, 7 m off its line (2026-12-27)"

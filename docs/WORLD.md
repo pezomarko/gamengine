@@ -3872,6 +3872,27 @@ within 6 m of the line from the arrival to the arch.
   country finds none of the 4,517 things of the dressing at fault; the counts and the first, lake
   and country pins move, the pair's not.
 
+**The Green dressed as a place people trade and live in** (2026-12-27, package G12, the same look).
+From each of its four sides five things stood nearer than 60 m: the well, its roof, two benches and
+the signpost. `dressing.csv` (97 rows more) and two oaks (`[scatter] single`, as the Green's own)
+dress it; no goal, spawn, rest place, signpost or post moved, every solid stands 2 m past a way's
+formation, and the market's eight tiles stay bare (the game draws a stall where a keeper stands).
+- *The well*: a bucket at its kerb, a trough and bucket 9 m off (outside the rest place's spawns), a
+  lantern post at each of its square's north corners (unlit: no light without a fire).
+- *The Green*: a bench and a log under the oak, facing the well; a cart and its load on the east edge
+  before the market; a hedge (bushes, flowering ones between) along its south edge either side of the
+  street, a gap each side; a fence along the road from the West Pass where it comes to the Green.
+- *The smithy's front* (the shed is a piece with its anvil, bench and trough inside): an anvil on its
+  log and a quench trough out before it, north of the smith's way in; coal in barrels and sacks south
+  of it; a woodpile of five logs in two courses against its north wall.
+- *The market's edge*: a cart and goods on its south edge, stores at its east end and behind its
+  second row, a lantern post at each corner on the Green's side.
+- Rejected: stalls or an awning at the market (a stall drawn where no keeper stands; nothing of the
+  pack reads as an awning). `land check` on the three lands finds none of the 4,571 things at fault;
+  the two oaks stand (`trees.csv`: 77 single trees), one meadow rock fewer where a thing stands
+  (`dressing-strewn.csv`: the rules draw 4,263 with the designer's trees); the counts and the first,
+  lake and country pins move, the pair's not.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
