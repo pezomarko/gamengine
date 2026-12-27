@@ -705,15 +705,20 @@ mod tests {
     /// the trunk, the right hand off, the left hand off. **Lower a number when a pose is
     /// mended; never raise one.** A weapon with no line here may show nothing at all.
     /// (2026-12-27, origin/main a4d26e88: what the owner saw, before the grips were remade:
-    /// `campaign/shots/GRIP/before/counts.tsv`. Measured again the same day with a grip's
-    /// row a prop, a stance a hold, the second hand solved on each body and the haft seated
-    /// on the palm (LOOK.md 6.3): over all weapons 10,032 frames in the head became 1,015,
-    /// 26,442 in the trunk 6,032, and 26,752 with the left hand off 509. Against that
-    /// before set these are HIGHER, and are named so that nobody takes it for the rule:
-    /// mace in the trunk 466 to 543; hammer in the trunk 420 to 433; practice_sword in the trunk 6 to 11; crossbow in the trunk 0 to 125; musket in the trunk 0 to 6; pistol in the trunk 0 to 5; greatsword in the head 10 to 112; claymore in the head 0 to 59; claymore in the trunk 103 to 219; warhammer in the head 1 to 11; warhammer in the trunk 37 to 65; scythe in the head 0 to 15; scythe in the trunk 45 to 49.
-    /// Both hands are on a great weapon through its whole blow now, which draws it nearer
-    /// in the wind-up, and its blade is in the head or the trunk for a few frames more than
-    /// it was in one hand.)
+    /// `campaign/shots/GRIP/before/counts.tsv`. Measured again the same day with a grip's row a
+    /// prop, a stance a hold, the second hand solved on each body and the haft seated on the palm
+    /// (LOOK.md 6.3): over all weapons 10,032 frames in the head became 1,015, 26,442 in the
+    /// trunk 6,032, and 26,752 with the left hand off 509. Against that before set these are
+    /// HIGHER, and are named so that nobody takes it for the rule: mace in the trunk 466 to 543,
+    /// hammer in the trunk 420 to 433, practice_sword in the trunk 6 to 11, crossbow in the trunk
+    /// 0 to 125, musket in the trunk 0 to 6, pistol in the trunk 0 to 5, greatsword in the head
+    /// 10 to 112, claymore in the head 0 to 59, claymore in the trunk 103 to 219, warhammer in
+    /// the head 1 to 11, warhammer in the trunk 37 to 65, scythe in the head 0 to 15, scythe in
+    /// the trunk 45 to 49. Both hands are on a great weapon through its whole blow now, which
+    /// draws it nearer in the wind-up, and its blade is in the head or the trunk for a few frames
+    /// more than it was in one hand; a body sitting down holds what it holds low until it is on
+    /// its back, through its lap for some frames; and a crossbow on a seated back lies as its new
+    /// model's box lays it.)
     const CEILINGS: &[(&str, [usize; 4])] = &[
         ("sword", [71, 83, 0, 0]),
         ("katana", [45, 36, 0, 0]),

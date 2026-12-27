@@ -97,7 +97,7 @@ guard = { at = [0.64, 0.38, -0.55], to = [0.24, -0.60, 0.76], two = true }
 hand = "left"
 roll = 180
 stance = { at = [0.22, 0.34, -0.82], to = [0.85, 0.0, 0.52], edge = [-0.52, 0.0, 0.85] }
-guard = { at = [0.64, 0.0, -0.35], to = [0.15, -0.95, 0.2], edge = [0.0, 0.0, 1.0] }
+guard = { at = [0.64, 0.0, -0.58], to = [0.15, -0.95, 0.2], edge = [0.0, 0.0, 1.0] }
 
 # What is aimed in two hands is at the hip: the trunk turned, the stock beside the ribs, the
 # bore forward, the second hand under the fore-end; also while it is shot.
