@@ -206,9 +206,6 @@ impl App {
         let now = Instant::now();
         let frame_dt = (now - self.clock.last_frame).as_secs_f32();
         self.clock.last_frame = now;
-        // (At the pace its time ran at: one told in this frame holds from the next.)
-        let pace = self.pace();
-        self.clock.game.frame(frame_dt, pace);
         // The frame's number and time, for the sound's trace (CLIENT.md 9.1).
         #[cfg(not(target_arch = "wasm32"))]
         self.sound.frame_begins(
@@ -237,16 +234,6 @@ impl App {
             let _ = hub.call(PlayerRequest::ListZones { session });
         }
         Some((now, frame_dt))
-    }
-
-    /// The pace of what is watched by the wall clock (GM.md 2): the zone's, a replay's, and
-    /// 1 where there is neither.
-    fn pace(&self) -> f32 {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(p) = &self.playback {
-            return p.replay.header.pace;
-        }
-        self.online.as_ref().map_or(1.0, |o| o.pace)
     }
 
     /// The pointer follows the screens: free while one is up, the game's again after.
@@ -379,7 +366,7 @@ impl App {
                 // A join's frames are the sound's too (`hear` has not run): the welcome's
                 // piece begins behind the screens, and a browser's conductor runs on (review
                 // RA4's M1). The air has no ear until the body is in (review RV3's F4).
-                self.sound.end_frame_out(frame_dt, self.clock.game.dt());
+                self.sound.end_frame_out(frame_dt);
             }
             // The body stands in the zone: the screens step aside.
             if self.screens.front_up && self.in_zone() {
@@ -400,7 +387,7 @@ impl App {
         if self.screens.front_up || self.screens.title.is_some() {
             // The screens' frames are the sound's too: the title's piece plays (MUSIC.md 11),
             // a dump's clock runs, and a browser makes its graph after the gesture.
-            self.sound.end_frame_out(frame_dt, self.clock.game.dt());
+            self.sound.end_frame_out(frame_dt);
             return Some(self.backdrop_frame());
         }
         self.view.zoom = 1.0;
@@ -836,7 +823,7 @@ impl App {
         for body in &self.scene.bodies {
             a.avatars.push(
                 body,
-                self.clock.game.dt(),
+                frame_dt,
                 &self.bsp,
                 &a.renderer.characters,
                 &mut self.scene.entities,
@@ -1013,7 +1000,6 @@ impl App {
                     o,
                     &FrameSeen {
                         manifest: self.content.manifest.as_ref(),
-                        now: self.clock.game.now(),
                         marks: &self.hud_kept.marks,
                         squad: &self.scene.squad_view,
                         party: &self.scene.party_view,
@@ -1079,10 +1065,10 @@ impl App {
                 chosen,
                 combo: (
                     self.scene.combo.0,
-                    self.scene.combo.1.map_or(f32::MAX, |t| {
-                        let now = self.clock.game.now();
-                        now.saturating_duration_since(t).as_secs_f32()
-                    }),
+                    self.scene
+                        .combo
+                        .1
+                        .map_or(f32::MAX, |t| t.elapsed().as_secs_f32()),
                 ),
                 zoom: self.view.zoom,
                 touch: TouchHud {

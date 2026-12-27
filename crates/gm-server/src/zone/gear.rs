@@ -60,7 +60,7 @@ impl Run {
                 }
             }
             GmOp::ResetTuning => {
-                tuned = Some(self.tuning.reset());
+                tuned = Some(Tuning::default());
                 Ok(())
             }
             GmOp::Heal { everyone } => {
@@ -84,18 +84,6 @@ impl Run {
             }
             GmOp::Scene { key } => self.gm_scene(id, &key),
             GmOp::Fixture { fixture, state } => self.gm_fixture(fixture, state),
-            GmOp::Pace(pace) => {
-                let (lo, hi) = gm_core::tuning::PACE_RANGE;
-                if !(lo..=hi).contains(&pace) {
-                    Err(format!("the pace is between {lo} and {hi}"))
-                } else {
-                    tuned = Some(Tuning {
-                        pace,
-                        ..self.tuning.clone()
-                    });
-                    Ok(())
-                }
-            }
         };
         (result, tuned)
     }
@@ -108,16 +96,11 @@ impl Run {
             return Err(format!("content refuses that: {e}"));
         }
         self.tuning = next;
-        // (A change of the pace alone leaves the simulation as it is.)
-        if next_pack != *self.pack {
-            self.pack = Arc::new(next_pack);
-            self.zone.retune((*self.pack).clone());
-        }
-        self.keep_pace();
+        self.pack = Arc::new(next_pack);
+        self.zone.retune((*self.pack).clone());
         info!(
             %name,
             tempo = self.tuning.tempo,
-            pace = self.tuning.pace,
             abilities = self.tuning.abilities.len(),
             "gm: content tuned"
         );
@@ -136,23 +119,12 @@ impl Run {
                 team: p.team(),
                 props: self.cfg.looks.props.clone(),
                 worn: p.worn.clone(),
-                pace: self.tuning.pace,
             });
             if s.gm {
                 s.send_control(FromZone::Gm(GmNews::Tuning(self.tuning.clone())));
             }
         }
         Ok(())
-    }
-
-    /// What goes by the wall clock follows the tuning's pace: when the ticks are due, what
-    /// a tick may take, what is recorded of it.
-    fn keep_pace(&mut self) {
-        self.scheduler.set_pace(self.tuning.pace);
-        self.metrics.set_period(self.scheduler.period());
-        if let Some(rec) = &mut self.recorder {
-            rec.set_pace(self.tuning.pace);
-        }
     }
 
     /// `ClientEvent::Wear`.

@@ -6,7 +6,7 @@
 use crate::id;
 use gm_core::build::{Build, ContentPack};
 use gm_core::tick::TickRate;
-use gm_core::tuning::{AbilityTuning, PACE_RANGE, TEMPO_RANGE, Tuning};
+use gm_core::tuning::{AbilityTuning, TEMPO_RANGE, Tuning};
 use gm_core::vocab::Verb;
 use gm_net::control::GmOp;
 use gm_words::{W, num, say, w};
@@ -108,9 +108,6 @@ pub struct GmPage {
     tempo: f32,
     /// The tempo the zone last told; a slider left alone follows it.
     tempo_told: f32,
-    /// The zone's pace, the same way.
-    pace: f32,
-    pace_told: f32,
     picked: usize,
     draft: Option<Draft>,
     build: Option<Build>,
@@ -125,8 +122,6 @@ impl Default for GmPage {
             tab: Tab::Timing,
             tempo: 1.0,
             tempo_told: 1.0,
-            pace: 1.0,
-            pace_told: 1.0,
             picked: 0,
             draft: None,
             build: None,
@@ -231,8 +226,40 @@ impl GmPage {
         let s = ui.scale;
         let gap = 5.0 * s;
         let h = ui.button_height();
-        if let Some(op) = self.clocks(ui, col, v) {
-            return GmAction::Send(op);
+        // The tempo: a slider that follows the zone until it is dragged, sent on release.
+        if v.tuning.tempo != self.tempo_told {
+            self.tempo_told = v.tuning.tempo;
+            self.tempo = v.tuning.tempo;
+        }
+        // (0% is as written: every windup, blow and cast time is that much longer.)
+        let longer = num::signed_pct(self.tempo);
+        ui.slider(
+            id!("gm.tempo"),
+            col.take(ui.field_height()),
+            w(W::UiGmTempo),
+            &mut self.tempo,
+            TEMPO_RANGE,
+            &longer,
+        );
+        self.tempo = (self.tempo * 20.0).round() / 20.0;
+        let words = [w(W::UiGmSetTempo), w(W::UiGmResetAll)];
+        let row = ui.buttons(col.take(h), &words);
+        if ui.button_if(
+            id!("gm.set_tempo"),
+            row[0],
+            words[0],
+            (self.tempo - v.tuning.tempo).abs() > 1e-3,
+        ) {
+            return GmAction::Send(GmOp::Tempo(self.tempo));
+        }
+        if ui.button_if(
+            id!("gm.reset_all_tuning"),
+            row[1],
+            words[1],
+            !v.tuning.is_default(),
+        ) {
+            self.draft = None;
+            return GmAction::Send(GmOp::ResetTuning);
         }
         // The abilities with their numbers as the zone runs them now.
         let rows: Vec<Vec<String>> = v
@@ -339,63 +366,6 @@ impl GmPage {
             }));
         }
         GmAction::None
-    }
-
-    /// The two sliders over the whole zone, how long every move takes and how fast the game
-    /// runs: each follows the zone until it is dragged, and is sent by its button.
-    fn clocks<C: Canvas>(
-        &mut self,
-        ui: &mut Ui<'_, C>,
-        col: &mut Column,
-        v: &GmView<'_>,
-    ) -> Option<GmOp> {
-        if v.tuning.tempo != self.tempo_told {
-            self.tempo_told = v.tuning.tempo;
-            self.tempo = v.tuning.tempo;
-        }
-        if v.tuning.pace != self.pace_told {
-            self.pace_told = v.tuning.pace;
-            self.pace = v.tuning.pace;
-        }
-        let sides = columns(col.take(ui.field_height()), 2, 5.0 * ui.scale);
-        // (0% is as written: every windup, blow and cast time is that much longer.)
-        let (longer, fast) = (num::signed_pct(self.tempo), num::pct(self.pace));
-        ui.slider(
-            id!("gm.tempo"),
-            sides[0],
-            w(W::UiGmTempo),
-            &mut self.tempo,
-            TEMPO_RANGE,
-            &longer,
-        );
-        ui.slider(
-            id!("gm.pace"),
-            sides[1],
-            w(W::UiGmPace),
-            &mut self.pace,
-            PACE_RANGE,
-            &fast,
-        );
-        self.tempo = (self.tempo * 20.0).round() / 20.0;
-        self.pace = (self.pace * 20.0).round() / 20.0;
-        let words = [w(W::UiGmSetTempo), w(W::UiGmSetPace), w(W::UiGmResetAll)];
-        let row = ui.buttons(col.take(ui.button_height()), &words);
-        let moved = |to: f32, from: f32| (to - from).abs() > 1e-3;
-        let tempo = moved(self.tempo, v.tuning.tempo);
-        if ui.button_if(id!("gm.set_tempo"), row[0], words[0], tempo) {
-            return Some(GmOp::Tempo(self.tempo));
-        }
-        let pace = moved(self.pace, v.tuning.pace);
-        if ui.button_if(id!("gm.set_pace"), row[1], words[1], pace) {
-            return Some(GmOp::Pace(self.pace));
-        }
-        // (The pace is no part of what a reset puts back.)
-        let tuned = !v.tuning.leaves_content();
-        if ui.button_if(id!("gm.reset_all_tuning"), row[2], words[2], tuned) {
-            self.draft = None;
-            return Some(GmOp::ResetTuning);
-        }
-        None
     }
 
     fn draft_of(v: &GmView<'_>, index: usize) -> Draft {
@@ -593,7 +563,7 @@ mod tests {
         // The zone said 1.5: the slider follows, and a reset is offered.
         let told = Tuning {
             tempo: 1.5,
-            ..Tuning::default()
+            abilities: Vec::new(),
         };
         let v2 = view(&pack, &own, &told);
         frame(&mut page, &mut st, &UiInput::default(), &v2);
@@ -616,37 +586,6 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-    }
-
-    #[test]
-    fn the_pace_is_sent_once_moved_and_no_reset_is_offered_for_it() {
-        let pack = test_content::pack(TickRate::TOWN);
-        let own = pack.builds[0].build.clone();
-        let tuning = Tuning::default();
-        let v = view(&pack, &own, &tuning);
-        let (mut page, mut st) = (GmPage::default(), UiState::default());
-        frame(&mut page, &mut st, &UiInput::default(), &v);
-        assert!(st.find("Set pace").is_none(), "{:?}", st.seen);
-        page.pace = 0.7;
-        assert_eq!(
-            click(&mut page, &mut st, "Set pace", &v),
-            GmAction::Send(GmOp::Pace(0.7))
-        );
-        // The zone said so: the slider stands there, and there is nothing to reset.
-        let told = Tuning {
-            pace: 0.7,
-            ..Tuning::default()
-        };
-        frame(
-            &mut page,
-            &mut st,
-            &UiInput::default(),
-            &view(&pack, &own, &told),
-        );
-        assert_eq!(page.pace, 0.7);
-        assert!(st.shows("How fast the game runs: 70%"), "{:?}", st.seen);
-        assert!(st.find("Set pace").is_none(), "{:?}", st.seen);
-        assert!(st.find("Reset all tuning").is_none(), "{:?}", st.seen);
     }
 
     #[test]

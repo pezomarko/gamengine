@@ -448,9 +448,7 @@ impl Run {
             true => self.director.returns_in(&self.zone, &encounter),
             // (He needs them: they come back for him, START.md 5, "In order".)
             false => self.director.returns_for(&self.zone, human, &encounter),
-        }
-        // (The card counts it down by the client's wall clock.)
-        .map(|secs| self.scheduler.wall_secs(secs));
+        };
         let pm = |v: u32| v.min(1000) as u16;
         let side = side
             .iter()

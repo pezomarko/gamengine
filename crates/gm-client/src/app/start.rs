@@ -184,7 +184,6 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             last_frame: now,
             last_title: now,
             started: now,
-            game: pace::GameClock::new(now),
             #[cfg(not(target_arch = "wasm32"))]
             title_frame: 0,
             last_report: now,

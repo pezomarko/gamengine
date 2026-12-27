@@ -119,12 +119,10 @@ impl Playback {
         }
     }
 
-    /// Advance by `frame_dt` of wall time, at the pace the zone ran at (GM.md 2: the reviewer
-    /// sees the fight as fast as those in it did), and collect what happened on the way.
+    /// Advance by `frame_dt` of wall time and collect what happened on the way.
     pub fn advance(&mut self, frame_dt: f32) {
         if !self.paused {
-            self.time =
-                (self.time + frame_dt * self.speed * self.replay.header.pace).min(self.seconds());
+            self.time = (self.time + frame_dt * self.speed).min(self.seconds());
         }
         let (upto, _) = self.replay.locate(self.time);
         let hz = self.replay.header.hz.max(1) as f32;

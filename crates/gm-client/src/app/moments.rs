@@ -130,12 +130,6 @@ impl App {
         self.clock.started.elapsed().as_secs_f32()
     }
 
-    /// The same of the game (`GameClock`): what the zone counts in its ticks (how long one
-    /// lies dead, how long a fight has rested) ends here when it ends there.
-    fn game_seconds(&self) -> f32 {
-        self.clock.game.secs()
-    }
-
     /// A card has the slot and is drawn: it has the pointer and the keys.
     pub(super) fn card_up(&self) -> bool {
         // (A card that was up when a scene began waits under it, and comes after.)
@@ -318,7 +312,7 @@ impl App {
         let client = self.online.as_ref().and_then(|o| o.client.as_ref());
         if !m.fights.is_empty() || m.watching() || !client.is_some_and(|c| c.own_alive) {
             Now::Busy
-        } else if self.game_seconds() - m.struck > CALM_SECS {
+        } else if self.seconds() - m.struck > CALM_SECS {
             Now::Calm
         } else {
             Now::Soon
@@ -429,13 +423,13 @@ impl App {
     /// Before the lanes are drawn: what everybody in sight is doing (whose blow the next one
     /// is), a pass whose unlock never came, and when the own body gets up.
     pub(super) fn moments_frame(&mut self) {
-        let (now, game) = (self.seconds(), self.game_seconds());
+        let now = self.seconds();
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return;
         };
         let alive = c.own_alive;
         for body in c.tracks().keys() {
-            self.screens.moments.blows.told(*body, c, game);
+            self.screens.moments.blows.told(*body, c, now);
         }
         self.way_on();
         self.smith_asks();
@@ -449,7 +443,7 @@ impl App {
         }
         self.later_frame();
         let s = &mut self.screens;
-        if let Some((true, rise)) = s.moments.rises(&mut s.notices, alive, game)
+        if let Some((true, rise)) = s.moments.rises(&mut s.notices, alive, now)
             && let Some(facts) = s.cards.death()
         {
             facts.rise = rise;
@@ -465,53 +459,6 @@ mod tests {
     fn told(notices: &Notices) -> usize {
         let up = notices.shown(Lane::Toast);
         up.filter(|(n, _)| n.id == DEATH_LINE).count() + notices.waiting(Lane::Toast)
-    }
-
-    /// The seconds of the own death's card reach nothing as the zone stands the body up again,
-    /// at 1.0, at 0.7 and through a change to it and back while one lies there: the zone
-    /// counts `RESPAWN_MS` in its ticks.
-    #[test]
-    fn the_respawn_s_seconds_end_on_the_zone_s_tick() {
-        use crate::app::pace::{GameClock, Paces, tick_secs};
-        const LATENCY: f32 = 0.040;
-        let rate = TickRate::COMBAT;
-        for (paces, slack) in [
-            (Paces(&[(0.0, 1.0)]), 0.0),
-            (Paces(&[(0.0, 0.7)]), 0.0),
-            // (A change is known a trip late: a third of the trip each way at most.)
-            (Paces(&[(0.0, 1.0), (1.7, 0.7), (3.1, 1.0)]), 0.3 * LATENCY),
-        ] {
-            let falls = 60;
-            let rises = falls + rate.ms_to_ticks(RESPAWN_MS);
-            // By the wall: when a tick is run, and what is known of it a trip later.
-            let (mut ticks, mut wall) = (Vec::new(), 0.0f32);
-            while ticks.len() <= rises as usize {
-                ticks.push(wall);
-                wall += tick_secs(rate, paces.at(wall));
-            }
-            let came = |tick: u32, now: f32| ticks[tick as usize] + LATENCY <= now;
-            let mut clock = GameClock::new(Instant::now());
-            let (mut m, mut notices) = (Moments::default(), Notices::default());
-            let (mut fell, mut left) = (false, f32::NAN);
-            let frame_dt = 1.0 / 60.0;
-            for frame in 0.. {
-                let now = frame as f32 * frame_dt;
-                clock.frame(frame_dt, paces.at(now - LATENCY - frame_dt));
-                if !fell && came(falls, now) {
-                    fell = true;
-                    m.fell(None, clock.secs());
-                }
-                let alive = !fell || came(rises, now);
-                match m.rises(&mut notices, alive, clock.secs()) {
-                    Some((_, Rise::In(secs))) => left = secs,
-                    Some((_, Rise::Up)) => break,
-                    _ => assert!(!fell),
-                }
-            }
-            // (The last it said, a frame before the body stood.)
-            let room = 2.0 * frame_dt + rate.dt() + slack;
-            assert!(left.abs() <= room, "{:?}: {left} s left", paces.0);
-        }
     }
 
     #[test]
