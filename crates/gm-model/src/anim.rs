@@ -1111,6 +1111,12 @@ impl Animator {
         self.current
     }
 
+    /// Whether the second hand is on a two-hander's haft in the pose last drawn: its
+    /// fingers close round the haft then, at the haft's radius there.
+    pub fn second_on(&self) -> bool {
+        self.two.is_some_and(|two| two > 0.5)
+    }
+
     /// The second hand on the haft of what is held in two (EQUIPMENT.md 5.3), solved on
     /// the pose that is drawn, after the fade: it comes to the haft and leaves it over
     /// `FADE_SECS`, and is on it in every frame between.

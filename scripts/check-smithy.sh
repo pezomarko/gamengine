@@ -95,7 +95,19 @@ for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && b
 [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] || { show "$tmp/hub.log"; echo "FAIL: the hub did not come up"; exit 1; }
 sleep 0.5
 link=(--hub 127.0.0.1:$hp --hub-cert "$tmp/hub.der")
-target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
+# LAND=1: the switch-over's form (K19, 2026-12-27): the zone `town` on the first build's land
+# (target/land/town, a link to target/land/first, built when missing), its bots on the land and
+# the valley's spots (the switch-over's PEOPLE-AND-COORDINATES); the default is the Town.
+town_world=(--map assets/maps/built/town.bsp); bot_world=(--maps-dir assets/maps/built)
+if [[ "${LAND:-0}" == 1 ]]; then
+  if [[ ! -s target/land/town/land.gmlm ]]; then
+    [[ -s target/land/first/land.gmlm ]] || target/release/gm-tools land build first --out target/land/first > "$tmp/land-build.log" 2>&1 \
+      || { tail -5 "$tmp/land-build.log"; echo "FAIL: the first build's land was not built"; exit 1; }
+    ln -sfn first target/land/town
+  fi
+  town_world=(--land target/land/town); bot_world=(--land target/land/town)
+fi
+target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
   "${link[@]}" --zone-id town --zone-secret "$tmp" --hz 20 --report-secs 5 \
   --web-listen 127.0.0.1:$((hp + 3)) > "$tmp/town.log" 2>&1 &
 town_pid=$!; pids+=("$town_pid")
@@ -112,6 +124,8 @@ started $town_pid "the town" "$tmp/town.log"
 # by the smith, out of the forge's reach; and at the forge, before the hearth's mouth.
 BY_SMITH="-580,-32,25 180"
 AT_FORGE="-780,64,25 180"
+# (On the land: 72 east of the valley's smith facing him, and in his shed clear of the hearth.)
+[[ "${LAND:-0}" == 1 ]] && { BY_SMITH="76279,74944,6505 180"; AT_FORGE="76024,75002,6505 248"; }
 # (The operator adds to the purse a new character arrives with, journey.toml [start],
 # START.md 4: nothing since 2026-12-24, so all of the 3 gold is the operator's.)
 PURSE=300

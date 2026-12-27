@@ -55,16 +55,16 @@
 # palms and shoulders).
 
 [hold.blade]
-stance = { at = [0.34, 0.12, -0.70], to = [0.82, 0.0, 0.57] }
+stance = { at = [0.36, 0.20, -0.68], to = [0.82, 0.04, 0.57] }
 guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 
 [hold.dagger]
-stance = { at = [0.30, 0.08, -0.80], to = [0.92, 0.0, 0.38] }
+stance = { at = [0.32, 0.18, -0.76], to = [0.92, 0.04, 0.38] }
 guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 
 # A wand is carried before the hip on the move (standing, its bearer's own idle has it).
 [hold.wand]
-stance = { at = [0.35, 0.08, -0.70], to = [0.75, 0.0, 0.66], states = ["run", "air", "dash"] }
+stance = { at = [0.36, 0.16, -0.70], to = [0.75, 0.04, 0.66], states = ["run", "air", "dash"] }
 guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 
 # A great weapon is at the port: across before the body in both hands, the right at the hip,
@@ -72,7 +72,7 @@ guard = { at = [0.60, -0.10, -0.35], to = [0.25, -0.80, 0.55] }
 # is raised and pushed out.
 [hold.heavy]
 two = ["windup", "swing", "recover", "guard", "parry", "stagger"]
-stance = { at = [0.48, 0.24, -0.58], to = [0.48, -0.76, 0.44], edge = [0.0, 0.6, 0.8], two = true }
+stance = { at = [0.40, 0.18, -0.54], to = [0.52, -0.76, 0.40], edge = [0.0, 0.6, 0.8], two = true }
 guard = { at = [0.72, 0.42, -0.50], to = [0.45, -0.66, 0.60], edge = [0.0, 0.67, 0.74], two = true }
 
 # A spear at the low port: the right hand at the hip, the point forward, up and across.

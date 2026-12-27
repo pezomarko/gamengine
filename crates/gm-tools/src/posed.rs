@@ -145,7 +145,8 @@ fn lowest(model: &Model, pose: &Pose) -> [f32; rig::BONES] {
         let z: f32 = (0..4)
             .map(|i| skin[j[i] as usize].transform_point3(p).z * w[i])
             .sum();
-        let b = j[b] as usize;
+        // (A finger is of its hand.)
+        let b = rig::body_bone(j[b] as usize);
         low[b] = low[b].min(z);
     }
     low

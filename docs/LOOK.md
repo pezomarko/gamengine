@@ -778,15 +778,21 @@ zone is not told what it wears. None of them is ever sheathed.
 
 A prop `.gmm` (CONTENT.md 4) has every vertex on bone 0 with weight 255. It is drawn by the
 character pipeline unchanged: one more `CharacterDraw` with a uniform block of the usual
-layout (24 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
+layout (54 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
 skinning matrix of `prop_r` times the translation to that bone's pivot times the grip**
 (MODELS.md 2: `prop_r` follows `hand_r`; `gm_model::pose::prop_attach`) and the other
-twenty-three are unused, the prop's own position
+fifty-three are unused, the prop's own position
 scale, the material `tint` of the item's core (CONTENT.md 3; white for a bare prop) and the
 wearer's light. A custom avatar that carries a `prop_r` bone places the grip where its hand is; one
 that does not gets the frame's pivot. The prop is in the model cache like any model, keyed by
 the manifest's hash for its file; a prop not yet loaded is not drawn (never a stand-in: an
 empty hand is correct for a moment).
+
+**On the palm, and the hand closed on it** (2026-12-27, MODELS.md 9.2): the pivot is inside
+the hand, so a haft is moved out of it to lie on the palm (`hand::Hands::attach`, whose `seat`
+is the one place that knows how deep the palm is), and the fingers close round it, whatever
+the body and the haft. Until then the haft ran through the flesh between four straight
+fingers.
 
 **The grip** (`gm_model::pose::grip_right`): a prop is held **in the fist, across the
 forearm**, not as the arm's continuation. Its business end (+X of hand space) points ahead
@@ -822,11 +828,17 @@ off). Now:
   its own. The palm's place is measured from the shoulder of the arm that holds in
   lengths of that arm, the weapon's direction in the body's own frame (where it faces and
   its up, not its trunk's, which leans and turns in a stride: what stands upright stays
-  upright), and the arm is bent to it on each body (`gm_model::grip::carry`). A blade is
-  low at the ready; a great weapon is up beside the shoulder in both hands; a spear is at
-  the low port; a staff stands upright at the side in one hand; a bow is low at the left
-  side, its limbs fore and aft; a long gun is at the hip in both hands, the trunk turned;
-  a pistol is before the chest; a shield is before the left side. A hold has a second
+  upright), and the arm is bent to it on each body (`gm_model::grip::carry`). What is
+  held in two hands is the body's and not one arm's: its place is measured from the
+  middle of the two shoulders. A body broader than the ordinary holds what it carries
+  further out by as much as its trunk stands out of its skeleton (`grip::Hull`,
+  measured on its own mesh when it is loaded: a plated chest, a pair of pauldrons), so
+  the same numbers serve a girl and the Warden. A blade is low at the ready; a great
+  weapon is at the port, across before the body in both hands, its head beyond the left
+  shoulder; a spear is at the low port; a staff stands upright at the side in one hand;
+  a bow is low at the left side, its limbs fore and aft; a long gun is at the hip in
+  both hands, the trunk turned; a pistol is before the chest; a shield is before the
+  left side. A hold has a second
   stance in the same terms, its **guard**, held in the guard and the parry: a blade
   across before the chest, a haft as a bar across the body in both hands, a shield
   raised, a bow upright before its shoulder; while the off hand holds something the
@@ -840,19 +852,26 @@ off). Now:
   the stance, and in the wind-up, the blow, the recovery and the guard of what is held in
   two.
 - **Drawn through one function**: `Grip::attach` (the skinning matrix of the hand's prop
-  bone, the translation to its pivot, the fist's grip above, the row's lay) for the
-  world's bodies, the screens before the game and the paperdoll, which are the same road
-  (`Avatars::push`). The seat of a haft on the palm (the pivot lies inside the hand) has
-  one hook, `gm_model::grip::seat`, which the attachment and the second hand's reach both
-  go through; it is zero until the hands have their own shape.
+  bone, the translation to its pivot, the fist's grip above, the row's lay, and out of
+  the palm's flesh by the seat of a haft of the row's radius: `hand::Hands::seat`,
+  MODELS.md 9.2) for the world's bodies, the screens before the game and the paperdoll,
+  which are the same road (`Avatars::push`), for the grip sheet and the fitting room.
+  The seat enters the grips in one place, `grip::Rig::seat`, which the attachment and the
+  second hand's reach both go through. The fingers close round the row's radius
+  (`InHand::of` and `InHand::both` in the client: the first hand's at the palm, the
+  second's at its point while it is on the haft; a bow in the left hand). What hangs
+  from the arm (a shield, a book) has no haft and no seat.
+- **On the back** (6.7) a prop lies by the sheath's own lay; a row may turn it there
+  (`back`): the crossbow and the two staves lie as they lay before their models were
+  brought into the convention.
 
 | Hold (props) | In the fist | Its stance | The fault of 25 December it cures |
 |---|---|---|---|
 | blade (sword, katana, axe, mace, hammer, practice sword) | the haft through the fist, the edge to the knuckles (the axe's bit was to the wrist: its model is turned) | low at the ready before the hip, the point forward and up | "the sword upright behind an open palm": the forearm is not raised any more; the open palm is the hands' own package |
 | dagger | as a blade | low at the side, the point forward | |
 | wand | as a blade | none: its bearer's own idle and stride | |
-| heavy (greatsword, claymore, greataxe, warhammer, scythe, maul) | as a blade; the second hand above the first on a haft, below it on a hilt | up beside the right shoulder in both hands, the head over and behind the shoulder, its flat to the front | "the double head end-on to the viewer": its flat faces the viewer; "the left hand flat against the chest, not on it": on the haft |
-| spear | through the fist as every haft (it lay along the arm in open palms) | the low port: the right hand before the hip, the point forward, up and across, both hands on | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
+| heavy (greatsword, claymore, greataxe, warhammer, scythe, maul) | as a blade; the second hand above the first on a haft, below it on a hilt | at the port: across before the body in both hands, the right at the hip, the head beyond the left shoulder and no higher, its flat to the front | "the double head end-on to the viewer": its flat faces the viewer; "the left hand flat against the chest, not on it": on the haft |
+| spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
 | staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn) | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
 | bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up | "its lower limb and the string go through the thigh and the boot": clear of the leg |
 | gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |

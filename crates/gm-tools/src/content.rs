@@ -15,6 +15,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Status;
 use gm_ingest::source::Fit;
 use gm_model::atlas::{self, Atlas, Cell, Face, Glyph, Piece};
+use gm_model::hand::Hands;
 use gm_model::manifest::{
     AbilityEntry, AvatarEntry, BuildEntry, CreatureEntry, HELD_BACK, HELD_EITHER, HELD_LEFT,
     HELD_RIGHT, HELD_TWO, IconEntry, MANIFEST_VERSION, Manifest, MaterialEntry, OverlayEntry,
@@ -244,11 +245,12 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                 Some(name) => clip_moments(&bundle, name)?,
                 None => stances(),
             };
-            // (Held as its row of grips.toml says, LOOK.md 6.3; its hold's stance is the
-            // player's to lay, so here the arms are the stance's or the clip's own.)
+            // (Held as its row of grips.toml says, LOOK.md 6.3, seated on the palm; its
+            // hold's stance is the player's to lay, so here the arms are the stance's or
+            // the clip's own.)
             let grips = bundle.clips.as_ref().map(|c| &c.set);
             let grip = grips.and_then(|set| set.grip_of(&key)).copied();
-            let (w, h, rgba) = fitting_room(model, grip, left, back, &poses);
+            let (w, h, rgba) = fitting_room(model, grip, (left, back), &poses);
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
@@ -1975,18 +1977,26 @@ fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
 
 /// The striker's mannequin holding `prop` in every pose given, seen from the front (top
 /// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
-/// hand; `back`: sheathed on the back (LOOK.md 6.7).
+/// hand; `back`: sheathed on the back (LOOK.md 6.7). Held by its `grip`'s row, the plain grip
+/// without one.
 fn fitting_room(
     prop: &Model,
     grip: Option<gm_model::grip::Grip>,
-    left: bool,
-    back: bool,
+    (left, back): (bool, bool),
     poses: &[gm_model::Pose],
 ) -> (u32, u32, Vec<u8>) {
     use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
     let frame = gm_core::vocab::ArchetypeFrame::Striker;
     let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
     let held = ModelSoup::new(prop);
+    // (As the game has it in the hand: LOOK.md 6.3.)
+    let hands = Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || mesh.weighed());
+    let rig = gm_model::grip::Rig {
+        pivots: &mesh.pivots,
+        mask: mesh.bone_mask,
+        hull: Default::default(),
+        hands: Some(hands),
+    };
     let (cw, ch) = (220usize, 275usize);
     let window = Window {
         x0: -44.0,
@@ -2021,7 +2031,7 @@ fn fitting_room(
             gm_model::pose::prop_attach_back(&mesh.pivots, &skin)
         } else {
             let grip = grip.unwrap_or_default();
-            grip.attach(grip.hand(left), &mesh.pivots, &skin)
+            grip.attach(grip.hand(left), &rig, &skin)
         };
         let prop_at: Vec<glam::Vec3> = held
             .positions
@@ -3358,7 +3368,13 @@ mod tests {
             // knuckles. These are the arm's own poses, without the holds' stances.)
             let grips = &bundle.clips.as_ref().expect("the set").set;
             let grip = grips.grip_of(key).expect("a row");
-            let attach = grip.attach(false, &pivots, &skin);
+            let rig = gm_model::grip::Rig {
+                pivots: &pivots,
+                mask: rig::ALL_BONES,
+                hull: Default::default(),
+                hands: None,
+            };
+            let attach = grip.attach(false, &rig, &skin);
             let arm = (skin[rig::bone::HAND_R].transform_point3(pivots[rig::bone::HAND_R])
                 - skin[rig::bone::FOREARM_R].transform_point3(pivots[rig::bone::FOREARM_R]))
             .normalize();

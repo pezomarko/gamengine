@@ -117,7 +117,7 @@ impl Lap {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fit {
     pivots: [Vec3; BONES],
-    mask: u32,
+    mask: u64,
     skin: Skin,
 }
 
@@ -419,7 +419,7 @@ const PALM: f32 = 0.15;
 
 impl Fit {
     /// A body known by its joints alone: the skin is thought from its height.
-    pub fn of_joints(pivots: [Vec3; BONES], mask: u32) -> Fit {
+    pub fn of_joints(pivots: [Vec3; BONES], mask: u64) -> Fit {
         let h = pivots[HIPS].z;
         Fit {
             pivots,
@@ -438,14 +438,15 @@ impl Fit {
     /// A body with its mesh: `vertices` gives each vertex's place in the T-pose, its bones and
     /// their weights. The pose is made, the mesh put into it, and what is in the ground or over
     /// it is brought to it.
-    pub fn of_mesh<I>(pivots: [Vec3; BONES], mask: u32, vertices: impl Fn() -> I) -> Fit
+    pub fn of_mesh<I>(pivots: [Vec3; BONES], mask: u64, vertices: impl Fn() -> I) -> Fit
     where
         I: Iterator<Item = (Vec3, [u8; 4], [f32; 4])>,
     {
         let mut fit = Fit::of_joints(pivots, mask);
         let main = |j: &[u8; 4], w: &[f32; 4]| {
             let k = (0..4).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap_or(0);
-            j[k] as usize
+            // (A finger is of its hand.)
+            crate::rig::body_bone(j[k] as usize)
         };
         // The knee's front and the forearm's underside, in the T-pose.
         let (knee, wrist, fore) = (pivots[SHIN_R], pivots[HAND_L], pivots[FOREARM_L]);

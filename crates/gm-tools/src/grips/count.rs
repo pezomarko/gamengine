@@ -2,6 +2,7 @@
 //! trunk of its holder, and in how many a hand that should be on it is not.
 
 use glam::Vec3;
+use gm_model::hand::{HAFT, Side};
 use gm_model::raster::ModelSoup;
 use gm_model::rig::{BONES, bone};
 
@@ -232,10 +233,11 @@ impl Judged {
     }
 }
 
-/// The palm's pivot, posed.
-pub fn palm(body: &Body, frame: &Frame, left: bool) -> Vec3 {
-    let b = if left { bone::PROP_L } else { bone::PROP_R };
-    frame.skin[b].transform_point3(body.pivots[b])
+/// Where a haft of `radius` lies on the palm (`Hands::seat`), posed.
+pub fn palm(body: &Body, frame: &Frame, left: bool, radius: f32) -> Vec3 {
+    let side = if left { Side::Left } else { Side::Right };
+    let b = side.palm();
+    frame.skin[b].transform_point3(body.pivots[b] + body.hands.seat(side, radius))
 }
 
 pub fn judge(world: &World, body: &Body, weapon: &Weapon, both: bool, frame: &Frame) -> Judged {
@@ -247,17 +249,24 @@ pub fn judge(world: &World, body: &Body, weapon: &Weapon, both: bool, frame: &Fr
     };
     let (head, trunk) = inside(body, frame, prop, attach);
     let to = attach.inverse();
-    let hand = |left: bool| prop.haft.off(to.transform_point3(palm(body, frame, left)));
+    // (Each hand by the haft's radius where it holds: the weapon's row, LOOK.md 6.3.)
+    let grip = world.set.grip_of(&weapon.key);
+    let hand = |left: bool, radius: f32| {
+        prop.haft
+            .off(to.transform_point3(palm(body, frame, left, radius)))
+    };
+    let radius = grip.map_or(HAFT, |g| g.radius);
+    let second = grip.and_then(|g| g.second).map_or(radius, |s| s.radius);
     // (A shield and a book have no haft: the arm goes through their straps.)
     let held = !back && !weapon.on_arm();
     // The weapon's own hand is the right, but a bow's (LOOK.md 6.3): the first number is the
     // hand that holds, the second the other.
-    let own = (world.set.grip_of(&weapon.key)).is_some_and(|g| g.left);
+    let own = grip.is_some_and(|g| g.left);
     Judged {
         head,
         trunk,
-        right: held.then(|| hand(own)),
-        left: (held && both).then(|| hand(!own)),
+        right: held.then(|| hand(own, radius)),
+        left: (held && both).then(|| hand(!own, second)),
     }
 }
 

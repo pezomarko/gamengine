@@ -383,7 +383,19 @@ hub_run() {
   for _ in $(seq 1 50); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; sleep 0.1; done
   sleep 0.5
   local link=(--hub 127.0.0.1:$hp --hub-cert "$tmp/hub.der")
-  target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
+  # LAND=1: the switch-over's form (K19, 2026-12-27): the zone `town` on the first build's land
+  # (target/land/town, a link to target/land/first, built when missing), its bots on the land and
+  # the valley's spots (the switch-over's PEOPLE-AND-COORDINATES); the default is the Town.
+  town_world=(--map assets/maps/built/town.bsp); bot_world=(--maps-dir assets/maps/built)
+  if [[ "${LAND:-0}" == 1 ]]; then
+    if [[ ! -s target/land/town/land.gmlm ]]; then
+      [[ -s target/land/first/land.gmlm ]] || target/release/gm-tools land build first --out target/land/first > "$tmp/land-build.log" 2>&1 \
+        || { tail -5 "$tmp/land-build.log"; echo "FAIL: the first build's land was not built"; return 1; }
+      ln -sfn first target/land/town
+    fi
+    town_world=(--land target/land/town); bot_world=(--land target/land/town)
+  fi
+  target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
     "${link[@]}" --zone-id town --zone-secret "$tmp" --max-players $((count + 8)) --hz 20 --report-secs 5 \
     --web-listen 127.0.0.1:$((hp + 3)) > "$tmp/town.log" 2>&1 &
   pids+=("$!")
@@ -401,7 +413,7 @@ hub_run() {
   target/release/gm-tools hub seed-avatars --dir "$avatars" --count "$count" "${link[@]}" \
     --user moderator@gm.test --password moderator-password | tail -1
   target/release/gm-bot "${link[@]}" --user 'avatar-{i}@bots.test' --password avatar-password --character 'Avatar{i}' \
-    --zone town --bots "$count" --stalls 6 --secs 120 --behaviour stroll --maps-dir assets/maps/built > "$tmp/town-bots.log" 2>&1 &
+    --zone town --bots "$count" --stalls 6 --secs 120 --behaviour stroll "${bot_world[@]}" > "$tmp/town-bots.log" 2>&1 &
   pids+=("$!")
   # The page learns where the hub is from config.json, as a deployment's would.
   local hub_url hub_hash

@@ -98,6 +98,7 @@ impl App {
             &mut renderer.characters,
             &self.opts,
             &self.bsp,
+            None,
             source,
         )?;
         // A body on land is lit by the sun and the dome (WORLD.md 8).

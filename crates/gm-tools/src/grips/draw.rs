@@ -201,7 +201,10 @@ fn show(
     let axes = axes(view);
     // The width shown, and the point in the middle of the cell.
     let (wide, middle) = if close {
-        (24.0, count::palm(body, frame, weapon.on_arm()))
+        (
+            24.0,
+            count::palm(body, frame, weapon.on_arm(), gm_model::hand::HAFT),
+        )
     } else {
         (60.0, Vec3::Z * 37.0)
     };

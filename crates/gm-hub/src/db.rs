@@ -96,6 +96,17 @@ impl CharacterRow {
     }
 }
 
+/// What `Db::retire_places` did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Retired {
+    /// The places of so many characters were cleared, and the mark written.
+    Cleared(u64),
+    /// The mark stood: done before, nothing cleared.
+    Before,
+    /// So many characters play in the zone or are on the way into it: nothing done.
+    Playing(u64),
+}
+
 fn internal(e: sqlx::Error) -> HubError {
     tracing::error!("database: {e}");
     HubError::Internal
@@ -183,7 +194,7 @@ impl Db {
 
     /// Drop every row (tests).
     pub async fn wipe(&self) -> anyhow::Result<()> {
-        sqlx::query("truncate party_invites, party_members, parties, worn, mod_log, bans, reputation, reports, flags, aim_reports, aim_weeks, replay_participants, replays, kills, trials, model_events, model_holders, models, item_moves, coin_ledger, trade_items, trades, listings, buy_orders, stalls, contract_sellers, contracts, guild_members, guilds, hires, hire_listings, item_components, items, holders, characters, accounts, zones_log restart identity cascade")
+        sqlx::query("truncate party_invites, party_members, parties, worn, mod_log, bans, reputation, reports, flags, aim_reports, aim_weeks, replay_participants, replays, kills, trials, model_events, model_holders, models, item_moves, coin_ledger, trade_items, trades, listings, buy_orders, stalls, contract_sellers, contracts, guild_members, guilds, hires, hire_listings, item_components, items, holders, characters, accounts, zones_log, hub_marks restart identity cascade")
             .execute(&self.pool)
             .await?;
         // The cascade empties `holders` too; the two singletons come back at zero.
@@ -343,6 +354,47 @@ impl Db {
             .await
             .map_err(internal)?;
         row.map(|r| r.try_get("id").map_err(internal)).transpose()
+    }
+
+    /// The saved places of a zone whose map is retired, cleared once (an operator's command,
+    /// the switch-over's: HUB.md 3.11): every character whose place is in `zone` has none
+    /// after it, and enters where a character that has been nowhere does; its journey, its
+    /// bag, its coin and its bind are its own still. The first run writes the mark
+    /// `places_retired:<zone>` in the same transaction; a run after it clears nothing (what
+    /// the land saved under the same id since is a land's place). Refused, with nothing
+    /// written, while anybody plays in the zone or is on the way into it.
+    pub async fn retire_places(&self, zone: &str) -> Result<Retired, HubError> {
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        let playing: i64 = sqlx::query_scalar(
+            "select count(*) from characters where location_zone = $1 or transit_to = $1",
+        )
+        .bind(zone)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(internal)?;
+        if playing > 0 {
+            return Ok(Retired::Playing(playing as u64));
+        }
+        let marked = sqlx::query("insert into hub_marks (key) values ($1) on conflict do nothing")
+            .bind(format!("places_retired:{zone}"))
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?
+            .rows_affected();
+        if marked == 0 {
+            return Ok(Retired::Before);
+        }
+        let cleared = sqlx::query(
+            "update characters set pos_zone = null, pos_x = 0, pos_y = 0, pos_z = 0, yaw = 0, \
+             updated = now() where pos_zone = $1",
+        )
+        .bind(zone)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?
+        .rows_affected();
+        tx.commit().await.map_err(internal)?;
+        Ok(Retired::Cleared(cleared))
     }
 
     /// Where an offline character stands when it next enters (an operator's command): its

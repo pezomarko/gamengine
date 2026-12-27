@@ -1,4 +1,4 @@
-//! Skinned characters (MODELS.md 9): one draw call each, one atlas each, 24 skinning matrices
+//! Skinned characters (MODELS.md 9): one draw call each, one atlas each, 54 skinning matrices
 //! in a uniform block picked by a dynamic offset. Models and the mannequins share everything
 //! but their buffers and texture.
 
@@ -7,6 +7,7 @@ use gm_model::etc;
 use gm_model::format::TextureFormat;
 use gm_model::format::{Vertex, bc1_level_bytes, mip_count, quantize_vertices, texture_bytes};
 use gm_model::grip::Hull;
+use gm_model::hand::Hands;
 use gm_model::mannequin::MeshData;
 use gm_model::rest::Fit;
 use gm_model::{BONES, Model, Pose, bc1, skin_matrices};
@@ -29,8 +30,8 @@ pub struct CharacterDraw {
     /// the wearer's), which goes to bone 0 of the block; the other bones are unused.
     pub attach: Option<Mat4>,
     /// The standard bones whose part of the body is not drawn (LOOK.md 6.6): what a worn
-    /// armour's overlay covers, a bit per bone; a triangle whose first vertex belongs
-    /// mostly to one of them is left out.
+    /// armour's overlay covers, a bit per bone of the body (a finger goes with its hand); a
+    /// triangle whose first vertex belongs mostly to one of them is left out.
     pub hide: u32,
     /// How much of it is drawn before a near eye.
     pub veil: Veil,
@@ -59,11 +60,13 @@ impl Veil {
 #[derive(Clone, Copy, Debug)]
 pub struct ModelInfo {
     pub pivots: [Vec3; BONES],
-    pub mask: u32,
+    pub mask: u64,
     pub triangles: u32,
     pub gpu_bytes: usize,
     /// How it sits on the ground (LOOK.md 13.15): a body's, `None` for a thing.
     pub fit: Option<Fit>,
+    /// Its hands' measures (MODELS.md 9.2): a body's, `None` for a thing.
+    pub hands: Option<Hands>,
     /// The least and the greatest corner of its box.
     pub reach: (Vec3, Vec3),
     /// How far its trunk stands out of its skeleton (LOOK.md 6.3): a broad body holds what
@@ -110,10 +113,10 @@ struct Block {
 
 const BLOCK_BYTES: u64 = std::mem::size_of::<Block>() as u64;
 
-/// After `render::GLOBALS_WGSL`.
+/// After `render::GLOBALS_WGSL`; `BONES` in it is the rig's (`shader`).
 const SHADER: &str = r#"
 struct Character {
-    bones: array<mat4x4<f32>, 24>,
+    bones: array<mat4x4<f32>, BONES>,
     scale: vec4<f32>,
     tint: vec4<f32>,
     light: vec4<f32>,
@@ -167,7 +170,9 @@ struct VsOut {
     out.shade = shade;
     out.fog = fog_at(world.xyz, globals.eye.xyz, globals.params.y);
     let hide = u32(character.scale.w);
-    out.hidden = (hide >> in.joints.x) & 1u;
+    // (A finger is its hand's: 24 to 38 the left's, 39 to 53 the right's.)
+    let part = select(in.joints.x, select(8u, 12u, in.joints.x >= 39u), in.joints.x >= 24u);
+    out.hidden = (hide >> part) & 1u;
     out.veil = vec2<f32>(character.tint.w, character.light.w);
     return out;
 }
@@ -190,6 +195,12 @@ fn sieve(pixel: vec2<f32>) -> f32 {
     return vec4<f32>(mix(albedo.rgb * in.shade, globals.fog_color.rgb, in.fog), 1.0);
 }
 "#;
+
+/// The whole source, the rig's bones counted in.
+fn shader() -> String {
+    let body = SHADER.replace("BONES", &BONES.to_string());
+    format!("{}{body}", crate::render::GLOBALS_WGSL)
+}
 
 pub struct Characters {
     pipeline: wgpu::RenderPipeline,
@@ -255,7 +266,7 @@ fn pipelines(
     let device = &gpu.device;
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("characters"),
-        source: wgpu::ShaderSource::Wgsl(format!("{}{SHADER}", crate::render::GLOBALS_WGSL).into()),
+        source: wgpu::ShaderSource::Wgsl(shader().into()),
     });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("characters"),
@@ -564,6 +575,7 @@ impl Characters {
                 triangles: model.triangles() as u32,
                 gpu_bytes: model_gpu_bytes(model, gpu.uploads(model.texture_format)),
                 fit: (!model.is_prop() && !model.is_overlay()).then(|| Fit::of_model(model)),
+                hands: (!model.is_prop() && !model.is_overlay()).then(|| Hands::of_model(model)),
                 reach: box_of((0..model.vertices.len()).map(|i| model.position(i))),
                 hull: Hull::of_model(model),
             },
@@ -684,19 +696,12 @@ impl Characters {
                 gpu_bytes: vertices.len() * std::mem::size_of::<Vertex>()
                     + indices.len() * 2
                     + texture_bytes,
-                fit: Some(Fit::of_mesh(mesh.pivots, mesh.bone_mask, || {
-                    let bones = mesh.joints.iter().zip(&mesh.weights);
-                    mesh.positions
-                        .iter()
-                        .zip(bones)
-                        .map(|(p, (j, w))| (*p, *j, *w))
+                fit: Some(Fit::of_mesh(mesh.pivots, mesh.bone_mask, || mesh.weighed())),
+                hands: Some(Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || {
+                    mesh.weighed()
                 })),
                 reach: box_of(mesh.positions.iter().copied()),
-                hull: Hull::of_mesh(&mesh.pivots, {
-                    let bones = mesh.joints.iter().zip(&mesh.weights);
-                    let all = mesh.positions.iter().zip(bones);
-                    all.map(|(p, (j, w))| (*p, *j, *w))
-                }),
+                hull: Hull::of_mesh(&mesh.pivots, mesh.weighed()),
             },
         };
         self.insert(gpu_model)

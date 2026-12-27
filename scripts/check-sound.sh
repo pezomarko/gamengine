@@ -102,7 +102,12 @@ client=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$(head -1 "$tmp/displ
 #     down the north side of the Arena Road, 2,190 units clear where five seconds take 1,600
 #     (gm-ai/tests/maps.rs holds the line clear). The map's start looks at the well, and the
 #     walk ran into it after six steps (2026-12-23).
-if ! timeout 120 "${client[@]}" --offline --map assets/maps/built/town.bsp --start -480,180,40,0 --script walk --seconds 9 \
+#     LAND=1 (the switch-over's form, K19, 2026-12-27): on the first build's land, between the
+#     well's two lanterns north up the Green onto the Dungeon Road (the land must be built:
+#     target/land/town, as land-stack.sh --journey makes it).
+walk_world=(--map assets/maps/built/town.bsp --start -480,180,40,0)
+[[ "${LAND:-0}" == 1 ]] && walk_world=(--land target/land/town --start 77760,74880,6520,90)
+if ! timeout 120 "${client[@]}" --offline "${walk_world[@]}" --script walk --seconds 9 \
      --sound-dump "$tmp/walk.wav" > "$tmp/walk.log" 2>&1; then
   tail -10 "$tmp/walk.log"; echo "FAIL: the offline walk did not run"; status=1
 fi

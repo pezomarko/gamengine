@@ -5,7 +5,7 @@
 use glam::Vec3;
 use sha2::{Digest, Sha256};
 
-use crate::rig::{ALL_BONES, BONES, REQUIRED};
+use crate::rig::{ALL_BONES, BODY_BONES, BONES, FINGER_BONES, REQUIRED};
 
 /// SHA-256 of the whole `.gmm` file.
 pub type ModelId = [u8; 32];
@@ -74,6 +74,12 @@ pub const PROP_FRAME: u8 = 255;
 /// on its origin in the map's own units, under the scenery limits and not a prop's: it may
 /// fill the format's cube (an 8 m tree fits).
 pub const FLAG_SCENERY: u16 = 1 << 4;
+/// A body or an overlay with fingers (MODELS.md 5, 2026-12-27): after the body's pivots come
+/// the mask of the fingers' bones and their pivots. A file without the flag has none of them,
+/// and is to the byte what it was before the rig had any: a thing, the dummy, a body of the
+/// 24 bones. A client of before that day refuses a flag it does not know. (The file's alone:
+/// `Model::flags` never has it, the mask says the same.)
+pub const FLAG_FINGERS: u16 = 1 << 5;
 
 /// Hard limits of the format (PLAN.md 2.6; a test keeps them equal to `budgets.toml`).
 pub mod limits {
@@ -110,7 +116,10 @@ pub mod limits {
 }
 
 const HEADER_BYTES: usize = 12;
-const FIXED_BYTES: usize = 12 + 4 + 4 + BONES * 12 + 16;
+const BODY_MASK: u32 = (1 << BODY_BONES) - 1;
+const FIXED_BYTES: usize = 12 + 4 + 4 + BODY_BONES * 12 + 16;
+/// What `FLAG_FINGERS` adds to them.
+const FINGER_BYTES: usize = 4 + (BONES - BODY_BONES) * 12;
 
 /// One vertex exactly as the GPU reads it: 24 bytes.
 #[repr(C)]
@@ -136,7 +145,7 @@ pub struct Model {
     pub scale: [f32; 3],
     /// Mean opaque texel, sRGB.
     pub average: [u8; 4],
-    pub bone_mask: u32,
+    pub bone_mask: u64,
     pub pivots: [[f32; 3]; BONES],
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u16>,
@@ -571,16 +580,27 @@ impl Model {
     /// The `.gmm` bytes. Deterministic: the same model always encodes to the same file.
     pub fn encode(&self) -> Result<Vec<u8>, ModelError> {
         self.validate()?;
+        let fingers = self.bone_mask & FINGER_BONES != 0;
         let mut raw = Vec::with_capacity(
-            FIXED_BYTES + self.vertices.len() * 24 + self.indices.len() * 2 + self.texture.len(),
+            FIXED_BYTES
+                + FINGER_BYTES
+                + self.vertices.len() * 24
+                + self.indices.len() * 2
+                + self.texture.len(),
         );
         for s in self.scale {
             raw.extend_from_slice(&s.to_le_bytes());
         }
         raw.extend_from_slice(&self.average);
-        raw.extend_from_slice(&self.bone_mask.to_le_bytes());
-        for p in self.pivots.iter().flatten() {
+        raw.extend_from_slice(&(self.bone_mask as u32 & BODY_MASK).to_le_bytes());
+        for p in self.pivots[..BODY_BONES].iter().flatten() {
             raw.extend_from_slice(&p.to_le_bytes());
+        }
+        if fingers {
+            raw.extend_from_slice(&((self.bone_mask >> BODY_BONES) as u32).to_le_bytes());
+            for p in self.pivots[BODY_BONES..].iter().flatten() {
+                raw.extend_from_slice(&p.to_le_bytes());
+            }
         }
         raw.extend_from_slice(&(self.vertices.len() as u32).to_le_bytes());
         raw.extend_from_slice(&(self.indices.len() as u32).to_le_bytes());
@@ -596,7 +616,8 @@ impl Model {
         }
         let mut out = Vec::with_capacity(HEADER_BYTES + raw.len() / 2);
         out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&self.flags.to_le_bytes());
+        let flag = if fingers { FLAG_FINGERS } else { 0 };
+        out.extend_from_slice(&(self.flags | flag).to_le_bytes());
         out.push(self.frame);
         out.push(self.texture_format as u8);
         out.extend_from_slice(&(raw.len() as u32).to_le_bytes());
@@ -673,10 +694,28 @@ impl Model {
         let mut r = Reader { buf: &raw, at: 0 };
         let scale = [r.f32()?, r.f32()?, r.f32()?];
         let average = r.take::<4>()?;
-        let bone_mask = r.u32()?;
+        let body_mask = r.u32()?;
+        if body_mask & !BODY_MASK != 0 {
+            return Err(ModelError::Range("bone mask"));
+        }
+        let mut bone_mask = body_mask as u64;
         let mut pivots = [[0f32; 3]; BONES];
-        for p in pivots.iter_mut().flatten() {
+        for p in pivots[..BODY_BONES].iter_mut().flatten() {
             *p = r.f32()?;
+        }
+        if flags & FLAG_FINGERS != 0 {
+            bone_mask |= (r.u32()? as u64) << BODY_BONES;
+            for p in pivots[BODY_BONES..].iter_mut().flatten() {
+                *p = r.f32()?;
+            }
+            if bone_mask & FINGER_BONES == 0 {
+                return Err(ModelError::Range("fingers without a bone"));
+            }
+        } else {
+            // (An absent bone is where its parent is.)
+            for b in BODY_BONES..BONES {
+                pivots[b] = pivots[crate::rig::body_bone(b)];
+            }
         }
         let vertex_count = r.u32()? as usize;
         let index_count = r.u32()? as usize;
@@ -711,7 +750,7 @@ impl Model {
             return Err(ModelError::Length("trailing bytes"));
         }
         let model = Model {
-            flags,
+            flags: flags & !FLAG_FINGERS,
             frame,
             scale,
             average,
@@ -803,7 +842,11 @@ pub(crate) mod tests {
 
     /// A small valid model: one triangle per required bone, a 64 × 64 texture.
     pub(crate) fn sample() -> Model {
-        let pivots = rig::rest_pivots(gm_core::vocab::ArchetypeFrame::Striker);
+        let mut pivots = rig::rest_pivots(gm_core::vocab::ArchetypeFrame::Striker);
+        // (It has no fingers: they are where their hands are.)
+        for b in BODY_BONES..BONES {
+            pivots[b] = pivots[rig::body_bone(b)];
+        }
         let mut positions = Vec::new();
         let mut joints = Vec::new();
         for (b, &c) in pivots.iter().enumerate() {
@@ -834,6 +877,27 @@ pub(crate) mod tests {
             texture_format: TextureFormat::Bc1Srgb,
             base: None,
         }
+    }
+
+    /// Fingers are in the file of a model that has them, and in no other: a thing's file is to
+    /// the byte what it was when the rig ended at 24.
+    #[test]
+    fn fingers_are_written_only_where_there_are_some() {
+        let bare = sample();
+        let mut m = bare.clone();
+        m.bone_mask |= 1 << rig::bone::FINGERS_R | 1 << (BONES - 1);
+        m.pivots[BONES - 1] = [1.0, -20.0, 50.0];
+        let file = m.encode().unwrap();
+        assert_eq!(file[4..6], (m.flags | FLAG_FINGERS).to_le_bytes());
+        assert_eq!(Model::decode(&file).unwrap(), m);
+        let raw_len = |f: &[u8]| u32::from_le_bytes([f[8], f[9], f[10], f[11]]) as usize;
+        let plain = bare.encode().unwrap();
+        assert_eq!(plain[4..6], bare.flags.to_le_bytes());
+        assert_eq!(raw_len(&file), raw_len(&plain) + FINGER_BYTES);
+        // The flag of a file whose fingers are none is refused.
+        let mut lying = plain.clone();
+        lying[4] |= FLAG_FINGERS as u8;
+        assert!(Model::decode(&lying).is_err());
     }
 
     #[test]
@@ -1215,7 +1279,7 @@ pub(crate) mod tests {
             "weights not summing to 255",
         );
         reject(&|m| m.bone_mask &= !1, "a missing required bone");
-        reject(&|m| m.bone_mask |= 1 << 30, "a bone past the rig");
+        reject(&|m| m.bone_mask |= 1 << BONES, "a bone past the rig");
         reject(&|m| m.scale[1] = f32::NAN, "a NaN scale");
         reject(&|m| m.pivots[3][2] = f32::INFINITY, "an infinite pivot");
         reject(&|m| m.tex_w = 100, "a texture that is not a power of two");

@@ -940,6 +940,27 @@ and every map moves as before, to the bit. Mountains and walls by the gates are 
 against a dash that cannot climb them. A jump is as before. The Leap is within 3% of
 before on walkable ground and climbs a face a quarter less.
 
+**No climb up a face, on foot or in the air (2026-12-27, package K19, item 0).** On a land
+no sweep of gm-core's mover gains upward speed from a clip against a face steeper than a
+floor (a normal under 0.7) beyond the frame's own: such a face, met by a sweep it would turn
+upward, is a wall to it (the held move's world of K18, now every frame's on a land), so a
+body slides down or along it. Until then a body that held forward into a face climbed it in
+the air: each tick its 30 u/s of air control, clipped into the face, gave it vz = 30 tan(a) -
+12.5 tan(a)^2 against gravity at 64 frames a second (about 18 u/s at 50 degrees; every face
+under 67.4 degrees), so a newcomer on foot walked round the west end of the Narrows' wall and
+off the valley's south-west corner (review RV14, finding 1). Held forward for a minute against
+a face of 50, 56, 60 and 67 degrees a body rose 1,092, 1,029, 875 and 89 units; now nothing,
+and a jump into it rises the jump's 43.5. What it leaves as it was, to the bit: a jump up a
+walkable slope (the steepest floor, 45 degrees, is walked up as before; the jump of 37 degrees
+keeps the speed the slope gave it, as it leaves the ground), a jump onto a ledge (a ledge's
+side is upright: no clip lifts), a fall along a face (it slides down as before); a body thrown
+by a blow into a face no longer rides up it (1.1 units at 60 degrees before). On a map every
+move is what it was, to the bit (the arena's duels are the balance record). Rejected: the cure
+in the air alone (a body walking into a face of 56 degrees still rose 40 units: the ground
+frame's clip launched it, then it fell), and a floor's limit raised for the flood instead
+(closing the valley by land would mean cutting its whole ring of mountains to faces over 67
+degrees).
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process
@@ -4449,6 +4470,35 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   five sellers are stood on the Green's stall grid and keep their stalls there. On land a
   keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
   Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
+- **The bots on land beside the bots in the Town** (2026-12-27, package K19). A stroller
+  (`--behaviour stroll`) on a land walks its legs by the land's tiles as the minds do (a place
+  picked near home is sought on the ground there), wary of the land's creature posts that fight,
+  within the Town's leash (420 units); a keeper of a stall walks to its tile by the same tiles.
+  `gm-bot --land DIR --market X,Y` names the market a keeper keeps its stall in: the stall grid
+  nearest that point, from its tile nearest it on (the Fine Goods seller in the City's Great
+  Market: `--market -15200,-11200`, its tile 15,15); without it the grid nearest where newcomers
+  arrive, as before. The tests' own court (`gm_bot::court`): a land of four by four tiles of
+  1,024 units carrying the valley's keys (the Gateway's first spawns, the Yard's dummies, rack and
+  four masters, the Green's well and rest place `r1`, the market's grid, the smith at his forge,
+  the altar, the Dungeon's door, four houses), so that a bot's, a zone's or a mind's test on land
+  runs without the first build; on the first build the same tests run ignored, with `GM_LAND`.
+  On the first build of 7db2c9fa: the newcomer's way from the Gateway to the Dungeon's door
+  1,383 m (77,557 nodes looked at) and to the altar 1,934 m (1,028,946), both within
+  `LONG_EXPANSIONS`; strollers from the walkers' four spots, Bojan's and two Gateway spawns walk
+  three minutes each, keep their leash and never come within 220 units of a master. Rejected: a
+  leash of its own for the land (the switch-over's spots keep the Town's "no master sees one"
+  2,380 units off), and a market named by a key (a stall grid has none; a point needs no new
+  field in the places' table).
+- **The gates' land form, and the offline crowd on land** (2026-12-27, packages K19 and K23).
+  `LAND=1` starts check-items, check-party, check-smithy, check-look, check-web and check-sound
+  on the first build as the zone `town` (`target/land/town`, built when missing); without it
+  every gate is the Town's, as before; `stage.sh journey` on a land stack takes
+  `journey-land.conf`. The offline client's crowd (`--crowd N`) stands on a land's ground where
+  the client stands on one, in front of `--crowd-at` or else the body's `--start` (a land's bare
+  map has no floor: the crowd drew nobody); headless, a body on land is lit by the sun and the
+  dome as in a window. Seen once at 1920x1080: 48 of 48 standing on the Green south of the
+  well. Rejected: the land's first spawn as the crowd's place (the Gateway, where the look
+  gate does not look).
 - **The bot plays the journey on land** (`gm-bot --behaviour journey|home|yard|test` in a zone
   on a land). A newcomer reads the land's places as it reads a map's (its posts, goals and
   `first` spawns) and walks the land's tiles as the minds do (at the land's cost of an edge,

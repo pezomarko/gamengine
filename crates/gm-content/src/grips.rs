@@ -340,7 +340,11 @@ impl Grips {
             roll: hold.roll + row.roll,
             palm: row.palm.map_or(0.0, |p| p.pair().0),
             drop: row.palm.map_or(0.0, |p| p.pair().1),
-            radius: row.radius,
+            // (What hangs from the arm by its straps has no haft to seat on the palm.)
+            radius: match self.shape(prop) {
+                Shape::Plate => 0.0,
+                _ => row.radius,
+            },
             second,
             stance,
             guard,
@@ -369,7 +373,10 @@ mod tests {
         for (hold, keys) in &grips.of {
             for key in keys {
                 let grip = grips.grip(key).unwrap_or_else(|| panic!("{hold}: {key}"));
-                assert!(grip.radius > 0.0, "{key}");
+                assert!(
+                    grip.radius > 0.0 || grips.shape(key) == Shape::Plate,
+                    "{key}"
+                );
                 props += 1;
             }
         }

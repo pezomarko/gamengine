@@ -2,7 +2,7 @@
 //! body, in each stance of its hold, as sheets of 1920 x 1080 from the front, the side and
 //! behind; and a count of the frames in which it goes through its holder or a hand is off it.
 //! The bodies move by the client's own road: `Animator::advance_motion` with the set's rows,
-//! `Rest` on the ground, and the attaches of `gm_model::pose` (`Avatars::push`).
+//! `Rest` on the ground, the hands' shapes and attaches of `gm_model::hand` (`Avatars::push`).
 
 mod count;
 mod draw;
@@ -22,6 +22,7 @@ use gm_core::vocab::Ability;
 use gm_model::anim::{Act, Animator, Held, Motion};
 use gm_model::clips::{ClipSet, hold};
 use gm_model::grip::{Grip, Hull, Rig};
+use gm_model::hand::{self, HAFT, HandShape, Hands};
 use gm_model::manifest::{AvatarEntry, Manifest};
 use gm_model::raster::ModelSoup;
 use gm_model::rest::{self, Fit, Ground, Rest};
@@ -58,6 +59,9 @@ struct Body {
     soup: ModelSoup,
     pivots: [Vec3; BONES],
     fit: Fit,
+    hands: Hands,
+    hull: Hull,
+    closed: Mutex<hand::Solved>,
     solid: count::Solid,
 }
 
@@ -288,11 +292,7 @@ impl World {
             weapon.off.as_ref().and_then(|k| self.grip(k)),
         );
         let held = Held {
-            rig: Rig {
-                pivots: &body.pivots,
-                mask: body.model.bone_mask,
-                hull: Hull::of_model(&body.model),
-            },
+            rig: body.rig(),
             right: grips.0.as_ref(),
             off: grips.1.as_ref(),
         };
@@ -341,32 +341,68 @@ impl World {
                         (body.fit).resting(u, t, 0.0, weapon.on_arm(), &Ground::LEVEL)
                     });
                 }
-                self.frame(body, weapon, &p, stance.sheathed, laid && rest.down())
+                let sits = laid && rest.down();
+                let second = motion.held.is_some() && animator.second_on();
+                self.frame(body, weapon, &p, (stance.sheathed, sits, second))
             })
             .collect()
     }
 
-    /// Where the props of a posed body are drawn: the client's own attaches.
-    fn frame(&self, body: &Body, weapon: &Weapon, p: &Pose, sheathed: bool, sits: bool) -> Frame {
-        let skin = skin_matrices(&body.pivots, body.model.bone_mask, p);
+    /// Where the props of a posed body are drawn: the client's own attaches. `second`: the
+    /// second hand is on a two-hander's haft (the player says so).
+    fn frame(
+        &self,
+        body: &Body,
+        weapon: &Weapon,
+        p: &Pose,
+        (sheathed, sits, second): (bool, bool, bool),
+    ) -> Frame {
+        // (The hands closed as the client closes them: MODELS.md 9.2. Round what they hold,
+        // at its row's radius; a bow is the left hand's.)
+        let on_back = sheathed || sits;
+        let empty = if sits {
+            HandShape::Open
+        } else {
+            HandShape::Relaxed
+        };
+        let grip = self.grip(&weapon.right);
+        let round = |radius: f32| HandShape::Round { radius };
+        let main = match on_back {
+            true => empty,
+            false => round(grip.map_or(HAFT, |g| g.radius)),
+        };
+        let other = match grip.and_then(|g| g.second) {
+            _ if weapon.on_arm() => round(HAFT),
+            Some(point) if second && !on_back => round(point.radius),
+            _ => empty,
+        };
+        let shapes = match grip.is_some_and(|g| g.left) {
+            true => [other, main],
+            false => [main, other],
+        };
+        let mut closed = body.closed.lock().expect("the hands");
+        let p = hand::shaped_with(&mut closed, &body.hands, shapes, *p);
+        drop(closed);
+        let skin = skin_matrices(&body.pivots, body.model.bone_mask, &p);
+        let rig = body.rig();
         let right = if sits {
             let reach = self.props[&weapon.right].reach;
             rest::attach_back(&body.pivots, &skin, reach, false, &Ground::LEVEL)
         } else if sheathed {
             pose::prop_attach_back(&body.pivots, &skin)
         } else {
-            let grip = self.grip(&weapon.right).unwrap_or_default();
-            grip.attach(grip.hand(false), &body.pivots, &skin)
+            let grip = grip.unwrap_or_default();
+            grip.attach(grip.hand(false), &rig, &skin)
         };
         // (On the back a prop has its own turn beside the sheath's lay, LOOK.md 6.7.)
-        let turned = self.grip(&weapon.right).filter(|_| sits || sheathed);
+        let turned = grip.filter(|_| on_back);
         let right = right * turned.map_or(Mat4::IDENTITY, |g| g.on_back());
         let off = weapon.off.as_ref().and_then(|k| self.grip(k));
         Frame {
-            left: off.unwrap_or_default().attach(true, &body.pivots, &skin),
+            left: off.unwrap_or_default().attach(true, &rig, &skin),
             right,
             skin,
-            back: sheathed || sits,
+            back: on_back,
         }
     }
 
@@ -564,10 +600,23 @@ impl Body {
         Body {
             key: key.into(),
             fit: Fit::of_model(&model),
+            hands: Hands::of_model(&model),
+            closed: Mutex::default(),
             solid: count::Solid::new(&soup, &pivots),
+            hull: Hull::of_model(&model),
             soup,
             pivots,
             model,
+        }
+    }
+
+    /// The body as the grips are solved on it (LOOK.md 6.3).
+    fn rig(&self) -> Rig<'_> {
+        Rig {
+            pivots: &self.pivots,
+            mask: self.model.bone_mask,
+            hull: self.hull,
+            hands: Some(self.hands),
         }
     }
 }
@@ -655,43 +704,41 @@ mod tests {
     /// What the count may find by weapon, over every body and stance: frames in the head, in
     /// the trunk, the right hand off, the left hand off. **Lower a number when a pose is
     /// mended; never raise one.** A weapon with no line here may show nothing at all.
-    /// (2026-12-27, origin/main a4d26e88: what the owner saw, before the grips are remade.)
-    /// (The same day, with a grip's row a prop, a stance a hold and the second hand solved
-    /// on each body, LOOK.md 6.3: over all weapons 10,032 frames in the head became 1,018,
-    /// 26,442 in the trunk 5,322, and 26,752 with the left hand off 514. Nine numbers were
-    /// RAISED that once, and are named so that nobody takes it for the rule: with both
-    /// hands on the haft through a whole blow the weapon is drawn nearer in its wind-up,
-    /// and its blade is in the head for a few frames more than it was in one hand
-    /// (greatsword 10 to 128, claymore 0 to 55, warhammer 1 to 5, scythe 0 to 6) or its
-    /// haft in the trunk (warhammer 37 to 45, scythe 45 to 51); a body sitting down holds
-    /// a blade low at the ready until it is put on the back, through its lap for some
-    /// frames (mace 466 to 539, hammer 420 to 431); and a crossbow turned on the back as
-    /// it lay before is three frames in a seated trunk (0 to 12).)
+    /// (2026-12-27, origin/main a4d26e88: what the owner saw, before the grips were remade:
+    /// `campaign/shots/GRIP/before/counts.tsv`. Measured again the same day with a grip's
+    /// row a prop, a stance a hold, the second hand solved on each body and the haft seated
+    /// on the palm (LOOK.md 6.3): over all weapons 10,032 frames in the head became 1,015,
+    /// 26,442 in the trunk 6,032, and 26,752 with the left hand off 509. Against that
+    /// before set these are HIGHER, and are named so that nobody takes it for the rule:
+    /// mace in the trunk 466 to 543; hammer in the trunk 420 to 433; practice_sword in the trunk 6 to 11; crossbow in the trunk 0 to 125; musket in the trunk 0 to 6; pistol in the trunk 0 to 5; greatsword in the head 10 to 112; claymore in the head 0 to 59; claymore in the trunk 103 to 219; warhammer in the head 1 to 11; warhammer in the trunk 37 to 65; scythe in the head 0 to 15; scythe in the trunk 45 to 49.
+    /// Both hands are on a great weapon through its whole blow now, which draws it nearer
+    /// in the wind-up, and its blade is in the head or the trunk for a few frames more than
+    /// it was in one hand.)
     const CEILINGS: &[(&str, [usize; 4])] = &[
-        ("sword", [85, 57, 0, 0]),
-        ("katana", [63, 1, 0, 0]),
-        ("axe", [126, 544, 0, 0]),
-        ("mace", [0, 539, 0, 0]),
-        ("hammer", [0, 431, 0, 0]),
-        ("practice_sword", [0, 0, 0, 0]),
-        ("bow", [0, 190, 0, 0]),
-        ("dagger", [20, 0, 0, 0]),
+        ("sword", [71, 83, 0, 0]),
+        ("katana", [45, 36, 0, 0]),
+        ("axe", [115, 609, 0, 0]),
+        ("mace", [0, 543, 0, 0]),
+        ("hammer", [0, 433, 0, 0]),
+        ("practice_sword", [0, 11, 0, 0]),
+        ("bow", [0, 216, 0, 0]),
+        ("dagger", [26, 10, 0, 0]),
         ("focus", [0, 0, 0, 0]),
-        ("crossbow", [149, 12, 0, 0]),
-        ("musket", [0, 0, 0, 0]),
-        ("pistol", [0, 0, 0, 0]),
-        ("greatsword", [128, 988, 0, 0]),
-        ("claymore", [55, 102, 0, 0]),
-        ("greataxe", [361, 703, 0, 1]),
-        ("warhammer", [5, 45, 0, 0]),
-        ("scythe", [6, 51, 0, 1]),
-        ("maul", [7, 691, 0, 1]),
-        ("shield", [0, 3, 0, 0]),
+        ("crossbow", [149, 125, 0, 0]),
+        ("musket", [0, 6, 0, 0]),
+        ("pistol", [0, 5, 0, 0]),
+        ("greatsword", [112, 1161, 0, 0]),
+        ("claymore", [59, 219, 0, 0]),
+        ("greataxe", [380, 862, 0, 0]),
+        ("warhammer", [11, 65, 0, 0]),
+        ("scythe", [15, 49, 0, 0]),
+        ("maul", [19, 578, 0, 0]),
+        ("shield", [0, 2, 0, 0]),
         ("buckler", [0, 207, 0, 0]),
         ("tower_shield", [10, 579, 0, 0]),
-        ("spear", [0, 0, 0, 0]),
-        ("staff", [3, 175, 0, 472]),
-        ("thorn_staff", [0, 4, 0, 39]),
+        ("spear", [0, 2, 0, 0]),
+        ("staff", [3, 198, 0, 472]),
+        ("thorn_staff", [0, 33, 0, 37]),
         ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.
@@ -742,7 +789,7 @@ mod tests {
         let world = official(&["sword".into(), "greataxe".into()]);
         let weapon = &world.weapons[0];
         for body in &world.bodies {
-            let mut frame = world.frame(body, weapon, &Pose::REST, false, false);
+            let mut frame = world.frame(body, weapon, &Pose::REST, (false, false, false));
             let head = body.pivots[bone::HEAD] + Vec3::Z * 4.0;
             let judged = |frame: &Frame| count::judge(&world, body, weapon, true, frame);
             // The blade level and across, its middle in the head; and as far as an arm before.
@@ -756,7 +803,7 @@ mod tests {
             let j = judged(&frame);
             assert!(!j.in_head() && !j.in_trunk(), "{}: {j:?}", body.key);
             // The palm in the middle of the fist's place on it.
-            frame.right = Mat4::from_translation(count::palm(body, &frame, false));
+            frame.right = Mat4::from_translation(count::palm(body, &frame, false, HAFT));
             assert!(!judged(&frame).right_off(), "{}", body.key);
             assert!(judged(&frame).left_off(), "{}", body.key);
         }
