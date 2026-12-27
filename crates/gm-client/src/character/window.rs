@@ -79,6 +79,7 @@ pub struct GearFacts<'a> {
     pub looks: ItemLooks<'a>,
     /// There is an inventory to open (a hub's character).
     pub inventory: bool,
+    pub picked: Option<i64>,
 }
 
 /// What the window is shown each frame.
@@ -133,13 +134,16 @@ impl SheetView<'_> {
     }
 }
 
+pub(super) type Dropped = Vec<(u8, Option<(String, i64)>)>;
+
 /// What the Gear tab asks of the inventory (the hub's requests are the inventory's).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GearEvents {
     /// A drag let go on a place: the place's code, and where the thing came from.
-    pub dropped_on: Vec<(u8, Option<(String, i64)>)>,
+    pub dropped_on: Dropped,
     /// Take this worn thing off.
     pub take_off: Option<i64>,
+    pub picked: Option<i64>,
     /// Show or hide the inventory's window.
     pub want_inventory: bool,
     /// The Gear tab is what is shown.
