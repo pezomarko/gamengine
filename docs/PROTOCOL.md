@@ -472,6 +472,12 @@ not the body's ("this one is at peace"): a client cannot tell a player's body fr
 nothing on a body whose bit does not change; a body that gains or loses it sends its 24-bit mask
 once. Rejected: the client deriving it from the journey (it knows only its own); a new flag bit
 (`flags::BITS` would grow, and with it the protocol's number, for what a free bit carries).
+2026-12-27 (package K15; review RV12, finding 4): "two players' bodies" is two players' own
+bodies, no companion's. A companion follows its commander's peace in who hurts whom (WORLD.md
+16) but not in who walks through whom: two companions of one squad collide, at peace or not, as
+the line above says, and so does a companion with every body but its own commander. A lent squad
+stands as four bodies beside its newcomer, not in one spot. No wire change: the bit is still the
+zone's one rule, now narrower.
 
 **A shut door is a wall to the prediction at the ticks it is one to the zone** (2026-12-26;
 START.md 5, "Doors"; `ClientState::fixtures`). A `Fixture` is told as its motion begins and says

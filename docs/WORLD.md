@@ -4175,7 +4175,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   2026-12-27 (package K13; review RV8, finding 6): a companion follows its commander's peace. It
   is at peace while its commander is (`commander != 0`), read in the same check: no flag of its
   own to keep in step. Until now a bound player's blow on an unbound leader's companion landed,
-  the squad's grievance followed, and the leader stood by untouched.
+  the squad's grievance followed, and the leader stood by untouched. 2026-12-27 (package K15;
+  review RV12, finding 4): in who hurts whom, not in who walks through whom. Only players' own
+  bodies walk through each other for peace; companions collide with each other (one squad's
+  too, PROTOCOL.md 7.5) and with every body but their own commander, at peace or not, so a
+  newcomer's lent squad stands as four bodies and not in one spot. Party mates' own bodies, one
+  of them at peace, still walk through each other. Rejected: only one squad's companions
+  colliding again (another newcomer's squad would then stand inside this one's).
   2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
   for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
   fire" too, where until now Purify and Healing Spring washed nobody but the caster.

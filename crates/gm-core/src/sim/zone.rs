@@ -965,15 +965,20 @@ impl Zone {
     }
 
     /// Whether bodies `a` and `b` walk through each other for peace (docs/WORLD.md 16):
-    /// they are at peace with each other, or either is not yet in ([`Player::waiting`]).
-    /// What the movement pass does, and what a client is told of each body it is sent
-    /// (PROTOCOL.md 5, the status mask's bit 23), so that its prediction does the same. (A
-    /// commander and its companions walk through each other besides, PROTOCOL.md 7.5.)
+    /// both are players' own bodies (no companion's, no creature's) at peace with each
+    /// other, or either is not yet in ([`Player::waiting`]). What the movement pass does,
+    /// and what a client is told of each body it is sent (PROTOCOL.md 5, the status mask's
+    /// bit 23), so that its prediction does the same. (A commander and its companions walk
+    /// through each other besides, PROTOCOL.md 7.5; companions collide with each other and
+    /// with everybody else at peace or not, review RV12, finding 4: a lent squad stands as
+    /// four bodies, not in one spot.)
     pub fn passes_through(&self, a: EntityId, b: EntityId) -> bool {
         let (Some(a), Some(b)) = (self.players.get(&a), self.players.get(&b)) else {
             return false;
         };
-        a.waiting() || b.waiting() || Self::at_peace(&self.players, a, b)
+        a.waiting()
+            || b.waiting()
+            || a.commander == 0 && b.commander == 0 && Self::at_peace(&self.players, a, b)
     }
 
     /// Whether body `p` is at peace ([`Player::peaceful`]): its own flag, or for a companion
@@ -1519,11 +1524,12 @@ impl Zone {
             .filter(|o| !o.mover.resting(o.last_input_tick, dt))
             .map(|o| o.party)
             .collect();
-        // And for peace (docs/WORLD.md 16): two players' bodies, either at peace.
+        // And for peace (docs/WORLD.md 16): two players' own bodies (no companion's: review
+        // RV12, finding 4), either at peace ([`Zone::passes_through`]).
         let people: Vec<(EntityId, bool)> = self
             .players
             .values()
-            .filter(|o| o.alive && o.party != 0)
+            .filter(|o| o.alive && o.party != 0 && o.commander == 0)
             .map(|o| (o.id, Self::peaceful_of(&self.players, o)))
             .collect();
         let any_peace = people.iter().any(|&(_, at_peace)| at_peace);
@@ -3810,7 +3816,64 @@ mod peace_tests {
                 (peace, peace),
                 "at peace {peace}"
             );
-            assert_eq!(zone.passes_through(bound, companion), peace);
+            // A companion is no player's own body: it holds at peace too (review RV12, 4).
+            assert!(!zone.passes_through(bound, companion), "at peace {peace}");
+        }
+    }
+
+    /// Review RV12, finding 4: the companions of a commander at peace collide with each other
+    /// (PROTOCOL.md 7.5: a lent squad stands as four bodies, not in one spot), and a player's
+    /// own body at peace still walks through another's; a creature holds both ways.
+    #[test]
+    fn the_companions_of_a_commander_at_peace_collide_with_each_other() {
+        let pack = test_content::pack(RATE);
+        for peace in [false, true] {
+            let (mut zone, ids) = zone_of(vec![
+                (phase2_build(&pack), Vec3::new(0.0, 400.0, Z), 0.0),
+                (phase2_build(&pack), Vec3::new(0.0, 800.0, Z), 0.0),
+            ]);
+            let (commander, other) = (ids[0], ids[1]);
+            let companion = |zone: &mut Zone, x: f32| {
+                let at = Vec3::new(x, 0.0, Z);
+                let id = zone.add_body(test_content::phase2_sheet(RATE), at, 0.0, Driver::Mind);
+                zone.set_commander(id, commander);
+                zone.set_party(id, commander);
+                id
+            };
+            let (walker, stander) = (companion(&mut zone, 0.0), companion(&mut zone, 120.0));
+            let creature = zone.add_body(
+                test_content::phase2_sheet(RATE),
+                Vec3::new(0.0, -400.0, Z),
+                0.0,
+                Driver::Mind,
+            );
+            zone.set_party(creature, 0);
+            zone.set_peaceful(commander, peace);
+            let world = BoxWorld::floor();
+            let walk = Input {
+                forward: 1.0,
+                ..Input::default()
+            };
+            for _ in 0..RATE.ms_to_ticks(2_000) {
+                feed(&mut zone, commander, press(0.0, 0));
+                feed(&mut zone, other, press(0.0, 0));
+                zone.drive(walker, walk);
+                zone.drive(stander, Input::default());
+                zone.drive(creature, Input::default());
+                zone.step(&world);
+            }
+            let x = zone.player(walker).unwrap().mover.mv.origin.x;
+            assert!(
+                x < 120.0,
+                "at peace {peace}: the walker at {x}, held by its mate"
+            );
+            assert!(!zone.passes_through(walker, stander));
+            assert_eq!(zone.passes_through(commander, other), peace);
+            assert!(
+                !zone.passes_through(commander, creature),
+                "a creature holds"
+            );
+            assert!(!zone.passes_through(walker, creature), "a creature holds");
         }
     }
 
