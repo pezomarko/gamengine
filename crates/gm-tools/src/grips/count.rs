@@ -250,11 +250,14 @@ pub fn judge(world: &World, body: &Body, weapon: &Weapon, both: bool, frame: &Fr
     let hand = |left: bool| prop.haft.off(to.transform_point3(palm(body, frame, left)));
     // (A shield and a book have no haft: the arm goes through their straps.)
     let held = !back && !weapon.on_arm();
+    // The weapon's own hand is the right, but a bow's (LOOK.md 6.3): the first number is the
+    // hand that holds, the second the other.
+    let own = (world.set.grip_of(&weapon.key)).is_some_and(|g| g.left);
     Judged {
         head,
         trunk,
-        right: held.then(|| hand(false)),
-        left: (held && both).then(|| hand(true)),
+        right: held.then(|| hand(own)),
+        left: (held && both).then(|| hand(!own)),
     }
 }
 

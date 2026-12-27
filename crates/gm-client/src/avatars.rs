@@ -617,8 +617,12 @@ impl Avatars {
         let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
         let hand = |left: bool| match (left, sheathed) {
             (left, false) => in_hand(grips[left as usize], left, &info.pivots, &skin),
-            (false, true) => gm_model::pose::prop_attach_back(&info.pivots, &skin),
-            (true, true) => gm_model::pose::prop_attach_back_left(&info.pivots, &skin),
+            (false, true) => {
+                gm_model::pose::prop_attach_back(&info.pivots, &skin) * back_turn(grips[0])
+            }
+            (true, true) => {
+                gm_model::pose::prop_attach_back_left(&info.pivots, &skin) * back_turn(grips[1])
+            }
         };
         let palm = |bone: usize| world * skin[bone] * Mat4::from_translation(info.pivots[bone]);
         let (right, left) = (world * hand(false), world * hand(true));
@@ -644,10 +648,10 @@ impl Avatars {
         }
     }
 
-    /// The grip's row of what a hand holds out of the sheath (LOOK.md 6.3): none for an
-    /// empty hand, a prop on the back, a prop of no hold, or a set without the table.
-    fn grip_of(&self, prop: Option<usize>, sheathed: bool) -> Option<Grip> {
-        let key = self.prop_keys.get(&prop.filter(|_| !sheathed)?)?;
+    /// The grip's row of what a hand holds (LOOK.md 6.3): none for an empty hand, a prop
+    /// of no hold, or a set without the table.
+    fn grip_of(&self, prop: Option<usize>) -> Option<Grip> {
+        let key = self.prop_keys.get(&prop?)?;
         self.clips.as_ref()?.grip_of(key).copied()
     }
 
@@ -860,10 +864,7 @@ impl Avatars {
             tint = tint.map(|c| c + (2.2 - c) * body.lit.min(1.0));
         }
         let hips_z = characters.info(slot).map_or(29.0, |i| i.hips_z());
-        let grips = [
-            self.grip_of(body.prop, body.sheathed),
-            self.grip_of(body.off, body.sheathed),
-        ];
+        let grips = [self.grip_of(body.prop), self.grip_of(body.off)];
         let mut motion = Motion {
             clips: self.clips.as_ref(),
             hold: self.hold_of(body.prop, body.sheathed),
@@ -888,6 +889,7 @@ impl Avatars {
                 rig: Rig {
                     pivots: &i.pivots,
                     mask: i.mask,
+                    hull: i.hull,
                 },
                 right: grips[0].as_ref(),
                 off: grips[1].as_ref(),
@@ -919,8 +921,9 @@ impl Avatars {
             .filter(|_| track.rest.drawn(body.anim) && !motion.rigid)
             .filter(|_| clip.is_none());
         let stance = fit.map_or(body.anim, |_| Rest::under(body.anim));
-        // (On the ground the hands are the resting pose's, and what they held is on the back.)
-        motion.held = motion.held.filter(|_| fit.is_none());
+        // (On the ground the hands are the resting pose's, and what they held is on the back;
+        // out of a fight it is there too.)
+        motion.held = motion.held.filter(|_| fit.is_none() && !body.sheathed);
         let mut pose = track.animator.advance_motion(
             stance,
             body.crouched && !anim::sits(body.anim),
@@ -1010,6 +1013,11 @@ impl Avatars {
             } else {
                 in_hand(grips[0], false, &info.pivots, &skin)
             };
+            let right = if sheathed {
+                right * back_turn(grips[0])
+            } else {
+                right
+            };
             // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
             // sheathed, over the left shoulder crossing the right hand's. A shield and a
             // focus (`flat`) stay on the arm, which hangs at the side out of a fight
@@ -1024,6 +1032,10 @@ impl Avatars {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
                 in_hand(grips[1], true, &info.pivots, &skin)
+            };
+            let left = match sheathed && !on_arm {
+                true => left * back_turn(grips[1]),
+                false => left,
             };
             for (held, attach) in [(body.prop, right), (body.off, left)] {
                 let Some(held) = held else { continue };
@@ -1443,6 +1455,11 @@ fn crowd_stance(
             None,
         ),
     }
+}
+
+/// A sheathed prop's own turn on the back (LOOK.md 6.7): nothing without a row.
+fn back_turn(grip: Option<Grip>) -> Mat4 {
+    grip.map_or(Mat4::IDENTITY, |g| g.on_back())
 }
 
 /// A body as it was last posed: the frame, its model's slot, the pose, its place in the

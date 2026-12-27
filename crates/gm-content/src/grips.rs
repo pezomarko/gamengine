@@ -110,6 +110,9 @@ pub struct PropRow {
     /// The haft's radius there (the palm's without).
     #[serde(default)]
     pub radius2: Option<f32>,
+    /// Turned on the back beside the sheath's own lay, degrees about its X, then Y, then Z.
+    #[serde(default)]
+    pub back: Option<[f32; 3]>,
     /// Turned in the fist beside the hold's `turn` and `roll`, degrees.
     #[serde(default)]
     pub turn: f32,
@@ -246,7 +249,12 @@ impl Grips {
                 ));
             }
             let (palm, drop) = row.palm.map_or((0.0, 0.0), Reach::pair);
-            let turns = row.roll.abs() <= 360.0 && row.turn.abs() <= 360.0;
+            let back = row
+                .back
+                .unwrap_or_default()
+                .iter()
+                .all(|a| a.abs() <= 360.0);
+            let turns = row.roll.abs() <= 360.0 && row.turn.abs() <= 360.0 && back;
             if !(palm.abs() <= 64.0 && drop.abs() <= 16.0 && turns) {
                 problems.push(format!(
                     "{FILE}: {owner}: `palm` is within 64 units, `turn` and `roll` within a turn"
@@ -336,6 +344,7 @@ impl Grips {
             second,
             stance,
             guard,
+            back: row.back.map_or(Vec3::ZERO, Vec3::from),
         })
     }
 }

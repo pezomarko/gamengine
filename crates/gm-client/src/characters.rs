@@ -6,6 +6,7 @@ use glam::{Mat4, Vec3};
 use gm_model::etc;
 use gm_model::format::TextureFormat;
 use gm_model::format::{Vertex, bc1_level_bytes, mip_count, quantize_vertices, texture_bytes};
+use gm_model::grip::Hull;
 use gm_model::mannequin::MeshData;
 use gm_model::rest::Fit;
 use gm_model::{BONES, Model, Pose, bc1, skin_matrices};
@@ -65,6 +66,9 @@ pub struct ModelInfo {
     pub fit: Option<Fit>,
     /// The least and the greatest corner of its box.
     pub reach: (Vec3, Vec3),
+    /// How far its trunk stands out of its skeleton (LOOK.md 6.3): a broad body holds what
+    /// it carries further out.
+    pub hull: Hull,
 }
 
 /// The corners of the box round `places`.
@@ -561,6 +565,7 @@ impl Characters {
                 gpu_bytes: model_gpu_bytes(model, gpu.uploads(model.texture_format)),
                 fit: (!model.is_prop() && !model.is_overlay()).then(|| Fit::of_model(model)),
                 reach: box_of((0..model.vertices.len()).map(|i| model.position(i))),
+                hull: Hull::of_model(model),
             },
         };
         self.insert(gpu_model)
@@ -687,6 +692,11 @@ impl Characters {
                         .map(|(p, (j, w))| (*p, *j, *w))
                 })),
                 reach: box_of(mesh.positions.iter().copied()),
+                hull: Hull::of_mesh(&mesh.pivots, {
+                    let bones = mesh.joints.iter().zip(&mesh.weights);
+                    let all = mesh.positions.iter().zip(bones);
+                    all.map(|(p, (j, w))| (*p, *j, *w))
+                }),
             },
         };
         self.insert(gpu_model)

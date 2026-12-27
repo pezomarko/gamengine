@@ -28,11 +28,73 @@ use crate::rig::{BONES, bone};
 /// the air, dashing. Whatever the legs play under them, the arms are the stance's.
 pub const CARRIED: u32 = 1 << anim::IDLE | 1 << anim::RUN | 1 << anim::AIR | 1 << anim::DASH;
 
-/// A body as the solver needs it: its pivots at rest and the bones it has.
+/// A body as the solver needs it: its pivots at rest, the bones it has, and its trunk's
+/// hull.
 #[derive(Clone, Copy, Debug)]
 pub struct Rig<'a> {
     pub pivots: &'a [Vec3; BONES],
     pub mask: u32,
+    pub hull: Hull,
+}
+
+/// How far a body's trunk stands out of its skeleton, at rest, in units: its skin before
+/// the line of its shoulders' joints, and its half-breadth (its shoulders' plates with
+/// it). Measured from the body's own mesh ([`Hull::of_model`]); nothing where it is not
+/// known (a stance is then placed by the arm alone).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hull {
+    pub front: f32,
+    pub side: f32,
+}
+
+/// A trunk of a body of ordinary build stands so far before its shoulders, in lengths of
+/// its arm, and is so broad, in breadths of its shoulders' joints: what a stance's
+/// numbers are written for. A broader body holds its weapon further out by the rest.
+const HULL_FRONT: f32 = 0.36;
+const HULL_SIDE: f32 = 1.2;
+
+impl Hull {
+    /// The hull of a mesh: over the vertices that hang on the hips, the spine or the
+    /// chest, each with its bones and their weights.
+    pub fn of_mesh<I>(pivots: &[Vec3; BONES], vertices: I) -> Hull
+    where
+        I: Iterator<Item = (Vec3, [u8; 4], [f32; 4])>,
+    {
+        let shoulders = (pivots[bone::UPPER_ARM_L].x + pivots[bone::UPPER_ARM_R].x) * 0.5;
+        let mut hull = Hull::default();
+        for (p, j, w) in vertices {
+            let k = (0..4).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap_or(0);
+            if matches!(j[k] as usize, bone::HIPS | bone::SPINE | bone::CHEST) {
+                hull.front = hull.front.max(p.x - shoulders);
+                hull.side = hull.side.max(p.y.abs());
+            }
+        }
+        hull
+    }
+
+    pub fn of_model(model: &Model) -> Hull {
+        let pivots = model.pivots.map(Vec3::from);
+        Hull::of_mesh(
+            &pivots,
+            (0..model.vertices.len()).map(|i| {
+                let v = &model.vertices[i];
+                (
+                    model.position(i),
+                    v.joints,
+                    v.weights.map(|w| f32::from(w) / 255.0),
+                )
+            }),
+        )
+    }
+
+    /// How much further forward and outward than a body of ordinary build this one holds
+    /// what it carries, for an arm of `length` and shoulders `broad` apart from the middle.
+    fn beyond(&self, length: f32, broad: f32) -> Vec3 {
+        // (What is broad at the shoulders stands before them too: plates.)
+        let side = (self.side - HULL_SIDE * broad).max(0.0);
+        let front = (self.front - HULL_FRONT * length).max(0.0);
+        Vec3::new(front.max(side * 0.8), side, 0.0)
+    }
 }
 
 /// Where a hold's weapon is while nothing is done with it. Directions are (forward,
@@ -41,7 +103,8 @@ pub struct Rig<'a> {
 /// the hand that holds; lengths are the holding arm's own (shoulder to palm).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stance {
-    /// The palm, from the shoulder of the holding arm.
+    /// The palm, from the shoulder of the holding arm; in a stance of two hands, from the
+    /// middle of the two shoulders.
     pub at: Vec3,
     /// Where the haft (+X of the prop) points.
     pub to: Vec3,
@@ -94,6 +157,10 @@ pub struct Grip {
     /// its own states.
     pub stance: Option<Stance>,
     pub guard: Option<Stance>,
+    /// How it is turned on the back beside the sheath's own lay (LOOK.md 6.7), degrees about
+    /// its own X, then Y, then Z: a crossbow's prod laid along the back, a staff's head
+    /// stood off it.
+    pub back: Vec3,
 }
 
 /// The states a guard's stance is held in unless its row says otherwise.
@@ -157,6 +224,7 @@ impl Grip {
         second: None,
         stance: None,
         guard: None,
+        back: Vec3::ZERO,
     };
 
     /// Which hand holds it: the left for what is worn in the off hand, and for a weapon
@@ -186,6 +254,12 @@ impl Grip {
     pub fn attach(&self, left: bool, pivots: &[Vec3; BONES], skin: &[Mat4; BONES]) -> Mat4 {
         let at = arm(left).prop;
         skin[at] * Mat4::from_translation(pivots[at]) * self.in_hand(left)
+    }
+
+    /// The prop's own turn on the back: what a sheathed prop's attachment is multiplied by.
+    pub fn on_back(&self) -> Mat4 {
+        let [x, y, z] = self.back.to_array().map(f32::to_radians);
+        Mat4::from_rotation_z(z) * Mat4::from_rotation_y(y) * Mat4::from_rotation_x(x)
     }
 
     /// Whether the second hand is on the haft in `state` (in the state's stance when
@@ -381,19 +455,29 @@ const TURN_STEP: f32 = 7.0;
 /// and the chest and taken back by the neck and the head, then the holding arm bent.
 fn place(pose: &mut Pose, rig: &Rig, grip: &Grip, stance: &Stance, left: bool, turned: f32) {
     if turned != 0.0 {
-        let by = (turned * arm(left).out * 0.5).to_radians();
-        let shares = [
-            (bone::SPINE, 1.0),
-            (bone::CHEST, 1.0),
-            (bone::NECK, -1.0),
-            (bone::HEAD, -1.0),
-        ];
-        for (b, way) in shares {
-            pose.rot[b] = (Quat::from_rotation_z(by * way) * pose.rot[b]).normalize();
-        }
+        turn_trunk(pose, turned * arm(left).out);
     }
     let limb = Limb::of(rig, pose, left);
-    let palm = limb.shoulder + limb.way(stance.at) * limb.length();
+    // The palm's place by the arm; a body broader than the ordinary holds it further out,
+    // by as much as its trunk is: forward, and outward when the place is beside it.
+    let broad = rig.pivots[limb.arm.upper].y.abs();
+    let mut beyond = rig.hull.beyond(limb.length(), broad);
+    // What is held in two hands is the body's and not one arm's: its place is measured
+    // from the middle of the shoulders, which a turn of the trunk leaves where it is.
+    let from = match stance.two {
+        true => (limb.shoulder + Limb::of(rig, pose, !left).shoulder) * 0.5,
+        false => limb.shoulder,
+    };
+    if stance.at.y
+        <= if stance.two {
+            broad / limb.length()
+        } else {
+            0.0
+        }
+    {
+        beyond.y = 0.0;
+    }
+    let palm = from + limb.way(stance.at) * limb.length() + limb.way(beyond);
     let haft = limb.way(stance.to).normalize_or(limb.way(Vec3::X));
     let fist = turn_of(&grip.in_hand(left));
     // The weapon's turn in the body's space: its haft, and its edge where the row names one.
@@ -464,6 +548,10 @@ fn second_short(
         .unwrap_or_else(|| reach(SLIDE_LEAST))
 }
 
+/// How far before the other shoulder, in lengths of its arm, the place lies that a weapon
+/// out of the second hand's reach is drawn towards.
+const PULL_BEFORE: f32 = 0.6;
+
 /// The least share of its row's distance from the first hand that the second hand may be
 /// slid to along the haft when its point is out of reach (a broad body with short arms
 /// holds its hands nearer together).
@@ -492,37 +580,99 @@ pub fn second_gap(pose: &Pose, rig: &Rig, grip: &Grip, left: bool) -> Option<f32
 /// way: the other arm bent by its own reach, its fist round the haft with the thumb to
 /// the business end and turned about the haft so that the hand runs on from the forearm.
 /// A point out of that arm's reach is first slid along the haft towards the first hand
-/// (down to `SLIDE_LEAST` of the way: hands nearer together), and then brings the weapon
-/// nearer: the first hand is drawn in towards the other shoulder, its own turn kept. (In
-/// a stance of two hands the trunk has been turned for the reach already: [`carry`].)
+/// (down to `SLIDE_LEAST` of the way: hands nearer together), and then the shoulders are
+/// turned under the weapon, which stays where the clip has it ([`shoulders_under`]).
 pub fn second_hand(pose: &mut Pose, rig: &Rig, grip: &Grip, left: bool, weight: f32) {
     if grip.second.is_none() || weight <= 0.0 {
         return;
     }
     let mut solved = *pose;
-    let mut forearm = None;
-    // Once at most the weapon is drawn in; then the arm is bent, and bent once more with
-    // the hand turned to the forearm that gave.
-    let (mut pulled, mut bends) = (false, 0);
-    while bends < 2 {
-        let (wrist, hand, want, short) = second_short(&solved, rig, grip, left, forearm);
-        let other = Limb::of(rig, &solved, !left);
-        if short > 0.0 && !pulled {
-            // Out of reach wherever it is slid to: the weapon comes to the hand.
-            let main = Limb::of(rig, &solved, left);
-            let pull = (other.shoulder - wrist).normalize_or(Vec3::ZERO) * (short + 0.2);
-            main.bend(rig, &mut solved, main.wrist + pull, main.hand, 1.0);
-            pulled = true;
-            continue;
+    if second_short(&solved, rig, grip, left, None).3 > 0.0 {
+        solved = shoulders_under(pose, rig, grip, left);
+    }
+    // What is out of reach even so brings the weapon nearer: the first hand drawn, thrice
+    // at most, towards a place before the other shoulder and not through it (a haft drawn
+    // straight to the shoulder goes through the chest, or the head when the hands are
+    // over it), and what is left then straight to the shoulder; its own turn kept.
+    for pull in 0..4 {
+        let (wrist, _, _, short) = second_short(&solved, rig, grip, left, None);
+        if short <= 0.0 {
+            break;
         }
+        let (main, other) = (Limb::of(rig, &solved, left), Limb::of(rig, &solved, !left));
+        let ahead = if pull < 3 { PULL_BEFORE } else { 0.0 };
+        let before = other.shoulder + other.by_chest(Vec3::X) * (ahead * other.length());
+        let to = (before - wrist).normalize_or(Vec3::ZERO);
+        let nearer = to.dot((other.shoulder - wrist).normalize_or(to)).max(0.35);
+        main.bend(
+            rig,
+            &mut solved,
+            main.wrist + to * ((short + 0.2) / nearer),
+            main.hand,
+            1.0,
+        );
+    }
+    // The arm is bent, and bent once more with the hand turned to the forearm that gave.
+    let mut forearm = None;
+    for _ in 0..2 {
+        let (wrist, hand, want, _) = second_short(&solved, rig, grip, left, forearm);
+        let other = Limb::of(rig, &solved, !left);
         other.bend(rig, &mut solved, wrist, hand, 1.0);
         let skin = skin_matrices(rig.pivots, rig.mask, &solved);
         let joint = |b: usize| skin[b].transform_point3(rig.pivots[b]);
         forearm = Some((joint(other.arm.hand) - joint(other.arm.fore)).normalize_or(want));
-        bends += 1;
     }
     for b in 0..BONES {
         pose.rot[b] = pose.rot[b].slerp(solved.rot[b], weight).normalize();
+    }
+}
+
+/// A pose whose second hand cannot reach the haft, with the shoulders turned under the
+/// weapon until it can: the trunk turned step by step the way that brings the other
+/// shoulder nearer, the head left looking where it looked, and the first arm bent again
+/// so that the weapon stays where the clip has it. (Drawing the weapon in to the hand
+/// instead took it through the chest, and through the head when the hands were over it.)
+/// What is out of reach at the last step is reached for.
+fn shoulders_under(pose: &Pose, rig: &Rig, grip: &Grip, left: bool) -> Pose {
+    let held = Limb::of(rig, pose, left);
+    let turned = |degrees: f32| {
+        let mut p = *pose;
+        turn_trunk(&mut p, degrees);
+        Limb::of(rig, &p, left).bend(rig, &mut p, held.wrist, held.hand, 1.0);
+        let short = second_short(&p, rig, grip, left, None).3;
+        (p, short)
+    };
+    let way = if turned(TURN_STEP).1 <= turned(-TURN_STEP).1 {
+        1.0
+    } else {
+        -1.0
+    };
+    let mut best = turned(way * TURN_STEP);
+    for step in 2..=TURN_STEPS {
+        if best.1 <= 0.0 {
+            break;
+        }
+        let next = turned(way * step as f32 * TURN_STEP);
+        if next.1 >= best.1 {
+            break;
+        }
+        best = next;
+    }
+    best.0
+}
+
+/// The trunk turned about the body's up by so many degrees (to the left for more than
+/// nothing), shared by the spine and the chest and taken back by the neck and the head.
+fn turn_trunk(pose: &mut Pose, degrees: f32) {
+    let by = (degrees * 0.5).to_radians();
+    let shares = [
+        (bone::SPINE, 1.0),
+        (bone::CHEST, 1.0),
+        (bone::NECK, -1.0),
+        (bone::HEAD, -1.0),
+    ];
+    for (b, way) in shares {
+        pose.rot[b] = (Quat::from_rotation_z(by * way) * pose.rot[b]).normalize();
     }
 }
 
@@ -826,6 +976,7 @@ mod tests {
             let rig = Rig {
                 pivots: &pivots,
                 mask: body.bone_mask,
+                hull: Hull::of_model(&body),
             };
             let flesh = Flesh::of(&body);
             let hips = pivots[bone::HIPS].z;
@@ -914,6 +1065,7 @@ mod tests {
             let rig = Rig {
                 pivots: &pivots,
                 mask: body.bone_mask,
+                hull: Hull::of_model(&body),
             };
             let hips = pivots[bone::HIPS].z;
             for (key, hold, grip) in &two {
@@ -978,7 +1130,7 @@ mod tests {
                         // from then on for as long as the states keep it there.)
                         on = if held { on + dt } else { 0.0 };
                         if on > crate::anim::FADE_SECS + dt {
-                            gap(&pose, "the player's pose");
+                            gap(&pose, &format!("the player's state {state} at {t:.2} s"));
                         }
                         t += dt;
                     }

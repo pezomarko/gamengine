@@ -263,7 +263,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A grip's row on the wire: a byte of these, its twenty-eight numbers, its three sets of states.
+/// A grip's row on the wire: a byte of these, its thirty-one numbers, its three sets of states.
 const GRIP_LEFT: u8 = 1;
 const GRIP_SECOND: u8 = 2;
 const GRIP_STANCE: u8 = 4;
@@ -272,14 +272,14 @@ const GRIP_GUARD: u8 = 16;
 const GRIP_GUARD_TWO: u8 = 32;
 
 /// A grip's numbers in the file's order (what it has not is written as nothing).
-fn grip_numbers(g: &Grip) -> [f32; 28] {
+fn grip_numbers(g: &Grip) -> [f32; 31] {
     let second = g.second.map_or([0.0; 3], |s| [s.at, s.off, s.radius]);
     let stance = |s: Option<Stance>| {
         let s = s.map_or([Vec3::ZERO; 3], |s| [s.at, s.to, s.edge]);
         s.map(|v| v.to_array())
     };
     let turn = |s: Option<Stance>| s.map_or(0.0, |s| s.turn);
-    let mut n = [0.0; 28];
+    let mut n = [0.0; 31];
     n[..7].copy_from_slice(&[
         g.turn, g.roll, g.palm, g.radius, second[0], second[1], second[2],
     ]);
@@ -287,6 +287,7 @@ fn grip_numbers(g: &Grip) -> [f32; 28] {
     (n[16], n[17]) = (g.drop, turn(g.stance));
     n[18..27].copy_from_slice(stance(g.guard).as_flattened());
     n[27] = turn(g.guard);
+    n[28..].copy_from_slice(&g.back.to_array());
     n
 }
 
@@ -296,7 +297,7 @@ impl Reader<'_> {
         if flags >= 64 {
             return Err(ClipError::Range("a grip's flags"));
         }
-        let mut n = [0.0f32; 28];
+        let mut n = [0.0f32; 31];
         for v in &mut n {
             *v = self.f32()?;
         }
@@ -330,6 +331,7 @@ impl Reader<'_> {
                 two: flags & GRIP_GUARD_TWO != 0,
                 turn: n[27],
             }),
+            back: Vec3::new(n[28], n[29], n[30]),
         })
     }
 }
@@ -852,6 +854,7 @@ mod tests {
                     two: false,
                     turn: 0.0,
                 }),
+                back: Vec3::new(90.0, 0.0, -20.0),
             }],
         };
         let bytes = set.encode().unwrap();
