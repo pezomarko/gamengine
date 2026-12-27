@@ -68,20 +68,20 @@
 {
 "classname" "gm_area"
 "key" "old_causeway"
-"origin" "-146400 -74560 -451"
-"size" "12480 4480 3449"
+"origin" "-137600 -76672 300"
+"size" "8320 2880 1200"
 }
 {
 "classname" "gm_area"
 "key" "broken_bridge"
-"origin" "-143040 0 1418"
-"size" "14720 960 6281"
+"origin" "-137120 0 3520"
+"size" "3840 640 1600"
 }
 {
 "classname" "gm_area"
 "key" "sea_bridge"
-"origin" "16480 -125600 137"
-"size" "4800 24640 2017"
+"origin" "14890 -113888 128"
+"size" "768 2688 1024"
 }
 {
 "classname" "gm_area"
@@ -159,7 +159,7 @@
 "classname" "gm_sign"
 "text" "place.high_moor.name"
 "origin" "-71847 1351 1917"
-"angle" "195.1"
+"angle" "101"
 }
 {
 "classname" "gm_sign"
@@ -361,17 +361,17 @@
 {
 "classname" "gm_goal"
 "key" "broken_bridge"
-"origin" "-136960 0 3544"
+"origin" "-135890 -38 3544"
 }
 {
 "classname" "gm_goal"
 "key" "sea_bridge"
-"origin" "15104 -115200 152"
+"origin" "14798 -113339 152"
 }
 {
 "classname" "gm_goal"
 "key" "old_causeway"
-"origin" "-141440 -76096 120"
+"origin" "-136012 -77878 120"
 }
 {
 "classname" "gm_goal"
@@ -578,7 +578,7 @@
 "classname" "gm_prop"
 "model" "sign_arm"
 "origin" "-71847 1351 1917"
-"angle" "195.1"
+"angle" "101"
 }
 {
 "classname" "gm_prop"

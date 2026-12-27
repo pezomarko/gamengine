@@ -4349,3 +4349,22 @@ bed under that level out of it): that it is not drawn is the client's to look at
 panel a walker met going out through the East, South and West Gates was the pair's shut gate
 boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
 0x8010eb0429e8105a.
+
+**The country held against the order** (2026-12-27, package G15: a designer's table of the City
+and the seven blocked-out zones against the owner's order, kept outside the repository as "The
+country held against the order"; 108 rows, 87 stand, 21 in part, none missing). What the zones'
+tables cure:
+
+*The ways out's names, a post's arm.* A place of the six zones' table stands in a build when its
+middle lies inside an open zone (a solid goes to the nearest): the Broken Bridge's, the Sea
+Bridge's and the Old Causeway's areas, drawn over their whole decks, had their middles over the
+void and were left out with the last two's goals, so a walker on a way out read no name. Each
+area is now a box about its deck's foot whose middle lies inside the zone (the Broken Bridge's
+120 m from the road's end along the deck; the Sea Bridge's 84 m over the road's last stretch and
+the deck; the Old Causeway's 260 m, from inside Salt Marsh along the road over the flats, which
+lie outside every zone, to the deck), and the three goals stand on the roads 12 m inside the
+zones' lines (the Broken Bridge's had been moved off the deck's side, over the gorge). The Old
+Forest's post where the moor road leaves the West Road points to High Moor at 101 degrees, along
+the road; it said 195, the bearing of the join's short piece. Rejected: the generator keeping a
+place by the nearest zone as it keeps a solid (its code, not a table's; it would keep a box
+drawn over the void). The country's pin 0x057198a45ef65fdf; its areas 62, its goals 36.

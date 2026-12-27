@@ -189,9 +189,11 @@ pub const COUNTRY: Counts = Counts {
     zones: 9,
     pieces: 7,
     waters: 317,
-    areas: 59,
+    // The Broken Bridge's, the Sea Bridge's and the Old Causeway's areas and the last two's
+    // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
+    areas: 62,
     signs: 125,
-    goals: 34,
+    goals: 36,
     spawns: 262,
     props: 258,
     ..FIRST
