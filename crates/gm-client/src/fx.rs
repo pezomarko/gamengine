@@ -1639,6 +1639,12 @@ impl Effects {
         self.tracers.iter().filter(|t| !t.over).count()
     }
 
+    /// Where the first of them is drawn.
+    #[cfg(test)]
+    pub(crate) fn own_bolt(&self) -> Option<Vec3> {
+        self.tracers.iter().find(|t| !t.over).map(|t| t.pos)
+    }
+
     /// Whether an own bolt drawn from the hand is still on its way to `at` (LOOK.md 13.8:
     /// the zone's word of a bolt's hit comes before the drawn bolt is there).
     pub fn inbound(&self, at: Vec3) -> bool {
