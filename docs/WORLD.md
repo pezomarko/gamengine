@@ -4590,6 +4590,34 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
       Leap's shots;
     - an invisible wall;
     - a face cut before the walls' ends (the Dash would be launched harder from it).
+  - **The rule against the mover's real numbers** (2026-12-27, package G22). The rule's slope
+    term clipped the jump into the floor's plane (`up sin^2 + v sin cos`, only where that is
+    more than its own up). At 37 degrees that is 256 u/s for a running jump, under its own
+    270, so the rule counted 45.6 u (59.6 tucked), as on level ground. The mover does
+    otherwise (`movement.rs`): on the ground it clips the walk into the floor, which gives it
+    `v sin cos` up, and the jump adds its 270 to that. K18 measured this ramp jump at the
+    Narrows' wall ends: 97.9 u over the floor left (144.5 tucked, with a skim up the slope
+    the rule counts from the higher floors), the feet at most 100.9 u over the ground under
+    them. Every move now leaves a floor rising towards the barrier at `up + g sin cos`, `g`
+    the walk before it (330 u/s, 413 hasted, the Leap's too): 428.6 u/s and 114.8 u (128.8
+    tucked) at 37 degrees. The Dash had been left out of the slope term (`held`): its slide
+    up a slope could not be stopped by any height, so the rule asked of it only a jump's
+    45.6 u. Since K18's cure (docs/SKILLS.md 3.1) a dashing body follows the ground, so the
+    Dash and the Bull Rush ask what the jump before them asks. That is what the `held` case
+    was for, and it is gone. The Leap asks more from every floor, so neither decides a top.
+    A way out is left from the valley, so its barrier now counts only the floors on the
+    valley's side of it: the corners there, and where a floor's edges cross the barrier's
+    face. The ground under the wall's other stretches is no floor. W13's own text says "on
+    the zone's side and along it". The code had counted every floor round a stretch,
+    including the ground under the stretches beside it and the steeper ground beyond the
+    line. Measured (`land build country`, solids standing 3 m or more over their ground):
+    the Narrows' tallest stretch 26.0 m before, 23.2 m now; the climbing parts' middles 3
+    to 5 m lower. By the gates the walls and piers stand 3.5 to 4 m higher, from the
+    raised road's banks (1 in 2, rising along the walls to the gateways). The piers now
+    reach 8,133 u at the West Pass and 6,174 u at the Narrows, so the switch-over's bars
+    must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
+    held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
+    a slope that falls towards the barrier (the walk's lift points away from it).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
