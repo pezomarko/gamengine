@@ -59,7 +59,6 @@ import bpy
 import bmesh
 from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.kdtree import KDTree
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 spec = json.load(open(argv[0]))
@@ -78,6 +77,8 @@ GLOVE = 0.0015             # metres a glove lies over the skin of the hand
 GLOVE_FITS = 0.005         # and how far beside the hand's its fingers may be before it is moved
 STUB = 0.012               # metres a finger's skin goes on inside a cut-off glove (its rim is oblique)
 STUB_THIN = 0.7            # and how thin it is at its end in there: it must not come through
+CUFF = 0.035               # metres a glove goes on behind the wrist, up the sleeve
+CUFF_SUNK = 0.006          # and how far under the skin it ends in there: it must not come through
 FACE_SPARED = 0.3          # the face's share of the skin's decimation (0 untouched, 1 as any)
 FINGERS = ('index_', 'middle_', 'pinky_', 'ring_', 'thumb_')
 SKINS = ('skin_face', 'skin_head', 'skin_arms', 'skin_scalp')     # the skin's materials, for the atlas
@@ -268,34 +269,140 @@ def middle(points, line, end):
     return Vector([(min(p[i] for p in near) + max(p[i] for p in near)) / 2 for i in range(3)])
 
 
+def hand_share(moved):
+    """How much of what moves a vertex is a hand and its fingers."""
+    return sum(w for n, w in moved if n.startswith('hand_') or n.startswith(FINGERS))
+
+
+def glove_of_skin(o, ends):
+    """The hand of the glove `o` made anew: the skin of the hand it is on, from the wrist to
+    where the glove ends on each finger (`ends`), GLOVE out of the skin, with the leather of
+    the pack's glove on it (each face's from the nearest of the old one's). So it has the
+    hand's own shape, bends where the hand bends, and opens at no web between two fingers,
+    whatever hand it is; what the pack cut goes. The sleeve or the cuff it is one with stays."""
+    groups = {g.index: g.name for g in o.vertex_groups}
+    share = [hand_share([(groups[g.group], g.weight) for g in v.groups]) for v in o.data.vertices]
+    old = [p.index for p in o.data.polygons if max(share[v] for v in p.vertices) > 0.5]
+    uv = o.data.uv_layers.active
+    at = [o.matrix_world @ v.co for v in o.data.vertices]
+    tree = BVHTree.FromPolygons(at, [tuple(o.data.polygons[i].vertices) for i in old])
+    had = sum(len(o.data.polygons[i].vertices) - 2 for i in old)
+
+    new = body.copy()
+    new.data = body.data.copy()
+    bpy.context.scene.collection.objects.link(new)
+    new.data.materials.clear()
+    new.data.materials.append(o.material_slots[o.data.polygons[old[0]].material_index].material)
+    bm = bmesh.new()
+    bm.from_mesh(new.data)
+    names = {g.index: g.name for g in new.vertex_groups}
+    dv = bm.verts.layers.deform.verify()
+    moved = lambda f: [(names[g], w / len(f.verts)) for v in f.verts for g, w in v[dv].items()]
+    arms = [f for f in bm.faces
+            if sum(w for n, w in moved(f) if n.startswith(('lowerarm_', 'hand_')) or n.startswith(FINGERS)) > 0.5]
+    bmesh.ops.delete(bm, geom=list(set(bm.faces) - set(arms)), context='FACES')
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    lines, inv = finger_lines(), new.matrix_world.inverted()
+    # From the wrist: a straight cut across the forearm, a little up the sleeve.
+    bone = lambda n: arm.matrix_world @ arm.data.bones[n].head_local
+    wrists = {s: Line(bone(f'hand_{s}'), bone(f'hand_{s}') * 2.0 - bone(f'lowerarm_{s}')) for s in 'lr'}
+    side = lambda p: 'l' if (p - wrists['l'].a).length < (p - wrists['r'].a).length else 'r'
+    for wrist in wrists.values():
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=inv @ (wrist.a - wrist.d * CUFF),
+                               plane_no=(inv.to_3x3() @ wrist.d).normalized())
+
+    def past(p):
+        p = new.matrix_world @ p
+        return wrists[side(p)].along(p)
+
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if past(f.calc_center_median()) < -CUFF], context='FACES')
+    for finger, end in ends.items():
+        line = lines[finger]
+        faces = [f for f in bm.faces if finger_of(moved(f)) == finger]
+        edges = {e for f in faces for e in f.edges}
+        verts = {v for f in faces for v in f.verts}
+        bmesh.ops.bisect_plane(bm, geom=list(verts) + list(edges) + faces, plane_co=inv @ (line.a + line.d * end),
+                               plane_no=(inv.to_3x3() @ line.d).normalized())
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if finger_of(moved(f)) == finger
+                                   and line.along(new.matrix_world @ f.calc_center_median()) > end], context='FACES')
+    bm.normal_update()
+    for v in bm.verts:
+        deep = min(max(-past(v.co) / CUFF, 0.0), 1.0)
+        v.co += v.normal * (GLOVE - (GLOVE + CUFF_SUNK) * deep)
+    for f in bm.faces:
+        f.material_index = 0
+        f.smooth = True
+    bm.to_mesh(new.data)
+    bm.free()
+    decimate(new, had / max(tris(new), 1))
+
+    # The leather. Each corner's place on the old glove's nearest face, in the picture; a face
+    # whose corners fall on two pieces of the picture has all of them from the one nearest its
+    # middle.
+    while new.data.uv_layers:
+        new.data.uv_layers.remove(new.data.uv_layers[0])
+    out = new.data.uv_layers.new(name=uv.name)
+
+    def picture(face, p):
+        poly = o.data.polygons[old[face]]
+        a, b, c = (at[v] for v in poly.vertices[:3])
+        ua, ub, uc = (uv.data[l].uv for l in poly.loop_indices[:3])
+        n = (b - a).cross(c - a)
+        if n.length_squared < 1e-14:
+            return ua.copy()
+        p = p - n * ((p - a).dot(n) / n.length_squared)
+        k = (b - a).cross(p - a).dot(n) / n.length_squared
+        j = (p - a).cross(c - a).dot(n) / n.length_squared
+        j, k = min(max(j, 0.0), 1.0), min(max(k, 0.0), 1.0)
+        return ua + (ub - ua) * j + (uc - ua) * k
+
+    for poly in new.data.polygons:
+        corners = [new.matrix_world @ new.data.vertices[v].co for v in poly.vertices]
+        uvs = [picture(tree.find_nearest(p)[2], p) for p in corners]
+        far = max((a - b).length for a in uvs for b in uvs)
+        if far > 0.05:
+            face = tree.find_nearest(sum(corners, Vector()) / len(corners))[2]
+            uvs = [picture(face, p) for p in corners]
+        for l, u in zip(poly.loop_indices, uvs):
+            out.data[l].uv = u
+
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in old], context='FACES')
+    bm.to_mesh(o.data)
+    bm.free()
+    print('GLOVE', o.name, had, 'triangles of the pack\'s,', tris(new), 'of the hand\'s own')
+    bpy.ops.object.select_all(action='DESELECT')
+    new.select_set(True)
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.join()
+
+
 def follow_fingers(meshes):
     """A glove sits on the hand in it and bends as its fingers do. The packs' gloves are cut
     for another hand (the man's thumb stood 2 cm beside its glove's) and weighed to other
-    joints. So each finger of a glove is moved over the skin's by how far their middles are
-    apart at the glove's end, its vertices take the weights of that finger's nearest skin, and
-    what of it is still inside the hand is brought out of it. A glove that fits (the woman's,
-    to 3 mm) is left as it is."""
+    joints: moved over by their weights and weighed by the nearest skin they were torn and
+    folded at the web of the thumb. So such a glove is laid over the hand by how far each
+    finger's middle is from its own at the glove's end, for the leather to be found by, and its
+    hand is made of the hand's own skin (`glove_of_skin`). A glove that fits (the woman's, to
+    3 mm) is left as it is."""
     names = {g.index: g.name for g in body.vertex_groups}
     skin = {}
     for v in body.data.vertices:
         moved = [(names[g.group], g.weight) for g in v.groups]
         finger = finger_of(moved)
         if finger:
-            skin.setdefault(finger, []).append((body.matrix_world @ v.co, moved))
+            skin.setdefault(finger, []).append(body.matrix_world @ v.co)
     lines = finger_lines()
-    trees = {}
-    for finger, points in skin.items():
-        trees[finger] = KDTree(len(points))
-        for i, (p, _) in enumerate(points):
-            trees[finger].insert(p, i)
-        trees[finger].balance()
     for o in meshes:
         groups = {g.index: g.name for g in o.vertex_groups}
         inv = o.matrix_world.inverted()
         gloved = {}
         for v in o.data.vertices:
             finger = finger_of([(groups[g.group], g.weight) for g in v.groups])
-            if finger in trees:
+            if finger in skin:
                 gloved.setdefault(finger, []).append(v.index)
         if not gloved:
             continue
@@ -305,7 +412,7 @@ def follow_fingers(meshes):
                 continue
             at = [o.matrix_world @ o.data.vertices[i].co for i in gloved[finger]]
             end = max(line.along(p) for p in at)
-            by = middle([p for p, _ in skin[finger]], line, end) - middle(at, line, end)
+            by = middle(skin[finger], line, end) - middle(at, line, end)
             apart[finger] = by - line.d * by.dot(line.d)
         worst = max(by.length for by in apart.values())
         print('GLOVE', o.name, '%.1f mm beside the hand at most' % (worst * 1000))
@@ -316,19 +423,8 @@ def follow_fingers(meshes):
                 w = sum(g.weight for g in v.groups if finger_of([(groups[g.group], 1.0)]) == finger)
                 if w > 0.0:
                     v.co = inv @ (o.matrix_world @ v.co + by * w)
-        for v in [o.data.vertices[i] for ids in gloved.values() for i in ids]:
-            finger = finger_of([(groups[g.group], g.weight) for g in v.groups])
-            _, i, _ = trees[finger].find(o.matrix_world @ v.co)
-            for g in [g.group for g in v.groups]:
-                o.vertex_groups[g].remove([v.index])
-            for n, w in skin[finger][i][1]:
-                (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([v.index], w, 'REPLACE')
-        hold = o.vertex_groups.new(name='glove')
-        hold.add([i for ids in gloved.values() for i in ids], 1.0, 'REPLACE')
-        hold.add([v.index for v in o.data.vertices
-                  if any(groups.get(g.group, '').startswith('hand_') and g.weight > 0.6 for g in v.groups)], 1.0, 'REPLACE')
-        clear(o, body, GLOVE, 'glove')
-        o.vertex_groups.remove(o.vertex_groups['glove'])
+        glove_of_skin(o, {f: max(lines[f].along(o.matrix_world @ o.data.vertices[i].co) for i in ids)
+                          for f, ids in gloved.items()})
 
 
 follow_fingers(cloth + [o for parts in cuts.values() for _, ms in parts for o in ms])
@@ -505,7 +601,7 @@ def cut_skin():
         deep = (stubs[finger] - along(finger, w)) / STUB if finger in stubs else 0.0
         if deep > 0.0:
             on = lines[finger].a + lines[finger].d * along(finger, w)
-            v.co = world.inverted() @ (on + (w - on) * (1.0 + (STUB_THIN - 1.0) * min(deep * 2.0, 1.0)))
+            v.co = world.inverted() @ (on + (w - on) * (1.0 + (STUB_THIN - 1.0) * min(deep * 4.0, 1.0)))
     gone = [f for f in bm.faces if f.index not in keep]
     bmesh.ops.delete(bm, geom=gone, context='FACES')
     loose = [v for v in bm.verts if not v.link_faces]

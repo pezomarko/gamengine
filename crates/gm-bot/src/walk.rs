@@ -48,6 +48,14 @@ const AHEAD: f32 = 128.0;
 const ARRIVED: f32 = 16.0;
 /// Of a way's segments, how many past the last one a walker was on it looks along.
 const LOOK_ON: usize = 40;
+/// The farthest along its way one step takes a walker's progress: twice what it aims ahead
+/// (it must be let on to where it aims: round a turning point it walks at a point of the
+/// way back), far less than a stretch of way. A way that comes back along itself (the world
+/// walk's avenue into the Great Square and out again: its two lines 0.3 units apart, 450 m
+/// of way from each other) is walked to within its aim of its turning point; until
+/// 2026-12-27 the nearest of the next `LOOK_ON` segments was taken, and a walker a hand's
+/// breadth right of the line left the way in for the way out (review RV16, finding 4).
+const STRIDE: f32 = 2.0 * AHEAD;
 /// Somebody nearer than this ahead, and nearer than `ABREAST` to its line of going, is in
 /// a walker's way: it aims `ROUND` farther right until it is past.
 const IN_THE_WAY: f32 = 112.0;
@@ -113,14 +121,19 @@ impl Way {
         self.pts[k - 1].lerp(self.pts[k], t)
     }
 
-    /// Of the segments `from..to` (by their end's index), the one whose point is nearest to
-    /// `p`: its distance, the length along the way there, and the segment.
-    fn nearest_in(&self, p: Vec2, from: usize, to: usize) -> (f32, f32, usize) {
+    /// Of the segments `from..to` (by their end's index), no farther along the way than
+    /// `upto`, the one whose point is nearest to `p`: its distance, the length along the way
+    /// there, and the segment.
+    fn nearest_in(&self, p: Vec2, from: usize, to: usize, upto: f32) -> (f32, f32, usize) {
         let mut best = (f32::MAX, 0.0, from);
         for j in from.max(1)..to.min(self.pts.len()) {
+            if self.s[j - 1] > upto {
+                break;
+            }
             let (a, c) = (self.pts[j - 1], self.pts[j]);
             let d = c - a;
-            let t = ((p - a).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0);
+            let most = ((upto - self.s[j - 1]) / d.length().max(1e-6)).min(1.0);
+            let t = ((p - a).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, most);
             let q = a + d * t;
             if p.distance(q) < best.0 {
                 best = (p.distance(q), self.s[j - 1] + t * d.length(), j);
@@ -131,7 +144,7 @@ impl Way {
 
     /// How far `p` is from the way, anywhere along it, and the length along it there.
     pub fn nearest(&self, p: Vec2) -> (f32, f32) {
-        let (d, s, _) = self.nearest_in(p, 1, self.pts.len());
+        let (d, s, _) = self.nearest_in(p, 1, self.pts.len(), f32::MAX);
         (d, s)
     }
 }
@@ -167,7 +180,7 @@ impl Walker {
             way.clone()
         };
         let (_, progress) = way.nearest(me.truncate());
-        let (_, _, k) = way.nearest_in(me.truncate(), 1, way.pts.len());
+        let (_, _, k) = way.nearest_in(me.truncate(), 1, way.pts.len(), f32::MAX);
         Walker {
             way,
             k,
@@ -207,7 +220,8 @@ impl Walker {
     /// and how hard it pushes forward (none once it is done).
     pub fn step(&mut self, me: Vec3, others: &[Vec3]) -> (f32, f32) {
         let p = me.truncate();
-        let (d, s, k) = self.way.nearest_in(p, self.k, self.k + LOOK_ON);
+        let reach = self.progress + STRIDE;
+        let (d, s, k) = self.way.nearest_in(p, self.k, self.k + LOOK_ON, reach);
         if d < f32::MAX {
             self.k = k;
             self.off = self.off.max(d);
@@ -240,7 +254,7 @@ impl Walker {
             self.way = self.way.reversed();
             let (_, progress) = self.way.nearest(p);
             self.progress = progress;
-            self.k = self.way.nearest_in(p, 1, self.way.pts.len()).2;
+            self.k = self.way.nearest_in(p, 1, self.way.pts.len(), f32::MAX).2;
         }
         // Its lane: right of the line, as far as `lane`.
         let (here, there) = (
@@ -483,7 +497,8 @@ mod tests {
         assert!((yaw - (360.0 - (5.0f32 / 128.0).atan().to_degrees())).abs() < 0.01);
         assert_eq!(push, 1.0);
         // At the end it stands, facing the way it walked (until 2026-12-25 the frame's east).
-        let walked = yaw;
+        let mut once = Walker::new(&way, Vec3::new(900.0, 0.0, 0.0), false, false, 0.0);
+        let (walked, _) = once.step(Vec3::new(900.0, 0.0, 0.0), &[]);
         let (yaw, push) = once.step(Vec3::new(995.0, 0.0, 0.0), &[]);
         assert_eq!((yaw, push), (walked, 0.0));
         assert!(once.done());
@@ -511,6 +526,43 @@ mod tests {
         assert!(
             yaw > 270.0 && yaw < 350.0,
             "it goes round to the right: {yaw}"
+        );
+    }
+
+    /// Review RV16, finding 4: a way that goes out along a line and comes back 0.2 units
+    /// beside it (the world walk's avenue into the Great Square and out). A walker a hand's
+    /// breadth on the way back's side of the line keeps to the way out, walks to within its
+    /// aim of the turning point and back, and has covered the way when it is done; its
+    /// progress never gains more than a stride in a step.
+    #[test]
+    fn a_way_that_comes_back_along_itself_is_walked_to_its_turning_point() {
+        let out = (0..=125).map(|k| Vec2::new(k as f32 * 32.0, 0.0));
+        let back = (0..=125).rev().map(|k| Vec2::new(k as f32 * 32.0, 0.2));
+        let way = Way::new(&out.chain(back).collect::<Vec<_>>()).unwrap();
+        assert!((way.length() - 8000.2).abs() < 0.01);
+        // 1,500 units out, 0.15 to the left of its going: nearer the way back's line, whose
+        // point beside it is 5,000 units of way farther on and 31 segments ahead.
+        let mut me = Vec3::new(1500.0, 0.15, 0.0);
+        let mut walker = Walker::new(&way, Vec3::new(1500.0, 0.0, 0.0), false, false, 0.0);
+        let (mut ground, mut farthest, mut steps) = (0.0, 0.0f32, 0);
+        while !walker.done() && steps < 4000 {
+            let before = walker.progress().0;
+            let (yaw, push) = walker.step(me, &[]);
+            assert!(walker.progress().0 - before <= STRIDE, "step {steps}");
+            let go = Vec2::from_angle(yaw.to_radians()) * 5.0 * push;
+            me += go.extend(0.0);
+            ground += go.length();
+            farthest = farthest.max(me.x);
+            steps += 1;
+        }
+        assert!(walker.done(), "after {steps} steps at {me}");
+        assert!(
+            farthest > 4000.0 - AHEAD,
+            "it turned at {farthest}, short of 4,000"
+        );
+        assert!(
+            ground > 6500.0 - STRIDE,
+            "it covered {ground} of the 6,500 left of its way"
         );
     }
 }
