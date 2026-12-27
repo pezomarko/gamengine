@@ -1,0 +1,107 @@
+# The Elder kit's new patches (ELDER-KIT.md 3), in the synthesiser's own terms (gm-model sound.rs `Part`, as
+# ../sorceress/patches.toml and ../soldier/patches.toml write them): source (sine, triangle, noise: no saw, which
+# the f32 port does not emulate), freq Hz, sweep_to Hz, vibrato [rate Hz, depth], attack/hold/decay ms (decay to
+# -60 dB), gain, filter [mode, from Hz, to Hz, q] (q 0.3 sharp, 1.4 none; the cutoff clamped to 20..3675 Hz),
+# start ms (AP7a: a part runs on its own clock from its start; a patch is as long as its latest part's start plus
+# its envelope). Rendered mono at 22,050 Hz, normalised to a peak of 0.8 x its level. Natively 16 bits (2 bytes a
+# sample), floats in a browser. Rendered by render_patches.py with AP7a's f32_port.py (the game's own bits).
+#
+# Three families: Grass's (grass_charge, grass_hit, grass_wither, thorn_burst: IDENTITY.md 2's woody creak,
+# rustle, snaps and thock), the heal's (heal_rise, spring_bubble, cleanse_lift: IDENTITY's two sines rising, a
+# shimmer), the book's (book_block, page_flutter). Everything else the kit plays is today's twenty or the first
+# two kits' seventeen (sounds.toml).
+
+[[patch]]
+name = "grass_charge"         # a woody creak swelling with a rustle: Briar Patch's and Thorn Flick's charge (340 ms, so pitched to a cast as fire_charge is)
+level = 0.55
+parts = [
+  { source = "triangle", freq = 85, sweep_to = 150, vibrato = [6, 0.08], attack = 260, hold = 40, decay = 40, gain = 0.8, filter = ["low", 700, 1100, 0.9] },
+  { source = "noise", attack = 200, hold = 60, decay = 80, gain = 0.45, filter = ["band", 1500, 3600, 0.6] },
+  { source = "noise", start = 120, attack = 0.5, hold = 2, decay = 12, gain = 0.35, filter = ["high", 3000, 3000, 0.7] },
+  { source = "noise", start = 230, attack = 0.5, hold = 2, decay = 12, gain = 0.30, filter = ["high", 3000, 3000, 0.7] },
+]
+
+[[patch]]
+name = "grass_hit"            # a thorn's prick: a short thock, a snap and a rustle (Thorn Flick's impact, Briar Patch's pricks and its pulse's crackle)
+level = 0.8
+parts = [
+  { source = "sine", freq = 300, sweep_to = 180, attack = 0.5, hold = 4, decay = 40, gain = 0.8 },
+  { source = "noise", attack = 0.3, hold = 1.5, decay = 8, gain = 0.7, filter = ["high", 2500, 2500, 0.7] },
+  { source = "noise", attack = 2, hold = 6, decay = 50, gain = 0.35, filter = ["band", 2000, 3500, 0.6] },
+  { source = "noise", start = 18, attack = 0.3, hold = 1, decay = 6, gain = 0.4, filter = ["high", 2500, 2500, 0.7] },
+]
+
+[[patch]]
+name = "grass_wither"         # a falling creak and a rustle dying away: Briar Patch's end, a cut Grass cast (later Weakened's landing)
+level = 0.5
+parts = [
+  { source = "triangle", freq = 140, sweep_to = 70, vibrato = [5, 0.10], attack = 20, hold = 80, decay = 300, gain = 0.7, filter = ["low", 900, 500, 0.9] },
+  { source = "noise", attack = 10, hold = 40, decay = 250, gain = 0.35, filter = ["band", 1200, 2500, 0.6] },
+  { source = "noise", start = 60, attack = 0.3, hold = 1, decay = 8, gain = 0.25, filter = ["high", 2800, 2800, 0.7] },
+  { source = "noise", start = 150, attack = 0.3, hold = 1, decay = 8, gain = 0.20, filter = ["high", 2800, 2800, 0.7] },
+]
+
+[[patch]]
+name = "thorn_burst"          # thorns bursting from the ground: a crack, a low thump, a creak and a burst of rustle with snaps (Briar Patch's strike)
+level = 0.85
+parts = [
+  { source = "noise", attack = 0.5, hold = 3, decay = 25, gain = 0.9, filter = ["high", 2000, 2000, 0.7] },
+  { source = "sine", freq = 120, sweep_to = 65, attack = 1, hold = 10, decay = 160, gain = 0.75 },
+  { source = "triangle", freq = 160, sweep_to = 95, vibrato = [7, 0.06], attack = 10, hold = 60, decay = 220, gain = 0.5, filter = ["low", 1000, 600, 0.9] },
+  { source = "noise", attack = 8, hold = 40, decay = 300, gain = 0.55, filter = ["band", 1500, 3600, 0.55] },
+  { source = "noise", start = 40, attack = 0.3, hold = 1, decay = 6, gain = 0.45, filter = ["high", 2500, 2500, 0.7] },
+  { source = "noise", start = 85, attack = 0.3, hold = 1, decay = 6, gain = 0.35, filter = ["high", 2500, 2500, 0.7] },
+  { source = "noise", start = 130, attack = 0.3, hold = 1, decay = 6, gain = 0.30, filter = ["high", 2500, 2500, 0.7] },
+]
+
+[[patch]]
+name = "heal_rise"            # the heal: two sines rising a fifth apart over a soft low one, a faint shimmer (Mend's landing, Regen's pulse, the Spring's strike, Purify's release)
+level = 0.6
+parts = [
+  { source = "sine", freq = 660, sweep_to = 990, attack = 30, hold = 40, decay = 360, gain = 0.6 },
+  { source = "sine", freq = 990, sweep_to = 1485, start = 25, attack = 40, hold = 30, decay = 320, gain = 0.35 },
+  { source = "sine", freq = 330, sweep_to = 495, attack = 30, hold = 20, decay = 250, gain = 0.2 },
+  { source = "noise", attack = 60, hold = 60, decay = 260, gain = 0.10, filter = ["high", 3500, 3600, 0.8] },
+]
+
+[[patch]]
+name = "spring_bubble"        # three bubbles rising, wet and soft (the Spring's pulse, and its well under the heal)
+level = 0.5
+parts = [
+  { source = "sine", freq = 420, sweep_to = 900, attack = 2, hold = 6, decay = 30, gain = 0.6 },
+  { source = "sine", freq = 520, sweep_to = 1100, start = 70, attack = 2, hold = 6, decay = 30, gain = 0.55 },
+  { source = "sine", freq = 380, sweep_to = 820, start = 150, attack = 2, hold = 6, decay = 30, gain = 0.5 },
+  { source = "noise", attack = 5, hold = 20, decay = 120, gain = 0.15, filter = ["low", 900, 500, 0.9] },
+]
+
+[[patch]]
+name = "cleanse_lift"         # a status lifted off: a bright sweep upward and a glassy pop at its top (each lift; under Purify's release)
+level = 0.65
+parts = [
+  { source = "sine", freq = 700, sweep_to = 2600, attack = 15, hold = 60, decay = 150, gain = 0.55 },
+  { source = "noise", attack = 20, hold = 60, decay = 160, gain = 0.25, filter = ["high", 3000, 3600, 0.8] },
+  { source = "sine", freq = 2900, start = 170, attack = 0.5, hold = 3, decay = 70, gain = 0.35 },
+  { source = "sine", freq = 4100, start = 172, attack = 0.5, hold = 2, decay = 50, gain = 0.2 },
+]
+
+[[patch]]
+name = "book_block"           # a blow taken on the book: the knock of its board and three flutters of its pages (the Block, by the blow's kind)
+level = 0.8
+parts = [
+  { source = "sine", freq = 240, sweep_to = 170, attack = 0.5, hold = 6, decay = 50, gain = 0.8 },
+  { source = "noise", attack = 0.5, hold = 4, decay = 40, gain = 0.6, filter = ["low", 1000, 600, 0.8] },
+  { source = "noise", start = 20, attack = 1, hold = 4, decay = 14, gain = 0.40, filter = ["band", 3000, 3600, 0.5] },
+  { source = "noise", start = 45, attack = 1, hold = 4, decay = 14, gain = 0.32, filter = ["band", 3000, 3600, 0.5] },
+  { source = "noise", start = 80, attack = 1, hold = 4, decay = 14, gain = 0.24, filter = ["band", 3000, 3600, 0.5] },
+]
+
+[[patch]]
+name = "page_flutter"         # the book raised: its pages riffled, four soft bursts over a leather brush (the Block's `open`)
+level = 0.5
+parts = [
+  { source = "noise", attack = 1, hold = 5, decay = 18, gain = 0.5, filter = ["band", 2500, 3600, 0.5] },
+  { source = "noise", start = 30, attack = 1, hold = 5, decay = 18, gain = 0.42, filter = ["band", 2500, 3600, 0.5] },
+  { source = "noise", start = 55, attack = 1, hold = 5, decay = 18, gain = 0.36, filter = ["band", 2500, 3600, 0.5] },
+  { source = "noise", start = 85, attack = 1, hold = 5, decay = 18, gain = 0.30, filter = ["band", 2500, 3600, 0.5] },
+  { source = "noise", attack = 10, hold = 20, decay = 60, gain = 0.20, filter = ["low", 700, 700, 0.9] },
+]
