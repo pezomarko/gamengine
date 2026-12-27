@@ -841,8 +841,8 @@ mod tests {
                 bytes_per_hour: u64::MAX,
             });
             rec.set_pace(pace);
-            let mut table = TickTable::default();
-            table.entries = vec![body(1, 1, Vec3::ZERO, 0.0, 0.0)];
+            let entries = vec![body(1, 1, Vec3::ZERO, 0.0, 0.0)];
+            let table = TickTable { entries };
             for tick in 1..=7 * 64 + 1 {
                 rec.tick(tick, &table, Vec::new(), &|_| None, &|_| None);
             }
