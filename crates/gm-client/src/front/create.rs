@@ -1,7 +1,9 @@
 //! Creation, step 1 (CLIENT.md 4.3, mockup 02): who are you? Eight bodies in a row, the
 //! one picked on the stage with what it will hold; on paper who it is and what it starts
 //! with, on wood what it is made of, in words and pips. No number, no engine's word. The
-//! screen is valid as it opens: a body is picked, and one button leads on.
+//! screen is valid as it opens: a body is picked, and one button leads on. Four of the
+//! eight are a woman or a man (BODIES.md 6.10): one face in the row, and a switch over
+//! the body on the stage that goes from the one to the other.
 
 use gm_core::build::BodyDef;
 use gm_core::matrix::Aspects;
@@ -72,6 +74,12 @@ impl Front {
             made_of(ui, st.right, body);
             stage::body(ui, st.body);
             picked = faces(ui, row, side, pack, self.body, looks);
+            // (After the body, which is pressed to be turned: the switch is over it.)
+            if let Some((woman, man)) = pack.forms(self.body as u16) {
+                let now = self.body == man as usize;
+                let other = form_switch(ui, st.body, now);
+                picked = picked.or(other.map(|man_now| if man_now { man } else { woman } as usize));
+            }
         } else {
             let inner = ui.plate(Rect::centred(
                 ui.size(),
@@ -104,7 +112,6 @@ impl Front {
         // Enter that no button took is the screen's own: Next. The arrows go from body
         // to body, round the ends.
         go |= off.is_none() && ui.key(Key::Enter);
-        let count = self.content.as_ref().map_or(0, |p| p.bodies.len());
         let shown = self.body;
         let mut step = 0;
         if ui.key(Key::Left) || ui.key(Key::Up) {
@@ -117,8 +124,10 @@ impl Front {
             self.body = i;
             // The keyboard goes back to the button that leads on: Enter is Next.
             ui.focus(&id!("create.next"));
-        } else if step != 0 {
-            self.body = stepped(self.body, step, count);
+        } else if step != 0
+            && let Some(pack) = self.content.as_ref()
+        {
+            self.body = next_face(pack, self.body, step);
         }
         if self.body != shown {
             self.about = None;
@@ -137,6 +146,50 @@ impl Front {
     }
 }
 
+/// The bodies that have a face in the row, in its order: every body but a man, who stands
+/// behind his woman's (BODIES.md 6.10).
+fn in_the_row(pack: &ContentPack) -> impl Iterator<Item = usize> + '_ {
+    (0..pack.bodies.len()).filter(|&i| pack.bodies[i].man_of.is_none())
+}
+
+/// The body `step` faces on from the one picked, round the ends: the woman of a body
+/// that has two forms, as the row shows it before the switch is pressed.
+fn next_face(pack: &ContentPack, at: usize, step: i32) -> usize {
+    let row: Vec<usize> = in_the_row(pack).collect();
+    let face = pack
+        .bodies
+        .get(at)
+        .and_then(|b| b.man_of)
+        .map_or(at, usize::from);
+    let i = row.iter().position(|&b| b == face).unwrap_or(0);
+    row.get(stepped(i, step, row.len())).copied().unwrap_or(at)
+}
+
+/// The two forms of a body that has a man (BODIES.md 6.10), over the body on the stage:
+/// the one shown lit. Returns the other when it is picked: whether it is the man.
+fn form_switch<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect, man: bool) -> Option<bool> {
+    let s = ui.scale;
+    let options = [
+        ("woman", w(W::UiCreateBodyWoman)),
+        ("man", w(W::UiCreateBodyMan)),
+    ];
+    let wide = options
+        .iter()
+        .map(|(_, words)| ui.measure(Style::Text, words))
+        .fold(0.0, f32::max)
+        + 20.0 * s;
+    let (wide, high) = ((2.0 * wide).min(room.w), ui.button_height());
+    let at = Rect::new(
+        (room.x + (room.w - wide) * 0.5).round(),
+        room.y + 2.0 * s,
+        wide,
+        high,
+    );
+    let mut picked = usize::from(man);
+    ui.segmented(&id!("create.form"), at, &options, &mut picked)
+        .then_some(picked == 1)
+}
+
 /// The faces of the bodies in a row: the one picked lit. Returns the one clicked.
 fn faces<C: Canvas>(
     ui: &mut Ui<'_, C>,
@@ -146,17 +199,32 @@ fn faces<C: Canvas>(
     at: usize,
     looks: Looks<'_>,
 ) -> Option<usize> {
-    // A cell is as wide as its face or its name, whichever is wider: no name runs into
-    // its neighbour's.
     let s = ui.scale;
-    let widths: Vec<f32> = pack
-        .bodies
+    // A face a body: the cell of a body that has two forms shows the one picked, the
+    // woman until then. (Its id is hers either way: it is one place in the row.)
+    let shown: Vec<(usize, usize)> = in_the_row(pack)
+        .map(|woman| {
+            let man = pack.man(woman as u16).map(usize::from);
+            (woman, man.filter(|&m| m == at).unwrap_or(woman))
+        })
+        .collect();
+    // A cell is as wide as its face or its name, whichever is wider: no name runs into
+    // its neighbour's. (The wider of two forms' names: the row stays where it is.)
+    let widths: Vec<f32> = shown
         .iter()
-        .map(|b| side.max(ui.text_width(&b.name) + 4.0 * s))
+        .map(|&(woman, _)| {
+            let man = pack.man(woman as u16).map(usize::from);
+            [Some(woman), man]
+                .into_iter()
+                .flatten()
+                .map(|b| ui.text_width(&pack.bodies[b].name) + 4.0 * s)
+                .fold(side, f32::max)
+        })
         .collect();
     let cells = stage::row_of(row, &widths, side + ui.line(), 3.0 * s);
     let mut picked = None;
-    for (i, (body, cell)) in pack.bodies.iter().zip(cells).enumerate() {
+    for (&(woman, i), cell) in shown.iter().zip(cells) {
+        let body = &pack.bodies[i];
         let face = looks.portrait(Some(&body.key), body.frame);
         // Who it is, in a line, beside the pointer that rests on the face.
         let who = find("body", &body.key, "who").unwrap_or("");
@@ -168,7 +236,7 @@ fn faces<C: Canvas>(
             }
         };
         if ui.picture_box(
-            Id::of("create.body", &body.key),
+            Id::of("create.body", &pack.bodies[woman].key),
             cell,
             face.as_deref().unwrap_or(""),
             &body.name,

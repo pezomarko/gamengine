@@ -1,6 +1,7 @@
 # The first sitting: the title and the login, a new account, creation in three steps, the
 # first frame in the town. (stage.sh journey fills in {EMAIL} {PASSWORD} {NAME} {MODE}
-# {BODY} {BODY_NAME}; a line that begins @rpg, @fps or @action is that mode's alone.)
+# {BODY} {BODY_NAME} {FACE}; a line that begins @rpg, @fps or @action is that mode's alone,
+# one that begins @man a man's of the four bodies that have one, BODIES.md 6.10.)
 
 step the title and the login
 wait screen login
@@ -31,8 +32,10 @@ wait screen create body
 expect #create.next on
 sleep 2
 shot 12-create-first-body
-click #create.body.{BODY}
-expect #create.body.{BODY} picked
+click #create.body.{FACE}
+@man click #create.form.man
+@man expect #create.form.man picked
+expect #create.body.{FACE} picked
 expect "{BODY_NAME}"
 pointer 4 4
 wait frames 3

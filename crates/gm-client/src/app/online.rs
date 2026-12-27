@@ -1365,6 +1365,14 @@ impl App {
         ) {
             land.hold_about(c.mover.mv.origin);
         }
+        // In a browser the world about a body the zone placed far off is made behind the
+        // frames: until it is, the body is neither predicted nor moved (no tick is sent, the
+        // zone holds it still), the page says the game is loading, and after a while that
+        // it is taking long (WORLD.md 8, "The land in a browser").
+        #[cfg(target_arch = "wasm32")]
+        if self.waits_for_land() {
+            return Some(self.here());
+        }
         let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());
         };
@@ -1526,6 +1534,50 @@ impl App {
         log::info!("placed facing {yaw:.0}");
     }
 
+    /// Whether the own body, placed by the zone, waits for the world about it (a browser's
+    /// arrival on land), and what the page is told meanwhile; the camera stands where the
+    /// body was placed.
+    #[cfg(target_arch = "wasm32")]
+    fn waits_for_land(&mut self) -> bool {
+        /// After this long the page says the land is taking long (the zone lets a client
+        /// stay without a tick for a minute).
+        const LONG_SECS: f32 = 30.0;
+        let at = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .map(|c| c.mover.mv.origin);
+        let waiting = match (&self.land, at) {
+            (Some(land), Some(at)) => !land.holds_about(at),
+            _ => false,
+        };
+        if !waiting {
+            if let Some((since, _)) = self.web.land_wait.take() {
+                log::info!(
+                    "the world about the placed body is made after {:.0} ms: it is predicted from here",
+                    since.elapsed().as_secs_f32() * 1000.0
+                );
+                crate::web::tell_page("status", "");
+            }
+            return false;
+        }
+        let (since, told) = self.web.land_wait.get_or_insert_with(|| {
+            log::info!("the zone placed the body where the world is not made yet: it waits");
+            crate::web::tell_page("status", w(W::UiWebLoading));
+            (Instant::now(), false)
+        });
+        if !*told && since.elapsed().as_secs_f32() > LONG_SECS {
+            *told = true;
+            log::warn!("the world about the placed body is not made in {LONG_SECS} s");
+            crate::web::tell_page("status", w(W::UiWebLandComing));
+        }
+        if let Some(at) = at {
+            self.sim.curr.origin = at;
+            self.sim.prev = self.sim.curr;
+        }
+        true
+    }
+
     /// The camera where the local walk left it: what a frame between zones shows.
     fn here(&self) -> (Vec3, f32, f32) {
         (self.sim.eye(), self.sim.yaw, self.sim.pitch)
@@ -1575,13 +1627,24 @@ impl App {
                 o.backlog.retain(|e| !matches!(e, NetEvent::Snapshot(_)));
                 Err(Cut::Here)
             }
-            Some(Ok((map, hash))) if hash == wanted => {
+            Some(Ok(ZoneWorld::Map(map, hash))) if hash == wanted => {
+                let map = *map;
                 o.awaiting_map = None;
                 o.map_hash = hash;
                 crate::marks::mark("zone_map");
                 crate::web::tell_page("status", "");
                 self.world.pending_map = Some((map, hash));
                 // The world is replaced at the start of the next frame.
+                Err(Cut::Here)
+            }
+            // The land the zone runs on (WORLD.md 8): taken as a native client takes its
+            // land at a welcome, at the start of the next frame (`switch_land`).
+            Some(Ok(ZoneWorld::Land(land))) if land.hash == wanted => {
+                o.awaiting_map = None;
+                o.map_hash = land.hash;
+                crate::marks::mark("zone_map");
+                crate::web::tell_page("status", "");
+                self.world.pending_land = Some(*land);
                 Err(Cut::Here)
             }
             Some(result) => {
@@ -1735,7 +1798,7 @@ impl App {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            log::info!("zone runs map {map}; fetching it");
+            log::info!("zone runs map {map}; fetching it (or the land of that name)");
             crate::marks::mark("welcome");
             // On the way in from the characters the screen says so itself, with its way back
             // ("Entering the Town...", Cancel): the page's line would lie over it.
@@ -1746,8 +1809,31 @@ impl App {
             }
             o.awaiting_map = Some(map_hash);
             let (slot, assets) = (self.web.pending_fetch.clone(), self.opts.assets.clone());
+            let land_opts = crate::land::LandOpts::of(&self.opts);
+            let cpu = self
+                .active
+                .as_ref()
+                .is_some_and(|a| a.gpu.info.device_type == wgpu::DeviceType::Cpu);
             wasm_bindgen_futures::spawn_local(async move {
-                let fetched = fetch_map(&assets, &map, Some(map_hash)).await;
+                // A map of that name, else the land (WORLD.md 8: a zone on land names its
+                // land's directory), checked against the zone's hash either way.
+                let fetched = match fetch_map(&assets, &map, Some(map_hash)).await {
+                    Ok((bsp, hash)) => Ok(ZoneWorld::Map(Box::new(bsp), hash)),
+                    Err(no_map) => {
+                        match crate::land::Land::open_fetched(
+                            &map,
+                            Some(map_hash),
+                            &land_opts,
+                            cpu,
+                            false,
+                        )
+                        .await
+                        {
+                            Ok(land) => Ok(ZoneWorld::Land(Box::new(land))),
+                            Err(e) => Err(format!("{no_map}; as a land: {e}")),
+                        }
+                    }
+                };
                 *slot.borrow_mut() = Some(fetched);
             });
             Err(Cut::Here)
@@ -2944,6 +3030,19 @@ impl App {
                         .sim_input(yaw, self.sim.yaw, pitch, dodge, gun, rpg_frame);
                 if !rpg && !gun {
                     input.target = locked;
+                }
+                // A page's route (WORLD.md 8, "The land in a browser"): the body runs to
+                // its places in turn, online as offline.
+                if let Some(&[x, y]) = self.opts.route.first() {
+                    let at = c.mover.mv.origin;
+                    if (x - at.x).hypot(y - at.y) < 64.0 {
+                        self.opts.route.remove(0);
+                    }
+                    let towards = (y - at.y).atan2(x - at.x).to_degrees();
+                    input.yaw = towards;
+                    input.forward = 1.0;
+                    input.side = 0.0;
+                    self.sim.yaw = towards;
                 }
                 input
             };

@@ -106,6 +106,23 @@ metres = 8.0
 tint = [1.05, 1.0, 0.9]
 macro_m = 42.0
 
+# the Training Yard worn by use (G14, 2026-12-27): its hard-trodden lines, the rings' floors
+# and the ground before the dummies, the rack and the range are the yard's dirt darker and
+# browner; the turf inside its walls where nobody treads is the camps' worn turf
+[[ground]]
+kind = "bo_trodden"
+tile = "dirt"
+metres = 8.0
+tint = [0.7, 0.62, 0.53]
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_yardturf"
+tile = "worn_turf"
+metres = 6.0
+macro_m = 42.0
+soft = 0.2
+
 [[ground]]
 kind = "bo_gravel"
 tile = "gravel"

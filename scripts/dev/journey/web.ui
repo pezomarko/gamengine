@@ -10,8 +10,10 @@ expect #create.next on
 sleep 1
 say shot web-12-create-first-body
 sleep 1
-click #create.body.{BODY}
-expect #create.body.{BODY} picked
+click #create.body.{FACE}
+@man click #create.form.man
+@man expect #create.form.man picked
+expect #create.body.{FACE} picked
 expect "{BODY_NAME}"
 sleep 1
 say shot web-13-create-body

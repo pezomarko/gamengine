@@ -530,7 +530,7 @@ pull request, a line a share:
 | Share | Files | Desktop | Phone |
 |---|---|---|---|
 | world | what a first session's maps wear of `world/` (tiles, scenery) and its index, and the maps of `assets/maps/built` but those `[art]` names as not in a first session (4.1) | 12 MiB | 6 MiB |
-| characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
+| characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes (7,451,484 on 2026-12-27) | 6 MiB since 2026-12-27, 5 before; 2,519,557 (5,954,205) |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
 | interface | everything else: the manifest, `ui.gma` and the largest other atlas | 1.375 MiB (`[content] max_bundle_bytes`); 1,149,418 | the same |
 
@@ -581,6 +581,14 @@ keeper and the quartermaster named too, on rows made for the measure: 6,126,406 
 4,998,618). The phone's share was not raised; the next body will need it. At the eight's weight
 (8,900 triangles, 1024²: about 0.5 MB each, 0.4 as ETC2) the six of them a first session
 is charged for would have put the phone's at 6.3 MB.
+
+**The men of four bodies (2026-12-27, BODIES.md 6.10)** are four more at a player's own
+weight (8,900 triangles, 1024²: they stand on the creation screen and are a player's own
+body), so twelve of the heaviest fourteen are that heavy: the characters' share is
+7,451,484 of 8,388,608 bytes on a desktop and 5,954,205 on a phone, whose cap went from 5
+to **6 MiB** (6,291,456: 337,251 left), inside a session that did not move (13,448,429 of
+15,728,640). Everything worn, whole (`avatars/` and `armour/`, which `check-look.sh` holds
+to `max_wear_bytes`, 16 MiB): 13,096,470 bytes as BC1, 10,818,180 as ETC2 with the patches.
 
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
@@ -1022,7 +1030,8 @@ scripts/art/build.py check  [--self-test]
 ```
 
 `people` makes the rows of `scripts/art/people.toml` (all of them by default: the eight a
-player may be, the nine people of the cast and the dummy, below): it fetches
+player may be and, since 2026-12-27, the men of four of them, BODIES.md 6.10; the nine
+people of the cast and the dummy, below): it fetches
 what is missing, makes a venv of `scripts/art/requirements.txt` in the cache (numpy and
 Pillow at the versions that made the committed files), and per row runs
 
@@ -2836,6 +2845,10 @@ the land's files (one table serves the pair and the valley, whose palettes share
 a wear read from the palettes' `tile when dressed` column (prose for people; some rows name
 two tiles).
 
+2026-12-27, G14: two ground rows for the Training Yard's worn ground (WORLD.md 16, LOOK.md
+15.5): `bo_trodden` the yard's `dirt` darker, `bo_yardturf` the camps' `worn_turf`; no tile
+more (the country still wears 31 of 32).
+
 ## 17. The ground cover a client grows (2026-12-26, the client track, K8)
 
 `assets/content/cover.toml` says what grows on a kind of ground round the eye (WORLD.md 8,
@@ -2860,3 +2873,5 @@ the density (0.1 a square metre), on their new turf (15.10): a tuft is 0.6 to 0.
 stood as long grass on grazed ground.
 The same day: the camps' clearings and the Charcoal Clearing grow half the tufts they had
 (0.05 a square metre, tufts and stones), on their worn turf (15.10).
+The same day, G14: the Yard's thin turf along its walls grows tufts and stones at 0.04 a
+square metre; its hard-trodden earth is bare (no row).

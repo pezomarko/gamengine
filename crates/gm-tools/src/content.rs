@@ -2814,7 +2814,8 @@ mod tests {
                 body.key
             );
         }
-        assert_eq!(faces.len(), 8);
+        // (The eight, and the men of four: BODIES.md 6.10.)
+        assert_eq!(faces.len(), 12);
     }
 
     /// CONTENT.md 3.3: an armour's overlay is in the bundle as an overlay of the frame it

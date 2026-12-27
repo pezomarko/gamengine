@@ -527,6 +527,15 @@ is that ends the changing of the rest (nothing above it on the step names the Ri
 people read "until the Rite" four times before a word said what it was, 2026-12-25). The button at the
 left is **Back** to the characters, or **Log out** for an account that has none.
 
+**A woman or a man** (2026-12-27; BODIES.md 6.10). Four of the eight have a man, who is a
+body of his own to everything behind this screen. Over the body on the stage of those
+four is a switch (`create.form.woman`, `create.form.man`), the woman first; the others
+have none. The row keeps its eight faces: the cell of such a body (`create.body.<her
+key>` whoever is picked) shows the face and the name of the one picked, and is as wide as
+the wider of the two names, so the row does not move when the switch is pressed. Another
+face is that body's woman, and the arrows go from face to face. (The switch is drawn after
+the body, which takes a press to be turned: a press on the switch is the switch's.)
+
 **2. How do you play?** (`front/style.rs`.) One choice of three (`create.style.action`,
 `.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
 gold; the body's own style is picked as the step opens and its card says "Suggested for
@@ -1236,7 +1245,13 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   `Advice` by its code, then the creature's own `tip`; "a guard stops that" in the words of the
   guard the body has, as the Sparring Master asks it: who blocks holds, who parries taps just
   before the blow, who has none reads the lesson's "Step back"; the bandage by the key of the
-  cell it is in, as the lesson names it), where one gets up and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
+  cell it is in, as the lesson names it). **An advice is given only where it is true of the
+  blow that killed**, which the content is asked, not the creature: a blow no parry turns is
+  said to be one, "leave the marked ground" only of an area that marks it before it lands, a
+  creature's `tip_<status>` in place of its `tip` only when that effect was the last blow.
+  Where no ability is known to be the blow's it has to be true of all the killer's that can
+  be (`death::blows_of`), else the `tip` or the default stands alone. Then where one gets up
+  and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
   dead; Close puts the card away before. "Change my build" is there while unbound. The zone
   does not say which ability a blow was of: it is one the zone's snapshots had its body
   acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a
