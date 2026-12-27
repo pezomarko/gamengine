@@ -1148,8 +1148,10 @@ mod tests {
     /// The attacks that still show a frame or two of it, of some 2,000 (weapon, body,
     /// attack): lower it when one is mended. Two on 2026-12-27: the Keeper's thrown knife
     /// (one frame at the head, the throw's own clip) and the Warden with a spear (two
-    /// frames of its butt in his skirt of plates as it comes home; he bears a maul).
-    const ATTACKS_LEFT: usize = 2;
+    /// frames of its butt in his skirt of plates as it comes home; he bears a maul). Three the
+    /// same night, his looks made again for his gloves (MODELS.md 9.2): the same spear on the
+    /// run, one frame.
+    const ATTACKS_LEFT: usize = 3;
 
     /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
     /// running, on its way to the ground, there and up again.
